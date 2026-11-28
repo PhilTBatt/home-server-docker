@@ -28,7 +28,7 @@ const config: Config = {
   modes: { bedtimeFrom: null, bedtimeUntil: null },
   phone: { ring: "once", seconds: 30 },
   spotify: { clientId: "", redirectUri: "" },
-  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false },
+  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false },
   login: { guard: false },
   projector: { host: "192.168.1.23", power: "wake-sleep" },
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -885,7 +885,7 @@ test("with WALL off, the wall's token opens nothing, pairing is a 404, and the h
 });
 
 test("with no wall token set, an empty one opens nothing", async () => {
-  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false } } });
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false } } });
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: { authorization: "Bearer " } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", cookies: { wall_token: "" } })).statusCode, 401);
 });

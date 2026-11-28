@@ -69,7 +69,7 @@ test("reads every setting into its own field", () => {
     modes: { bedtimeFrom: null, bedtimeUntil: null },
     phone: { ring: "once", seconds: 30 },
     spotify: { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" },
-    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false },
+    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false },
     login: { guard: false },
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -856,14 +856,14 @@ test("SESSIONS must be written out, as exactly on or off, and needs no other set
 
 test("the wall's token and speaking style are only needed while WALL is on", () => {
   const off = readConfig({ ...complete, WALL: "off", WALL_TOKEN: undefined, WALL_SPEAKING: undefined });
-  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false });
+  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false });
   assert.equal(off.features.wall, false);
   assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined }), { message: "Missing settings in api/.env: WALL_TOKEN" });
   assert.throws(() => readConfig({ ...complete, WALL_SPEAKING: "" }), { message: "Missing settings in api/.env: WALL_SPEAKING" });
 });
 
 test("the wall can speak with the string instead of the wobble", () => {
-  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: [], remote: false, standby: null, notes: false, music: false });
+  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false });
 });
 
 test("the wall's speaking style is one of the two by name", () => {
@@ -940,6 +940,13 @@ test("WALL_MUSIC is off unless set to on, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.music, false);
   assert.equal(readConfig({ ...complete, WALL_MUSIC: "on" }).wall.music, true);
   assert.throws(() => readConfig({ ...complete, WALL_MUSIC: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MUSIC (off or on)" });
+});
+
+test("WALL_LOOKUPS is off unless set to on, and anything else is refused", () => {
+  assert.equal(readConfig(complete).wall.lookUps, false);
+  assert.equal(readConfig({ ...complete, WALL_LOOKUPS: "on" }).wall.lookUps, true);
+  assert.equal(readConfig({ ...complete, WALL_LOOKUPS: "off" }).wall.lookUps, false);
+  assert.throws(() => readConfig({ ...complete, WALL_LOOKUPS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_LOOKUPS (off or on)" });
 });
 
 test("WALL_NOTES is off unless set to on, and anything else is refused", () => {

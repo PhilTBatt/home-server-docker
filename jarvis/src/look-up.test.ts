@@ -163,3 +163,56 @@ test("both helpers are told to say what they took an unclear question to mean, a
     assert.ok(!system.includes('"'));
   }
 });
+
+test("a watched look-up shows it has started before the helper is asked, passes the helper's progress on, and says how it ended once", async () => {
+  const told: string[] = [];
+  const watching = { progress: (got: { searches: number; sites: { site: string; state: string }[] }) => void told.push(`progress ${got.searches} ${got.sites.map((one) => `${one.site}:${one.state}`).join(",")}`), end: (ended: string) => void told.push(`end ${ended}`) };
+  const helper: Helper = async (_question, _signal, progress) => {
+    told.push("asked");
+    progress?.({ searches: 1, sites: [{ site: "nodejs.org", state: "found" }] });
+    return helpedWith("Node 26.");
+  };
+  assert.equal((await lookUp("q", { helper, now: () => 0, watching })).ended, "answered");
+  assert.deepEqual(told, ["progress 0 ", "asked", "progress 1 nodejs.org:found", "end answered"]);
+  for (const [helped, ended] of [
+    [helpedWith(null), "nothing"],
+    [helpedWith(null, "broke"), "failed"],
+    [new Error("threw"), "failed"],
+  ] as const) {
+    told.length = 0;
+    await lookUp("q", { helper: async () => (helped instanceof Error ? Promise.reject(helped) : helped), now: () => 0, watching });
+    assert.deepEqual(told, ["progress 0 ", `end ${ended}`]);
+  }
+  told.length = 0;
+  await lookUp("   ", { helper, now: () => 0, watching });
+  assert.deepEqual(told, ["end nothing"], "an empty question never starts, so it only ends");
+  told.length = 0;
+  const cut = new AbortController();
+  cut.abort();
+  await lookUp("q", { helper, now: () => 0, watching, signal: cut.signal });
+  assert.deepEqual(told, ["end stopped"]);
+});
+
+test("progress the helper tells after a look-up is stopped or too late isn't passed on", async () => {
+  const told: string[] = [];
+  const watching = { progress: () => void told.push("progress"), end: (ended: string) => void told.push(`end ${ended}`) };
+  let tell: (() => void) | null = null;
+  const helper: Helper = (_question, signal, progress) =>
+    new Promise((resolve) => {
+      tell = () => progress?.({ searches: 1, sites: [] });
+      signal.addEventListener("abort", () => {
+        progress?.({ searches: 2, sites: [] });
+        resolve(helpedWith(null, "stopped"));
+      });
+    });
+  const cut = new AbortController();
+  const running = lookUp("q", { helper, now: () => 0, watching, signal: cut.signal });
+  await new Promise((resolve) => setImmediate(resolve));
+  (tell as unknown as () => void)();
+  cut.abort();
+  assert.equal((await running).ended, "stopped");
+  assert.deepEqual(told, ["progress", "progress", "end stopped"]);
+  told.length = 0;
+  assert.equal((await lookUp("q", { helper, now: () => 0, watching, withinMs: 5 })).ended, "timed out");
+  assert.deepEqual(told, ["progress", "end timed out"]);
+});

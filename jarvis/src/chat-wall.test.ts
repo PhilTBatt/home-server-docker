@@ -75,6 +75,7 @@ function fakeWall(log: string[]): WallChat {
     listening: (on) => void log.push(`${label}listening ${on}`),
     woke: () => void log.push(`${label}woke`),
     heard: (heard) => void log.push(`${label}heard ${heard.text}${heard.voice === undefined ? "" : ` (${heard.voice.who})`}`),
+    lookUp: () => ({ progress: (got) => void log.push(`${label}look-up ${got.searches} ${got.sites.map((one) => `${one.site}:${one.state}`).join(",")}`), end: (ended) => void log.push(`${label}look-up ${ended}`) }),
     get quiet() {
       return make("quiet ");
     },

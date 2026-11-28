@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features, WallSettings } from "../../config.js";
-import { createJarvisDesk, readReport, type JarvisDesk } from "./jarvis.js";
+import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./jarvis.js";
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
@@ -124,10 +124,28 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { status: "logged out" };
   });
 
+  let lookUpShown: { since: number; last: LookUp } | null = null;
+  const tellLookUp = (at: number) => {
+    const showing = desk.view(at).lookUp;
+    if (showing !== null) {
+      if (lookUpShown === null) app.log.info({ wall: { lookUp: { started: true, step: showing.step } } }, "a look-up went up on the wall");
+      lookUpShown = { since: lookUpShown?.since ?? at, last: showing };
+      return;
+    }
+    if (lookUpShown === null) return;
+    const { since, last } = lookUpShown;
+    lookUpShown = null;
+    const count = (state: string) => last.cards.filter((card) => card.state === state).length;
+    app.log.info({ wall: { lookUp: { ended: true, lastStep: last.step, shownMs: Math.max(0, at - since), searches: last.searches, cards: last.cards.length, found: count("found"), read: count("read"), notRead: count("not read"), stillReading: count("reading") } } }, "a look-up came off the wall");
+  };
+
   app.post("/jarvis", { ...quiet, bodyLimit }, async (request, reply) => {
     const report = readReport(request.body);
     if ("refused" in report) return reply.code(400).send({ error: report.refused });
-    return { seq: desk.report(report, now()) };
+    const at = now();
+    const seq = desk.report(options.settings.lookUps ? report : { ...report, lookUp: null }, at);
+    tellLookUp(at);
+    return { seq };
   });
 
   app.post("/jarvis/switches", { ...quiet, bodyLimit }, async (request, reply) => {

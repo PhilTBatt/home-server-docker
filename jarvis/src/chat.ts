@@ -5,7 +5,7 @@ import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, q
 import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
-import { capped, lookingUp, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp } from "./look-up.js";
+import { capped, lookingUp, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp, type Watching } from "./look-up.js";
 import { followOnNote, isRecent, type FollowOnCheck } from "./look-up-follow.js";
 import type { LookUpMode } from "./look-up-log.js";
 import { isLookUpTool, questionIn } from "./look-up-tool.js";
@@ -687,7 +687,8 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
     return "go";
   }
   await hush(deps, state);
-  deps.web?.tool?.allow();
+  const wall = deps.wall;
+  deps.web?.tool?.allow(heard === undefined || wall === undefined ? undefined : () => wall.lookUp());
   const outcome = await reply(deps, message, state, heard).finally(() => deps.web?.tool?.block());
   sounds(state, state.speech);
   if (deps.session.stoppedReason() === null) return outcome === "answered" ? "answered" : "go";
@@ -941,7 +942,7 @@ async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply): 
 
 export type LookedUpEvent = { kind: "looked up"; id: number; looked: LookedUp };
 
-export type WebDeps = { helper: Helper; now: () => number; record?: (mode: LookUpMode, looked: LookedUp) => Promise<void>; tool?: { allow(): void; block(): void; stop(): void }; followOn?: FollowOnCheck };
+export type WebDeps = { helper: Helper; now: () => number; record?: (mode: LookUpMode, looked: LookedUp) => Promise<void>; tool?: { allow(watch?: () => Watching): void; block(): void; stop(): void }; followOn?: FollowOnCheck };
 
 export const lookUpWord = "/lookup";
 export const lookUpsOffReply: CodeWordReply = { say: "Look-ups are off.", note: "JARVIS_WEB=ask in jarvis/.env turns them on" };
@@ -999,7 +1000,7 @@ async function onLookUp(deps: ChatDeps, state: ChatState, asked: string, spoken 
   const stop = new AbortController();
   const id = ++state.lookUps;
   state.lookUp = { id, stop, spoken };
-  void lookUp(question, { helper: web.helper, now: web.now, signal: deps.closing === undefined ? stop.signal : AbortSignal.any([stop.signal, deps.closing]), earlier, judgedMs }).then(async (looked) => {
+  void lookUp(question, { helper: web.helper, now: web.now, signal: deps.closing === undefined ? stop.signal : AbortSignal.any([stop.signal, deps.closing]), earlier, judgedMs, ...(spoken && deps.wall !== undefined ? { watching: deps.wall.lookUp() } : {}) }).then(async (looked) => {
     await web.record?.("ask", looked).catch(() => {});
     tell({ kind: "looked up", id, looked });
   });

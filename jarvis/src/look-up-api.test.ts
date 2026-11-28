@@ -94,6 +94,21 @@ test("when the API pauses, the helper sends its own words back once and adds the
   } finally {
     await api.close();
   }
+  const again = await standIn([{ body: paused }, { body: message([...searched(["https://b.example/", "https://a.example/x"], "s2"), { type: "text", text: "Done." }]) }]);
+  try {
+    const told: unknown[] = [];
+    await apiHelper({ apiKey: "k", model: "m", now: clock(), url: again.url })("q", new AbortController().signal, (progress) => void told.push(progress));
+    assert.deepEqual(
+      told,
+      [
+        { searches: 1, sites: [{ site: "a.example", state: "found" }] },
+        { searches: 2, sites: [{ site: "a.example", state: "found" }, { site: "b.example", state: "found" }] },
+      ],
+      "after each round it tells the searches so far and every site found, once each; it never opens pages",
+    );
+  } finally {
+    await again.close();
+  }
   const twice = await standIn([{ body: paused }, { body: paused }]);
   try {
     const helped = await apiHelper({ apiKey: "k", model: "m", now: clock(), url: twice.url })("q", new AbortController().signal);

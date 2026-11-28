@@ -1,6 +1,6 @@
 import type { BrainTools, ToolOutcome } from "./brain-tools.js";
 import type { ToolDefinition } from "./direct.js";
-import { lookUp, questionCap, type Helper, type LookedUp } from "./look-up.js";
+import { lookUp, questionCap, type Helper, type LookedUp, type Watching } from "./look-up.js";
 
 export const lookUpToolName = "look_up";
 export const webServerName = "web";
@@ -18,7 +18,7 @@ export function tooLong(length: number): string {
   return `That question is ${length} characters, and a look-up takes at most ${questionCap}. Ask again with a shorter one.`;
 }
 
-export type LookUpTool = { run(input: unknown): Promise<ToolOutcome>; allow(): void; block(): void; stop(): void };
+export type LookUpTool = { run(input: unknown): Promise<ToolOutcome>; allow(watch?: () => Watching): void; block(): void; stop(): void };
 
 export type LookUpToolDeps = { helper: Helper; now: () => number; record?: (looked: LookedUp) => Promise<void>; closing?: AbortSignal };
 
@@ -34,9 +34,11 @@ export function questionIn(input: unknown): string | null {
 export function createLookUpTool(deps: LookUpToolDeps): LookUpTool {
   let left = 0;
   let running: AbortController | null = null;
+  let watch: (() => Watching) | undefined;
   return {
-    allow() {
+    allow(shown) {
       left = 1;
+      watch = shown;
     },
     block() {
       left = 0;
@@ -52,7 +54,8 @@ export function createLookUpTool(deps: LookUpToolDeps): LookUpTool {
       left--;
       const stop = new AbortController();
       running = stop;
-      const looked = await lookUp(question, { helper: deps.helper, now: deps.now, signal: deps.closing === undefined ? stop.signal : AbortSignal.any([stop.signal, deps.closing]) });
+      const watching = watch?.();
+      const looked = await lookUp(question, { helper: deps.helper, now: deps.now, signal: deps.closing === undefined ? stop.signal : AbortSignal.any([stop.signal, deps.closing]), ...(watching === undefined ? {} : { watching }) });
       await deps.record?.(looked).catch(() => {});
       if (looked.ended !== "answered" || looked.say === null) return { content: lookUpEndings[looked.ended === "answered" ? "nothing" : looked.ended], isError: true };
       const sites = [...new Set([...(looked.helped?.opened ?? []), ...(looked.helped?.found ?? [])])].slice(0, 4);

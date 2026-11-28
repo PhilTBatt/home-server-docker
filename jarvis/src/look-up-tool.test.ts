@@ -146,3 +146,22 @@ test("the plain API engine's tools gain the look-up tool, which needs no yes, an
   const clash = withLookUp({ ...brain, definitions: [...brain.definitions, { name: "look_up", description: "another", input_schema: {} }] }, tool);
   assert.deepEqual(clash.definitions.filter((definition) => definition.name === "look_up"), [lookUpToolDefinition]);
 });
+
+test("a look-up allowed with a wall to show it on is watched there, and one allowed without, or after the message ended, isn't", async () => {
+  const told: string[] = [];
+  const watch = () => ({ progress: () => void told.push("progress"), end: (ended: string) => void told.push(`end ${ended}`) });
+  const { tool } = made();
+  tool.allow(watch);
+  await tool.run({ question: "q" });
+  assert.deepEqual(told, ["progress", "end answered"]);
+  told.length = 0;
+  tool.allow();
+  await tool.run({ question: "q" });
+  assert.deepEqual(told, []);
+  tool.allow(watch);
+  tool.block();
+  assert.equal((await tool.run({ question: "q" })).refused, true);
+  tool.allow();
+  await tool.run({ question: "q" });
+  assert.deepEqual(told, [], "a run after the message ended is refused, and the next message's allow without a wall replaces the last one's");
+});

@@ -3,7 +3,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
 import { mutedFrom, mutedLine, onLine, wakeStatus } from "./wake.js";
-import { captionChars, captionParts, captionTimes, activityOf, createWall, doneFlashMs, heardFlashMs, hubWall, lookingOnWall, mostSaidChars, playOnWall, slotGiver, slots, speakingLingerMs, voiceOnWall, wallBackNote, wallOffLine, wallOnLine, wallOffWhy, wallProblemLine, wallStoppedNote, wordsShownMs, type Counts, type WallReport } from "./wall.js";
+import { captionChars, captionParts, captionTimes, activityOf, createWall, doneFlashMs, heardFlashMs, hubWall, lookingOnWall, mostSaidChars, playOnWall, slotGiver, slots, speakingLingerMs, voiceOnWall, wallBackNote, wallOffLine, wallOnLine, wallOffWhy, wallProblemLine, wallStoppedNote, wordsShownMs, wallCards, wallLookUp, lookUpLingerMs, mostCards, mostSiteChars, type Counts, type WallReport } from "./wall.js";
+import type { LookUpProgress } from "./look-up.js";
 
 const still: Counts = { needs: 0, playing: 0, speakingUntil: 0, looking: 0, thinking: 0, listening: false, heardUntil: 0, doneUntil: 0 };
 
@@ -624,5 +625,139 @@ test("a new answer stops the last one's caption parts still to come", async () =
   await new Promise((resolve) => setTimeout(resolve, 100));
   await settled();
   assert.equal(last().said, null);
+  wall.close();
+});
+
+test("a look-up's cards are its first sites, up to four, but a page asked for, read or not read always gets a card over one only found", () => {
+  const found = (site: string) => ({ site, state: "found" as const });
+  assert.equal(mostCards, 4);
+  assert.deepEqual(wallCards([found("a.example"), found("b.example")]), [found("a.example"), found("b.example")]);
+  assert.deepEqual(wallCards(["a", "b", "c", "d", "e"].map((name) => found(`${name}.example`))).map((one) => one.site), ["a.example", "b.example", "c.example", "d.example"]);
+  assert.deepEqual(
+    wallCards([found("a.example"), found("b.example"), found("c.example"), found("d.example"), { site: "e.example", state: "reading" }, found("f.example"), { site: "g.example", state: "not read" }]),
+    [found("a.example"), found("b.example"), { site: "e.example", state: "reading" }, { site: "g.example", state: "not read" }],
+    "pages asked for push out the latest found, and the cards keep the order the sites came in",
+  );
+  const pages = ["a", "b", "c", "d", "e"].map((name) => ({ site: `${name}.example`, state: "read" as const }));
+  assert.deepEqual(wallCards([found("z.example"), ...pages]).map((one) => one.site), ["a.example", "b.example", "c.example", "d.example"]);
+});
+
+test("only a plain site name of 64 characters or fewer can be a card, once each", () => {
+  const found = (site: string) => ({ site, state: "found" as const });
+  const long = `${"a".repeat(mostSiteChars - 8)}.example`;
+  assert.equal(long.length, mostSiteChars);
+  assert.deepEqual(wallCards([found(long), found(`a${long}`)]).map((one) => one.site), [long]);
+  assert.deepEqual(wallCards([found("[::1]"), found("Example.org"), found("a b.example"), found(""), found("xn--bcher-kva.example"), found("192.168.0.1"), found("localhost"), found("example.123"), found("a..example"), found(".example"), found("xn--bcher-kva.example")]).map((one) => one.site), ["xn--bcher-kva.example"]);
+});
+
+test("a look-up's step is asking until a search goes out, searching until a site comes back, then reading, with at most 99 searches told", () => {
+  const at = (searches: number, sites: LookUpProgress["sites"] = []) => wallLookUp({ searches, sites });
+  assert.deepEqual(at(0), { step: "asking", searches: 0, cards: [] });
+  assert.deepEqual(at(2), { step: "searching", searches: 2, cards: [] });
+  assert.deepEqual(at(1, [{ site: "a.example", state: "found" }]), { step: "reading", searches: 1, cards: [{ site: "a.example", state: "found" }] });
+  assert.equal(at(0, [{ site: "[::1]", state: "reading" }]).step, "asking", "a site that can't be a card doesn't count");
+  assert.equal(at(500).searches, 99);
+  assert.equal(at(-3).searches, 0);
+});
+
+test("a spoken look-up's cards go to the hub as they change, and its report carries none once it's gone, nor while there's never been one", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  try {
+    const sent: WallReport[] = [];
+    const wall = createWall({ send: async (report) => void sent.push(report), gapMs: 0, heartbeatMs: 60_000, now: () => 0 });
+    await wall.ready();
+    assert.ok(!("lookUp" in sent[0]), "with no look-up the report is just as it was before");
+    const watching = wall.chat.lookUp();
+    watching.progress({ searches: 0, sites: [] });
+    await settled();
+    assert.deepEqual(sent[sent.length - 1].lookUp, { step: "asking", searches: 0, cards: [] });
+    watching.progress({ searches: 1, sites: [{ site: "a.example", state: "found" }] });
+    await settled();
+    assert.deepEqual(sent[sent.length - 1].lookUp, { step: "reading", searches: 1, cards: [{ site: "a.example", state: "found" }] });
+    watching.end("answered");
+    await settled();
+    assert.equal(sent[sent.length - 1].lookUp?.step, "answering");
+    mock.timers.tick(lookUpLingerMs - 1);
+    await settled();
+    assert.equal(sent[sent.length - 1].lookUp?.step, "answering");
+    mock.timers.tick(2);
+    await settled();
+    assert.ok(!("lookUp" in sent[sent.length - 1]), "it goes after a while if he never speaks");
+    wall.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("an answered look-up goes as soon as he starts speaking, or his written words come with his voice off, or a new question is heard or asked, but not for speech while it's still running", async () => {
+  const { wall, last } = recorder();
+  const parts = { play: async (_sound: Uint8Array, _signal: AbortSignal) => {} };
+  const answering = wall.chat.answer();
+  const running = wall.chat.lookUp();
+  running.progress({ searches: 1, sites: [] });
+  await playOnWall(parts, wall).play(new Uint8Array(2), new AbortController().signal);
+  await settled();
+  assert.equal(last().lookUp?.step, "searching", "Looking that up, said while it runs, doesn't take the cards away");
+  running.end("answered");
+  await settled();
+  assert.equal(last().lookUp?.step, "answering");
+  await playOnWall(parts, wall).play(new Uint8Array(2), new AbortController().signal);
+  await settled();
+  assert.equal(last().lookUp, undefined);
+  for (const next of [() => wall.chat.heard({ text: "and tomorrow?", recordedMs: 1, textMs: 1 }), () => wall.chat.answer().end(true), () => answering.text("Node 26.")]) {
+    const again = wall.chat.lookUp();
+    again.progress({ searches: 1, sites: [] });
+    again.end("answered");
+    await settled();
+    assert.equal(last().lookUp?.step, "answering");
+    next();
+    await settled();
+    assert.equal(last().lookUp, undefined);
+  }
+  wall.close();
+});
+
+test("a look-up that's stopped, failed, timed out or found nothing goes as it ends, a newer one takes over from an older, and the older one's late progress or ending changes nothing", async () => {
+  const { wall, last } = recorder();
+  for (const ended of ["stopped", "failed", "timed out", "nothing"] as const) {
+    const first = wall.chat.lookUp();
+    first.progress({ searches: 1, sites: [] });
+    await settled();
+    assert.equal(last().lookUp?.step, "searching");
+    first.end(ended);
+    await settled();
+    assert.equal(last().lookUp, undefined, ended);
+  }
+  const older = wall.chat.lookUp();
+  const newer = wall.chat.lookUp();
+  older.progress({ searches: 1, sites: [{ site: "old.example", state: "found" }] });
+  newer.progress({ searches: 1, sites: [{ site: "new.example", state: "found" }] });
+  older.progress({ searches: 2, sites: [{ site: "old.example", state: "read" }] });
+  older.end("answered");
+  await settled();
+  assert.deepEqual(last().lookUp, { step: "reading", searches: 1, cards: [{ site: "new.example", state: "found" }] });
+  newer.end("answered");
+  newer.end("stopped");
+  await settled();
+  assert.equal(last().lookUp?.step, "answering", "ending twice counts once");
+  wall.close();
+});
+
+test("the quiet chat, for typed and phone questions, never shows a look-up's sites", async () => {
+  const { wall, sent } = recorder();
+  const quiet = wall.chat.quiet.lookUp();
+  quiet.progress({ searches: 1, sites: [{ site: "a.example", state: "read" }] });
+  quiet.end("answered");
+  await settled();
+  assert.ok(sent.every((report) => !("lookUp" in report)));
+  wall.close();
+});
+
+test("looking up on the wall hands the helper's progress through", async () => {
+  const { wall } = recorder();
+  const told: LookUpProgress[] = [];
+  const ask = async (_question: string, _signal: AbortSignal, progress?: (got: LookUpProgress) => void) => progress?.({ searches: 3, sites: [] });
+  await lookingOnWall(ask, wall)("q", new AbortController().signal, (got) => void told.push(got));
+  assert.deepEqual(told, [{ searches: 3, sites: [] }]);
   wall.close();
 });

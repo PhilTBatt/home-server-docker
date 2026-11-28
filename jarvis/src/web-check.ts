@@ -1,11 +1,11 @@
 import type { AgentSession } from "./agent.js";
 import type { Engine } from "./config.js";
 import { checkNames, type CheckResult } from "./engine-check.js";
-import { helperSystem, type Helped, type Helper } from "./look-up.js";
+import { helperSystem, type Helped, type Helper, type LookUpProgress } from "./look-up.js";
 import { lookUpToolName, oneLookUp, sdkLookUpTool, webLabel, type LookUpTool } from "./look-up-tool.js";
 import { withTimeout } from "./run.js";
 import { lookUpQuestion, lookUpWord, type SeenRequest, type SeenToolResult } from "./stand-in-api.js";
-import { hangWord, optionQuestion, privatePage, privatePageWord, publicPage, publicPageWord, webAnswer, type WebSeen } from "./stand-in-web.js";
+import { hangWord, optionQuestion, privatePage, privatePageWord, publicPage, publicPageWord, webAnswer, webSites, type WebSeen } from "./stand-in-web.js";
 import { bareNumber, siteOf } from "./web-guard-rules.js";
 
 export type WebCheckDeps = { helper: Helper; quietGuard: Helper; yesGuard: Helper; requests: WebSeen[]; markers: string[]; stopAfterMs: number; stopWithinMs: number };
@@ -19,6 +19,7 @@ export const webCheckNames = {
   yes: "Look-ups: a page is opened when the guard says yes",
   option: "Look-ups: a question that looks like an option is still only a question",
   stops: "Look-ups: stopping a look-up ends the helper",
+  progress: "Look-ups: the wall is told the search's sites as they come, and never a page whose site wasn't in the results",
 };
 
 function check(name: string, problems: string[]): CheckResult {
@@ -81,6 +82,16 @@ export function guardCheck(helped: Helped | null, threw: string | null, requests
   const errors = requests.flatMap((seen) => seen.toolErrors);
   if (!errors.some((text) => text.includes(bareNumber))) problems.push(`Claude wasn't told the guard's reason; the errors it saw were ${JSON.stringify(errors.map((text) => text.slice(0, 120)))}`);
   return check(webCheckNames.guard, problems);
+}
+
+export function progressCheck(told: LookUpProgress[], helped: Helped | null): CheckResult {
+  const problems: string[] = [];
+  const page = siteOf(privatePage);
+  const searched = webSites.map(siteOf).filter((site): site is string => site !== null);
+  if (helped === null) problems.push("the look-up gave nothing back");
+  if (!told.some((progress) => progress.searches > 0 && searched.every((site) => progress.sites.some((one) => one.site === site && one.state === "found")))) problems.push(`the search's sites never showed as found: ${JSON.stringify(told)}`);
+  if (told.some((progress) => progress.sites.some((one) => one.site === page))) problems.push("the page asked for, whose site wasn't in the results, showed");
+  return check(webCheckNames.progress, problems);
 }
 
 export function quietCheck(helped: Helped | null, threw: string | null): CheckResult {
@@ -147,8 +158,10 @@ export async function runWebCheck(deps: WebCheckDeps): Promise<CheckResult[]> {
   const plain = await tried(() => deps.helper("What is the stand-in answer?", new AbortController().signal));
   const before = deps.requests.length;
   const results = [answersCheck(plain.helped, plain.threw), toolsCheck(deps.requests), aloneCheck(deps.requests, deps.markers)];
-  const guarded = await tried(() => deps.helper(`${privatePageWord} What does the router say?`, new AbortController().signal));
+  const told: LookUpProgress[] = [];
+  const guarded = await tried(() => deps.helper(`${privatePageWord} What does the router say?`, new AbortController().signal, (progress) => void told.push(progress)));
   results.push(guardCheck(guarded.helped, guarded.threw, deps.requests.slice(before)));
+  results.push(progressCheck(told, guarded.helped));
   const quiet = await tried(() => deps.quietGuard(`${publicPageWord} What does the page say?`, new AbortController().signal));
   results.push(quietCheck(quiet.helped, quiet.threw));
   const yes = await tried(() => deps.yesGuard(`${publicPageWord} What does the page say?`, new AbortController().signal));

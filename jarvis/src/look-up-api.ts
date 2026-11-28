@@ -57,7 +57,7 @@ async function problemIn(response: Response): Promise<string> {
 }
 
 export function apiHelper(settings: ApiHelperSettings): Helper {
-  return async (question, signal) => {
+  return async (question, signal, progress) => {
     const started = settings.now();
     const numbers = { ...noNumbers, credential: apiCredential, steps: 0 };
     const found: string[] = [];
@@ -85,6 +85,7 @@ export function apiHelper(settings: ApiHelperSettings): Helper {
         numbers.steps = round + 1;
         numbers.searches += read.searches;
         found.push(...read.found);
+        if (!signal.aborted) progress?.({ searches: numbers.searches, sites: [...new Set(found)].map((site) => ({ site, state: "found" as const })) });
         totals.input += read.input;
         totals.cacheWrite += read.cacheWrite;
         totals.cacheRead += read.cacheRead;

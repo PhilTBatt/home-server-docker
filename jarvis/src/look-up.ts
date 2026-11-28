@@ -41,7 +41,13 @@ export type HelperNumbers = {
 
 export type Helped = { answer: string | null; error: string | null; numbers: HelperNumbers; found: string[]; opened: string[]; refused: string[] };
 
-export type Helper = (question: string, signal: AbortSignal) => Promise<Helped>;
+export const siteStates = ["found", "reading", "read", "not read"] as const;
+export type SiteState = (typeof siteStates)[number];
+export type LookUpSite = { site: string; state: SiteState };
+export type LookUpProgress = { searches: number; sites: LookUpSite[] };
+export type Progress = (progress: LookUpProgress) => void;
+
+export type Helper = (question: string, signal: AbortSignal, progress?: Progress) => Promise<Helped>;
 
 export type Ended = "answered" | "nothing" | "failed" | "timed out" | "stopped";
 
@@ -56,7 +62,9 @@ export function withEarlier(question: string, earlier: Earlier | null): string {
   return `${question}\n\n${earlierLead}\nEarlier question: ${capped(earlier.question, questionCap)}\nEarlier answer: ${capped(earlier.answer, answerCap)}`;
 }
 
-export type LookUpDeps = { helper: Helper; now: () => number; signal?: AbortSignal; withinMs?: number; earlier?: Earlier | null; judgedMs?: number | null };
+export type Watching = { progress: Progress; end(ended: Ended): void };
+
+export type LookUpDeps = { helper: Helper; now: () => number; signal?: AbortSignal; withinMs?: number; earlier?: Earlier | null; judgedMs?: number | null; watching?: Watching };
 
 export const noNumbers: HelperNumbers = { searches: 0, opened: 0, refused: 0, steps: null, inputTokens: null, outputTokens: null, costEstimateUsd: null, helperMs: null, startMs: null, credential: null, version: null };
 
@@ -87,10 +95,15 @@ export async function lookUp(asked: string, deps: LookUpDeps): Promise<LookedUp>
   const started = deps.now();
   const earlier = deps.earlier ?? null;
   const judged = deps.judgedMs ?? null;
-  const done = (ended: Ended, say: string | null, helped: Helped | null): LookedUp => ({ ended, say, question, ms: Math.max(0, Math.round(deps.now() - started)), helped, ...(earlier === null ? {} : { followsOn: true }), ...(judged === null ? {} : { judgedMs: judged }) });
+  const watching = deps.watching;
+  const done = (ended: Ended, say: string | null, helped: Helped | null): LookedUp => {
+    watching?.end(ended);
+    return { ended, say, question, ms: Math.max(0, Math.round(deps.now() - started)), helped, ...(earlier === null ? {} : { followsOn: true }), ...(judged === null ? {} : { judgedMs: judged }) };
+  };
   const cutIn = () => deps.signal?.aborted === true;
   if (question === "") return done("nothing", noQuestion, null);
   if (cutIn()) return done("stopped", null, null);
+  watching?.progress({ searches: 0, sites: [] });
   const stop = new AbortController();
   let late = false;
   const timer = setTimeout(() => {
@@ -101,7 +114,7 @@ export async function lookUp(asked: string, deps: LookUpDeps): Promise<LookedUp>
   deps.signal?.addEventListener("abort", outside, { once: true });
   let helped: Helped | null = null;
   try {
-    helped = await deps.helper(withEarlier(question, earlier), stop.signal);
+    helped = await deps.helper(withEarlier(question, earlier), stop.signal, watching === undefined ? undefined : (progress) => (stop.signal.aborted ? undefined : watching.progress(progress)));
   } catch {
     helped = null;
   } finally {

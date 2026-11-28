@@ -8,16 +8,29 @@ export const mostHeardChars = 300;
 export const mostSaidChars = 600;
 export const runningMs = 45_000;
 export const wordsKeptMs = 60_000;
+export const lookUpSteps = ["asking", "searching", "reading", "answering"] as const;
+export const siteStates = ["found", "reading", "read", "not read"] as const;
+export const mostCards = 4;
+export const mostSiteChars = 64;
+export const mostSearches = 99;
+export const lookUpKeptMs = 90_000;
+export const sitePattern = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 
 export type Activity = (typeof activities)[number];
 export type Voice = (typeof voices)[number];
 export type Heard = { text: string; voice: Voice | null; slot: number | null };
-export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null };
+export type LookUpStep = (typeof lookUpSteps)[number];
+export type SiteState = (typeof siteStates)[number];
+export type LookUpCard = { site: string; state: SiteState };
+export type LookUp = { step: LookUpStep; searches: number; cards: LookUpCard[] };
+export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null };
 export type OpenPage = { id: string; by: PageBy; ageMs: number };
-export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; page: OpenPage | null; opens: number; backs: number };
+export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number };
 
-const fields = ["activity", "muted", "heard", "said"];
+const fields = ["activity", "muted", "heard", "said", "lookUp"];
 const heardFields = ["text", "voice", "slot"];
+const lookUpFields = ["step", "searches", "cards"];
+const cardFields = ["site", "state"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -43,6 +56,29 @@ function readHeard(value: unknown): Heard | null | { refused: string } {
   return { text, voice, slot };
 }
 
+export function isSite(value: unknown): value is string {
+  return typeof value === "string" && value.length <= mostSiteChars && sitePattern.test(value);
+}
+
+function readLookUp(value: unknown): LookUp | null | { refused: string } {
+  if (value === null) return null;
+  if (!isRecord(value) || Object.keys(value).some((key) => !lookUpFields.includes(key))) return { refused: "lookUp must be null or an object with step, searches and cards" };
+  const step = lookUpSteps.find((one) => one === value.step);
+  if (step === undefined) return { refused: `lookUp.step must be one of ${lookUpSteps.join(", ")}` };
+  const searches = value.searches;
+  if (typeof searches !== "number" || !Number.isInteger(searches) || searches < 0 || searches > mostSearches) return { refused: `lookUp.searches must be a whole number from 0 to ${mostSearches}` };
+  if (!Array.isArray(value.cards) || value.cards.length > mostCards) return { refused: `lookUp.cards must be a list of at most ${mostCards}` };
+  const cards: LookUpCard[] = [];
+  for (const card of value.cards) {
+    if (!isRecord(card) || Object.keys(card).some((key) => !cardFields.includes(key))) return { refused: "each of lookUp.cards must be an object with site and state" };
+    const state = siteStates.find((one) => one === card.state);
+    if (state === undefined) return { refused: `each card's state must be one of ${siteStates.join(", ")}` };
+    if (typeof card.site !== "string") return { refused: "each card's site must be a site's name" };
+    if (isSite(card.site) && !cards.some((had) => had.site === card.site)) cards.push({ site: card.site, state });
+  }
+  return { step, searches, cards };
+}
+
 export function readReport(body: unknown): JarvisReport | { refused: string } {
   if (!isRecord(body)) return { refused: "Send a JSON object with activity, muted, heard and said" };
   if (Object.keys(body).some((key) => !fields.includes(key))) return { refused: `Only ${fields.join(", ")} are allowed` };
@@ -54,10 +90,12 @@ export function readReport(body: unknown): JarvisReport | { refused: string } {
   if (heard !== null && "refused" in heard) return heard;
   const said = words(body.said ?? null, mostSaidChars);
   if (said === undefined) return { refused: "said must be null or Jarvis's words" };
-  return { activity, muted, heard, said };
+  const lookUp = readLookUp(body.lookUp ?? null);
+  if (lookUp !== null && "refused" in lookUp) return lookUp;
+  return { activity, muted, heard, said, lookUp };
 }
 
-type Kept = { report: JarvisReport; heardAt: number | null; saidAt: number | null };
+type Kept = { report: JarvisReport; heardAt: number | null; saidAt: number | null; lookUpAt: number | null };
 type Forgotten = { heard: Heard | null; said: string | null };
 
 export type JarvisDesk = {
@@ -68,7 +106,11 @@ export type JarvisDesk = {
   closePage(at: number): boolean;
 };
 
-const nothing: JarvisReport = { activity: "waiting", muted: null, heard: null, said: null };
+const nothing: JarvisReport = { activity: "waiting", muted: null, heard: null, said: null, lookUp: null };
+
+export function sameLookUp(a: LookUp | null, b: LookUp | null): boolean {
+  return a === b || (a !== null && b !== null && a.step === b.step && a.searches === b.searches && a.cards.length === b.cards.length && a.cards.every((card, i) => card.site === b.cards[i].site && card.state === b.cards[i].state));
+}
 
 function sameHeard(a: Heard | null, b: Heard | null): boolean {
   return a === b || (a !== null && b !== null && a.text === b.text && a.voice === b.voice && a.slot === b.slot);
@@ -76,7 +118,7 @@ function sameHeard(a: Heard | null, b: Heard | null): boolean {
 
 export function createJarvisDesk(): JarvisDesk {
   let seq = 0;
-  let kept: Kept = { report: nothing, heardAt: null, saidAt: null };
+  let kept: Kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null };
   let lastAt: number | null = null;
   let wasRunning = false;
   let forgotten: Forgotten = { heard: null, said: null };
@@ -94,7 +136,7 @@ export function createJarvisDesk(): JarvisDesk {
     const saidOld = kept.saidAt !== null && at - kept.saidAt > wordsKeptMs;
     if (!heardOld && !saidOld) return;
     forgotten = { heard: heardOld ? kept.report.heard : forgotten.heard, said: saidOld ? kept.report.said : forgotten.said };
-    kept = { report: { ...kept.report, heard: heardOld ? null : kept.report.heard, said: saidOld ? null : kept.report.said }, heardAt: heardOld ? null : kept.heardAt, saidAt: saidOld ? null : kept.saidAt };
+    kept = { ...kept, report: { ...kept.report, heard: heardOld ? null : kept.report.heard, said: saidOld ? null : kept.report.said }, heardAt: heardOld ? null : kept.heardAt, saidAt: saidOld ? null : kept.saidAt };
   };
 
   const running = (at: number) => lastAt !== null && at - lastAt <= runningMs;
@@ -113,10 +155,11 @@ export function createJarvisDesk(): JarvisDesk {
       if (report.heard === null && given.heard === null) forgotten = { ...forgotten, heard: null };
       if (report.said === null && given.said === null) forgotten = { ...forgotten, said: null };
       const was = kept.report;
-      const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said;
+      const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said || !sameLookUp(was.lookUp, report.lookUp);
       const heardAt = report.heard === null ? null : sameHeard(was.heard, report.heard) && kept.heardAt !== null ? kept.heardAt : at;
       const saidAt = report.said === null ? null : was.said === report.said && kept.saidAt !== null ? kept.saidAt : at;
-      kept = { report, heardAt, saidAt };
+      const lookUpAt = report.lookUp === null ? null : sameLookUp(was.lookUp, report.lookUp) && kept.lookUpAt !== null ? kept.lookUpAt : at;
+      kept = { report, heardAt, saidAt, lookUpAt };
       lastAt = at;
       wasRunning = true;
       if (changed) {
@@ -130,11 +173,11 @@ export function createJarvisDesk(): JarvisDesk {
       pageOver(at);
       if (wasRunning && !running(at)) {
         wasRunning = false;
-        kept = { report: nothing, heardAt: null, saidAt: null };
+        kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null };
         seq++;
         stir();
       }
-      const { report, heardAt, saidAt } = kept;
+      const { report, heardAt, saidAt, lookUpAt } = kept;
       return {
         seq,
         running: running(at),
@@ -143,6 +186,7 @@ export function createJarvisDesk(): JarvisDesk {
         heard: report.heard === null || heardAt === null ? null : { ...report.heard, ageMs: at - heardAt },
         said: report.said,
         saidAgeMs: report.said === null || saidAt === null ? null : at - saidAt,
+        lookUp: report.lookUp === null || lookUpAt === null || at - lookUpAt > lookUpKeptMs ? null : report.lookUp,
         page: page === null ? null : { id: page.id, by: page.by, ageMs: Math.max(0, at - page.at) },
         opens,
         backs,

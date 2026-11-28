@@ -29,7 +29,8 @@ test("the song shows with its band, the kind of device, how far through it is, c
 test("the music look is up only while a song plays with WALL_MUSIC on, and steps aside for a page, the middle, standby, the morning and bedtime", () => {
   const base = { music: music(), playing: { title: "x", by: "y" }, opened: false, middle: false, resting: false, morningOn: false, bedtime: false };
   assert.equal(musicShown(base), true);
-  for (const over of [{ music: null }, { playing: null }, { opened: true }, { middle: true }, { resting: true }, { morningOn: true }, { bedtime: true }]) assert.equal(musicShown({ ...base, ...over }), false, JSON.stringify(over));
+  for (const over of [{ music: null }, { playing: null }, { opened: true }, { middle: true }, { resting: true }, { morningOn: true }, { bedtime: true }, { lookingUp: true }]) assert.equal(musicShown({ ...base, ...over }), false, JSON.stringify(over));
+  assert.equal(musicShown({ ...base, lookingUp: false }), true);
 });
 
 test("the ring is 64 bars evenly round him, in two colours, each with its own beat", () => {

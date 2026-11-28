@@ -12,6 +12,7 @@ import type { SpeechReport } from "./speech-queue.js";
 import type { Heard, HeardBy, Sent, Talk } from "./talk.js";
 import type { Answer } from "./timing.js";
 import type { WakeEvent } from "./wake.js";
+import { createWall, lookingOnWall, type WallReport } from "./wall.js";
 
 type Script = (listener: AnswerListener) => Promise<Answer>;
 
@@ -1483,4 +1484,51 @@ test("look-ups said in follow-ups count towards the follow-ups in a row, like an
   assert.ok(chat.output().includes(`  (${followLimitNote})`), chat.output());
   chat.lines.close();
   await chat.running;
+});
+
+test("a spoken look up shows its sites on the wall as they come, and a typed /lookup shows none", { timeout: 5_000 }, async () => {
+  const sent: WallReport[] = [];
+  const wall = createWall({ send: async (report) => void sent.push(report), gapMs: 0, heartbeatMs: 60_000 });
+  let finish: () => void = () => {};
+  const helper: Helper = (_question, _signal, progress) =>
+    new Promise((resolve) => {
+      progress?.({ searches: 1, sites: [{ site: "example.org", state: "found" }] });
+      finish = () => resolve({ answer: "It is 26.", error: null, numbers: { ...noNumbers, searches: 1 }, found: ["example.org"], opened: [], refused: [] });
+    });
+  const chat = followChat({}, 0, { speak: () => fakeSpeech([]), web: { helper: lookingOnWall(helper, wall), now: () => 0 }, wall: wall.chat });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("Hey Jarvis, look up the latest Node version."), textMs: 900 });
+  await pause(20);
+  assert.deepEqual(sent[sent.length - 1].lookUp, { step: "reading", searches: 1, cards: [{ site: "example.org", state: "found" }] });
+  finish();
+  await pause(20);
+  assert.ok(sent.some((report) => report.lookUp?.step === "answering"), "once it's answered the cards say so until he speaks");
+  const typedFrom = sent.length;
+  chat.lines.push("/lookup the weather");
+  await pause(20);
+  finish();
+  await pause(20);
+  assert.ok(sent.length > typedFrom, "the typed look-up still shows him looking");
+  assert.ok(sent.slice(typedFrom).every((report) => report.lookUp?.step !== "reading" && report.lookUp?.step !== "asking"), "a typed look-up starts no cards of its own");
+  chat.lines.close();
+  await chat.running;
+  wall.close();
+});
+
+test("a look-up Claude asks for while answering a spoken question may show on the wall, and one for a typed question may not", { timeout: 5_000 }, async () => {
+  const calls: string[] = [];
+  const wall = createWall({ send: async () => {}, gapMs: 0, heartbeatMs: 60_000 });
+  const tool = { allow: (watch?: () => unknown) => void calls.push(watch === undefined ? "allow" : "allow on the wall"), block: () => void calls.push("block"), stop: () => {} };
+  const chat = followChat({ "What's the time?": said("Ten past nine."), "And the date?": said("The 28th.") }, 0, { web: { helper: async () => Promise.reject(new Error("unused")), now: () => 0, tool }, wall: wall.chat });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
+  await pause(20);
+  chat.lines.push("And the date?");
+  await pause(20);
+  assert.deepEqual(calls, ["allow on the wall", "block", "allow", "block"]);
+  chat.lines.close();
+  await chat.running;
+  wall.close();
 });

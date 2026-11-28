@@ -6718,3 +6718,296 @@ body.music-on .jarvis .label {
     transform: scaleY(1.6);
   }
 }
+
+.lu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 250px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+body.looking-up .lu {
+  opacity: 1;
+}
+
+.lu-steps {
+  position: absolute;
+  left: 340px;
+  right: 340px;
+  top: 52px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lu-step {
+  padding: 5px 12px;
+  border-radius: 14px;
+  border: 1px solid #1a2333;
+  font-size: 12px;
+  color: var(--grey);
+  white-space: nowrap;
+  transition:
+    color 0.6s ease,
+    border-color 0.6s ease;
+}
+
+.lu-step.lu-done {
+  color: var(--mint);
+  border-color: rgba(94, 227, 176, 0.5);
+}
+
+.lu-step.lu-now {
+  color: var(--blue);
+  border-color: var(--blue);
+  animation: lu-pulse 2.4s ease-out infinite;
+  animation-play-state: paused;
+}
+
+body.looking-up .lu-step.lu-now {
+  animation-play-state: running;
+}
+
+.lu-cards {
+  position: absolute;
+  left: 140px;
+  right: 140px;
+  top: 132px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+
+.lu-card {
+  position: relative;
+  width: 230px;
+  height: 104px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #2a3a52;
+  background: #03060a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: lu-in 0.7s ease-out both;
+  transition:
+    border-color 0.6s ease,
+    box-shadow 0.6s ease,
+    opacity 0.6s ease;
+}
+
+.lu-card.lu-found {
+  opacity: 0.72;
+}
+
+.lu-card.lu-reading {
+  border-color: var(--blue);
+  box-shadow: 0 0 14px rgba(143, 168, 255, 0.25);
+}
+
+.lu-card.lu-read {
+  border-color: rgba(94, 227, 176, 0.6);
+}
+
+.lu-card.lu-not-read {
+  opacity: 0.5;
+}
+
+.lu-scan {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--blue);
+  box-shadow: 0 0 10px var(--blue);
+  opacity: 0;
+}
+
+.lu-card.lu-reading .lu-scan {
+  animation: lu-scan 1.8s linear infinite;
+  animation-play-state: paused;
+}
+
+body.looking-up .lu-card.lu-reading .lu-scan {
+  animation-play-state: running;
+}
+
+.lu-site {
+  max-width: 170px;
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--blue);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lu-word {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lu-mark {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #2a3a52;
+  transition:
+    background 0.5s ease,
+    border-color 0.5s ease;
+}
+
+.lu-card.lu-read .lu-mark {
+  border-color: var(--mint);
+  background: var(--mint);
+  box-shadow: 0 0 10px rgba(94, 227, 176, 0.6);
+}
+
+.lu-card.lu-read .lu-mark::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #000;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.lu-card.lu-not-read .lu-mark::before,
+.lu-card.lu-not-read .lu-mark::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  width: 1.5px;
+  height: 11px;
+  background: var(--grey);
+  transform: rotate(45deg);
+}
+
+.lu-card.lu-not-read .lu-mark::after {
+  transform: rotate(-45deg);
+}
+
+.lu-line {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #10161f;
+}
+
+.lu-l1 {
+  width: 92%;
+  margin-top: 6px;
+}
+
+.lu-l2 {
+  width: 78%;
+}
+
+.lu-l3 {
+  width: 60%;
+}
+
+.lu-beam {
+  position: absolute;
+  left: 50%;
+  top: 104px;
+  width: 2px;
+  height: 40px;
+  margin-left: -1px;
+  background: linear-gradient(var(--blue), rgba(143, 168, 255, 0));
+  opacity: 0;
+  transform-origin: top;
+  transform: scaleY(0);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s ease;
+}
+
+.lu-card.lu-reading .lu-beam,
+.lu-card.lu-read .lu-beam {
+  opacity: 0.6;
+  transform: scaleY(1);
+}
+
+.lu-card.lu-read .lu-beam {
+  background: linear-gradient(var(--mint), rgba(94, 227, 176, 0));
+}
+
+.jarvis.centred-off ~ .lu .lu-beam,
+.jarvis.centred-off ~ .lu .lu-line {
+  display: none;
+}
+
+.jarvis.centred-off ~ .lu .lu-card {
+  height: 64px;
+}
+
+body.looking-up .stage > .system .items,
+body.looking-up .stage > .system .fireflies {
+  opacity: 0;
+}
+
+body.looking-up .orbit {
+  opacity: 0.35;
+}
+
+body.looking-up .jarvis .arcs,
+body.looking-up .jarvis .moons,
+body.looking-up .jarvis .sun {
+  opacity: 0;
+}
+
+@keyframes lu-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+}
+
+@keyframes lu-scan {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes lu-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(143, 168, 255, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(143, 168, 255, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lu-card,
+  body.looking-up .lu-card.lu-reading .lu-scan,
+  body.looking-up .lu-step.lu-now {
+    animation: none;
+  }
+}

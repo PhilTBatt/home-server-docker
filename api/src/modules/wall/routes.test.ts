@@ -12,7 +12,7 @@ import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
-const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false };
+const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false };
 
 async function buildApp(features: Features = allOn, waitMs = 40, picture?: () => Promise<WallPicture>, logs?: string[], guard = false, events?: EventSink) {
   const clock = { at: 1_000_000 };
@@ -43,7 +43,7 @@ test("Jarvis's report is kept and read back", async () => {
   const read = await app.inject({ method: "GET", url: "/wall/jarvis" });
   assert.equal(read.statusCode, 200);
   assert.equal(read.headers["cache-control"], "no-store");
-  assert.deepEqual(read.json(), { seq: 1, running: true, activity: "listening", muted: false, heard: null, said: null, saidAgeMs: null, page: null, opens: 0, backs: 0, privateNow: [] });
+  assert.deepEqual(read.json(), { seq: 1, running: true, activity: "listening", muted: false, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0, privateNow: [] });
 });
 
 test("a bad report is a 400 with the reason, and changes nothing", async () => {
@@ -554,4 +554,37 @@ test("each wrong pairing code is counted for the security page, the one that dro
   await startPairing(app);
   await app.inject({ method: "POST", url: "/wall/pair/confirm", payload: { code: "654321" } });
   assert.equal(counted.length, mostWrongCodes, "a right code isn't counted");
+});
+
+test("with WALL_LOOKUPS off a look-up's cards are dropped as they come in, and with it on they're kept for the wall, logged only as counts", async () => {
+  const lookUp = { step: "reading", searches: 2, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "not read" }, { site: "example.com", state: "found" }] };
+  for (const lookUps of [false, true]) {
+    const logs: string[] = [];
+    const clock = { at: 1_000_000 };
+    const desk = createJarvisDesk();
+    const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
+    await app.register(cookie);
+    app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, lookUps }, desk, now: () => clock.at, waitMs: 40 });
+    const posted = await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "looking", muted: null, heard: null, said: null, lookUp } });
+    assert.equal(posted.statusCode, 200);
+    assert.deepEqual(desk.view(clock.at).lookUp, lookUps ? lookUp : null);
+    assert.deepEqual((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().lookUp, lookUps ? lookUp : null);
+    clock.at += 4_200;
+    await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "thinking", muted: null, heard: null, said: null, lookUp: { ...lookUp, step: "answering" } } });
+    clock.at += 1_000;
+    await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "speaking", muted: null, heard: null, said: null } });
+    const told = logs.map((line) => JSON.parse(line) as { msg: string; wall?: unknown }).filter((line) => line.msg.includes("look-up"));
+    if (!lookUps) {
+      assert.deepEqual(told, []);
+      continue;
+    }
+    assert.deepEqual(
+      told.map((line) => [line.msg, line.wall]),
+      [
+        ["a look-up went up on the wall", { lookUp: { started: true, step: "reading" } }],
+        ["a look-up came off the wall", { lookUp: { ended: true, lastStep: "answering", shownMs: 5_200, searches: 2, cards: 3, found: 1, read: 1, notRead: 1, stillReading: 0 } }],
+      ],
+    );
+    assert.ok(logs.every((line) => !line.includes("example.")), "no site's name is ever logged");
+  }
 });

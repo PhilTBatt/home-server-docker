@@ -52,11 +52,11 @@ export function clockOf(ms) {
 }
 
 /**
- * @param {{ music: WallMusic | null, playing: { title: string, by: string } | null, opened: boolean, middle: boolean, resting: boolean, morningOn: boolean, bedtime: boolean }} state
+ * @param {{ music: WallMusic | null, playing: { title: string, by: string } | null, opened: boolean, middle: boolean, resting: boolean, morningOn: boolean, bedtime: boolean, lookingUp?: boolean }} state
  * @returns {boolean}
  */
 export function musicShown(state) {
-  return state.music !== null && state.playing !== null && !state.opened && !state.middle && !state.resting && !state.morningOn && !state.bedtime;
+  return state.music !== null && state.playing !== null && !state.opened && !state.middle && !state.resting && !state.morningOn && !state.bedtime && state.lookingUp !== true;
 }
 
 /**

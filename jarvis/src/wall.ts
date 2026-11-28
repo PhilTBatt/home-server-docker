@@ -1,5 +1,6 @@
 import type { EarsVoice } from "./ears-client.js";
 import { hubApiUrl } from "./hub-tools.js";
+import type { Ended, LookUpProgress, LookUpSite, Progress, SiteState, Watching } from "./look-up.js";
 import type { Heard } from "./talk.js";
 
 export const wallSendMs = 3_000;
@@ -12,14 +13,22 @@ export const wordsShownMs = 45_000;
 export const mostSaidChars = 600;
 export const captionChars = 160;
 export const slots = 5;
+export const mostCards = 4;
+export const mostSiteChars = 64;
+export const mostSearches = 99;
+export const lookUpLingerMs = 20_000;
+export const sitePattern = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 
 export type WallActivity = "waiting" | "heard" | "listening" | "thinking" | "looking" | "speaking" | "done" | "needs";
 export type WallVoice = "owner" | "other" | "unknown";
 export type WallHeard = { text: string; voice: WallVoice | null; slot: number | null };
-export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null };
+export type WallLookUpStep = "asking" | "searching" | "reading" | "answering";
+export type WallCard = { site: string; state: SiteState };
+export type WallLookUp = { step: WallLookUpStep; searches: number; cards: WallCard[] };
+export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp };
 export type SpokenPiece = { text: string; ms: number };
 export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void };
-export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; quiet: WallChat };
+export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; quiet: WallChat };
 export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; quiet(): boolean; ready(): Promise<string>; close(): void };
 export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
@@ -66,6 +75,21 @@ export function activityOf(counts: Counts, at: number): WallActivity {
   if (counts.thinking > 0) return "thinking";
   if (at < counts.doneUntil) return "done";
   return "waiting";
+}
+
+export function wallCards(sites: readonly LookUpSite[], most = mostCards): WallCard[] {
+  const fit: WallCard[] = [];
+  for (const one of sites) if (one.site.length <= mostSiteChars && sitePattern.test(one.site) && !fit.some((had) => had.site === one.site)) fit.push({ site: one.site, state: one.state });
+  if (fit.length <= most) return fit;
+  const chosen = new Set(fit.filter((one) => one.state !== "found").slice(0, most));
+  for (const one of fit) if (chosen.size < most && one.state === "found") chosen.add(one);
+  return fit.filter((one) => chosen.has(one));
+}
+
+export function wallLookUp(progress: LookUpProgress): WallLookUp {
+  const cards = wallCards(progress.sites);
+  const searches = Math.min(mostSearches, Math.max(0, Math.floor(progress.searches)));
+  return { step: cards.length > 0 ? "reading" : searches > 0 ? "searching" : "asking", searches, cards };
 }
 
 function tail(text: string): string {
@@ -147,6 +171,20 @@ export function createWall(deps: WallDeps): Wall {
   let heardTimer: ReturnType<typeof setTimeout> | null = null;
   let saidTimer: ReturnType<typeof setTimeout> | null = null;
   let voiced = false;
+  let lookUp: WallLookUp | null = null;
+  let lookUps = 0;
+  let lookUpShown = 0;
+  let lookUpTimer: ReturnType<typeof setTimeout> | null = null;
+  const dropLookUp = () => {
+    if (lookUpTimer !== null) clearTimeout(lookUpTimer);
+    lookUpTimer = null;
+    if (lookUp === null) return;
+    lookUp = null;
+    pump();
+  };
+  const dropAnswered = () => {
+    if (lookUp?.step === "answering") dropLookUp();
+  };
   const captionTimers = new Set<ReturnType<typeof setTimeout>>();
   const stopCaptions = () => {
     for (const timer of captionTimers) clearTimeout(timer);
@@ -172,7 +210,7 @@ export function createWall(deps: WallDeps): Wall {
 
   const report = (): WallReport => {
     settle();
-    return { activity: activityOf(counts, now()), muted, heard, said };
+    return { activity: activityOf(counts, now()), muted, heard, said, ...(lookUp === null ? {} : { lookUp }) };
   };
 
   const pump = () => {
@@ -234,6 +272,7 @@ export function createWall(deps: WallDeps): Wall {
         const captions = voiced;
         counts.thinking++;
         if (words) {
+          dropAnswered();
           said = null;
           stopCaptions();
           if (saidTimer !== null) clearTimeout(saidTimer);
@@ -250,6 +289,7 @@ export function createWall(deps: WallDeps): Wall {
             if (!words || ended || delta === "") return;
             text = tail(text + delta);
             if (captions) return;
+            dropAnswered();
             said = text.trim() === "" ? null : text.trim();
             pump();
           },
@@ -319,10 +359,40 @@ export function createWall(deps: WallDeps): Wall {
         if (!words) return;
         const text = got.text.replace(/\s+/g, " ").trim();
         if (text === "") return;
+        dropAnswered();
         heard = { text, ...voiceOnWall(got.voice, slotFor) };
         stopCaptions();
         forgetLater("heard");
         pump();
+      },
+      lookUp() {
+        if (!words) return { progress() {}, end() {} };
+        const id = ++lookUps;
+        const progress: Progress = (got) => {
+          if (id < lookUpShown) return;
+          lookUpShown = id;
+          if (lookUpTimer !== null) clearTimeout(lookUpTimer);
+          lookUpTimer = null;
+          lookUp = wallLookUp(got);
+          pump();
+        };
+        return {
+          progress,
+          end(ended: Ended) {
+            if (id !== lookUpShown || lookUp === null || lookUp.step === "answering") return;
+            if (ended !== "answered") return dropLookUp();
+            lookUp = { ...lookUp, step: "answering" };
+            const timer = setTimeout(() => {
+              if (lookUpTimer !== timer) return;
+              lookUpTimer = null;
+              lookUp = null;
+              pump();
+            }, lookUpLingerMs);
+            timer.unref?.();
+            lookUpTimer = timer;
+            pump();
+          },
+        };
       },
       get quiet() {
         return words ? makeChat(false) : chat;
@@ -334,6 +404,7 @@ export function createWall(deps: WallDeps): Wall {
   return {
     chat: makeChat(true),
     async during(kind, work) {
+      if (kind === "speaking") dropAnswered();
       if (kind === "speaking") counts.playing++;
       else counts.looking++;
       pump();
@@ -385,6 +456,7 @@ export function createWall(deps: WallDeps): Wall {
       wakeTimers.clear();
       if (heardTimer !== null) clearTimeout(heardTimer);
       if (saidTimer !== null) clearTimeout(saidTimer);
+      if (lookUpTimer !== null) clearTimeout(lookUpTimer);
       stopCaptions();
     },
   };
@@ -413,9 +485,9 @@ export function playOnWall<Parts extends { play: (sound: Uint8Array, signal: Abo
   };
 }
 
-export function lookingOnWall<Ask extends (question: string, signal: AbortSignal) => Promise<unknown>>(ask: Ask, wall: Wall | undefined): Ask {
+export function lookingOnWall<Ask extends (question: string, signal: AbortSignal, progress?: Progress) => Promise<unknown>>(ask: Ask, wall: Wall | undefined): Ask {
   if (wall === undefined) return ask;
-  return ((question: string, signal: AbortSignal) => wall.during("looking", () => ask(question, signal))) as Ask;
+  return ((question: string, signal: AbortSignal, progress?: Progress) => wall.during("looking", () => ask(question, signal, progress))) as unknown as Ask;
 }
 
 export function hubWall(token: string, url = hubApiUrl): WallSend {

@@ -4,7 +4,7 @@
  * @typedef {"waiting" | "heard" | "listening" | "thinking" | "looking" | "speaking" | "done" | "needs"} Activity
  * @typedef {"waiting" | "heard" | "listening" | "thinking" | "looking" | "speaking" | "done" | "needs" | "muted" | "sleepy" | "guest" | "off" | "lost"} Pose
  * @typedef {{ text: string, voice: "owner" | "other" | "unknown" | null, slot: number | null, ageMs: number }} WallHeard
- * @typedef {{ seq: number, running: boolean, activity: Activity, muted: boolean | null, heard: WallHeard | null, said: string | null, saidAgeMs: number | null }} JarvisView
+ * @typedef {{ seq: number, running: boolean, activity: Activity, muted: boolean | null, heard: WallHeard | null, said: string | null, saidAgeMs: number | null, lookUp?: unknown }} JarvisView
  * @typedef {{ key: string, label: string, value: string, note: string, colour: string, needs: boolean }} WallItem
  * @typedef {{ leaves: string, expected: string, platform: string | null, to: string, cancelled: boolean, late: boolean, inMinutes: number | null }} WallTrain
  * @typedef {{ text: string, due: string, from: string }} WallTimer

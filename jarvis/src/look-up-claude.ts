@@ -4,7 +4,7 @@ import { access, constants, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { helperSystem, noNumbers, type Helped, type Helper, type HelperNumbers } from "./look-up.js";
+import { helperSystem, noNumbers, type Helped, type Helper, type HelperNumbers, type LookUpProgress, type SiteState } from "./look-up.js";
 import { siteOf } from "./web-guard-rules.js";
 
 export const helperTools = ["WebSearch", "WebFetch"];
@@ -102,7 +102,7 @@ export function helperEnv(credential: Record<string, string>, home: string, path
   return { PATH: path, HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1", ...credential };
 }
 
-type Block = { type?: unknown; id?: unknown; name?: unknown; input?: unknown; tool_use_id?: unknown; content?: unknown };
+type Block = { type?: unknown; id?: unknown; name?: unknown; input?: unknown; tool_use_id?: unknown; content?: unknown; is_error?: unknown };
 
 function blocksOf(message: unknown): Block[] {
   const content = (message as { message?: { content?: unknown } } | null)?.message?.content;
@@ -157,71 +157,124 @@ export function safeError(text: string): string {
     .slice(0, 200);
 }
 
-export function readRun(out: string, code: number | null, err: string): Helped {
+export type RunReader = { line(raw: string): boolean; progress(): LookUpProgress; finish(code: number | null, err: string): Helped };
+
+export function runReader(): RunReader {
   const numbers: HelperNumbers = { ...noNumbers };
   const searchIds = new Set<string>();
   const fetches = new Map<string, string | null>();
+  const fetchEnds = new Map<string, boolean>();
   const refusedIds = new Set<string>();
   const found: string[] = [];
+  const seen: string[] = [];
   let refusedOther = 0;
   let answer: string | null = null;
   let error: string | null = null;
   let finished = false;
   let extraTools = false;
-  for (const raw of out.split("\n")) {
-    if (raw.trim() === "") continue;
-    let line: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed !== "object" || parsed === null) continue;
-      line = parsed as Record<string, unknown>;
-    } catch {
-      continue;
-    }
-    if (line.type === "system" && line.subtype === "init") {
-      numbers.credential = typeof line.apiKeySource === "string" ? line.apiKeySource : null;
-      numbers.version = typeof line.claude_code_version === "string" ? line.claude_code_version : null;
-      if (Array.isArray(line.tools) && line.tools.some((tool) => !helperTools.includes(String(tool)))) extraTools = true;
-    } else if (line.type === "assistant") {
-      for (const block of blocksOf(line)) {
-        if (block.type !== "tool_use" || typeof block.id !== "string") continue;
-        if (block.name === "WebSearch") searchIds.add(block.id);
-        else if (block.name === "WebFetch") fetches.set(block.id, typeof (block.input as { url?: unknown } | null)?.url === "string" ? siteOf((block.input as { url: string }).url) : null);
+  const see = (site: string | null) => {
+    if (site !== null && found.includes(site) && !seen.includes(site)) seen.push(site);
+  };
+  const stateOf = (site: string): SiteState => {
+    const ids = [...fetches.entries()].filter(([, one]) => one === site).map(([id]) => id);
+    if (ids.some((id) => fetchEnds.get(id) === true)) return "read";
+    if (ids.some((id) => !fetchEnds.has(id))) return "reading";
+    if (ids.length > 0) return "not read";
+    return "found";
+  };
+  return {
+    line(raw) {
+      if (raw.trim() === "") return false;
+      let line: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (typeof parsed !== "object" || parsed === null) return false;
+        line = parsed as Record<string, unknown>;
+      } catch {
+        return false;
       }
-    } else if (line.type === "user") {
-      for (const block of blocksOf(line)) if (block.type === "tool_result" && typeof block.tool_use_id === "string" && searchIds.has(block.tool_use_id)) found.push(...linkedSites(textOf(block.content)));
-    } else if (line.type === "result") {
-      finished = true;
-      const ok = line.subtype === "success" && line.is_error !== true;
-      answer = ok && typeof line.result === "string" ? line.result : null;
-      if (!ok) error = safeError(`Claude Code said: ${typeof line.subtype === "string" ? line.subtype : "error"}${typeof line.result === "string" && line.result !== "" ? `: ${line.result}` : ""}`);
-      numbers.steps = count(line.num_turns);
-      numbers.helperMs = count(line.duration_ms);
-      numbers.startMs = count(line.time_to_request_ms);
-      numbers.costEstimateUsd = count(line.total_cost_usd);
-      const used = tokens(line);
-      numbers.inputTokens = used.input;
-      numbers.outputTokens = used.output;
-      for (const denial of Array.isArray(line.permission_denials) ? line.permission_denials : []) {
-        const id = (denial as { tool_use_id?: unknown } | null)?.tool_use_id;
-        if (typeof id === "string" && fetches.has(id)) refusedIds.add(id);
-        else refusedOther++;
+      if (line.type === "system" && line.subtype === "init") {
+        numbers.credential = typeof line.apiKeySource === "string" ? line.apiKeySource : null;
+        numbers.version = typeof line.claude_code_version === "string" ? line.claude_code_version : null;
+        if (Array.isArray(line.tools) && line.tools.some((tool) => !helperTools.includes(String(tool)))) extraTools = true;
+        return false;
       }
-    }
-  }
-  if (extraTools) {
-    answer = null;
-    error = otherTools;
-  } else if (!finished) error = safeError(`${noResult}${code === null ? "" : ` It exited with ${code}.`}${err.trim() === "" ? "" : ` ${err}`}`);
-  const sites = (ids: Iterable<string>) => unique([...ids].map((id) => fetches.get(id)).filter((site): site is string => typeof site === "string"));
-  numbers.searches = searchIds.size;
-  numbers.opened = fetches.size - refusedIds.size;
-  numbers.refused = refusedIds.size + refusedOther;
-  return { answer, error, numbers, found: unique(found), opened: sites([...fetches.keys()].filter((id) => !refusedIds.has(id))), refused: sites(refusedIds) };
+      if (line.type === "assistant") {
+        let moved = false;
+        for (const block of blocksOf(line)) {
+          if (block.type !== "tool_use" || typeof block.id !== "string") continue;
+          if (block.name === "WebSearch") {
+            moved = moved || !searchIds.has(block.id);
+            searchIds.add(block.id);
+          } else if (block.name === "WebFetch") {
+            const site = typeof (block.input as { url?: unknown } | null)?.url === "string" ? siteOf((block.input as { url: string }).url) : null;
+            fetches.set(block.id, site);
+            see(site);
+            moved = moved || (site !== null && seen.includes(site));
+          }
+        }
+        return moved;
+      }
+      if (line.type === "user") {
+        let moved = false;
+        for (const block of blocksOf(line)) {
+          if (block.type !== "tool_result" || typeof block.tool_use_id !== "string") continue;
+          if (searchIds.has(block.tool_use_id)) {
+            const sites = linkedSites(textOf(block.content));
+            found.push(...sites);
+            for (const site of sites) see(site);
+            moved = moved || sites.length > 0;
+          } else if (fetches.has(block.tool_use_id) && !fetchEnds.has(block.tool_use_id)) {
+            fetchEnds.set(block.tool_use_id, block.is_error !== true);
+            const site = fetches.get(block.tool_use_id);
+            moved = moved || (typeof site === "string" && seen.includes(site));
+          }
+        }
+        return moved;
+      }
+      if (line.type === "result") {
+        finished = true;
+        const ok = line.subtype === "success" && line.is_error !== true;
+        answer = ok && typeof line.result === "string" ? line.result : null;
+        if (!ok) error = safeError(`Claude Code said: ${typeof line.subtype === "string" ? line.subtype : "error"}${typeof line.result === "string" && line.result !== "" ? `: ${line.result}` : ""}`);
+        numbers.steps = count(line.num_turns);
+        numbers.helperMs = count(line.duration_ms);
+        numbers.startMs = count(line.time_to_request_ms);
+        numbers.costEstimateUsd = count(line.total_cost_usd);
+        const used = tokens(line);
+        numbers.inputTokens = used.input;
+        numbers.outputTokens = used.output;
+        for (const denial of Array.isArray(line.permission_denials) ? line.permission_denials : []) {
+          const id = (denial as { tool_use_id?: unknown } | null)?.tool_use_id;
+          if (typeof id === "string" && fetches.has(id)) refusedIds.add(id);
+          else refusedOther++;
+        }
+      }
+      return false;
+    },
+    progress() {
+      return { searches: searchIds.size, sites: seen.map((site) => ({ site, state: stateOf(site) })) };
+    },
+    finish(code, err) {
+      const ended = { answer, error };
+      if (extraTools) {
+        ended.answer = null;
+        ended.error = otherTools;
+      } else if (!finished) ended.error = safeError(`${noResult}${code === null ? "" : ` It exited with ${code}.`}${err.trim() === "" ? "" : ` ${err}`}`);
+      const sites = (ids: Iterable<string>) => unique([...ids].map((id) => fetches.get(id)).filter((site): site is string => typeof site === "string"));
+      return { answer: ended.answer, error: ended.error, numbers: { ...numbers, searches: searchIds.size, opened: fetches.size - refusedIds.size, refused: refusedIds.size + refusedOther }, found: unique(found), opened: sites([...fetches.keys()].filter((id) => !refusedIds.has(id))), refused: sites(refusedIds) };
+    },
+  };
+}
+
+export function readRun(out: string, code: number | null, err: string): Helped {
+  const reader = runReader();
+  for (const raw of out.split("\n")) reader.line(raw);
+  return reader.finish(code, err);
 }
 
 export function claudeHelper(settings: ClaudeHelperSettings): Helper {
-  return async (question, signal) => {
+  return async (question, signal, progress) => {
     const failed = (error: string): Helped => ({ answer: null, error, numbers: { ...noNumbers }, found: [], opened: [], refused: [] });
     const program = settings.program === undefined ? await findProgram() : settings.program;
     if (program === null) return failed(noProgram);
@@ -241,15 +294,28 @@ export function claudeHelper(settings: ClaudeHelperSettings): Helper {
         const child = spawn(program, helperArgs(settings.model, helperSettings(settings.node ?? process.execPath, guard)), { cwd: home, env: helperEnv(settings.credential, home, settings.path ?? process.env.PATH ?? ""), stdio: ["pipe", "pipe", "pipe"] });
         child.stdin.on("error", () => {});
         child.stdin.end(question);
-        let out = "";
+        const reader = runReader();
+        let partial = "";
         let err = "";
+        const take = (raw: string) => {
+          if (!reader.line(raw) || signal.aborted || progress === undefined) return;
+          try {
+            progress(reader.progress());
+          } catch {
+            return;
+          }
+        };
         let hard: NodeJS.Timeout | undefined;
         const stop = () => {
           child.kill("SIGTERM");
           hard = setTimeout(() => child.kill("SIGKILL"), settings.killAfterMs ?? killAfterMs);
         };
         signal.addEventListener("abort", stop, { once: true });
-        child.stdout.setEncoding("utf8").on("data", (piece: string) => (out += piece));
+        child.stdout.setEncoding("utf8").on("data", (piece: string) => {
+          const lines = (partial + piece).split("\n");
+          partial = lines.pop() ?? "";
+          for (const raw of lines) take(raw);
+        });
         child.stderr.setEncoding("utf8").on("data", (piece: string) => (err = (err + piece).slice(-2_000)));
         const done = (helped: Helped) => {
           clearTimeout(hard);
@@ -257,7 +323,12 @@ export function claudeHelper(settings: ClaudeHelperSettings): Helper {
           resolve(helped);
         };
         child.on("error", (problem) => done(failed(safeError(`Claude Code couldn't start: ${problem.message}`))));
-        child.on("close", (code) => done(signal.aborted ? { ...readRun(out, code, err), answer: null, error: "stopped" } : readRun(out, code, err)));
+        child.on("close", (code) => {
+          take(partial);
+          partial = "";
+          const read = reader.finish(code, err);
+          done(signal.aborted ? { ...read, answer: null, error: "stopped" } : read);
+        });
       });
     } finally {
       await rm(home, { recursive: true, force: true }).catch(() => {});

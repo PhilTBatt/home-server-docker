@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activities, createJarvisDesk, mostHeardChars, mostSaidChars, readReport, runningMs, wordsKeptMs, type JarvisReport } from "./jarvis.js";
+import { activities, createJarvisDesk, lookUpKeptMs, lookUpSteps, mostCards, mostHeardChars, mostSaidChars, mostSearches, mostSiteChars, readReport, runningMs, siteStates, wordsKeptMs, type JarvisReport, type LookUp } from "./jarvis.js";
 import { pageShownMs } from "./pages.js";
 
-const quiet: JarvisReport = { activity: "waiting", muted: false, heard: null, said: null };
+const quiet: JarvisReport = { activity: "waiting", muted: false, heard: null, said: null, lookUp: null };
 
 test("a report is read when it has every part right", () => {
-  assert.deepEqual(readReport({ activity: "speaking", muted: false, heard: { text: "what's on tomorrow", voice: "owner", slot: null }, said: "Bins go out tonight." }), { activity: "speaking", muted: false, heard: { text: "what's on tomorrow", voice: "owner", slot: null }, said: "Bins go out tonight." });
+  assert.deepEqual(readReport({ activity: "speaking", muted: false, heard: { text: "what's on tomorrow", voice: "owner", slot: null }, said: "Bins go out tonight." }), { activity: "speaking", muted: false, heard: { text: "what's on tomorrow", voice: "owner", slot: null }, said: "Bins go out tonight.", lookUp: null });
 });
 
 test("every activity is allowed, and nothing else", () => {
@@ -15,12 +15,12 @@ test("every activity is allowed, and nothing else", () => {
 });
 
 test("muted, heard and said can be left out, and count as unknown or nothing", () => {
-  assert.deepEqual(readReport({ activity: "waiting" }), { activity: "waiting", muted: null, heard: null, said: null });
+  assert.deepEqual(readReport({ activity: "waiting" }), { activity: "waiting", muted: null, heard: null, said: null, lookUp: null });
 });
 
 test("anything that isn't an object, or has other fields, is refused", () => {
   for (const body of [null, "waiting", [], 1]) assert.deepEqual(readReport(body), { refused: "Send a JSON object with activity, muted, heard and said" });
-  assert.deepEqual(readReport({ ...quiet, words: "hi" }), { refused: "Only activity, muted, heard, said are allowed" });
+  assert.deepEqual(readReport({ ...quiet, words: "hi" }), { refused: "Only activity, muted, heard, said, lookUp are allowed" });
   assert.deepEqual(readReport({ ...quiet, heard: { text: "hi", voice: null, slot: null, who: "pat" } }), { refused: "heard must be null or an object with text, voice and slot" });
 });
 
@@ -51,18 +51,18 @@ test("words are tidied and cut to their limits", () => {
 });
 
 test("before Jarvis reports, the desk says he isn't running", () => {
-  assert.deepEqual(createJarvisDesk().view(1000), { seq: 0, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, page: null, opens: 0, backs: 0 });
+  assert.deepEqual(createJarvisDesk().view(1000), { seq: 0, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0 });
 });
 
 test("a report is shown with how long ago the words came, and moves seq on", () => {
   const desk = createJarvisDesk();
-  assert.equal(desk.report({ activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2 }, said: null }, 1000), 1);
-  assert.deepEqual(desk.view(1500), { seq: 1, running: true, activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2, ageMs: 500 }, said: null, saidAgeMs: null, page: null, opens: 0, backs: 0 });
+  assert.equal(desk.report({ activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2 }, said: null, lookUp: null }, 1000), 1);
+  assert.deepEqual(desk.view(1500), { seq: 1, running: true, activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2, ageMs: 500 }, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0 });
 });
 
 test("the same report again keeps seq and the words' ages, so a heartbeat wakes nobody", () => {
   const desk = createJarvisDesk();
-  const report: JarvisReport = { activity: "speaking", muted: false, heard: { text: "hi", voice: null, slot: null }, said: "Hello." };
+  const report: JarvisReport = { activity: "speaking", muted: false, heard: { text: "hi", voice: null, slot: null }, said: "Hello.", lookUp: null };
   desk.report(report, 1000);
   assert.equal(desk.report({ ...report, heard: { text: "hi", voice: null, slot: null } }, 21_000), 1);
   const view = desk.view(21_000);
@@ -115,9 +115,9 @@ test("new words after forgotten ones are shown", () => {
 
 test("with no report for a while he counts as not running, and his state is dropped", () => {
   const desk = createJarvisDesk();
-  desk.report({ activity: "speaking", muted: true, heard: { text: "hi", voice: null, slot: null }, said: "Hi." }, 1000);
+  desk.report({ activity: "speaking", muted: true, heard: { text: "hi", voice: null, slot: null }, said: "Hi.", lookUp: null }, 1000);
   assert.equal(desk.view(1000 + runningMs).running, true);
-  assert.deepEqual(desk.view(1001 + runningMs), { seq: 2, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, page: null, opens: 0, backs: 0 });
+  assert.deepEqual(desk.view(1001 + runningMs), { seq: 2, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0 });
   assert.equal(desk.view(5000 + runningMs).seq, 2);
   assert.equal(desk.report({ ...quiet }, 6000 + runningMs), 3);
 });
@@ -193,4 +193,61 @@ test("a page opening wakes a screen waiting on the long poll", { timeout: 5_000 
   const started = Date.now();
   await waiting;
   assert.ok(Date.now() - started < 2_000);
+});
+
+const looking: LookUp = { step: "reading", searches: 2, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "found" }] };
+
+test("a look-up is read with its step, how many searches and up to four cards, each a site and how far it got", () => {
+  assert.deepEqual((readReport({ ...quiet, activity: "looking", lookUp: looking }) as JarvisReport).lookUp, looking);
+  for (const step of lookUpSteps) assert.equal((readReport({ ...quiet, lookUp: { ...looking, step } }) as JarvisReport).lookUp?.step, step);
+  for (const state of siteStates) assert.equal((readReport({ ...quiet, lookUp: { ...looking, cards: [{ site: "example.org", state }] } }) as JarvisReport).lookUp?.cards[0].state, state);
+  assert.equal((readReport({ ...quiet, lookUp: { ...looking, searches: mostSearches } }) as JarvisReport).lookUp?.searches, 99);
+  assert.equal((readReport({ ...quiet, lookUp: null }) as JarvisReport).lookUp, null);
+  assert.equal((readReport(quiet) as JarvisReport).lookUp, null);
+});
+
+test("a look-up that's the wrong shape is refused with why", () => {
+  const card = { site: "example.org", state: "read" };
+  const cases: Array<[unknown, string]> = [
+    ["reading", "lookUp must be null or an object with step, searches and cards"],
+    [{ ...looking, question: "what's new" }, "lookUp must be null or an object with step, searches and cards"],
+    [{ ...looking, step: "thinking" }, "lookUp.step must be one of asking, searching, reading, answering"],
+    [{ ...looking, searches: -1 }, "lookUp.searches must be a whole number from 0 to 99"],
+    [{ ...looking, searches: 100 }, "lookUp.searches must be a whole number from 0 to 99"],
+    [{ ...looking, searches: 1.5 }, "lookUp.searches must be a whole number from 0 to 99"],
+    [{ ...looking, searches: "2" }, "lookUp.searches must be a whole number from 0 to 99"],
+    [{ ...looking, cards: "example.org" }, "lookUp.cards must be a list of at most 4"],
+    [{ ...looking, cards: Array.from({ length: mostCards + 1 }, (_, i) => ({ site: `s${i}.example`, state: "found" })) }, "lookUp.cards must be a list of at most 4"],
+    [{ ...looking, cards: ["example.org"] }, "each of lookUp.cards must be an object with site and state"],
+    [{ ...looking, cards: [{ ...card, title: "Releases" }] }, "each of lookUp.cards must be an object with site and state"],
+    [{ ...looking, cards: [{ ...card, state: "opened" }] }, "each card's state must be one of found, reading, read, not read"],
+    [{ ...looking, cards: [{ ...card, site: 5 }] }, "each card's site must be a site's name"],
+  ];
+  for (const [lookUp, refused] of cases) assert.deepEqual(readReport({ ...quiet, lookUp }), { refused }, JSON.stringify(lookUp));
+});
+
+test("a card whose site isn't a plain site name of up to 64 characters, ending in a dot and a name, is dropped, not shown, and so is a second card for the same site", () => {
+  const long = `${"a".repeat(mostSiteChars - 8)}.example`;
+  const cards = [long, `a${long}`, "Example.org", "[::1]", "a b.example", "", "a..example", "xn--bcher-kva.example", "192.168.0.1", "localhost", "example.org"].map((site) => ({ site, state: "found" }));
+  const read = (sites: typeof cards) => (readReport({ ...quiet, lookUp: { ...looking, cards: sites } }) as JarvisReport).lookUp?.cards.map((one) => one.site);
+  assert.deepEqual(read(cards.slice(0, 4)), [long]);
+  assert.deepEqual(read(cards.slice(4, 8)), ["xn--bcher-kva.example"]);
+  assert.deepEqual(read([...cards.slice(8), { site: "example.org", state: "read" }]), ["example.org"], "an address that's only numbers, or a name with no dot, is dropped too");
+});
+
+test("a look-up that changes moves seq on and is shown, the same one again on a heartbeat doesn't, and one unchanged for 90 seconds stops showing", () => {
+  const desk = createJarvisDesk();
+  desk.report({ ...quiet, activity: "looking" }, 1000);
+  assert.equal(desk.report({ ...quiet, activity: "looking", lookUp: looking }, 2000), 2);
+  assert.deepEqual(desk.view(2000).lookUp, looking);
+  assert.equal(desk.report({ ...quiet, activity: "looking", lookUp: { ...looking, cards: [...looking.cards] } }, 20_000), 2, "the same cards again wake nobody");
+  assert.equal(desk.report({ ...quiet, activity: "looking", lookUp: { ...looking, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "read" }] } }, 30_000), 3);
+  assert.equal(desk.report({ ...quiet, activity: "looking", lookUp: { ...looking, searches: 3, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "read" }] } }, 40_000), 4);
+  assert.equal(desk.report({ ...quiet, activity: "thinking", lookUp: { ...looking, step: "answering", searches: 3, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "read" }] } }, 50_000), 5);
+  const last = { ...looking, step: "answering" as const, searches: 3, cards: [{ site: "example.org", state: "read" as const }, { site: "example.net", state: "read" as const }] };
+  for (let at = 70_000; at <= 50_000 + lookUpKeptMs; at += 20_000) desk.report({ ...quiet, activity: "thinking", lookUp: last }, at);
+  assert.deepEqual(desk.view(50_000 + lookUpKeptMs).lookUp, last);
+  assert.equal(desk.view(50_001 + lookUpKeptMs).lookUp, null);
+  assert.equal(desk.report({ ...quiet }, 60_000 + lookUpKeptMs), 6);
+  assert.equal(desk.view(60_000 + lookUpKeptMs).lookUp, null);
 });

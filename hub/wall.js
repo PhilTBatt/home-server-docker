@@ -16,6 +16,7 @@ import { isPhonePage, phoneView } from "./wall-phone.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
+import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -74,8 +75,8 @@ const bubble = byId("bubble");
 const fitChipBox = byId("fit-chip");
 const fps = byId("fps");
 
-/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string }} */
-const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "", nextKey: "" };
+/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string, lookUpKey: string }} */
+const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "", nextKey: "", lookUpKey: "" };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
@@ -1409,7 +1410,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) {
     list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
@@ -1603,8 +1604,13 @@ export function render() {
   setText(label, poseLabels[pose]);
   poseBox.setAttribute("aria-label", `Jarvis: ${poseLabels[pose]}`);
   const chosen = pages.opened === null ? currentMiddle() : null;
+  const lookUp = connected && isWallLookUp(state.jarvis?.lookUp) ? state.jarvis.lookUp : null;
+  const lookUpOn = lookUpShown({ lookUp, opened: pages.opened !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime" });
+  document.body.classList.toggle("looking-up", lookUpOn);
+  byId("lu").setAttribute("aria-hidden", String(!lookUpOn));
+  if (lookUpOn && lookUp !== null) showLookUp(lookUp);
   const music = isWallMusic(picture?.music) ? picture.music : null;
-  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime" });
+  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
   document.body.classList.toggle("music-on", musicOn);
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   const spot = jarvisSpot();
@@ -1636,6 +1642,39 @@ export function render() {
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
     caption.style.setProperty("--voice", words.colour);
   }
+}
+
+/**
+ * @param {import("./wall-lookup.js").WallLookUp} lookUp
+ */
+function showLookUp(lookUp) {
+  const view = lookUpView(lookUp);
+  const key = JSON.stringify(view);
+  if (key === state.lookUpKey) return;
+  state.lookUpKey = key;
+  /** @param {string} tag @param {string} className @param {string} text */
+  const worded = (tag, className, text) => {
+    const one = made(tag, className);
+    one.textContent = text;
+    return one;
+  };
+  byId("lu-steps").replaceChildren(...view.steps.map((step) => worded("span", `lu-step lu-${step.lit}`, step.label)));
+  const box = byId("lu-cards");
+  const wanted = view.cards.map((card) => card.site);
+  for (const one of [...box.children]) if (!wanted.includes(one.getAttribute("data-site") ?? "")) one.remove();
+  view.cards.forEach((card, i) => {
+    let one = /** @type {HTMLElement | undefined} */ ([...box.children].find((child) => child.getAttribute("data-site") === card.site));
+    if (one === undefined) {
+      one = made("section", "lu-card");
+      one.setAttribute("data-site", card.site);
+      one.append(made("span", "lu-scan"), worded("span", "lu-site", card.site), made("span", "lu-word"), made("span", "lu-mark"), made("span", "lu-line lu-l1"), made("span", "lu-line lu-l2"), made("span", "lu-line lu-l3"), made("span", "lu-beam"));
+    }
+    if (box.children[i] !== one) box.insertBefore(one, box.children[i] ?? null);
+    const kind = `lu-card lu-${card.state.replace(" ", "-")}`;
+    if (one.className !== kind) one.className = kind;
+    one.setAttribute("aria-label", `${card.site}: ${card.word}`);
+    setText(/** @type {HTMLElement} */ (one.querySelector(".lu-word")), card.word);
+  });
 }
 
 /**

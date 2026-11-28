@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { helperSystem, noNumbers } from "./look-up.js";
-import { claudeHelper, findProgram, guardCommand, guardFile, guardSeconds, helperArgs, helperEnv, helperSettings, helperTurns, noGuard, noProgram, noResult, otherTools, planToken, programNames, readRun, safeError } from "./look-up-claude.js";
+import { claudeHelper, findProgram, guardCommand, guardFile, guardSeconds, helperArgs, helperEnv, helperSettings, helperTurns, noGuard, noProgram, noResult, otherTools, planToken, programNames, readRun, runReader, safeError } from "./look-up-claude.js";
+import type { LookUpProgress } from "./look-up.js";
 
 const init = { type: "system", subtype: "init", tools: ["WebFetch", "WebSearch"], apiKeySource: "none", claude_code_version: "2.1.327" };
 const search = (id: string, query: string) => ({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "WebSearch", input: { query } }] } });
@@ -257,5 +258,114 @@ test("stopping a look-up ends the program, with a harder stop if it ignores the 
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  }
+});
+
+const fetchEnded = (id: string, failed = false) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, ...(failed ? { is_error: true } : {}), content: failed ? "PreToolUse:WebFetch hook error" : "The page" }] } });
+
+test("as a run streams, each search, each site found and each of their pages asked for, read or not read moves its progress on, in the order they came, and a page whose site wasn't in the results never shows", () => {
+  const reader = runReader();
+  const steps: Array<[boolean, LookUpProgress]> = [];
+  const take = (line: unknown) => steps.push([reader.line(JSON.stringify(line)), reader.progress()]);
+  take(init);
+  take(search("s1", "q"));
+  take(links("s1", ["https://www.example.org/a", "https://example.net/b", "https://example.org/c"]));
+  take(fetched("f1", "https://example.net/b"));
+  take(fetchEnded("f1"));
+  take(fetched("f2", "https://example.com/c"));
+  take(fetchEnded("f2", true));
+  take(fetched("f3", "https://call-this-number.example/now"));
+  take(fetchEnded("f3"));
+  take(result());
+  assert.deepEqual(
+    steps.map(([moved]) => moved),
+    [false, true, true, true, true, false, false, false, false, false],
+    "only a search, sites found, and a page of a site in the results asked for or ending count as moving on",
+  );
+  assert.deepEqual(steps[1][1], { searches: 1, sites: [] });
+  assert.deepEqual(steps[2][1].sites, [
+    { site: "example.org", state: "found" },
+    { site: "example.net", state: "found" },
+  ]);
+  assert.deepEqual(steps[3][1].sites[1], { site: "example.net", state: "reading" });
+  assert.deepEqual(steps[4][1].sites[1], { site: "example.net", state: "read" });
+  assert.deepEqual(steps[9][1], {
+    searches: 1,
+    sites: [
+      { site: "example.org", state: "found" },
+      { site: "example.net", state: "read" },
+    ],
+  });
+});
+
+test("a site with one page read and another that failed counts as read, and one still open counts as reading", () => {
+  const reader = runReader();
+  for (const line of [init, search("s1", "q"), links("s1", ["https://example.org/x"]), fetched("f1", "https://example.org/a"), fetchEnded("f1", true), fetched("f2", "https://example.org/b")]) reader.line(JSON.stringify(line));
+  assert.deepEqual(reader.progress().sites, [{ site: "example.org", state: "reading" }]);
+  reader.line(JSON.stringify(fetchEnded("f2")));
+  reader.line(JSON.stringify(fetchEnded("f2", true)));
+  assert.deepEqual(reader.progress().sites, [{ site: "example.org", state: "read" }], "a second ending for the same page is ignored");
+});
+
+test("the helper tells its progress as the program's output streams in, before the program has finished, and stops telling once stopped", async () => {
+  const first = JSON.stringify(stream(init, search("s1", "q"), links("s1", ["https://example.org/a", "https://example.net/z"])));
+  const rest = JSON.stringify(stream(fetched("f1", "https://example.net/b"), fetchEnded("f1"), result()));
+  const marker = join(tmpdir(), `jarvis-progress-${process.pid}-${Date.now()}`);
+  const { dir, program } = await fake(`const out = ${first}; process.stdout.write(out.slice(0, 40)); setTimeout(() => process.stdout.write(out.slice(40)), 30); const go = setInterval(() => { if (require("node:fs").existsSync(${JSON.stringify(marker)})) { clearInterval(go); process.stdout.write(${rest}); } }, 20);`);
+  try {
+    const told: LookUpProgress[] = [];
+    const running = claudeHelper({ model: "m", credential: {}, program, path })("q", new AbortController().signal, (progress) => {
+      told.push(progress);
+      if (progress.sites.length === 2) void writeFile(marker, "go");
+    });
+    const helped = await running;
+    assert.equal(helped.answer, "The latest is 26.13.0.");
+    assert.deepEqual(told, [
+      { searches: 1, sites: [] },
+      { searches: 1, sites: [{ site: "example.org", state: "found" }, { site: "example.net", state: "found" }] },
+      { searches: 1, sites: [{ site: "example.org", state: "found" }, { site: "example.net", state: "reading" }] },
+      { searches: 1, sites: [{ site: "example.org", state: "found" }, { site: "example.net", state: "read" }] },
+    ]);
+  } finally {
+    await rm(marker, { force: true });
+    await rm(dir, { recursive: true, force: true });
+  }
+  const stopped = await fake(`process.stdout.write(${JSON.stringify(stream(init))}); process.on("SIGTERM", () => { process.stdout.write(${JSON.stringify(stream(search("s9", "q")))}); setTimeout(() => process.exit(0), 50); }); setInterval(() => {}, 1000);`);
+  try {
+    const stop = new AbortController();
+    const told: LookUpProgress[] = [];
+    const running = claudeHelper({ model: "m", credential: {}, program: stopped.program, path, killAfterMs: 500 })("q", stop.signal, (progress) => void told.push(progress));
+    for (let tries = 0; tries < 200; tries++) {
+      if (await stat(stopped.seen).then(() => true, () => false)) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    stop.abort();
+    assert.equal((await running).error, "stopped");
+    assert.deepEqual(told, [], "nothing it printed after being stopped is told");
+  } finally {
+    await rm(stopped.dir, { recursive: true, force: true });
+  }
+});
+
+test("a last line the program prints without a newline is still read", async () => {
+  const { dir, program } = await fake(`process.stdout.write(${JSON.stringify(stream(init, search("s1", "q"), links("s1", ["https://example.org/a"])) + JSON.stringify(result()))});`);
+  try {
+    const helped = await claudeHelper({ model: "m", credential: {}, program, path })("q", new AbortController().signal);
+    assert.deepEqual([helped.answer, helped.error, helped.numbers.steps], ["The latest is 26.13.0.", null, 3]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a progress reader that throws doesn't stop the look-up", async () => {
+  const { dir, program } = await fake(answerBody);
+  try {
+    const helped = await claudeHelper({ model: "m", credential: {}, program, path })("q", new AbortController().signal, () => {
+      throw new Error("the wall broke");
+    });
+    assert.deepEqual([helped.answer, helped.error], ["The latest is 26.13.0.", null]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });
