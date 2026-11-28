@@ -1,6 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailEvery, detailPages, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
 import { morningTrainCard, morningView } from "./wall-morning.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -13,6 +13,7 @@ import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
+import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
@@ -88,14 +89,16 @@ const shown = new Map();
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
 const pages = { opened: null, seen: { opens: null, backs: null }, privateNow: [], point: { x: 640, y: 375 }, movedAt: -Infinity, points: [], boxes: [], reached: null, closeTimer: null, facts: "" };
 
-/** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string }} */
-const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "" };
+/** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null }} */
+const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null };
 
 /**
  * @param {string} id
+ * @param {string | null} mode
  */
-async function readDetails(id) {
+async function readDetails(id, mode) {
   detail.asking = true;
+  detail.mode = mode;
   try {
     const response = await fetch(`/api/wall/pages/${id}`, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
     if (refused(response)) return;
@@ -116,8 +119,9 @@ async function readDetails(id) {
 function followDetails(now) {
   const id = pages.opened?.page.id ?? (document.body.classList.contains("morning-on") ? "train" : null);
   if (id === null || !detailPages.includes(id) || detail.asking) return;
-  if (detail.id === id && now - detail.fetchedAt < detailEvery(id)) return;
-  void readDetails(id);
+  const mode = state.picture?.mode ?? null;
+  if (!detailsDue(detail, id, now, mode)) return;
+  void readDetails(id, mode);
 }
 
 /**
@@ -529,7 +533,8 @@ function showCard(now) {
   const pagesShown = showPageMap(open, now);
   const todayShown = showToday(open, now);
   const phoneShown = showPhone(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown) {
+  const networkShown = showNetwork(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1403,6 +1408,141 @@ function showPageMap(open, now) {
   return true;
 }
 
+const svgSpace = "http://www.w3.org/2000/svg";
+
+/**
+ * @param {string} tag
+ * @param {string} className
+ * @param {Record<string, string | number>} attributes
+ * @returns {SVGElement}
+ */
+function drawn(tag, className, attributes) {
+  const one = /** @type {SVGElement} */ (document.createElementNS(svgSpace, tag));
+  if (className !== "") one.setAttribute("class", className);
+  for (const [name, value] of Object.entries(attributes)) one.setAttribute(name, String(value));
+  return one;
+}
+
+/**
+ * @param {string} kind
+ * @returns {SVGElement}
+ */
+function kindIcon(kind) {
+  const icon = drawn("svg", "nw-icon", { viewBox: "-10 -10 20 20" });
+  if (kind === "phone") icon.append(drawn("rect", "", { x: -3.5, y: -6.5, width: 7, height: 13, rx: 1.6 }), drawn("line", "", { x1: -1.2, y1: 4, x2: 1.2, y2: 4 }));
+  else if (kind === "computer") icon.append(drawn("rect", "", { x: -5.5, y: -5, width: 11, height: 7.5, rx: 1 }), drawn("line", "", { x1: -7.5, y1: 5, x2: 7.5, y2: 5 }));
+  else if (kind === "tv") icon.append(drawn("rect", "", { x: -7, y: -5.5, width: 14, height: 9, rx: 1 }), drawn("line", "", { x1: -3, y1: 6, x2: 3, y2: 6 }));
+  else if (kind === "server") icon.append(drawn("rect", "", { x: -5, y: -6.5, width: 10, height: 5.5, rx: 1 }), drawn("rect", "", { x: -5, y: 1, width: 10, height: 5.5, rx: 1 }));
+  else icon.append(drawn("circle", "", { cx: 0, cy: 0, r: 3.2 }));
+  return icon;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showNetwork(open, now) {
+  const box = byId("network");
+  const read = open?.page.id === "network" ? readNetworkPage(detailsShown(detail, "network", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("networked", shown);
+  box.hidden = !shown;
+  if (open === null || read === null) return false;
+  const details = read.page;
+  const guestNow = state.picture?.mode === "guest";
+  setText(byId("nw-by"), byLine(open.page.by) || "On the wall");
+  byId("nw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const key = JSON.stringify([read, guestNow]);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = networkView(details, { guestNow, dropped: read.dropped });
+  box.classList.toggle("nw-compact", view.mode === "compact");
+  setText(byId("nw-core-sub"), view.centreSub);
+  const core = /** @type {HTMLElement} */ (box.querySelector(".nw-core"));
+  core.style.transform = `translate(${view.centre.x - view.centre.r}px, ${view.centre.y - view.centre.r}px)`;
+  core.classList.toggle("nw-core-off", details.adguard.state !== "ok");
+  setText(byId("nw-empty"), view.empty);
+  byId("nw-empty").hidden = view.empty === "";
+  setText(byId("nw-guest"), [view.guest, view.dropped].filter((line) => line !== "").join(" "));
+  setText(byId("nw-note"), networkNote);
+  byId("nw-totals").replaceChildren(
+    ...view.totals.map((total) => {
+      const one = made("div", "nw-total");
+      const value = made("span", "nw-total-value");
+      value.textContent = total.value;
+      const label = made("span", "nw-total-label");
+      label.textContent = total.label;
+      one.append(value, label);
+      return one;
+    }),
+  );
+  byId("nw-sources").replaceChildren(
+    ...view.sources.map((source) => {
+      const one = made("div", `nw-source nw-s-${source.state}`);
+      const dot = made("span", "nw-source-dot");
+      dot.setAttribute("aria-hidden", "true");
+      const name = made("span", "nw-source-name");
+      name.textContent = source.name;
+      const word = made("span", "nw-source-word");
+      word.textContent = source.word;
+      one.append(dot, name, word);
+      if (source.why !== "") {
+        const why = made("span", "nw-source-why");
+        why.textContent = source.why;
+        one.append(why);
+      }
+      return one;
+    }),
+  );
+  byId("nw-lines").replaceChildren(
+    ...view.trunks.map((line) => drawn("line", "nw-trunk", line)),
+    ...view.links.map((link) => drawn("line", `nw-link${link.tailscale ? " nw-link-ts" : ""}${link.online ? "" : " nw-link-off"}`, { x1: link.x1, y1: link.y1, x2: link.x2, y2: link.y2 })),
+  );
+  byId("nw-devices").replaceChildren(
+    ...view.devices.flatMap((device) => {
+      const node = made("div", `nw-node nw-k-${device.kind} nw-${device.online}${device.adguard ? " nw-ag" : ""}${device.tailscale ? " nw-ts" : ""}`);
+      node.style.transform = `translate(${device.x - device.r}px, ${device.y - device.r}px)`;
+      node.style.width = `${device.r * 2}px`;
+      node.style.height = `${device.r * 2}px`;
+      if (device.adguard) {
+        const ring = made("span", "nw-ring");
+        ring.setAttribute("aria-hidden", "true");
+        node.append(ring);
+      }
+      const dot = made("span", "nw-dot");
+      dot.setAttribute("aria-hidden", "true");
+      dot.append(kindIcon(device.kind));
+      node.append(dot);
+      const label = made("div", `nw-label nw-${device.online}${device.label.align === "right" ? " nw-label-right" : ""}`);
+      label.style.transform = `translate(${device.label.left}px, ${device.label.top}px)`;
+      label.style.width = `${device.label.width}px`;
+      label.style.height = `${device.label.height}px`;
+      const name = made("span", "nw-name");
+      name.textContent = device.name;
+      const address = made("span", "nw-address");
+      address.textContent = device.address;
+      const counts = made("span", "nw-counts");
+      counts.textContent = device.counts;
+      label.append(name, address, counts);
+      if (device.sites.length > 0 && device.joined) {
+        const sites = made("span", "nw-site");
+        sites.textContent = device.sitesLine;
+        label.append(sites);
+      } else
+        label.append(
+          ...device.sites.map((site) => {
+            const one = made("span", "nw-site");
+            one.textContent = site;
+            return one;
+          }),
+        );
+      return [node, label];
+    }),
+  );
+  return true;
+}
+
 /**
  * @returns {Target[]}
  */
@@ -1410,7 +1550,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked"].some((name) => stage.classList.contains(name))) {
     list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }

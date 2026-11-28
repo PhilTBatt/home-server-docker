@@ -32,6 +32,7 @@ const config: Config = {
   login: { guard: false },
   projector: { host: "192.168.1.23", power: "wake-sleep" },
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
+  network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -1139,4 +1140,65 @@ test("the wall's token reads the wall's picture, made from the hub's own reads",
   assert.equal(await musicFor(false), null);
   assert.equal((await app.inject({ method: "HEAD", url: "/wall", cookies: { wall_token: wallToken } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall" })).statusCode, 401);
+});
+
+test("with both network switches off, GET /network is a 404 and the wall's network page has no details, so the map shows it as a card only", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  const reply = await app.inject({ method: "GET", url: "/network", headers: goodHeader });
+  assert.equal(reply.statusCode, 404);
+  assert.match(reply.json().error, /switched off/);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } })).statusCode, 404);
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "network").full, false);
+});
+
+test("with a network switch on, the hub's token reads GET /network as the hub, the wall reads the page with guest mode applied, and the wall's token can't read GET /network", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const asked: boolean[] = [];
+  const page = (guest: boolean) => ({ kind: "network" as const, guest, adguard: { state: "ok" as const, why: null, queries: 1, blocked: 0, statsHours: 24, logCapped: false }, tailscale: { state: "off" as const, why: null }, devices: [] });
+  const network = { page: async (guest: boolean) => (asked.push(guest), page(guest)) };
+  const on = { ...config, network: { ...config.network, adguard: true, adguardUser: "hub-reader", adguardPassword: "adguard-pass" } };
+  const app = await buildRealApp({ logger: false, config: on, modes, network });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/network", headers: goodHeader })).json(), page(false));
+  const closed = await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } });
+  assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }], "the network's details are only given while its page is up");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "network", by: "words" } })).statusCode, 200);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } })).json().details, page(false));
+  mode = "guest";
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } })).json().details, page(true));
+  assert.deepEqual((await app.inject({ method: "GET", url: "/network", headers: goodHeader })).json().guest, false, "the hub's own read is never the guests' view");
+  assert.deepEqual(asked, [false, false, true, false]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/network", ...auth })).statusCode, 401);
+  assert.equal(asked.length, 4);
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "network").full, true);
+  const tailscaleOnly = await buildRealApp({ logger: false, config: { ...config, network: { ...config.network, tailscale: true, tailscaleClientId: "test-client-id-0123", tailscaleClientSecret: "test-client-secret-0123456789" } }, network });
+  assert.equal((await tailscaleOnly.inject({ method: "GET", url: "/network", headers: goodHeader })).statusCode, 200);
+});
+
+test("a real network read logs only how many devices and each source's state, never a name, address, domain or secret", async () => {
+  const lines: string[] = [];
+  const stream = { write: (line: string) => lines.push(line) };
+  const secret = "adguard-pass-never-logged";
+  const fetcher = (async (url: string) => {
+    const path = new URL(url).pathname;
+    if (path === "/control/clients") return Response.json({ clients: [{ name: "Secret Laptop", ids: ["192.0.2.77"] }] });
+    if (path === "/control/stats") return Response.json({ num_dns_queries: 3, num_blocked_filtering: 1, top_clients: [{ "192.0.2.77": 3 }] });
+    return Response.json({ data: [{ client: "192.0.2.77", question: { name: "hidden.example.com" }, reason: "FilteredBlackList", time: new Date().toISOString() }], oldest: "" });
+  }) as typeof fetch;
+  const original = globalThis.fetch;
+  globalThis.fetch = fetcher;
+  try {
+    const on = { ...config, network: { ...config.network, adguard: true, adguardUrl: "http://adguard.example:3000", adguardUser: "hub-reader", adguardPassword: secret } };
+    const app = await buildRealApp({ logger: { stream } as never, config: on });
+    const page = (await app.inject({ method: "GET", url: "/network", headers: goodHeader })).json();
+    assert.equal(page.devices[0].name, "Secret Laptop");
+  } finally {
+    globalThis.fetch = original;
+  }
+  const read = lines.map((line) => JSON.parse(line)).filter((line) => line.network !== undefined);
+  assert.deepEqual(read.map((line) => [line.level, line.network]), [[30, { devices: 1, adguard: "ok", tailscale: "off" }]]);
+  const all = lines.join("\n");
+  for (const hidden of ["Secret Laptop", "192.0.2.77", "hidden.example.com", secret, "hub-reader"]) assert.ok(!all.includes(hidden), hidden);
 });

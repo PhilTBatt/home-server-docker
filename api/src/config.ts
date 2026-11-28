@@ -7,6 +7,7 @@ import { readRedirectUri, validClientId, type SpotifySettings } from "./modules/
 import { projectorPowers, type ProjectorSettings } from "./modules/projector/projector.js";
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
 import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
+import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
 
 export type Features = {
   alerts: boolean;
@@ -86,6 +87,7 @@ export type Config = {
   login: LoginSettings;
   projector: ProjectorSettings;
   morning: MorningSettings;
+  network: NetworkSettings;
   features: Features;
 };
 
@@ -302,6 +304,20 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const morningDays = morningDaysText === "" ? ["mon", "tue", "wed", "thu", "fri"] : readDays(morningDaysText);
   if (morningDays === null) notAllowed.push("MORNING_DAYS (days from mon, tue, wed, thu, fri, sat and sun, with commas between, like mon,tue,wed,thu,fri)");
   const morning: MorningSettings = { at: morningAt ?? 6 * 60 + 45, days: morningDays ?? [] };
+  const adguardOn = readChoice("NETWORK_ADGUARD", ["off", "on"] as const, false) === "on";
+  const adguardText = adguardOn ? read("ADGUARD_URL", false) : "";
+  const adguardUrl = adguardText === "" ? defaultAdguardUrl : readAdguardUrl(adguardText);
+  if (adguardUrl === null) notAllowed.push("ADGUARD_URL (AdGuard Home's own address, http or https, with no user, password, ?, # or spaces, like http://adguard:3000)");
+  const adguardUser = read("ADGUARD_USER", adguardOn);
+  if (adguardUser !== "" && !validAdguardUser(adguardUser)) notAllowed.push("ADGUARD_USER (the hub's own AdGuard user name: up to 100 printable characters with no spaces or colons)");
+  const adguardPassword = read("ADGUARD_PASSWORD", adguardOn);
+  if (adguardPassword !== "" && !validAdguardPassword(adguardPassword)) notAllowed.push("ADGUARD_PASSWORD (up to 200 characters with no control characters)");
+  const tailscaleOn = readChoice("NETWORK_TAILSCALE", ["off", "on"] as const, false) === "on";
+  const tailscaleClientId = read("TAILSCALE_CLIENT_ID", tailscaleOn);
+  if (tailscaleClientId !== "" && !validTailscaleCredential(tailscaleClientId)) notAllowed.push("TAILSCALE_CLIENT_ID (the trust credential's client ID: up to 200 printable characters with no spaces)");
+  const tailscaleClientSecret = read("TAILSCALE_CLIENT_SECRET", tailscaleOn);
+  if (tailscaleClientSecret !== "" && !validTailscaleCredential(tailscaleClientSecret)) notAllowed.push("TAILSCALE_CLIENT_SECRET (the trust credential's secret: up to 200 printable characters with no spaces)");
+  const network: NetworkSettings = { adguard: adguardOn, adguardUrl: adguardUrl ?? defaultAdguardUrl, adguardUser, adguardPassword, tailscale: tailscaleOn, tailscaleClientId, tailscaleClientSecret };
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -309,5 +325,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, features };
 }

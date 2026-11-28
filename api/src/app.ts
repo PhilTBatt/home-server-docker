@@ -53,9 +53,12 @@ import { pageMap } from "./modules/wall/page-map.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
 import { wallPages } from "./modules/wall/pages.js";
 import type { Status } from "./modules/system/alerts.js";
+import { createNetwork, type Network } from "./modules/network/network.js";
+import { network } from "./modules/network/routes.js";
+import { networkOn } from "./modules/network/settings.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes> }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -149,6 +152,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard };
   const guestNow = () => features.modes && options.modes !== undefined && options.modes.view().mode === "guest";
   const wallMode = features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined;
+  const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network") })) : undefined;
+  app.register(network, { prefix: "/network", network: networkReader });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null)),
@@ -176,6 +181,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       const [result, reports] = await Promise.all([choresOn ? (options.chores as Chores).latest("run-tests").catch(() => null) : null, features.catchUp ? catchingUp.commits(heatDays, now) : null]);
       return codePage(testsOf(result, choresOn), commitsOf(reports, now));
     },
+    network: networkReader === undefined ? undefined : async () => networkReader.page(guestNow()),
     security: async () => {
       const now = new Date();
       const [backup, bootAt] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null)]);

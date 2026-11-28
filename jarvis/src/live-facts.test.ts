@@ -262,3 +262,8 @@ test("the brain's summary is in the facts only with it on, outside a guest chat,
   assert.equal(factsWiring({ ...config, wallBrain: false }, { voice: "kokoro", guest: false, hubOn: true, atHub: null }).input.wallBrain, false);
   assert.equal(factsWiring(config, { voice: "kokoro", guest: false, hubOn: true, atHub: { ...allAtHub, wall: false } }).input.wallBrain, false);
 });
+
+test("the network page adds nothing to his live facts, so with its sources off his instructions are as they were; he finds it through the hub's get_network tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("network"));
+  assert.ok(!liveFacts(all).includes("get_network"));
+});

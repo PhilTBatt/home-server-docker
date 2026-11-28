@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hiddenNow, isPageBy, isPageId, pageIds, pageShownMs, readPrivatePages, wallPages } from "./pages.js";
+import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, wallPages } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
-  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today"]);
+  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network"]);
   assert.equal(new Set(pageIds).size, pageIds.length);
+  assert.deepEqual([...openOnlyPages], ["brain", "network"], "the brain's and the network's details are only given while their page is open");
   const said = wallPages.flatMap((page) => page.say);
   assert.equal(new Set(said).size, said.length, "no two pages share words");
-  for (const words of said) assert.match(words, /^(?:show me|put) [a-z' ]{2,40}[a-z]$/, words);
+  for (const words of said) assert.match(words, /^(?:show me|put|what's on) [a-z' ]{2,40}[a-z]$/, words);
   for (const page of wallPages) assert.ok(page.say.length > 0 && page.title.length > 0, page.id);
   assert.equal(pageShownMs, 120_000);
 });

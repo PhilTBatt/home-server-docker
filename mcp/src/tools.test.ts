@@ -39,6 +39,7 @@ const readPaths: Record<string, string> = {
   get_reminders: "/reminders",
   get_sessions: "/sessions",
   get_events: "/events/today",
+  get_network: "/network",
   get_deal_status: "/deals/status",
   get_deal_searches: "/deals/searches",
 };
@@ -664,6 +665,18 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
   assert.match((await listTools()).find((one) => one.name === "get_sessions")?.description ?? "", /a restart of the API forgets them/);
   await callTool("get_sessions", {});
   assert.deepEqual(fake.calls, ["GET /sessions"]);
+});
+
+test("get_network asks GET /network, returns it as text, and says it holds private blocked sites, the hub's two switches and its 404", async () => {
+  const page = { kind: "network", guest: false, adguard: { state: "ok", why: null, queries: 12, blocked: 3, statsHours: 24, logCapped: false }, tailscale: { state: "off", why: null }, devices: [{ name: "laptop", addresses: ["192.0.2.10"], adguard: true, tailscale: false, online: null, lastSeen: null, os: null, kind: "computer", queries: 12, blocked: 3, topBlocked: ["ads.example.com"] }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_network");
+  for (const words of [/topBlocked/, /private/, /NETWORK_ADGUARD/, /NETWORK_TAILSCALE/, /404 while both are off/, /untrusted text/, /only reads/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_network", {});
+  assert.deepEqual(fake.calls, ["GET /network"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
 test("open_wall_page is offered only with MCP_WALL_PAGES on, with or without the actions, and opens the page as Jarvis", async () => {
