@@ -1,6 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
 import { morningTrainCard, morningView } from "./wall-morning.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -19,6 +19,7 @@ import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
+import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -76,6 +77,9 @@ const trail = byId("trail");
 const bubble = byId("bubble");
 const fitChipBox = byId("fit-chip");
 const fps = byId("fps");
+const wandListen = byId("wd-listen");
+const wandDrop = byId("wd-drop");
+const wandLand = byId("wd-land");
 
 /** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string, lookUpKey: string }} */
 const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "", nextKey: "", lookUpKey: "" };
@@ -89,6 +93,9 @@ const shown = new Map();
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
 const pages = { opened: null, seen: { opens: null, backs: null }, privateNow: [], point: { x: 640, y: 375 }, movedAt: -Infinity, points: [], boxes: [], reached: null, closeTimer: null, facts: "" };
+
+/** @type {{ seq: number, seen: string[], first: boolean, failures: number, sent: string, asking: AbortController | null, spin: number, spinning: import("./wall-wand.js").Spinning | null, frame: number, orbitAway: string | null, orbitAccent: string, hold: { at: number, kind: string, key: string, box: import("./wall-cards.js").Box } | null, fling: import("./wall-wand.js").Fling | null, dropTimer: ReturnType<typeof setTimeout> | null, landTimer: ReturnType<typeof setTimeout> | null, trailTimer: ReturnType<typeof setTimeout> | null, idleTimer: ReturnType<typeof setTimeout> | null, holdTimer: ReturnType<typeof setTimeout> | null }} */
+const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: null, spin: 0, spinning: null, frame: 0, orbitAway: null, orbitAccent: "", hold: null, fling: null, dropTimer: null, landTimer: null, trailTimer: null, idleTimer: null, holdTimer: null };
 
 /** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null }} */
 const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null };
@@ -474,7 +481,11 @@ function showMiddle(chosen, picture) {
  */
 function showOrbit(picture, away, accent) {
   const circling = picture.items.filter((item) => item.key !== away);
-  const slots = orbitSlots(circling.length, orbit);
+  wand.orbitAway = away;
+  wand.orbitAccent = accent;
+  const spinning = wand.spinning !== null;
+  items.classList.toggle("wd-spinning", spinning);
+  const slots = wand.spin === 0 && !spinning ? orbitSlots(circling.length, orbit) : spunSlots(circling.length, orbit, spinNow(wand.spinning, wand.spin, Date.now()).spin);
   const keys = new Set(circling.map((item) => item.key));
   pages.boxes = circling.map((item, i) => ({ key: item.key, box: itemBox(slots[i].x, slots[i].y, slots[i].side) }));
   circling.forEach((item, i) => {
@@ -1758,7 +1769,7 @@ function targets() {
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
   else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked", "watching-media"].some((name) => stage.classList.contains(name))) {
-    list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+    list.push(...pointable(pages.boxes, pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
@@ -1771,7 +1782,7 @@ function targets() {
 function drawPointer(now) {
   const showing = pointerShown(pages.movedAt, now) && login.hidden && setup.hidden;
   pointer.hidden = !showing;
-  fitChipBox.hidden = !showing;
+  fitChipBox.hidden = !showing || state.picture?.remote !== true;
   pointer.style.transform = `translate(${pages.point.x}px, ${pages.point.y}px)`;
   const dots = showing ? trailOf(pages.points, now) : [];
   trail.replaceChildren(
@@ -1802,6 +1813,27 @@ function drawPointer(now) {
     whisper.classList.toggle("left", fly.x > 640);
     Object.assign(whisper.style, { left: `${fly.x > 640 ? fly.x - 36 : fly.x + 36}px`, top: `${fly.y}px` });
   }
+  showListening(list, now);
+  const pointing = pointingOf(pages.reached);
+  if (wand.asking !== null && pointing !== wand.sent) wand.asking.abort();
+}
+
+/**
+ * @param {Target[]} list
+ * @param {number} now
+ */
+function showListening(list, now) {
+  const hold = wand.hold;
+  const lit = holdLit(hold, now) && login.hidden && setup.hidden;
+  wandListen.hidden = !lit;
+  if (!lit || hold === null) {
+    if (hold !== null && !holdLit(hold, now)) wand.hold = null;
+    return;
+  }
+  const found = list.find((one) => one.kind === hold.kind && one.key === hold.key);
+  if (found !== undefined) hold.box = found.box;
+  const box = bubbleAround(hold.box, 22);
+  Object.assign(wandListen.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
 }
 
 /**
@@ -1889,15 +1921,24 @@ function pointerKey(event) {
     pages.movedAt = now;
     drawPointer(now);
     setTimeout(() => drawPointer(Date.now()), trailMs + 30);
+    fadeLater();
     return true;
   }
   if (event.key !== "Enter" || !showing) return false;
   event.preventDefault();
+  openReached(now);
+  return true;
+}
+
+/**
+ * @param {number} now
+ */
+function openReached(now) {
   pages.movedAt = now;
   const reached = pages.reached;
   if (reached?.kind === "fit") {
     openSetup();
-    return true;
+    return;
   }
   if (reached?.kind === "card") pages.opened = null;
   if (reached?.kind === "item") {
@@ -1906,7 +1947,217 @@ function pointerKey(event) {
     if (next !== null) pages.opened = next;
   }
   render();
-  return true;
+}
+
+function fadeLater() {
+  if (wand.idleTimer !== null) clearTimeout(wand.idleTimer);
+  wand.idleTimer = setTimeout(() => {
+    wand.idleTimer = null;
+    drawPointer(Date.now());
+  }, pointerIdleMs + settleMs);
+}
+
+/**
+ * @param {import("./wall-cards.js").Spot} spot
+ * @param {number} now
+ */
+function aimWand(spot, now) {
+  if (pointerShown(pages.movedAt, now) && (spot.x !== pages.point.x || spot.y !== pages.point.y)) pages.points = trailOf([...pages.points, { ...pages.point, at: now }], now);
+  else if (!pointerShown(pages.movedAt, now)) pages.points = [];
+  pages.point = spot;
+  pages.movedAt = now;
+  drawPointer(now);
+  if (wand.trailTimer !== null) clearTimeout(wand.trailTimer);
+  wand.trailTimer = setTimeout(() => {
+    wand.trailTimer = null;
+    drawPointer(Date.now());
+  }, trailMs + 30);
+  fadeLater();
+}
+
+function spinFrame() {
+  wand.frame = 0;
+  const picture = state.picture;
+  const now = Date.now();
+  const at = spinNow(wand.spinning, wand.spin, now);
+  if (at.done) {
+    wand.spin = at.spin;
+    wand.spinning = null;
+  }
+  if (picture !== null) showOrbit(picture, wand.orbitAway, wand.orbitAccent);
+  drawPointer(now);
+  if (wand.spinning !== null) wand.frame = requestAnimationFrame(spinFrame);
+}
+
+/**
+ * @param {number} turns
+ * @param {number} now
+ */
+function spinOrbit(turns, now) {
+  const count = pages.boxes.length;
+  const from = spinNow(wand.spinning, wand.spin, now).spin;
+  const to = twistSpin(wand.spinning?.to ?? wand.spin, turns, count);
+  if (to === from) return;
+  wand.spinning = { from, to, at: now };
+  wand.spin = to;
+  if (wand.frame === 0) wand.frame = requestAnimationFrame(spinFrame);
+}
+
+/**
+ * @param {HTMLElement} element
+ * @param {string} name
+ */
+function replay(element, name) {
+  element.classList.remove(name);
+  element.hidden = false;
+  void element.offsetWidth;
+  element.classList.add(name);
+}
+
+/**
+ * @returns {import("./wall-cards.js").Box | null}
+ */
+function cardBoxNow() {
+  return pages.opened !== null && !card.hidden ? { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } : null;
+}
+
+function dropToPhone() {
+  const reached = pages.reached !== null && pages.reached.kind !== "fit" && pointerShown(pages.movedAt, Date.now()) ? pages.reached.box : null;
+  const box = dropBox(reached, cardBoxNow(), pages.opened !== null);
+  if (box === null) return;
+  const path = dropPath(box);
+  const ghost = /** @type {HTMLElement} */ (wandDrop.querySelector(".wd-ghost"));
+  const phone = /** @type {HTMLElement} */ (wandDrop.querySelector(".wd-phone"));
+  Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  ghost.style.setProperty("--wd-dx", `${path.dx}px`);
+  ghost.style.setProperty("--wd-dy", `${path.dy}px`);
+  Object.assign(phone.style, { left: `${path.phone.x}px`, top: `${path.phone.y}px` });
+  replay(wandDrop, "wd-dropping");
+  if (wand.dropTimer !== null) clearTimeout(wand.dropTimer);
+  wand.dropTimer = setTimeout(() => {
+    wand.dropTimer = null;
+    wandDrop.classList.remove("wd-dropping");
+    wandDrop.hidden = true;
+  }, dropMs);
+}
+
+function landFling() {
+  const box = cardBoxNow() ?? { left: 440, top: 200, width: 400, height: 260 };
+  Object.assign(wandLand.style, { left: `${box.left + box.width / 2}px`, top: `${box.top + box.height / 2}px` });
+  replay(wandLand, "wd-landing");
+  burst();
+  if (wand.landTimer !== null) clearTimeout(wand.landTimer);
+  wand.landTimer = setTimeout(() => {
+    wand.landTimer = null;
+    wandLand.classList.remove("wd-landing");
+    wandLand.hidden = true;
+  }, landMs);
+}
+
+/**
+ * @param {number} now
+ */
+function followFling(now) {
+  const landing = flingState(wand.fling, pages.opened?.page.id ?? null, now);
+  if (landing === "waiting") return;
+  if (landing === "landed") landFling();
+  wand.fling = null;
+}
+
+/**
+ * @param {import("./wall-wand.js").Gesture} gesture
+ * @param {number} now
+ */
+function actOn(gesture, now) {
+  const showing = pointerShown(pages.movedAt, now) && login.hidden && setup.hidden;
+  if (gesture.kind === "tap" && showing) openReached(now);
+  else if (gesture.kind === "twist") spinOrbit(gesture.turns, now);
+  else if (gesture.kind === "flick-up" && gesture.page !== null) {
+    wand.fling = { page: gesture.page, at: now };
+    followFling(now);
+  } else if (gesture.kind === "flick-down") dropToPhone();
+  else if (gesture.kind === "hold-start") {
+    const reached = showing && pages.reached !== null && pages.reached.kind !== "fit" ? pages.reached : null;
+    wand.hold = { at: now, kind: reached?.kind ?? "spot", key: reached?.key ?? "", box: reached?.box ?? { left: pages.point.x - 18, top: pages.point.y - 18, width: 36, height: 36 } };
+    if (wand.holdTimer !== null) clearTimeout(wand.holdTimer);
+    wand.holdTimer = setTimeout(() => {
+      wand.holdTimer = null;
+      drawPointer(Date.now());
+    }, holdMostMs + settleMs);
+    drawPointer(now);
+  } else if (gesture.kind === "hold-end") {
+    wand.hold = null;
+    if (wand.holdTimer !== null) clearTimeout(wand.holdTimer);
+    wand.holdTimer = null;
+    drawPointer(now);
+  }
+}
+
+/**
+ * @param {number} after
+ * @param {string} pointing
+ * @param {AbortSignal} signal
+ * @returns {Promise<unknown>}
+ */
+async function wandAnswer(after, pointing, signal) {
+  const response = await fetch(wandAddress(after, pointing), { cache: "no-store", signal });
+  if (refused(response)) return "refused";
+  if (response.status === 404) return "off";
+  if (!response.ok) throw new Error(`the hub answered ${response.status}`);
+  return response.json();
+}
+
+/**
+ * @param {AbortSignal} signal
+ */
+async function followWand(signal) {
+  while (!signal.aborted) {
+    if (!wandOn(state.picture)) {
+      wand.first = true;
+      wand.hold = null;
+      wand.spin = 0;
+      await pause(retryMs, signal);
+      continue;
+    }
+    const asking = new AbortController();
+    const stop = () => asking.abort();
+    const timer = setTimeout(stop, wandLimitMs);
+    signal.addEventListener("abort", stop, { once: true });
+    wand.asking = asking;
+    wand.sent = pointingOf(pages.reached);
+    let gap = 0;
+    try {
+      const answer = await wandAnswer(wand.seq, wand.sent, asking.signal);
+      if (answer === "refused") return;
+      if (answer === "off") gap = offGapMs;
+      else {
+        const read = readWand(answer);
+        if (read === null) throw new Error("the hub's answer was odd");
+        const now = Date.now();
+        const before = wand.seq;
+        wand.seq = read.view.seq;
+        wand.seen = seenSince(wand.seen, before, read.view.seq);
+        wand.failures = 0;
+        if (read.view.active && read.view.seq !== before) aimWand(stageSpot(read.view.x, read.view.y), now);
+        const gestures = freshGestures(read.view.gestures, wand.seen, wand.first);
+        wand.seen = gestures.seen;
+        wand.first = false;
+        for (const gesture of gestures.fresh) actOn(gesture, now);
+        gap = nextPollMs(before, read.view);
+      }
+    } catch {
+      if (signal.aborted) return;
+      if (!asking.signal.aborted || pointingOf(pages.reached) === wand.sent) {
+        wand.failures++;
+        gap = backoffMs(wand.failures);
+      }
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+      if (wand.asking === asking) wand.asking = null;
+    }
+    if (gap > 0) await pause(gap, signal);
+  }
 }
 
 byId("visualiser").replaceChildren(
@@ -1979,6 +2230,7 @@ export function render() {
   }
   followDetails(now);
   showCard(now);
+  followFling(now);
   drawPointer(now);
   if (state.jarvis?.activity === "speaking") state.speakingAt = now;
   const words = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
@@ -2099,6 +2351,7 @@ function start() {
   login.hidden = true;
   void followPicture(running.signal);
   void followJarvis(running.signal);
+  void followWand(running.signal);
 }
 
 function showLogin() {

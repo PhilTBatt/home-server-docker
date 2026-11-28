@@ -1,7 +1,7 @@
 export type WallPage = { id: string; title: string; say: readonly string[] };
 
 export const pageShownMs = 120_000;
-export const pageBys = ["words", "jarvis"] as const;
+export const pageBys = ["words", "jarvis", "wand"] as const;
 export type PageBy = (typeof pageBys)[number];
 
 export const wallPages: readonly WallPage[] = [

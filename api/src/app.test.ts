@@ -29,7 +29,7 @@ const config: Config = {
   modes: { bedtimeFrom: null, bedtimeUntil: null },
   phone: { ring: "once", seconds: 30 },
   spotify: { clientId: "", redirectUri: "" },
-  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false },
+  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false },
   login: { guard: false },
   projector: { host: "192.168.1.23", power: "wake-sleep" },
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -888,7 +888,7 @@ test("with WALL off, the wall's token opens nothing, pairing is a 404, and the h
 });
 
 test("with no wall token set, an empty one opens nothing", async () => {
-  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false } } });
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false } } });
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: { authorization: "Bearer " } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", cookies: { wall_token: "" } })).statusCode, 401);
 });
@@ -1307,4 +1307,45 @@ test("a real media read logs only each source's state and counts, never a key", 
   assert.deepEqual(read.map((line) => [line.level, line.media]), [[30, { jellyfin: "failed", sonarr: "failed", radarr: "failed", qbit: "failed", seerr: "failed", shown: 0, dropped: 0 }]]);
   const all = lines.join("\n");
   for (const hidden of [...Object.values(keys), config.jellyfinApiKey, config.qbitApiKey]) assert.ok(!all.includes(hidden), hidden);
+});
+
+const wandSources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+
+test("with WAND on the phone moves and gestures with the hub's token, the wall reads them with its own, and the wall's token can't post or take", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, wand: true } }, wallSources: wandSources });
+  const wall = { authorization: `Bearer ${wallToken}` };
+  assert.equal((await app.inject({ method: "GET", url: "/wall", headers: wall })).json().wand, true, "WAND reaches the page");
+  for (const [method, url, payload] of [["POST", "/wand/move", { seq: 1, x: 0, y: 0 }], ["POST", "/wand/gesture", { seq: 1, kind: "tap" }], ["GET", "/wand/state", undefined], ["GET", "/wand/take", undefined], ["GET", "/wall/wand/", undefined], ["HEAD", "/wall/wand", undefined]] as const) {
+    assert.equal((await app.inject({ method, url, payload, headers: wall })).statusCode, 401, `${method} ${url} with the wall's header`);
+    assert.equal((await app.inject({ method, url, payload, cookies: { wall_token: wallToken } })).statusCode, 401, `${method} ${url} with the wall's cookie`);
+    assert.equal((await app.inject({ method, url, payload })).statusCode, 401, `${method} ${url} with no token`);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-1" })).statusCode, 401);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/wand/move", headers: goodHeader, payload: { seq: 1, x: 0.5, y: 0.5 } })).json(), { seq: 1, kept: true });
+  const flung = await app.inject({ method: "POST", url: "/wand/gesture", headers: goodHeader, payload: { seq: 1, kind: "flick-up", page: "server" } });
+  assert.equal(flung.json().open, "server");
+  const seen = await app.inject({ method: "GET", url: "/wall/wand?after=-1&pointing=card:server", cookies: { wall_token: wallToken } });
+  assert.deepEqual([seen.statusCode, seen.json().x, seen.json().gestures], [200, 0.5, [{ seq: 2, kind: "flick-up", page: "server" }]]);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/jarvis", headers: wall })).json().page.by, "wand", "the page opened by the wand is the one the wall follows");
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wand/state", headers: goodHeader })).json(), { pointing: { kind: "card", key: "server", title: "The server" }, open: "server" });
+  const taken = await app.inject({ method: "GET", url: "/wand/take", headers: goodHeader });
+  assert.deepEqual([taken.statusCode, taken.json().id, taken.json().title], [200, "server", "The server"]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "train", by: "wand" } })).statusCode, 200, "wand is a way a page is opened");
+  await app.close();
+});
+
+test("with WAND off, or WALL off, every wand route is a 404 and the picture says the wand is off", async () => {
+  for (const off of [config, { ...config, wall: { ...config.wall, wand: true }, features: { ...config.features, wall: false } }]) {
+    const app = await buildRealApp({ logger: false, config: off, wallSources: wandSources });
+    for (const [method, url] of [["POST", "/wand/move"], ["POST", "/wand/gesture"], ["GET", "/wand/state"], ["GET", "/wand/take"]] as const) {
+      const response = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? { seq: 1, x: 0, y: 0 } : undefined });
+      assert.deepEqual([response.statusCode, response.json()], [404, { error: "The wand is switched off" }], url);
+    }
+    assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-1", headers: goodHeader })).statusCode, 404);
+    if (off.features.wall) {
+      assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-1", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 404);
+      assert.equal((await app.inject({ method: "GET", url: "/wall", headers: goodHeader })).json().wand, false);
+    } else assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-1", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 401, "with the wall off its token opens nothing");
+    await app.close();
+  }
 });

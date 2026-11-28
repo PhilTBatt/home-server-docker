@@ -12,7 +12,7 @@ import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
-const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false };
+const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false };
 
 async function buildApp(features: Features = allOn, waitMs = 40, picture?: () => Promise<WallPicture>, logs?: string[], guard = false, events?: EventSink) {
   const clock = { at: 1_000_000 };
@@ -229,7 +229,7 @@ test("logging out clears the wall's cookie", async () => {
   assert.equal(cleared?.value, "");
 });
 
-const sample = { at: "2026-11-30T07:02:00.000Z", clock: "07:02", day: "Monday morning", phase: "morning", mode: "normal", modeUntil: null, speaking: "wobble", remote: false, standby: null, notes: null, music: null, items: [], train: null, timers: [], playing: null, morning: null } satisfies WallPicture;
+const sample = { at: "2026-11-30T07:02:00.000Z", clock: "07:02", day: "Monday morning", phase: "morning", mode: "normal", modeUntil: null, speaking: "wobble", remote: false, wand: false, standby: null, notes: null, music: null, items: [], train: null, timers: [], playing: null, morning: null } satisfies WallPicture;
 
 test("the wall's picture is given as it was made, never kept by the browser", async () => {
   const { app } = await buildApp(allOn, 40, async () => sample);
@@ -330,8 +330,8 @@ test("a screen paired from the phone posts an event, and a wrong code posts none
   assert.deepEqual(posted, [["screen.paired", undefined]]);
 });
 
-test("the wall's token may read the wall, one page's details, today's events, the events feed and the media page's posters, and nothing else", () => {
-  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id"]);
+test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand and the media page's posters, and nothing else", () => {
+  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand"]);
   for (const route of ["GET /media", "POST /media/search", "POST /media/request", "GET /media/downloads", "POST /media/library/scan"]) assert.ok(!wallReads.has(route), route);
 });
 

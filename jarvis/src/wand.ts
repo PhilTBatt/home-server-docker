@@ -1,0 +1,34 @@
+import { errorOf, hubAsk, hubOffNote, openWallPage, pagePrivateSay, reasonOf, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { hubApiUrl } from "./hub-tools.js";
+import { readPointed, type PhonePointing } from "./phone.js";
+
+export const notPointingSay = "You're not pointing at anything.";
+export const cantOpenSay = "That can't be opened on the wall.";
+export const wandFailedSay = "I couldn't ask the wand what it's pointing at.";
+
+export function readWandState(fields: Record<string, unknown>): { pointing: PhonePointing | null } | null {
+  if (!("pointing" in fields)) return null;
+  if (fields.pointing === null) return { pointing: null };
+  const pointing = readPointed(fields.pointing);
+  return pointing === null ? null : { pointing };
+}
+
+export async function openPointed(token: string | null, pages: readonly WallPageWords[] | null, guest: boolean, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply | "wand off"> {
+  if (token === null) return { say: wandFailedSay, note: hubOffNote };
+  let state: { pointing: PhonePointing | null } | null;
+  try {
+    const { status, fields } = await hubAsk("/wand/state", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
+    if (status === 404) return "wand off";
+    if (status !== 200) return { say: wandFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+    state = readWandState(fields);
+  } catch (error) {
+    return { say: wandFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+  }
+  if (state === null) return { say: wandFailedSay, note: "the hub's answer about the wand couldn't be read" };
+  if (state.pointing === null) return { say: notPointingSay };
+  const key = state.pointing.key;
+  const page = state.pointing.kind === "firefly" ? undefined : pages?.find((one) => one.id === key);
+  if (page === undefined) return { say: cantOpenSay };
+  if (guest && page.private) return { say: pagePrivateSay };
+  return openWallPage(token, page.id, signal, url, "wand");
+}

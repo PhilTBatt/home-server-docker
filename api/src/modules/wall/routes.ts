@@ -13,7 +13,7 @@ export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
 export const wallCookie = "wall_token";
 export const wallCookieDays = 365;
-export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /events/today", "GET /events/feed", "GET /media/poster/:id"]);
+export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id"]);
 export const switchedOff = { error: "The wall is switched off" };
 export const notOpenNow = { error: "That page only gives its details while it's open on the wall" };
 export const noSuchCode = { error: "No screen is showing that code. Check the code on the screen and try again." };
@@ -30,6 +30,26 @@ export const privateInGuest = { error: "That page is private, so it isn't shown 
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pageDetailsFailed = { error: "The hub couldn't read that page's details just now" };
+
+export type PageDetailsAsk = { hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
+
+export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<{ code: number; body: unknown }> {
+  if (!isPageId(id)) return { code: 404, body: noSuchPage };
+  if (ask.hidden(id)) return { code: 403, body: privateInGuest };
+  if (openOnlyPages.includes(id)) {
+    const open = ask.desk.view(ask.now()).page;
+    if (open === null || open.id !== id || open.ageMs >= pageShownMs) return { code: 404, body: notOpenNow };
+  }
+  const read = ask.pageDetails?.[id];
+  if (read === undefined) return { code: 404, body: noPageDetails };
+  try {
+    const details = await read();
+    return { code: 200, body: { id, at: new Date(ask.now()).toISOString(), details } };
+  } catch (error) {
+    ask.warn({ page: { id, why: error instanceof Error ? error.message.slice(0, 120) : "no reason given" } }, "a page's details couldn't be read");
+    return { code: 502, body: pageDetailsFailed };
+  }
+}
 
 export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
@@ -185,22 +205,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {
-    const id = request.params.id;
-    if (!isPageId(id)) return reply.code(404).send(noSuchPage);
-    if (hidden(id)) return reply.code(403).send(privateInGuest);
-    if (openOnlyPages.includes(id)) {
-      const open = desk.view(now()).page;
-      if (open === null || open.id !== id || open.ageMs >= pageShownMs) return reply.code(404).send(notOpenNow);
-    }
-    const read = options.pageDetails?.[id];
-    if (read === undefined) return reply.code(404).send(noPageDetails);
-    try {
-      const details = await read();
-      return reply.header("cache-control", "no-store").send({ id, at: new Date(now()).toISOString(), details });
-    } catch (error) {
-      app.log.warn({ page: { id, why: error instanceof Error ? error.message.slice(0, 120) : "no reason given" } }, "a page's details couldn't be read");
-      return reply.code(502).send(pageDetailsFailed);
-    }
+    const answer = await readPageDetails(request.params.id, { hidden, desk, now, pageDetails: options.pageDetails, warn: (facts, line) => app.log.warn(facts, line) });
+    if (answer.code === 200) reply.header("cache-control", "no-store");
+    return reply.code(answer.code).send(answer.body);
   });
 
   app.post("/page", { bodyLimit }, async (request, reply) => {

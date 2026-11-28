@@ -1,0 +1,216 @@
+import { isPageId, wallPages } from "../wall/pages.js";
+import type { WallItem } from "../wall/picture.js";
+
+export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end"] as const;
+export const pointingKinds = ["item", "card", "firefly", "none"] as const;
+export const activeMs = 3_000;
+export const gestureKeptMs = 10_000;
+export const mostGestures = 20;
+export const pointingKeptMs = 10_000;
+export const mostMovesPerSecond = 60;
+export const mostGesturesPerSecond = 10;
+export const mostScreens = 4;
+export const screenPattern = /^[a-z0-9]{1,16}$/;
+export const fireflyPattern = /^(?:[0-9]|1[01])$/;
+export const fireflyTitle = "A note waiting in the brain's inbox";
+
+export const itemTitles: Record<WallItem["key"], string> = {
+  server: "Server",
+  train: "Next train",
+  backup: "Backup",
+  deals: "Deals",
+  reminder: "Reminder",
+  alerts: "Alerts",
+  music: "Now playing",
+};
+
+export type GestureKind = (typeof gestureKinds)[number];
+export type PointingKind = (typeof pointingKinds)[number];
+export type Move = { seq: number; x: number; y: number };
+export type Gesture = { seq: number; kind: GestureKind; page?: string; turns?: number };
+export type Pointing = { kind: Exclude<PointingKind, "none">; key: string } | null;
+export type ShownGesture = { seq: number; kind: GestureKind; page?: string; turns?: number };
+export type WandView = { seq: number; at: string | null; x: number; y: number; active: boolean; gestures: ShownGesture[] };
+export type Taken = { seq: number; kept: boolean };
+export type WandTally = { moves: number; stale: number; refused: number; gestures: Partial<Record<GestureKind, number>> };
+
+export const moveWrong = "A move must be exactly { seq, x, y }: seq a whole number from 0, x and y numbers from -1 to 1";
+export const gestureWrong = `A gesture must be { seq, kind } with kind ${gestureKinds.join(", ")}; page only with flick-up, turns only with twist`;
+export const flickNeedsPage = "A flick-up needs page, one of the wall's pages";
+export const twistNeedsTurns = "A twist needs turns, a number from -1 to 1 (of a whole turn)";
+
+function objectOf(body: unknown): Record<string, unknown> | null {
+  return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+}
+
+function isSeq(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isUnit(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= -1 && value <= 1;
+}
+
+export function readMove(body: unknown): Move | { refused: string } {
+  const given = objectOf(body);
+  if (given === null) return { refused: moveWrong };
+  const keys = Object.keys(given);
+  if (keys.length !== 3 || !isSeq(given.seq) || !isUnit(given.x) || !isUnit(given.y)) return { refused: moveWrong };
+  return { seq: given.seq, x: given.x === 0 ? 0 : given.x, y: given.y === 0 ? 0 : given.y };
+}
+
+export function readGesture(body: unknown): Gesture | { refused: string } {
+  const given = objectOf(body);
+  if (given === null || !isSeq(given.seq) || typeof given.kind !== "string" || !(gestureKinds as readonly string[]).includes(given.kind)) return { refused: gestureWrong };
+  const kind = given.kind as GestureKind;
+  const allowed = new Set(["seq", "kind", ...(kind === "flick-up" ? ["page"] : []), ...(kind === "twist" ? ["turns"] : [])]);
+  if (Object.keys(given).some((key) => !allowed.has(key))) return { refused: gestureWrong };
+  if (kind === "flick-up") return isPageId(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
+  if (kind === "twist") return isUnit(given.turns) ? { seq: given.seq, kind, turns: given.turns === 0 ? 0 : given.turns } : { refused: twistNeedsTurns };
+  return { seq: given.seq, kind };
+}
+
+export function readPointing(text: string): Pointing | "wrong" {
+  if (text === "none" || text === "none:") return null;
+  const match = /^(item|card|firefly):([a-z0-9-]{1,32})$/.exec(text);
+  if (match === null) return "wrong";
+  const [, kind, key] = match;
+  if (kind === "item") return Object.hasOwn(itemTitles, key) ? { kind, key } : "wrong";
+  if (kind === "card") return isPageId(key) ? { kind, key } : "wrong";
+  return fireflyPattern.test(key) ? { kind: "firefly", key } : "wrong";
+}
+
+export function titleOf(pointing: Exclude<Pointing, null>): string {
+  if (pointing.kind === "firefly") return fireflyTitle;
+  if (pointing.kind === "item") return itemTitles[pointing.key as WallItem["key"]];
+  return wallPages.find((page) => page.id === pointing.key)?.title ?? pointing.key;
+}
+
+export function pageOfPointing(pointing: Pointing): string | null {
+  return pointing !== null && pointing.kind !== "firefly" && isPageId(pointing.key) ? pointing.key : null;
+}
+
+export type Wand = {
+  move(move: Move, at: number): Taken | "busy";
+  gesture(gesture: Gesture, at: number, shut?: (gesture: Gesture) => boolean): Taken | "busy" | "shut";
+  view(after: number, at: number): WandView;
+  seq(): number;
+  point(screen: string, pointing: Pointing, at: number): void;
+  pointed(at: number): Pointing;
+  waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
+  tally(): WandTally;
+  close(): void;
+};
+
+export function createWand(options: { activeMs?: number } = {}): Wand {
+  const liveMs = options.activeMs ?? activeMs;
+  let seq = 0;
+  let last: { phoneSeq: number; x: number; y: number; at: number } | null = null;
+  let moveTimes: number[] = [];
+  let gestureTimes: number[] = [];
+  let gestures: (ShownGesture & { phoneSeq: number; at: number })[] = [];
+  let lastGesture: { phoneSeq: number; at: number } | null = null;
+  const pointings = new Map<string, { pointing: Pointing; at: number }>();
+  const waiters = new Set<() => void>();
+  let idle: ReturnType<typeof setTimeout> | null = null;
+  let counts: WandTally = { moves: 0, stale: 0, refused: 0, gestures: {} };
+
+  const stir = () => {
+    for (const waiter of [...waiters]) waiter();
+  };
+  const bump = () => {
+    seq++;
+    stir();
+  };
+  const within = (times: number[], at: number) => times.filter((one) => at - one < 1_000 && one <= at);
+  const forgetGestures = (at: number) => {
+    gestures = gestures.filter((one) => at - one.at < gestureKeptMs).slice(-mostGestures);
+  };
+
+  return {
+    move(given, at) {
+      moveTimes = within(moveTimes, at);
+      if (moveTimes.length >= mostMovesPerSecond) {
+        counts.refused++;
+        return "busy";
+      }
+      moveTimes.push(at);
+      if (last !== null && given.seq <= last.phoneSeq && at - last.at < liveMs) {
+        counts.stale++;
+        return { seq, kept: false };
+      }
+      last = { phoneSeq: given.seq, x: given.x, y: given.y, at };
+      counts.moves++;
+      if (idle !== null) clearTimeout(idle);
+      idle = setTimeout(() => {
+        idle = null;
+        bump();
+      }, liveMs);
+      idle.unref?.();
+      bump();
+      return { seq, kept: true };
+    },
+    gesture(given, at, shut) {
+      gestureTimes = within(gestureTimes, at);
+      if (gestureTimes.length >= mostGesturesPerSecond) {
+        counts.refused++;
+        return "busy";
+      }
+      gestureTimes.push(at);
+      if (shut?.(given) === true) return "shut";
+      if (lastGesture !== null && given.seq <= lastGesture.phoneSeq && at - lastGesture.at < gestureKeptMs) return { seq, kept: false };
+      lastGesture = { phoneSeq: given.seq, at };
+      bump();
+      gestures.push({ seq, kind: given.kind, ...(given.page === undefined ? {} : { page: given.page }), ...(given.turns === undefined ? {} : { turns: given.turns }), phoneSeq: given.seq, at });
+      forgetGestures(at);
+      counts.gestures[given.kind] = (counts.gestures[given.kind] ?? 0) + 1;
+      return { seq, kept: true };
+    },
+    view(after, at) {
+      forgetGestures(at);
+      return {
+        seq,
+        at: last === null ? null : new Date(last.at).toISOString(),
+        x: last?.x ?? 0,
+        y: last?.y ?? 0,
+        active: last !== null && at - last.at < liveMs,
+        gestures: gestures.filter((one) => one.seq > after || after > seq).map(({ seq: id, kind, page, turns }) => ({ seq: id, kind, ...(page === undefined ? {} : { page }), ...(turns === undefined ? {} : { turns }) })),
+      };
+    },
+    seq: () => seq,
+    point(screen, pointing, at) {
+      pointings.delete(screen);
+      pointings.set(screen, { pointing, at });
+      while (pointings.size > mostScreens) pointings.delete(pointings.keys().next().value as string);
+    },
+    pointed(at) {
+      let newest: { pointing: Pointing; at: number } | null = null;
+      for (const one of pointings.values()) if (at - one.at < pointingKeptMs && (newest === null || one.at >= newest.at)) newest = one;
+      return newest?.pointing ?? null;
+    },
+    waitForChange(after, ms, signal) {
+      if (seq !== after || signal.aborted || ms <= 0) return Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          waiters.delete(done);
+          signal.removeEventListener("abort", done);
+          resolve();
+        };
+        const timer = setTimeout(done, ms);
+        waiters.add(done);
+        signal.addEventListener("abort", done, { once: true });
+      });
+    },
+    tally() {
+      const was = counts;
+      counts = { moves: 0, stale: 0, refused: 0, gestures: {} };
+      return was;
+    },
+    close() {
+      if (idle !== null) clearTimeout(idle);
+      idle = null;
+      stir();
+    },
+  };
+}

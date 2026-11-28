@@ -48,6 +48,7 @@ test("a page shows for two minutes from when it was opened, counting the time si
 test("what the hub says is checked before it's used", () => {
   assert.ok(isPageView(view()));
   assert.ok(isPageView(view({ page: { id: "server", title: "The server", by: "jarvis", ageMs: 10 } })));
+  assert.ok(isPageView(view({ page: { id: "server", title: "The server", by: "wand", ageMs: 10 } })), "a page the phone's wand opened");
   for (const bad of [null, {}, { ...view(), opens: "1" }, { ...view(), privateNow: [3] }, { ...view(), privateNow: undefined }, view({ page: /** @type {never} */ ({ id: "server", title: "x", by: "here", ageMs: 0 }) }), view({ page: /** @type {never} */ ({ id: "server", title: "x", by: "words", ageMs: -1 }) }), view({ page: /** @type {never} */ ({ id: "server", by: "words", ageMs: 0 }) })]) assert.equal(isPageView(bad), false, JSON.stringify(bad));
 });
 
@@ -102,7 +103,7 @@ test("a page's card is made from what the wall already shows, under the item's o
   assert.deepEqual(cardFor({ ...page, id: "reminder", title: "Reminders", by: "jarvis" }, shown, 0), { kind: "Reminder", title: "Take the bins out", facts: ["19:30"], colour: "yellow", empty: false, by: "Jarvis" });
   assert.deepEqual(cardFor({ ...page, id: "music", title: "Now playing", by: "here" }, shown, 0), { kind: "Now playing", title: "Song", facts: ["Band"], colour: "accent", empty: false, by: "" });
   assert.deepEqual(cardFor({ ...page, id: "train", title: "Your next train" }, shown, 5 * 60_000), { kind: "Next train", title: "07:14 to Midtown", facts: ["On time", "Platform 2", "Leaves in 15 minutes"], colour: "accent", empty: false, by: "You asked" });
-  assert.deepEqual(["words", "jarvis", "here"].map((by) => byLine(/** @type {"words"} */ (by))), ["You asked", "Jarvis", ""]);
+  assert.deepEqual(["words", "jarvis", "wand", "here"].map((by) => byLine(/** @type {"words"} */ (by))), ["You asked", "Jarvis", "From your phone", ""]);
 });
 
 test("a page with nothing on the wall behind it says so, under the page's title, rather than showing an empty card", () => {

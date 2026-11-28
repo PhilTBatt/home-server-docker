@@ -3,6 +3,7 @@ import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
 import { todayLines } from "./today.js";
+import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
  * @property {string} name
@@ -478,8 +479,8 @@ const talkLeastMs = 400;
 const talkPollMs = 700;
 const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
-/** @type {{ attempt: number, asks: number, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[] }} */
-const talking = { attempt: 0, asks: 0, misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, fetching: null, live: false, playAt: 0, playing: [] };
+/** @type {{ attempt: number, asks: number, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
+const talking = { attempt: 0, asks: 0, misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -501,7 +502,7 @@ const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", w
 /** @type {number | undefined} */ let phoneRingingTimer;
 let lastTrainAt = 0;
 const trainEveryMs = 120_000;
-const tabNames = ["home", "media", "deals", "server"];
+const tabNames = ["home", "media", "deals", "server", "wand"];
 const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
@@ -522,6 +523,7 @@ function showView(loggedIn) {
   dashboard.hidden = !loggedIn;
   clearInterval(refreshTimer);
   clearInterval(homeTimer);
+  if (!loggedIn) wandTab(false);
 
   if (loggedIn) {
     loadDownloads();
@@ -1596,6 +1598,7 @@ function showTab(name) {
   const hash = name === "home" ? "" : `#${name}`;
   if (location.hash !== hash) history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
   window.scrollTo(0, 0);
+  wandTab(name === "wand");
   if (name === "home") refreshHome();
 }
 
@@ -1641,6 +1644,7 @@ function showHome(features) {
   todayCard.hidden = features.events !== true;
   if (features.morning !== true) morningCard.hidden = true;
   talkButton.hidden = features.talk !== true;
+  wandAsk.hidden = features.talk !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
   lastTrainAt = 0;
   refreshHome();
@@ -2073,9 +2077,13 @@ function wakeSound() {
   talking.context.resume().catch(() => {});
 }
 
-async function startTalking() {
+/**
+ * @param {string | null} [pointing]
+ */
+async function startTalking(pointing = null) {
   if (talking.holding) return;
   talking.holding = true;
+  talking.pointing = pointing;
   const attempt = ++talking.attempt;
   const current = () => talking.attempt === attempt && talking.holding;
   clearTalk();
@@ -2159,7 +2167,11 @@ async function finishTalking() {
   const pcm = toPcm16(chunks, context.sampleRate);
   talkStatus.textContent = "Sending...";
   try {
-    const response = await fetch("/api/talk", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm.buffer });
+    /** @type {Record<string, string>} */
+    const headers = { "Content-Type": "application/octet-stream" };
+    if (talking.pointing !== null) headers["talk-pointing"] = talking.pointing;
+    talking.pointing = null;
+    const response = await fetch("/api/talk", { method: "POST", headers, body: pcm.buffer });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.status !== 202 || !isObject(reply) || typeof reply.id !== "string") {
@@ -2333,7 +2345,7 @@ async function answerTalk(yes) {
 talkButton.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   talkButton.setPointerCapture(event.pointerId);
-  startTalking();
+  startTalking(null);
 });
 talkButton.addEventListener("pointerup", finishTalking);
 talkButton.addEventListener("pointercancel", finishTalking);
@@ -2342,7 +2354,7 @@ talkButton.addEventListener("contextmenu", (event) => event.preventDefault());
 talkButton.addEventListener("keydown", (event) => {
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault();
-  if (!event.repeat) startTalking();
+  if (!event.repeat) startTalking(null);
 });
 talkButton.addEventListener("keyup", (event) => {
   if (event.key !== " " && event.key !== "Enter") return;
@@ -2402,7 +2414,552 @@ closeNoteButton.addEventListener("click", () => noteDialog.close());
 playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", refreshHome);
+document.addEventListener("visibilitychange", () => wandTab(!byId("tab-wand").hidden));
 document.addEventListener("pointerup", wakeSound, { passive: true });
+
+const wandOff = byId("wand-off");
+const wandOn = byId("wand-on");
+const wandDot = byId("wand-dot");
+const wandJoined = byId("wand-joined");
+const wandMotion = byId("wand-motion");
+const wandMotionText = byId("wand-motion-text");
+const wandAllow = /** @type {HTMLButtonElement} */ (byId("wand-allow"));
+const wandAim = /** @type {HTMLButtonElement} */ (byId("wand-aim"));
+const wandSpot = byId("wand-spot");
+const wandCentre = /** @type {HTMLButtonElement} */ (byId("wand-centre"));
+const wandPointing = byId("wand-pointing");
+const wandOpen = /** @type {HTMLButtonElement} */ (byId("wand-open"));
+const wandBack = /** @type {HTMLButtonElement} */ (byId("wand-back"));
+const wandTake = /** @type {HTMLButtonElement} */ (byId("wand-take"));
+const wandAsk = /** @type {HTMLButtonElement} */ (byId("wand-ask"));
+const wandStatus = byId("wand-status");
+const wandTaken = byId("wand-taken");
+const wandTakenTitle = byId("wand-taken-title");
+const wandTakenLines = byId("wand-taken-lines");
+const wandTakenClose = /** @type {HTMLButtonElement} */ (byId("wand-taken-close"));
+const wandDial = byId("wand-dial");
+const wandDialMark = byId("wand-dial-mark");
+const wandPages = byId("wand-pages");
+const wandSend = /** @type {HTMLButtonElement} */ (byId("wand-send"));
+const wandSendStatus = byId("wand-send-status");
+const wandHint = "Flick up to send to the wall. Flick down to pull it to your phone.";
+const wandNoTiltMs = 1500;
+const wandDialLeast = 0.02;
+const wandDialStep = 0.125;
+/** @typedef {{ requestPermission?: () => Promise<string> }} AskingSensor */
+/** @type {{ shown: boolean, on: boolean | null, allowed: boolean, listening: boolean, aiming: boolean, asking: boolean, centre: import("./wand.js").Centre | null, raw: import("./wand.js").Point | null, smooth: import("./wand.js").Point | null, smoothAt: number, sent: import("./wand.js").Point | null, twisting: boolean, flicking: boolean, moving: boolean, centreOnce: ((event: DeviceOrientationEvent) => void) | null, stateTimer: number | undefined, moveTimer: number | undefined, tiltTimer: number | undefined, tilted: boolean, state: import("./wand.js").WandState | null, pages: import("./wand.js").WallPageChoice[], chosen: string | null, dial: number, dialFrom: number | null, gestures: ReturnType<typeof createWandGestures>, backoff: ReturnType<typeof createBackoff>, throttle: ReturnType<typeof createThrottle>, seq: ReturnType<typeof createSeq> }} */
+const wand = { shown: false, on: null, allowed: false, listening: false, aiming: false, asking: false, centre: null, raw: null, smooth: null, smoothAt: 0, sent: null, twisting: false, flicking: false, moving: false, centreOnce: null, stateTimer: undefined, moveTimer: undefined, tiltTimer: undefined, tilted: false, state: null, pages: [], chosen: null, dial: 0, dialFrom: null, gestures: createWandGestures(), backoff: createBackoff(), throttle: createThrottle(movesPerSecond), seq: createSeq() };
+
+/**
+ * @returns {number}
+ */
+function screenAngle() {
+  return typeof screen !== "undefined" && screen.orientation !== undefined ? screen.orientation.angle : 0;
+}
+
+/**
+ * @param {boolean} shown
+ */
+function wandTab(shown) {
+  const now = shown && !document.hidden && !dashboard.hidden;
+  if (now === wand.shown) return;
+  wand.shown = now;
+  if (!now) {
+    clearTimeout(wand.stateTimer);
+    wand.stateTimer = undefined;
+    stopAiming();
+    stopSensors();
+    return;
+  }
+  wandAsk.hidden = knownFeatures?.talk !== true;
+  loadWandState();
+}
+
+/**
+ * @param {boolean} on
+ */
+function showWandOn(on) {
+  const was = wand.on;
+  wand.on = on;
+  wandOff.hidden = on;
+  wandOn.hidden = !on;
+  wandDot.classList.toggle("on", on);
+  wandJoined.textContent = on ? "Wand \u00b7 joined to the wall" : "Wand \u00b7 switched off";
+  if (!on) {
+    stopAiming();
+    stopSensors();
+    return;
+  }
+  if (was !== true) loadWandPages();
+  if (!wand.listening) prepareSensors();
+}
+
+async function loadWandState() {
+  clearTimeout(wand.stateTimer);
+  wand.stateTimer = undefined;
+  if (!wand.shown) return;
+  /** @type {Response | null} */
+  let response = null;
+  try {
+    response = await fetch("/api/wand/state", { cache: "no-store" });
+  } catch {
+    response = null;
+  }
+  if (!wand.shown) return;
+  if (response !== null && response.status === 404) {
+    showWandOn(false);
+    return;
+  }
+  if (response === null || !response.ok) {
+    wandJoined.textContent = response === null ? "Wand \u00b7 can't reach the hub" : response.status === 401 ? "Wand \u00b7 log in again" : `Wand \u00b7 the hub replied ${response.status}`;
+    wandDot.classList.remove("on");
+  } else {
+    const state = wandStateFrom(await response.json().catch(() => null));
+    showWandOn(true);
+    if (state !== null) wand.state = state;
+    wandPointing.textContent = pointingText(state === null ? wand.state : state, wand.pages);
+  }
+  if (wand.shown) wand.stateTimer = setTimeout(loadWandState, stateEveryMs);
+}
+
+async function loadWandPages() {
+  const got = await fetchReply("/api/wall/pages", "Couldn't get the wall's pages");
+  wandPages.replaceChildren();
+  if ("text" in got) {
+    wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: got.text }));
+    return;
+  }
+  const read = pagesFrom(got.reply);
+  if (read === null) {
+    wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: "Couldn't read the wall's pages." }));
+    return;
+  }
+  wand.pages = read.pages;
+  if (wand.chosen !== null && !read.pages.some((page) => page.id === wand.chosen)) wand.chosen = null;
+  for (const page of read.pages) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "wand-page";
+    button.dataset.page = page.id;
+    button.setAttribute("aria-pressed", String(page.id === wand.chosen));
+    button.textContent = page.title;
+    if (page.private) button.append(Object.assign(document.createElement("span"), { className: "wand-private", textContent: "private" }));
+    button.addEventListener("click", () => chooseWandPage(page.id));
+    wandPages.append(button);
+  }
+  if (read.dropped > 0) wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: `${read.dropped} couldn't be read.` }));
+  wandSend.disabled = wand.chosen === null;
+}
+
+/**
+ * @param {string} id
+ */
+function chooseWandPage(id) {
+  wand.chosen = wand.chosen === id ? null : id;
+  for (const button of wandPages.querySelectorAll("button[data-page]")) button.setAttribute("aria-pressed", String(button instanceof HTMLElement && button.dataset.page === wand.chosen));
+  wandSend.disabled = wand.chosen === null;
+  wandSendStatus.textContent = "";
+}
+
+/**
+ * @param {string} text
+ */
+function wandSay(text) {
+  wandStatus.textContent = text;
+}
+
+/**
+ * @param {Response} response
+ * @returns {Promise<string>}
+ */
+async function wandError(response) {
+  /** @type {unknown} */
+  const reply = await response.json().catch(() => null);
+  return isObject(reply) && typeof reply.error === "string" ? reply.error : `the hub replied ${response.status}`;
+}
+
+/**
+ * @param {string} text
+ */
+function wandSayNearList(text) {
+  wandSay(text);
+  wandSendStatus.textContent = text;
+}
+
+/**
+ * @param {"tap" | "flick-up" | "flick-down" | "twist" | "hold-start" | "hold-end"} kind
+ * @param {{ page?: string, turns?: number }} [extra]
+ * @param {(text: string) => void} [say]
+ * @returns {Promise<boolean>}
+ */
+async function wandGesture(kind, extra = {}, say = wandSay) {
+  try {
+    const response = await fetch("/api/wand/gesture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seq: wand.seq.next(Date.now()), kind, ...extra }) });
+    if (response.status === 404) {
+      showWandOn(false);
+      return false;
+    }
+    if (!response.ok) {
+      say(response.status === 403 ? `${await wandError(response)}.` : `Couldn't send that: ${await wandError(response)}.`);
+      return false;
+    }
+    return true;
+  } catch {
+    say("Couldn't reach the hub.");
+    return false;
+  }
+}
+
+function buzz() {
+  if (typeof navigator.vibrate === "function") navigator.vibrate(25);
+}
+
+async function wandFling() {
+  const page = wand.pages.find((one) => one.id === wand.chosen);
+  if (page === undefined) {
+    wandSayNearList("Pick a page under Send to the wall first, then flick up.");
+    return;
+  }
+  buzz();
+  wandSendStatus.textContent = `Sending ${page.title}...`;
+  if (await wandGesture("flick-up", { page: page.id }, wandSayNearList)) wandSayNearList(`Sent ${page.title} to the wall.`);
+}
+
+async function wandTakeIt() {
+  buzz();
+  if (!(await wandGesture("flick-down"))) return;
+  wandSay("Taking it...");
+  try {
+    const response = await fetch("/api/wand/take", { cache: "no-store" });
+    if (!response.ok) {
+      wandSay(response.status === 404 ? "Nothing on the wall to take: point at something, or open a page, first." : response.status === 403 ? "That page is private while guests are here." : `Couldn't take it: ${await wandError(response)}.`);
+      return;
+    }
+    const taken = takenFrom(await response.json().catch(() => null), wand.pages);
+    if (taken === null) {
+      wandSay("Couldn't read what the hub sent.");
+      return;
+    }
+    wandTakenTitle.textContent = taken.title;
+    wandTakenLines.replaceChildren(...(taken.lines.length > 0 ? taken.lines : ["Nothing more to show on the phone."]).map((line) => listItem(line)));
+    wandTaken.hidden = false;
+    wandTaken.scrollIntoView({ block: "nearest" });
+    wandSay(`${taken.title} is on your phone.`);
+  } catch {
+    wandSay("Couldn't reach the hub.");
+  }
+}
+
+/**
+ * @param {number} turns
+ */
+async function wandSpin(turns) {
+  if (Math.abs(turns) < wandDialLeast) return;
+  if (await wandGesture("twist", { turns })) wandSay(`Spun the orbit ${turns > 0 ? "round" : "back"}.`);
+}
+
+function needsAsking() {
+  const orientation = /** @type {AskingSensor | undefined} */ (/** @type {unknown} */ (globalThis.DeviceOrientationEvent));
+  return typeof orientation?.requestPermission === "function";
+}
+
+function prepareSensors() {
+  if (!window.isSecureContext || typeof DeviceOrientationEvent === "undefined") {
+    wandMotion.hidden = false;
+    wandAllow.hidden = true;
+    wandMotionText.textContent = window.isSecureContext ? "This browser doesn't share the phone's tilt: use the buttons instead." : "The phone only shares its tilt with the secure address: open https://hub.home on this phone. The buttons still work.";
+    return;
+  }
+  startSensors();
+}
+
+function noTiltYet() {
+  if (!wand.listening || wand.tilted) return;
+  wandMotion.hidden = false;
+  const ask = needsAsking() && !wand.allowed;
+  wandAllow.hidden = !ask;
+  wandMotionText.textContent = ask ? "To aim, the wand reads this phone's tilt, only while this tab is open." : "No tilt from this phone yet: use the buttons instead.";
+}
+
+async function allowSensors() {
+  const orientation = /** @type {AskingSensor | undefined} */ (/** @type {unknown} */ (globalThis.DeviceOrientationEvent));
+  const motion = /** @type {AskingSensor | undefined} */ (/** @type {unknown} */ (globalThis.DeviceMotionEvent));
+  try {
+    const answers = await Promise.all([orientation?.requestPermission?.() ?? "granted", motion?.requestPermission?.() ?? "granted"]);
+    if (answers[0] !== "granted") {
+      wandMotionText.textContent = "The phone said no: allow Motion & Orientation for hub.home in the browser's settings, then try again. The buttons still work.";
+      return;
+    }
+    wand.allowed = true;
+    wandAllow.hidden = true;
+    wandMotionText.textContent = "Waiting for the phone's tilt...";
+    clearTimeout(wand.tiltTimer);
+    wand.tiltTimer = setTimeout(noTiltYet, wandNoTiltMs);
+  } catch {
+    wandMotionText.textContent = "Couldn't ask the phone for its tilt. The buttons still work.";
+  }
+}
+
+function startSensors() {
+  if (wand.listening || !wand.shown || wand.on !== true) return;
+  wand.listening = true;
+  wand.tilted = false;
+  wand.gestures.reset();
+  window.addEventListener("deviceorientation", onWandTilt);
+  window.addEventListener("devicemotion", onWandMotion);
+  if (typeof screen !== "undefined" && screen.orientation !== undefined) screen.orientation.addEventListener("change", onWandTurned);
+  clearTimeout(wand.tiltTimer);
+  wand.tiltTimer = setTimeout(noTiltYet, wandNoTiltMs);
+}
+
+function stopSensors() {
+  if (!wand.listening) return;
+  wand.listening = false;
+  clearTimeout(wand.tiltTimer);
+  window.removeEventListener("deviceorientation", onWandTilt);
+  window.removeEventListener("devicemotion", onWandMotion);
+  if (typeof screen !== "undefined" && screen.orientation !== undefined) screen.orientation.removeEventListener("change", onWandTurned);
+  dropCentreOnce();
+  wand.raw = null;
+  wand.smooth = null;
+}
+
+function onWandTurned() {
+  wand.gestures.reset();
+  wand.twisting = false;
+  wand.flicking = false;
+}
+
+/**
+ * @returns {boolean}
+ */
+function wandGesturing() {
+  return wand.aiming || wand.asking;
+}
+
+/**
+ * @param {DeviceOrientationEvent} event
+ */
+function onWandTilt(event) {
+  const reading = { alpha: event.alpha, beta: event.beta, gamma: event.gamma };
+  if (!isReading(reading)) return;
+  if (!wand.tilted) {
+    wand.tilted = true;
+    wandMotion.hidden = true;
+  }
+  const now = performance.now();
+  const angle = screenAngle();
+  const twist = wand.gestures.tilt({ t: now, roll: screenAxes(reading.beta, reading.gamma, angle).roll, angle }, wandGesturing());
+  if (twist.twist !== null) {
+    buzz();
+    wandSpin(twist.twist);
+  }
+  wand.twisting = twist.still;
+  if (wand.centre === null) {
+    if (!wand.aiming) return;
+    wand.centre = centreFrom(reading, angle);
+    wandSay("Centred where you started: point at the middle of the wall and tap Centre to set it again.");
+  }
+  const point = aimFrom(reading, wand.centre, angle);
+  wand.raw = { x: point.x, y: point.y };
+  wand.smooth = smoothPoint(wand.smooth, point, now - wand.smoothAt);
+  wand.smoothAt = now;
+  wandSpot.style.setProperty("--x", String(wand.smooth.x));
+  wandSpot.style.setProperty("--y", String(wand.smooth.y));
+}
+
+/**
+ * @param {DeviceMotionEvent} event
+ */
+function onWandMotion(event) {
+  const rate = event.rotationRate;
+  if (rate === null || typeof rate.beta !== "number" || typeof rate.gamma !== "number") return;
+  const angle = screenAngle();
+  const step = wand.gestures.motion({ t: performance.now(), pitchRate: screenAxes(rate.beta, rate.gamma, angle).pitch, angle }, wandGesturing());
+  wand.flicking = step.still;
+  if (step.flick === "flick-up") wandFling();
+  if (step.flick === "flick-down") wandTakeIt();
+}
+
+function startAiming() {
+  if (wand.aiming || wand.on !== true) return;
+  wand.aiming = true;
+  wandAim.classList.add("aiming");
+  if (!wand.listening) prepareSensors();
+  clearInterval(wand.moveTimer);
+  wand.moveTimer = setInterval(sendWandMove, Math.ceil(1000 / movesPerSecond));
+}
+
+function stopAiming() {
+  wand.aiming = false;
+  wandAim.classList.remove("aiming");
+  clearInterval(wand.moveTimer);
+  wand.moveTimer = undefined;
+}
+
+async function sendWandMove() {
+  if (!wand.aiming || wand.moving || wand.smooth === null || wand.twisting || wand.flicking) return;
+  const point = roundPoint(wand.smooth);
+  if (wand.sent !== null && wand.sent.x === point.x && wand.sent.y === point.y) return;
+  const now = performance.now();
+  if (!wand.backoff.ready(now) || !wand.throttle.ready(now)) return;
+  wand.moving = true;
+  wand.sent = point;
+  try {
+    const response = await fetch("/api/wand/move", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seq: wand.seq.next(Date.now()), x: point.x, y: point.y }) });
+    if (response.ok) {
+      wand.backoff.succeeded();
+    } else {
+      wand.sent = null;
+      wand.backoff.failed(performance.now());
+      if (response.status === 404) showWandOn(false);
+    }
+  } catch {
+    wand.sent = null;
+    wand.backoff.failed(performance.now());
+  }
+  wand.moving = false;
+}
+
+function dropCentreOnce() {
+  if (wand.centreOnce === null) return;
+  window.removeEventListener("deviceorientation", wand.centreOnce);
+  wand.centreOnce = null;
+}
+
+function centreWand() {
+  if (!wand.listening || (wand.raw === null && wand.smooth === null && !wand.tilted)) {
+    wandSay("No tilt from this phone yet, so there's nothing to centre.");
+    return;
+  }
+  wand.centre = null;
+  wand.smooth = null;
+  wand.sent = null;
+  dropCentreOnce();
+  /** @param {DeviceOrientationEvent} event */
+  const once = (event) => {
+    const reading = { alpha: event.alpha, beta: event.beta, gamma: event.gamma };
+    if (!isReading(reading)) return;
+    dropCentreOnce();
+    wand.centre = centreFrom(reading, screenAngle());
+    wandSpot.style.setProperty("--x", "0");
+    wandSpot.style.setProperty("--y", "0");
+    wandSay("Centred. Hold to aim.");
+  };
+  wand.centreOnce = once;
+  window.addEventListener("deviceorientation", once);
+}
+
+async function startWandAsk() {
+  if (wand.asking) return;
+  wand.asking = true;
+  wandAsk.classList.add("recording");
+  const pointing = pointingHeader(wand.state?.pointing ?? null);
+  wandGesture("hold-start");
+  await startTalking(pointing);
+}
+
+function finishWandAsk() {
+  if (!wand.asking) return;
+  wand.asking = false;
+  wandAsk.classList.remove("recording");
+  finishTalking();
+  wandGesture("hold-end");
+}
+
+/**
+ * @param {number} turns
+ */
+function showDial(turns) {
+  wand.dial = turns;
+  wandDialMark.style.setProperty("--turn", String(turns));
+  wandDial.setAttribute("aria-valuenow", String(Math.round(turns * 100) / 100));
+  wandDial.setAttribute("aria-valuetext", turns === 0 ? "no turn" : `${Math.abs(Math.round(turns * 100))} hundredths of a turn ${turns > 0 ? "round" : "back"}`);
+}
+
+/**
+ * @param {PointerEvent} event
+ * @returns {number}
+ */
+function dialPointerAngle(event) {
+  const box = wandDial.getBoundingClientRect();
+  return dialAngle(box.left + box.width / 2, box.top + box.height / 2, event.clientX, event.clientY);
+}
+
+/**
+ * @param {HTMLElement} element
+ * @param {() => void} start
+ * @param {() => void} finish
+ */
+function holdButton(element, start, finish) {
+  element.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    element.setPointerCapture(event.pointerId);
+    start();
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) element.addEventListener(name, finish);
+  element.addEventListener("contextmenu", (event) => event.preventDefault());
+  element.addEventListener("keydown", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) start();
+  });
+  element.addEventListener("keyup", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    finish();
+  });
+}
+
+holdButton(wandAim, startAiming, stopAiming);
+holdButton(wandAsk, startWandAsk, finishWandAsk);
+wandAllow.addEventListener("click", allowSensors);
+wandCentre.addEventListener("click", centreWand);
+wandOpen.addEventListener("click", async () => {
+  buzz();
+  if (await wandGesture("tap")) wandSay(wand.state?.pointing ? `Opening ${wand.state.pointing.title}.` : "Sent Open to the wall.");
+});
+wandBack.addEventListener("click", async () => {
+  try {
+    const response = await fetch("/api/wall/page/back", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ by: "wand" }) });
+    wandSay(response.ok ? "Sent the wall back to its main page." : `Couldn't go back: ${await wandError(response)}.`);
+  } catch {
+    wandSay("Couldn't reach the hub.");
+  }
+});
+wandTake.addEventListener("click", wandTakeIt);
+wandSend.addEventListener("click", wandFling);
+wandTakenClose.addEventListener("click", () => {
+  wandTaken.hidden = true;
+  wandSay(wandHint);
+});
+wandDial.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  wandDial.setPointerCapture(event.pointerId);
+  wand.dialFrom = dialPointerAngle(event);
+  showDial(0);
+});
+wandDial.addEventListener("pointermove", (event) => {
+  if (wand.dialFrom === null) return;
+  const at = dialPointerAngle(event);
+  showDial(dialTurns(wand.dial, wand.dialFrom, at));
+  wand.dialFrom = at;
+});
+for (const name of ["pointerup", "pointercancel"]) {
+  wandDial.addEventListener(name, () => {
+    if (wand.dialFrom === null) return;
+    wand.dialFrom = null;
+    const turns = Math.round(wand.dial * 100) / 100;
+    showDial(0);
+    wandSpin(turns);
+  });
+}
+wandDial.addEventListener("keydown", (event) => {
+  const step = event.key === "ArrowRight" || event.key === "ArrowUp" ? wandDialStep : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -wandDialStep : 0;
+  if (step === 0) return;
+  event.preventDefault();
+  wandSpin(step);
+});
 
 async function checkLogin() {
   const response = await fetch("/api/health");

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { Pointing } from "./pointing.js";
 
 export const talkRate = 16_000;
 export const mostTalkSeconds = 30;
@@ -29,6 +30,7 @@ type Entry = {
   id: string;
   state: TalkState;
   audio: Buffer | null;
+  pointing: Pointing | null;
   heard: string | null;
   text: string | null;
   question: string | null;
@@ -44,8 +46,8 @@ type Entry = {
 
 export type TalkDesk = {
   jarvisSeen(at: number): boolean;
-  add(audio: Buffer, at: number): Added;
-  take(at: number): { id: string; audio: Buffer } | null;
+  add(audio: Buffer, at: number, pointing?: Pointing | null): Added;
+  take(at: number): { id: string; audio: Buffer; pointing: Pointing | null } | null;
   waitForWork(ms: number, signal: AbortSignal): Promise<void>;
   sweep(at: number): void;
   view(id: string, at: number): TalkView | null;
@@ -85,6 +87,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       else if (entry.state === "waiting" && at - entry.addedAt > pickUpMs) {
         entry.state = "failed";
         entry.audio = null;
+        entry.pointing = null;
         entry.text = "Jarvis didn't pick it up within a minute.";
       } else if ((entry.state === "taken" || entry.state === "heard" || entry.state === "asking") && at - entry.addedAt > workMs) {
         entry.state = "failed";
@@ -116,7 +119,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
     jarvisSeen(at) {
       return at - lastSeen <= seenMs;
     },
-    add(audio, at) {
+    add(audio, at, pointing = null) {
       sweep(at);
       if (audio.length < leastTalkBytes) return { refused: "That recording was too short to hear anything", status: 400 };
       if (audio.length > mostTalkBytes) return { refused: `Recordings can be at most ${mostTalkSeconds} seconds`, status: 400 };
@@ -130,7 +133,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
         entries.delete(oldest);
       }
       const id = makeId();
-      entries.set(id, { id, state: "waiting", audio, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at });
+      entries.set(id, { id, state: "waiting", audio, pointing, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at });
       for (const wake of [...waiters]) wake();
       return { id };
     },
@@ -140,9 +143,11 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       for (const entry of entries.values()) {
         if (entry.state !== "waiting" || entry.audio === null) continue;
         const audio = entry.audio;
+        const pointing = entry.pointing;
         entry.audio = null;
+        entry.pointing = null;
         entry.state = "taken";
-        return { id: entry.id, audio };
+        return { id: entry.id, audio, pointing };
       }
       return null;
     },

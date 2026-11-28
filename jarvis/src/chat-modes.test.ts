@@ -103,7 +103,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -155,7 +155,7 @@ function modeChat(options: { phoneFails?: boolean; himself?: boolean; pageFails?
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0 } }),
     codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), { say: "Good, I've stopped it ringing." }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}) },
-    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), himself: options.himself === true } }),
+    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), himself: options.himself === true } }),
     trains: {
       events: trainEvents.items,
       take() {
@@ -938,5 +938,44 @@ test("with JARVIS_PROJECTOR on, saying projector on or off switches it through t
   await off.say("Projector on.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("Projector on."), "with it off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with the hub's WAND off, saying open that goes to Claude like any other question, and he never says the wand isn't on", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: true, wandOff: true });
+  await chat.say("Open that.");
+  assert.deepEqual(chat.phone, ["pointed normal"]);
+  assert.equal(chat.asked.length, 1);
+  assert.ok(chat.asked[0].endsWith("Open that."), "the words reach Claude as heard");
+  assert.ok(!chat.spoken.some((line) => /wand/i.test(line)), "nothing about the wand is said");
+  await chat.end();
+});
+
+test("with the wall's pages on, saying open that asks the wand what's pointed at and opens it, typed it goes to Claude, a guest chat can say so, and a held one can't", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: true });
+  await chat.say("Open that.");
+  await chat.say("Jarvis, open this one please");
+  assert.deepEqual(chat.phone, ["pointed normal", "pointed normal"]);
+  assert.deepEqual(chat.spoken.slice(-2), ["It's on the wall.", "It's on the wall."]);
+  assert.deepEqual(chat.asked, [], "never reaches Claude");
+  await chat.say("Open that?");
+  assert.deepEqual(chat.phone, ["pointed normal", "pointed normal"], "a question isn't the code word");
+  await chat.type("open that");
+  assert.deepEqual(chat.phone, ["pointed normal", "pointed normal"], "typed words are never code words");
+  assert.equal(chat.asked.at(-1), "normal: open that");
+  await chat.type("/guest");
+  await chat.say("Open that.");
+  assert.deepEqual(chat.phone.at(-1), "pointed guest", "a guest chat tells the wand's opener it's a guest, so a private page stays shut");
+  await chat.end();
+  const held = modeChat({ modes: true, guest: false, pages: true });
+  await held.mode({ mode: "guest", until: null, by: "phone" });
+  await held.say("Open that.");
+  assert.deepEqual(held.phone, []);
+  assert.equal(held.spoken.at(-1), guestHeldSay);
+  await held.end();
+  const off = modeChat({ modes: true });
+  await off.say("Open that.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("Open that."), "with the pages off, the words go to Claude as before");
   await off.end();
 });

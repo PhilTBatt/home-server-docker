@@ -40,6 +40,53 @@ export function withPhoneTag(text: string): string {
   return `${text}\n\n${phoneTag}`;
 }
 
+export const pointingKinds = ["item", "card", "firefly"] as const;
+export type PhonePointing = { kind: (typeof pointingKinds)[number]; key: string; title: string };
+export const pointingHeader = "talk-pointing";
+export const mostPointingTitle = 80;
+const pointingKeyPattern = /^[a-z0-9-]{1,40}$/;
+
+export function tidyPointedTitle(text: string, most = mostPointingTitle): string {
+  const plain = text
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+    .replace(/[\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]/g, "")
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= most) return plain;
+  const cut = /[\ud800-\udbff]/.test(plain[most - 1]) ? most - 1 : most;
+  return plain.slice(0, cut).trim();
+}
+
+export function readPointed(value: unknown): PhonePointing | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { kind, key, title } = value as Record<string, unknown>;
+  if (typeof kind !== "string" || !(pointingKinds as readonly string[]).includes(kind) || typeof key !== "string" || !pointingKeyPattern.test(key) || typeof title !== "string") return null;
+  const tidied = tidyPointedTitle(title);
+  return tidied === "" ? null : { kind: kind as PhonePointing["kind"], key, title: tidied };
+}
+
+export function pointedFromHeader(header: string | null): PhonePointing | null {
+  if (header === null || header.length > 1024) return null;
+  try {
+    return readPointed(JSON.parse(decodeURIComponent(header)));
+  } catch {
+    return null;
+  }
+}
+
+export function plainPointedTitle(title: string): string {
+  return tidyPointedTitle(tidyPointedTitle(title).replace(/[^\p{L}\p{Nd} .,'\-:&]/gu, " "));
+}
+
+export function pointingLine(title: string): string {
+  return `[From your own code: Phil is pointing his phone at "${plainPointedTitle(title)}" on the wall.]`;
+}
+
+export function withPointing(text: string, pointing: PhonePointing | null | undefined): string {
+  return pointing === null || pointing === undefined || plainPointedTitle(pointing.title) === "" ? text : `${pointingLine(pointing.title)}\n\n${text}`;
+}
+
 export function phoneQuestion(question: string): string {
   return question.replace(` ${typeYes}`, "").replace(typeYes, "").trim();
 }
@@ -70,7 +117,7 @@ export function phoneAskingNote(question: string): string {
   return `${phoneQuestion(question)} Answer yes or no on your phone`;
 }
 
-export type PhoneRequest = { id: string; audio: Uint8Array };
+export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing };
 export type PhoneEvent = { kind: "phone" } | { kind: "phone note"; line: string };
 export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null };
 export type NextReply = { status: number; request: PhoneRequest | null; fields: Record<string, unknown> };
@@ -116,7 +163,8 @@ export function hubDesk(token: string, url = hubApiUrl): PhoneDesk {
         const id = response.headers.get("talk-id") ?? "";
         const audio = new Uint8Array(await response.arrayBuffer());
         if (!idPattern.test(id) || audio.length === 0 || audio.length % 2 !== 0) return { status: 200, request: null, fields: { error: "its recording couldn't be read" } };
-        return { status: 200, request: { id, audio }, fields: {} };
+        const pointing = pointedFromHeader(response.headers.get(pointingHeader));
+        return { status: 200, request: { id, audio, ...(pointing === null ? {} : { pointing }) }, fields: {} };
       }
       const parsed: unknown = await response.json().catch(() => null);
       return { status: response.status, request: null, fields: typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} };

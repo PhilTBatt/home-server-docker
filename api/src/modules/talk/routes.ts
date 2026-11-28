@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
+import { pointingFromHeader, pointingHeader, pointingToHeader } from "./pointing.js";
 import { createTalkDesk, idPattern, isWav, mostTalkBytes, mostVoiceBytes, mostVoicePieces, type Changed, type TalkDesk } from "./desk.js";
 
 export const nextWaitMs = 20_000;
@@ -34,7 +35,7 @@ export function partOf(query: unknown): number | undefined | null {
 
 const badPart = { error: `part must be a whole number from 0 to ${mostVoicePieces - 1}, the piece's place in the answer` };
 
-export const talk: FastifyPluginAsync<{ features: Features; desk?: TalkDesk; now?: () => number; waitMs?: number }> = async (app, options) => {
+export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk?: TalkDesk; now?: () => number; waitMs?: number }> = async (app, options) => {
   const desk = options.desk ?? createTalkDesk();
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
@@ -60,9 +61,11 @@ export const talk: FastifyPluginAsync<{ features: Features; desk?: TalkDesk; now
 
   app.post("/", { bodyLimit: mostTalkBytes + 1024 }, async (request, reply) => {
     if (!Buffer.isBuffer(request.body)) return reply.code(415).send({ error: "Send the recording as application/octet-stream: 16-bit mono sound at 16,000 samples a second" });
-    const added = desk.add(request.body, now());
+    const told = options.wand === true ? pointingFromHeader(request.headers[pointingHeader]) : null;
+    const pointing = told === "dropped" ? null : told;
+    const added = desk.add(request.body, now(), pointing);
     if ("refused" in added) return reply.code(added.status).send({ error: added.refused });
-    app.log.info({ talk: { id: added.id, bytes: request.body.length } }, "a recording from the phone is waiting for Jarvis");
+    app.log.info({ talk: { id: added.id, bytes: request.body.length, pointing: pointing !== null, ...(told === "dropped" ? { pointingDropped: true } : {}) } }, "a recording from the phone is waiting for Jarvis");
     return reply.code(202).send(added);
   });
 
@@ -77,6 +80,7 @@ export const talk: FastifyPluginAsync<{ features: Features; desk?: TalkDesk; now
     }
     if (taken === null) return reply.code(204).send();
     app.log.info({ talk: { id: taken.id } }, "Jarvis took a recording from the phone");
+    if (taken.pointing !== null) reply.header(pointingHeader, pointingToHeader(taken.pointing));
     return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("application/octet-stream").send(taken.audio);
   });
 

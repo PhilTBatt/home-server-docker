@@ -60,6 +60,7 @@ export type WallSettings = {
   notes: boolean;
   music: boolean;
   lookUps: boolean;
+  wand: boolean;
 };
 
 export type CatchUpSettings = {
@@ -294,7 +295,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const standbyText = read("WALL_STANDBY", false);
   const standby = standbyText === "" || standbyText === "off" ? null : /^[1-9]\d{0,2}$/.test(standbyText) && Number(standbyText) >= 5 && Number(standbyText) <= 120 ? Number(standbyText) : undefined;
   if (standby === undefined) notAllowed.push("WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)");
-  const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, features.wall), privatePages: privatePages ?? [], remote: readChoice("WALL_REMOTE", ["off", "on"] as const, false) === "on", standby: standby ?? null, notes: readChoice("WALL_NOTES", ["off", "on"] as const, false) === "on", music: readChoice("WALL_MUSIC", ["off", "on"] as const, false) === "on", lookUps: readChoice("WALL_LOOKUPS", ["off", "on"] as const, false) === "on" };
+  const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, features.wall), privatePages: privatePages ?? [], remote: readChoice("WALL_REMOTE", ["off", "on"] as const, false) === "on", standby: standby ?? null, notes: readChoice("WALL_NOTES", ["off", "on"] as const, false) === "on", music: readChoice("WALL_MUSIC", ["off", "on"] as const, false) === "on", lookUps: readChoice("WALL_LOOKUPS", ["off", "on"] as const, false) === "on", wand: readChoice("WAND", ["off", "on"] as const, false) === "on" };
+  if (wall.wand && !features.wall) notAllowed.push("WAND (on needs WALL=on too)");
   const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD") };
   const projectorHost = read("PROJECTOR_HOST", features.projector);
   if (projectorHost !== "" && !privateIPv4(projectorHost)) notAllowed.push("PROJECTOR_HOST (the projector's own address on your home network, like 192.168.1.23: an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x)");

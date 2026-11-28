@@ -39,7 +39,9 @@ import { morning } from "./modules/morning/routes.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
 import type { EventFeed } from "./modules/events/feed.js";
-import type { JarvisDesk } from "./modules/wall/jarvis.js";
+import { createJarvisDesk, type JarvisDesk } from "./modules/wall/jarvis.js";
+import { wand } from "./modules/wand/routes.js";
+import type { Wand } from "./modules/wand/wand.js";
 import { trainPage } from "./modules/wall/page-data.js";
 import { serverMapPage } from "./modules/wall/server-map.js";
 import { createJarvisSwitches, switchboardPage } from "./modules/wall/switchboard.js";
@@ -62,7 +64,7 @@ import { lookUpSeerr } from "./modules/mediapage/seerr-request.js";
 import { mediaOn } from "./modules/mediapage/settings.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -133,7 +135,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(sessions, { prefix: "/sessions", features: options.config.features, sessions: options.config.features.sessions ? options.sessions : undefined });
   const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line))) : undefined;
   app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts });
-  app.register(talk, { prefix: "/talk", features: options.config.features });
+  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand });
   const shown: WallSources = {
     mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view() : undefined,
     doctor: kept(() => runDoctor(features, doctor, doctorReads(undefined, moreProblems), new Date()), wallDoctorMs),
@@ -148,7 +150,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     queue: spotifyParts === undefined || !options.config.wall.music ? undefined : () => spotifyParts.client.queue(),
     ...options.wallSources,
   };
-  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, standby: options.config.wall.standby, music: options.config.wall.music, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
+  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, standby: options.config.wall.standby, music: options.config.wall.music, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const jarvisSwitches = createJarvisSwitches();
@@ -197,7 +199,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       return securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now });
     },
   };
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk: options.jarvisDesk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  const desk = options.jarvisDesk ?? createJarvisDesk();
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(wand, { on: features.wall && options.config.wall.wand, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(events, { prefix: "/events", features: options.config.features, feed, apiToken: options.config.apiToken, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",

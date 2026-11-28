@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createServer as createSocketServer, type AddressInfo, type Socket } from "node:net";
 import { test } from "node:test";
 import { typeYes } from "./hub-tools.js";
-import { askOnPhone, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
+import { pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
 import type { SpeechEngine } from "./speech.js";
 import { createEventReader, encodeEvent, type WyomingEvent } from "./wyoming.js";
 
@@ -357,4 +357,38 @@ test("the phone's mode check reads the hub's GET /mode with the token, says off 
   } finally {
     await hub.close();
   }
+});
+
+test("the hub's desk passes on what the wand pointed at from the recording's header, checked, and drops a bad one without losing the recording", { timeout: 5_000 }, async () => {
+  const headers = [
+    encodeURIComponent(JSON.stringify({ kind: "item", key: "train", title: "Northern\u200b Lights" })),
+    encodeURIComponent(JSON.stringify({ kind: "none", key: "train", title: "x" })),
+    "%E0%A4%A",
+    null,
+  ];
+  let next = 0;
+  const hub = await standInHub((_seen, response) => {
+    const header = headers[next++];
+    response.writeHead(200, { "content-type": "application/octet-stream", "talk-id": "00000000000000a1", ...(header === null ? {} : { [pointingHeader]: header }) });
+    response.end(Buffer.alloc(8, 7));
+  });
+  const desk = hubDesk("a-token", hub.url);
+  const signal = new AbortController().signal;
+  assert.deepEqual(await desk.next(signal), { status: 200, request: { id: "00000000000000a1", audio: new Uint8Array(8).fill(7), pointing: { kind: "item", key: "train", title: "Northern Lights" } }, fields: {} });
+  for (let n = 0; n < 3; n++) assert.deepEqual(await desk.next(signal), { status: 200, request: { id: "00000000000000a1", audio: new Uint8Array(8).fill(7) }, fields: {} }, `${n}`);
+  await hub.close();
+});
+
+test("pointing is read strictly, its title tidied and cut to 80 UTF-16 units without splitting a pair", () => {
+  for (const kind of ["item", "card", "firefly"]) assert.equal(readPointed({ kind, key: "a-1", title: "x" })?.kind, kind);
+  for (const bad of [null, [], "x", { kind: "none", key: "a", title: "x" }, { kind: "item", key: "A", title: "x" }, { kind: "item", key: "a".repeat(41), title: "x" }, { kind: "item", key: "a", title: 1 }, { kind: "item", key: "a", title: "\u200b " }]) assert.equal(readPointed(bad), null, JSON.stringify(bad));
+  assert.equal(pointedFromHeader(null), null);
+  assert.equal(pointedFromHeader("x".repeat(1025)), null);
+  assert.equal(tidyPointedTitle("b" + "\u{1F319}".repeat(50)), "b" + "\u{1F319}".repeat(39));
+  assert.equal(tidyPointedTitle("a\nb\u0007c\ud800"), "a b c");
+  assert.equal(tidyPointedTitle("x\ufeffy\u200bz\u202ew\u00ad!"), "xyzw!");
+  assert.equal(withPointing("hi", undefined), "hi");
+  assert.equal(withPointing("hi", null), "hi");
+  assert.equal(withPointing("hi", { kind: "item", key: "a", title: "T" }), `${pointingLine("T")}\n\nhi`);
+  assert.equal(pointingLine('a"b\\c[d]\u2019e\uff08f\uff09'), '[From your own code: Phil is pointing his phone at "a b c d e f" on the wall.]');
 });

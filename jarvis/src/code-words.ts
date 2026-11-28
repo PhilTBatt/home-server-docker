@@ -1,6 +1,6 @@
 import { hubApiUrl } from "./hub-tools.js";
 
-export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "back" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string };
+export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "back" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string };
 
 const address = /^\s*(?:(?:hey|hi|ok|okay)\b[\s,.!?]*)?(?:\S*vis\b[\s,.!?]*)?/i;
 const askingWords = "can you|could you|would you|will you|can u|please|just|jarvis";
@@ -34,6 +34,7 @@ export const phoneWords = ["find my phone", "help me find my phone", "where's my
 export const foundWords = ["found it", "i found it", "i've found it", "i have found it", "found my phone", "i found my phone", "i've found my phone", "i have found my phone", "found the phone", "i've found the phone", "got my phone", "i've got my phone", "stop ringing", "stop ringing my phone", "you can stop ringing", "you can stop ringing my phone"];
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
 export const projectorOffWords = ["projector off", "turn the projector off", "turn off the projector", "switch the projector off", "switch off the projector", "put the projector to sleep", "projector to sleep"];
+export const pointedWords = ["open that", "open this", "open that one", "open this one", "open that page", "open this page"];
 export const backWords = ["back", "go back", "back to the main page", "go back to the main page", "close the page", "close that page"];
 export type WallPageWords = { id: string; title: string; say: string[]; private: boolean };
 export const serverWords = ["server check", "check the server", "how's the server", "how is the server", "how's the server doing", "how is the server doing", "is the server ok", "is the server okay"];
@@ -63,6 +64,7 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
     const shown = pages.find((page) => page.say.includes(request) || page.say.includes(request.replace(/ on the wall$/, "")));
     if (shown !== undefined) return { kind: "page", id: shown.id };
     if (backWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "back" };
+    if (pointedWords.includes(request.replace(/ on the wall$/, "")) && !/\?\s*$/.test(text)) return { kind: "pointed" };
   }
   if (neverMindWords.includes(words) && !/\?\s*$/.test(text)) return { kind: "never mind" };
   if (trainWords.includes(request) || trainWords.includes(request.replace(trainAsking, ""))) return { kind: "trains" };
@@ -223,10 +225,10 @@ const pageFailed = "I couldn't put that on the wall.";
 const backFailed = "I couldn't reach the wall.";
 const wallOffNote = "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub";
 
-export async function openWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
+export async function openWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl, by: "words" | "wand" = "words"): Promise<CodeWordReply> {
   if (token === null) return { say: pageFailed, note: hubOffNote };
   try {
-    const { status, fields } = await hubPost("/wall/page", { page: id, by: "words" }, token, signal, url);
+    const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
     if (status === 200) return { say: pageShownSay };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: pageFailed, note: wallOffNote };

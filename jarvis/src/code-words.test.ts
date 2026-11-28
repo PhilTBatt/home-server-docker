@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { backSay, backWords, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
+import { pointedWords, backSay, backWords, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
 
 const stillOpen = new Set<() => unknown>();
 
@@ -676,4 +676,17 @@ test("Jarvis can wait for the first page list before his first chat, and stops w
   await slow.first(AbortSignal.abort());
   held.stop();
   slow.stop();
+});
+
+test("open that and its other words ask for what the wand points at, only with the pages on, and never as a question", () => {
+  for (const said of pointedWords) assert.deepEqual(codeWordIn(said, false, false, false, pages), { kind: "pointed" }, said);
+  for (const said of ["Open that.", "Jarvis, open this, please", "Can you open that one?", "Thanks. Open that on the wall."]) assert.deepEqual(codeWordIn(said, false, false, false, pages), said.endsWith("?") ? null : { kind: "pointed" }, said);
+  for (const said of pointedWords) assert.equal(codeWordIn(said), null, `${said} isn't a code word without the pages`);
+  for (const said of ["Open that?", "open the door", "open that file for me later", "open"]) assert.equal(codeWordIn(said, false, false, false, pages), null, said);
+});
+
+test("opening a page asks the hub by words unless it says it's the wand", async () => {
+  const hub = await standInHub(() => ({ status: 200, body: { page: "server" } }));
+  await openWallPage(token, "server", signal, hub.url, "wand");
+  assert.deepEqual(hub.asked.map((one) => one.body), [JSON.stringify({ page: "server", by: "wand" })]);
 });

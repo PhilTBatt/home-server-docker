@@ -4,10 +4,10 @@ import { leavesText, trainState } from "./wall-logic.js";
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
  * @typedef {import("./wall-logic.js").WallItem} WallItem
- * @typedef {{ id: string, title: string, by: "words" | "jarvis" | "here", ageMs: number }} OpenPage
+ * @typedef {{ id: string, title: string, by: "words" | "jarvis" | "wand" | "here", ageMs: number }} OpenPage
  * @typedef {{ page: OpenPage, seenAt: number, here: boolean }} Opened
  * @typedef {{ opens: number | null, backs: number | null }} Seen
- * @typedef {{ page: { id: string, title: string, by: "words" | "jarvis", ageMs: number } | null, opens: number, backs: number, privateNow: string[] }} PageView
+ * @typedef {{ page: { id: string, title: string, by: "words" | "jarvis" | "wand", ageMs: number } | null, opens: number, backs: number, privateNow: string[] }} PageView
  * @typedef {{ kind: string, title: string, facts: string[], colour: string, empty: boolean, by: string }} Card
  * @typedef {{ left: number, top: number, width: number, height: number }} Box
  * @typedef {{ x: number, y: number }} Spot
@@ -57,7 +57,7 @@ export function isPageView(view) {
   if (!isObject(view) || typeof view.opens !== "number" || typeof view.backs !== "number" || !Array.isArray(view.privateNow) || !view.privateNow.every((id) => typeof id === "string")) return false;
   const page = view.page;
   if (page === null) return true;
-  return isObject(page) && typeof page.id === "string" && typeof page.title === "string" && (page.by === "words" || page.by === "jarvis") && typeof page.ageMs === "number" && Number.isFinite(page.ageMs) && page.ageMs >= 0;
+  return isObject(page) && typeof page.id === "string" && typeof page.title === "string" && (page.by === "words" || page.by === "jarvis" || page.by === "wand") && typeof page.ageMs === "number" && Number.isFinite(page.ageMs) && page.ageMs >= 0;
 }
 
 /**
@@ -107,12 +107,13 @@ export function openHere(item, privateNow, now) {
 }
 
 /**
- * @param {"words" | "jarvis" | "here"} by
+ * @param {"words" | "jarvis" | "wand" | "here"} by
  * @returns {string}
  */
 export function byLine(by) {
   if (by === "words") return "You asked";
   if (by === "jarvis") return "Jarvis";
+  if (by === "wand") return "From your phone";
   return "";
 }
 

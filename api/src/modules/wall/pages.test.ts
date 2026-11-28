@@ -18,7 +18,7 @@ test("the wall's pages are one list, each with a short name, a title and the wor
 test("only a listed page and a known way of opening it are taken", () => {
   for (const id of pageIds) assert.ok(isPageId(id));
   for (const id of ["Server", "servers", "", "../server", 3, null, undefined]) assert.equal(isPageId(id), false, String(id));
-  for (const by of ["words", "jarvis"]) assert.ok(isPageBy(by));
+  for (const by of ["words", "jarvis", "wand"]) assert.ok(isPageBy(by));
   for (const by of ["claude", "phone", "", null, "Words"]) assert.equal(isPageBy(by), false, String(by));
 });
 
