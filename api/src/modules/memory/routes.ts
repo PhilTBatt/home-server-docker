@@ -31,6 +31,21 @@ export async function countWaiting(dir = inboxDir): Promise<number> {
   return entries.filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "README.md").length;
 }
 
+export const mostNoteDays = 12;
+
+export async function inboxDays(dir = inboxDir, most = mostNoteDays): Promise<{ count: number; days: (string | null)[] }> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => {
+    throw new Error("Couldn't read the brain inbox");
+  });
+  const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "README.md").map((entry) => entry.name).sort();
+  const days = names.slice(-most).map((name) => {
+    const day = /^(\d{4}-\d{2}-\d{2})-/.exec(name)?.[1] ?? null;
+    const time = day === null ? Number.NaN : Date.parse(`${day}T12:00:00Z`);
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day ? day : null;
+  });
+  return { count: names.length, days };
+}
+
 export function slugFor(title: string): string {
   const slug = title
     .normalize("NFKD")

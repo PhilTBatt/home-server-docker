@@ -13,7 +13,7 @@ const idle = ["waiting", "done"];
  * @returns {string}
  */
 export function signKey(signs) {
-  return JSON.stringify([signs.jarvisSeq, signs.activity, signs.opened, signs.movedAt, signs.mode, signs.playing, signs.morningOn, signs.fitting]);
+  return JSON.stringify([signs.jarvisSeq, signs.activity, signs.opened, signs.movedAt, signs.mode, signs.playing, signs.morningOn, signs.fitting, signs.timerSoon]);
 }
 
 /**

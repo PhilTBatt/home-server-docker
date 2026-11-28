@@ -6456,3 +6456,72 @@ body.waking .orbit-line {
     stroke-width: 1;
   }
 }
+
+.fireflies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 2s ease;
+}
+
+.firefly {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #f5e6a3;
+  box-shadow: 0 0 10px #f5e6a3;
+  animation-name: firefly-drift, firefly-glow;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, normal;
+}
+
+.firefly.near {
+  background: #fff;
+  box-shadow: 0 0 16px #f5e6a3;
+}
+
+.phase-bedtime .fireflies {
+  opacity: 0.5;
+}
+
+.whisper {
+  position: absolute;
+  margin: 0;
+  max-width: 300px;
+  transform: translateY(-50%);
+  font-size: 13px;
+  line-height: 1.35;
+  color: #c9d4e0;
+  pointer-events: none;
+}
+
+.whisper.left {
+  transform: translate(-100%, -50%);
+  text-align: right;
+}
+
+.whisper[hidden] {
+  display: none;
+}
+
+@keyframes firefly-drift {
+  from {
+    transform: translate(calc(var(--fly-dx) * -1), calc(var(--fly-dy) * -1));
+  }
+  to {
+    transform: translate(var(--fly-dx), var(--fly-dy));
+  }
+}
+
+@keyframes firefly-glow {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}

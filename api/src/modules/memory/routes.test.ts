@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
-import { countWaiting, memory, saveNote, slugFor } from "./routes.js";
+import { countWaiting, inboxDays, memory, mostNoteDays, saveNote, slugFor } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const made: string[] = [];
@@ -36,6 +36,18 @@ function upload(app: ReturnType<typeof buildApp>, body: unknown) {
 
 test("counts the notes waiting", async () => {
   assert.equal(await countWaiting(await inboxWith(["2026-11-14-one.md", "2026-11-14-two.md"])), 2);
+});
+
+test("for the wall, the inbox gives how many notes are waiting and the day each of the newest came, never their names", async () => {
+  const dir = await inboxWith(["2026-11-28-a-private-title.md", "2026-11-27-another.md", "notes-from-the-phone.md", "2026-13-40-odd.md", "2026-02-30-rolled.md", "README.md", "a.txt"], ["2026-11-29-a-folder.md"]);
+  const got = await inboxDays(dir);
+  assert.deepEqual(got, { count: 5, days: [null, "2026-11-27", "2026-11-28", null, null] }, "oldest first by name, an impossible day or none is null");
+  assert.ok(!JSON.stringify(got).includes("private"), "no words from a file name");
+  const many = await inboxWith(Array.from({ length: 15 }, (_, i) => `2026-11-${String(i + 10).padStart(2, "0")}-n.md`));
+  const fifteen = await inboxDays(many);
+  assert.equal(mostNoteDays, 12);
+  assert.deepEqual([fifteen.count, fifteen.days.length, fifteen.days[0], fifteen.days.at(-1)], [15, 12, "2026-11-13", "2026-11-24"], "the newest twelve");
+  await assert.rejects(inboxDays(join(dir, "missing")), /Couldn't read the brain inbox/);
 });
 
 test("an empty inbox has nothing waiting", async () => {

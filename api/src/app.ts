@@ -5,7 +5,7 @@ import cookie from "@fastify/cookie";
 import { isAuthorized, tokenFromHeader } from "./token.js";
 import { auth } from "./modules/auth/routes.js";
 import { doctorReads, readStatus, system } from "./modules/system/routes.js";
-import { countWaiting, memory } from "./modules/memory/routes.js";
+import { countWaiting, inboxDays, memory } from "./modules/memory/routes.js";
 import type { Config } from "./config.js";
 import { deals } from "./modules/deals/routes.js";
 import { phone } from "./modules/phone/routes.js";
@@ -53,9 +53,9 @@ import { pageMap } from "./modules/wall/page-map.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
 import { wallPages } from "./modules/wall/pages.js";
 import type { Status } from "./modules/system/alerts.js";
-import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallSources } from "./modules/wall/picture.js";
+import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null> }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes> }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -137,6 +137,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     deals: dealWatcher === undefined ? undefined : (now) => dealWatcher.status(now),
     playing: spotifyParts === undefined ? undefined : () => spotifyParts.client.playing(),
     morning: features.morning && options.morning !== undefined ? (now) => (options.morning as Morning).view(now) : undefined,
+    notes: features.memoryInbox && options.config.wall.notes ? () => (options.inboxDays ?? inboxDays)() : undefined,
     ...options.wallSources,
   };
   const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, standby: options.config.wall.standby, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));

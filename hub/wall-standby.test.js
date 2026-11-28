@@ -15,7 +15,7 @@ test("any change in what Jarvis is doing, the page, the pointer, the mode, the m
   const base = signKey(signs());
   for (const over of [{ jarvisSeq: 5 }, { activity: "listening" }, { opened: "server" }, { movedAt: 1000 }, { mode: "gaming" }, { playing: "A song" }, { morningOn: true }, { fitting: true }]) assert.notEqual(signKey(signs(over)), base, JSON.stringify(over));
   assert.equal(signKey(signs()), base, "nothing changed, no sign");
-  assert.equal(signKey(signs({ timerSoon: true })), base, "a timer coming up isn't someone there; it only keeps the wall awake");
+  assert.notEqual(signKey(signs({ timerSoon: true })), base, "a timer's last minutes starting, and ending, count, so the wall stays awake for its quiet minutes after a timer ends");
 });
 
 test("Jarvis is busy when he's anything but waiting or done", () => {

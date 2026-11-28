@@ -136,6 +136,7 @@ test("the picture puts every part on in a fixed order, with the phase, the mode 
     speaking: "string",
     remote: false,
     standby: null,
+    notes: null,
     items: [],
     train: { leaves: "07:14", expected: "On time", platform: "2", to: "B", cancelled: false, late: false, inMinutes: 12 },
     timers: [{ text: "Stretch", due: "2026-11-30T07:22:00Z", from: "2026-11-30T06:52:00Z" }],
@@ -187,6 +188,8 @@ test("the picture tells the wall's page whether the TV remote's pointer is on, o
   assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).remote, false);
   assert.equal((await buildPicture(sources, { speaking: "wobble", remote: true, trainAlerts: null }, morning)).remote, true);
   assert.equal((await buildPicture(sources, { speaking: "wobble", standby: 20, trainAlerts: null }, morning)).standby, 20, "the minutes before the wall rests come through, and no setting means none");
+  assert.deepEqual((await buildPicture({ ...sources, notes: async () => ({ count: 3, days: ["2026-11-27", null, "2026-11-28"] }) }, { speaking: "wobble", trainAlerts: null }, morning)).notes, { count: 3, days: ["2026-11-27", null, "2026-11-28"] });
+  assert.equal((await buildPicture({ ...sources, notes: async () => Promise.reject(new Error("Couldn't read the brain inbox")) }, { speaking: "wobble", trainAlerts: null }, morning)).notes, null, "an inbox that can't be read shows no fireflies, and nothing else is lost");
 });
 
 test("the picture carries the morning's phase, its time and any snooze, and nothing else of it, or null with the morning off", async () => {

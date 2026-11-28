@@ -22,7 +22,7 @@ export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
 export type WallTimer = { text: string; due: string; from: string };
-export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; standby: number | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null };
+export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; standby: number | null; notes: WallNotes | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null };
 
 export type WallSources = {
   mode?: () => ModeView;
@@ -34,7 +34,10 @@ export type WallSources = {
   deals?: (now: Date) => { alertsToday: number };
   playing?: () => Promise<Playing>;
   morning?: (now: Date) => MorningView;
+  notes?: () => Promise<WallNotes>;
 };
+
+export type WallNotes = { count: number; days: (string | null)[] };
 
 export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; standby?: number | null; trainAlerts: AlertSettings | null; waitMs?: number };
 
@@ -170,12 +173,13 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
   const ms = settings.waitMs ?? sourceMs;
   const view = sources.mode?.() ?? null;
   const mode = view?.mode ?? null;
-  const [doctor, problems, backup, trains, playing] = await Promise.all([
+  const [doctor, problems, backup, trains, playing, notes] = await Promise.all([
     sources.doctor === undefined ? null : within(sources.doctor, ms).catch(() => "failed" as const),
     within(sources.problems, ms).catch(() => "failed" as const),
     within(sources.backup, ms).catch(() => "failed" as const),
     sources.trains === undefined ? null : within(sources.trains, ms).catch(() => "failed" as const),
     sources.playing === undefined ? null : within(sources.playing, ms).catch(() => null),
+    sources.notes === undefined ? null : within(sources.notes, ms).catch(() => null),
   ]);
   const train = trains === null || trains === "failed" ? null : trainOf(trains, now);
   const timers = sources.reminders === undefined ? [] : timersOf(sources.reminders(), now);
@@ -199,6 +203,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     speaking: settings.speaking,
     remote: settings.remote === true,
     standby: settings.standby ?? null,
+    notes,
     items,
     train,
     timers,

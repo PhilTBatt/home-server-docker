@@ -14,6 +14,7 @@ import { isPageMap, pageMapView } from "./wall-pages.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
+import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -72,14 +73,14 @@ const bubble = byId("bubble");
 const fitChipBox = byId("fit-chip");
 const fps = byId("fps");
 
-/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number }} */
-const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity };
+/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string }} */
+const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "" };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
 
 /**
- * @typedef {{ kind: "item" | "card" | "fit", key: string, box: import("./wall-cards.js").Box }} Target
+ * @typedef {{ kind: "item" | "card" | "fit" | "firefly", key: string, box: import("./wall-cards.js").Box }} Target
  */
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
@@ -1407,7 +1408,10 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) {
+    list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+    if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
+  }
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return list;
 }
@@ -1439,6 +1443,37 @@ function drawPointer(now) {
   bubble.style.width = `${box.width}px`;
   bubble.style.height = `${box.height}px`;
   bubble.classList.toggle("on", reached !== null);
+  const near = pages.reached?.kind === "firefly" ? Number(pages.reached.key) : -1;
+  const fly = state.flies[near] ?? null;
+  const whisper = byId("whisper");
+  whisper.hidden = fly === null;
+  for (const [i, one] of [...byId("fireflies").children].entries()) one.classList.toggle("near", i === near);
+  if (fly !== null) {
+    setText(whisper, fly.whisper);
+    whisper.classList.toggle("left", fly.x > 640);
+    Object.assign(whisper.style, { left: `${fly.x > 640 ? fly.x - 36 : fly.x + 36}px`, top: `${fly.y}px` });
+  }
+}
+
+/**
+ * @param {WallPicture} picture
+ */
+function showFireflies(picture) {
+  const notes = isWallNotes(picture.notes) ? picture.notes : null;
+  const today = londonDayOf(picture.at);
+  const key = JSON.stringify([notes, today]);
+  if (key === state.fliesKey) return;
+  state.fliesKey = key;
+  state.flies = notes === null ? [] : fireflyView(notes, today);
+  byId("fireflies").replaceChildren(
+    ...state.flies.map((fly) => {
+      const one = made("span", "firefly");
+      Object.assign(one.style, { left: `${fly.x}px`, top: `${fly.y}px`, animationDuration: `${fly.seconds}s, 3.2s`, animationDelay: `${fly.delay}s, ${fly.delay / 2}s` });
+      one.style.setProperty("--fly-dx", `${fly.dx}px`);
+      one.style.setProperty("--fly-dy", `${fly.dy}px`);
+      return one;
+    }),
+  );
 }
 
 /**
@@ -1539,6 +1574,7 @@ export function render() {
   if (picture !== null) {
     showMiddle(chosen, picture);
     showOrbit(picture, pages.opened !== null ? pages.opened.page.id : middleKey(chosen), accent);
+    showFireflies(picture);
     showArcs(picture);
     setText(byId("quiet-clock"), londonClock(new Date()));
     setText(byId("quiet-words"), bedtimeLine(picture));
