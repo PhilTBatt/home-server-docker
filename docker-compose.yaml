@@ -216,6 +216,12 @@ services:
         target: /projector
         bind:
           create_host_path: false
+      - type: bind
+        source: ./docs/decisions
+        target: /decisions
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - default
       - jarvis

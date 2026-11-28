@@ -959,6 +959,16 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   assert.deepEqual(offDetails.groups[2].rows, [], "a new start knows nothing Jarvis said before");
 });
 
+test("the wall's token reads how far we've come, with the records' dates and the repos catch-up reads", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, catchUp: true, chores: false }, catchUp: { ...config.catchUp, repos: ["alpha/one", "alpha/two"] } }, decisions: async () => [{ file: "0006-jarvis-uses-the-engines-own-ripgrep", number: "0006", date: "2026-11-16", title: "Jarvis uses the engine's own ripgrep" }, { file: "0099-later", number: "0099", date: "2026-11-29", title: "Later" }] });
+  const details = (await app.inject({ method: "GET", url: "/wall/pages/timeline", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([details.kind, details.records, details.repos, details.tests, details.now], ["timeline", 2, 2, null, { number: "0099", title: "Later", date: "2026-11-29" }]);
+  assert.equal(details.steps.find((step: { title: string }) => step.title === "Jarvis").date, "2026-11-16");
+  const unread = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, catchUp: false } }, decisions: async () => Promise.reject(new Error("no folder")) });
+  const unreadDetails = (await unread.inject({ method: "GET", url: "/wall/pages/timeline", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([unreadDetails.records, unreadDetails.repos], [null, null], "no folder, and catch-up off means no repo count");
+});
+
 test("the brain page shows the summary Jarvis last gave through his token, which the wall's own token can't give", async () => {
   const app = await buildRealApp({ logger: false, config });
   const brain = { builtAt: "2026-11-28T11:59:00.000Z", notes: [{ path: "me/about.md", title: "About me", about: null, reviewed: null, changedAt: "2026-11-27T10:00:00.000Z" }], links: [], inbox: [{ title: "A note", day: "2026-11-28" }], skipped: 0 };

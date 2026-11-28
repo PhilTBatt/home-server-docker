@@ -18,6 +18,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "code", title: "The code", say: ["show me the code", "show me the tests"] },
   { id: "how", title: "How Jarvis works", say: ["show me how you work", "show me how jarvis works", "show me how you're built"] },
   { id: "brain", title: "The brain", say: ["show me the brain", "show me my brain"] },
+  { id: "timeline", title: "How far we've come", say: ["show me how far we've come", "show me how far you've come", "show me the timeline"] },
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);

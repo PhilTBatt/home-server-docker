@@ -5133,6 +5133,261 @@ body.morning-on .caption {
   }
 }
 
+.timeline {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+}
+
+.timeline[hidden] {
+  display: none;
+}
+
+.stage.traced > .system,
+.stage.traced > .jarvis,
+.stage.traced > .top,
+.stage.traced > .clock,
+.stage.traced > .middle,
+.stage.traced > .morning,
+.stage.traced > .quiet {
+  opacity: 0;
+}
+
+.tl-top {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tl-by {
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.tl-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.tl-pills {
+  position: absolute;
+  right: 32px;
+  top: 32px;
+  display: flex;
+  gap: 8px;
+}
+
+.tl-pill {
+  padding: 5px 11px;
+  border-radius: 13px;
+  border: 1px solid #2a3a52;
+  font-size: 11px;
+  color: var(--soft);
+}
+
+.tl-pill.t-warn {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.tl-dot {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #5a6b82;
+  opacity: 0.5;
+}
+
+.tl-dot.done {
+  background: var(--accent);
+  opacity: 0.35;
+}
+
+.tl-path {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+.tl-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(95, 212, 244, 0.6));
+}
+
+.tl-flow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px var(--accent);
+  offset-rotate: 0deg;
+  animation: tl-flow 9s linear infinite;
+}
+
+.tl-mark {
+  position: absolute;
+  width: 0;
+  height: 0;
+  --tl-c: var(--accent);
+}
+
+.tl-mark.t-yellow {
+  --tl-c: var(--yellow);
+}
+
+.tl-mark.t-purple {
+  --tl-c: #b794f6;
+}
+
+.tl-mark.t-mint {
+  --tl-c: var(--mint);
+}
+
+.tl-mark.t-blue {
+  --tl-c: var(--blue);
+}
+
+.tl-mark.t-grey {
+  --tl-c: #5a6b82;
+}
+
+.tl-spot {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--tl-c);
+  box-shadow: 0 0 8px var(--tl-c);
+}
+
+.tl-mark.k-now .tl-spot {
+  box-shadow: 0 0 16px var(--tl-c);
+  animation: tl-now 2.4s ease-in-out infinite;
+}
+
+.tl-mark.k-next .tl-spot {
+  background: #000;
+  border: 1.5px dashed var(--tl-c);
+  box-shadow: none;
+  opacity: 0.8;
+}
+
+.tl-text {
+  position: absolute;
+  left: -64px;
+  top: 18px;
+  width: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: center;
+}
+
+.tl-mark.above .tl-text {
+  top: auto;
+  bottom: 18px;
+}
+
+.tl-when {
+  font-size: 10px;
+  color: var(--tl-c);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.tl-name {
+  font-family: var(--heading);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tl-mark.k-next .tl-name {
+  color: #8a96a8;
+}
+
+.tl-note-line {
+  font-size: 10px;
+  line-height: 1.35;
+  color: #8a96a8;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tl-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 28px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.tl-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tl-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@keyframes tl-flow {
+  from {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes tl-now {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

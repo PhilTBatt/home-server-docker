@@ -46,10 +46,11 @@ import { healthPage } from "./modules/wall/health.js";
 import { codePage, commitsOf, heatDays, testsOf } from "./modules/wall/code.js";
 import { howPage } from "./modules/wall/how.js";
 import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
+import { readRecords, timelinePage, type DecisionRecord } from "./modules/wall/timeline.js";
 import type { Status } from "./modules/system/alerts.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null> }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -144,6 +145,11 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
     how: async () => howPage(features, jarvisSwitches.view(Date.now())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
+    timeline: async () => {
+      const choresOn = features.chores && options.chores !== undefined;
+      const [records, result] = await Promise.all([(options.decisions ?? readRecords)().catch(() => null), choresOn ? (options.chores as Chores).latest("run-tests").catch(() => null) : null]);
+      return timelinePage(records, testsOf(result, choresOn), features.catchUp ? options.config.catchUp.repos.length : null);
+    },
     health: doctorShown === undefined ? undefined : async () => {
       const [report, status] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null)]);
       return healthPage(report, status);
