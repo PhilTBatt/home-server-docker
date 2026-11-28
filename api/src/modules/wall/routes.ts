@@ -4,9 +4,10 @@ import { createJarvisDesk, readReport, type JarvisDesk } from "./jarvis.js";
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { hiddenNow, isPageBy, isPageId, pageBys, pageIds, pageShownMs, wallPages } from "./pages.js";
+import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageBys, pageIds, pageShownMs, wallPages } from "./pages.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
+import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
@@ -14,6 +15,7 @@ export const wallCookie = "wall_token";
 export const wallCookieDays = 365;
 export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /events/today", "GET /events/feed"]);
 export const switchedOff = { error: "The wall is switched off" };
+export const notOpenNow = { error: "That page only gives its details while it's open on the wall" };
 export const noSuchCode = { error: "No screen is showing that code. Check the code on the screen and try again." };
 export const tooManyWrongCodes = { error: "Too many wrong codes, so every screen that was pairing starts again with a new code." };
 
@@ -28,9 +30,10 @@ export const privateInGuest = { error: "That page is private, so it isn't shown 
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const pageDetailsFailed = { error: "The hub couldn't read that page's details just now" };
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; tally?: Tally }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
+  const brainMaps = options.brainMaps ?? createBrainMaps();
   const pairings = options.pairings ?? createPairings();
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
@@ -134,6 +137,13 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { count: told.count };
   });
 
+  app.post("/jarvis/brain", { ...quiet, bodyLimit: brainBodyLimit }, async (request, reply) => {
+    const told = brainMaps.tell(request.body, now());
+    if ("refused" in told) return reply.code(400).send({ error: told.refused });
+    if (told.changed) app.log.info({ brainMap: { notes: told.notes, inbox: told.inbox } }, "Jarvis gave the wall the brain's summary, and it had changed");
+    return { notes: told.notes, inbox: told.inbox };
+  });
+
   app.get<{ Querystring: { after?: string; private?: string } }>("/jarvis", quiet, async (request, reply) => {
     const after = request.query.after ?? "-1";
     if (!/^(-1|\d{1,15})$/.test(after)) return reply.code(400).send({ error: "after must be -1 or a whole number, the seq of the last answer" });
@@ -158,6 +168,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const id = request.params.id;
     if (!isPageId(id)) return reply.code(404).send(noSuchPage);
     if (hidden(id)) return reply.code(403).send(privateInGuest);
+    if (openOnlyPages.includes(id)) {
+      const open = desk.view(now()).page;
+      if (open === null || open.id !== id || open.ageMs >= pageShownMs) return reply.code(404).send(notOpenNow);
+    }
     const read = options.pageDetails?.[id];
     if (read === undefined) return reply.code(404).send(noPageDetails);
     try {

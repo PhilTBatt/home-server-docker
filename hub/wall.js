@@ -8,6 +8,7 @@ import { isSecurityPage, securityNote, securityView } from "./wall-security.js";
 import { healthNote, healthView, isHealthPage } from "./wall-health.js";
 import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
 import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
+import { brainView, isBrainPage } from "./wall-brain.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -515,7 +516,8 @@ function showCard(now) {
   const healthShown = showHealth(open, now);
   const codeShown = showCode(open, now);
   const howShown = showHow(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown) {
+  const brainShown = showBrain(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1053,13 +1055,103 @@ function showHow(open, now) {
 }
 
 /**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showBrain(open, now) {
+  const box = byId("brain");
+  const details = open?.page.id === "brain" ? detailsShown(detail, "brain", Date.now()) : null;
+  const shown = open !== null && isBrainPage(details);
+  stage.classList.toggle("starry", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || !isBrainPage(details)) return false;
+  setText(byId("br-by"), byLine(open.page.by) || "On the wall");
+  byId("br-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const key = JSON.stringify(details);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = brainView(details, new Date());
+  box.classList.toggle("has-comet", view.comet);
+  setText(byId("br-empty"), view.empty);
+  setText(byId("br-note"), view.note);
+  byId("br-links").replaceChildren(
+    ...view.links.map((link) => {
+      const one = made("span", `br-link s-${link.strength}`);
+      Object.assign(one.style, { left: `${link.x}px`, top: `${link.y}px`, width: `${link.len}px`, transform: `rotate(${link.deg}deg)` });
+      return one;
+    }),
+  );
+  byId("br-clusters").replaceChildren(
+    ...view.clusters.map((cluster) => {
+      const one = made("div", `br-cluster t-${cluster.tone}`);
+      Object.assign(one.style, { left: `${cluster.x}px`, top: `${cluster.y}px` });
+      const haze = made("span", "br-haze");
+      haze.setAttribute("aria-hidden", "true");
+      Object.assign(haze.style, { left: `${-cluster.radius * 1.6}px`, top: `${-cluster.radius * 1.6}px`, width: `${cluster.radius * 3.2}px`, height: `${cluster.radius * 3.2}px` });
+      const spin = made("div", "br-spin");
+      spin.setAttribute("aria-hidden", "true");
+      spin.style.animationDuration = `${cluster.spin}s`;
+      spin.append(
+        ...cluster.stars.map((star) => {
+          const dot = made("span", `br-star${star.bright ? " bright" : ""}`);
+          Object.assign(dot.style, { left: `${star.x}px`, top: `${star.y}px`, width: `${star.d}px`, height: `${star.d}px`, animationDuration: `${star.twinkle}s`, animationDelay: `${star.delay}s` });
+          return dot;
+        }),
+      );
+      const text = made("div", "br-text");
+      text.style.top = `${cluster.radius + 12}px`;
+      const label = made("span", "br-label");
+      label.textContent = cluster.label;
+      const note = made("span", "br-cluster-note");
+      note.textContent = cluster.note;
+      text.append(label, note);
+      one.append(haze, spin, text);
+      return one;
+    }),
+  );
+  byId("br-rows").replaceChildren(
+    ...view.rows.map((row) => {
+      const one = made("div", "br-row");
+      const label = made("span", "br-row-label");
+      label.textContent = row.label;
+      const value = made("span", `br-row-value t-${row.tone}`);
+      value.textContent = row.value;
+      one.append(label, value);
+      return one;
+    }),
+  );
+  byId("br-waiting").replaceChildren(
+    ...view.inbox.map((title) => {
+      const one = made("span", "br-waiting-note");
+      one.textContent = title;
+      return one;
+    }),
+  );
+  byId("br-notes").replaceChildren(
+    ...view.latest.map((note) => {
+      const one = made("div", "br-latest-note");
+      const title = made("span", "br-latest-title");
+      title.textContent = note.title;
+      const about = made("span", "br-latest-about");
+      about.textContent = note.about;
+      const where = made("span", "br-latest-where");
+      where.textContent = note.where;
+      one.append(title, about, where);
+      return one;
+    }),
+  );
+  return true;
+}
+
+/**
  * @returns {Target[]}
  */
 function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return list;
 }

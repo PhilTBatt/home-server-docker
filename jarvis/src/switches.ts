@@ -40,6 +40,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_WALL: onOff(config.wall),
     JARVIS_PROJECTOR: onOff(config.projector),
     JARVIS_WALL_PAGES: config.wallPages,
+    JARVIS_WALL_BRAIN: onOff(config.wallBrain),
     JARVIS_WEB: config.web,
     JARVIS_WEB_LOG: onOff(config.webLog),
     JARVIS_LOG: onOff(config.log),

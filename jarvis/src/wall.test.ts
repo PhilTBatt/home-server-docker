@@ -86,6 +86,38 @@ test("thinking, his words, a yes and the end are told to the hub as they happen"
   wall.close();
 });
 
+test("he's quiet only when he isn't listening, thinking, looking, waiting for a yes or speaking", async () => {
+  const { wall, clock } = recorder();
+  assert.equal(wall.quiet(), true);
+  wall.chat.listening(true);
+  assert.equal(wall.quiet(), false);
+  wall.chat.listening(false);
+  assert.equal(wall.quiet(), true);
+  const answer = wall.chat.answer();
+  assert.equal(wall.quiet(), false, "thinking");
+  let yes: (value: string) => void = () => {};
+  const asking = answer.asking(new Promise<string>((resolve) => (yes = resolve)));
+  assert.equal(wall.quiet(), false, "waiting for a yes");
+  yes("yes");
+  await asking;
+  let done: () => void = () => {};
+  const looking = wall.during("looking", () => new Promise<void>((resolve) => (done = resolve)));
+  assert.equal(wall.quiet(), false, "looking something up");
+  done();
+  await looking;
+  answer.end(true);
+  assert.equal(wall.quiet(), true, "the answer's over");
+  let spoken: () => void = () => {};
+  const speaking = wall.during("speaking", () => new Promise<void>((resolve) => (spoken = resolve)));
+  assert.equal(wall.quiet(), false, "speaking");
+  spoken();
+  await speaking;
+  assert.equal(wall.quiet(), false, "his last words linger a moment");
+  clock.at += 10_000;
+  assert.equal(wall.quiet(), true);
+  wall.close();
+});
+
 test("an answer that starts again drops the words from before", async () => {
   const { wall, last } = recorder();
   const answer = wall.chat.answer();

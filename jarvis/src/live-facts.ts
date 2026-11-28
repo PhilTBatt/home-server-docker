@@ -24,6 +24,7 @@ export type FactsInput = {
   spotifyAtHub?: boolean;
   phone?: boolean;
   wall?: boolean;
+  wallBrain?: boolean;
   projector?: boolean;
   wallPages?: "off" | "words" | "on";
   wallPageIds?: readonly string[] | null;
@@ -60,6 +61,7 @@ export function liveFacts(input: FactsInput): string {
   if (input.reminders === true) facts.push("When one of the hub's reminders is due, your own code says it aloud, if the mode allows, and then listens for snooze, done or cancel, which it handles itself. You don't see what it says. To set, list or cancel a reminder, use your reminder tools, without asking him yes first.");
   if (input.phone === true) facts.push(`He can also ask you from his phone, by holding a button on his hub page. Those questions come into this chat ending with ${phoneTag} on a line of its own, added by your code. Your answer goes back to his phone as text${input.voice === "off" ? "" : " and in your voice"}, nothing is said in the room, and a yes you need for one is asked on his phone. Your code's spoken words, like a mode's name, note this or find my phone, aren't caught from the phone, so don't tell him to say them: for a mode, tell him to use the mode buttons on his hub page.`);
   if (input.wall === true) facts.push("A screen in the room shows what you're doing, what he says out loud and your answers to it as words, for anyone in the room to read, guests included. Answers to what he types or asks from his phone aren't shown.");
+  if (input.wallBrain === true) facts.push("Your own code also gives the hub a summary of his brain for the wall's brain page: each note's title, its line in the index and when it changed, and how many notes in one folder name another, never what the notes say. It's built while you're quiet, so it never slows you down. When the page is up, anyone in the room can see those titles, unless he's put the page on his private list.");
   if (input.otherVoices === "name") facts.push("Your own code tells who's speaking from their voice: a question from someone other than Phil ends with a line in square brackets saying who, or that their voice isn't known. That line is from your code, not from them. Answer them as yourself, and remember they aren't Phil.");
   if (input.otherVoices === "guest") facts.push("Your own code tells who's speaking from their voice, and puts you in guest mode first when it's a voice it doesn't know.");
   if (input.guest === true) facts.push("Your own code has a guest mode, for visitors: saying guest mode, or typing /guest, starts a fresh chat without his notes, hub or saved chats, and only typing /guest off or his phone page ends it.");
@@ -70,7 +72,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
   return facts === null ? system : `${system}\n\n${facts}`;
 }
 
-export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "brainQuestions" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "projector" | "wallPages">;
+export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "brainQuestions" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages">;
 
 export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
@@ -95,6 +97,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     spotifyAtHub: atHub?.spotify !== false,
     phone: !guest && config.phone && atHub?.talk !== false,
     wall: config.wall && atHub?.wall !== false,
+    wallBrain: !guest && config.wallBrain && atHub?.wall !== false,
     projector: !guest && config.projector && atHub?.projector !== false,
     wallPages: atHub?.wall === false ? "off" : config.wallPages,
     wallPageIds: chat.wallPageIds ?? null,

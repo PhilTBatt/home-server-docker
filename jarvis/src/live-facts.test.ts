@@ -182,6 +182,12 @@ test("with the wall on, the facts say a screen in the room shows his answers to 
   for (const input of [all, { ...all, wall: false }]) assert.ok(!liveFacts(input).includes("A screen in the room"));
 });
 
+test("with the brain's summary on, the facts say his code gives the hub titles, index lines and dates, never the notes, built while he's quiet; not in a guest chat or with the hub's wall off", () => {
+  const on = liveFacts({ ...all, wallBrain: true });
+  assert.ok(on.includes("Your own code also gives the hub a summary of his brain for the wall's brain page: each note's title, its line in the index and when it changed, and how many notes in one folder name another, never what the notes say. It's built while you're quiet, so it never slows you down. When the page is up, anyone in the room can see those titles, unless he's put the page on his private list."), on);
+  for (const input of [all, { ...all, wallBrain: false }]) assert.ok(!liveFacts(input).includes("summary of his brain"));
+});
+
 test("the hub actions' exceptions follow the hub's own switches: no reminders exception with reminders off there, no Spotify one with Spotify off there", () => {
   assert.ok(liveFacts({ ...all, musicYes: "changes", remindersAtHub: false }).includes("apart from Spotify's playback controls, which don't."));
   assert.ok(liveFacts({ ...all, musicYes: "changes", spotifyAtHub: false }).includes("apart from setting and snoozing reminders, which don't."));
@@ -190,7 +196,7 @@ test("the hub actions' exceptions follow the hub's own switches: no reminders ex
   assert.equal(liveFacts({ ...all, musicYes: "changes", remindersAtHub: true, spotifyAtHub: true }), liveFacts({ ...all, musicYes: "changes" }), "unknown counts as on, as before");
 });
 
-const wiringConfig = { ears: "wake", followUp: 6, hubActions: true, hubToken: "a-token", trainAlerts: true, web: "off", brainQuestions: true, clock: true, modes: true, guest: true, reminders: true, morning: false, voices: true, otherVoices: "answer", musicYes: "changes", phone: true, wall: true, projector: false, wallPages: "off" } as const;
+const wiringConfig = { ears: "wake", followUp: 6, hubActions: true, hubToken: "a-token", trainAlerts: true, web: "off", brainQuestions: true, clock: true, modes: true, guest: true, reminders: true, morning: false, voices: true, otherVoices: "answer", musicYes: "changes", phone: true, wall: true, wallBrain: false, projector: false, wallPages: "off" } as const;
 const allAtHub = { reminders: true, spotify: true, talk: true, wall: true, modes: true, trainAlerts: true, projector: true };
 
 test("in a guest chat the facts give him nothing of Phil's hub, and only the wall's switch counts as a change", () => {
@@ -247,4 +253,12 @@ test("with JARVIS_WALL_PAGES, he's told his code opens pages when he says show m
   assert.ok(facts("on", { guest: true, hubOn: false }).includes(words) && !facts("on", { guest: true, hubOn: false }).includes(tool), "a guest chat has the words, which the hub keeps to pages that aren't private, but not the tool");
   assert.ok(!facts("on", { ears: "off" }).includes(words) && facts("on", { ears: "off" }).includes(tool), "words need ears; the tool doesn't");
   assert.ok(factsWiring({ ...wiringConfig, wall: false, wallPages: "words" }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).relevant.includes("wall"), "the hub's wall switch matters with only the pages on");
+});
+
+test("the brain's summary is in the facts only with it on, outside a guest chat, and with the hub's wall on", () => {
+  const config = { ...wiringConfig, wallBrain: true };
+  assert.equal(factsWiring(config, { voice: "kokoro", guest: false, hubOn: true, atHub: null }).input.wallBrain, true);
+  assert.equal(factsWiring(config, { voice: "kokoro", guest: true, hubOn: true, atHub: null }).input.wallBrain, false);
+  assert.equal(factsWiring({ ...config, wallBrain: false }, { voice: "kokoro", guest: false, hubOn: true, atHub: null }).input.wallBrain, false);
+  assert.equal(factsWiring(config, { voice: "kokoro", guest: false, hubOn: true, atHub: { ...allAtHub, wall: false } }).input.wallBrain, false);
 });

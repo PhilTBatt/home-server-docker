@@ -370,12 +370,12 @@ test("opening a page puts it on the screen's long poll, with who opened it, and 
 
 test("only a listed page, opened in a known way, is taken", async () => {
   const { app } = await pagesApp();
-  for (const payload of [{ page: "brain", by: "words" }, { page: "Server", by: "words" }, { by: "words" }, { page: "server" }, { page: "server", by: "claude" }, { page: "server", by: "phone" }, ["server", "words"]]) {
+  for (const payload of [{ page: "stars", by: "words" }, { page: "Server", by: "words" }, { by: "words" }, { page: "server" }, { page: "server", by: "claude" }, { page: "server", by: "phone" }, ["server", "words"]]) {
     const response = await app.inject({ method: "POST", url: "/wall/page", payload });
     assert.equal(response.statusCode, 400, JSON.stringify(payload));
   }
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: "server" })).statusCode, 415);
-  assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "brain", by: "words" } })).json(), noSuchPage);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "stars", by: "words" } })).json(), noSuchPage);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "x" } })).json(), pageByWrong);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page/back", payload: {} })).json(), pageByWrong);
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
@@ -483,7 +483,7 @@ test("a screen reads a page's details with the wall's token, never a private pag
   assert.equal(read.headers["cache-control"], "no-store");
   assert.deepEqual([read.json().id, read.json().details], ["train", { kind: "trains", rows: [] }]);
   assert.deepEqual([(await app.inject({ method: "GET", url: "/wall/pages/server" })).statusCode, (await app.inject({ method: "GET", url: "/wall/pages/server" })).json()], [404, noPageDetails]);
-  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/brain" })).json(), noSuchPage);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/stars" })).json(), noSuchPage);
   assert.deepEqual([(await app.inject({ method: "GET", url: "/wall/pages/backup" })).statusCode, (await app.inject({ method: "GET", url: "/wall/pages/backup" })).json()], [502, pageDetailsFailed]);
   mode.now = "guest";
   assert.deepEqual([(await app.inject({ method: "GET", url: "/wall/pages/train" })).statusCode, (await app.inject({ method: "GET", url: "/wall/pages/train" })).json()], [403, privateInGuest]);

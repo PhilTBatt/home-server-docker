@@ -959,6 +959,28 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   assert.deepEqual(offDetails.groups[2].rows, [], "a new start knows nothing Jarvis said before");
 });
 
+test("the brain page shows the summary Jarvis last gave through his token, which the wall's own token can't give", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  const brain = { builtAt: "2026-11-28T11:59:00.000Z", notes: [{ path: "me/about.md", title: "About me", about: null, reviewed: null, changedAt: "2026-11-27T10:00:00.000Z" }], links: [], inbox: [{ title: "A note", day: "2026-11-28" }], skipped: 0 };
+  const closed = await app.inject({ method: "GET", url: "/wall/pages/brain", cookies: { wall_token: wallToken } });
+  assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }], "the brain's titles are only given while its page is up");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "switches", by: "words" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/brain", cookies: { wall_token: wallToken } })).statusCode, 404, "another page being up doesn't open the brain's");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "brain", by: "words" } })).statusCode, 200);
+  const before = (await app.inject({ method: "GET", url: "/wall/pages/brain", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([before.kind, before.told], ["brain", false]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/brain", headers: { authorization: `Bearer ${wallToken}` }, payload: { brain } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/brain", headers: goodHeader, payload: { brain: { ...brain, notes: [{ ...brain.notes[0], text: "the note" }] } } })).statusCode, 400);
+  const told = await app.inject({ method: "POST", url: "/wall/jarvis/brain", headers: goodHeader, payload: { brain } });
+  assert.deepEqual([told.statusCode, told.json()], [200, { notes: 1, inbox: 1 }]);
+  const after = (await app.inject({ method: "GET", url: "/wall/pages/brain", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([after.told, after.notes, after.folders[0].name, after.inbox.count], [true, 1, "me", 1]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page/back", headers: goodHeader, payload: { by: "words" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/brain", cookies: { wall_token: wallToken } })).statusCode, 404, "closed again, so no titles");
+  const big = { ...brain, notes: Array.from({ length: 1000 }, (_, i) => ({ path: `projects/n${i}.md`, title: "x".repeat(80), about: "y".repeat(160), reviewed: "2026-11-01", changedAt: "2026-11-27T10:00:00.000Z" })) };
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/brain", headers: goodHeader, payload: { brain: big } })).statusCode, 200, "a full brain fits the body limit");
+});
+
 test("the wall's token reads how Jarvis works, from the switches he last told the hub and the hub's own", async () => {
   const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, talk: false } } });
   const before = (await app.inject({ method: "GET", url: "/wall/pages/how", cookies: { wall_token: wallToken } })).json().details;

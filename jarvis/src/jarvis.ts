@@ -46,6 +46,7 @@ import { voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wall.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
+import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 
 const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: "You: " });
@@ -58,6 +59,7 @@ const watching = new AbortController();
 let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
 let switchTeller: SwitchesTeller | undefined;
+let brainTeller: BrainTeller | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -85,6 +87,9 @@ try {
   };
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
+  const reporter = wall;
+  let chatReady = false;
+  brainTeller = config.wallBrain && reporter !== undefined && config.hubToken !== null ? tellBrain({ dir: brainDir, send: brainToHub(config.hubToken), quiet: () => chatReady && reporter.quiet(), note: noteLine }) : undefined;
   const shown = wall;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
@@ -213,7 +218,6 @@ try {
   shown?.voiced(speaking !== null);
   const talk = earsCall === null ? undefined : startTalk({ call: earsCall, wake: config.ears === "wake" });
   if (talk !== undefined) process.stdout.write(`${printable(await talk.check(starting.signal))}\n`);
-  let chatReady = false;
   const speeches = new Set<{ stop(): void }>();
   const cutIn = stopOnCutIn(speeches);
   const follow = config.followUp === null ? undefined : createFollowAsk();
@@ -294,6 +298,7 @@ try {
   wakeHold?.close();
   wall?.close();
   switchTeller?.close();
+  brainTeller?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

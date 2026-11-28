@@ -20,7 +20,7 @@ export type WallReport = { activity: WallActivity; muted: boolean | null; heard:
 export type SpokenPiece = { text: string; ms: number };
 export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void };
 export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; quiet: WallChat };
-export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; ready(): Promise<string>; close(): void };
+export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; quiet(): boolean; ready(): Promise<string>; close(): void };
 export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
 
@@ -363,6 +363,9 @@ export function createWall(deps: WallDeps): Wall {
     },
     voiced(on) {
       voiced = on;
+    },
+    quiet() {
+      return idle(now());
     },
     ready() {
       first ??= deps.send(report(), AbortSignal.any([closing.signal, AbortSignal.timeout(wallSendMs)])).then(

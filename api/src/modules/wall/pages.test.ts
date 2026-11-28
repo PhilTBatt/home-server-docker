@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { hiddenNow, isPageBy, isPageId, pageIds, pageShownMs, readPrivatePages, wallPages } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
-  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how"]);
+  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain"]);
   assert.equal(new Set(pageIds).size, pageIds.length);
   const said = wallPages.flatMap((page) => page.say);
   assert.equal(new Set(said).size, said.length, "no two pages share words");
@@ -23,7 +23,7 @@ test("the private list is page names with commas between, each once, empty when 
   assert.deepEqual(readPrivatePages(""), []);
   assert.deepEqual(readPrivatePages(" deals , reminder,deals "), ["deals", "reminder"]);
   assert.deepEqual(readPrivatePages("deals,,"), ["deals"]);
-  assert.equal(readPrivatePages("deals,brain"), null);
+  assert.equal(readPrivatePages("deals,stars"), null);
   assert.equal(readPrivatePages("Deals"), null);
 });
 

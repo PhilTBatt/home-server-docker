@@ -45,6 +45,7 @@ import { createTally, readBootTime, securityPage, type Tally } from "./modules/w
 import { healthPage } from "./modules/wall/health.js";
 import { codePage, commitsOf, heatDays, testsOf } from "./modules/wall/code.js";
 import { howPage } from "./modules/wall/how.js";
+import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
 import type { Status } from "./modules/system/alerts.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallSources } from "./modules/wall/picture.js";
 
@@ -135,12 +136,14 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const jarvisSwitches = createJarvisSwitches();
+  const brainMaps = createBrainMaps();
   const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard };
   const pageDetails = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null)),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
     how: async () => howPage(features, jarvisSwitches.view(Date.now())),
+    brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
     health: doctorShown === undefined ? undefined : async () => {
       const [report, status] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null)]);
       return healthPage(report, status);
@@ -157,7 +160,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       return securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now });
     },
   };
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk: options.jarvisDesk, picture, events: feed, pageDetails, jarvisSwitches, tally, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk: options.jarvisDesk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(events, { prefix: "/events", features: options.config.features, feed, apiToken: options.config.apiToken, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",
