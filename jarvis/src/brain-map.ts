@@ -65,7 +65,7 @@ export function isRealDay(day: string): boolean {
 }
 
 export function headerOf(text: string): { heading: string | null; covers: string | null } {
-  const lines = text.split("\n").map((line) => line.replace(/\r$/, ""));
+  const lines = text.replace(/^\uFEFF/, "").split("\n").map((line) => line.replace(/\r$/, ""));
   let at = 0;
   if (lines[0]?.trim() === "---") {
     const end = lines.findIndex((line, index) => index > 0 && line.trim() === "---");

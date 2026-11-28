@@ -4,10 +4,10 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
-import { createJarvisDesk } from "./jarvis.js";
+import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
 import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads } from "./routes.js";
-import { pageIds } from "./pages.js";
+import { pageIds, pageShownMs } from "./pages.js";
 import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
@@ -491,6 +491,30 @@ test("a screen reads a page's details with the wall's token, never a private pag
   const failed = logs.map((line) => JSON.parse(line)).filter((line) => line.msg === "a page's details couldn't be read");
   assert.deepEqual(failed.map((line) => [line.level, line.page]), [[40, { id: "backup", why: "the backup state file is missing" }], [40, { id: "backup", why: "the backup state file is missing" }]], "a warning with the page and the hub's own reason");
   await app.close();
+});
+
+test("the brain's details are given only while its page has been up less than the two minutes a page stays", async () => {
+  const app = Fastify();
+  await app.register(cookie);
+  const desk = createJarvisDesk();
+  const clock = { at: 5_000_000 };
+  app.register(wall, { prefix: "/wall", features: allOn, settings, desk, now: () => clock.at, pageDetails: { brain: async () => ({ kind: "brain" }) } });
+  const read = async () => (await app.inject({ method: "GET", url: "/wall/pages/brain" })).statusCode;
+  assert.equal(await read(), 404);
+  desk.openPage("brain", "jarvis", clock.at);
+  assert.equal(await read(), 200);
+  clock.at += pageShownMs - 1;
+  assert.equal(await read(), 200, "still up");
+  clock.at += 1;
+  assert.equal(await read(), 404, "after two minutes with nobody saying back, the titles aren't given");
+  await app.close();
+  const real = createJarvisDesk();
+  const stuck: JarvisDesk = { ...real, view: (at) => ({ ...real.view(at), page: { id: "brain", by: "jarvis", ageMs: pageShownMs } }) };
+  const guarded = Fastify();
+  await guarded.register(cookie);
+  guarded.register(wall, { prefix: "/wall", features: allOn, settings, desk: stuck, now: () => clock.at, pageDetails: { brain: async () => ({ kind: "brain" }) } });
+  assert.equal((await guarded.inject({ method: "GET", url: "/wall/pages/brain" })).statusCode, 404, "the route keeps its own two-minute limit, whatever the desk says");
+  await guarded.close();
 });
 
 test("Jarvis tells the wall his switches, they come back on the switches page, and a bad list is a 400 naming the shape", async () => {

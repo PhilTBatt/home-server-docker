@@ -93,6 +93,14 @@ test("a Covers line counts only in the note's header, under its heading and befo
   assert.deepEqual(headerOf("# Title\n\n- Source: x\n- Covers: what it covers\n\n## Facts\n- Covers: not this"), { heading: "Title", covers: "what it covers" });
   assert.deepEqual(headerOf("# Title\n\n## Facts\n- Covers: a body line"), { heading: "Title", covers: null });
   assert.deepEqual(headerOf("no heading\n- Covers: a body line"), { heading: null, covers: null });
+  assert.deepEqual(headerOf(`# Title\n${"- Source: x\n".repeat(19)}- Covers: too far down`), { heading: "Title", covers: null });
+  assert.deepEqual(headerOf(`# Title\n${"- Source: x\n".repeat(18)}- Covers: just in`), { heading: "Title", covers: "just in" });
+  assert.deepEqual(headerOf("\ufeff# Title\n- Covers: what it covers"), { heading: "Title", covers: "what it covers" }, "a note saved with a byte-order mark keeps its heading");
+});
+
+test("the biggest summary Jarvis sends leaves room under the hub's 512 KB body limit", () => {
+  const hubBodyLimit = 512 * 1024;
+  assert.ok(mostSummaryBytes <= hubBodyLimit - 16 * 1024, "the hub refuses a bigger body, and the envelope adds a little");
 });
 
 test("a day counts only if it's a real one", () => {
