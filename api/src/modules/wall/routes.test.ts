@@ -6,8 +6,8 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads } from "./routes.js";
-import { pageIds, pageShownMs } from "./pages.js";
+import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads } from "./routes.js";
+import { openOnlyPages, pageIds, pageShownMs } from "./pages.js";
 import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
@@ -330,17 +330,20 @@ test("a screen paired from the phone posts an event, and a wrong code posts none
   assert.deepEqual(posted, [["screen.paired", undefined]]);
 });
 
-test("the wall's token may read the wall, one page's details, today's events and the events feed, and nothing else", () => {
-  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id"]);
+test("the wall's token may read the wall, one page's details, today's events, the events feed and the media page's posters, and nothing else", () => {
+  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id"]);
+  for (const route of ["GET /media", "POST /media/search", "POST /media/request", "GET /media/downloads", "POST /media/library/scan"]) assert.ok(!wallReads.has(route), route);
 });
 
-async function pagesApp(options: { privatePages?: string[]; mode?: string | null; logs?: string[] } = {}) {
+const openOnlyDetails = Object.fromEntries(openOnlyPages.map((id) => [id, async () => ({ kind: id })]));
+
+async function pagesApp(options: { privatePages?: string[]; mode?: string | null; logs?: string[]; pageDetails?: Partial<Record<string, () => Promise<unknown>>> } = {}) {
   const clock = { at: 1_000_000 };
   const desk = createJarvisDesk();
   const app = Fastify(options.logs === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void options.logs?.push(line) } } });
   await app.register(cookie);
   const mode = { now: options.mode ?? null };
-  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: options.privatePages ?? [] }, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now });
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: options.privatePages ?? [] }, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails: options.pageDetails ?? openOnlyDetails });
   return { app, clock, desk, mode };
 }
 
@@ -353,6 +356,25 @@ test("the hub lists the wall's pages with the words that open them, which are pr
   assert.deepEqual(body.pages.map((page: { id: string }) => page.id), pageIds);
   assert.deepEqual(body.pages.find((page: { id: string }) => page.id === "deals"), { id: "deals", title: "Deals", say: ["show me the deals"], private: true });
   assert.equal(body.pages.find((page: { id: string }) => page.id === "server").private, false);
+});
+
+test("a page that gives its details only while open, and has none because its switches are off, is left off the list and never opened, whichever page it is", async () => {
+  const logs: string[] = [];
+  const { app } = await pagesApp({ pageDetails: { brain: async () => ({ kind: "brain" }) }, logs });
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages" })).json();
+  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => id !== "network" && id !== "media"));
+  assert.ok(!JSON.stringify(listed).includes("what's new to watch"), "Jarvis isn't told the media page's words while it's off");
+  for (const page of ["media", "network"]) {
+    const refused = await app.inject({ method: "POST", url: "/wall/page", payload: { page, by: "words" } });
+    assert.deepEqual([refused.statusCode, refused.json()], [404, pageSwitchedOff], page);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null, "nothing was opened");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "brain", by: "words" } })).statusCode, 200, "an open-only page with details opens");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "words" } })).statusCode, 200, "a page that isn't open-only opens without details, as its card");
+  const refusedLines = logs.map((line) => JSON.parse(line)).filter((line) => line.page?.refused === "switched off");
+  assert.deepEqual(refusedLines.map((line) => line.page), [{ id: "media", by: "words", refused: "switched off" }, { id: "network", by: "words", refused: "switched off" }]);
+  const on = await pagesApp({ pageDetails: openOnlyDetails });
+  assert.deepEqual((await on.app.inject({ method: "GET", url: "/wall/pages" })).json().pages.map((page: { id: string }) => page.id), pageIds, "with them on every page is listed");
 });
 
 test("opening a page puts it on the screen's long poll, with who opened it, and back takes it off", async () => {

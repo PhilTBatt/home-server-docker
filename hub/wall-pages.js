@@ -4,7 +4,7 @@ export const pageGroups = [
   { name: "Your day", tone: "yellow", ids: ["train", "reminder", "music"] },
   { name: "The server", tone: "mint", ids: ["server", "health", "switches", "security", "code", "backup", "alerts"] },
   { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "pages"] },
-  { name: "Around the house", tone: "purple", ids: ["phone", "network", "deals"] },
+  { name: "Around the house", tone: "purple", ids: ["phone", "network", "media", "deals"] },
 ];
 export const tileHeight = 58;
 export const tileGap = 6;

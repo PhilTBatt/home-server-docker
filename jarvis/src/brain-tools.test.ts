@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { brainToolDefinitions, createBrainTools, maxFoundFiles, maxLineChars, maxListEntries, maxReadBytes, maxSearchFiles, maxSearchResults, maxSearchText, safeName } from "./brain-tools.js";
+import { brainToolDefinitions, createBrainTools, maxFoundFiles, maxLineChars, maxListEntries, maxReadBytes, maxSearchFiles, maxSearchResults, maxSearchText, noBrainTools, safeName } from "./brain-tools.js";
 
 const base = mkdtempSync(join(tmpdir(), "brain-tools-"));
 const root = join(base, "brain");
@@ -422,5 +422,13 @@ test("a folder that can't be opened is skipped and counted, and the search carri
   } finally {
     chmodSync(join(folder, "locked"), 0o755);
     rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a guest chat on the API engine gets no tools at all, so no hub tool, media ones included, can be offered or run", async () => {
+  assert.deepEqual(noBrainTools.definitions, []);
+  for (const name of ["get_media", "search_media", "request_media", "scan_library"]) {
+    assert.equal(noBrainTools.needsYes?.(name), false);
+    assert.deepEqual(await noBrainTools.run(name, { mediaId: 45, kind: "film" }), { content: "There are no tools in guest mode.", isError: true });
   }
 });

@@ -26,7 +26,8 @@
       "mcp__hub__spotify_queue_add",
       "mcp__hub__spotify_transfer",
       "mcp__hub__spotify_playlist_add",
-      "mcp__hub__spotify_save"
+      "mcp__hub__spotify_save",
+      "mcp__hub__request_media"
     ],
     "allow": [
       "mcp__hub__get_status",
@@ -45,6 +46,8 @@
       "mcp__hub__get_sessions",
       "mcp__hub__get_events",
       "mcp__hub__get_network",
+      "mcp__hub__get_media",
+      "mcp__hub__search_media",
       "mcp__hub__get_catch_up",
       "mcp__hub__get_deal_status",
       "mcp__hub__get_deal_searches",

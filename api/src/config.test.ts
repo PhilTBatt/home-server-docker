@@ -74,6 +74,7 @@ test("reads every setting into its own field", () => {
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
     network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
+    media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -98,6 +99,7 @@ test("ignores anything else in the environment", () => {
     "projector",
     "morning",
     "network",
+    "media",
     "features",
   ]);
 });
@@ -926,7 +928,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1002,4 +1004,42 @@ test("the network's switches are off or on, and its other settings are refused w
 test("the network's switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
   assert.equal(Object.keys(readConfig(complete).features).length, 23);
   assert.ok(!Object.keys(readConfig({ ...complete, NETWORK_TAILSCALE: "on", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s" }).features).some((key) => /network/i.test(key)));
+});
+
+const mediaDefaults = { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };
+
+test("the media page's sources are all off by default, with the addresses inside Docker's network, and nothing else is read while they're off", () => {
+  assert.deepEqual(readConfig(complete).media, mediaDefaults);
+  assert.deepEqual(readConfig({ ...complete, MEDIA_JELLYFIN: "off", MEDIA_SONARR: "off", MEDIA_RADARR: "off", MEDIA_QBIT: "off", MEDIA_SEERR: "off", MEDIA_REQUESTS: "off" }).media, mediaDefaults);
+  const ignored = readConfig({ ...complete, SONARR_URL: "not a url", RADARR_URL: "javascript:alert(1)", SEERR_URL: "http://192.0.2.9:5055", SONARR_API_KEY: "has space", RADARR_API_KEY: "x", SEERR_API_KEY: "\u0007" });
+  assert.deepEqual(ignored.media, mediaDefaults, "addresses and keys are only read while their switch is on");
+});
+
+test("Jellyfin and qBittorrent use the keys the hub already has, and each other source needs its own key", () => {
+  assert.deepEqual(readConfig({ ...complete, MEDIA_JELLYFIN: "on", MEDIA_QBIT: "on" }).media, { ...mediaDefaults, jellyfin: true, qbit: true });
+  assert.throws(() => readConfig({ ...complete, MEDIA_SONARR: "on", MEDIA_RADARR: "on", MEDIA_SEERR: "on" }), { message: "Missing settings in api/.env: SONARR_API_KEY, RADARR_API_KEY, SEERR_API_KEY" });
+  const on = readConfig({ ...complete, MEDIA_SONARR: "on", SONARR_API_KEY: "sonarr-key-0123456789abcdef", SONARR_URL: "https://sonarr.example:8443/sonarr/", MEDIA_RADARR: "on", RADARR_API_KEY: "radarr-key-0123456789abcdef", MEDIA_SEERR: "on", SEERR_API_KEY: "seerr-key-0123456789abcdef==", SEERR_URL: "http://192.0.2.9:5055", MEDIA_REQUESTS: "on" });
+  assert.deepEqual(on.media, { ...mediaDefaults, sonarr: true, sonarrUrl: "https://sonarr.example:8443/sonarr", sonarrKey: "sonarr-key-0123456789abcdef", radarr: true, radarrKey: "radarr-key-0123456789abcdef", seerr: true, seerrUrl: "http://192.0.2.9:5055", seerrKey: "seerr-key-0123456789abcdef==", requests: true });
+});
+
+test("MEDIA_REQUESTS=on needs MEDIA_SEERR=on", () => {
+  assert.throws(() => readConfig({ ...complete, MEDIA_REQUESTS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEDIA_REQUESTS (on only with MEDIA_SEERR=on too)" });
+  assert.throws(() => readConfig({ ...complete, MEDIA_REQUESTS: "on", MEDIA_SEERR: "off" }), /MEDIA_REQUESTS \(on only with MEDIA_SEERR=on too\)/);
+  assert.equal(readConfig({ ...complete, MEDIA_SEERR: "on", SEERR_API_KEY: "seerr-key-0123456789" }).media.requests, false);
+});
+
+test("the media switches are off or on, and their addresses and keys are refused when they can't be right, never showing the value", () => {
+  const allOnEnv = { MEDIA_SONARR: "on", SONARR_API_KEY: "sonarr-key-0123", MEDIA_RADARR: "on", RADARR_API_KEY: "radarr-key-0123", MEDIA_SEERR: "on", SEERR_API_KEY: "seerr-key-0123" };
+  const refused = (env: Record<string, string>, named: string) => {
+    const value = Object.values(env)[0];
+    assert.throws(() => readConfig({ ...complete, ...allOnEnv, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+  };
+  for (const name of ["MEDIA_JELLYFIN", "MEDIA_SONARR", "MEDIA_RADARR", "MEDIA_QBIT", "MEDIA_SEERR", "MEDIA_REQUESTS"]) for (const value of ["yes", "On", "1", "true"]) refused({ [name]: value }, name);
+  for (const name of ["SONARR_URL", "RADARR_URL", "SEERR_URL"]) for (const value of ["sonarr.example:8989", "ftp://sonarr", "http://user:pass@sonarr:8989", "http://sonarr:8989/?apikey=1", "http://sonarr:8989/#x", "http://son arr", "http://", "javascript:alert(1)", "http://sonarr\\:8989"]) refused({ [name]: value }, name);
+  for (const name of ["SONARR_API_KEY", "RADARR_API_KEY", "SEERR_API_KEY"]) for (const value of ["has space key", "short", "k".repeat(201), "key-\u00e9-0123456", "line\nbreak-0123"]) refused({ [name]: value }, name);
+});
+
+test("the media switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
+  assert.equal(Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).length, 23);
+  assert.ok(!Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).some((key) => /media/i.test(key)));
 });

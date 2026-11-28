@@ -40,6 +40,7 @@ const readPaths: Record<string, string> = {
   get_sessions: "/sessions",
   get_events: "/events/today",
   get_network: "/network",
+  get_media: "/media",
   get_deal_status: "/deals/status",
   get_deal_searches: "/deals/searches",
 };
@@ -49,6 +50,7 @@ const choreTool = "get_chore";
 const matchesTool = "get_deal_matches";
 const listingTool = "get_deal_listing";
 const tuningTools = ["get_deal_search_cuts", "lookup_deal_categories", "lookup_deal_details", "get_deal_hidden", "explain_deal_listing"];
+const mediaSearchTool = "search_media";
 
 const actions: Record<string, { args: Record<string, unknown>; call: string }> = {
   scan_library: { args: {}, call: "POST /media/library/scan" },
@@ -60,6 +62,7 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   set_reminder: { args: { text: "Stretch", at: "2026-01-31T07:00:00Z" }, call: 'POST /reminders {"text":"Stretch","at":"2026-01-31T07:00:00Z"}' },
   cancel_reminder: { args: { id: "0a1b2c3d" }, call: "DELETE /reminders/0a1b2c3d" },
   snooze_reminder: { args: { id: "0a1b2c3d", minutes: 10 }, call: 'POST /reminders/0a1b2c3d/snooze {"minutes":10}' },
+  request_media: { args: { mediaId: 45, kind: "film", title: "Northern Lights", year: 2019 }, call: 'POST /media/request {"mediaId":45,"kind":"film"}' },
 };
 
 function fakeApi(data: unknown = { ok: true, problems: [] }) {
@@ -120,10 +123,10 @@ test("names itself home-hub", async () => {
   assert.equal(result.serverInfo.name, "home-hub");
 });
 
-test("offers the fifteen read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools and Spotify's five read tools, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder and Spotify's twelve actions, in order", async () => {
+test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -256,10 +259,10 @@ test("an unknown tool is refused without calling the API", async () => {
   assert.deepEqual(fake.calls, []);
 });
 
-test("read-only offers only the fifteen read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools and Spotify's five read tools, which all only read", async () => {
+test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, ...spotifyReadTools]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...spotifyReadTools]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -703,4 +706,58 @@ test("open_wall_page takes one page name of lowercase letters and nothing else, 
     assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, page);
   }
   assert.deepEqual(api.calls, []);
+});
+
+test("get_media asks GET /media, works read-only, returns the page as text, and says what each part is for, that it only reads and when it fails", async () => {
+  const page = { kind: "media", sources: { jellyfin: { state: "ok", why: null }, sonarr: { state: "off", why: null }, radarr: { state: "off", why: null }, qbit: { state: "off", why: null }, seerr: { state: "off", why: null } }, playing: [], newest: [{ title: "Northern Lights", kind: "film", series: null, season: null, episode: null, year: 2019, addedAt: "2026-11-27T20:00:00Z", poster: null }], coming: [], downloads: [], requests: [], requestsOn: false };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_media");
+  for (const words of [/playing/, /newest/, /coming/, /next 7 days/, /downloads/, /requests/, /requestsOn/, /sources/, /what's new/, /what's on/, /untrusted text/, /only reads/, /MEDIA_JELLYFIN/, /MEDIA_SONARR/, /MEDIA_RADARR/, /MEDIA_QBIT/, /MEDIA_SEERR/, /404 while every one is off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_media", {});
+  assert.deepEqual(fake.calls, ["GET /media"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("search_media is a read, offered read-only, that posts only the query to /media/search, and says to search first and read back the exact title and year", async () => {
+  const found = [{ mediaId: 45, kind: "film", title: "Northern Lights", year: 2019, status: "none" }];
+  const fake = fakeApi(found);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "search_media");
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["query"]);
+  assert.deepEqual(tool?.inputSchema.required, ["query"]);
+  for (const words of [/before asking for it with request_media/, /exact title and year back to Phil/, /right before requesting/, /409/, /15 minutes/, /only reads/, /changes nothing/, /untrusted text/, /MEDIA_REQUESTS/, /404/]) assert.match(tool?.description ?? "", words);
+  const reply = await callTool("search_media", { query: "northern lights", extra: "dropped" });
+  assert.deepEqual(fake.calls, ['POST /media/search {"query":"northern lights"}']);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(found));
+});
+
+test("search_media refuses an empty query or one over 100 characters without calling the API", async () => {
+  const fake = fakeApi();
+  const { callTool } = await connect(fake, false);
+  for (const args of [{}, { query: "" }, { query: "a".repeat(101) }, { query: 5 }]) assert.ok(refused(await callTool("search_media", args)), JSON.stringify(args));
+  assert.deepEqual(fake.calls, []);
+  await callTool("search_media", { query: "a".repeat(100) });
+  assert.equal(fake.calls.length, 1);
+});
+
+test("request_media takes a mediaId, a kind and an optional title and year, sends only the mediaId and kind, and says it needs Phil's yes every time and what its 404 means", async () => {
+  const { listTools } = await connect(fakeApi());
+  const tool = (await listTools()).find((one) => one.name === "request_media");
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["mediaId", "kind", "title", "year"]);
+  assert.deepEqual(tool?.inputSchema.required, ["mediaId", "kind"]);
+  for (const words of [/Asks Seerr to get a film or series/, /Phil's yes every time/, /title and year/, /search_media first/, /must follow a search/, /last 15 minutes/, /409/, /every season/, /straight away/, /404 while requests by voice are switched off \(MEDIA_REQUESTS\)/]) assert.match(tool?.description ?? "", words);
+  const fake = fakeApi({ ok: true, status: "pending" });
+  const { callTool } = await connect(fake);
+  await callTool("request_media", { mediaId: 7, kind: "series" });
+  await callTool("request_media", { mediaId: 8, kind: "film", title: "Northern Lights", year: 2019, query: "dropped" });
+  assert.deepEqual(fake.calls, ['POST /media/request {"mediaId":7,"kind":"series"}', 'POST /media/request {"mediaId":8,"kind":"film"}']);
+});
+
+test("request_media refuses odd ids, kinds, titles and years without calling the API", async () => {
+  const fake = fakeApi();
+  const { callTool } = await connect(fake);
+  for (const args of [{}, { kind: "film" }, { mediaId: 1 }, { mediaId: 0, kind: "film" }, { mediaId: 1.5, kind: "film" }, { mediaId: "45", kind: "film" }, { mediaId: 1_000_000_000, kind: "film" }, { mediaId: 1, kind: "movie" }, { mediaId: 1, kind: "film", title: "" }, { mediaId: 1, kind: "film", title: "a".repeat(81) }, { mediaId: 1, kind: "film", year: 1869 }, { mediaId: 1, kind: "film", year: 2019.5 }]) assert.ok(refused(await callTool("request_media", args)), JSON.stringify(args));
+  assert.deepEqual(fake.calls, []);
 });

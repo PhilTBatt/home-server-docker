@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SourceFailed } from "./ask.js";
+import { comingDays, comingWindow, couldntCheck, createMedia, keptMs, mediaPage, mostComing, mostDownloads, mostNewest, mostPlaying, mostRequests, requestAnswer, safeWhy, type MediaFacts, type MediaReaders, type MediaReads } from "./page.js";
+import { mediaOff, type MediaSettings } from "./settings.js";
+import type { Coming, Download, NewItem, Playing, Request } from "./types.js";
+
+const keys = { jellyfin: "jellyfin-key-0123456789", qbit: "qbit-key-0123456789" };
+const allOn: MediaSettings = { ...mediaOff, jellyfin: true, sonarr: true, sonarrKey: "sonarr-key-0123456789", radarr: true, radarrKey: "radarr-key-0123456789", qbit: true, seerr: true, seerrKey: "seerr-key-0123456789", requests: true };
+const now = new Date("2026-11-28T18:00:00Z");
+const hour = 60 * 60 * 1000;
+
+const newItem = (n: number, extra: Partial<NewItem> = {}): NewItem => ({ title: `Northern Lights ${n}`, kind: "episode", series: "Northern Lights", season: 1, episode: n, year: 2026, addedAt: new Date(now.getTime() - n * hour).toISOString(), poster: `jellyfin-item-${"a".repeat(31)}${n % 10}`, ...extra });
+const playing = (n: number, extra: Partial<Playing> = {}): Playing => ({ title: `The Glass Orchard ${n}`, series: null, who: "Guest One", device: "Living Room", progress: 0.5, paused: false, poster: null, ...extra });
+const coming = (hours: number, title: string, extra: Partial<Coming> = {}): Coming => ({ title, kind: "episode", series: "Harbour Watch", season: 2, episode: 3, at: new Date(now.getTime() + hours * hour).toISOString(), hasFile: false, poster: "sonarr-series-12", ...extra });
+const download = (name: string, state: Download["state"]): Download => ({ name, progress: 0.25, state, etaSeconds: 60, sizeBytes: 1000 });
+const request = (n: number, extra: Partial<Request> = {}): Request => ({ title: `Paper Moons ${n}`, kind: "film", status: "pending", requestedAt: new Date(now.getTime() - n * hour).toISOString(), by: "Housemate", ...extra });
+
+function stand(overrides: Partial<MediaReaders> = {}) {
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const note = (name: string, args: unknown) => calls.push({ name, args: args as Record<string, unknown> });
+  const readers: MediaReaders = {
+    readJellyfin: async (o) => (note("readJellyfin", o), { newest: [newItem(1)], playing: [playing(1)] }),
+    jellyfinPoster: async (o) => (note("jellyfinPoster", o), { type: "image/jpeg", body: new Uint8Array([1]) }),
+    readSonarr: async (o) => (note("readSonarr", o), [coming(5, "Sonarr one")]),
+    readRadarr: async (o) => (note("readRadarr", o), [coming(2, "Radarr one", { kind: "film", series: null, season: null, episode: null, poster: "radarr-movie-4" })]),
+    arrPoster: async (o) => (note("arrPoster", o), { type: "image/png", body: new Uint8Array([2]) }),
+    readQbit: async (o) => (note("readQbit", o), [download("Item A", "downloading")]),
+    readSeerrRequests: async (o) => (note("readSeerrRequests", o), [request(1)]),
+    searchSeerr: async (o) => (note("searchSeerr", o), [{ mediaId: 7, kind: "film", title: "Paper Moons", year: 2025, status: "none" }]),
+    requestSeerr: async (o) => (note("requestSeerr", o), { ok: true, status: "pending" }),
+    ...overrides,
+  };
+  return { readers, calls };
+}
+
+const okReads = (parts: Partial<MediaReads>): MediaReads => ({ jellyfin: { state: "off" }, sonarr: { state: "off" }, radarr: { state: "off" }, qbit: { state: "off" }, seerr: { state: "off" }, ...parts });
+
+test("with every source off nothing is asked and each source says off", async () => {
+  const { readers, calls } = stand();
+  const media = createMedia(mediaOff, keys, { readers, now: () => now });
+  const page = await media.page();
+  assert.deepEqual(page, { kind: "media", sources: { jellyfin: { state: "off", why: null }, sonarr: { state: "off", why: null }, radarr: { state: "off", why: null }, qbit: { state: "off", why: null }, seerr: { state: "off", why: null } }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false });
+  assert.equal(await media.poster("sonarr-series-1"), null);
+  assert.equal(await media.poster(`jellyfin-item-${"b".repeat(32)}`), null);
+  assert.equal(await media.poster("radarr-movie-1"), null);
+  assert.deepEqual(calls, []);
+});
+
+test("each reader is asked with its own address and key, London's today and the 6 days after, and the same fetcher", async () => {
+  const { readers, calls } = stand();
+  const fetcher = (async () => Response.json({})) as typeof fetch;
+  const page = await createMedia(allOn, keys, { readers, now: () => now, fetcher }).page();
+  const byName = Object.fromEntries(calls.map((call) => [call.name, call.args]));
+  assert.deepEqual(Object.keys(byName).sort(), ["readJellyfin", "readQbit", "readRadarr", "readSeerrRequests", "readSonarr"]);
+  assert.deepEqual([byName.readJellyfin.url, byName.readJellyfin.key], ["http://jellyfin:8096", keys.jellyfin]);
+  assert.deepEqual([byName.readQbit.url, byName.readQbit.key], ["http://qbittorrent:8081", keys.qbit]);
+  assert.deepEqual([byName.readSonarr.url, byName.readSonarr.key], ["http://sonarr:8989", allOn.sonarrKey]);
+  assert.deepEqual([byName.readRadarr.url, byName.readRadarr.key], ["http://radarr:7878", allOn.radarrKey]);
+  assert.deepEqual([byName.readSeerrRequests.url, byName.readSeerrRequests.key], ["http://seerr:5055", allOn.seerrKey]);
+  for (const name of ["readSonarr", "readRadarr"]) {
+    assert.equal((byName[name].from as Date).toISOString(), "2026-11-28T00:00:00.000Z", "from the start of London's today");
+    assert.equal((byName[name].to as Date).toISOString(), "2026-12-05T00:00:00.000Z", "to the start of the eighth London day");
+  }
+  for (const args of Object.values(byName)) assert.equal(args.fetcher, fetcher);
+  assert.equal(comingDays, 7);
+  assert.deepEqual(page.coming.map((item) => item.title), ["Radarr one", "Sonarr one"], "Sonarr and Radarr are merged, soonest first");
+  assert.equal(page.requestsOn, true);
+  assert.deepEqual(Object.values(page.sources).map((source) => source.state), ["ok", "ok", "ok", "ok", "ok"]);
+});
+
+test("each list is cut to its size and put in its order", () => {
+  const newest = [3, 1, 14, 2, 9, 4, 6, 5, 8, 7, 13, 10, 12, 11, 15].map((n) => newItem(n));
+  newest.push(newItem(99, { addedAt: null }));
+  const sonarr = [30, 1, 8, 3, 20, 40, 2, 4, 7, 6, 5, 9, 10, 11, 12, 13, 14, 15].map((h) => coming(h, `S${h}`));
+  const radarr = [0.5, -1, 7 * 24 + 1, 7 * 24].map((h) => coming(h, `R${h}`, { kind: "film" }));
+  const states: Download["state"][] = ["done", "seeding", "other", "paused", "queued", "stalled", "downloading", "done", "downloading", "seeding"];
+  const { page, dropped } = mediaPage(okReads({
+    jellyfin: { state: "ok", value: { newest, playing: [1, 2, 3, 4, 5, 6].map((n) => playing(n)) } },
+    sonarr: { state: "ok", value: sonarr },
+    radarr: { state: "ok", value: radarr },
+    qbit: { state: "ok", value: states.map((state, n) => download(`D${n}-${state}`, state)) },
+    seerr: { state: "ok", value: [5, 2, 9, 1, 3, 4, 8, 7, 6, 10].map((n) => request(n)).concat(request(0, { requestedAt: null })) },
+  }), false, now);
+  assert.equal(dropped, 0);
+  assert.deepEqual([mostPlaying, mostNewest, mostComing, mostDownloads, mostRequests], [4, 12, 14, 8, 8]);
+  assert.deepEqual(page.playing.map((item) => item.title), ["The Glass Orchard 1", "The Glass Orchard 2", "The Glass Orchard 3", "The Glass Orchard 4"]);
+  assert.deepEqual(page.newest.map((item) => item.episode), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "newest first, ones with no date last");
+  assert.deepEqual(page.coming.map((item) => item.title), ["R-1", "R0.5", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"], "London's today, earlier today included, and the 6 days after, soonest first");
+  assert.ok(!page.coming.some((item) => item.title === "R168" || item.title === "R169"));
+  assert.deepEqual(page.downloads.map((item) => item.name), ["D6-downloading", "D8-downloading", "D5-stalled", "D4-queued", "D3-paused", "D1-seeding", "D9-seeding", "D0-done"], "active first");
+  assert.deepEqual(page.requests.map((item) => item.title), [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Paper Moons ${n}`), "newest first");
+  assert.equal(page.requestsOn, false);
+});
+
+test("one odd field drops only that item and is counted, never blanking the page", () => {
+  const good = newItem(1);
+  const odd: unknown[] = [
+    { ...good, title: 5 }, { ...good, title: "   " }, { ...good, kind: "movie" }, { ...good, season: -1 }, { ...good, season: 1.5 }, { ...good, year: 3000 },
+    { ...good, addedAt: "not a date" }, { ...good, series: 4 }, null, "text", [good], { ...good, episode: "2" },
+  ];
+  const oddPlaying: unknown[] = [{ ...playing(1), progress: 1.5 }, { ...playing(1), progress: Number.NaN }, { ...playing(1), paused: "no" }, { ...playing(1), who: 3 }];
+  const oddComing: unknown[] = [{ ...coming(1, "x"), at: null }, { ...coming(1, "x"), hasFile: 1 }, { ...coming(1, "x"), kind: "series" }];
+  const oddDownloads: unknown[] = [{ ...download("x", "downloading"), progress: null }, { ...download("x", "downloading"), state: "checking" }, { ...download("x", "downloading"), etaSeconds: -5 }, { ...download("x", "downloading"), sizeBytes: 1.5 }];
+  const oddRequests: unknown[] = [{ ...request(1), status: "lost" }, { ...request(1), kind: "tv" }, { ...request(1), by: {} }];
+  const { page, dropped } = mediaPage(okReads({
+    jellyfin: { state: "ok", value: { newest: [...odd, good], playing: [...oddPlaying, playing(2)] } },
+    sonarr: { state: "ok", value: [...oddComing, coming(1, "fine")] },
+    qbit: { state: "ok", value: [...oddDownloads, download("fine", "paused")] },
+    seerr: { state: "ok", value: [...oddRequests, request(2)] },
+  }), true, now);
+  assert.deepEqual(page.newest, [good]);
+  assert.deepEqual(page.playing.map((item) => item.title), ["The Glass Orchard 2"]);
+  assert.deepEqual(page.coming.map((item) => item.title), ["fine"]);
+  assert.deepEqual(page.downloads.map((item) => item.name), ["fine"]);
+  assert.deepEqual(page.requests.map((item) => item.title), ["Paper Moons 2"]);
+  assert.equal(dropped, odd.length + oddPlaying.length + oddComing.length + oddDownloads.length + oddRequests.length);
+  const notLists = mediaPage(okReads({ jellyfin: { state: "ok", value: { newest: "x", playing: {} } }, sonarr: { state: "ok", value: null }, qbit: { state: "ok", value: 3 } }), false, now);
+  assert.deepEqual([notLists.page.newest, notLists.page.playing, notLists.page.coming, notLists.page.downloads], [[], [], [], []]);
+  assert.equal(mediaPage(okReads({ jellyfin: { state: "ok", value: null as never } }), false, now).page.newest.length, 0);
+});
+
+test("every text from a source is tidied and cut in UTF-16 units without splitting a surrogate pair", () => {
+  const hidden = "A\u0000B\u200bC\u202eD\u2066E\ufeffF\u00adG\nH\tI";
+  const long = "x".repeat(79) + "\u{1F3AC}";
+  const { page } = mediaPage(okReads({
+    jellyfin: { state: "ok", value: { newest: [newItem(1, { title: hidden, series: long })], playing: [playing(1, { who: "w".repeat(39) + "\u{1F600}", device: " Living\u200d Room " })] } },
+    qbit: { state: "ok", value: [download("y".repeat(200), "downloading")] },
+    seerr: { state: "ok", value: [request(1, { by: "\u202eHousemate\u202c" })] },
+  }), false, now);
+  assert.equal(page.newest[0].title, "A B C D E F G H I");
+  assert.equal(page.newest[0].series, "x".repeat(79));
+  assert.equal(page.playing[0].who, "w".repeat(39));
+  assert.equal(page.playing[0].device, "Living Room");
+  assert.equal(page.downloads[0].name.length, 80);
+  assert.equal(page.requests[0].by, "Housemate");
+  const json = JSON.stringify(page);
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(json.replace(/\\[nt"\\]/g, "")));
+});
+
+test("a poster is kept only when it matches the pattern, and the item stays either way", () => {
+  const posters = [`jellyfin-item-${"0".repeat(32)}`, "sonarr-series-1", "radarr-movie-999999999", `jellyfin-item-${"A".repeat(32)}`, "sonarr-series-1234567890", "radarr-movie-x", "../etc", "http://example.org/a.jpg", 5, null];
+  const { page } = mediaPage(okReads({ jellyfin: { state: "ok", value: { newest: posters.map((poster, n) => ({ ...newItem(n), poster })), playing: [] } } }), false, now);
+  assert.equal(page.newest.length, posters.length);
+  assert.deepEqual(page.newest.map((item) => item.poster).sort(), [`jellyfin-item-${"0".repeat(32)}`, "radarr-movie-999999999", "sonarr-series-1", null, null, null, null, null, null, null].sort());
+});
+
+test("every why is at most 80 characters of fixed wording, and never a key, a raw body or an odd character", async () => {
+  const failing = (error: unknown) => async () => {
+    throw error;
+  };
+  const cases: [unknown, string][] = [
+    [new SourceFailed("Sonarr didn't answer within 5 seconds"), "Sonarr didn't answer within 5 seconds"],
+    [new SourceFailed("Sonarr refused the key (401)", 401), "Sonarr refused the key (401)"],
+    [new Error(`boom ${allOn.sonarrKey}`), "couldn't read Sonarr"],
+    [new SourceFailed(`refused ${allOn.sonarrKey}`), couldntCheck],
+    [new SourceFailed("x".repeat(81)), couldntCheck],
+    [new SourceFailed("caf\u00e9 failed"), couldntCheck],
+    [new SourceFailed("line\nbreak"), couldntCheck],
+    [new SourceFailed(""), couldntCheck],
+    ["a string", "couldn't read Sonarr"],
+  ];
+  for (const [error, why] of cases) {
+    const { readers } = stand({ readSonarr: failing(error) });
+    const page = await createMedia({ ...mediaOff, sonarr: true, sonarrKey: allOn.sonarrKey }, keys, { readers, now: () => now }).page();
+    assert.deepEqual(page.sources.sonarr, { state: "failed", why }, String(error));
+  }
+  const { readers } = stand({ readJellyfin: failing(new SourceFailed(`no ${keys.jellyfin}`)), readQbit: failing(new SourceFailed(`no ${keys.qbit}`)), readRadarr: failing(new Error("raw <html> body")), readSeerrRequests: failing(new SourceFailed(`no ${allOn.seerrKey}`)) });
+  const page = await createMedia(allOn, keys, { readers, now: () => now }).page();
+  const whys = Object.values(page.sources).map((source) => source.why);
+  assert.deepEqual(whys, [couldntCheck, null, "couldn't read Radarr", couldntCheck, couldntCheck]);
+  assert.deepEqual(page.coming.map((item) => item.title), ["Sonarr one"], "one source failing never breaks another");
+  for (const why of whys) assert.ok(why === null || (why.length <= 80 && /^[\x20-\x7E]+$/.test(why)));
+  assert.equal(safeWhy(42, []), couldntCheck);
+});
+
+test("the page is read once a minute for every screen, and again when the clock goes back", async () => {
+  const { readers, calls } = stand();
+  const clock = { at: now.getTime() };
+  const media = createMedia(allOn, keys, { readers, now: () => new Date(clock.at) });
+  await Promise.all([media.page(), media.page(), media.page()]);
+  assert.equal(calls.length, 5);
+  clock.at += keptMs - 1;
+  await media.page();
+  assert.equal(calls.length, 5);
+  clock.at += 1;
+  await media.page();
+  assert.equal(calls.length, 10);
+  clock.at -= 1000;
+  await media.page();
+  assert.equal(calls.length, 15);
+  assert.equal(keptMs, 60_000);
+});
+
+test("the log gets each source's state and counts only, never a title, name or key", async () => {
+  const facts: MediaFacts[] = [];
+  const { readers } = stand({ readQbit: async () => [download("Secret Download", "downloading"), { bad: true } as unknown as Download] });
+  await createMedia(allOn, keys, { readers, now: () => now, log: (one) => facts.push(one) }).page();
+  assert.deepEqual(facts, [{ jellyfin: "ok", sonarr: "ok", radarr: "ok", qbit: "ok", seerr: "ok", shown: 6, dropped: 1 }]);
+});
+
+test("a search keeps only well-formed finds, at most 10, and says a failure in fixed words", async () => {
+  const good = { mediaId: 7, kind: "film", title: "Paper\u200b Moons", year: 2025, status: "none" };
+  const many = Array.from({ length: 12 }, (_, n) => ({ ...good, mediaId: n + 1 }));
+  const odd = [{ ...good, mediaId: 0 }, { ...good, mediaId: 1.5 }, { ...good, kind: "tv" }, { ...good, status: "gone" }, { ...good, title: "" }, { ...good, year: "2025" }];
+  const { readers, calls } = stand({ searchSeerr: async (o) => (calls.push({ name: "searchSeerr", args: o as never }), [...odd, ...many] as never) });
+  const media = createMedia(allOn, keys, { readers, now: () => now });
+  const answer = await media.search("paper moons");
+  assert.ok("found" in answer);
+  assert.equal(answer.found.length, 10);
+  assert.equal(answer.dropped, odd.length);
+  assert.deepEqual(answer.found[0], { mediaId: 1, kind: "film", title: "Paper Moons", year: 2025, status: "none" });
+  assert.deepEqual([calls[0].args.query, calls[0].args.url, calls[0].args.key], ["paper moons", "http://seerr:5055", allOn.seerrKey]);
+  const failed = createMedia(allOn, keys, { readers: stand({ searchSeerr: async () => { throw new SourceFailed(`key ${allOn.seerrKey}`); } }).readers });
+  assert.deepEqual(await failed.search("x"), { why: couldntCheck });
+  const thrown = createMedia(allOn, keys, { readers: stand({ searchSeerr: async () => { throw new Error("raw"); } }).readers });
+  assert.deepEqual(await thrown.search("x"), { why: "couldn't read Seerr" });
+  const notList = createMedia(allOn, keys, { readers: stand({ searchSeerr: async () => ({}) as never }).readers });
+  assert.deepEqual(await notList.search("x"), { why: couldntCheck });
+});
+
+test("a request's outcome is checked, and a failure is said in fixed words without a key", async () => {
+  const asked: unknown[] = [];
+  const media = createMedia(allOn, keys, { readers: stand({ requestSeerr: async (o) => (asked.push([o.mediaId, o.kind, o.key]), { ok: true, status: "pending\u202e" }) }).readers });
+  assert.deepEqual(await media.request(7, "series"), { ok: true, status: "pending" });
+  assert.deepEqual(asked, [[7, "series", allOn.seerrKey]]);
+  assert.deepEqual(requestAnswer({ ok: true }, []), { ok: true, status: "requested" });
+  assert.deepEqual(requestAnswer({ ok: false, why: "Seerr already has it" }, []), { ok: false, why: "Seerr already has it" });
+  assert.deepEqual(requestAnswer({ ok: false, why: `key ${allOn.seerrKey}` }, [allOn.seerrKey]), { ok: false, why: couldntCheck });
+  assert.deepEqual(requestAnswer({ ok: false, why: "x".repeat(90) }, []), { ok: false, why: couldntCheck });
+  for (const odd of [null, "ok", { ok: "yes" }, []]) assert.deepEqual(requestAnswer(odd, []), { ok: false, why: couldntCheck });
+  const thrown = createMedia(allOn, keys, { readers: stand({ requestSeerr: async () => { throw new SourceFailed("Seerr didn't answer within 5 seconds"); } }).readers });
+  assert.deepEqual(await thrown.request(1, "film"), { ok: false, why: "Seerr didn't answer within 5 seconds" });
+});
+
+test("the window runs from the start of London's today to the start of the eighth London day, across a clock change too", () => {
+  const cases: [string, string, string][] = [
+    ["2026-11-28T18:00:00Z", "2026-11-28T00:00:00.000Z", "2026-12-05T00:00:00.000Z"],
+    ["2026-07-10T23:30:00Z", "2026-07-10T23:00:00.000Z", "2026-07-17T23:00:00.000Z"],
+    ["2026-07-10T22:30:00Z", "2026-07-09T23:00:00.000Z", "2026-07-16T23:00:00.000Z"],
+    ["2026-03-26T12:00:00Z", "2026-03-26T00:00:00.000Z", "2026-04-01T23:00:00.000Z"],
+    ["2026-10-22T12:00:00Z", "2026-10-21T23:00:00.000Z", "2026-10-29T00:00:00.000Z"],
+    ["2026-12-30T09:00:00Z", "2026-12-30T00:00:00.000Z", "2027-01-06T00:00:00.000Z"],
+  ];
+  for (const [at, from, to] of cases) {
+    const window = comingWindow(new Date(at));
+    assert.deepEqual([window.from.toISOString(), window.to.toISOString()], [from, to], at);
+  }
+  assert.equal(comingDays, 7);
+  const { page } = mediaPage(okReads({ sonarr: { state: "ok", value: [coming(-17.5, "aired this morning"), coming(-18.5, "aired yesterday"), coming(7 * 24 - 18, "eighth day"), coming(7 * 24 - 18.5, "last of the seventh")] } }), false, now);
+  assert.deepEqual(page.coming.map((item) => item.title), ["aired this morning", "last of the seventh"]);
+});
+
+test("a poster is served only if the page last built showed it, and any other id is refused without asking anyone", async () => {
+  const shown = `jellyfin-item-${"a".repeat(31)}1`;
+  const { readers, calls } = stand();
+  const media = createMedia(allOn, keys, { readers, now: () => now });
+  assert.equal(await media.poster(shown), null, "before any page is built nothing is served");
+  await media.page();
+  const before = calls.length;
+  for (const id of ["sonarr-series-99", "radarr-movie-1", `jellyfin-item-${"c".repeat(32)}`]) assert.equal(await media.poster(id), null, id);
+  assert.equal(calls.length, before, "no outside call for an id the page didn't show");
+  for (const id of [shown, "sonarr-series-12", "radarr-movie-4"]) assert.notEqual(await media.poster(id), null, id);
+  assert.deepEqual(calls.slice(before).map((call) => call.name), ["jellyfinPoster", "arrPoster", "arrPoster"]);
+});
+
+test("a page read that throws isn't kept, so the next ask reads again at once", async () => {
+  let fail = true;
+  const { readers } = stand();
+  const media = createMedia(allOn, keys, { readers, now: () => now, log: () => {
+    if (fail) throw new Error("the log broke");
+  } });
+  await assert.rejects(media.page());
+  fail = false;
+  assert.equal((await media.page()).kind, "media");
+});

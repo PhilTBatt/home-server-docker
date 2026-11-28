@@ -14,6 +14,7 @@ import { createSessions } from "./modules/sessions/sessions.js";
 import { createMorning } from "./modules/morning/morning.js";
 import { createEventFeed } from "./modules/events/feed.js";
 import type { SpotifyParts } from "./modules/spotify/routes.js";
+import { pageSwitchedOff } from "./modules/wall/routes.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -33,6 +34,7 @@ const config: Config = {
   projector: { host: "192.168.1.23", power: "wake-sleep" },
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
   network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
+  media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -1150,6 +1152,10 @@ test("with both network switches off, GET /network is a 404 and the wall's netwo
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } })).statusCode, 404);
   const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(map.pages.find((page: { id: string }) => page.id === "network").full, false);
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
+  assert.ok(!listed.includes("network") && listed.includes("server"), "Jarvis isn't given the network page's words while it's off");
+  const opened = await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "network", by: "words" } });
+  assert.deepEqual([opened.statusCode, opened.json()], [404, pageSwitchedOff]);
 });
 
 test("with a network switch on, the hub's token reads GET /network as the hub, the wall reads the page with guest mode applied, and the wall's token can't read GET /network", async () => {
@@ -1161,6 +1167,7 @@ test("with a network switch on, the hub's token reads GET /network as the hub, t
   const on = { ...config, network: { ...config.network, adguard: true, adguardUser: "hub-reader", adguardPassword: "adguard-pass" } };
   const app = await buildRealApp({ logger: false, config: on, modes, network });
   assert.deepEqual((await app.inject({ method: "GET", url: "/network", headers: goodHeader })).json(), page(false));
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "network"), "listed once a switch is on");
   const closed = await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } });
   assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }], "the network's details are only given while its page is up");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "network", by: "words" } })).statusCode, 200);
@@ -1201,4 +1208,103 @@ test("a real network read logs only how many devices and each source's state, ne
   assert.deepEqual(read.map((line) => [line.level, line.network]), [[30, { devices: 1, adguard: "ok", tailscale: "off" }]]);
   const all = lines.join("\n");
   for (const hidden of ["Secret Laptop", "192.0.2.77", "hidden.example.com", secret, "hub-reader"]) assert.ok(!all.includes(hidden), hidden);
+});
+
+const mediaPageShown = { kind: "media" as const, sources: { jellyfin: { state: "ok" as const, why: null }, sonarr: { state: "off" as const, why: null }, radarr: { state: "off" as const, why: null }, qbit: { state: "off" as const, why: null }, seerr: { state: "off" as const, why: null } }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false };
+
+function standMedia() {
+  const asked: string[] = [];
+  const media = {
+    page: async () => (asked.push("page"), mediaPageShown),
+    poster: async (id: string) => (asked.push(`poster ${id}`), { type: "image/jpeg", body: new Uint8Array([1, 2, 3]) }),
+    search: async () => (asked.push("search"), { found: [], dropped: 0 }),
+    request: async () => (asked.push("request"), { ok: true as const, status: "pending" }),
+    posters: { get: async () => null, size: () => ({ entries: 0, bytes: 0 }) },
+  };
+  return { media, asked };
+}
+
+test("with every media switch off, GET /media and the posters are 404s, the requests are 404s, the wall's media page has no details, and nothing is asked", async () => {
+  const { media, asked } = standMedia();
+  const app = await buildRealApp({ logger: false, config, media });
+  const reply = await app.inject({ method: "GET", url: "/media", headers: goodHeader });
+  assert.equal(reply.statusCode, 404);
+  assert.match(reply.json().error, /switched off/);
+  assert.equal((await app.inject({ method: "GET", url: "/media/poster/sonarr-series-1", headers: goodHeader })).statusCode, 404);
+  assert.equal((await app.inject({ method: "GET", url: "/media/poster/sonarr-series-1", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "x" } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/media/request", headers: goodHeader, payload: { mediaId: 1, kind: "film" } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/media", cookies: { wall_token: wallToken } })).statusCode, 404);
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "media").full, false);
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
+  assert.ok(!listed.includes("media") && listed.includes("server"), "\"what's new to watch\" isn't one of Jarvis's page words while every media switch is off");
+  const opened = await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "media", by: "words" } });
+  assert.deepEqual([opened.statusCode, opened.json()], [404, pageSwitchedOff]);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: goodHeader })).json().page, null);
+  assert.deepEqual(asked, []);
+  assert.equal((await app.inject({ method: "GET", url: "/media/downloads", cookies: { wall_token: wallToken } })).statusCode, 401, "the old media routes stay the hub's own");
+});
+
+test("with a media switch on, the hub's token reads GET /media, the wall reads the page only while it's open, and the wall's token reads posters and nothing else of it", async () => {
+  const { media, asked } = standMedia();
+  const on = { ...config, media: { ...config.media, jellyfin: true } };
+  const app = await buildRealApp({ logger: false, config: on, media });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/media", headers: goodHeader })).json(), mediaPageShown);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "media"), "listed once a switch is on");
+  const closed = await app.inject({ method: "GET", url: "/wall/pages/media", cookies: { wall_token: wallToken } });
+  assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "media", by: "words" } })).statusCode, 200);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/media", cookies: { wall_token: wallToken } })).json().details, mediaPageShown);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }]) {
+    const poster = await app.inject({ method: "GET", url: "/media/poster/radarr-movie-12", ...auth });
+    assert.deepEqual([poster.statusCode, poster.headers["content-type"], poster.headers["x-content-type-options"]], [200, "image/jpeg", "nosniff"]);
+    assert.equal((await app.inject({ method: "GET", url: "/media", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/media/search", payload: { query: "x" }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/media/request", payload: { mediaId: 1, kind: "film" }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/media/library/scan", ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/media/poster/radarr-movie-12" })).statusCode, 401);
+  const wallOff = await buildRealApp({ logger: false, config: { ...on, features: { ...on.features, wall: false } }, media });
+  assert.equal((await wallOff.inject({ method: "GET", url: "/media/poster/radarr-movie-12", cookies: { wall_token: wallToken } })).statusCode, 401, "with the wall off its token opens nothing");
+  assert.equal((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "x" } })).statusCode, 404, "requests stay off until MEDIA_REQUESTS");
+  assert.deepEqual(asked, ["page", "page", "poster radarr-movie-12", "poster radarr-movie-12"]);
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "media").full, true);
+});
+
+test("with MEDIA_REQUESTS on, the hub's token can search and request, and the wall's can't", async () => {
+  const { media, asked } = standMedia();
+  const on = { ...config, media: { ...config.media, seerr: true, seerrKey: "seerr-key-0123456789", requests: true } };
+  const found = { mediaId: 7, kind: "film" as const, title: "Paper Moons", year: 2020, status: "none" as const };
+  const mediaLookUp = async (kind: "film" | "series", mediaId: number) => (asked.push(`found ${kind} ${mediaId}`), { ...found, kind, mediaId });
+  const app = await buildRealApp({ logger: false, config: on, media: { ...media, search: async () => (asked.push("search"), { found: [found], dropped: 0 }) }, mediaLookUp });
+  assert.equal((await app.inject({ method: "POST", url: "/media/request", headers: goodHeader, payload: { mediaId: 7, kind: "film" } })).statusCode, 409, "only after a search");
+  assert.deepEqual((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "paper moons" } })).json(), { found: [found] });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/media/found/film/7", headers: goodHeader })).json(), { kind: "film", mediaId: 7, title: "Paper Moons", year: 2020, status: "none" });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/media/request", headers: goodHeader, payload: { mediaId: 7, kind: "film" } })).json(), { ok: true, status: "pending" });
+  assert.equal((await app.inject({ method: "POST", url: "/media/request", cookies: { wall_token: wallToken }, payload: { mediaId: 7, kind: "film" } })).statusCode, 401);
+  for (const auth of [{ cookies: { wall_token: wallToken } }, { headers: { authorization: `Bearer ${wallToken}` } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/media/found/film/7", ...auth })).statusCode, 401);
+  assert.deepEqual(asked, ["search", "found film 7", "request"]);
+});
+
+test("a real media read logs only each source's state and counts, never a key", async () => {
+  const lines: string[] = [];
+  const stream = { write: (line: string) => lines.push(line) };
+  const keys = { sonarrKey: "sonarr-key-never-logged-0123", radarrKey: "radarr-key-never-logged-0123", seerrKey: "seerr-key-never-logged-0123" };
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response("refused", { status: 500 })) as typeof fetch;
+  try {
+    const on = { ...config, media: { ...config.media, ...keys, jellyfin: true, sonarr: true, radarr: true, qbit: true, seerr: true } };
+    const app = await buildRealApp({ logger: { stream } as never, config: on });
+    const page = (await app.inject({ method: "GET", url: "/media", headers: goodHeader })).json();
+    assert.deepEqual(Object.values(page.sources).map((source) => (source as { state: string }).state), ["failed", "failed", "failed", "failed", "failed"]);
+    for (const source of Object.values(page.sources)) assert.ok(((source as { why: string }).why).length <= 80);
+  } finally {
+    globalThis.fetch = original;
+  }
+  const read = lines.map((line) => JSON.parse(line)).filter((line) => line.media !== undefined);
+  assert.deepEqual(read.map((line) => [line.level, line.media]), [[30, { jellyfin: "failed", sonarr: "failed", radarr: "failed", qbit: "failed", seerr: "failed", shown: 0, dropped: 0 }]]);
+  const all = lines.join("\n");
+  for (const hidden of [...Object.values(keys), config.jellyfinApiKey, config.qbitApiKey]) assert.ok(!all.includes(hidden), hidden);
 });

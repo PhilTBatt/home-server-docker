@@ -14,6 +14,7 @@ import { isPageMap, pageMapView } from "./wall-pages.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
+import { mediaView, readMediaPage } from "./wall-media.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
@@ -534,7 +535,8 @@ function showCard(now) {
   const todayShown = showToday(open, now);
   const phoneShown = showPhone(open, now);
   const networkShown = showNetwork(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown) {
+  const mediaShown = showMedia(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1544,13 +1546,218 @@ function showNetwork(open, now) {
 }
 
 /**
+ * @param {import("./wall-media.js").PosterView} view
+ * @param {string} className
+ * @returns {HTMLElement}
+ */
+function posterTile(view, className) {
+  const tile = made("div", `md-poster ${className}`);
+  tile.setAttribute("aria-hidden", "true");
+  tile.style.setProperty("--md-tone", view.tone);
+  const letters = made("span", "md-letters");
+  letters.textContent = view.letters;
+  tile.append(letters);
+  if (view.url === null) {
+    tile.classList.add("md-no-poster");
+    return tile;
+  }
+  const image = /** @type {HTMLImageElement} */ (made("img", "md-image"));
+  image.alt = "";
+  image.decoding = "async";
+  image.referrerPolicy = "no-referrer";
+  image.addEventListener("load", () => tile.classList.add("md-has-poster"), { once: true });
+  image.addEventListener(
+    "error",
+    () => {
+      image.remove();
+      tile.classList.add("md-no-poster");
+    },
+    { once: true },
+  );
+  image.src = view.url;
+  tile.append(image);
+  return tile;
+}
+
+/**
+ * @param {string} className
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+function line(className, text) {
+  const one = made("span", className);
+  one.textContent = text;
+  return one;
+}
+
+/**
+ * @param {import("./wall-media.js").Section} section
+ * @param {string} name
+ * @returns {HTMLElement}
+ */
+function mediaSection(section, name) {
+  const box = made("section", `md-section md-${name}`);
+  box.style.transform = `translate(${section.box.left}px, ${section.box.top}px)`;
+  box.style.width = `${section.box.width}px`;
+  box.style.height = `${section.box.height}px`;
+  const head = made("div", "md-head");
+  head.append(line("md-label", section.label));
+  if (section.aside !== "") head.append(line("md-aside", section.aside));
+  box.append(head);
+  if (section.message !== "") box.append(line("md-message", section.message));
+  return box;
+}
+
+/**
+ * @param {number} share
+ * @param {string} className
+ * @returns {HTMLElement}
+ */
+function mediaBar(share, className) {
+  const bar = made("span", `md-bar ${className}`);
+  bar.setAttribute("aria-hidden", "true");
+  const fill = made("span", "md-fill");
+  fill.style.width = `${Math.max(0, Math.min(1, share)) * 100}%`;
+  bar.append(fill);
+  return bar;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showMedia(open, now) {
+  const box = byId("media");
+  const read = open?.page.id === "media" ? readMediaPage(detailsShown(detail, "media", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("watching-media", shown);
+  box.hidden = !shown;
+  if (open === null || read === null) return false;
+  setText(byId("md-by"), byLine(open.page.by) || "On the wall");
+  byId("md-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = mediaView(read.page, { now: Date.now(), dropped: read.dropped });
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("md-all-out", view.mode === "empty");
+  setText(byId("md-empty"), view.empty);
+  byId("md-empty").hidden = view.empty === "";
+  setText(byId("md-whys"), [view.whys, view.dropped].filter((part) => part !== "").join(" \u00b7 "));
+  setText(byId("md-note"), view.note);
+  byId("md-sources").replaceChildren(
+    ...view.sources.map((source) => {
+      const one = made("span", `md-source md-s-${source.state}`);
+      const dot = made("span", "md-source-dot");
+      dot.setAttribute("aria-hidden", "true");
+      one.append(dot, line("md-source-name", source.name), line("md-source-word", source.word));
+      return one;
+    }),
+  );
+  if (view.mode === "empty") {
+    byId("md-sections").replaceChildren();
+    return true;
+  }
+  const playing = mediaSection(view.playing, "playing");
+  const hero = view.playing.hero;
+  if (hero !== null) {
+    const card = made("div", `md-hero${hero.paused ? " md-paused" : ""}`);
+    const words = made("div", "md-hero-words");
+    words.append(line("md-hero-title", hero.title));
+    if (hero.sub !== "") words.append(line("md-hero-sub", hero.sub));
+    if (hero.where !== "") words.append(line("md-hero-where", hero.where));
+    const state = made("div", "md-hero-state");
+    if (hero.paused) state.append(line("md-pill md-pill-paused", "Paused"));
+    if (hero.progress !== null) state.append(mediaBar(hero.progress, "md-hero-bar"), line("md-percent", hero.percent));
+    words.append(state);
+    card.append(posterTile(hero.poster, "md-hero-poster"), words);
+    playing.append(card);
+    if (view.playing.others.length > 0) {
+      const others = made("div", "md-others");
+      others.append(
+        ...view.playing.others.map((other) => {
+          const one = made("div", `md-other${other.paused ? " md-paused" : ""}`);
+          const top = made("div", "md-other-top");
+          top.append(line("md-other-title", other.sub === "" ? other.title : `${other.title} \u00b7 ${other.sub}`), line("md-other-state", other.paused ? "Paused" : other.percent));
+          one.append(top);
+          if (other.where !== "") one.append(line("md-other-where", other.where));
+          if (other.progress !== null) one.append(mediaBar(other.progress, "md-other-bar"));
+          return one;
+        }),
+      );
+      playing.append(others);
+    }
+  }
+  const newest = mediaSection(view.newest, "newest");
+  if (view.newest.items.length > 0) {
+    const row = made("div", "md-row");
+    row.append(
+      ...view.newest.items.map((item) => {
+        const one = made("div", `md-new${item.newest ? " md-latest" : ""}`);
+        one.append(posterTile(item.poster, "md-new-poster"), line("md-new-title", item.title), line("md-new-sub", item.sub), line("md-new-sub md-new-when", item.when));
+        return one;
+      }),
+    );
+    newest.append(row);
+  }
+  const coming = mediaSection(view.coming, "coming");
+  if (view.coming.days.length > 0) {
+    const strip = made("div", "md-strip");
+    strip.append(
+      ...view.coming.days.map((day) => {
+        const one = made("div", `md-day${day.today ? " md-today" : ""}${day.chips.length === 0 ? " md-day-empty" : ""}`);
+        one.style.width = `${day.width}px`;
+        const head = made("div", "md-day-head");
+        head.append(line("md-day-name", day.name), line("md-day-date", day.date));
+        one.append(head);
+        one.append(
+          ...day.chips.map((chip) => {
+            const item = made("div", `md-chip${chip.got ? " md-got" : ""}${chip.film ? " md-film" : ""}`);
+            item.append(line("md-chip-title", chip.title), line("md-chip-sub", chip.got ? `\u2713 ${chip.sub}` : chip.sub));
+            return item;
+          }),
+        );
+        if (day.more !== "") one.append(line("md-day-more", day.more));
+        return one;
+      }),
+    );
+    coming.append(strip);
+  }
+  const downloads = mediaSection(view.downloads, "downloads");
+  downloads.append(
+    ...view.downloads.rows.map((row) => {
+      const one = made("div", `md-download md-d-${row.state}`);
+      const top = made("div", "md-download-top");
+      top.append(line("md-download-name", row.name), line("md-download-word", row.word));
+      one.append(top, mediaBar(row.progress, "md-download-bar"), line("md-download-meta", row.meta));
+      return one;
+    }),
+  );
+  const requests = mediaSection(view.requests, "requests");
+  requests.append(
+    ...view.requests.rows.map((row) => {
+      const one = made("div", `md-request md-r-${row.status}`);
+      const glyph = made("span", `md-glyph md-glyph-${row.kind}`);
+      glyph.setAttribute("aria-hidden", "true");
+      const words = made("div", "md-request-words");
+      words.append(line("md-request-title", row.title), line("md-request-sub", row.sub));
+      one.append(glyph, words, line("md-pill", row.pill));
+      return one;
+    }),
+  );
+  if (view.requests.hint !== "") requests.append(line("md-hint", view.requests.hint));
+  byId("md-sections").replaceChildren(playing, newest, coming, downloads, requests);
+  return true;
+}
+
+/**
  * @returns {Target[]}
  */
 function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked"].some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked", "watching-media"].some((name) => stage.classList.contains(name))) {
     list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }

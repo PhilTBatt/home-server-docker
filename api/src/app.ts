@@ -56,9 +56,13 @@ import type { Status } from "./modules/system/alerts.js";
 import { createNetwork, type Network } from "./modules/network/network.js";
 import { network } from "./modules/network/routes.js";
 import { networkOn } from "./modules/network/settings.js";
+import { createMedia, type Media } from "./modules/mediapage/page.js";
+import { mediaPageRoutes, type LookUp } from "./modules/mediapage/routes.js";
+import { lookUpSeerr } from "./modules/mediapage/seerr-request.js";
+import { mediaOn } from "./modules/mediapage/settings.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -154,6 +158,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const wallMode = features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined;
   const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network") })) : undefined;
   app.register(network, { prefix: "/network", network: networkReader });
+  const mediaReader = mediaOn(options.config.media) ? (options.media ?? createMedia(options.config.media, { jellyfin: options.config.jellyfinApiKey, qbit: options.config.qbitApiKey }, { log: (facts) => app.log.info({ media: facts }, "read the media page") })) : undefined;
+  const mediaSettings = options.config.media;
+  const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));
+  app.register(mediaPageRoutes, { prefix: "/media", media: mediaReader, requests: options.config.media.requests, lookUp: mediaLookUp });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null)),
@@ -182,6 +190,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       return codePage(testsOf(result, choresOn), commitsOf(reports, now));
     },
     network: networkReader === undefined ? undefined : async () => networkReader.page(guestNow()),
+    media: mediaReader === undefined ? undefined : async () => mediaReader.page(),
     security: async () => {
       const now = new Date();
       const [backup, bootAt] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null)]);

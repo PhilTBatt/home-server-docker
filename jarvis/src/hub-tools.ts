@@ -9,8 +9,8 @@ export const hubToolPrefix = `mcp__${hubServerName}__`;
 export const hubMusicReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const hubMusicControls = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"];
 export const hubMusicChanges = ["spotify_playlist_add", "spotify_save"];
-export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_reminders", "get_chore", "get_sessions", "get_events", "get_network", "get_deal_status", "get_deal_searches", "get_catch_up", "get_deal_matches", "get_deal_listing", "get_deal_hidden", ...hubMusicReadTools];
-export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", ...hubMusicControls, ...hubMusicChanges];
+export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_reminders", "get_chore", "get_sessions", "get_events", "get_network", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_deal_matches", "get_deal_listing", "get_deal_hidden", ...hubMusicReadTools];
+export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", ...hubMusicControls, ...hubMusicChanges];
 export const hubNoYesTools = ["set_reminder", "snooze_reminder"];
 export const hubWallTools = ["open_wall_page"];
 export const defaultMusicYes: MusicYes = "changes";
@@ -169,6 +169,51 @@ function watcherId(input: unknown): string {
   return typeof id === "string" && /^[0-9a-f]{8}$/.test(id) ? `the watcher ${id}` : "a watcher";
 }
 
+const mediaFields = ["mediaId", "kind", "title", "year"];
+export const mediaStraightAway = "Seerr approves it itself, so it starts downloading straight away.";
+
+export type MediaAsk = { mediaId: number; kind: "film" | "series"; title?: string; year?: number };
+export type MediaFound = { kind: "film" | "series"; mediaId: number; title: string; year: number | null; status: string };
+export type MediaLookup = (kind: MediaAsk["kind"], mediaId: number, signal: AbortSignal) => Promise<MediaFound>;
+
+export function mediaAsk(input: unknown): MediaAsk | null {
+  const fields = fieldsOf(input);
+  if (Object.keys(fields).some((key) => !mediaFields.includes(key))) return null;
+  const { mediaId, kind, title, year } = fields;
+  if (typeof mediaId !== "number" || !Number.isInteger(mediaId) || mediaId < 1 || mediaId > 999_999_999) return null;
+  if (kind !== "film" && kind !== "series") return null;
+  if (title !== undefined && (typeof title !== "string" || title.length < 1 || title.length > 80)) return null;
+  if (year !== undefined && (typeof year !== "number" || !Number.isInteger(year) || year < 1870 || year > 2100)) return null;
+  return { mediaId, kind, ...(typeof title === "string" ? { title } : {}), ...(typeof year === "number" ? { year } : {}) };
+}
+
+function sameName(one: string, other: string): boolean {
+  return shownName(one).toLowerCase() === shownName(other).toLowerCase();
+}
+
+// The yes for a request is built only from what the hub looked up in Seerr for that id: the title and year in Claude's
+// tool input could be a mix-up or a catalogue title written to fool him, so they're only ever said as what Jarvis called it.
+export function mediaQuestion(asked: MediaAsk, found: MediaFound | null): string {
+  const seasons = asked.kind === "series" ? "every season of " : "";
+  const given = asked.title === undefined ? "" : shownName(asked.title);
+  let what: string;
+  let called = "";
+  if (found === null) {
+    what = `${seasons}Seerr's item ${String(asked.mediaId)}, a ${asked.kind} (its title couldn't be checked)`;
+    if (given !== "") called = ` Jarvis called it "${given}", but that couldn't be checked.`;
+  } else {
+    const when = found.year === null ? " (no year listed)" : ` (${String(found.year)})`;
+    what = `${seasons}the ${asked.kind} "${shownName(found.title)}"${when}`;
+    if (given !== "" && !sameName(given, found.title)) called = ` Jarvis called it "${given}".`;
+  }
+  return `Jarvis wants Seerr to get ${what}. ${mediaStraightAway}${called} ${typeYes}`;
+}
+
+export function mediaText(input: unknown): string | null {
+  const asked = mediaAsk(input);
+  return asked === null ? null : mediaQuestion(asked, null);
+}
+
 export function actionQuestion(name: string, input: unknown): string {
   const what: Record<string, string> = {
     scan_library: "scan the library",
@@ -178,7 +223,12 @@ export function actionQuestion(name: string, input: unknown): string {
     cancel_watcher: `cancel ${watcherId(input)}`,
     cancel_reminder: `cancel ${reminderId(input)}`,
     run_chore: chore(input),
+    request_media: "ask Seerr for a film or series with details the hub won't accept",
   };
+  if (name === "request_media") {
+    const question = mediaText(input);
+    if (question !== null) return question;
+  }
   const music = name.startsWith("spotify_") ? (musicText(name, input) ?? "change Spotify with details the hub won't accept") : undefined;
   return `Jarvis wants to ${what[name] ?? music ?? `use ${name}`}. ${typeYes}`;
 }
@@ -211,7 +261,36 @@ function untilStopped<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return Promise.race([promise, new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))]);
 }
 
-export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs): Promise<string> {
+export async function lookUpMedia(kind: MediaAsk["kind"], mediaId: number, token: string, signal: AbortSignal, url = hubApiUrl): Promise<MediaFound> {
+  const response = await fetch(`${url}/media/found/${kind}/${String(mediaId)}`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(`The hub replied ${response.status}`);
+  const fields = fieldsOf(body);
+  const { title, year, status } = fields;
+  if (fields.kind !== kind || fields.mediaId !== mediaId) throw new Error("The hub's reply wasn't that title");
+  if (typeof title !== "string" || title.trim() === "" || title.length > nameLimit) throw new Error("The hub's reply had no title");
+  if (year !== null && (typeof year !== "number" || !Number.isInteger(year) || year < 1870 || year > 2200)) throw new Error("The hub's reply had an odd year");
+  if (typeof status !== "string") throw new Error("The hub's reply had no state");
+  return { kind, mediaId, title, year, status };
+}
+
+async function withLimit<T>(ask: (signal: AbortSignal) => Promise<T>, signal: AbortSignal | undefined, ms: number): Promise<T | undefined> {
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(new Error("The hub didn't answer in time")), ms);
+  const stop = signal === undefined ? limit.signal : AbortSignal.any([signal, limit.signal]);
+  return untilStopped(ask(stop), stop)
+    .catch(() => undefined)
+    .finally(() => clearTimeout(timer));
+}
+
+export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup): Promise<string> {
+  if (name === "request_media") {
+    const asked = mediaAsk(input);
+    if (asked === null || findMedia === undefined) return actionQuestion(name, input);
+    const found = await withLimit((stop) => findMedia(asked.kind, asked.mediaId, stop), signal, ms);
+    const fits = found !== undefined && found.kind === asked.kind && found.mediaId === asked.mediaId && typeof found.title === "string" && shownName(found.title) !== "";
+    return mediaQuestion(asked, fits ? found : null);
+  }
   if (name !== "stop_download" && name !== "start_download") return actionQuestion(name, input);
   const verb = name === "stop_download" ? "stop" : "start";
   const again = name === "start_download" ? " again" : "";
@@ -234,7 +313,7 @@ export async function describeAction(name: string, input: unknown, lookup: Looku
 }
 
 export function describeWithHub(token: string): (tool: string, input: unknown, signal: AbortSignal) => Promise<string> {
-  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal);
+  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal));
 }
 
 export function withHubToken(env: Record<string, string | undefined>, hub: HubServer | undefined): Record<string, string | undefined> {

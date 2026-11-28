@@ -23,10 +23,11 @@ export const wallPages: readonly WallPage[] = [
   { id: "phone", title: "Find my phone", say: ["show me the phone", "show me finding my phone"] },
   { id: "today", title: "What happened today", say: ["show me what happened today", "show me today", "show me today's events"] },
   { id: "network", title: "The network", say: ["show me the network", "show me the devices", "what's on the network"] },
+  { id: "media", title: "What's new to watch", say: ["what's new to watch", "show me the media", "show me what's new to watch"] },
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "network"];
+export const openOnlyPages: readonly string[] = ["brain", "network", "media"];
 
 export function isPageId(value: unknown): value is string {
   return typeof value === "string" && pageIds.includes(value);

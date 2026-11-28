@@ -829,7 +829,7 @@ const hub = { command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], tok
 test("with the hub's tools, the engine starts the hub's MCP server read-only, loads its tools up front, and may use only its eight read tools, by name, with nothing asked; the built-in tools don't change", () => {
   const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub });
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off" }, alwaysLoad: true } });
-  assert.deepEqual(options.allowedTools, ["mcp__hub__get_status", "mcp__hub__get_alerts", "mcp__hub__get_features", "mcp__hub__get_downloads", "mcp__hub__get_library", "mcp__hub__get_wifi_reconnects", "mcp__hub__get_backup", "mcp__hub__get_watchers", "mcp__hub__get_expiries", "mcp__hub__get_doctor", "mcp__hub__get_mode", "mcp__hub__get_reminders", "mcp__hub__get_chore", "mcp__hub__get_sessions", "mcp__hub__get_events", "mcp__hub__get_network", "mcp__hub__get_deal_status", "mcp__hub__get_deal_searches", "mcp__hub__get_catch_up", "mcp__hub__get_deal_matches", "mcp__hub__get_deal_listing", "mcp__hub__get_deal_hidden", "mcp__hub__get_spotify_playing", "mcp__hub__get_spotify_devices", "mcp__hub__get_spotify_queue", "mcp__hub__get_spotify_search", "mcp__hub__get_spotify_playlists"]);
+  assert.deepEqual(options.allowedTools, ["mcp__hub__get_status", "mcp__hub__get_alerts", "mcp__hub__get_features", "mcp__hub__get_downloads", "mcp__hub__get_library", "mcp__hub__get_wifi_reconnects", "mcp__hub__get_backup", "mcp__hub__get_watchers", "mcp__hub__get_expiries", "mcp__hub__get_doctor", "mcp__hub__get_mode", "mcp__hub__get_reminders", "mcp__hub__get_chore", "mcp__hub__get_sessions", "mcp__hub__get_events", "mcp__hub__get_network", "mcp__hub__get_media", "mcp__hub__search_media", "mcp__hub__get_deal_status", "mcp__hub__get_deal_searches", "mcp__hub__get_catch_up", "mcp__hub__get_deal_matches", "mcp__hub__get_deal_listing", "mcp__hub__get_deal_hidden", "mcp__hub__get_spotify_playing", "mcp__hub__get_spotify_devices", "mcp__hub__get_spotify_queue", "mcp__hub__get_spotify_search", "mcp__hub__get_spotify_playlists"]);
   assert.equal("hooks" in options, false);
   assert.deepEqual(options.tools, ["Read", "Grep", "Glob"]);
   assert.equal(options.strictMcpConfig, true);
@@ -916,8 +916,9 @@ const hookOptions = { signal: new AbortController().signal };
 test("with the hub's actions on, the MCP server gets them, the read tools and the ones that need no yes are allowed by name, and a hook that blocks if it fails asks before each action", () => {
   const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, hub: actionsHub });
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "on" }, alwaysLoad: true } });
-  assert.deepEqual(options.allowedTools?.filter((tool) => !tool.startsWith("mcp__hub__get_") && tool !== "mcp__hub__get_network"), ["mcp__hub__set_reminder", "mcp__hub__snooze_reminder"]);
-  assert.equal(options.allowedTools?.length, 29);
+  assert.deepEqual(options.allowedTools?.filter((tool) => !tool.startsWith("mcp__hub__get_") && tool !== "mcp__hub__search_media"), ["mcp__hub__set_reminder", "mcp__hub__snooze_reminder"]);
+  assert.equal(options.allowedTools?.length, 31);
+  assert.ok(!options.allowedTools?.includes("mcp__hub__request_media"), "asking Seerr for a film or series is never allowed by name");
   assert.ok(!options.allowedTools?.some((tool) => isHubAction(tool.replace("mcp__hub__", ""))), "no action that needs a yes is allowed by name");
   const matchers = options.hooks?.PreToolUse ?? [];
   assert.equal(matchers.length, 1);
@@ -1011,7 +1012,7 @@ test("with the hub's tools and the look-up tool, both servers are there, the hub
   assert.deepEqual(Object.keys(both.mcpServers ?? {}), ["hub", "web"]);
   assert.deepEqual(both.mcpServers?.hub, agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).mcpServers?.hub);
   assert.deepEqual(both.allowedTools?.slice(-2), ["mcp__hub__get_spotify_playlists", "mcp__web__look_up"]);
-  assert.equal(both.allowedTools?.length, 28);
+  assert.equal(both.allowedTools?.length, 30);
   assert.equal("hooks" in both, false);
   const acting = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, actions: true }, web });
   assert.equal(acting.hooks?.PreToolUse?.length, 1);
@@ -1024,4 +1025,24 @@ test("with the wall's pages on, the engine may open a wall page by name with not
   assert.ok(options.allowedTools?.includes("mcp__hub__open_wall_page"));
   assert.equal("hooks" in options, false, "no yes is asked for it");
   assert.ok(!agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).allowedTools?.includes("mcp__hub__open_wall_page"));
+});
+
+test("a guest chat is started with no hub, as jarvis.ts does, so it gets no MCP server, no hub tool by name and no yes hook, the media tools included", () => {
+  const options = agentOptions({ model: "m", system: "s", cwd: "/guest", now: () => 0, env: { PATH: "/usr/bin", API_TOKEN: "hub-token" }, hub: undefined, brain: false });
+  assert.equal(options.mcpServers?.hub, undefined);
+  assert.ok(!(options.allowedTools ?? []).some((tool) => tool.startsWith("mcp__hub__")));
+  assert.equal("hooks" in options, false);
+  assert.equal(options.env?.API_TOKEN, undefined);
+});
+
+test("the hub's media actions are asked about with what the model gave them, title and year included, and refused on a no", async () => {
+  const asked: { tool: string; input: unknown }[] = [];
+  const hook = actionHook(async (tool, input) => {
+    asked.push({ tool, input });
+    return false;
+  });
+  const input = { mediaId: 45, kind: "film", title: "Northern Lights", year: 2019 };
+  assert.deepEqual(await hook(preToolUse("mcp__hub__request_media", input), "toolu_1", hookOptions), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: notDoneNote } });
+  for (const tool of ["mcp__hub__get_media", "mcp__hub__search_media"]) assert.deepEqual(await hook(preToolUse(tool, { query: "x" }), "toolu_2", hookOptions), {}, tool);
+  assert.deepEqual(asked, [{ tool: "request_media", input }]);
 });

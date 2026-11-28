@@ -8,6 +8,7 @@ import { projectorPowers, type ProjectorSettings } from "./modules/projector/pro
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
 import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
+import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
 export type Features = {
   alerts: boolean;
@@ -88,6 +89,7 @@ export type Config = {
   projector: ProjectorSettings;
   morning: MorningSettings;
   network: NetworkSettings;
+  media: MediaSettings;
   features: Features;
 };
 
@@ -318,6 +320,40 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const tailscaleClientSecret = read("TAILSCALE_CLIENT_SECRET", tailscaleOn);
   if (tailscaleClientSecret !== "" && !validTailscaleCredential(tailscaleClientSecret)) notAllowed.push("TAILSCALE_CLIENT_SECRET (the trust credential's secret: up to 200 printable characters with no spaces)");
   const network: NetworkSettings = { adguard: adguardOn, adguardUrl: adguardUrl ?? defaultAdguardUrl, adguardUser, adguardPassword, tailscale: tailscaleOn, tailscaleClientId, tailscaleClientSecret };
+  const mediaSwitch = (name: string) => readChoice(name, ["off", "on"] as const, false) === "on";
+  const mediaUrl = (on: boolean, name: string, fallback: string, what: string): string => {
+    const text = on ? read(name, false) : "";
+    if (text === "") return fallback;
+    const url = readMediaUrl(text);
+    if (url === null) notAllowed.push(`${name} (${what}'s own address, http or https, with no user, password, ?, # or spaces, like ${fallback})`);
+    return url ?? fallback;
+  };
+  const mediaKey = (on: boolean, name: string, what: string): string => {
+    const key = on ? read(name, true) : "";
+    if (key !== "" && !validMediaKey(key)) notAllowed.push(`${name} (${what}'s API key: 8 to 200 printable characters with no spaces)`);
+    return key;
+  };
+  const sonarrOn = mediaSwitch("MEDIA_SONARR");
+  const radarrOn = mediaSwitch("MEDIA_RADARR");
+  const seerrOn = mediaSwitch("MEDIA_SEERR");
+  const requestsOn = mediaSwitch("MEDIA_REQUESTS");
+  if (requestsOn && !seerrOn) notAllowed.push("MEDIA_REQUESTS (on only with MEDIA_SEERR=on too)");
+  const media: MediaSettings = {
+    jellyfin: mediaSwitch("MEDIA_JELLYFIN"),
+    jellyfinUrl,
+    sonarr: sonarrOn,
+    sonarrUrl: mediaUrl(sonarrOn, "SONARR_URL", defaultSonarrUrl, "Sonarr"),
+    sonarrKey: mediaKey(sonarrOn, "SONARR_API_KEY", "Sonarr"),
+    radarr: radarrOn,
+    radarrUrl: mediaUrl(radarrOn, "RADARR_URL", defaultRadarrUrl, "Radarr"),
+    radarrKey: mediaKey(radarrOn, "RADARR_API_KEY", "Radarr"),
+    qbit: mediaSwitch("MEDIA_QBIT"),
+    qbitUrl,
+    seerr: seerrOn,
+    seerrUrl: mediaUrl(seerrOn, "SEERR_URL", defaultSeerrUrl, "Seerr"),
+    seerrKey: mediaKey(seerrOn, "SEERR_API_KEY", "Seerr"),
+    requests: requestsOn && seerrOn,
+  };
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -325,5 +361,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, features };
 }
