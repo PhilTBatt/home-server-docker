@@ -34,6 +34,7 @@
         </svg>
         <div class="moons" aria-hidden="true"><span class="moon big"></span><span class="moon small"></span></div>
         <div id="sun" class="sun" aria-hidden="true" hidden></div>
+        <div id="visualiser" class="visualiser" aria-hidden="true"></div>
         <svg id="countdown" class="countdown" width="260" height="260" viewBox="0 0 260 260" aria-hidden="true" hidden>
           <circle class="countdown-track" cx="130" cy="130" r="118"></circle>
           <circle id="countdown-left" class="countdown-left" cx="130" cy="130" r="118" transform="rotate(-90 130 130)"></circle>
@@ -49,6 +50,17 @@
         <span id="middle-note" class="middle-note"></span>
         <span id="middle-state" class="middle-state"></span>
         <span id="middle-extra" class="middle-extra"></span>
+      </section>
+
+      <section id="music" class="music" aria-label="Now playing">
+        <span class="music-kicker">Now playing</span>
+        <span id="music-title" class="music-title"></span>
+        <span id="music-line" class="music-line"></span>
+        <div class="music-times"><span id="music-elapsed" class="music-elapsed"></span><span class="music-bar"><span id="music-fill" class="music-fill"></span></span><span id="music-total" class="music-total"></span></div>
+      </section>
+      <section class="music-side" aria-label="Up next">
+        <span id="music-next-title" class="music-next-title">Up next</span>
+        <div id="music-next" class="music-next"></div>
       </section>
 
       <div id="standby" class="standby" aria-hidden="true">

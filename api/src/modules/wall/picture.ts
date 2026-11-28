@@ -2,7 +2,7 @@ import type { WallSettings } from "../../config.js";
 import type { Mode, ModeView } from "../modes/modes.js";
 import type { MorningPhase, MorningView } from "../morning/morning.js";
 import type { Reminder } from "../reminders/reminders.js";
-import type { Playing } from "../spotify/client.js";
+import type { Item, Playing } from "../spotify/client.js";
 import type { DoctorReport } from "../system/doctor.js";
 import type { Problem } from "../system/alerts.js";
 import type { BackupState } from "../system/backup.js";
@@ -22,7 +22,7 @@ export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
 export type WallTimer = { text: string; due: string; from: string };
-export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; standby: number | null; notes: WallNotes | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null };
+export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null };
 
 export type WallSources = {
   mode?: () => ModeView;
@@ -35,11 +35,21 @@ export type WallSources = {
   playing?: () => Promise<Playing>;
   morning?: (now: Date) => MorningView;
   notes?: () => Promise<WallNotes>;
+  queue?: () => Promise<{ next: Item[] }>;
 };
+
+export type WallMusic = { progressMs: number | null; durationMs: number | null; device: string | null; next: { title: string; by: string }[] };
+export const musicNextMost = 3;
+const deviceWords: Record<string, string> = { computer: "a computer", smartphone: "a phone", tablet: "a tablet", speaker: "a speaker", tv: "a TV", avr: "a stereo", stb: "a TV box", audiodongle: "a speaker", gameconsole: "a games console", castvideo: "a TV", castaudio: "a speaker", automobile: "a car" };
+
+export function deviceWord(type: string | null): string | null {
+  if (type === null) return null;
+  return deviceWords[type.toLowerCase()] ?? "a device";
+}
 
 export type WallNotes = { count: number; days: (string | null)[] };
 
-export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; standby?: number | null; trainAlerts: AlertSettings | null; waitMs?: number };
+export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; standby?: number | null; music?: boolean; trainAlerts: AlertSettings | null; waitMs?: number };
 
 const weekdays: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
@@ -192,6 +202,16 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
   items.push(problems === "failed" ? unknown("alerts", "Alerts") : alertsItem(problems));
   const song = playing !== null && playing.playing && playing.item !== null ? { title: cut(playing.item.name, mostValueChars), by: cut(playing.item.by.join(", "), mostNoteChars) } : null;
   if (song !== null) items.push({ key: "music", label: "Now playing", value: song.title, note: song.by, colour: "accent", needs: false });
+  const queue = settings.music === true && song !== null && sources.queue !== undefined ? await within(sources.queue, ms).catch(() => null) : null;
+  const music: WallMusic | null =
+    settings.music === true && song !== null && playing !== null
+      ? {
+          progressMs: playing.progressMs,
+          durationMs: playing.item?.durationMs ?? null,
+          device: deviceWord(playing.device?.type ?? null),
+          next: (queue?.next ?? []).slice(0, musicNextMost).map((item) => ({ title: cut(item.name, mostValueChars), by: cut(item.by.join(", "), mostNoteChars) })),
+        }
+      : null;
   const london = londonNow(now);
   return {
     at: now.toISOString(),
@@ -204,6 +224,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     remote: settings.remote === true,
     standby: settings.standby ?? null,
     notes,
+    music,
     items,
     train,
     timers,

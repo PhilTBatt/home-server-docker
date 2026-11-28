@@ -28,7 +28,7 @@ const config: Config = {
   modes: { bedtimeFrom: null, bedtimeUntil: null },
   phone: { ring: "once", seconds: 30 },
   spotify: { clientId: "", redirectUri: "" },
-  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false },
+  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false },
   login: { guard: false },
   projector: { host: "192.168.1.23", power: "wake-sleep" },
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -885,7 +885,7 @@ test("with WALL off, the wall's token opens nothing, pairing is a 404, and the h
 });
 
 test("with no wall token set, an empty one opens nothing", async () => {
-  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false } } });
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false } } });
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: { authorization: "Bearer " } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", cookies: { wall_token: "" } })).statusCode, 401);
 });
@@ -1133,6 +1133,10 @@ test("the wall's token reads the wall's picture, made from the hub's own reads",
   assert.deepEqual(await notesFor(true, true), { count: 2, days: ["2026-11-28", null] }, "notes waiting reach the page as fireflies");
   assert.equal(await notesFor(true, false), null, "with WALL_NOTES off there are none, and the inbox isn't read for the wall");
   assert.equal(await notesFor(false, true), null, "with MEMORY_INBOX off the hub doesn't read the inbox at all");
+  const tune = { kind: "track" as const, name: "Now", by: ["A Band"], album: null, uri: "spotify:track:x", durationMs: 200_000 };
+  const musicFor = async (music: boolean) => (await (await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, music } }, wallSources: { playing: async () => ({ active: true, playing: true, item: tune, progressMs: 1_000, device: null, shuffle: null, repeat: null, context: null }), queue: async () => ({ next: [tune] }) } })).inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().music;
+  assert.deepEqual(await musicFor(true), { progressMs: 1_000, durationMs: 200_000, device: null, next: [{ title: "Now", by: "A Band" }] }, "WALL_MUSIC brings the song's progress and what's next");
+  assert.equal(await musicFor(false), null);
   assert.equal((await app.inject({ method: "HEAD", url: "/wall", cookies: { wall_token: wallToken } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall" })).statusCode, 401);
 });

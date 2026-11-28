@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Reminder } from "../reminders/reminders.js";
 import type { DoctorReport } from "../system/doctor.js";
-import { alertsItem, backupItem, buildPicture, dealsItem, keptPicture, minutesUntil, mostTimers, partOfDay, phaseOf, reminderItem, serverItem, timersOf, trainItem, trainOf, type WallPicture, type WallSources } from "./picture.js";
+import { alertsItem, backupItem, buildPicture, dealsItem, deviceWord, musicNextMost, keptPicture, minutesUntil, mostTimers, partOfDay, phaseOf, reminderItem, serverItem, timersOf, trainItem, trainOf, type WallPicture, type WallSources } from "./picture.js";
 
 const morning = new Date("2026-11-30T07:02:00Z");
 const alerts = { days: ["mon", "wed"], start: 420, end: 510, reminder: 405 };
@@ -137,6 +137,7 @@ test("the picture puts every part on in a fixed order, with the phase, the mode 
     remote: false,
     standby: null,
     notes: null,
+    music: null,
     items: [],
     train: { leaves: "07:14", expected: "On time", platform: "2", to: "B", cancelled: false, late: false, inMinutes: 12 },
     timers: [{ text: "Stretch", due: "2026-11-30T07:22:00Z", from: "2026-11-30T06:52:00Z" }],
@@ -199,4 +200,29 @@ test("the picture carries the morning's phase, its time and any snooze, and noth
   const waking = await buildPicture({ ...sources, morning: (now) => (seen.push(now), { phase: "snoozed", day: "2026-11-30", at: "06:45", speakSlot: null, upAt: null, by: "voice", snoozedUntil: "2026-11-30T07:05:00.000Z" }) }, { speaking: "wobble", trainAlerts: null }, morning);
   assert.deepEqual(waking.morning, { phase: "snoozed", at: "06:45", snoozedUntil: "2026-11-30T07:05:00.000Z" });
   assert.deepEqual(seen, [morning]);
+});
+
+test("with WALL_MUSIC, a song playing brings its progress, length, the kind of device it's on and up to three songs next, never the device's name", async () => {
+  const song = (name: string) => ({ kind: "track" as const, name, by: ["A Band"], album: null, uri: "spotify:track:x", durationMs: 200_000 });
+  let asked = 0;
+  const sources: WallSources = {
+    problems: async () => [],
+    backup: async () => ({ lastRun: null, lastSuccess: null }),
+    playing: async () => ({ active: true, playing: true, item: song("Now"), progressMs: 92_000, device: { id: "d1", name: "Phil's PC", type: "Computer", active: true, volumePercent: 50, supportsVolume: true, restricted: false, privateSession: false }, shuffle: null, repeat: null, context: null }),
+    queue: async () => (asked++, { next: [song("One"), song("Two"), song("Three"), song("Four")] }),
+  };
+  const picture = await buildPicture(sources, { speaking: "wobble", music: true, trainAlerts: null }, morning);
+  assert.deepEqual(picture.music, { progressMs: 92_000, durationMs: 200_000, device: "a computer", next: [{ title: "One", by: "A Band" }, { title: "Two", by: "A Band" }, { title: "Three", by: "A Band" }] });
+  assert.equal(musicNextMost, 3);
+  assert.ok(!JSON.stringify(picture).includes("Phil"), "the device is a kind, never its name");
+  assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).music, null, "WALL_MUSIC off");
+  assert.equal(asked, 1, "the queue is only asked for with WALL_MUSIC on");
+  const paused = await buildPicture({ ...sources, playing: async () => ({ ...(await sources.playing?.()), playing: false }) as Awaited<ReturnType<NonNullable<WallSources["playing"]>>> }, { speaking: "wobble", music: true, trainAlerts: null }, morning);
+  assert.deepEqual([paused.music, asked], [null, 1], "paused: no music look, and the queue isn't asked");
+  const noQueue = await buildPicture({ ...sources, queue: async () => Promise.reject(new Error("Spotify said 429")) }, { speaking: "wobble", music: true, trainAlerts: null }, morning);
+  assert.deepEqual(noQueue.music?.next, [], "the queue failing loses only what's next");
+});
+
+test("a device's kind is said in plain words, and any kind Spotify adds later is just a device", () => {
+  assert.deepEqual([deviceWord("Computer"), deviceWord("Smartphone"), deviceWord("Speaker"), deviceWord("TV"), deviceWord("Something new"), deviceWord(null)], ["a computer", "a phone", "a speaker", "a TV", "a device", null]);
 });

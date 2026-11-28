@@ -138,9 +138,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     playing: spotifyParts === undefined ? undefined : () => spotifyParts.client.playing(),
     morning: features.morning && options.morning !== undefined ? (now) => (options.morning as Morning).view(now) : undefined,
     notes: features.memoryInbox && options.config.wall.notes ? () => (options.inboxDays ?? inboxDays)() : undefined,
+    queue: spotifyParts === undefined || !options.config.wall.music ? undefined : () => spotifyParts.client.queue(),
     ...options.wallSources,
   };
-  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, standby: options.config.wall.standby, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
+  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, standby: options.config.wall.standby, music: options.config.wall.music, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const jarvisSwitches = createJarvisSwitches();

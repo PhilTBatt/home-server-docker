@@ -15,6 +15,7 @@ import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
+import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -73,8 +74,8 @@ const bubble = byId("bubble");
 const fitChipBox = byId("fit-chip");
 const fps = byId("fps");
 
-/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string }} */
-const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "" };
+/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string }} */
+const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "", nextKey: "" };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
@@ -1408,7 +1409,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) {
     list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
@@ -1453,6 +1454,35 @@ function drawPointer(now) {
     whisper.classList.toggle("left", fly.x > 640);
     Object.assign(whisper.style, { left: `${fly.x > 640 ? fly.x - 36 : fly.x + 36}px`, top: `${fly.y}px` });
   }
+}
+
+/**
+ * @param {{ title: string, by: string }} playing
+ * @param {import("./wall-music.js").WallMusic} music
+ * @param {number} sinceBuilt
+ */
+function showMusic(playing, music, sinceBuilt) {
+  const view = musicView(playing, music, sinceBuilt);
+  setText(byId("music-title"), view.title);
+  setText(byId("music-line"), view.line);
+  setText(byId("music-elapsed"), view.elapsed);
+  setText(byId("music-total"), view.total);
+  byId("music-fill").style.transform = `scaleX(${view.fraction})`;
+  const key = JSON.stringify(view.next);
+  if (key === state.nextKey) return;
+  state.nextKey = key;
+  byId("music-next-title").hidden = view.next.length === 0;
+  byId("music-next").replaceChildren(
+    ...view.next.map((one) => {
+      const row = made("div", "music-next-row");
+      const title = made("span", "music-next-name");
+      title.textContent = one.title;
+      const by = made("span", "music-next-by");
+      by.textContent = one.by;
+      row.append(title, by);
+      return row;
+    }),
+  );
 }
 
 /**
@@ -1531,6 +1561,17 @@ function pointerKey(event) {
   return true;
 }
 
+byId("visualiser").replaceChildren(
+  ...bars.map((bar) => {
+    const one = made("span", `bar t-${bar.tone}`);
+    one.style.transform = `rotate(${bar.angle}deg) translateY(-${barRadius}px)`;
+    const beat = made("span", "beat");
+    Object.assign(beat.style, { animationDuration: `${bar.seconds}s`, animationDelay: `${bar.delay}s` });
+    one.append(beat);
+    return one;
+  }),
+);
+
 export function render() {
   const picture = state.picture;
   const now = Date.now();
@@ -1562,6 +1603,10 @@ export function render() {
   setText(label, poseLabels[pose]);
   poseBox.setAttribute("aria-label", `Jarvis: ${poseLabels[pose]}`);
   const chosen = pages.opened === null ? currentMiddle() : null;
+  const music = isWallMusic(picture?.music) ? picture.music : null;
+  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime" });
+  document.body.classList.toggle("music-on", musicOn);
+  if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   const spot = jarvisSpot();
   const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;
@@ -1585,6 +1630,7 @@ export function render() {
   if (state.jarvis?.activity === "speaking") state.speakingAt = now;
   const words = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
   caption.hidden = words === null;
+  document.body.classList.toggle("captioned", words !== null);
   if (words !== null) {
     setText(byId("caption-who"), words.who === "you" ? "You said" : words.who === "them" ? "Heard" : "Jarvis");
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
