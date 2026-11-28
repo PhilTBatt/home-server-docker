@@ -2,7 +2,7 @@ import { closedMessage, type AgentSession } from "./agent.js";
 import type { Outcome, Rating, RateResult } from "./answer-log.js";
 import { speechNotes, type AnswerSpeech } from "./answer-speech.js";
 import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, questionsOffNote, questionsWord, readQuestions, type BrainQuestions, type QuestionsRun } from "./brain-questions.js";
-import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
 import { capped, lookingUp, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp } from "./look-up.js";
@@ -222,7 +222,7 @@ export type ChatDeps = {
 
 export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
-export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply> };
+export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
 
 export const neverMindNote = "left there, so nothing was asked";
 
@@ -1056,11 +1056,15 @@ async function onCodeWord(deps: ChatDeps, state: ChatState, word: Exclude<CodeWo
   const signal = deps.closing ?? new AbortController().signal;
   const failed = { note: "I couldn't save that note.", phone: "I couldn't reach your phone.", trains: "I couldn't get the train times.", server: "I couldn't check the server.", projector: "I couldn't reach the projector.", page: "I couldn't put that on the wall.", back: "I couldn't reach the wall." } as const;
   if (word.kind === "phone") state.rangAt = (deps.clock?.() ?? new Date()).getTime();
-  const reply = deps.codeWords === undefined ? { say: failed[word.kind], note: hubOffNote } : word.kind === "note" ? await deps.codeWords.note(word.text, signal) : word.kind === "phone" ? await deps.codeWords.phone(signal) : word.kind === "trains" ? await deps.codeWords.trains(signal) : word.kind === "projector" ? ((await deps.codeWords.projector?.(word.on, signal)) ?? { say: failed.projector, note: hubOffNote }) : ((await deps.codeWords.server?.(signal)) ?? { say: failed.server, note: hubOffNote });
+  const reply: CodeWordReply = deps.codeWords === undefined ? { say: failed[word.kind], note: hubOffNote } : word.kind === "note" ? await deps.codeWords.note(word.text, signal) : word.kind === "phone" ? await deps.codeWords.phone(signal) : word.kind === "trains" ? await deps.codeWords.trains(signal) : word.kind === "projector" ? ((await deps.codeWords.projector?.(word.on, signal)) ?? { say: failed.projector, note: hubOffNote }) : ((await deps.codeWords.server?.(signal)) ?? { say: failed.server, note: hubOffNote });
+  const opening = word.kind === "phone" && reply.rang === true && deps.wallWords?.himself === true ? deps.wallWords.page("phone", signal) : null;
   await sayLine(deps, state, reply);
+  const shown = await opening;
+  if (shown !== null && shown.say !== pageShownSay) deps.write(`  (${phonePageNote}${shown.note === undefined ? "" : `: ${printable(shown.note)}`})\n`);
 }
 
 export const notInGuestSay = "That isn't available in guest mode.";
+export const phonePageNote = "your phone is ringing, but its page couldn't go on the wall";
 export const guestTrainsNote = "a train change came in; it isn't said in guest mode";
 export const guestOnNote = "guest mode: a fresh chat with no brain, notes, hub, brain questions or saved chats. Type /guest off to leave it";
 export const guestOffNote = "guest mode is off: a fresh chat with everything back";

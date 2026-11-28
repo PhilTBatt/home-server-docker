@@ -1,6 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailEveryMs, detailPages, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailEvery, detailPages, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
 import { morningTrainCard, morningView } from "./wall-morning.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -12,6 +12,7 @@ import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { isTodayPage, todayView } from "./wall-today.js";
+import { isPhonePage, phoneView } from "./wall-phone.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -111,7 +112,7 @@ async function readDetails(id) {
 function followDetails(now) {
   const id = pages.opened?.page.id ?? (document.body.classList.contains("morning-on") ? "train" : null);
   if (id === null || !detailPages.includes(id) || detail.asking) return;
-  if (detail.id === id && now - detail.fetchedAt < detailEveryMs) return;
+  if (detail.id === id && now - detail.fetchedAt < detailEvery(id)) return;
   void readDetails(id);
 }
 
@@ -523,7 +524,8 @@ function showCard(now) {
   const timelineShown = showTimeline(open, now);
   const pagesShown = showPageMap(open, now);
   const todayShown = showToday(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown) {
+  const phoneShown = showPhone(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1303,6 +1305,47 @@ function showToday(open, now) {
  * @param {number} now
  * @returns {boolean}
  */
+function showPhone(open, now) {
+  const box = byId("phone");
+  const details = open?.page.id === "phone" ? detailsShown(detail, "phone", Date.now()) : null;
+  const shown = open !== null && isPhonePage(details);
+  stage.classList.toggle("hunting", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || !isPhonePage(details)) return false;
+  setText(byId("ph-by"), byLine(open.page.by) || "On the wall");
+  byId("ph-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = phoneView(details, Date.now() - detail.goodAt);
+  box.classList.toggle("ringing", view.ringing);
+  setText(byId("ph-head"), view.title);
+  setText(byId("ph-big"), view.big);
+  setText(byId("ph-sub"), view.sub);
+  setText(byId("ph-hint"), view.hint ?? "");
+  setText(byId("ph-last"), view.last ?? "");
+  setText(byId("ph-note"), view.note);
+  const key = JSON.stringify(view.steps);
+  const list = byId("ph-steps");
+  if (list.dataset.shown !== key) {
+    list.dataset.shown = key;
+    list.replaceChildren(
+      ...view.steps.map((step) => {
+        const one = made("li", `ph-step s-${step.state}`);
+        const mark = made("span", "ph-mark");
+        mark.setAttribute("aria-hidden", "true");
+        const text = made("span", "ph-step-text");
+        text.textContent = step.text;
+        one.append(mark, text);
+        return one;
+      }),
+    );
+  }
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
 function showPageMap(open, now) {
   const box = byId("pages");
   const details = open?.page.id === "pages" ? detailsShown(detail, "pages", Date.now()) : null;
@@ -1363,7 +1406,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return list;
 }

@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detailKeptMs, detailsShown, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailOf } from "./wall-cards.js";
+import { detailEvery, detailKeptMs, detailsShown, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailOf } from "./wall-cards.js";
 
 /** @type {import("./wall-cards.js").OpenPage} */
 const page = { id: "server", title: "The server", by: "words", ageMs: 0 };
@@ -239,4 +239,8 @@ test("the train details are checked before the page uses them", () => {
   const details = { kind: "trains", from: "A", via: null, to: "B", rows: [row()], updates: 0 };
   assert.ok(isTrainDetails(details));
   for (const bad of [null, { ...details, kind: "server" }, { ...details, rows: "x" }, { ...details, rows: [{ ...row(), leaves: 7 }] }, { ...details, rows: [{ ...row(), change: { leaves: "07:33" } }] }, { ...details, updates: "2" }]) assert.equal(isTrainDetails(bad), false, JSON.stringify(bad));
+});
+
+test("an open page's details are read again every 30 seconds, and the phone's every 3, so found it shows soon", () => {
+  assert.deepEqual([detailEvery("train"), detailEvery("today"), detailEvery("phone")], [30_000, 30_000, 3_000]);
 });

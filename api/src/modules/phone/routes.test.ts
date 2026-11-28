@@ -5,6 +5,7 @@ import Fastify from "fastify";
 import type { Features, PhoneSettings } from "../../config.js";
 import type { Notification } from "../notify/notifier.js";
 import { findAgainMs, findNotification, phone, repeatEveryMs } from "./routes.js";
+import { createPhoneWatch } from "./watch.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 
@@ -12,18 +13,19 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-function buildApp(options: { features?: Features; fail?: boolean; ring?: PhoneSettings; failClear?: boolean; failAfter?: number; events?: EventSink } = {}) {
+function buildApp(options: { features?: Features; fail?: boolean; ring?: PhoneSettings; failClear?: boolean; failAfter?: number; events?: EventSink; watched?: boolean } = {}) {
   const sent: { topic: string; notification: Notification }[] = [];
   const clears: { topic: string; sequence: string }[] = [];
   const clock = { at: 50_000 };
   const tries = { count: 0 };
+  const watch = createPhoneWatch(() => clock.at);
   const app = Fastify();
   app.register(phone, {
     prefix: "/phone",
     features: options.features ?? allOn,
     ntfyTopic: "test-topic",
     ring: options.ring,
-    now: () => clock.at,
+    ...(options.watched === true ? { watch } : { now: () => clock.at }),
     makeSequence: () => "find-0a1b2c3d",
     events: options.events,
     send: async (topic, notification) => {
@@ -36,10 +38,10 @@ function buildApp(options: { features?: Features; fail?: boolean; ring?: PhoneSe
       clears.push({ topic, sequence });
     },
   });
-  return { app, sent, clears, clock, tries };
+  return { app, sent, clears, clock, tries, watch };
 }
 
-async function ringingApp(ring: PhoneSettings, more: { failClear?: boolean; failAfter?: number } = {}) {
+async function ringingApp(ring: PhoneSettings, more: { failClear?: boolean; failAfter?: number; watched?: boolean } = {}) {
   const built = buildApp({ ring, ...more });
   await built.app.ready();
   mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
@@ -193,4 +195,46 @@ test("ringing the phone posts an event, once each time it's sent, and nothing wh
     assert.equal((await failing.app.inject({ method: "POST", url: "/phone/find" })).statusCode, 502);
     assert.deepEqual(failed, []);
   }
+});
+
+test("the watch hears each ring: when it started, each send, and how it ended, on the routes' own clock", async () => {
+  const { app, clock, watch } = await ringingApp({ ring: "repeat", seconds: 30 }, { watched: true });
+  assert.deepEqual(watch.view(), { ringing: null, last: null });
+  await app.inject({ method: "POST", url: "/phone/find" });
+  assert.deepEqual(watch.view(), { ringing: { forMs: 0, sends: 1, failed: 0 }, last: null });
+  await pass(12_000, clock);
+  assert.deepEqual(watch.view(), { ringing: { forMs: 12_000, sends: 3, failed: 0 }, last: null });
+  await app.inject({ method: "POST", url: "/phone/found" });
+  clock.at += 60_000;
+  assert.deepEqual(watch.view(), { ringing: null, last: { how: "found", ms: 12_000, agoMs: 60_000 } });
+  await app.inject({ method: "POST", url: "/phone/find" });
+  await pass(30_000, clock);
+  assert.deepEqual(watch.view(), { ringing: null, last: { how: "time", ms: 30_000, agoMs: 0 } }, "the time ran out");
+});
+
+test("with once, the watch hears it was sent, and nothing it didn't send", async () => {
+  const failing = buildApp({ fail: true, watched: true });
+  await failing.app.inject({ method: "POST", url: "/phone/find" });
+  assert.deepEqual(failing.watch.view(), { ringing: null, last: null });
+  const { app, clock, watch } = buildApp({ watched: true });
+  await app.inject({ method: "POST", url: "/phone/find" });
+  clock.at += 5_000;
+  assert.deepEqual(watch.view(), { ringing: null, last: { how: "once", ms: null, agoMs: 5_000 } });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/phone/found" })).json(), { stopped: false });
+  assert.deepEqual(watch.view().last?.how, "once", "found with nothing ringing changes nothing");
+});
+
+test("the watch counts a repeat send ntfy doesn't take", async () => {
+  const { app, clock, watch } = await ringingApp({ ring: "repeat", seconds: 30 }, { failAfter: 2, watched: true });
+  await app.inject({ method: "POST", url: "/phone/find" });
+  await pass(12_000, clock);
+  assert.deepEqual(watch.view().ringing, { forMs: 12_000, sends: 2, failed: 1 });
+});
+
+test("the watch's stop does nothing while nothing rings, and it tells its own clock", () => {
+  const clock = { at: 100 };
+  const watch = createPhoneWatch(() => clock.at);
+  watch.stopped("found");
+  assert.deepEqual(watch.view(), { ringing: null, last: null });
+  assert.equal(watch.now(), 100);
 });

@@ -984,6 +984,15 @@ test("the wall's token reads the map of maps, with the pages that have a full pa
   assert.deepEqual([offMode.guest, offMode.hidden, offMode.pages.some((page: { id: string }) => page.id === "brain")], [false, 0, true], "with modes off there's no guest mode, even if the modes part says guest");
 });
 
+test("the wall's token reads the phone page, how finding the phone rings and nothing rung yet, and nothing with finding the phone off", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, findPhone: true }, phone: { ring: "repeat", seconds: 45 } } });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/phone", cookies: { wall_token: wallToken } })).json().details, { kind: "phone", ring: "repeat", limit: 45, ringing: null, last: null });
+  const off = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, findPhone: false } } });
+  assert.equal((await off.inject({ method: "GET", url: "/wall/pages/phone", cookies: { wall_token: wallToken } })).statusCode, 404);
+  const map = (await off.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "phone").full, false);
+});
+
 test("the wall's token reads what happened today from the events feed, at the wall's own reach, and nothing with the feed off", async () => {
   const feed = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 } });
   await feed.load();

@@ -20,6 +20,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "brain", title: "The brain", say: ["show me the brain", "show me my brain"] },
   { id: "timeline", title: "How far we've come", say: ["show me how far we've come", "show me how far you've come", "show me the timeline"] },
   { id: "pages", title: "The map of maps", say: ["show me the pages", "show me all the pages", "show me the map of maps"] },
+  { id: "phone", title: "Find my phone", say: ["show me the phone", "show me finding my phone"] },
   { id: "today", title: "What happened today", say: ["show me what happened today", "show me today", "show me today's events"] },
 ];
 

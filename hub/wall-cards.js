@@ -238,10 +238,19 @@ export function framesASecond(frames, now) {
   return frames.filter((at) => now - at < 1000).length;
 }
 
-export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "today"];
+export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "today", "phone"];
+export const phoneEveryMs = 3_000;
 export const detailEveryMs = 30_000;
 export const trainRowsShown = 4;
 export const detailKeptMs = 2 * detailEveryMs;
+
+/**
+ * @param {string} id
+ * @returns {number}
+ */
+export function detailEvery(id) {
+  return id === "phone" ? phoneEveryMs : detailEveryMs;
+}
 
 /**
  * @typedef {{ id: string | null, details: unknown, at: string, goodAt: number }} HeldDetails

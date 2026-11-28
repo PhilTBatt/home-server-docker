@@ -167,7 +167,7 @@ test("a note that can't be saved says so with why, and an empty one or one with 
 
 test("finding the phone asks the hub, and says what came of it", async () => {
   const hub = await standInHub(() => ({ status: 200, body: { sent: true } }));
-  assert.deepEqual(await findPhone(token, signal, hub.url), { say: "I've sent your phone a notification." });
+  assert.deepEqual(await findPhone(token, signal, hub.url), { say: "I've sent your phone a notification.", rang: true });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization]), [["POST", "/phone/find", `Bearer ${token}`]]);
   const off = await standInHub(() => ({ status: 404, body: { error: "Finding the phone is switched off" } }));
   assert.deepEqual(await findPhone(token, signal, off.url), { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" });
@@ -495,9 +495,9 @@ test("found it asks the hub's POST /phone/found with the token, and says what ca
 
 test("finding the phone says how long it rings, and that it's already ringing, when the hub rings it", async () => {
   const ringing = await standInHub(() => ({ status: 200, body: { sent: true, ring: "repeat", seconds: 30 } }));
-  assert.deepEqual(await findPhone(token, signal, ringing.url), { say: "Your phone's ringing for 30 seconds. Say found it when you have it." });
+  assert.deepEqual(await findPhone(token, signal, ringing.url), { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true });
   const already = await standInHub(() => ({ status: 429, body: { error: "It's already ringing: say found it, or POST /phone/found, to stop it" } }));
-  assert.deepEqual(await findPhone(token, signal, already.url), { say: "It's already ringing. Say found it when you have it." });
+  assert.deepEqual(await findPhone(token, signal, already.url), { say: "It's already ringing. Say found it when you have it.", rang: true }, "already ringing, so its page still goes up");
 });
 
 test("projector on and projector off are code words only when the projector's switch is on, said on their own or politely", () => {

@@ -62,3 +62,8 @@ test("every page on today's list has a group on the board", () => {
   const listed = new Set(pageGroups.flatMap((group) => group.ids));
   for (const id of map().pages.map((page) => page.id)) assert.ok(listed.has(id), id);
 });
+
+test("finding the phone is around the house and what happened today is Jarvis's, as in the register", () => {
+  assert.deepEqual(pageGroups.find((group) => group.name === "Around the house")?.ids, ["phone", "deals"]);
+  assert.deepEqual(pageGroups.find((group) => group.name === "Jarvis")?.ids, ["how", "brain", "timeline", "today", "pages"]);
+});

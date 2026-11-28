@@ -9,6 +9,8 @@ import { countWaiting, memory } from "./modules/memory/routes.js";
 import type { Config } from "./config.js";
 import { deals } from "./modules/deals/routes.js";
 import { phone } from "./modules/phone/routes.js";
+import { createPhoneWatch } from "./modules/phone/watch.js";
+import { phonePage } from "./modules/wall/phone-page.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
 import type { ChangeFeed } from "./modules/trains/changes.js";
@@ -111,7 +113,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(catchUp, { prefix: "/catch-up", features, catchUp: catchingUp });
   app.register(memory, { prefix: "/memory", features: options.config.features });
   const feed = options.config.features.events ? options.events : undefined;
-  app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed });
+  const phoneWatch = createPhoneWatch();
+  app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
   app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined });
   app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
   app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching });
@@ -159,6 +162,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       const reach = wallReach(wallMode);
       return todayPage(feed.answer(-1, reach, mostToday), reach, new Date());
     },
+    phone: features.findPhone ? async () => phonePage(phoneWatch.view(), options.config.phone) : undefined,
     pages: async () => pageMap(wallPages, Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), options.config.wall.privatePages, guestNow()),
     health: doctorShown === undefined ? undefined : async () => {
       const [report, status] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null)]);

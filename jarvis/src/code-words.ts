@@ -91,7 +91,7 @@ export function codeWordIn(said: string, clock = false, web = false, projector =
   return last === null ? null : codeWordAlone(last, false, false, projector, pages);
 }
 
-export type CodeWordReply = { say: string; note?: string };
+export type CodeWordReply = { say: string; note?: string; rang?: true };
 
 export const stopMyselfReply: CodeWordReply = { say: "Say just stop listening, and ears will stop.", note: "ears only mutes itself when stop listening is all you say, or mute it on the server with bash host/ears.sh mute" };
 export const stoppedReply: CodeWordReply = { say: "I've stopped listening.", note: "ears muted itself, so unmute it on the server with bash host/ears.sh unmute" };
@@ -169,9 +169,9 @@ export async function findPhone(token: string | null, signal: AbortSignal, url =
   if (token === null) return { say: "I couldn't reach your phone.", note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/phone/find", {}, token, signal, url);
-    if (status === 200 && typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds)) return { say: `Your phone's ringing for ${fields.seconds} seconds. Say found it when you have it.` };
-    if (status === 200) return { say: "I've sent your phone a notification." };
-    if (status === 429 && typeof fields.error === "string" && fields.error.startsWith("It's already ringing")) return { say: "It's already ringing. Say found it when you have it." };
+    if (status === 200 && typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds)) return { say: `Your phone's ringing for ${fields.seconds} seconds. Say found it when you have it.`, rang: true };
+    if (status === 200) return { say: "I've sent your phone a notification.", rang: true };
+    if (status === 429 && typeof fields.error === "string" && fields.error.startsWith("It's already ringing")) return { say: "It's already ringing. Say found it when you have it.", rang: true };
     if (status === 429) return { say: "I sent your phone one a moment ago, so I didn't send another." };
     if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" };
     return { say: "I couldn't reach your phone.", note: `the hub said: ${errorOf(fields, status)}` };

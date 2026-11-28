@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Features, PhoneSettings } from "../../config.js";
 import { clearOnNtfy, sendToNtfy, type Notification } from "../notify/notifier.js";
 import type { EventSink } from "../events/feed.js";
+import type { PhoneWatch } from "./watch.js";
 
 export const findAgainMs = 10_000;
 export const repeatEveryMs = 5_000;
@@ -20,10 +21,11 @@ export const phone: FastifyPluginAsync<{
   now?: () => number;
   makeSequence?: () => string;
   events?: EventSink;
+  watch?: PhoneWatch;
 }> = async (app, options) => {
   const send = options.send ?? sendToNtfy;
   const clear = options.clear ?? clearOnNtfy;
-  const now = options.now ?? (() => performance.now());
+  const now = options.now ?? options.watch?.now ?? (() => performance.now());
   const ring = options.ring ?? { ring: "once", seconds: 30 };
   const makeSequence = options.makeSequence ?? (() => `find-${randomBytes(4).toString("hex")}`);
   let lastAt = -Infinity;
@@ -43,6 +45,7 @@ export const phone: FastifyPluginAsync<{
     if (was === null) return { cleared: null };
     ringing = null;
     was.stop();
+    options.watch?.stopped(why);
     const clearing = why === "found" || ring.ring === "clear";
     const done = clearing ? await cleared(was.sequence) : null;
     app.log.info({ phone: { ring: ring.ring, why, seconds: Math.round((now() - was.startedAt) / 1000), sends: was.sends, failedSends: was.failed, cleared: done } }, why === "found" ? "finding the phone stopped: it was found" : "finding the phone stopped: its time was up");
@@ -64,6 +67,7 @@ export const phone: FastifyPluginAsync<{
         return reply.code(502).send({ error: "Couldn't reach ntfy" });
       }
       app.log.info({ phone: { ring: "once" } }, "finding the phone: sent once");
+      options.watch?.rang();
       options.events?.post("phone.rang");
       return { sent: true };
     }
@@ -79,12 +83,19 @@ export const phone: FastifyPluginAsync<{
     const timers: NodeJS.Timeout[] = [];
     const current: Ringing = { sequence, startedAt: at, sends: 1, failed: 0, stop: () => timers.forEach((timer) => clearTimeout(timer)) };
     ringing = current;
+    options.watch?.started();
     if (ring.ring === "repeat") {
       const again = setInterval(() => {
         if (ringing !== current || current.sends + current.failed >= Math.ceil((ring.seconds * 1000) / repeatEveryMs)) return;
         send(options.ntfyTopic, message).then(
-          () => void current.sends++,
-          () => void current.failed++,
+          () => {
+            current.sends++;
+            if (ringing === current) options.watch?.sent(current.sends, current.failed);
+          },
+          () => {
+            current.failed++;
+            if (ringing === current) options.watch?.sent(current.sends, current.failed);
+          },
         );
       }, repeatEveryMs);
       timers.push(again);
