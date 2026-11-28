@@ -11,6 +11,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
+import { isTodayPage, todayView } from "./wall-today.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -521,7 +522,8 @@ function showCard(now) {
   const brainShown = showBrain(open, now);
   const timelineShown = showTimeline(open, now);
   const pagesShown = showPageMap(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown) {
+  const todayShown = showToday(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1216,6 +1218,91 @@ function showTimeline(open, now) {
  * @param {number} now
  * @returns {boolean}
  */
+function showToday(open, now) {
+  const box = byId("today");
+  const details = open?.page.id === "today" ? detailsShown(detail, "today", Date.now()) : null;
+  const shown = open !== null && isTodayPage(details);
+  stage.classList.toggle("flowing", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || !isTodayPage(details)) return false;
+  setText(byId("td-by"), byLine(open.page.by) || "On the wall");
+  byId("td-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const key = JSON.stringify(details);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = todayView(details);
+  setText(byId("td-note"), view.note);
+  byId("td-bed").setAttribute("points", view.river);
+  byId("td-line").setAttribute("points", view.river);
+  byId("td-empty").hidden = !view.empty;
+  byId("td-pills").replaceChildren(
+    ...view.pills.map((pill) => {
+      const one = made("span", `td-pill t-${pill.tone}`);
+      one.textContent = pill.text;
+      return one;
+    }),
+  );
+  byId("td-flows").replaceChildren(
+    ...Array.from({ length: 8 }, (_, i) => {
+      const one = made("span", "td-flow");
+      Object.assign(one.style, { offsetPath: `path("${view.flowPath}")`, animationDelay: `${-i * 1.5}s` });
+      return one;
+    }),
+  );
+  byId("td-ticks").replaceChildren(
+    ...view.ticks.map((tick) => {
+      const one = made("span", `td-tick${tick.now ? " now" : ""}`);
+      one.textContent = tick.text;
+      one.style.left = `${tick.x}px`;
+      return one;
+    }),
+  );
+  byId("td-drops").replaceChildren(
+    ...view.drops.map((drop) => {
+      const one = made("div", `td-drop t-${drop.tone}${drop.newest ? " newest" : ""}`);
+      Object.assign(one.style, { left: `${drop.x}px`, top: `${drop.y}px` });
+      const spot = made("span", "td-spot");
+      spot.setAttribute("aria-hidden", "true");
+      one.append(spot);
+      if (drop.label !== null) {
+        const side = `${drop.label.above ? "above" : "below"}${drop.label.far ? " far" : ""}`;
+        const stem = made("span", `td-stem ${side}`);
+        stem.setAttribute("aria-hidden", "true");
+        const reach = Math.abs(drop.label.edge - drop.y) - 10;
+        Object.assign(stem.style, { top: drop.label.above ? `${drop.label.edge - drop.y + 2}px` : "8px", height: `${reach}px` });
+        const label = made("div", `td-label ${side}`);
+        Object.assign(label.style, drop.label.above ? { left: `${drop.label.x - drop.x}px`, bottom: `${drop.y - drop.label.edge}px` } : { left: `${drop.label.x - drop.x}px`, top: `${drop.label.edge - drop.y}px` });
+        const when = made("span", "td-when");
+        when.textContent = drop.label.time;
+        const name = made("span", "td-name");
+        name.textContent = drop.label.title;
+        label.append(when, name);
+        one.append(stem, label);
+      }
+      return one;
+    }),
+  );
+  byId("td-key").replaceChildren(
+    ...view.sources.map((source) => {
+      const one = made("span", `td-key-item t-${source.tone}`);
+      const dot = made("span", "td-key-dot");
+      dot.setAttribute("aria-hidden", "true");
+      const name = made("span", "td-key-name");
+      name.textContent = source.name;
+      const count = made("span", "td-key-count");
+      count.textContent = String(source.count);
+      one.append(dot, name, count);
+      return one;
+    }),
+  );
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
 function showPageMap(open, now) {
   const box = byId("pages");
   const details = open?.page.id === "pages" ? detailsShown(detail, "pages", Date.now()) : null;
@@ -1276,7 +1363,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return list;
 }

@@ -35,7 +35,7 @@ import { projector } from "./modules/projector/routes.js";
 import type { Projector } from "./modules/projector/projector.js";
 import { morning } from "./modules/morning/routes.js";
 import type { Morning } from "./modules/morning/morning.js";
-import { events } from "./modules/events/routes.js";
+import { events, wallReach } from "./modules/events/routes.js";
 import type { EventFeed } from "./modules/events/feed.js";
 import type { JarvisDesk } from "./modules/wall/jarvis.js";
 import { trainPage } from "./modules/wall/page-data.js";
@@ -48,6 +48,7 @@ import { howPage } from "./modules/wall/how.js";
 import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
 import { readRecords, timelinePage, type DecisionRecord } from "./modules/wall/timeline.js";
 import { pageMap } from "./modules/wall/page-map.js";
+import { mostToday, todayPage } from "./modules/wall/today.js";
 import { wallPages } from "./modules/wall/pages.js";
 import type { Status } from "./modules/system/alerts.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallSources } from "./modules/wall/picture.js";
@@ -142,6 +143,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const brainMaps = createBrainMaps();
   const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard };
   const guestNow = () => features.modes && options.modes !== undefined && options.modes.view().mode === "guest";
+  const wallMode = features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined;
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null)),
@@ -152,6 +154,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       const choresOn = features.chores && options.chores !== undefined;
       const [records, result] = await Promise.all([(options.decisions ?? readRecords)().catch(() => null), choresOn ? (options.chores as Chores).latest("run-tests").catch(() => null) : null]);
       return timelinePage(records, testsOf(result, choresOn), features.catchUp ? options.config.catchUp.repos.length : null);
+    },
+    today: feed === undefined ? undefined : async () => {
+      const reach = wallReach(wallMode);
+      return todayPage(feed.answer(-1, reach, mostToday), reach, new Date());
     },
     pages: async () => pageMap(wallPages, Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), options.config.wall.privatePages, guestNow()),
     health: doctorShown === undefined ? undefined : async () => {

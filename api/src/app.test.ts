@@ -12,6 +12,7 @@ import { createReminders } from "./modules/reminders/reminders.js";
 import { createChores } from "./modules/chores/chores.js";
 import { createSessions } from "./modules/sessions/sessions.js";
 import { createMorning } from "./modules/morning/morning.js";
+import { createEventFeed } from "./modules/events/feed.js";
 import type { SpotifyParts } from "./modules/spotify/routes.js";
 
 const config: Config = {
@@ -981,6 +982,33 @@ test("the wall's token reads the map of maps, with the pages that have a full pa
   const modesOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: false }, wall: { ...config.wall, privatePages: ["brain"] } }, modes });
   const offMode = (await modesOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
   assert.deepEqual([offMode.guest, offMode.hidden, offMode.pages.some((page: { id: string }) => page.id === "brain")], [false, 0, true], "with modes off there's no guest mode, even if the modes part says guest");
+});
+
+test("the wall's token reads what happened today from the events feed, at the wall's own reach, and nothing with the feed off", async () => {
+  const feed = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 } });
+  await feed.load();
+  feed.post("hub.started");
+  feed.post("mode.switched", { to: "work", from: "normal", by: "voice" });
+  feed.post("session.waiting", { name: "docs" });
+  feed.post("phone.rang");
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: true, events: true } }, modes, events: feed });
+  const read = async () => (await app.inject({ method: "GET", url: "/wall/pages/today", cookies: { wall_token: wallToken } })).json().details;
+  const home = await read();
+  assert.equal(home.kind, "today");
+  assert.deepEqual([home.reach, home.events.map((one: { kind: string }) => one.kind)], ["home", ["hub.started", "mode.switched", "phone.rang"]], "a session waiting is only ever Phil's");
+  assert.equal(home.events[1].title, "Mode: Work, by voice");
+  mode = "guest";
+  const guest = await read();
+  assert.deepEqual([guest.reach, guest.events.map((one: { kind: string }) => one.kind)], ["room", ["mode.switched", "phone.rang"]], "guests see only what anyone in the room may");
+  const modesOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: false, events: true } }, modes, events: feed });
+  const offMode = (await modesOff.inject({ method: "GET", url: "/wall/pages/today", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(offMode.reach, "room", "with modes off the hub can't tell guests are there, so the wall gets the room's reach");
+  const feedOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, events: false } }, events: feed });
+  assert.equal((await feedOff.inject({ method: "GET", url: "/wall/pages/today", cookies: { wall_token: wallToken } })).statusCode, 404);
+  const map = (await feedOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "today").full, false, "with the feed off it's only a card");
 });
 
 test("the wall's token reads how far we've come, with the records' dates and the repos catch-up reads", async () => {

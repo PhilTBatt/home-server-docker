@@ -3,7 +3,7 @@
 export const pageGroups = [
   { name: "Your day", tone: "yellow", ids: ["train", "reminder", "music"] },
   { name: "The server", tone: "mint", ids: ["server", "health", "switches", "security", "code", "backup", "alerts"] },
-  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "pages"] },
+  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "pages"] },
   { name: "Around the house", tone: "purple", ids: ["deals"] },
 ];
 export const tileHeight = 58;
@@ -95,5 +95,5 @@ export function pageMapView(map) {
   const parts = [counted(map.pages.length, "page", "pages"), counted(full, "full page", "full pages")];
   if (map.guest && map.hidden > 0) parts.push(`${counted(map.hidden, "private page", "private pages")} not shown`);
   else if (hidden > 0) parts.push(`${hidden} hidden in guest mode`);
-  return { panels, summary: parts.join(" \u00b7 "), note: "Every page on the wall, grouped, with the first words that open it. With JARVIS_WALL_PAGES on, Jarvis opens a page when you say its words, closes it when you say \u201cback\u201d, and can open one himself when it fits." };
+  return { panels, summary: parts.join(" \u00b7 "), note: "Every page on the wall, grouped, with the first words that open it. With JARVIS_WALL_PAGES set to words or on, Jarvis opens a page when you say its words and closes it at \u201cback\u201d; set to on, he can also open one himself." };
 }
