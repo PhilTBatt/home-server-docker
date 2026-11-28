@@ -7,7 +7,7 @@ import type { DealWatcher } from "./modules/deals/watcher.js";
 import { createExpiryChecker } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
 import { createWatchers } from "./modules/watchers/watchers.js";
-import { createModes } from "./modules/modes/modes.js";
+import { createModes, type Modes } from "./modules/modes/modes.js";
 import { createReminders } from "./modules/reminders/reminders.js";
 import { createChores } from "./modules/chores/chores.js";
 import { createSessions } from "./modules/sessions/sessions.js";
@@ -957,6 +957,30 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   assert.equal(offDetails.flipping, "off");
   assert.equal(offDetails.groups[0].rows.find((row: { key: string }) => row.key === "SWITCHES").on, false);
   assert.deepEqual(offDetails.groups[2].rows, [], "a new start knows nothing Jarvis said before");
+});
+
+test("the wall's token reads the map of maps, with the pages that have a full page, and none of the private ones in guest mode", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: true }, wall: { ...config.wall, privatePages: ["brain"] } }, modes });
+  const read = async () => (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  const normal = await read();
+  assert.equal(normal.kind, "pages");
+  assert.deepEqual(normal.pages.find((page: { id: string }) => page.id === "switches"), { id: "switches", title: "The switches", say: "show me the switches", full: true, private: false });
+  assert.equal(normal.pages.find((page: { id: string }) => page.id === "deals").full, false);
+  assert.equal(normal.pages.find((page: { id: string }) => page.id === "brain").private, true);
+  mode = "guest";
+  const guest = await read();
+  assert.deepEqual([guest.guest, guest.hidden, guest.pages.some((page: { id: string }) => page.id === "brain")], [true, 1, false]);
+  const trainsOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, trains: false } } });
+  const offMap = (await trainsOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(offMap.pages.find((page: { id: string }) => page.id === "train").full, false, "a page whose source is switched off is only a card");
+  const trainsOn = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, trains: true } } });
+  const onMap = (await trainsOn.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(onMap.pages.find((page: { id: string }) => page.id === "train").full, true);
+  const modesOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: false }, wall: { ...config.wall, privatePages: ["brain"] } }, modes });
+  const offMode = (await modesOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([offMode.guest, offMode.hidden, offMode.pages.some((page: { id: string }) => page.id === "brain")], [false, 0, true], "with modes off there's no guest mode, even if the modes part says guest");
 });
 
 test("the wall's token reads how far we've come, with the records' dates and the repos catch-up reads", async () => {

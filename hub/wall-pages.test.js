@@ -1,0 +1,64 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { isPageMap, pageGroups, pageMapView, panelTop } from "./wall-pages.js";
+
+/** @returns {import("./wall-pages.js").PageMap} */
+function map() {
+  const ids = ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages"];
+  return { kind: "pages", pages: ids.map((id) => ({ id, title: id === "train" ? "Your trains" : id, say: id === "backup" ? null : `show me the ${id}`, full: !["backup", "alerts", "deals", "reminder", "music"].includes(id), private: id === "brain" })), guest: false, hidden: 0 };
+}
+
+test("the map of maps is checked before it's drawn", () => {
+  assert.equal(isPageMap(map()), true);
+  const good = map();
+  for (const bad of [null, { ...good, kind: "brain" }, { ...good, guest: "no" }, { ...good, hidden: -1 }, { ...good, pages: [{ ...good.pages[0], id: "../x" }] }, { ...good, pages: [{ ...good.pages[0], title: "" }] }, { ...good, pages: [{ ...good.pages[0], say: "x".repeat(61) }] }, { ...good, pages: [{ ...good.pages[0], full: "yes" }] }]) assert.equal(isPageMap(bad), false, JSON.stringify(bad)?.slice(0, 80));
+});
+
+test("pages are grouped as on the board, each with its first words, whether it's a full page or a card, and whether guests see it", () => {
+  const view = pageMapView(map());
+  assert.deepEqual(view.panels.map((panel) => [panel.name, panel.count, panel.tiles.map((tile) => tile.id)]), [
+    ["Your day", "3 pages", ["train", "reminder", "music"]],
+    ["The server", "7 pages", ["server", "health", "switches", "security", "code", "backup", "alerts"]],
+    ["Jarvis", "4 pages", ["how", "brain", "timeline", "pages"]],
+    ["Around the house", "1 page", ["deals"]],
+  ]);
+  const tiles = view.panels.flatMap((panel) => panel.tiles);
+  const tile = (/** @type {string} */ id) => tiles.find((one) => one.id === id);
+  assert.deepEqual(tile("train"), { id: "train", title: "Your trains", say: "\u201cShow me the train\u201d", status: "Full page", kind: "full", private: false, here: false });
+  assert.deepEqual([tile("reminder")?.status, tile("reminder")?.kind], ["Card on the main page", "card"]);
+  assert.deepEqual([tile("brain")?.status, tile("brain")?.private], ["Full page \u00b7 hidden in guest mode", true]);
+  assert.equal(tile("backup")?.say, "No words to open it");
+  assert.deepEqual([tile("pages")?.status, tile("pages")?.here], ["You're here", true]);
+  assert.equal(view.summary, "15 pages \u00b7 10 full pages \u00b7 1 hidden in guest mode");
+  const privateCard = pageMapView({ ...map(), pages: map().pages.map((page) => (page.id === "deals" ? { ...page, private: true } : page)) }).panels.flatMap((panel) => panel.tiles).find((one) => one.id === "deals");
+  assert.equal(privateCard?.status, "Card \u00b7 hidden in guest mode");
+});
+
+test("panels sit two to a row, each row below the taller of the last, and a page the board doesn't know goes in Other", () => {
+  const view = pageMapView({ ...map(), pages: [...map().pages, { id: "weather", title: "Weather", say: "show me the weather", full: true, private: false }] });
+  assert.deepEqual(view.panels.map((panel) => [panel.name, panel.x, panel.y]), [
+    ["Your day", 32, panelTop],
+    ["The server", 656, panelTop],
+    ["Jarvis", 32, panelTop + view.panels[1].height + 12],
+    ["Around the house", 656, panelTop + view.panels[1].height + 12],
+    ["Other", 32, panelTop + view.panels[1].height + 12 + view.panels[2].height + 12],
+  ]);
+  assert.deepEqual(view.panels[4].tiles.map((tile) => tile.id), ["weather"]);
+  assert.equal(view.panels[1].height, 46 + 3 * 58 + 2 * 6);
+  const bottom = Math.max(...pageMapView(map()).panels.map((panel) => panel.y + panel.height));
+  assert.ok(bottom <= 640, `the key and note stay clear: ${bottom}`);
+});
+
+test("in guest mode the private pages aren't on the map, and the summary says how many aren't shown", () => {
+  const guest = { ...map(), pages: map().pages.filter((page) => !page.private), guest: true, hidden: 1 };
+  const view = pageMapView(guest);
+  assert.ok(!view.panels.some((panel) => panel.tiles.some((tile) => tile.id === "brain")));
+  assert.equal(view.summary, "14 pages \u00b7 9 full pages \u00b7 1 private page not shown");
+  assert.match(view.note, /With JARVIS_WALL_PAGES on, Jarvis opens a page when you say its words, closes it when you say \u201cback\u201d, and can open one himself when it fits\.$/);
+});
+
+test("every page on today's list has a group on the board", () => {
+  const listed = new Set(pageGroups.flatMap((group) => group.ids));
+  for (const id of map().pages.map((page) => page.id)) assert.ok(listed.has(id), id);
+});

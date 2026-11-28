@@ -10,6 +10,7 @@ import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
 import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
+import { isPageMap, pageMapView } from "./wall-pages.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -519,7 +520,8 @@ function showCard(now) {
   const howShown = showHow(open, now);
   const brainShown = showBrain(open, now);
   const timelineShown = showTimeline(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown) {
+  const pagesShown = showPageMap(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1210,13 +1212,71 @@ function showTimeline(open, now) {
 }
 
 /**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showPageMap(open, now) {
+  const box = byId("pages");
+  const details = open?.page.id === "pages" ? detailsShown(detail, "pages", Date.now()) : null;
+  const shown = open !== null && isPageMap(details);
+  stage.classList.toggle("listed", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || !isPageMap(details)) return false;
+  setText(byId("pm-by"), byLine(open.page.by) || "On the wall");
+  byId("pm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const key = JSON.stringify(details);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = pageMapView(details);
+  setText(byId("pm-summary"), view.summary);
+  setText(byId("pm-note"), view.note);
+  let lit = 0;
+  byId("pm-panels").replaceChildren(
+    ...view.panels.map((panel) => {
+      const one = made("section", `pm-panel t-${panel.tone}`);
+      one.setAttribute("aria-label", panel.name);
+      Object.assign(one.style, { left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` });
+      const head = made("div", "pm-head");
+      const name = made("span", "pm-name");
+      name.textContent = panel.name;
+      const count = made("span", "pm-count");
+      count.textContent = panel.count;
+      head.append(name, count);
+      const grid = made("div", "pm-grid");
+      grid.append(
+        ...panel.tiles.map((tile) => {
+          const cell = made("div", `pm-tile k-${tile.kind}${tile.private ? " private" : ""}${tile.here ? " here" : ""}`);
+          cell.style.animationDelay = `${-(24 - lit++ * 0.8)}s`;
+          const top = made("div", "pm-tile-top");
+          const dot = made("span", `pm-dot k-${tile.private ? "private" : tile.kind}`);
+          dot.setAttribute("aria-hidden", "true");
+          const title = made("span", "pm-tile-name");
+          title.textContent = tile.title;
+          top.append(dot, title);
+          const say = made("span", "pm-say");
+          say.textContent = tile.say;
+          const status = made("span", "pm-status");
+          status.textContent = tile.status;
+          cell.append(top, say, status);
+          return cell;
+        }),
+      );
+      one.append(head, grid);
+      return one;
+    }),
+  );
+  return true;
+}
+
+/**
  * @returns {Target[]}
  */
 function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+  else if (!["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed"].some((name) => stage.classList.contains(name))) list.push(...pages.boxes.map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return list;
 }

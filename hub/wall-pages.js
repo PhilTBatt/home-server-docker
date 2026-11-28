@@ -1,0 +1,99 @@
+// @ts-check
+
+export const pageGroups = [
+  { name: "Your day", tone: "yellow", ids: ["train", "reminder", "music"] },
+  { name: "The server", tone: "mint", ids: ["server", "health", "switches", "security", "code", "backup", "alerts"] },
+  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "pages"] },
+  { name: "Around the house", tone: "purple", ids: ["deals"] },
+];
+export const tileHeight = 58;
+export const tileGap = 6;
+export const panelTop = 83;
+export const panelGap = 12;
+
+/**
+ * @typedef {{ id: string, title: string, say: string | null, full: boolean, private: boolean }} MapTile
+ * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number }} PageMap
+ * @typedef {{ id: string, title: string, say: string, status: string, kind: "full" | "card", private: boolean, here: boolean }} TileView
+ * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, tiles: TileView[] }} PanelView
+ * @typedef {{ panels: PanelView[], summary: string, note: string }} PageMapView
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is PageMap}
+ */
+export function isPageMap(value) {
+  return (
+    isObject(value) &&
+    value.kind === "pages" &&
+    typeof value.guest === "boolean" &&
+    typeof value.hidden === "number" &&
+    Number.isInteger(value.hidden) &&
+    value.hidden >= 0 &&
+    Array.isArray(value.pages) &&
+    value.pages.length <= 40 &&
+    value.pages.every((page) => isObject(page) && typeof page.id === "string" && /^[a-z]{1,20}$/.test(page.id) && typeof page.title === "string" && page.title.length > 0 && page.title.length <= 60 && (page.say === null || (typeof page.say === "string" && page.say.length <= 60)) && typeof page.full === "boolean" && typeof page.private === "boolean")
+  );
+}
+
+/**
+ * @param {string | null} say
+ * @returns {string}
+ */
+function quoted(say) {
+  return say === null ? "No words to open it" : `\u201c${say.charAt(0).toUpperCase()}${say.slice(1)}\u201d`;
+}
+
+/**
+ * @param {number} count
+ * @param {string} one
+ * @param {string} many
+ * @returns {string}
+ */
+function counted(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * @param {PageMap} map
+ * @returns {PageMapView}
+ */
+export function pageMapView(map) {
+  const known = new Set(pageGroups.flatMap((group) => group.ids));
+  const groups = [...pageGroups.map((group) => ({ ...group, pages: group.ids.flatMap((id) => map.pages.filter((page) => page.id === id)) })), { name: "Other", tone: "blue", pages: map.pages.filter((page) => !known.has(page.id)) }].filter((group) => group.pages.length > 0);
+  const heightOf = (/** @type {number} */ count) => 46 + Math.ceil(count / 3) * tileHeight + (Math.ceil(count / 3) - 1) * tileGap;
+  /** @type {PanelView[]} */
+  const panels = [];
+  let top = panelTop;
+  for (let i = 0; i < groups.length; i += 2) {
+    const row = groups.slice(i, i + 2);
+    const tallest = Math.max(...row.map((group) => heightOf(group.pages.length)));
+    row.forEach((group, k) => {
+      panels.push({
+        name: group.name,
+        tone: group.tone,
+        count: counted(group.pages.length, "page", "pages"),
+        x: k === 0 ? 32 : 656,
+        y: top,
+        height: heightOf(group.pages.length),
+        tiles: group.pages.map((page) => ({ id: page.id, title: page.title, say: quoted(page.say), status: page.id === "pages" ? "You're here" : page.private ? `${page.full ? "Full page" : "Card"} \u00b7 hidden in guest mode` : page.full ? "Full page" : "Card on the main page", kind: page.full ? "full" : "card", private: page.private, here: page.id === "pages" })),
+      });
+    });
+    top += tallest + panelGap;
+  }
+  const full = map.pages.filter((page) => page.full).length;
+  const hidden = map.pages.filter((page) => page.private).length;
+  const parts = [counted(map.pages.length, "page", "pages"), counted(full, "full page", "full pages")];
+  if (map.guest && map.hidden > 0) parts.push(`${counted(map.hidden, "private page", "private pages")} not shown`);
+  else if (hidden > 0) parts.push(`${hidden} hidden in guest mode`);
+  return { panels, summary: parts.join(" \u00b7 "), note: "Every page on the wall, grouped, with the first words that open it. With JARVIS_WALL_PAGES on, Jarvis opens a page when you say its words, closes it when you say \u201cback\u201d, and can open one himself when it fits." };
+}

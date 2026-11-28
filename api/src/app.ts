@@ -47,6 +47,8 @@ import { codePage, commitsOf, heatDays, testsOf } from "./modules/wall/code.js";
 import { howPage } from "./modules/wall/how.js";
 import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
 import { readRecords, timelinePage, type DecisionRecord } from "./modules/wall/timeline.js";
+import { pageMap } from "./modules/wall/page-map.js";
+import { wallPages } from "./modules/wall/pages.js";
 import type { Status } from "./modules/system/alerts.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallSources } from "./modules/wall/picture.js";
 
@@ -139,7 +141,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const jarvisSwitches = createJarvisSwitches();
   const brainMaps = createBrainMaps();
   const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard };
-  const pageDetails = {
+  const guestNow = () => features.modes && options.modes !== undefined && options.modes.view().mode === "guest";
+  const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null)),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
@@ -150,6 +153,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       const [records, result] = await Promise.all([(options.decisions ?? readRecords)().catch(() => null), choresOn ? (options.chores as Chores).latest("run-tests").catch(() => null) : null]);
       return timelinePage(records, testsOf(result, choresOn), features.catchUp ? options.config.catchUp.repos.length : null);
     },
+    pages: async () => pageMap(wallPages, Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), options.config.wall.privatePages, guestNow()),
     health: doctorShown === undefined ? undefined : async () => {
       const [report, status] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null)]);
       return healthPage(report, status);
