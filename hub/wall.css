@@ -6349,3 +6349,110 @@ body.morning-on .caption {
     box-shadow: 0 0 0 5px rgba(95, 212, 244, 0);
   }
 }
+
+.standby {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 2s ease;
+}
+
+.standby-clock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 470px;
+  margin: 0;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: #5a6b82;
+}
+
+.standby-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 518px;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--warm);
+  opacity: 0.7;
+}
+
+.standby-sweep {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(95, 212, 244, 0) 0%, rgba(95, 212, 244, 0.16) 45%, rgba(95, 212, 244, 0) 62%);
+  background-size: 260% 100%;
+}
+
+body.resting .standby {
+  opacity: 1;
+}
+
+body.resting .stage > .system,
+body.resting .stage > .top,
+body.resting .stage > .clock,
+body.resting .stage > .middle,
+body.resting .stage > .quiet,
+body.resting .caption {
+  opacity: 0;
+}
+
+body.resting .jarvis .label,
+body.resting .jarvis .arcs,
+body.resting .jarvis .moons,
+body.resting .jarvis .sun {
+  opacity: 0;
+}
+
+body.resting .jarvis .pose {
+  animation: standby-breathe 6s ease-in-out infinite;
+}
+
+body.waking .standby-sweep {
+  animation: standby-sweep 2.5s ease-out both;
+}
+
+body.waking .orbit-line {
+  animation: standby-bloom 2.5s ease-out both, crawl 140s linear infinite;
+}
+
+@keyframes standby-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes standby-sweep {
+  from {
+    opacity: 1;
+    background-position: 100% 0;
+  }
+  to {
+    opacity: 0;
+    background-position: -60% 0;
+  }
+}
+
+@keyframes standby-bloom {
+  from {
+    opacity: 0;
+    stroke-width: 6;
+  }
+  to {
+    opacity: 0.28;
+    stroke-width: 1;
+  }
+}

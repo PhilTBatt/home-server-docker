@@ -139,7 +139,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     morning: features.morning && options.morning !== undefined ? (now) => (options.morning as Morning).view(now) : undefined,
     ...options.wallSources,
   };
-  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
+  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, standby: options.config.wall.standby, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const jarvisSwitches = createJarvisSwitches();

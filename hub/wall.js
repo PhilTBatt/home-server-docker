@@ -13,7 +13,8 @@ import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
-import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
+import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
+import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
@@ -71,8 +72,8 @@ const bubble = byId("bubble");
 const fitChipBox = byId("fit-chip");
 const fps = byId("fps");
 
-/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null }} */
-const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null };
+/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number }} */
+const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
@@ -413,7 +414,7 @@ function fillItem(element, item, accent) {
  */
 function jarvisSpot() {
   const picture = state.picture;
-  if (picture?.phase === "bedtime") return bedtimeSpot;
+  if (picture?.phase === "bedtime" || state.resting) return bedtimeSpot;
   return pages.opened === null && currentMiddle() === null ? centre : aside;
 }
 
@@ -1506,6 +1507,20 @@ export function render() {
   setText(byId("clock"), clockNow);
   setText(byId("day"), picture?.day ?? "");
   showMorning(picture, clockNow);
+  const soonest = picture === null ? null : countdownOf(picture.timers, now);
+  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: soonest !== null && soonest.remainingMs <= timerMiddleMs, fitting: document.body.classList.contains("fitting") };
+  const key = signKey(signs);
+  if (key !== state.signKey || busy(signs.activity)) {
+    state.signKey = key;
+    state.signAt = now;
+  }
+  const resting = restingNow({ minutes: picture?.standby ?? null, lastSignAt: state.signAt, now, signs });
+  if (state.resting && !resting) state.wokeAt = now;
+  state.resting = resting;
+  document.body.classList.toggle("resting", resting);
+  document.body.classList.toggle("waking", now - state.wokeAt < wakingMs);
+  setText(byId("standby-clock"), clockNow);
+  setText(byId("standby-words"), restingLine(picture));
   const connected = state.pictureFailures < failuresBeforeLost && state.jarvisFailures < failuresBeforeLost;
   const pose = poseFor({ jarvis: state.jarvis, connected, mode: picture?.mode ?? null, phase: picture?.phase ?? "daytime" });
   showPose(pose === "speaking" && picture?.speaking === "string" ? "string" : pose);
@@ -1513,9 +1528,9 @@ export function render() {
   poseBox.setAttribute("aria-label", `Jarvis: ${poseLabels[pose]}`);
   const chosen = pages.opened === null ? currentMiddle() : null;
   const spot = jarvisSpot();
-  const scale = picture?.phase === "bedtime" ? bedtimeSpot.scale : 1;
+  const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;
-  jarvisBox.classList.toggle("centred-off", chosen !== null || pages.opened !== null || picture?.phase !== "daytime");
+  jarvisBox.classList.toggle("centred-off", chosen !== null || pages.opened !== null || picture?.phase !== "daytime" || state.resting);
   const quietPoses = ["waiting", "guest", "done", "sleepy", "muted"];
   sun.hidden = (picture?.playing ?? null) === null || !quietPoses.includes(pose);
   const counting = picture === null ? null : countdownOf(picture.timers, now);
