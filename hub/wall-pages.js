@@ -5,17 +5,21 @@ export const pageGroups = [
   { name: "The server", tone: "mint", ids: ["server", "health", "switches", "security", "code", "github", "backup", "alerts"] },
   { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "pages"] },
   { name: "Around the house", tone: "purple", ids: ["phone", "network", "media", "deals"] },
+  { name: "Pages Jarvis made", tone: "mint", ids: ["built", "kepta", "keptb", "keptc", "keptd", "kepte", "keptf", "keptg", "kepth", "kepti", "keptj", "keptk", "keptl"] },
 ];
 export const tileHeight = 58;
 export const tileGap = 6;
 export const panelTop = 83;
 export const panelGap = 12;
+export const wideGroup = "Pages Jarvis made";
+export const wideColumns = 7;
+export const wideTileHeight = 40;
 
 /**
  * @typedef {{ id: string, title: string, say: string | null, full: boolean, private: boolean }} MapTile
  * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number }} PageMap
  * @typedef {{ id: string, title: string, say: string, status: string, kind: "full" | "card", private: boolean, here: boolean }} TileView
- * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, tiles: TileView[] }} PanelView
+ * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, wide: boolean, tiles: TileView[] }} PanelView
  * @typedef {{ panels: PanelView[], summary: string, note: string }} PageMapView
  */
 
@@ -70,21 +74,23 @@ function counted(count, one, many) {
 export function pageMapView(map) {
   const known = new Set(pageGroups.flatMap((group) => group.ids));
   const groups = [...pageGroups.map((group) => ({ ...group, pages: group.ids.flatMap((id) => map.pages.filter((page) => page.id === id)) })), { name: "Other", tone: "blue", pages: map.pages.filter((page) => !known.has(page.id)) }].filter((group) => group.pages.length > 0);
-  const heightOf = (/** @type {number} */ count) => 46 + Math.ceil(count / 3) * tileHeight + (Math.ceil(count / 3) - 1) * tileGap;
+  const heightOf = (/** @type {number} */ count, wide = false) => (wide ? 46 + Math.ceil(count / wideColumns) * wideTileHeight + (Math.ceil(count / wideColumns) - 1) * tileGap : 46 + Math.ceil(count / 3) * tileHeight + (Math.ceil(count / 3) - 1) * tileGap);
   /** @type {PanelView[]} */
   const panels = [];
   let top = panelTop;
   for (let i = 0; i < groups.length; i += 2) {
     const row = groups.slice(i, i + 2);
-    const tallest = Math.max(...row.map((group) => heightOf(group.pages.length)));
+    const wide = row.length === 1 && row[0].name === wideGroup;
+    const tallest = Math.max(...row.map((group) => heightOf(group.pages.length, wide)));
     row.forEach((group, k) => {
       panels.push({
+        wide,
         name: group.name,
         tone: group.tone,
         count: counted(group.pages.length, "page", "pages"),
         x: k === 0 ? 32 : 656,
         y: top,
-        height: heightOf(group.pages.length),
+        height: heightOf(group.pages.length, wide),
         tiles: group.pages.map((page) => ({ id: page.id, title: page.title, say: quoted(page.say), status: page.id === "pages" ? "You're here" : page.private ? `${page.full ? "Full page" : "Card"} \u00b7 hidden in guest mode` : page.full ? "Full page" : "Card on the main page", kind: page.full ? "full" : "card", private: page.private, here: page.id === "pages" })),
       });
     });

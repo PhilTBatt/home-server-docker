@@ -306,7 +306,22 @@ export const openWallPageTool = {
   description: "Puts one of the wall's pages on the screen in Phil's room for two minutes, for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. Only the wall's own pages can be opened, by their short names; it can't show anything else, and it changes nothing. Use it when seeing a page would help with what Phil is asking, not to fill the screen. Fails with a 400 that lists the pages for a name that isn't one of them, a 403 for a page that's private while the hub is in guest mode, and a 404 while the wall is switched off (WALL).",
 };
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false): McpServer {
+export const builtCards = ["train", "weather", "reminder", "morning", "music", "deals", "server", "backup", "alerts", "notes"] as const;
+
+const showCardsInput = z.object({
+  title: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9 ',.&!?\u2019-]{0,39}$/)
+    .describe("The page's title, up to 40 letters, digits and spaces, such as Tomorrow: no markup, and nothing else from the chat"),
+  cards: z.array(z.enum(builtCards)).min(2).max(6).describe("2 to 6 of the wall's cards by name, each once, in the order to lay them out: biggest first"),
+});
+
+export const showCardsTool = {
+  name: "show_cards",
+  description: `Makes a page on the screen in Phil's room from the wall's own cards, laid out by the hub in a fixed grid, and shows it for two minutes, for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. Use it when Phil asks for something no page answers, such as get me ready for tomorrow, by picking the cards that answer it: ${builtCards.join(", ")} (train: his next train; weather: now and the next hours; reminder: the next reminder or timer; morning: his wake-up time; music: what's playing; deals: today's deal alerts; server: the server check; backup: the last backup; alerts: problems waiting; notes: notes in the brain's inbox). The hub fills in each card from what it reads itself: you give only a short title and the card names, never what the cards say. You can't keep a page: Phil keeps one by saying keep this page, and your code does it. It changes nothing else. Fails with a 400 for a card that isn't one of these, fewer than 2 or more than 6, a card twice, a card whose source is switched off (the 400 lists the ones that are on) or a title that's too long or has markup, a 403 while the hub is in guest mode and these pages are private, and a 404 while the wall (WALL) or these pages (WALL_BUILT_PAGES) are switched off.`,
+};
+
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
@@ -399,6 +414,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   );
   registerSpotifyReads(server, get);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
+  if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (!actions) return server;
 
   server.registerTool(

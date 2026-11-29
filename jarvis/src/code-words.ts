@@ -1,6 +1,6 @@
 import { hubApiUrl } from "./hub-tools.js";
 
-export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "back" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string };
+export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string };
 
 const address = /^\s*(?:(?:hey|hi|ok|okay)\b[\s,.!?]*)?(?:\S*vis\b[\s,.!?]*)?/i;
 const askingWords = "can you|could you|would you|will you|can u|please|just|jarvis";
@@ -37,6 +37,11 @@ export const projectorOffWords = ["projector off", "turn the projector off", "tu
 export const pointedWords = ["open that", "open this", "open that one", "open this one", "open that page", "open this page"];
 export const backWords = ["back", "go back", "back to the main page", "go back to the main page", "close the page", "close that page"];
 export type WallPageWords = { id: string; title: string; say: string[]; private: boolean };
+export const keepWords = ["keep this page", "keep that page", "keep the page", "keep this one", "save this page", "save that page"];
+export const keptPagePattern = /^kept[a-l]$/;
+export function builtListed(pages: readonly WallPageWords[] | null | undefined): boolean {
+  return pages?.some((page) => page.id === "built") === true;
+}
 export const serverWords = ["server check", "check the server", "how's the server", "how is the server", "how's the server doing", "how is the server doing", "is the server ok", "is the server okay"];
 const serverAfter = fillersAfter.split("|").filter((word) => word !== "ok" && word !== "okay").join("|");
 export const questionWords = ["brain questions", "any brain questions", "ask me some brain questions", "ask me your brain questions", "any questions for me", "have you got any questions for me", "do you have any questions for me", "got any questions for me"];
@@ -64,6 +69,11 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
     const shown = pages.find((page) => page.say.includes(request) || page.say.includes(request.replace(/ on the wall$/, "")));
     if (shown !== undefined) return { kind: "page", id: shown.id };
     if (backWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "back" };
+    const built = builtListed(pages);
+    if (built && keepWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "keep page" };
+    const forget = built && !/\?\s*$/.test(text) ? /^forget (?:the )?(.+?) page$/.exec(request) : null;
+    const forgotten = forget === null ? undefined : pages.find((page) => keptPagePattern.test(page.id) && page.say.includes(`show me the ${forget[1].replace(/^the /, "")} page`));
+    if (forgotten !== undefined) return { kind: "forget page", id: forgotten.id };
     if (pointedWords.includes(request.replace(/ on the wall$/, "")) && !/\?\s*$/.test(text)) return { kind: "pointed" };
   }
   if (neverMindWords.includes(words) && !/\?\s*$/.test(text)) return { kind: "never mind" };
@@ -254,7 +264,7 @@ export const pageListEveryMs = 10 * 60_000;
 export const pageListRetryMs = 60_000;
 export const pageListFirstMs = 3_000;
 
-export type PageWordsHolder = { current(): readonly WallPageWords[] | null; first(signal: AbortSignal): Promise<void>; stop(): void };
+export type PageWordsHolder = { current(): readonly WallPageWords[] | null; first(signal: AbortSignal): Promise<void>; refresh(): void; stop(): void };
 
 export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWords[] | null>, warn: (note: string) => void, timers: { set: typeof setTimeout; clear: typeof clearTimeout } = { set: setTimeout, clear: clearTimeout }): PageWordsHolder {
   let pages: readonly WallPageWords[] | null = null;
@@ -281,6 +291,12 @@ export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWor
   const started = fetchNow();
   return {
     current: () => pages,
+    refresh() {
+      if (stopping.signal.aborted) return;
+      if (timer !== null) timers.clear(timer);
+      timer = null;
+      void fetchNow();
+    },
     first: (signal) =>
       new Promise<void>((resolve) => {
         if (signal.aborted) return resolve();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
   assert.equal(hubServerFile, "/mcp/dist/server.js");
@@ -409,16 +409,23 @@ test("run_chore for a switch says which of the hub's switches, which way, and th
   for (const job of ["switch-on-", "switch-on-Reminders", "switch-maybe-reminders", "switch-on-a"]) assert.equal(actionQuestion("run_chore", { job }), "Jarvis wants to run a chore the runner won't accept. Type yes to let him, or anything else to stop it", job);
 });
 
-test("with the wall's pages on, the hub's MCP server is told to give open_wall_page, which runs without a yes and is never an action", () => {
+test("with the wall's pages on, the hub's MCP server is told to give open_wall_page, and show_cards only with the hub's built pages on too; neither needs a yes or is an action", () => {
   const paged = { ...hubServerFor("t"), wallPages: true };
+  const built = { ...paged, builtPages: true };
   assert.deepEqual(hubWallTools, ["open_wall_page"]);
+  assert.deepEqual(hubBuiltTools, ["show_cards"]);
   assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
+  assert.deepEqual(actionsEnv(built), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on" });
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false, builtPages: true }), { MCP_ACTIONS: "off" }, "built pages mean nothing without the wall's pages");
   assert.deepEqual(hubServerEnv({ ...hubServerFor("t", true), wallPages: true }), { API_TOKEN: "t", MCP_ACTIONS: "on", MCP_WALL_PAGES: "on" });
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false }), { MCP_ACTIONS: "off" }, "off, the server isn't told at all, so it uses its own default, off");
   assert.deepEqual(allowedHubTools(paged), [...hubReadTools, "open_wall_page"]);
-  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true }), [...hubReadTools, "open_wall_page", ...hubNoYesTools, ...hubActionTools]);
-  assert.equal(isHubAction("open_wall_page"), false);
-  assert.equal(needsHubYes({ musicYes: "all" }, "open_wall_page"), false);
+  assert.deepEqual(allowedHubTools(built), [...hubReadTools, "open_wall_page", "show_cards"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, builtPages: true }), [...hubReadTools, "open_wall_page", "show_cards", ...hubNoYesTools, ...hubActionTools]);
+  for (const tool of ["open_wall_page", "show_cards"]) {
+    assert.equal(isHubAction(tool), false, tool);
+    assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);
+  }
 });
 
 test("asking Seerr for a film or series always needs Phil's yes, whatever JARVIS_MUSIC_YES says, and is never allowed without the actions", () => {

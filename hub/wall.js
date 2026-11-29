@@ -21,6 +21,7 @@ import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
+import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -46,7 +47,7 @@ export const aside = { x: 400, y: 375 };
 export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "gh-shown", "networked", "watching-media", "weathered"];
 export const keepOutMs = 1_000;
 
 /**
@@ -554,7 +555,8 @@ function showCard(now) {
   const mediaShown = showMedia(open, now);
   const weatherShown = showWeather(open, now);
   const githubShown = showGithub(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown) {
+  const builtShown = showBuilt(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1395,7 +1397,7 @@ function showPageMap(open, now) {
   let lit = 0;
   byId("pm-panels").replaceChildren(
     ...view.panels.map((panel) => {
-      const one = made("section", `pm-panel t-${panel.tone}`);
+      const one = made("section", `pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}`);
       one.setAttribute("aria-label", panel.name);
       Object.assign(one.style, { left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` });
       const head = made("div", "pm-head");
@@ -1877,6 +1879,77 @@ function targets() {
 }
 
 /**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showBuilt(open, now) {
+  const box = byId("built");
+  const got = open?.page.id === "built" ? detailsShown(detail, "built", Date.now()) : null;
+  const page = isBuiltPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("built-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    delete box.dataset.layout;
+    return false;
+  }
+  byId("bp-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = builtView(page, state.picture, pages.privateNow, Date.now() - state.pictureAt);
+  const layout = JSON.stringify([open.seenAt, page.title, page.cards, view.shelf.map((row) => row.id)]);
+  if (box.dataset.layout !== layout) {
+    box.dataset.layout = layout;
+    box.classList.toggle("bp-empty-page", page.title === null);
+    byId("bp-rows").replaceChildren(
+      ...view.shelf.map((row) => {
+        const one = line(`bp-row bp-tone-${row.tone}${row.picked ? " bp-picked" : ""}`, row.name);
+        one.style.top = `${row.y - 96}px`;
+        if (row.picked) one.style.animationDelay = `${row.delay}s`;
+        return one;
+      }),
+    );
+    byId("bp-cards").replaceChildren(
+      ...view.cards.map((card) => {
+        const one = made("section", "bp-card");
+        one.style.left = `${card.box.left}px`;
+        one.style.top = `${card.box.top}px`;
+        one.style.width = `${card.box.width}px`;
+        one.style.height = `${card.box.height}px`;
+        one.style.setProperty("--bp-fx", `${Math.round(card.fx)}px`);
+        one.style.setProperty("--bp-fy", `${Math.round(card.fy)}px`);
+        one.style.animationDelay = `${card.delay}s`;
+        one.append(line("bp-card-kicker", ""), line("bp-card-main", ""), line("bp-card-sub", ""), line("bp-card-foot", ""));
+        return one;
+      }),
+    );
+  }
+  const shownKey = JSON.stringify(view);
+  if (box.dataset.shown === shownKey) return true;
+  box.dataset.shown = shownKey;
+  setText(byId("bp-kicker"), view.kicker);
+  setText(byId("bp-title"), view.title);
+  setText(byId("bp-label"), view.label);
+  setText(byId("bp-empty"), view.empty);
+  byId("bp-empty").hidden = view.empty === "";
+  [...byId("bp-cards").children].forEach((one, i) => {
+    const card = view.cards[i];
+    if (card === undefined || !(one instanceof HTMLElement)) return;
+    one.className = `bp-card bp-tone-${card.tone} bp-size-${card.size}${card.empty ? " bp-blank" : ""}`;
+    one.setAttribute("aria-label", card.kicker);
+    const [kicker, main, sub, foot] = /** @type {HTMLElement[]} */ ([...one.children]);
+    setText(kicker, card.kicker);
+    setText(main, card.main);
+    setText(sub, card.sub);
+    setText(foot, card.foot);
+    sub.hidden = card.sub === "";
+    foot.hidden = card.foot === "";
+  });
+  byId("bp-hints").replaceChildren(...view.hints.map((hint) => line(`bp-hint${hint.tone === "mint" ? " bp-mint" : ""}`, hint.text)));
+  box.setAttribute("aria-description", builtNote);
+  return true;
+}
+
+/**
  * @param {string} icon
  * @returns {HTMLElement}
  */
@@ -2079,6 +2152,7 @@ function takePages(view) {
   pages.privateNow = privateOf(view, pages.privateNow);
   if (!isPageView(view)) return;
   const next = fromHub(pages.opened, view, pages.seen, Date.now());
+  if (next.opened !== null && next.opened !== pages.opened && next.opened.page.id === "built") Object.assign(detail, { id: null, details: null, fetchedAt: -Infinity });
   pages.opened = next.opened;
   pages.seen = next.seen;
 }

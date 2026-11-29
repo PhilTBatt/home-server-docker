@@ -5,11 +5,11 @@ import { readConfig } from "./config.js";
 const token = "test-token";
 
 test("reads the token and actions on", () => {
-  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on" }), { apiToken: token, actions: true, wallPages: false });
+  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on" }), { apiToken: token, actions: true, wallPages: false, builtPages: false });
 });
 
 test("actions off means read-only", () => {
-  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off" }), { apiToken: token, actions: false, wallPages: false });
+  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off" }), { apiToken: token, actions: false, wallPages: false, builtPages: false });
 });
 
 test("refuses a missing API_TOKEN and names it", () => {
@@ -44,7 +44,15 @@ test("the error never includes the token or the bad value", () => {
 });
 
 test("ignores other settings", () => {
-  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", QBIT_API_KEY: "other" }), { apiToken: token, actions: false, wallPages: false });
+  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", QBIT_API_KEY: "other" }), { apiToken: token, actions: false, wallPages: false, builtPages: false });
+});
+
+test("MCP_BUILT_PAGES is off unless it's on with MCP_WALL_PAGES on too, and anything else stops start-up", () => {
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on" }).builtPages, true);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }).builtPages, false);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "off" }).builtPages, false);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_BUILT_PAGES: "on" }).builtPages, false);
+  assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "yes" }), { message: "MCP_BUILT_PAGES must be on or off" });
 });
 
 test("MCP_WALL_PAGES is off unless it's on, and anything else stops start-up", () => {

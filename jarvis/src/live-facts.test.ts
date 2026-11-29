@@ -255,6 +255,19 @@ test("with JARVIS_WALL_PAGES, he's told his code opens pages when he says show m
   assert.ok(factsWiring({ ...wiringConfig, wall: false, wallPages: "words" }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).relevant.includes("wall"), "the hub's wall switch matters with only the pages on");
 });
 
+test("with the hub's built page listed, he's told about show_cards, that only Phil's words keep a page, and never the kept pages' short names", () => {
+  const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "words" | "on" = "on", showCards = true) => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids, showCards }).input);
+  const tool = "you can make a page with show_cards";
+  assert.ok(facts(["server", "built", "kepta"]).includes(tool));
+  assert.ok(facts(["server", "built", "kepta"]).includes("by its short name: server, built."), "kept pages' names mean nothing to him");
+  assert.ok(facts(["server", "built"]).includes("when he says keep this page out loud"));
+  assert.ok(facts(["server", "built"], "off").includes("Only his spoken words keep one"));
+  assert.ok(!facts(["server", "train"]).includes(tool), "not while the hub's built pages are off");
+  assert.ok(!facts(null).includes(tool));
+  assert.ok(!facts(["server", "built"], "wake", "words").includes(tool), "only with JARVIS_WALL_PAGES=on");
+  assert.ok(!facts(["server", "built"], "wake", "on", false).includes(tool), "not when his MCP server wasn't given the tool, because the page wasn't listed as he started");
+});
+
 test("the brain's summary is in the facts only with it on, outside a guest chat, and with the hub's wall on", () => {
   const config = { ...wiringConfig, wallBrain: true };
   assert.equal(factsWiring(config, { voice: "kokoro", guest: false, hubOn: true, atHub: null }).input.wallBrain, true);

@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { hubActionTools, hubReadTools, hubWallTools } from "./hub-tools.js";
+import { hubActionTools, hubReadTools, hubWallToolsFor } from "./hub-tools.js";
 
 export const standInHubFile = fileURLToPath(new URL("./stand-in-hub.js", import.meta.url));
 export const hubReadToolNames = hubReadTools;
@@ -17,7 +17,7 @@ function field(value: unknown, key: string): unknown {
 }
 
 export function hubToolNames(env: Record<string, string | undefined>): string[] {
-  const wall = env.MCP_WALL_PAGES === "on" ? hubWallTools : [];
+  const wall = hubWallToolsFor({ wallPages: env.MCP_WALL_PAGES === "on", builtPages: env.MCP_BUILT_PAGES === "on" });
   return env.MCP_ACTIONS === "on" ? [...hubReadToolNames, ...wall, ...hubActionToolNames] : [...hubReadToolNames, ...wall];
 }
 

@@ -88,14 +88,14 @@ function fakeApi(data: unknown = { ok: true, problems: [] }) {
   return { get, post, remove, calls };
 }
 
-async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false) {
+async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -795,6 +795,47 @@ test("open_wall_page takes one page name of lowercase letters and nothing else, 
     assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, page);
   }
   assert.deepEqual(api.calls, []);
+});
+
+test("show_cards is offered only with MCP_WALL_PAGES and MCP_BUILT_PAGES on, and posts the title and card names as Jarvis, nothing else", async () => {
+  for (const actions of [false, true]) {
+    const off = await connect(fakeApi(), actions);
+    assert.ok(!(await off.listTools()).some((tool) => tool.name === "show_cards"), `off, with actions ${actions}`);
+    const pagesOnly = await connect(fakeApi(), actions, true);
+    const listed = (await pagesOnly.listTools()).map((tool) => tool.name);
+    assert.ok(listed.includes("open_wall_page") && !listed.includes("show_cards"), `built pages off at the hub, with actions ${actions}`);
+    const builtOnly = await connect(fakeApi(), actions, false, true);
+    assert.ok(!(await builtOnly.listTools()).some((tool) => tool.name === "show_cards"), `wall pages off, with actions ${actions}`);
+    const api = fakeApi({ open: "built", cards: ["train", "weather"], seconds: 120 });
+    const on = await connect(api, actions, true, true);
+    const tool = (await on.listTools()).find((one) => one.name === "show_cards");
+    assert.ok(tool !== undefined, `on, with actions ${actions}`);
+    for (const words of [/two minutes/, /guests included/, /fixed grid/, /keep this page/, /never what the cards say/, /WALL_BUILT_PAGES/, /train, weather, reminder, morning, music, deals, server, backup, alerts, notes/]) assert.match(tool.description ?? "", words);
+    const reply = await on.callTool("show_cards", { title: "Tomorrow", cards: ["train", "weather"] });
+    assert.deepEqual(api.calls, ['POST /wall/built {"title":"Tomorrow","cards":["train","weather"],"by":"jarvis"}']);
+    assert.equal((reply.result as { content: Array<{ text: string }> }).content[0].text, JSON.stringify({ open: "built", cards: ["train", "weather"], seconds: 120 }));
+  }
+});
+
+test("show_cards refuses unknown cards, too few or too many, a long title and markup without calling the API", async () => {
+  const api = fakeApi();
+  const on = await connect(api, false, true, true);
+  const bad = [
+    { title: "Tomorrow", cards: ["train"] },
+    { title: "Tomorrow", cards: ["train", "weather", "reminder", "morning", "music", "deals", "server"] },
+    { title: "Tomorrow", cards: ["train", "calendar"] },
+    { title: "Tomorrow", cards: ["train", "Weather"] },
+    { title: "x".repeat(41), cards: ["train", "weather"] },
+    { title: "<b>Tomorrow</b>", cards: ["train", "weather"] },
+    { title: "[x](https://example.org)", cards: ["train", "weather"] },
+    { title: "", cards: ["train", "weather"] },
+    { title: "Tomorrow", cards: ["train", "weather"], keep: true },
+  ];
+  for (const input of bad) {
+    const reply = await on.callTool("show_cards", input);
+    if (!("keep" in input)) assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, JSON.stringify(input));
+  }
+  assert.deepEqual(api.calls, ['POST /wall/built {"title":"Tomorrow","cards":["train","weather"],"by":"jarvis"}'], "an extra keep is dropped: only Phil's words keep a page");
 });
 
 test("get_media asks GET /media, works read-only, returns the page as text, and says what each part is for, that it only reads and when it fails", async () => {

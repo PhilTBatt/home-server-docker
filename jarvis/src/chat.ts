@@ -222,7 +222,7 @@ export type ChatDeps = {
 
 export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
-export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; himself?: boolean };
+export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
 
 export const neverMindNote = "left there, so nothing was asked";
 
@@ -1056,6 +1056,12 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
   }
   if (state.guest || heldForGuest(state)) {
     await sayLine(deps, state, { say: state.guest ? notInGuestSay : guestHeldSay });
+    return;
+  }
+  if (word.kind === "keep page" || word.kind === "forget page") {
+    const signal = deps.closing ?? new AbortController().signal;
+    const reply = word.kind === "keep page" ? await deps.wallWords?.keep?.(signal) : await deps.wallWords?.forget?.(word.id, signal);
+    await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
     return;
   }
   const signal = deps.closing ?? new AbortController().signal;

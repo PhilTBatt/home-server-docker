@@ -54,7 +54,7 @@ import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
 import { readRecords, timelinePage, type DecisionRecord } from "./modules/wall/timeline.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
-import { wallPages } from "./modules/wall/pages.js";
+import { hiddenNow, wallPages } from "./modules/wall/pages.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import type { Status } from "./modules/system/alerts.js";
 import { createNetwork, type Network } from "./modules/network/network.js";
@@ -80,9 +80,11 @@ import { createGithub } from "./modules/github/read.js";
 import { github } from "./modules/github/routes.js";
 import type { Github } from "./modules/github/types.js";
 import { githubPage } from "./modules/wall/github.js";
+import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
+import { builtRoutes } from "./modules/wall/built-routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -218,6 +220,11 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const updatesReader = options.config.updates.on ? (options.updates ?? createUpdates({ log: (facts) => app.log.info({ updates: facts }, "read the update count") })) : undefined;
   app.register(updatesRoutes, { prefix: "/updates", updates: updatesReader });
   const updatesRead = updatesReader === undefined ? undefined : () => updatesReader.read();
+  const builtStore = features.wall && options.config.wall.builtPages ? (options.builtPages ?? createBuiltPages({ file: options.builtPagesFile, log: (facts, line) => (facts.event === "kept" || facts.event === "forgot" ? app.log.info({ builtPages: facts }, line) : app.log.warn({ builtPages: facts }, line)) })) : undefined;
+  const builtShelf = (): BuiltCard[] => {
+    const on: Record<BuiltCard, boolean> = { train: shown.trains !== undefined, weather: forecastReader !== undefined && options.config.wall.weather, reminder: shown.reminders !== undefined, morning: shown.morning !== undefined, music: shown.playing !== undefined, deals: shown.deals !== undefined, server: shown.doctor !== undefined, backup: true, alerts: true, notes: shown.notes !== undefined };
+    return (Object.keys(on) as BuiltCard[]).filter((card) => on[card]);
+  };
   const forecastReader = options.config.forecast.on ? (options.forecast ?? createForecast(options.config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") })) : undefined;
   app.register(forecastRoutes, { prefix: "/forecast", forecast: forecastReader, compare: options.config.forecast.source === "both" });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
@@ -236,7 +243,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       return todayPage(feed.answer(-1, reach, mostToday), reach, new Date());
     },
     phone: features.findPhone ? async () => phonePage(phoneWatch.view(), options.config.phone) : undefined,
-    pages: async () => pageMap(wallPages, Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), options.config.wall.privatePages, guestNow()),
+    pages: async () => {
+      const kept = builtStore === undefined ? [] : keptAsPages(await builtStore.list());
+      return pageMap([...wallPages.filter((page) => page.id !== "built" || builtStore !== undefined), ...kept], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
+    },
     health: doctorShown === undefined ? undefined : async () => {
       const [report, status, beszel, kuma] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null), beszelRead === undefined ? undefined : beszelRead().catch(() => null), kumaRead === undefined ? undefined : kumaRead().catch(() => null)]);
       return healthPage(report, status, beszel, kuma);
@@ -251,6 +261,11 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     media: mediaReader === undefined ? undefined : async () => mediaReader.page(),
     weather: forecastReader === undefined || !options.config.wall.weather ? undefined : async () => weatherPage(forecastReader.read()),
     github: githubReader === undefined ? undefined : async () => githubPage(githubReader.read(), guestNow()),
+    built: builtStore === undefined ? undefined : async () => {
+      const showing = builtStore.showing();
+      const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;
+      return builtPage(showing, builtShelf(), (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), weather);
+    },
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);
@@ -258,7 +273,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     },
   };
   const desk = options.jarvisDesk ?? createJarvisDesk();
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(wand, { on: features.wall && options.config.wall.wand, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {

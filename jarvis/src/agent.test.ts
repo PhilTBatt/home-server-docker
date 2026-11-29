@@ -1019,12 +1019,23 @@ test("with the hub's tools and the look-up tool, both servers are there, the hub
   assert.equal("hooks" in agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, web }), false);
 });
 
-test("with the wall's pages on, the engine may open a wall page by name with nothing asked, and the hub's server is told to give the tool", () => {
+test("with the wall's pages on, the engine may open a wall page by name with nothing asked, and the hub's server is told to give the tool; show_cards only with the hub's built pages on too", () => {
   const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true } });
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }, alwaysLoad: true } });
   assert.ok(options.allowedTools?.includes("mcp__hub__open_wall_page"));
-  assert.equal("hooks" in options, false, "no yes is asked for it");
-  assert.ok(!agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).allowedTools?.includes("mcp__hub__open_wall_page"));
+  assert.ok(!options.allowedTools?.includes("mcp__hub__show_cards"), "not while the hub's built pages are off");
+  assert.equal(options.allowedTools?.length, 35 + 1, "the 35 read tools and open_wall_page");
+  assert.equal("hooks" in options, false, "no yes is asked");
+  const built = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true, builtPages: true } });
+  assert.deepEqual(built.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on" }, alwaysLoad: true } });
+  assert.ok(built.allowedTools?.includes("mcp__hub__show_cards"), "showing cards is allowed like opening a page");
+  assert.equal(built.allowedTools?.length, 35 + 2, "the 35 read tools and the two wall tools");
+  assert.equal("hooks" in built, false, "no yes is asked for either");
+  const plain = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).allowedTools ?? [];
+  assert.ok(!plain.includes("mcp__hub__open_wall_page") && !plain.includes("mcp__hub__show_cards"));
+  assert.equal(plain.length, 35);
+  const builtAlone = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, builtPages: true } }).allowedTools ?? [];
+  assert.equal(builtAlone.length, 35, "built pages alone give nothing");
 });
 
 test("a guest chat is started with no hub, as jarvis.ts does, so it gets no MCP server, no hub tool by name and no yes hook, the media tools included", () => {

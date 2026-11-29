@@ -69,7 +69,7 @@ test("reads every setting into its own field", () => {
     modes: { bedtimeFrom: null, bedtimeUntil: null },
     phone: { ring: "once", seconds: 30 },
     spotify: { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" },
-    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" },
+    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false },
     login: { guard: false, sessions: false },
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -882,14 +882,14 @@ test("SESSIONS must be written out, as exactly on or off, and needs no other set
 
 test("the wall's token and speaking style are only needed while WALL is on", () => {
   const off = readConfig({ ...complete, WALL: "off", WALL_TOKEN: undefined, WALL_SPEAKING: undefined });
-  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" });
+  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
   assert.equal(off.features.wall, false);
   assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined }), { message: "Missing settings in api/.env: WALL_TOKEN" });
   assert.throws(() => readConfig({ ...complete, WALL_SPEAKING: "" }), { message: "Missing settings in api/.env: WALL_SPEAKING" });
 });
 
 test("the wall can speak with the string instead of the wobble", () => {
-  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" });
+  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
 });
 
 test("the wall's speaking style is one of the two by name", () => {
@@ -950,7 +950,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, built\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1213,6 +1213,15 @@ test("WALL_WEATHER_TOP is off unless set to calm or on, does nothing without FOR
   assert.equal(readConfig({ ...complete, WALL_WEATHER_TOP: "off" }).wall.weatherTop, "off");
   for (const value of ["yes", "ripples", "On"]) assert.throws(() => readConfig({ ...complete, ...forecastOn, WALL_WEATHER_TOP: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_WEATHER_TOP (off or calm or on)" }, value);
   for (const value of ["calm", "on"] as const) assert.equal(readConfig({ ...complete, FORECAST: "off", WALL_WEATHER_TOP: value }).wall.weatherTop, value, "without FORECAST the API still starts, and the hub draws nothing, like WALL_NOTES without MEMORY_INBOX");
+});
+
+test("WALL_BUILT_PAGES is off unless set to on, needs WALL, isn't a switch chore, and anything else is refused", () => {
+  assert.equal(readConfig(complete).wall.builtPages, false);
+  assert.equal(readConfig({ ...complete, WALL_BUILT_PAGES: "on" }).wall.builtPages, true);
+  assert.equal(readConfig({ ...complete, WALL_BUILT_PAGES: "off" }).wall.builtPages, false);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_BUILT_PAGES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_BUILT_PAGES (off or on)" }, value);
+  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_BUILT_PAGES: "on" }), /WALL_BUILT_PAGES \(on needs WALL=on too\)/);
+  assert.equal(Object.keys(readConfig({ ...complete, WALL_BUILT_PAGES: "on" }).features).length, 23);
 });
 
 test("the GitHub page is off by default, and its token isn't read while it's off", () => {

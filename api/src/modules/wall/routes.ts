@@ -9,6 +9,7 @@ import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
 import type { WeatherTop } from "./weather.js";
+import { keptAsPages, keptIds, type BuiltPages } from "./built.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
@@ -53,7 +54,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -209,7 +210,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.get("/pages", quiet, async (_request, reply) => {
-    return reply.header("cache-control", "no-store").send({ pages: wallPages.filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), seconds: pageShownMs / 1000 });
+    const kept = options.built === undefined ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: options.settings.privatePages.includes("built") }));
+    return reply.header("cache-control", "no-store").send({ pages: [...wallPages.filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept], seconds: pageShownMs / 1000 });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {
@@ -220,19 +222,22 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
 
   app.post("/page", { bodyLimit }, async (request, reply) => {
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
-    if (!isPageId(body.page)) return reply.code(400).send(noSuchPage);
+    const keptId = options.built !== undefined && typeof body.page === "string" && (keptIds as readonly string[]).includes(body.page) ? body.page : null;
+    if (keptId === null && !isPageId(body.page)) return reply.code(400).send(noSuchPage);
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
-    if (switchedOffPage(body.page)) {
-      app.log.info({ page: { id: body.page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
+    const page = keptId === null ? (body.page as string) : "built";
+    if (switchedOffPage(page)) {
+      app.log.info({ page: { id: page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
       return reply.code(404).send(pageSwitchedOff);
     }
-    if (hidden(body.page)) {
-      app.log.info({ page: { id: body.page, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
+    if (hidden(page)) {
+      app.log.info({ page: { id: page, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
       return reply.code(403).send(privateInGuest);
     }
-    desk.openPage(body.page, body.by, now());
-    app.log.info({ page: { id: body.page, by: body.by } }, "a page was opened on the wall");
-    return { open: body.page, seconds: pageShownMs / 1000 };
+    if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return reply.code(400).send(noSuchPage);
+    desk.openPage(page, body.by, now());
+    app.log.info({ page: { id: keptId ?? page, by: body.by } }, "a page was opened on the wall");
+    return { open: keptId ?? page, seconds: pageShownMs / 1000 };
   });
 
   app.post("/page/back", { bodyLimit }, async (request, reply) => {

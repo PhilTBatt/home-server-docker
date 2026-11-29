@@ -205,18 +205,20 @@ test("only the hub tools Jarvis knows are taken: the read tools, plus the action
 });
 
 test("on the plain engine, open_wall_page is taken only with the wall's pages on, and needs no yes; over a real pipe the server is told to give it", async () => {
-  const listed = ["get_status", "open_wall_page"].map((name) => ({ name, inputSchema: { type: "object" } }));
+  const listed = ["get_status", "open_wall_page", "show_cards"].map((name) => ({ name, inputSchema: { type: "object" } }));
   const lister = fakeConnection({ listTools: async () => ({ tools: listed }) });
   assert.deepEqual((await startHubTools(server, () => assert.fail("no note expected"), async () => lister.connection))?.definitions.map((tool) => tool.name), ["get_status"]);
-  const paged = await startHubTools({ ...server, wallPages: true }, () => assert.fail("no note expected"), async () => lister.connection);
-  assert.deepEqual(paged?.definitions.map((tool) => tool.name), ["get_status", "open_wall_page"]);
+  assert.deepEqual((await startHubTools({ ...server, wallPages: true }, () => assert.fail("no note expected"), async () => lister.connection))?.definitions.map((tool) => tool.name), ["get_status", "open_wall_page"], "show_cards only with the hub's built pages on too");
+  const paged = await startHubTools({ ...server, wallPages: true, builtPages: true }, () => assert.fail("no note expected"), async () => lister.connection);
+  assert.deepEqual(paged?.definitions.map((tool) => tool.name), ["get_status", "open_wall_page", "show_cards"]);
   assert.equal(paged?.needsYes?.("open_wall_page"), false);
+  assert.equal(paged?.needsYes?.("show_cards"), false, "showing cards is like opening a page: no yes");
   const dir = await mkdtemp(join(tmpdir(), "jarvis-hub-client-"));
   try {
     const log = join(dir, "calls.jsonl");
-    const hub = await startHubTools({ command: process.execPath, args: [standInHubFile, log], token: "hub-token", wallPages: true }, () => assert.fail("no note expected"), connectOverStdio, 10_000);
+    const hub = await startHubTools({ command: process.execPath, args: [standInHubFile, log], token: "hub-token", wallPages: true, builtPages: true }, () => assert.fail("no note expected"), connectOverStdio, 10_000);
     stillOpen.add(() => hub?.close());
-    assert.deepEqual(hub?.definitions.map((tool) => tool.name), [...hubReadToolNames, "open_wall_page"]);
+    assert.deepEqual(hub?.definitions.map((tool) => tool.name), [...hubReadToolNames, "open_wall_page", "show_cards"]);
     await hub?.run("open_wall_page", { page: "server" });
     await hub?.close();
     const calls = (await readFile(log, "utf8")).trim().split("\n").map((line) => JSON.parse(line) as HubCall);

@@ -12,7 +12,7 @@ import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
-const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" };
+const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
 
 async function buildApp(features: Features = allOn, waitMs = 40, picture?: () => Promise<WallPicture>, logs?: string[], guard = false, events?: EventSink) {
   const clock = { at: 1_000_000 };
@@ -362,10 +362,10 @@ test("a page that gives its details only while open, and has none because its sw
   const logs: string[] = [];
   const { app } = await pagesApp({ pageDetails: { brain: async () => ({ kind: "brain" }) }, logs });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages" })).json();
-  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => id !== "network" && id !== "media" && id !== "weather" && id !== "github"));
+  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => id !== "network" && id !== "media" && id !== "weather" && id !== "github" && id !== "built"));
   assert.ok(!JSON.stringify(listed).includes("what's new to watch"), "Jarvis isn't told the media page's words while it's off");
   assert.ok(!JSON.stringify(listed).includes("weather"), "nor the weather page's");
-  for (const page of ["media", "network", "weather", "github"]) {
+  for (const page of ["media", "network", "weather", "github", "built"]) {
     const refused = await app.inject({ method: "POST", url: "/wall/page", payload: { page, by: "words" } });
     assert.deepEqual([refused.statusCode, refused.json()], [404, pageSwitchedOff], page);
   }
@@ -373,7 +373,7 @@ test("a page that gives its details only while open, and has none because its sw
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "brain", by: "words" } })).statusCode, 200, "an open-only page with details opens");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "words" } })).statusCode, 200, "a page that isn't open-only opens without details, as its card");
   const refusedLines = logs.map((line) => JSON.parse(line)).filter((line) => line.page?.refused === "switched off");
-  assert.deepEqual(refusedLines.map((line) => line.page), [{ id: "media", by: "words", refused: "switched off" }, { id: "network", by: "words", refused: "switched off" }, { id: "weather", by: "words", refused: "switched off" }, { id: "github", by: "words", refused: "switched off" }]);
+  assert.deepEqual(refusedLines.map((line) => line.page), [{ id: "media", by: "words", refused: "switched off" }, { id: "network", by: "words", refused: "switched off" }, { id: "weather", by: "words", refused: "switched off" }, { id: "github", by: "words", refused: "switched off" }, { id: "built", by: "words", refused: "switched off" }]);
   const on = await pagesApp({ pageDetails: openOnlyDetails });
   assert.deepEqual((await on.app.inject({ method: "GET", url: "/wall/pages" })).json().pages.map((page: { id: string }) => page.id), pageIds, "with them on every page is listed");
 });
