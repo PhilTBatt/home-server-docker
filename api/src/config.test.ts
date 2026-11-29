@@ -950,7 +950,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, built\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, built, modes\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1242,4 +1242,12 @@ test("GITHUB doesn't join the hub's own switch list, and the catch-up token is s
   const config = readConfig({ ...complete, GITHUB: "on", GITHUB_TOKEN: "github_pat_test_0123456789abcdefghij" });
   assert.equal(Object.keys(config.features).length, 23);
   assert.equal(config.catchUp.token, "");
+});
+
+test("WALL_MODE_LOOKS is off unless set to on, does nothing without MODES, and anything else is refused", () => {
+  assert.equal(readConfig(complete).wall.modeLooks, undefined, "left out, the wall's settings are as they were");
+  assert.equal(readConfig({ ...complete, WALL_MODE_LOOKS: "off" }).wall.modeLooks, undefined);
+  assert.equal(readConfig({ ...complete, WALL_MODE_LOOKS: "on" }).wall.modeLooks, true);
+  assert.equal(readConfig({ ...complete, MODES: "off", WALL_MODE_LOOKS: "on" }).wall.modeLooks, true, "without MODES the API still starts, and the hub sends no look, like WALL_MUSIC without SPOTIFY");
+  for (const value of ["yes", "On", "gaming"]) assert.throws(() => readConfig({ ...complete, WALL_MODE_LOOKS: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MODE_LOOKS (off or on)" }, value);
 });

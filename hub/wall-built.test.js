@@ -187,7 +187,7 @@ test("the built page is wired into the wall with its own class names, paused unl
   const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.match(js, /stage\.classList\.toggle\("built-shown", shown\)/);
-  assert.match(js, /"built-shown", "gh-shown", /);
+  assert.match(js, /"built-shown", (?:"[a-z-]+", )*"gh-shown", /);
   const section = /<section id="built"[\s\S]*?\n      <\/section>\n/.exec(html)?.[0] ?? "";
   assert.ok(section.length > 0);
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^bp-/, one);

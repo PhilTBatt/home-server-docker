@@ -56,6 +56,7 @@ import { pageMap } from "./modules/wall/page-map.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
 import { hiddenNow, wallPages } from "./modules/wall/pages.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
+import { modesPage } from "./modules/wall/modes-page.js";
 import type { Status } from "./modules/system/alerts.js";
 import { createNetwork, type Network } from "./modules/network/network.js";
 import { network } from "./modules/network/routes.js";
@@ -193,9 +194,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     morning: features.morning && options.morning !== undefined ? (now) => (options.morning as Morning).view(now) : undefined,
     notes: features.memoryInbox && options.config.wall.notes ? () => (options.inboxDays ?? inboxDays)() : undefined,
     queue: spotifyParts === undefined || !options.config.wall.music ? undefined : () => spotifyParts.client.queue(),
+    sessions: features.sessions && options.sessions !== undefined ? () => (options.sessions as Sessions).list() : undefined,
     ...options.wallSources,
   };
-  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null }, new Date()));
+  const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true }, new Date()));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const jarvisSwitches = createJarvisSwitches();
@@ -266,6 +268,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;
       return builtPage(showing, builtShelf(), (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), weather);
     },
+    modes: features.modes && options.modes !== undefined && options.config.wall.modeLooks === true ? async () => modesPage((options.modes as Modes).view()) : undefined,
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);

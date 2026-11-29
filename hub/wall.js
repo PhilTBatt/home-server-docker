@@ -22,6 +22,7 @@ import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-musi
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
+import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -47,7 +48,7 @@ export const aside = { x: 400, y: 375 };
 export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "gh-shown", "networked", "watching-media", "weathered"];
 export const keepOutMs = 1_000;
 
 /**
@@ -443,7 +444,7 @@ function jarvisSpot() {
  * @returns {import("./wall-logic.js").Middle}
  */
 function currentMiddle() {
-  const picture = state.picture;
+  const picture = state.picture === null ? null : lookedPicture(state.picture, modeLook(state.picture), pages.privateNow);
   if (picture === null || picture.phase === "bedtime") return null;
   const now = Date.now();
   if (state.arrival !== null && now >= state.arrivalUntil) state.arrival = null;
@@ -556,7 +557,8 @@ function showCard(now) {
   const weatherShown = showWeather(open, now);
   const githubShown = showGithub(open, now);
   const builtShown = showBuilt(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown) {
+  const modesShown = showModes(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2431,6 +2433,87 @@ byId("visualiser").replaceChildren(
   }),
 );
 
+/**
+ * @param {import("./wall-modes.js").ModeLook} look
+ * @param {WallPicture | null} picture
+ * @param {number} now
+ */
+function showLook(look, picture, now) {
+  applyLook(document.body.classList, look);
+  const note = lookNote(picture, look, now);
+  const box = byId("ml-note");
+  setText(box, note.text);
+  box.hidden = note.text === "" || pages.opened !== null;
+  box.classList.toggle("ml-warm", note.warm);
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showModes(open, now) {
+  const box = byId("modes");
+  const got = open?.page.id === "modes" ? detailsShown(detail, "modes", Date.now()) : null;
+  const page = isModesPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("moded", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) return false;
+  setText(byId("mo-by"), byLine(open.page.by) || "On the wall");
+  byId("mo-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = modesView(page, now);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.style.setProperty("--mo-now", view.colour);
+  setText(byId("mo-title"), view.title);
+  setText(byId("mo-line"), view.line);
+  /** @param {string} tag @param {string} className @param {string} text */
+  const worded = (tag, className, text) => {
+    const one = made(tag, className);
+    one.textContent = text;
+    return one;
+  };
+  byId("mo-cards").replaceChildren(
+    ...view.cards.map((card) => {
+      const one = made("section", `mo-card${card.now ? " mo-here" : ""}`);
+      one.setAttribute("aria-label", card.now ? `${card.name}, the mode now` : card.name);
+      one.style.setProperty("--mo-c", card.colour);
+      one.style.setProperty("--mo-d", `${card.delay}s`);
+      const dot = made("span", "mo-dot");
+      dot.setAttribute("aria-hidden", "true");
+      const top = made("span", "mo-card-top");
+      top.append(dot, worded("span", "mo-name", card.name));
+      if (card.now) top.append(worded("span", "mo-tag", "Now"));
+      one.append(top, worded("span", "mo-rule", card.rule));
+      return one;
+    }),
+  );
+  byId("mo-says").replaceChildren(
+    ...view.cards.map((card) => {
+      const one = made("div", `mo-say${card.now ? " mo-here" : ""}`);
+      one.style.setProperty("--mo-d", `${card.delay}s`);
+      const name = worded("span", "mo-say-name", card.name);
+      name.style.color = card.colour;
+      one.append(name, worded("span", "mo-say-wall", card.wall));
+      return one;
+    }),
+  );
+  /** @param {string} className */
+  const layers = (className) =>
+    view.cards.map((card) => {
+      const one = made("span", `${className}${card.now ? " mo-here" : ""}`);
+      one.style.setProperty("--mo-c", card.colour);
+      one.style.setProperty("--mo-d", `${card.delay}s`);
+      one.style.setProperty("--mo-o", String(card.glow));
+      return one;
+    });
+  byId("mo-rings").replaceChildren(...layers("mo-ring"));
+  byId("mo-glows").replaceChildren(...layers("mo-glow"));
+  return true;
+}
+
 export function render() {
   const picture = state.picture;
   const now = Date.now();
@@ -2449,7 +2532,9 @@ export function render() {
     state.signKey = key;
     state.signAt = now;
   }
-  const resting = restingNow({ minutes: picture?.standby ?? null, lastSignAt: state.signAt, now, signs });
+  const look = modeLook(picture);
+  showLook(look, picture, now);
+  const resting = restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, look), lastSignAt: state.signAt, now, signs }), look, document.body.classList.contains("captioned"));
   if (state.resting && !resting) state.wokeAt = now;
   state.resting = resting;
   document.body.classList.toggle("resting", resting);
@@ -2481,9 +2566,10 @@ export function render() {
   countdown.toggleAttribute("hidden", counting === null || picture?.phase === "bedtime");
   if (counting !== null) countdownLeft.setAttribute("stroke-dashoffset", String(-(1 - counting.fraction) * circumference));
   if (picture !== null) {
-    showMiddle(chosen, picture);
-    showOrbit(picture, pages.opened !== null ? pages.opened.page.id : middleKey(chosen), accent);
-    showFireflies(picture);
+    const looked = lookedPicture(picture, look, pages.privateNow);
+    showMiddle(chosen, looked);
+    showOrbit(looked, pages.opened !== null ? pages.opened.page.id : middleKey(chosen), accent);
+    showFireflies(looked);
     showArcs(picture);
     setText(byId("quiet-clock"), londonClock(new Date()));
     setText(byId("quiet-words"), bedtimeLine(picture));
@@ -2558,8 +2644,10 @@ async function followPicture(signal) {
       if (!response.ok) throw new Error(`the hub answered ${response.status}`);
       /** @type {WallPicture} */
       const picture = await response.json();
-      const arrived = arrivalsBetween(state.lastItems, picture.items);
-      state.lastItems = picture.items;
+      const look = modeLook(picture);
+      const shownItems = lookedPicture(picture, look, pages.privateNow).items;
+      const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
+      state.lastItems = shownItems;
       state.picture = picture;
       state.pictureAt = Date.now();
       state.pictureFailures = 0;

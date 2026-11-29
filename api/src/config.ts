@@ -70,6 +70,7 @@ export type WallSettings = {
   weather: boolean;
   weatherTop: (typeof weatherTops)[number];
   builtPages: boolean;
+  modeLooks?: boolean;
 };
 
 export type CatchUpSettings = {
@@ -313,6 +314,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, features.wall), privatePages: privatePages ?? [], remote: readChoice("WALL_REMOTE", ["off", "on"] as const, false) === "on", standby: standby ?? null, notes: readChoice("WALL_NOTES", ["off", "on"] as const, false) === "on", music: readChoice("WALL_MUSIC", ["off", "on"] as const, false) === "on", lookUps: readChoice("WALL_LOOKUPS", ["off", "on"] as const, false) === "on", wand: readChoice("WAND", ["off", "on"] as const, false) === "on", weather: readChoice("WALL_WEATHER", ["off", "on"] as const, false) === "on", weatherTop: readChoice("WALL_WEATHER_TOP", weatherTops, false), builtPages: readChoice("WALL_BUILT_PAGES", ["off", "on"] as const, false) === "on" };
   if (wall.wand && !features.wall) notAllowed.push("WAND (on needs WALL=on too)");
   if (wall.builtPages && !features.wall) notAllowed.push("WALL_BUILT_PAGES (on needs WALL=on too)");
+  if (readChoice("WALL_MODE_LOOKS", ["off", "on"] as const, false) === "on") wall.modeLooks = true;
   const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on" };
   const projectorHost = read("PROJECTOR_HOST", features.projector);
   if (projectorHost !== "" && !privateIPv4(projectorHost)) notAllowed.push("PROJECTOR_HOST (the projector's own address on your home network, like 192.168.1.23: an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x)");

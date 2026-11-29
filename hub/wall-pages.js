@@ -3,7 +3,7 @@
 export const pageGroups = [
   { name: "Your day", tone: "yellow", ids: ["train", "weather", "reminder", "music"] },
   { name: "The server", tone: "mint", ids: ["server", "health", "switches", "security", "code", "github", "backup", "alerts"] },
-  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "pages"] },
+  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "modes", "pages"] },
   { name: "Around the house", tone: "purple", ids: ["phone", "network", "media", "deals"] },
   { name: "Pages Jarvis made", tone: "mint", ids: ["built", "kepta", "keptb", "keptc", "keptd", "kepte", "keptf", "keptg", "kepth", "kepti", "keptj", "keptk", "keptl"] },
 ];

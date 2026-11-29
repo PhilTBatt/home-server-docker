@@ -2,11 +2,13 @@ import type { WallSettings } from "../../config.js";
 import type { Mode, ModeView } from "../modes/modes.js";
 import type { MorningPhase, MorningView } from "../morning/morning.js";
 import type { Reminder } from "../reminders/reminders.js";
+import type { Session } from "../sessions/sessions.js";
 import type { Item, Playing } from "../spotify/client.js";
 import type { DoctorReport } from "../system/doctor.js";
 import type { Problem } from "../system/alerts.js";
 import type { BackupState } from "../system/backup.js";
 import { clockMinutes, clockText, londonNow, type AlertSettings } from "../trains/alerts.js";
+import { modeLooksOf, type ModeLooks } from "./modes-page.js";
 
 export const pictureKeptMs = 20_000;
 export const wallDoctorMs = 5 * 60_000;
@@ -22,7 +24,7 @@ export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
 export type WallTimer = { text: string; due: string; from: string };
-export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null };
+export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks };
 
 export type WallSources = {
   mode?: () => ModeView;
@@ -36,6 +38,7 @@ export type WallSources = {
   morning?: (now: Date) => MorningView;
   notes?: () => Promise<WallNotes>;
   queue?: () => Promise<{ next: Item[] }>;
+  sessions?: () => Session[];
 };
 
 export type WallMusic = { progressMs: number | null; durationMs: number | null; device: string | null; next: { title: string; by: string }[] };
@@ -49,7 +52,7 @@ export function deviceWord(type: string | null): string | null {
 
 export type WallNotes = { count: number; days: (string | null)[] };
 
-export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; trainAlerts: AlertSettings | null; waitMs?: number };
+export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean };
 
 const weekdays: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
@@ -232,6 +235,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     timers,
     playing: song,
     morning: sources.morning === undefined ? null : (({ phase, at, snoozedUntil }) => ({ phase, at, snoozedUntil }))(sources.morning(now)),
+    ...(settings.modeLooks === true && view !== null ? { modeLooks: modeLooksOf(view, sources.sessions) } : {}),
   };
 }
 

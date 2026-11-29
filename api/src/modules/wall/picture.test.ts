@@ -232,3 +232,16 @@ test("with WALL_MUSIC, a song playing brings its progress, length, the kind of d
 test("a device's kind is said in plain words, and any kind Spotify adds later is just a device", () => {
   assert.deepEqual([deviceWord("Computer"), deviceWord("Smartphone"), deviceWord("Speaker"), deviceWord("TV"), deviceWord("Something new"), deviceWord(null)], ["a computer", "a phone", "a speaker", "a TV", "a device", null]);
 });
+
+test("the mode's look joins the picture only with WALL_MODE_LOOKS on and a mode to read, and the picture is otherwise as before", async () => {
+  const sources = { problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }) };
+  const bedtime = { ...sources, mode: () => ({ mode: "bedtime" as const, since: "2026-11-30T00:00:00.000Z", until: null, by: "schedule" as const, held: 4 }), sessions: () => [{ name: "hub", state: "waiting" as const, since: "", lastSeen: "" }] };
+  const before = await buildPicture(bedtime, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.ok(!("modeLooks" in before));
+  const looked = await buildPicture(bedtime, { speaking: "wobble", trainAlerts: null, modeLooks: true }, morning);
+  assert.deepEqual(looked.modeLooks, { held: 4, sessions: null });
+  const { modeLooks, ...rest } = looked;
+  assert.deepEqual(rest, before, "nothing else in the picture changes");
+  assert.ok(!("modeLooks" in (await buildPicture(sources, { speaking: "wobble", trainAlerts: null, modeLooks: true }, morning))), "with no mode to read, no look");
+  assert.deepEqual((await buildPicture({ ...bedtime, mode: () => ({ ...bedtime.mode(), mode: "coding" as const }) }, { speaking: "wobble", trainAlerts: null, modeLooks: true }, morning)).modeLooks, { held: 4, sessions: { working: 0, waiting: 1 } });
+});

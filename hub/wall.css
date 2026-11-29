@@ -9969,3 +9969,408 @@ body.looking-up .jarvis .sun {
 .pm-wide .pm-status {
   display: none;
 }
+
+.ml-note {
+  position: absolute;
+  left: 56px;
+  bottom: 34px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--muted);
+  transition: opacity 0.6s ease;
+}
+
+.ml-note::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.ml-note.ml-warm {
+  color: var(--warm);
+}
+
+.ml-note.ml-warm::before {
+  background: var(--warm);
+  box-shadow: 0 0 10px var(--warm);
+}
+
+.ml-note[hidden] {
+  display: none;
+}
+
+body.resting .ml-note {
+  opacity: 0.6;
+}
+
+body.ml-gaming .stage > .system,
+body.ml-gaming .stage > .top,
+body.ml-gaming .stage > .clock {
+  filter: opacity(0.45);
+}
+
+body.ml-gaming .jarvis .pose,
+body.ml-gaming .jarvis .label {
+  filter: opacity(0.8);
+}
+
+body.ml-gaming .jarvis .arcs,
+body.ml-gaming .jarvis .moons,
+body.ml-bedtime .jarvis .arcs,
+body.ml-bedtime .jarvis .moons {
+  opacity: 0;
+}
+
+body.ml-gaming .jarvis .moons,
+body.ml-bedtime .jarvis .moons {
+  animation-play-state: paused;
+}
+
+body.ml-bedtime .stage > .system,
+body.ml-bedtime .stage > .top,
+body.ml-bedtime .stage > .clock {
+  filter: opacity(0.25);
+}
+
+body.ml-bedtime .jarvis .pose,
+body.ml-bedtime .jarvis .label {
+  filter: opacity(0.55);
+}
+
+.mo-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --mo-now: var(--accent);
+  --mo-line: #1a2333;
+}
+
+.mo-page[hidden] {
+  display: none;
+}
+
+.stage.moded > .system,
+.stage.moded > .jarvis,
+.stage.moded > .top,
+.stage.moded > .clock,
+.stage.moded > .middle,
+.stage.moded > .morning,
+.stage.moded > .quiet {
+  opacity: 0;
+}
+
+.mo-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mo-by {
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.mo-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.mo-cards {
+  position: absolute;
+  left: 32px;
+  top: 104px;
+  width: 552px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.mo-card {
+  position: relative;
+  isolation: isolate;
+  height: 160px;
+  border-radius: 14px;
+  border: 1.5px solid var(--mo-line);
+  background: #03060a;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mo-card::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  z-index: -1;
+  border-radius: 14px;
+  border: 1.5px solid var(--mo-c);
+  background: rgba(255, 255, 255, 0.04);
+  opacity: 0;
+  pointer-events: none;
+  animation: mo-win 18s linear infinite;
+  animation-delay: var(--mo-d, 0s);
+}
+
+.mo-card.mo-here {
+  box-shadow: inset 0 0 0 1px var(--mo-c);
+}
+
+.mo-card-top {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  position: relative;
+}
+
+.mo-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--mo-c);
+  box-shadow: 0 0 8px var(--mo-c);
+}
+
+.mo-name {
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mo-tag {
+  position: absolute;
+  right: 0;
+  top: -2px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--mo-c);
+  color: var(--mo-c);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mo-rule {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.mo-wall {
+  position: absolute;
+  left: 616px;
+  top: 104px;
+  width: 632px;
+  height: 331px;
+  border-radius: 18px;
+  border: 1px solid var(--mo-line);
+  background: #02040a;
+  overflow: hidden;
+}
+
+.mo-rings,
+.mo-spin {
+  position: absolute;
+  left: 172px;
+  top: 54px;
+  width: 288px;
+  height: 224px;
+}
+
+.mo-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--mo-c);
+  opacity: 0;
+  animation: mo-win 18s linear infinite;
+  animation-delay: var(--mo-d, 0s);
+}
+
+.mo-spin {
+  animation: mo-turn 30s linear infinite;
+}
+
+.mo-moon {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.mo-big {
+  left: 136px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--text);
+}
+
+.mo-small {
+  left: 282px;
+  top: 107px;
+  width: 8px;
+  height: 8px;
+  background: var(--soft);
+}
+
+.mo-glows {
+  position: absolute;
+  left: 292px;
+  top: 142px;
+  width: 48px;
+  height: 48px;
+}
+
+.mo-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--mo-c);
+  box-shadow: 0 0 24px rgba(255, 255, 255, 0.15);
+  opacity: 0;
+  animation: mo-shine 18s linear infinite;
+  animation-delay: var(--mo-d, 0s);
+}
+
+.mo-wall-kicker {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  font-size: 10px;
+  color: #8a96a8;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.mo-says {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  height: 44px;
+}
+
+.mo-say {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0;
+  animation: mo-win 18s linear infinite;
+  animation-delay: var(--mo-d, 0s);
+}
+
+.mo-say-name {
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.mo-say-wall {
+  font-size: 11.5px;
+  color: var(--soft);
+}
+
+.mo-how {
+  position: absolute;
+  left: 616px;
+  top: 454px;
+  width: 632px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.mo-line {
+  position: absolute;
+  left: 32px;
+  bottom: 24px;
+  width: 1216px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mo-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mo-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@keyframes mo-win {
+  0%,
+  15% {
+    opacity: 1;
+  }
+  17%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mo-shine {
+  0%,
+  15% {
+    opacity: var(--mo-o, 1);
+  }
+  17%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mo-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-card::after,
+  .mo-say,
+  .mo-ring,
+  .mo-spin,
+  .mo-glow {
+    animation: none;
+  }
+
+  .mo-card.mo-here::after,
+  .mo-say.mo-here,
+  .mo-ring.mo-here {
+    opacity: 1;
+  }
+
+  .mo-glow.mo-here {
+    opacity: var(--mo-o, 1);
+  }
+}
