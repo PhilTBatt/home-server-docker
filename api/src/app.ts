@@ -72,9 +72,12 @@ import type { Kuma } from "./modules/kuma/types.js";
 import { createUpdates } from "./modules/updates/read.js";
 import { updates as updatesRoutes } from "./modules/updates/routes.js";
 import type { Updates } from "./modules/updates/types.js";
+import { createForecast } from "./modules/forecast/forecast.js";
+import { forecast as forecastRoutes } from "./modules/forecast/routes.js";
+import type { Forecast } from "./modules/forecast/types.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -208,6 +211,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const updatesReader = options.config.updates.on ? (options.updates ?? createUpdates({ log: (facts) => app.log.info({ updates: facts }, "read the update count") })) : undefined;
   app.register(updatesRoutes, { prefix: "/updates", updates: updatesReader });
   const updatesRead = updatesReader === undefined ? undefined : () => updatesReader.read();
+  const forecastReader = options.config.forecast.on ? (options.forecast ?? createForecast(options.config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") })) : undefined;
+  app.register(forecastRoutes, { prefix: "/forecast", forecast: forecastReader, compare: options.config.forecast.source === "both" });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null)),

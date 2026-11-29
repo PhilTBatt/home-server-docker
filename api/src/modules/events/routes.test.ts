@@ -34,6 +34,7 @@ const config: Config = {
   beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
   kuma: { on: false, url: "http://kuma:3001", slug: "" },
   updates: { on: false },
+  forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: false, chores: false, sessions: false, spotify: false, talk: false, wall: true, projector: false, events: true, morning: true, switches: true },
 };
 

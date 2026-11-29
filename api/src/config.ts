@@ -7,6 +7,7 @@ import { readRedirectUri, validClientId, type SpotifySettings } from "./modules/
 import { projectorPowers, type ProjectorSettings } from "./modules/projector/projector.js";
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
 import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
+import { forecastSourceChoices, readCoordinate, sourcesOf, validMetofficeKey, type ForecastSettings } from "./modules/forecast/settings.js";
 import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
 import { defaultKumaUrl, kumaSlug, readKumaUrl, type KumaSettings } from "./modules/kuma/settings.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
@@ -97,6 +98,7 @@ export type Config = {
   beszel: BeszelSettings;
   kuma: KumaSettings;
   updates: { on: boolean };
+  forecast: ForecastSettings;
   features: Features;
 };
 
@@ -382,6 +384,17 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (kumaPage === null) notAllowed.push("KUMA_STATUS_PAGE (the slug of Kuma's status page, the part after /status/ in its address: up to 64 letters and digits, with single dashes between, like home)");
   const kuma: KumaSettings = { on: kumaOn, url: kumaUrl ?? defaultKumaUrl, slug: kumaPage ?? "" };
   const updates = { on: readChoice("SECURITY_UPDATES", ["off", "on"] as const, false) === "on" };
+  const forecastOn = readChoice("FORECAST", ["off", "on"] as const, false) === "on";
+  const forecastSource = forecastOn ? readChoice("FORECAST_SOURCE", forecastSourceChoices, false) : "openmeteo";
+  const latitudeText = forecastOn ? read("FORECAST_LATITUDE", true) : "";
+  const latitude = latitudeText === "" ? 0 : readCoordinate(latitudeText, 90);
+  if (latitude === null) notAllowed.push("FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)");
+  const longitudeText = forecastOn ? read("FORECAST_LONGITUDE", true) : "";
+  const longitude = longitudeText === "" ? 0 : readCoordinate(longitudeText, 180);
+  if (longitude === null) notAllowed.push("FORECAST_LONGITUDE (a longitude in decimal degrees from -180 to 180, like 20.00)");
+  const metofficeKey = forecastOn && sourcesOf(forecastSource).includes("metoffice") ? read("METOFFICE_API_KEY", true) : "";
+  if (metofficeKey !== "" && !validMetofficeKey(metofficeKey)) notAllowed.push("METOFFICE_API_KEY (the Met Office DataHub key: 10 to 400 printable characters with no spaces)");
+  const forecast: ForecastSettings = { on: forecastOn, source: forecastSource, latitude: latitude ?? 0, longitude: longitude ?? 0, metofficeKey };
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -389,5 +402,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, features };
 }

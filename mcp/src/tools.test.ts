@@ -46,6 +46,8 @@ const readPaths: Record<string, string> = {
   get_media: "/media",
   get_deal_status: "/deals/status",
   get_deal_searches: "/deals/searches",
+  get_forecast: "/forecast",
+  get_forecast_compare: "/forecast/compare",
 };
 
 const catchUpTool = "get_catch_up";
@@ -728,6 +730,32 @@ test("get_updates asks GET /updates, returns it as text, and says it's counted h
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_updates", {});
   assert.deepEqual(fake.calls, ["GET /updates"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_forecast asks GET /forecast, returns it as text, and says its sources, its credit, how often it asks, that it only reads, its switch and its 404", async () => {
+  const hour = { at: "2026-11-29T14:00:00.000Z", temp: 7.2, feels: 4.1, rainChance: 70, rainMm: 0.4, sky: "rain", windMph: 12, gustMph: 25, day: true };
+  const page = { on: true, chosen: "openmeteo", sources: [{ source: "openmeteo", state: "ok", why: null, fetchedAt: "2026-11-29T13:55:00.000Z", stale: false, now: hour, hours: [hour], days: [{ date: "2026-11-29", high: 9, low: 3, rainChance: 70, rainMm: 2.1, sky: "rain", sunrise: "07:45", sunset: "15:55" }] }], summary: "7.2\u00b0C and rain now; high 9\u00b0C, low 3\u00b0C", credit: "Weather data by Open-Meteo.com" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_forecast");
+  for (const words of [/Open-Meteo/, /Weather DataHub/, /Global Spot/, /FORECAST_SOURCE/, /chosen is the source the summary comes from/, /stale/, /next 48/, /rainChance/, /windMph/, /sunrise/, /summary/, /Weather data by Open-Meteo\.com/, /Contains Met Office data/, /must go with the forecast wherever it's shown/, /every 15 minutes/, /about 1 km/, /only reads/, /FORECAST, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_forecast", {});
+  assert.deepEqual(fake.calls, ["GET /forecast"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_forecast_compare asks GET /forecast/compare, returns it as text, and says it shows disagreement and not accuracy, sets neither source against a reading, and its 404s", async () => {
+  const page = { leads: [{ hours: 1, temp: { meanAbs: 0.4, n: 20 }, rainChance: { meanAbs: 6, n: 20 } }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_forecast_compare");
+  for (const words of [/Open-Meteo and the Met Office/, /1, 3, 6, 12 and 24 hours ahead/, /mean absolute difference/, /\bn\b/, /last 30 days/, /how much the two disagree, not which is right/, /never call either source more accurate/, /only reads/, /404 while the forecast is switched off \(FORECAST\)/, /unless FORECAST_SOURCE is both/]) assert.match(tool?.description ?? "", words);
+  assert.doesNotMatch(tool?.description ?? "", /reading/);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_forecast_compare", {});
+  assert.deepEqual(fake.calls, ["GET /forecast/compare"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

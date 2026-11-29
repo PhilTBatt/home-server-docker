@@ -115,6 +115,16 @@ export const readTools: ReadTool[] = [
     description: "The searches the deal watcher is set up with: each one's name, query, whether it's switched on or snoozed, when it was last checked, how many listings match now, how many each rule hid, its guide price, any problem, notes on settings that can't do anything or a guide price over 30 days old, for a search that reads options, how many listings' options gave a price that fits, couldn't be told, or weren't read yet, its eBay calls today (callsToday), and its health: notes with a kind (incomplete: eBay has more than the newest 600 the watcher reads; mostlyHidden: at least half of 200 or more read were hidden by titles or item details; nothingFound: eBay sent no listings for its filters; noMatch: no match for 7 days) and plain words. It never includes the listings themselves. Fails with a 404 while the deal watcher is switched off.",
     path: "/deals/searches",
   },
+  {
+    name: "get_forecast",
+    description: "The weather forecast for home, from Open-Meteo (the Met Office's models, through Open-Meteo, which needs no key) or the Met Office's own Weather DataHub (Site Specific Global Spot), or both, as FORECAST_SOURCE says. chosen is the source the summary comes from: with both, Open-Meteo unless it failed. sources has one entry for each source in use: state (ok, failed or waiting, before its first answer), why in plain words, fetchedAt, stale (true once its last good forecast is more than an hour old), now, hours (the next 48) and days (7). Each hour has at (UTC), temp and feels (\u00b0C), rainChance (%), rainMm, sky (clear, partly, cloudy, fog, drizzle, rain, heavy-rain, showers, sleet, hail, snow, thunder or unknown), windMph, gustMph and day; each day has date (London), high, low, rainChance, rainMm, sky, sunrise and sunset. Any number is null when the source didn't give it. summary is one line the hub wrote from the chosen source. credit is the sources' credit line (Weather data by Open-Meteo.com, Contains Met Office data), which must go with the forecast wherever it's shown. The hub asks each source every 15 minutes in the background and answers from its last good forecast, so a forecast can be up to 15 minutes old. The place it asks about is rounded to about 1 km. It only reads. Use it when Phil asks about the weather, rain, wind or what to wear. Its switch on the hub is FORECAST, off by default; it fails with a 404 while it's off.",
+    path: "/forecast",
+  },
+  {
+    name: "get_forecast_compare",
+    description: "How far apart Open-Meteo and the Met Office were, for hours that have now passed: at each lead time (1, 3, 6, 12 and 24 hours ahead), the mean absolute difference between the two sources' temperatures (\u00b0C) and rain chances (percentage points), and n, how many hours were compared, from the forecasts kept for the last 30 days. It shows how much the two disagree, not which is right: nothing here was measured, so never call either source more accurate from it. It only reads. It fails with a 404 while the forecast is switched off (FORECAST) and unless FORECAST_SOURCE is both.",
+    path: "/forecast/compare",
+  },
 ];
 
 const searchId = z.string().max(40).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);

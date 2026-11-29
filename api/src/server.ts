@@ -27,6 +27,7 @@ import { morningFor } from "./modules/morning/setup.js";
 import { createBeszel } from "./modules/beszel/read.js";
 import { createKuma } from "./modules/kuma/read.js";
 import { startWatching } from "./modules/events/watch.js";
+import { createForecast } from "./modules/forecast/forecast.js";
 
 const config = readConfig(process.env);
 const events = config.features.events
@@ -101,7 +102,9 @@ const morning = config.features.morning
 const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") }) : undefined;
 const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma });
+const forecast = config.forecast.on ? createForecast(config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") }) : undefined;
+
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -132,6 +135,7 @@ if (morning !== undefined) await morning.load(new Date());
 
 await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");
+forecast?.start();
 
 if (events !== undefined) {
   startWatching({

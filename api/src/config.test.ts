@@ -78,6 +78,7 @@ test("reads every setting into its own field", () => {
     beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
     kuma: { on: false, url: "http://kuma:3001", slug: "" },
     updates: { on: false },
+    forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -106,6 +107,7 @@ test("ignores anything else in the environment", () => {
     "beszel",
     "kuma",
     "updates",
+    "forecast",
     "features",
   ]);
 });
@@ -1145,4 +1147,51 @@ test("the media switches are off or on, and their addresses and keys are refused
 test("the media switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
   assert.equal(Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).length, 23);
   assert.ok(!Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).some((key) => /media/i.test(key)));
+});
+
+const forecastDefaults = { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" };
+const forecastOn = { FORECAST: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006" };
+const fakeMetofficeKey = "fake-metoffice-key-0123456789abcdef";
+
+test("the forecast is off by default, and nothing else of the forecast's is read while it's off", () => {
+  assert.deepEqual(readConfig(complete).forecast, forecastDefaults);
+  assert.deepEqual(readConfig({ ...complete, FORECAST: "off" }).forecast, forecastDefaults);
+  assert.deepEqual(readConfig({ ...complete, FORECAST_SOURCE: "nowhere", FORECAST_LATITUDE: "north", FORECAST_LONGITUDE: "999", METOFFICE_API_KEY: "has space" }).forecast, forecastDefaults);
+});
+
+test("FORECAST=on needs the latitude and longitude, rounds them to 2 decimal places, and asks Open-Meteo unless told otherwise", () => {
+  assert.throws(() => readConfig({ ...complete, FORECAST: "on" }), { message: "Missing settings in api/.env: FORECAST_LATITUDE, FORECAST_LONGITUDE" });
+  assert.deepEqual(readConfig({ ...complete, ...forecastOn }).forecast, { on: true, source: "openmeteo", latitude: 10, longitude: 20.01, metofficeKey: "" });
+  assert.deepEqual(readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "-0.001", FORECAST_LONGITUDE: "-179.999" }).forecast, { on: true, source: "openmeteo", latitude: 0, longitude: -180, metofficeKey: "" });
+  assert.deepEqual(readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "90", FORECAST_LONGITUDE: "0" }).forecast, { on: true, source: "openmeteo", latitude: 90, longitude: 0, metofficeKey: "" });
+  assert.deepEqual(readConfig({ ...complete, ...forecastOn, METOFFICE_API_KEY: "has space" }).forecast.metofficeKey, "", "the key is only read when the source includes the Met Office");
+});
+
+test("the Met Office's key is needed only when FORECAST_SOURCE includes it", () => {
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "metoffice" }), { message: "Missing settings in api/.env: METOFFICE_API_KEY" });
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "both" }), { message: "Missing settings in api/.env: METOFFICE_API_KEY" });
+  assert.deepEqual(readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "both", METOFFICE_API_KEY: fakeMetofficeKey }).forecast, { on: true, source: "both", latitude: 10, longitude: 20.01, metofficeKey: fakeMetofficeKey });
+  assert.deepEqual(readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "metoffice", METOFFICE_API_KEY: fakeMetofficeKey }).forecast.source, "metoffice");
+});
+
+test("the forecast's settings are refused in the usual words when they can't be right, never showing the value", () => {
+  const refused = (env: Record<string, string>, named: string) => {
+    const value = Object.values(env)[0];
+    assert.throws(() => readConfig({ ...complete, ...forecastOn, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+  };
+  for (const value of ["yes", "On", "1"]) refused({ FORECAST: value }, "FORECAST");
+  for (const value of ["bbc", "Both", "met office"]) refused({ FORECAST_SOURCE: value }, "FORECAST_SOURCE");
+  for (const value of ["90.01", "-91", "north", "1e1", "10,5", " 10", "10.", "0x10"]) refused({ FORECAST_LATITUDE: value }, "FORECAST_LATITUDE");
+  for (const value of ["180.5", "-181", "east", "Infinity"]) refused({ FORECAST_LONGITUDE: value }, "FORECAST_LONGITUDE");
+  for (const value of ["short", "has a space in it", "tab\tkey-0123456789", "k".repeat(401)]) refused({ FORECAST_SOURCE: "both", METOFFICE_API_KEY: value } as Record<string, string>, "METOFFICE_API_KEY");
+  assert.throws(() => readConfig({ ...complete, FORECAST: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST (off or on)" });
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "bbc" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_SOURCE (openmeteo or metoffice or both)" });
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "91" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" });
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LONGITUDE: "181" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LONGITUDE (a longitude in decimal degrees from -180 to 180, like 20.00)" });
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "metoffice", METOFFICE_API_KEY: "short" }), { message: "Settings in api/.env with a value that isn't allowed: METOFFICE_API_KEY (the Met Office DataHub key: 10 to 400 printable characters with no spaces)" });
+});
+
+test("FORECAST doesn't join the hub's own switch list", () => {
+  assert.equal(Object.keys(readConfig({ ...complete, ...forecastOn }).features).length, 23);
+  assert.ok(!Object.keys(readConfig({ ...complete, ...forecastOn }).features).some((key) => /forecast/i.test(key)));
 });

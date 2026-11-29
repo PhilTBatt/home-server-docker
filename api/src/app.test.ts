@@ -42,6 +42,7 @@ const config: Config = {
   beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
   kuma: { on: false, url: "http://kuma:3001", slug: "" },
   updates: { on: false },
+  forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -1714,4 +1715,33 @@ test("logins per device on: when a session's last-seen is written, its cookie is
   assert.equal((await renewed())?.value, value, "a device used again within 60 days stays logged in");
   clock.at += 50 * 24 * 60 * 60 * 1000;
   assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 200);
+});
+
+test("with FORECAST off, GET /forecast and GET /forecast/compare are 404s saying how to switch it on", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  for (const url of ["/forecast", "/forecast/compare"]) {
+    const reply = await app.inject({ method: "GET", url, headers: goodHeader });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The forecast is switched off: set FORECAST to on in api/.env" }], url);
+  }
+});
+
+test("with FORECAST on, the hub's token reads GET /forecast and the wall's token can't, and the comparison needs both sources", async () => {
+  const shown = { on: true, chosen: "openmeteo" as const, sources: [], summary: null, credit: "Weather data by Open-Meteo.com" };
+  const compared = { note: "n", readingNote: "r", since: null, hoursCompared: 0, leads: [] };
+  let asked = 0;
+  const forecast = { read: () => (asked++, shown), compare: async () => compared, refresh: async () => undefined, start: () => () => undefined };
+  const one = { ...config, forecast: { on: true, source: "openmeteo" as const, latitude: 10, longitude: 20, metofficeKey: "" } };
+  const app = await buildRealApp({ logger: false, config: one, forecast });
+  const reply = await app.inject({ method: "GET", url: "/forecast", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, shown, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/forecast", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "GET", url: "/forecast/compare", ...auth })).statusCode, 401);
+  }
+  assert.equal(asked, 1);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/forecast/compare", headers: goodHeader })).statusCode, 404);
+  const both = { ...config, forecast: { on: true, source: "both" as const, latitude: 10, longitude: 20, metofficeKey: "fake-metoffice-key-0123456789" } };
+  const bothApp = await buildRealApp({ logger: false, config: both, forecast });
+  const comparison = await bothApp.inject({ method: "GET", url: "/forecast/compare", headers: goodHeader });
+  assert.deepEqual([comparison.statusCode, comparison.json(), comparison.headers["cache-control"]], [200, compared, "no-store"]);
 });

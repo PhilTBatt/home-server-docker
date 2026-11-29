@@ -282,3 +282,10 @@ test("Kuma's monitors and the update count add nothing to his live facts, so wit
   assert.ok(!liveFacts(all).includes("get_updates"));
   assert.ok(!liveFacts(all).includes("Kuma"));
 });
+
+test("the forecast adds nothing to his live facts, so with it off his instructions are as they were; he finds it through the hub's get_forecast tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("forecast"));
+  assert.ok(!liveFacts(all).includes("get_forecast"));
+  assert.ok(!liveFacts(all).includes("Open-Meteo"));
+  assert.ok(!liveFacts(all).includes("Met Office"));
+});

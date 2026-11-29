@@ -61,6 +61,8 @@
       "mcp__hub__lookup_deal_details",
       "mcp__hub__get_deal_hidden",
       "mcp__hub__explain_deal_listing",
+      "mcp__hub__get_forecast",
+      "mcp__hub__get_forecast_compare",
       "WebSearch",
       "WebFetch(domain:www.dell.com)",
       "WebFetch(domain:dl.dell.com)",
