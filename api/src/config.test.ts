@@ -80,6 +80,7 @@ test("reads every setting into its own field", () => {
     updates: { on: false },
     forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
     github: { on: false, token: "" },
+    spend: { on: false },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -110,6 +111,7 @@ test("ignores anything else in the environment", () => {
     "updates",
     "forecast",
     "github",
+    "spend",
     "features",
   ]);
 });
@@ -1266,4 +1268,14 @@ test("WALL_REMEMBER is left out unless set to on, and anything else is refused",
   assert.equal(readConfig({ ...complete, WALL_REMEMBER: "on" }).wall.remember, true);
   assert.equal(readConfig({ ...complete, REMINDERS: "off", WALL_REMEMBER: "on" }).wall.remember, true, "without REMINDERS it's quietly off: the page has nothing to read, so it isn't listed");
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_REMEMBER: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_REMEMBER (off or on)" }, value);
+});
+
+test("SPEND is off unless set to on, refused in the usual words otherwise, and on needs the ntfy topic even with everything else that sends to it off", () => {
+  assert.deepEqual(readConfig(complete).spend, { on: false });
+  assert.deepEqual(readConfig({ ...complete, SPEND: "off" }).spend, { on: false });
+  assert.deepEqual(readConfig({ ...complete, SPEND: "on" }).spend, { on: true });
+  assert.throws(() => readConfig({ ...complete, SPEND: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SPEND (off or on)" });
+  const quiet = { ...complete, ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", FIND_PHONE: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", REMINDERS: "off", NTFY_TOPIC: undefined };
+  assert.equal(readConfig(quiet).ntfyTopic, "");
+  assert.throws(() => readConfig({ ...quiet, SPEND: "on" }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
 });

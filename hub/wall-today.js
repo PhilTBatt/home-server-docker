@@ -43,6 +43,7 @@ export const sources = {
   "note.arrived": { name: "The brain", tone: "purple" },
   "deal.found": { name: "Deals", tone: "mint" },
   "lookup.finished": { name: "Look-ups", tone: "blue" },
+  "spend.warned": { name: "Jarvis's spend", tone: "warm" },
 };
 const other = { name: "Other", tone: "grey" };
 

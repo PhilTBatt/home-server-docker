@@ -25,6 +25,7 @@ export const eventKinds = {
   "deal.found": "home",
   "lookup.finished": "room",
   "watcher.fired": "home",
+  "spend.warned": "owner",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -75,6 +76,7 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "deal.found": { count: "count" },
   "lookup.finished": { sites: "count" },
   "watcher.fired": { id: "word" },
+  "spend.warned": { percent: "count" },
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -160,6 +162,8 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return facts.sites === 1 ? "A look-up read 1 site" : `A look-up read ${String(facts.sites)} sites`;
     case "watcher.fired":
       return `Watcher ${String(facts.id)} fired`;
+    case "spend.warned":
+      return `Jarvis's API spend reached ${String(facts.percent)}% of a limit`;
   }
 }
 

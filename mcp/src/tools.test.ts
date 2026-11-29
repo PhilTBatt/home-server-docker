@@ -43,6 +43,7 @@ const readPaths: Record<string, string> = {
   get_containers: "/containers",
   get_monitors: "/monitors",
   get_updates: "/updates",
+  get_spend: "/spend",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -677,7 +678,7 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
 });
 
 test("get_events names every kind the hub's events feed can post", async () => {
-  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"];
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned"];
   const fake = fakeApi();
   const { listTools } = await connect(fake, false);
   const description = (await listTools()).find((one) => one.name === "get_events")?.description ?? "";
@@ -731,6 +732,18 @@ test("get_updates asks GET /updates, returns it as text, and says it's counted h
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_updates", {});
   assert.deepEqual(fake.calls, ["GET /updates"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_spend asks GET /spend, returns it as text, and says where the totals come from, that they leave things out, that limits only warn, when it's stale, that it only reads, its switches and its 404", async () => {
+  const page = { spend: { day: { date: "2026-11-29", usd: 1.25 }, week: { from: "2026-11-23", usd: 4.5 }, month: { month: "2026-11", usd: 20 }, limits: { day: 5, month: null } }, toldAt: "2026-11-29T12:00:00.000Z", stale: false };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_spend");
+  for (const words of [/answer log/, /London time/, /leave out/, /console is the real bill/, /80% and at 100%/, /never stops answering/, /toldAt/, /more than 15 minutes ago/, /null until/, /only reads/, /SPEND, off by default/, /JARVIS_SPEND/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_spend", {});
+  assert.deepEqual(fake.calls, ["GET /spend"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

@@ -50,6 +50,7 @@ import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wal
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
+import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 
 const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: "You: " });
 const heard = heardLines(lines, promptWhileOpen(lines));
@@ -62,6 +63,7 @@ let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
+let spendWatch: SpendWatch | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -93,6 +95,9 @@ try {
   let chatReady = false;
   brainTeller = config.wallBrain && reporter !== undefined && config.hubToken !== null ? tellBrain({ dir: brainDir, send: brainToHub(config.hubToken), quiet: () => chatReady && reporter.quiet(), note: noteLine }) : undefined;
   const shown = wall;
+  const spendBook = config.spend === null || config.hubToken === null ? undefined : createSpendBook();
+  if (spendBook !== undefined) await rebuildFrom(answerLogFile, spendBook, new Date());
+  spendWatch = spendBook === undefined || config.spend === null || config.hubToken === null ? undefined : watchSpend({ book: spendBook, limits: config.spend, send: spendToHub(config.hubToken), warned: warnedFile(), note: noteLine });
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const hubBase = config.hubToken === null ? undefined : hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes);
@@ -167,6 +172,7 @@ try {
             append: async (text) => {
               await mkdir(dirname(answerLogFile), { recursive: true });
               await appendFile(answerLogFile, text);
+              spendWatch?.saw(text);
             },
             now: () => new Date(),
             chat: randomUUID(),
@@ -233,6 +239,7 @@ try {
   const first = open(chats);
   process.stdout.write(`${chatsLine(chats.chats, chats.earlierQuestions)}\n`);
   if (config.log) process.stdout.write(`${loggingNote}\n`);
+  if (spendWatch !== undefined && config.spend !== null) process.stdout.write(`${spendLine(spendWatch.totals(), config.spend)}\n`);
   if (webHelper !== undefined) process.stdout.write(`${lookUpsLine(config.webBy, config.webBy === "api" ? null : (await findProgram()) === null ? noProgram : existsSync(guardFile) ? null : noGuard)}\n`);
   if (lookUpLog !== undefined) process.stdout.write(`${lookUpLoggingNote}\n`);
   await runChat({
@@ -302,6 +309,7 @@ try {
   wall?.close();
   switchTeller?.close();
   brainTeller?.close();
+  spendWatch?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

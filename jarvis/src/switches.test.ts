@@ -34,8 +34,13 @@ test("a setting with choices sends its choice, and anything that's a name, a num
     JARVIS_WALL_PAGES: "words",
     JARVIS_WEB: "ask",
     JARVIS_WEB_BY: "api",
+    JARVIS_SPEND: "on",
+    JARVIS_SPEND_DAY: "5",
+    JARVIS_SPEND_MONTH: "75.5",
   });
   const switches = switchesOf(config);
+  assert.equal(switches.JARVIS_SPEND, "on");
+  assert.ok(!JSON.stringify(switches).includes("75.5"));
   assert.deepEqual(
     [switches.JARVIS_HUB_TOOLS, switches.JARVIS_VOICE, switches.JARVIS_EARS, switches.JARVIS_FOLLOW_UP, switches.JARVIS_PERSONA, switches.JARVIS_WALL, switches.JARVIS_WALL_PAGES, switches.JARVIS_WEB, switches.JARVIS_LOG],
     ["on", "kokoro", "wake", "on", "on", "on", "words", "ask", "on"],

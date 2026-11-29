@@ -44,6 +44,7 @@ const config: Config = {
   updates: { on: false },
   forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   github: { on: false, token: "" },
+  spend: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -2016,4 +2017,28 @@ test("with WALL_REMEMBER off, or on with REMINDERS off, the remember page is qui
     const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
     assert.deepEqual([map.pages.find((one: { id: string }) => one.id === "remember").full, map.pages.find((one: { id: string }) => one.id === "reminder").say], [false, "show me my reminders"]);
   }
+});
+
+test("with SPEND off, GET and POST /spend are 404s saying how to switch it on", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  for (const method of ["GET", "POST"] as const) {
+    const reply = await app.inject({ method, url: "/spend", headers: goodHeader, payload: method === "POST" ? {} : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The spend watcher is switched off: set SPEND to on in api/.env" }]);
+  }
+});
+
+test("with SPEND on, the hub's token tells and reads /spend, a warning goes through the given sender, and the wall's token can't do either", async () => {
+  const sent: string[] = [];
+  const app = await buildRealApp({ logger: false, config: { ...config, spend: { on: true } }, spendFile: join(await mkdtemp(join(tmpdir(), "hub-app-spend-")), "spend", "sent.json"), spendSend: async (notification) => void sent.push(notification.message) });
+  const totals = { day: { date: "2026-11-29", usd: 5.5 }, week: { from: "2026-11-23", usd: 6 }, month: { month: "2026-11", usd: 7 }, limits: { day: 5, month: null } };
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "POST", url: "/spend", payload: { ...totals, warn: { period: "day", percent: 100 } }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "GET", url: "/spend", ...auth })).statusCode, 401);
+  }
+  assert.deepEqual(sent, []);
+  const told = await app.inject({ method: "POST", url: "/spend", headers: goodHeader, payload: { ...totals, warn: { period: "day", percent: 100 } } });
+  assert.deepEqual([told.statusCode, told.json(), sent.length], [200, { warned: true }, 1]);
+  const again = await app.inject({ method: "POST", url: "/spend", headers: goodHeader, payload: { ...totals, warn: { period: "day", percent: 100 } } });
+  assert.deepEqual([again.statusCode, again.json(), sent.length], [200, { warned: false, repeat: true }, 1]);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/spend", headers: goodHeader })).json().spend, totals);
 });

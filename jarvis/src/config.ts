@@ -1,4 +1,5 @@
 import { webHelpers, webModes, type WebBy, type WebMode } from "./look-up.js";
+import { mostLimitUsd, readLimit, type SpendLimits } from "./spend.js";
 
 export const brainDir = "/brain";
 
@@ -103,6 +104,7 @@ export type Config = {
   webToken: string | null;
   webLog: boolean;
   log: boolean;
+  spend: SpendLimits | null;
 };
 
 export const followUpSeconds = { least: 2, most: 15 };
@@ -294,5 +296,17 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (needsToken && webToken !== null && /\s/.test(webToken)) throw new Error("JARVIS_WEB_TOKEN must be the token alone on one line, with no spaces in it");
   const webLog = env.JARVIS_WEB_LOG?.trim() || "off";
   if (webLog !== "on" && webLog !== "off") throw new Error(`JARVIS_WEB_LOG must be on or off, not "${webLog}"`);
-  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, speechBundle: speechBundle === "on", spokenStyle: spokenStyle === "on", persona: persona === "off" ? null : persona, liveFacts: liveFacts === "on", filler: filler === "on", ears, earsToken: ears === "off" ? null : earsToken, followUp, turnCheck: turnCheck === "on", trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", clock: clock === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", intro: intro === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, webToken: needsToken ? webToken : null, webLog: webLog === "on", log: log === "on" };
+  const spendSwitch = env.JARVIS_SPEND?.trim() || "off";
+  if (spendSwitch !== "on" && spendSwitch !== "off") throw new Error(`JARVIS_SPEND must be on or off, not "${spendSwitch}"`);
+  if (spendSwitch === "on" && log !== "on") throw new Error("JARVIS_SPEND is on, but his spend is added up from the answer log, so it needs JARVIS_LOG=on too. Set that, or set JARVIS_SPEND=off");
+  if (spendSwitch === "on" && hubTools !== "on") throw new Error("JARVIS_SPEND is on, but his totals and warnings go to the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_SPEND=off");
+  const spendLimit = (name: string): number | null => {
+    const text = spendSwitch === "on" ? env[name]?.trim() || "" : "";
+    if (text === "") return null;
+    const usd = readLimit(text);
+    if (usd === null) throw new Error(`${name} must be a number of US dollars above 0 and at most ${mostLimitUsd}, with at most two decimal places, like 5 or 2.50, not "${text}"`);
+    return usd;
+  };
+  const spend = spendSwitch === "on" ? { day: spendLimit("JARVIS_SPEND_DAY"), month: spendLimit("JARVIS_SPEND_MONTH") } : null;
+  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, speechBundle: speechBundle === "on", spokenStyle: spokenStyle === "on", persona: persona === "off" ? null : persona, liveFacts: liveFacts === "on", filler: filler === "on", ears, earsToken: ears === "off" ? null : earsToken, followUp, turnCheck: turnCheck === "on", trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", clock: clock === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", intro: intro === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, webToken: needsToken ? webToken : null, webLog: webLog === "on", log: log === "on", spend };
 }

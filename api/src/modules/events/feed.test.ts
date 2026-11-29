@@ -48,10 +48,11 @@ const examples: Record<EventKind, Facts> = {
   "deal.found": { count: 3 },
   "lookup.finished": { sites: 4 },
   "watcher.fired": { id: "0000000b" },
+  "spend.warned": { percent: 80 },
 };
 
 test("the kinds listed in the hub's and the MCP server's tests are every kind the feed can post", () => {
-  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"]);
+  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned"]);
 });
 
 test("each kind of event has one audience, set here and nowhere else: what anyone in the room may see, the household, or only Phil", () => {
@@ -75,6 +76,7 @@ test("each kind of event has one audience, set here and nowhere else: what anyon
     "deal.found": "home",
     "lookup.finished": "room",
     "watcher.fired": "home",
+    "spend.warned": "owner",
   });
   assert.deepEqual(Object.keys(examples).sort(), Object.keys(eventKinds).sort());
 });
@@ -118,7 +120,7 @@ test("an event's details must be exactly its kind's, as short lowercase words, s
 test("titles are the hub's own words, made from the details", () => {
   assert.deepEqual(
     Object.entries(examples).map(([kind, facts]) => titleFor(kind as EventKind, facts)),
-    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired"],
+    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired", "Jarvis's API spend reached 80% of a limit"],
   );
   assert.equal(titleFor("mode.switched", { to: "bedtime", from: "normal", by: "schedule" }), "Mode: Bedtime, on a timer");
   assert.equal(titleFor("mode.switched", { to: "normal", from: "away", by: "phone" }), "Mode: Normal, from the phone");
@@ -185,7 +187,7 @@ test("of the kinds patch 60 added, the room sees only lookup.finished, the house
   const { store } = memoryStore();
   const feed = createEventFeed({ store, now: () => at("2026-11-28T09:00:00.000Z") });
   await feed.load();
-  const added = Object.entries(examples).slice(9);
+  const added = Object.entries(examples).slice(9, 19);
   for (const [kind, facts] of added) feed.post(kind as EventKind, facts);
   const kinds = (answer: { events: { kind: string }[] }) => answer.events.map((event) => event.kind);
   const all = ["backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"];
