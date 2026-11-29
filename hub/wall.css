@@ -3263,6 +3263,49 @@ body.morning-on .caption {
   color: var(--mint);
 }
 
+.sec-card.c-updates .sec-card-title {
+  color: var(--accent);
+}
+
+.sec-cards.sec-more .sec-card {
+  height: 124px;
+  gap: 5px;
+}
+
+.sec-cards.sec-more .sec-card-title {
+  flex-shrink: 0;
+}
+
+.sec-cards.sec-more .sec-row {
+  padding-bottom: 4px;
+}
+
+.sec-cards.sec-more .sec-card.c-updates {
+  grid-column: 1 / -1;
+  height: 92px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  column-gap: 24px;
+  row-gap: 6px;
+}
+
+.sec-card.c-updates .sec-card-title {
+  grid-column: 1 / -1;
+}
+
+.sec-card.c-updates .sec-row:only-of-type {
+  grid-column: 1 / -1;
+}
+
+.sec-card.c-updates .sec-v {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sec-row {
   display: flex;
   justify-content: space-between;

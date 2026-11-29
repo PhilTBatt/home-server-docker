@@ -65,9 +65,15 @@ import { mediaOn } from "./modules/mediapage/settings.js";
 import { createBeszel } from "./modules/beszel/read.js";
 import { containers } from "./modules/beszel/routes.js";
 import type { Beszel } from "./modules/beszel/types.js";
+import { createKuma } from "./modules/kuma/read.js";
+import { monitors } from "./modules/kuma/routes.js";
+import type { Kuma } from "./modules/kuma/types.js";
+import { createUpdates } from "./modules/updates/read.js";
+import { updates as updatesRoutes } from "./modules/updates/routes.js";
+import type { Updates } from "./modules/updates/types.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -170,6 +176,12 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") })) : undefined;
   app.register(containers, { prefix: "/containers", beszel: beszelReader });
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
+  const kumaReader = options.config.kuma.on ? (options.kuma ?? createKuma(options.config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") })) : undefined;
+  app.register(monitors, { prefix: "/monitors", kuma: kumaReader });
+  const kumaRead = kumaReader === undefined ? undefined : () => kumaReader.read();
+  const updatesReader = options.config.updates.on ? (options.updates ?? createUpdates({ log: (facts) => app.log.info({ updates: facts }, "read the update count") })) : undefined;
+  app.register(updatesRoutes, { prefix: "/updates", updates: updatesReader });
+  const updatesRead = updatesReader === undefined ? undefined : () => updatesReader.read();
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null)),
@@ -188,8 +200,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     phone: features.findPhone ? async () => phonePage(phoneWatch.view(), options.config.phone) : undefined,
     pages: async () => pageMap(wallPages, Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), options.config.wall.privatePages, guestNow()),
     health: doctorShown === undefined ? undefined : async () => {
-      const [report, status, beszel] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null), beszelRead === undefined ? undefined : beszelRead().catch(() => null)]);
-      return healthPage(report, status, beszel);
+      const [report, status, beszel, kuma] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null), beszelRead === undefined ? undefined : beszelRead().catch(() => null), kumaRead === undefined ? undefined : kumaRead().catch(() => null)]);
+      return healthPage(report, status, beszel, kuma);
     },
     code: async () => {
       const now = new Date();
@@ -201,8 +213,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     media: mediaReader === undefined ? undefined : async () => mediaReader.page(),
     security: async () => {
       const now = new Date();
-      const [backup, bootAt] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null)]);
-      return securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now });
+      const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);
+      return securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now, updates });
     },
   };
   const desk = options.jarvisDesk ?? createJarvisDesk();

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { BackupState } from "../system/backup.js";
 import { clockText, londonNow } from "../trains/alerts.js";
+import type { UpdatesRead } from "../updates/types.js";
 import { backupItem } from "./picture.js";
 
 export const lanPorts = [53, 80, 443, 6881, 8096];
@@ -10,6 +11,7 @@ export const hostNetwork = ["beszel-agent"];
 export const privileged: string[] = [];
 export const isolatedNetworks = ["speech", "ears"];
 export const mostKnocks = 5;
+export const mostWhy = 80;
 
 export type Tone = "good" | "warn" | "plain";
 export type SecurityRow = { k: string; v: string; tone: Tone };
@@ -19,7 +21,7 @@ export type SecurityPage = { kind: "security"; quiet: boolean; wrong: number; lo
 export type TallyKind = "token" | "login" | "pairing";
 export type TallyView = { token: number; login: number; pairing: number; since: string | null };
 export type Tally = { add(kind: TallyKind, at: Date): void; view(at: Date): TallyView };
-export type SecurityInput = { guard: boolean; wallOn: boolean; tally: TallyView; backup: BackupState | null; bootAt: Date | null; apiAt: Date; now: Date };
+export type SecurityInput = { guard: boolean; wallOn: boolean; tally: TallyView; backup: BackupState | null; bootAt: Date | null; apiAt: Date; now: Date; updates?: UpdatesRead | null };
 
 export function createTally(startedAt: Date): Tally {
   let day = londonNow(startedAt).day;
@@ -62,8 +64,29 @@ function countWords(count: number): string {
   return count === 0 ? "None" : count.toLocaleString("en-GB");
 }
 
+function tidy(text: string, most: number): string {
+  const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
+  return flat.length > most ? `${flat.slice(0, most - 1)}\u2026` : flat;
+}
+
+export function updatesCard(updates: UpdatesRead | null, now: Date): SecurityCard {
+  const card = (rows: SecurityRow[]): SecurityCard => ({ id: "updates", title: "Updates", rows, look: false });
+  if (updates === null || updates.source.state !== "ok") return card([{ k: "Not counted", v: tidy(updates?.source.why ?? "", mostWhy) || "The hub couldn't read the update count", tone: "warn" }]);
+  const count = (value: number | null) => (value === null || !Number.isInteger(value) || value < 0 ? null : value);
+  const total = count(updates.total);
+  const security = count(updates.security);
+  const at = updates.checkedAt === null ? null : new Date(updates.checkedAt);
+  const when = at === null || Number.isNaN(at.getTime()) ? null : sinceWords(at, now);
+  return card([
+    { k: "Waiting", v: total === null ? "Couldn't read it" : countWords(total), tone: total === 0 ? "good" : "plain" },
+    { k: "Security", v: security === null ? "Couldn't read it" : countWords(security), tone: security === null ? "plain" : security > 0 ? "warn" : "good" },
+    { k: "Restart needed", v: updates.reboot === null ? "Couldn't read it" : updates.reboot ? "Yes" : "No", tone: updates.reboot === null ? "plain" : updates.reboot ? "warn" : "good" },
+    updates.stale ? { k: "Counted", v: when === null ? "Over 3 hours ago" : `${when} \u00b7 over 3 hours ago`, tone: "warn" } : { k: "Counted", v: when ?? "Couldn't read its time", tone: "plain" },
+  ]);
+}
+
 export function securityPage(input: SecurityInput): SecurityPage {
-  const { guard, wallOn, tally, backup, bootAt, apiAt, now } = input;
+  const { guard, wallOn, tally, backup, bootAt, apiAt, now, updates } = input;
   const tokens = tally.token + tally.login;
   const wrong = tokens + tally.pairing;
   const named = (list: string[]) => (list.length === 0 ? "None" : list.join(", "));
@@ -137,6 +160,7 @@ export function securityPage(input: SecurityInput): SecurityPage {
       ],
       look: false,
     },
+    ...(updates === undefined || updates?.source.state === "off" ? [] : [updatesCard(updates, now)]),
   ];
   const cards = drafts.map((card) => ({ ...card, look: card.rows.some((row) => row.tone === "warn") }));
   const rings: SecurityRing[] = [

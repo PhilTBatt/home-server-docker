@@ -36,6 +36,8 @@ const config: Config = {
   network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
   media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
   beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
+  kuma: { on: false, url: "http://kuma:3001", slug: "" },
+  updates: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -1256,6 +1258,71 @@ test("a real Beszel read logs only counts and the state, never a name, the email
   assert.deepEqual([logged[0].level, Object.keys(logged[0].beszel), logged[0].beszel.containers, logged[0].beszel.state], [30, ["containers", "dropped", "stale", "ms", "state"], 1, "ok"]);
   const all = lines.join("\n");
   for (const hidden of ["secret-box", "secret-container", "hub@example.org", password, token]) assert.ok(!all.includes(hidden), hidden);
+});
+
+test("with HEALTH_KUMA and SECURITY_UPDATES off, GET /monitors and GET /updates are 404s saying how to switch them on", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  const monitors = await app.inject({ method: "GET", url: "/monitors", headers: goodHeader });
+  assert.deepEqual([monitors.statusCode, monitors.json()], [404, { error: "Kuma's monitors are switched off: set HEALTH_KUMA to on in api/.env" }]);
+  const updates = await app.inject({ method: "GET", url: "/updates", headers: goodHeader });
+  assert.deepEqual([updates.statusCode, updates.json()], [404, { error: "The update count is switched off: set SECURITY_UPDATES to on in api/.env" }]);
+});
+
+test("with HEALTH_KUMA and SECURITY_UPDATES on, the hub's token reads GET /monitors and GET /updates and the wall's token can't", async () => {
+  const asked = { kuma: 0, updates: 0 };
+  const monitorsShown = { source: { state: "ok" as const, why: null }, title: null, monitors: [], up: 0, down: 0, pending: 0, maintenance: 0, unknown: 0, incident: null, dropped: 0 };
+  const updatesShown = { source: { state: "ok" as const, why: null }, checkedAt: "2026-11-28T12:00:00.000Z", total: 3, security: 1, reboot: false, stale: false };
+  const kuma = { read: async () => (asked.kuma++, monitorsShown) };
+  const updates = { read: async () => (asked.updates++, updatesShown) };
+  const on = { ...config, kuma: { on: true, url: "http://kuma:3001", slug: "home" }, updates: { on: true } };
+  const app = await buildRealApp({ logger: false, config: on, kuma, updates });
+  for (const [url, shown] of [["/monitors", monitorsShown], ["/updates", updatesShown]] as const) {
+    const reply = await app.inject({ method: "GET", url, headers: goodHeader });
+    assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, shown, "no-store"], url);
+    for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url, ...auth })).statusCode, 401, url);
+  }
+  assert.deepEqual(asked, { kuma: 1, updates: 1 });
+});
+
+test("the health page reads Kuma and the security page reads the update count only while they're on, alongside their other reads", async () => {
+  const report = { state: "ok" as const, summary: "", checkedAt: "", checks: [] };
+  const sources = { doctor: async () => report, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const asked = { kuma: 0, updates: 0 };
+  const kuma = { read: async () => (asked.kuma++, { source: { state: "failed" as const, why: "couldn't reach Kuma" }, title: null, monitors: [], up: 0, down: 0, pending: 0, maintenance: 0, unknown: 0, incident: null, dropped: 0 }) };
+  const updates = { read: async () => (asked.updates++, Promise.reject(new Error("never shown"))) };
+  const status = async () => ({ uptimeSeconds: 1, memoryTotalMB: 1, memoryAvailableMB: 1, diskTotalGB: 1, diskAvailableGB: 1 });
+  const off = await buildRealApp({ logger: false, config, status, kuma, updates, wallSources: sources });
+  for (const page of ["health", "security"]) assert.equal((await off.inject({ method: "GET", url: `/wall/pages/${page}`, cookies: { wall_token: wallToken } })).statusCode, 200);
+  assert.deepEqual(asked, { kuma: 0, updates: 0 }, "nothing is asked while both are off");
+  const on = await buildRealApp({ logger: false, config: { ...config, kuma: { on: true, url: "http://kuma:3001", slug: "home" }, updates: { on: true } }, status, kuma, updates, wallSources: sources });
+  for (const page of ["health", "security"]) assert.equal((await on.inject({ method: "GET", url: `/wall/pages/${page}`, cookies: { wall_token: wallToken } })).statusCode, 200, page);
+  assert.deepEqual(asked, { kuma: 1, updates: 1 }, "a failed count still gives the page");
+});
+
+test("a real Kuma read logs only counts, milliseconds and the state, never a monitor's name, the page's title or Kuma's address", async () => {
+  const lines: string[] = [];
+  const stream = { write: (line: string) => lines.push(line) };
+  const fetcher = (async (url: string) => {
+    const path = new URL(url).pathname;
+    if (path === "/api/status-page/home") return Response.json({ config: { slug: "home", title: "secret-title" }, incidents: [{ title: "secret-incident", pin: true }], publicGroupList: [{ name: "secret-group", monitorList: [{ id: 1, name: "secret-monitor", type: "http" }] }] });
+    if (path === "/api/status-page/heartbeat/home") return Response.json({ heartbeatList: { "1": [{ status: 0, time: new Date(Date.now() - 60_000).toISOString(), msg: "", ping: null }] }, uptimeList: { "1_24": 0.5 } });
+    return Response.json({}, { status: 404 });
+  }) as typeof fetch;
+  const original = globalThis.fetch;
+  globalThis.fetch = fetcher;
+  try {
+    const on = { ...config, kuma: { on: true, url: "http://uptime.example:3001", slug: "home" } };
+    const app = await buildRealApp({ logger: { stream } as never, config: on });
+    const read = (await app.inject({ method: "GET", url: "/monitors", headers: goodHeader })).json();
+    assert.deepEqual([read.source.state, read.monitors[0].name, read.down, read.incident], ["ok", "secret-monitor", 1, "secret-incident"]);
+  } finally {
+    globalThis.fetch = original;
+  }
+  const logged = lines.map((line) => JSON.parse(line)).filter((line) => line.kuma !== undefined);
+  assert.equal(logged.length, 1);
+  assert.deepEqual([logged[0].level, Object.keys(logged[0].kuma), logged[0].kuma.monitors, logged[0].kuma.down, logged[0].kuma.state], [30, ["monitors", "down", "dropped", "ms", "state"], 1, 1, "ok"]);
+  const all = lines.join("\n");
+  for (const hidden of ["secret-title", "secret-group", "secret-monitor", "secret-incident", "uptime.example"]) assert.ok(!all.includes(hidden), hidden);
 });
 
 const mediaPageShown = { kind: "media" as const, sources: { jellyfin: { state: "ok" as const, why: null }, sonarr: { state: "off" as const, why: null }, radarr: { state: "off" as const, why: null }, qbit: { state: "off" as const, why: null }, seerr: { state: "off" as const, why: null } }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false };

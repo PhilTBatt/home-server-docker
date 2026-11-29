@@ -2,6 +2,7 @@
 
 export const securityRingIds = ["internet", "tailscale", "home", "caddy", "tokens", "networks"];
 export const securityCardIds = ["ways", "keys", "risky", "secrets", "today", "running"];
+export const extraCardIds = ["updates"];
 export const securityTones = ["good", "warn", "plain"];
 export const securityCentre = { x: 304, y: 400 };
 export const ringRadii = [240, 200, 160, 120, 80, 46];
@@ -14,7 +15,7 @@ export const knockAngles = [180, 140, 220, 270, 90];
  * @typedef {{ kind: "security", quiet: boolean, wrong: number, look: number, rings: SecurityRing[], cards: SecurityCard[], knocks: number }} SecurityPage
  * @typedef {{ id: string, label: string, warn: boolean, left: number, top: number, size: number, labelLeft: number, labelTop: number }} RingView
  * @typedef {{ angle: number, delay: number }} KnockView
- * @typedef {{ quiet: string, look: string, lookTone: string, rings: RingView[], knocks: KnockView[], cards: SecurityCard[] }} SecurityView
+ * @typedef {{ quiet: string, look: string, lookTone: string, rings: RingView[], knocks: KnockView[], cards: SecurityCard[], more: boolean }} SecurityView
  */
 
 /**
@@ -48,9 +49,10 @@ function isCount(value) {
  */
 export function isSecurityPage(value) {
   if (!isObject(value) || value.kind !== "security" || typeof value.quiet !== "boolean" || !isCount(value.wrong) || !isCount(value.look) || !isCount(value.knocks) || Number(value.knocks) > knockAngles.length) return false;
-  if (!Array.isArray(value.rings) || value.rings.length !== securityRingIds.length || !Array.isArray(value.cards) || value.cards.length !== securityCardIds.length) return false;
+  const ids = [...securityCardIds, ...extraCardIds];
+  if (!Array.isArray(value.rings) || value.rings.length !== securityRingIds.length || !Array.isArray(value.cards) || value.cards.length < securityCardIds.length || value.cards.length > ids.length) return false;
   const ringsFit = value.rings.every((ring, i) => isObject(ring) && ring.id === securityRingIds[i] && isText(ring.label, 40) && securityTones.includes(String(ring.tone)));
-  const cardsFit = value.cards.every((card, i) => isObject(card) && card.id === securityCardIds[i] && isText(card.title, 60) && typeof card.look === "boolean" && Array.isArray(card.rows) && card.rows.length <= 4 && card.rows.every((row) => isObject(row) && isText(row.k, 40) && isText(row.v, 40) && securityTones.includes(String(row.tone))));
+  const cardsFit = value.cards.every((card, i) => isObject(card) && card.id === ids[i] && isText(card.title, 60) && typeof card.look === "boolean" && Array.isArray(card.rows) && card.rows.length <= 4 && card.rows.every((row) => isObject(row) && isText(row.k, 40) && isText(row.v, card.id === "updates" ? 80 : 40) && securityTones.includes(String(row.tone))));
   return ringsFit && cardsFit;
 }
 
@@ -72,6 +74,7 @@ export function securityView(page) {
     rings,
     knocks,
     cards: page.cards,
+    more: page.cards.length > securityCardIds.length,
   };
 }
 

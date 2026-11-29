@@ -76,6 +76,8 @@ test("reads every setting into its own field", () => {
     network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
     media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
     beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
+    kuma: { on: false, url: "http://kuma:3001", slug: "" },
+    updates: { on: false },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -102,6 +104,8 @@ test("ignores anything else in the environment", () => {
     "network",
     "media",
     "beszel",
+    "kuma",
+    "updates",
     "features",
   ]);
 });
@@ -1052,6 +1056,45 @@ test("Beszel's settings are refused in the usual words when they can't be right,
 test("SERVER_BESZEL doesn't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
   assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn }).features).length, 23);
   assert.ok(!Object.keys(readConfig({ ...complete, ...beszelOn }).features).some((key) => /beszel/i.test(key)));
+});
+
+const kumaDefaults = { on: false, url: "http://kuma:3001", slug: "" };
+const kumaOn = { HEALTH_KUMA: "on", KUMA_STATUS_PAGE: "home" };
+
+test("Kuma's monitors and the update count are off by default, and nothing else of theirs is read while they're off", () => {
+  assert.deepEqual([readConfig(complete).kuma, readConfig(complete).updates], [kumaDefaults, { on: false }]);
+  assert.deepEqual([readConfig({ ...complete, HEALTH_KUMA: "off", SECURITY_UPDATES: "off" }).kuma, readConfig({ ...complete, SECURITY_UPDATES: "off" }).updates], [kumaDefaults, { on: false }]);
+  assert.deepEqual(readConfig({ ...complete, KUMA_URL: "not a url", KUMA_STATUS_PAGE: "Not A Slug" }).kuma, kumaDefaults);
+});
+
+test("HEALTH_KUMA=on needs the status page's slug, and takes Kuma's address if given; SECURITY_UPDATES=on needs nothing more", () => {
+  assert.throws(() => readConfig({ ...complete, HEALTH_KUMA: "on" }), { message: "Missing settings in api/.env: KUMA_STATUS_PAGE" });
+  assert.deepEqual(readConfig({ ...complete, ...kumaOn }).kuma, { on: true, url: "http://kuma:3001", slug: "home" });
+  assert.deepEqual(readConfig({ ...complete, ...kumaOn, KUMA_URL: "https://kuma.example:3443/", KUMA_STATUS_PAGE: "home-hub-2" }).kuma, { on: true, url: "https://kuma.example:3443", slug: "home-hub-2" });
+  assert.deepEqual(readConfig({ ...complete, ...kumaOn, KUMA_STATUS_PAGE: "Home-Hub" }).kuma.slug, "home-hub", "Kuma lowercases a slug, so the hub does too");
+  assert.deepEqual(readConfig({ ...complete, SECURITY_UPDATES: "on" }).updates, { on: true });
+  assert.deepEqual(readConfig({ ...complete, SECURITY_UPDATES: "on" }).kuma, kumaDefaults);
+});
+
+test("Kuma's and the update count's settings are refused in the usual words when they can't be right, never showing the value", () => {
+  const refused = (env: Record<string, string>, named: string) => {
+    const value = Object.values(env)[0];
+    assert.throws(() => readConfig({ ...complete, ...kumaOn, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+  };
+  for (const value of ["yes", "On", "1", "true"]) refused({ HEALTH_KUMA: value }, "HEALTH_KUMA");
+  for (const value of ["yes", "On", "1", "true"]) refused({ SECURITY_UPDATES: value }, "SECURITY_UPDATES");
+  assert.throws(() => readConfig({ ...complete, HEALTH_KUMA: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HEALTH_KUMA (off or on)" });
+  assert.throws(() => readConfig({ ...complete, SECURITY_UPDATES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SECURITY_UPDATES (off or on)" });
+  for (const value of ["kuma:3001", "ftp://kuma", "http://user:pass@kuma:3001", "http://kuma:3001/?x=1", "http://kuma:3001/#x", "http://ku ma", "javascript:alert(1)"]) refused({ KUMA_URL: value }, "KUMA_URL");
+  for (const value of ["-home", "home-", "ho--me", "ho_me", "ho me", "home/x", "../x", "h\u00f3me", "a".repeat(65)]) refused({ KUMA_STATUS_PAGE: value }, "KUMA_STATUS_PAGE");
+  assert.throws(() => readConfig({ ...complete, ...kumaOn, KUMA_URL: "ftp://kuma" }), { message: "Settings in api/.env with a value that isn't allowed: KUMA_URL (Uptime Kuma's own address, http or https, with no user, password, ?, # or spaces, like http://kuma:3001)" });
+  assert.throws(() => readConfig({ ...complete, ...kumaOn, KUMA_STATUS_PAGE: "ho--me" }), { message: "Settings in api/.env with a value that isn't allowed: KUMA_STATUS_PAGE (the slug of Kuma's status page, the part after /status/ in its address: up to 64 letters and digits, with single dashes between, like home)" });
+});
+
+test("HEALTH_KUMA and SECURITY_UPDATES don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
+  const features = Object.keys(readConfig({ ...complete, ...kumaOn, SECURITY_UPDATES: "on" }).features);
+  assert.equal(features.length, 23);
+  assert.ok(!features.some((key) => /kuma|update/i.test(key)));
 });
 
 const mediaDefaults = { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };

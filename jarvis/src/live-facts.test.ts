@@ -274,3 +274,11 @@ test("container states add nothing to his live facts, so with Beszel off his ins
   assert.ok(!liveFacts(all).includes("get_containers"));
   assert.ok(!liveFacts(all).includes("Beszel"));
 });
+
+test("Kuma's monitors and the update count add nothing to his live facts, so with their switches off his instructions are as they were; he finds them through the hub's get_monitors and get_updates tools", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("Kuma"));
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("monitor"));
+  assert.ok(!liveFacts(all).includes("get_monitors"));
+  assert.ok(!liveFacts(all).includes("get_updates"));
+  assert.ok(!liveFacts(all).includes("Kuma"));
+});

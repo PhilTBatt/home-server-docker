@@ -813,6 +813,7 @@ function showSecurity(open, now) {
       return arm;
     }),
   );
+  byId("sec-cards").classList.toggle("sec-more", view.more);
   byId("sec-cards").replaceChildren(
     ...view.cards.map((card) => {
       const one = made("section", `sec-card c-${card.id}${card.look ? " look" : ""}`);

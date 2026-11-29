@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSecurityPage, knockAngles, ringRadii, securityCentre, securityNote, securityView } from "./wall-security.js";
+import { extraCardIds, isSecurityPage, knockAngles, ringRadii, securityCentre, securityNote, securityView } from "./wall-security.js";
 
 /** @returns {import("./wall-security.js").SecurityPage} */
 function page(wrong = 0, look = 2) {
@@ -64,4 +64,44 @@ test("with nothing wrong it's all quiet with no knocks, and any wrong tokens kno
   assert.equal(securityView(page(1234)).quiet, "1,234 wrong today");
   assert.match(securityNote, /White dots bouncing off the outside are a picture/, "the page says which knocks are real");
   assert.match(securityNote, /^No way in from the internet and Tailscale only are how the router and Tailscale were set up, which the hub can't check\./, "and which claims nothing checks");
+});
+
+/** @returns {import("./wall-security.js").SecurityCard} */
+function updates(rows = [{ k: "Waiting", v: "12", tone: "plain" }, { k: "Security", v: "3", tone: "warn" }, { k: "Restart needed", v: "Yes", tone: "warn" }, { k: "Counted", v: "Sun 29 Nov, 21:00 \u00b7 over 3 hours ago", tone: "warn" }]) {
+  return { id: "updates", title: "Updates", rows, look: rows.some((row) => row.tone === "warn") };
+}
+
+test("the page is checked with or without the updates card last, and nothing else extra", () => {
+  const good = page();
+  assert.deepEqual(extraCardIds, ["updates"]);
+  assert.equal(isSecurityPage(good), true);
+  assert.equal(isSecurityPage({ ...good, look: 5, cards: [...good.cards, updates()] }), true);
+  const why = "The server hasn't counted its updates yet: see home-hub-updates.timer";
+  assert.equal(isSecurityPage({ ...good, cards: [...good.cards, updates([{ k: "Not counted", v: why, tone: "warn" }])] }), true, "a failed count's why is up to 80 characters on its one row");
+  assert.equal(updates([{ k: "Not counted", v: why, tone: "warn" }]).look, true, "a failed count is something to look at");
+  assert.equal(isSecurityPage({ ...good, cards: [...good.cards, updates([{ k: "Not counted", v: "w".repeat(80), tone: "plain" }])] }), true);
+  for (const bad of [
+    { ...good, cards: [...good.cards, updates(), updates()] },
+    { ...good, cards: [...good.cards, { ...updates(), id: "extra" }] },
+    { ...good, cards: [...good.cards, { ...good.cards[0] }] },
+    { ...good, cards: [updates(), ...good.cards] },
+    { ...good, cards: [...good.cards.slice(0, 5), updates(), good.cards[5]] },
+    { ...good, cards: [...good.cards.slice(0, 5), updates()] },
+    { ...good, cards: [...good.cards, updates([{ k: "Not counted", v: "w".repeat(81), tone: "plain" }])] },
+    { ...good, cards: [...good.cards, updates([{ k: "Not counted", v: "w", tone: "red" }])] },
+    { ...good, cards: [...good.cards, updates([...updates().rows, { k: "Fifth", v: "x", tone: "plain" }])] },
+    { ...good, cards: [...good.cards, { ...updates(), title: "" }] },
+    { ...good, cards: [...good.cards.slice(0, 5), { ...good.cards[5], rows: [{ k: "A", v: "x".repeat(41), tone: "good" }] }, updates()] },
+  ]) assert.equal(isSecurityPage(bad), false, JSON.stringify(bad.cards.map((card) => card.id)));
+});
+
+test("the cards make room for the updates card when it's there", () => {
+  const without = securityView(page());
+  assert.equal(without.more, false);
+  const added = { ...page(0, 3), cards: [...page().cards, updates()] };
+  const view = securityView(added);
+  assert.equal(view.more, true);
+  assert.deepEqual(view.cards.map((card) => card.id), ["ways", "keys", "risky", "secrets", "today", "running", "updates"]);
+  assert.equal(view.look, "\u00b7 3 things to look at");
+  assert.equal(view.quiet, "All quiet", "updates to look at never make it less quiet: that's wrong tokens only");
 });

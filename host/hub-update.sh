@@ -50,6 +50,7 @@ destination() {
   case "$1" in
     host/wifi-watchdog.sh) echo /usr/local/sbin/wifi-watchdog ;;
     host/backup.sh) echo /usr/local/sbin/home-hub-backup ;;
+    host/updates.sh) echo /usr/local/sbin/home-hub-updates ;;
     host/runner.sh) echo /usr/local/bin/home-hub-runner ;;
     host/digest.sh) echo /usr/local/bin/home-hub-digest ;;
     host/jarvis-always.sh) echo /usr/local/bin/home-hub-jarvis ;;

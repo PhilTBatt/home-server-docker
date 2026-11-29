@@ -8,6 +8,7 @@ import { projectorPowers, type ProjectorSettings } from "./modules/projector/pro
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
 import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
 import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
+import { defaultKumaUrl, kumaSlug, readKumaUrl, type KumaSettings } from "./modules/kuma/settings.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
@@ -93,6 +94,8 @@ export type Config = {
   network: NetworkSettings;
   media: MediaSettings;
   beszel: BeszelSettings;
+  kuma: KumaSettings;
+  updates: { on: boolean };
   features: Features;
 };
 
@@ -369,6 +372,15 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const beszelSystem = beszelOn ? read("BESZEL_SYSTEM", false) : "";
   if (beszelSystem !== "" && !validBeszelSystem(beszelSystem)) notAllowed.push("BESZEL_SYSTEM (the system's name in Beszel: up to 80 characters with no control characters)");
   const beszel: BeszelSettings = { on: beszelOn, url: beszelUrl ?? defaultBeszelUrl, user: beszelUser, password: beszelPassword, system: beszelSystem };
+  const kumaOn = readChoice("HEALTH_KUMA", ["off", "on"] as const, false) === "on";
+  const kumaText = kumaOn ? read("KUMA_URL", false) : "";
+  const kumaUrl = kumaText === "" ? defaultKumaUrl : readKumaUrl(kumaText);
+  if (kumaUrl === null) notAllowed.push("KUMA_URL (Uptime Kuma's own address, http or https, with no user, password, ?, # or spaces, like http://kuma:3001)");
+  const slugText = kumaOn ? read("KUMA_STATUS_PAGE", true) : "";
+  const kumaPage = slugText === "" ? "" : kumaSlug(slugText);
+  if (kumaPage === null) notAllowed.push("KUMA_STATUS_PAGE (the slug of Kuma's status page, the part after /status/ in its address: up to 64 letters and digits, with single dashes between, like home)");
+  const kuma: KumaSettings = { on: kumaOn, url: kumaUrl ?? defaultKumaUrl, slug: kumaPage ?? "" };
+  const updates = { on: readChoice("SECURITY_UPDATES", ["off", "on"] as const, false) === "on" };
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -376,5 +388,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, features };
 }

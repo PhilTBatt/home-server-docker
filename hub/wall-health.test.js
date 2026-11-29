@@ -143,3 +143,27 @@ test("the heartbeat line beats while the heartbeat is pinging, and is flat when 
   assert.equal(healthView(page()).points, beatPoints(true));
   assert.equal(healthView({ ...page(), beat: false }).points, beatPoints(false));
 });
+
+test("every Kuma card the hub can make passes the wall's check: each state, the longest value and note, and the off card", () => {
+  const long = `${"Monitor with a very long name ".repeat(3).slice(0, 79)}…`;
+  /** @type {import("./wall-health.js").HealthCard[]} */
+  const kuma = [
+    { id: "kuma", title: "Uptime Kuma", state: "unchecked", value: "Not read by the hub", note: "Its own page, uptime.home, has every monitor" },
+    { id: "kuma", title: "Uptime Kuma", state: "ok", value: "200 of 200 up", note: "24-hour uptime 99.8%" },
+    { id: "kuma", title: "Uptime Kuma", state: "ok", value: "12 of 12 up", note: "199 in maintenance · 24-hour uptime 100.0%" },
+    { id: "kuma", title: "Uptime Kuma", state: "ok", value: "3 of 3 up", note: "Every monitor is up" },
+    { id: "kuma", title: "Uptime Kuma", state: "warn", value: "0 of 200 up", note: long },
+    { id: "kuma", title: "Uptime Kuma", state: "problem", value: "199 down of 200", note: long },
+    { id: "kuma", title: "Uptime Kuma", state: "problem", value: "1 down of 12", note: `Incident: ${"i".repeat(69)}…` },
+    { id: "kuma", title: "Uptime Kuma", state: "unchecked", value: "Couldn't read Kuma", note: `${"w".repeat(79)}…` },
+    { id: "kuma", title: "Uptime Kuma", state: "unchecked", value: "Couldn't read Kuma", note: "The hub couldn't read Kuma's status page" },
+    { id: "kuma", title: "Uptime Kuma", state: "unchecked", value: "No monitors", note: "Kuma's status page shows no monitors" },
+  ];
+  for (const card of kuma) {
+    assert.ok(card.value.length <= 30 && card.note.length <= 80);
+    for (const base of [page(), read()]) assert.equal(isHealthPage({ ...base, state: "problem", headline: "12 things to look at", cards: [card, ...base.cards.slice(1)] }), true, JSON.stringify(card));
+  }
+  assert.equal(isHealthPage({ ...page(), cards: [{ ...kuma[5], value: "x".repeat(31) }, ...page().cards.slice(1)] }), false, "the limits are still the wall's");
+  assert.equal(isHealthPage({ ...page(), cards: [{ ...kuma[5], note: "x".repeat(81) }, ...page().cards.slice(1)] }), false);
+  assert.equal(isHealthPage({ ...page(), cards: [{ ...kuma[5], note: "" }, ...page().cards.slice(1)] }), false, "a card always has a note");
+});

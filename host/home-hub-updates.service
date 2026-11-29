@@ -1,0 +1,24 @@
+[Unit]
+Description=Count Home Hub's waiting updates (apt-get -s, changes nothing)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/home-hub-updates
+Nice=10
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+TimeoutStartSec=10min
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
