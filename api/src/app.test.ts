@@ -1149,6 +1149,10 @@ test("the wall's token reads the wall's picture, made from the hub's own reads",
   const musicFor = async (music: boolean) => (await (await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, music } }, wallSources: { playing: async () => ({ active: true, playing: true, item: tune, progressMs: 1_000, device: null, shuffle: null, repeat: null, context: null }), queue: async () => ({ next: [tune] }) } })).inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().music;
   assert.deepEqual(await musicFor(true), { progressMs: 1_000, durationMs: 200_000, device: null, next: [{ title: "Now", by: "A Band" }] }, "WALL_MUSIC brings the song's progress and what's next");
   assert.equal(await musicFor(false), null);
+  const bigTimerFor = async (reminders: boolean, bigTimer: boolean) => (await (await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, reminders }, wall: { ...config.wall, ...(bigTimer ? { bigTimer: true as const } : {}) } }, wallSources: { reminders: () => [] } })).inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().bigTimer;
+  assert.equal(await bigTimerFor(true, true), true, "WALL_BIG_TIMER reaches the page");
+  assert.equal(await bigTimerFor(true, false), undefined, "off, the picture is as before");
+  assert.equal(await bigTimerFor(false, true), undefined, "without REMINDERS there are no timers, so the look stays off");
   assert.equal((await app.inject({ method: "HEAD", url: "/wall", cookies: { wall_token: wallToken } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall" })).statusCode, 401);
 });

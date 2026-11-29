@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Reminder } from "../reminders/reminders.js";
 import type { DoctorReport } from "../system/doctor.js";
-import { alertsItem, backupItem, buildPicture, dealsItem, deviceWord, musicNextMost, keptPicture, minutesUntil, mostTimers, partOfDay, phaseOf, reminderItem, serverItem, timersOf, trainItem, trainOf, type WallPicture, type WallSources } from "./picture.js";
+import { alertsItem, backupItem, buildPicture, dealsItem, deviceWord, isOneOff, musicNextMost, keptPicture, minutesUntil, mostTimers, partOfDay, phaseOf, reminderItem, serverItem, timersOf, trainItem, trainOf, type WallPicture, type WallSources } from "./picture.js";
 
 const morning = new Date("2026-11-30T07:02:00Z");
 const alerts = { days: ["mon", "wed"], start: 420, end: 510, reminder: 405 };
@@ -104,6 +104,22 @@ test("timers are the next few reminders in the coming day, with when each starte
     { text: "Later", due: "2026-11-30T09:00:00Z", from: "2026-11-30T06:52:00Z" },
   ]);
   assert.equal(mostTimers, 3);
+});
+
+test("with the big timer on, each timer says whether it's one-off: not repeating, and not one that already went off unless it was snoozed", () => {
+  const list = [
+    reminder({ text: "Tea", at: "2026-11-30T07:10:00Z", createdAt: "2026-11-30T07:00:00Z" }),
+    reminder({ text: "Daily", at: "2026-11-30T07:12:00Z", repeat: "daily" }),
+    reminder({ text: "Snoozed", at: null, snoozedTo: "2026-11-30T07:15:00Z", firedAt: "2026-11-30T07:05:00Z" }),
+  ];
+  assert.deepEqual(timersOf(list, morning, true), [
+    { text: "Tea", due: "2026-11-30T07:10:00Z", from: "2026-11-30T07:00:00Z", oneOff: true },
+    { text: "Daily", due: "2026-11-30T07:12:00Z", from: "2026-11-30T06:52:00Z", oneOff: false },
+    { text: "Snoozed", due: "2026-11-30T07:15:00Z", from: "2026-11-30T07:05:00Z", oneOff: true },
+  ]);
+  assert.equal(isOneOff(reminder({ firedAt: "2026-11-30T07:00:00Z" })), false, "went off and not snoozed");
+  assert.equal(isOneOff(reminder({})), true);
+  assert.deepEqual(timersOf(list, morning).map((timer) => Object.keys(timer)), [["text", "due", "from"], ["text", "due", "from"], ["text", "due", "from"]], "off, as before");
 });
 
 test("the reminder item counts down in minutes inside the hour, and gives the time after", () => {
@@ -244,4 +260,23 @@ test("the mode's look joins the picture only with WALL_MODE_LOOKS on and a mode 
   assert.deepEqual(rest, before, "nothing else in the picture changes");
   assert.ok(!("modeLooks" in (await buildPicture(sources, { speaking: "wobble", trainAlerts: null, modeLooks: true }, morning))), "with no mode to read, no look");
   assert.deepEqual((await buildPicture({ ...bedtime, mode: () => ({ ...bedtime.mode(), mode: "coding" as const }) }, { speaking: "wobble", trainAlerts: null, modeLooks: true }, morning)).modeLooks, { held: 4, sessions: { working: 0, waiting: 1 } });
+});
+
+test("with WALL_BIG_TIMER the picture says so with bigTimer true, and without it the key isn't there at all, so the picture is as before", async () => {
+  const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.equal("bigTimer" in off, false);
+  assert.equal("bigTimer" in (await buildPicture(everything, { speaking: "wobble", bigTimer: false, trainAlerts: null }, morning)), false);
+  const on = await buildPicture(everything, { speaking: "wobble", bigTimer: true, trainAlerts: null }, morning);
+  assert.equal(on.bigTimer, true);
+  assert.deepEqual({ ...on, bigTimer: undefined, timers: on.timers.map(({ oneOff, ...timer }) => timer) }, { ...off, bigTimer: undefined }, "nothing else changes but each timer's oneOff");
+  assert.ok(on.timers.length > 0);
+  assert.ok(off.timers.every((timer) => !("oneOff" in timer)), "off, the timers are exactly as before");
+  assert.deepEqual(Object.keys(on.timers[0] ?? {}), ["text", "due", "from", "oneOff"], "the wall's big countdown is drawn from these four keys");
+  for (const timer of on.timers) {
+    assert.equal(typeof timer.oneOff, "boolean");
+    assert.equal(typeof timer.text, "string");
+    assert.ok(timer.text.length <= 28);
+    assert.match(timer.due, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{3})?Z$/);
+    assert.match(timer.from, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{3})?Z$/);
+  }
 });

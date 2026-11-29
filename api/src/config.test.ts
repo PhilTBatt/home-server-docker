@@ -962,6 +962,14 @@ test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything 
   for (const value of ["4", "121", "020", "on", "20m", "1.5", "-5"]) assert.throws(() => readConfig({ ...complete, WALL_STANDBY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)" }, value);
 });
 
+test("WALL_BIG_TIMER is off unless set to on, left out of the settings while off, and anything else is refused", () => {
+  assert.equal("bigTimer" in readConfig(complete).wall, false);
+  assert.equal("bigTimer" in readConfig({ ...complete, WALL_BIG_TIMER: "off" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_BIG_TIMER: "on" }).wall.bigTimer, true);
+  assert.equal(readConfig({ ...complete, REMINDERS: "off", WALL_BIG_TIMER: "on" }).wall.bigTimer, true, "without REMINDERS the API still starts, and there are simply no timers to show");
+  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, WALL_BIG_TIMER: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_BIG_TIMER (off or on)" }, value);
+});
+
 test("WALL_MUSIC is off unless set to on, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.music, false);
   assert.equal(readConfig({ ...complete, WALL_MUSIC: "on" }).wall.music, true);

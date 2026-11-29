@@ -20,12 +20,13 @@ import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
+import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
-import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
+import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
@@ -46,6 +47,7 @@ export const orbit = { cx: 640, cy: 375, rx: 440, ry: 245 };
 export const centre = { x: 640, y: 375 };
 export const aside = { x: 400, y: 375 };
 export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
+export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
 export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "gh-shown", "networked", "watching-media", "weathered"];
@@ -90,6 +92,9 @@ const wandLand = byId("wd-land");
 
 /** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string, lookUpKey: string }} */
 const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "", nextKey: "", lookUpKey: "" };
+/** @typedef {{ box: HTMLElement, ring: HTMLElement, head: HTMLElement }} TimerParts */
+/** @type {{ known: import("./wall-logic.js").WallTimer[], on: boolean, gone: number, done: boolean, othersKey: string, mainKey: string, offsets: number[], parts: TimerParts | null }} */
+const bigTimer = { known: [], on: false, gone: -1, done: false, othersKey: "", mainKey: "", offsets: [], parts: null };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
@@ -437,6 +442,7 @@ function fillItem(element, item, accent) {
 function jarvisSpot() {
   const picture = state.picture;
   if (picture?.phase === "bedtime" || state.resting) return bedtimeSpot;
+  if (bigTimer.on) return bigTimerSpot;
   return pages.opened === null && currentMiddle() === null ? centre : aside;
 }
 
@@ -1872,7 +1878,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !fullPages.some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !fullPages.some((name) => stage.classList.contains(name))) {
     list.push(...pointable(pages.boxes, pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
@@ -2514,6 +2520,119 @@ function showModes(open, now) {
   return true;
 }
 
+/**
+ * @param {string} tag
+ * @param {string} className
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+function madeWithId(tag, className, id) {
+  const one = made(tag, className);
+  one.id = id;
+  return one;
+}
+
+/**
+ * @returns {TimerParts}
+ */
+function timerParts() {
+  if (bigTimer.parts !== null) return bigTimer.parts;
+  const box = madeWithId("section", "bt", "bt");
+  box.setAttribute("aria-label", "Timers");
+  box.setAttribute("aria-hidden", "true");
+  const dial = madeWithId("div", "bt-dial", "bt-dial");
+  const ring = madeWithId("div", "bt-ring", "bt-ring");
+  ring.setAttribute("aria-hidden", "true");
+  ring.append(
+    ...timerTicks.map((tick) => {
+      const arm = made("div", "bt-arm");
+      arm.style.transform = `rotate(${tick.angle}deg)`;
+      arm.append(made("span", tick.long ? "bt-tick bt-long" : "bt-tick"));
+      return arm;
+    }),
+  );
+  const head = madeWithId("div", "bt-arm bt-head-arm", "bt-head");
+  head.setAttribute("aria-hidden", "true");
+  head.append(made("span", "bt-head"));
+  const main = made("div", "bt-main");
+  main.append(madeWithId("span", "bt-left", "bt-left"), madeWithId("span", "bt-label", "bt-label"), madeWithId("span", "bt-note", "bt-note"));
+  dial.append(ring, head, main);
+  const side = made("section", "bt-side");
+  side.setAttribute("aria-label", "Also running");
+  const needs = madeWithId("span", "bt-needs", "bt-needs");
+  needs.hidden = true;
+  const also = madeWithId("span", "bt-kicker", "bt-also");
+  also.textContent = "Also running";
+  const sayTitle = madeWithId("span", "bt-kicker bt-say-title", "bt-say-title");
+  sayTitle.textContent = "Just say";
+  side.append(needs, also, madeWithId("div", "bt-others", "bt-others"), sayTitle, madeWithId("div", "bt-says", "bt-says"));
+  box.append(dial, side);
+  byId("lu").before(box);
+  bigTimer.parts = { box, ring, head };
+  return bigTimer.parts;
+}
+
+/**
+ * @param {import("./wall-timer.js").BigTimerView} view
+ * @param {string} needs
+ */
+function showBigTimer(view, needs) {
+  const { main } = view;
+  const { ring: timerRing, head: timerHead } = timerParts();
+  const needing = byId("bt-needs");
+  needing.hidden = needs === "";
+  setText(needing, needs);
+  if (main.gone !== bigTimer.gone || main.finished !== bigTimer.done) {
+    bigTimer.gone = main.gone;
+    bigTimer.done = main.finished;
+    timerRing.classList.toggle("bt-done", main.finished);
+    timerRing.querySelectorAll(".bt-tick").forEach((tick, i) => tick.classList.toggle("bt-lit", !main.finished && i >= main.gone));
+  }
+  timerHead.hidden = main.finished;
+  timerHead.classList.toggle("bt-jump", main.key !== bigTimer.mainKey);
+  bigTimer.mainKey = main.key;
+  timerHead.style.transform = `rotate(${main.head}deg)`;
+  setText(byId("bt-left"), main.left);
+  setText(byId("bt-label"), main.label);
+  setText(byId("bt-note"), main.note);
+  byId("bt-also").hidden = view.others.length === 0;
+  const others = byId("bt-others");
+  const key = JSON.stringify(view.others.map((one) => [one.name, one.soon]));
+  if (key !== bigTimer.othersKey) {
+    bigTimer.othersKey = key;
+    others.replaceChildren(
+      ...view.others.map((one) => {
+        const row = made("div", one.soon ? "bt-other bt-soon" : "bt-other");
+        const words = made("div", "bt-other-words");
+        words.append(made("span", "bt-other-name"), made("span", "bt-other-note"));
+        row.append(made("span", "bt-mini"), words, made("span", "bt-other-left"));
+        return row;
+      }),
+    );
+  }
+  view.others.forEach((one, i) => {
+    const row = /** @type {HTMLElement | undefined} */ (others.children[i]);
+    if (row === undefined) return;
+    /** @type {HTMLElement} */ (row.querySelector(".bt-mini")).style.setProperty("--bt-done", `${one.done}deg`);
+    setText(/** @type {HTMLElement} */ (row.querySelector(".bt-other-name")), one.name);
+    setText(/** @type {HTMLElement} */ (row.querySelector(".bt-other-note")), one.note);
+    setText(/** @type {HTMLElement} */ (row.querySelector(".bt-other-left")), one.left);
+  });
+  byId("bt-say-title").hidden = view.says.length === 0;
+  const says = byId("bt-says");
+  const sayKey = JSON.stringify(view.says);
+  if (says.dataset.said !== sayKey) {
+    says.dataset.said = sayKey;
+    says.replaceChildren(
+      ...view.says.map((words) => {
+        const chip = made("span", "bt-say");
+        chip.textContent = words;
+        return chip;
+      }),
+    );
+  }
+}
+
 export function render() {
   const picture = state.picture;
   const now = Date.now();
@@ -2526,7 +2645,8 @@ export function render() {
   setText(byId("day"), picture?.day ?? "");
   showMorning(picture, clockNow);
   const soonest = picture === null ? null : countdownOf(picture.timers, now);
-  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: soonest !== null && soonest.remainingMs <= timerMiddleMs, fitting: document.body.classList.contains("fitting") };
+  const bigView = picture?.bigTimer === true ? bigTimerView(bigTimer.known, now + clockOffset(bigTimer.offsets), { hidden: pages.privateNow.includes("reminder") }) : null;
+  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: timerSoonSign(soonest, bigTimer.on), fitting: document.body.classList.contains("fitting") };
   const key = signKey(signs);
   if (key !== state.signKey || busy(signs.activity)) {
     state.signKey = key;
@@ -2546,24 +2666,29 @@ export function render() {
   showPose(pose === "speaking" && picture?.speaking === "string" ? "string" : pose);
   setText(label, poseLabels[pose]);
   poseBox.setAttribute("aria-label", `Jarvis: ${poseLabels[pose]}`);
-  const chosen = pages.opened === null ? currentMiddle() : null;
+  const wanted = pages.opened === null ? currentMiddle() : null;
   const lookUp = connected && isWallLookUp(state.jarvis?.lookUp) ? state.jarvis.lookUp : null;
   const lookUpOn = lookUpShown({ lookUp, opened: pages.opened !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime" });
   document.body.classList.toggle("looking-up", lookUpOn);
   byId("lu").setAttribute("aria-hidden", String(!lookUpOn));
   if (lookUpOn && lookUp !== null) showLookUp(lookUp);
+  bigTimer.on = bigTimerShown({ on: picture?.bigTimer === true, view: bigView, opened: pages.opened !== null, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
+  document.body.classList.toggle("big-timer", bigTimer.on);
+  if (bigTimer.on || bigTimer.parts !== null) timerParts().box.setAttribute("aria-hidden", String(!bigTimer.on));
+  if (bigTimer.on && bigView !== null) showBigTimer(bigView, needsLine(picture?.items ?? []));
+  const chosen = bigTimer.on ? null : wanted;
   const music = isWallMusic(picture?.music) ? picture.music : null;
-  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
+  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null || bigTimer.on, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
   document.body.classList.toggle("music-on", musicOn);
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   const spot = jarvisSpot();
-  const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : 1;
+  const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;
-  jarvisBox.classList.toggle("centred-off", chosen !== null || pages.opened !== null || picture?.phase !== "daytime" || state.resting);
+  jarvisBox.classList.toggle("centred-off", chosen !== null || bigTimer.on || pages.opened !== null || picture?.phase !== "daytime" || state.resting);
   const quietPoses = ["waiting", "guest", "done", "sleepy", "muted"];
   sun.hidden = (picture?.playing ?? null) === null || !quietPoses.includes(pose);
   const counting = picture === null ? null : countdownOf(picture.timers, now);
-  countdown.toggleAttribute("hidden", counting === null || picture?.phase === "bedtime");
+  countdown.toggleAttribute("hidden", counting === null || picture?.phase === "bedtime" || bigTimer.on);
   if (counting !== null) countdownLeft.setAttribute("stroke-dashoffset", String(-(1 - counting.fraction) * circumference));
   if (picture !== null) {
     const looked = lookedPicture(picture, look, pages.privateNow);
@@ -2649,6 +2774,8 @@ async function followPicture(signal) {
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
       state.lastItems = shownItems;
       state.picture = picture;
+      bigTimer.known = picture.bigTimer === true ? rememberTimers(bigTimer.known, picture) : [];
+      bigTimer.offsets = picture.bigTimer === true ? offsetsAfter(bigTimer.offsets, picture, Date.now()) : [];
       state.pictureAt = Date.now();
       state.pictureFailures = 0;
       if (arrived.length > 0) {

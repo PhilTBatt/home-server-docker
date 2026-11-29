@@ -71,6 +71,7 @@ export type WallSettings = {
   weatherTop: (typeof weatherTops)[number];
   builtPages: boolean;
   modeLooks?: boolean;
+  bigTimer?: true;
 };
 
 export type CatchUpSettings = {
@@ -312,6 +313,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const standby = standbyText === "" || standbyText === "off" ? null : /^[1-9]\d{0,2}$/.test(standbyText) && Number(standbyText) >= 5 && Number(standbyText) <= 120 ? Number(standbyText) : undefined;
   if (standby === undefined) notAllowed.push("WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)");
   const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, features.wall), privatePages: privatePages ?? [], remote: readChoice("WALL_REMOTE", ["off", "on"] as const, false) === "on", standby: standby ?? null, notes: readChoice("WALL_NOTES", ["off", "on"] as const, false) === "on", music: readChoice("WALL_MUSIC", ["off", "on"] as const, false) === "on", lookUps: readChoice("WALL_LOOKUPS", ["off", "on"] as const, false) === "on", wand: readChoice("WAND", ["off", "on"] as const, false) === "on", weather: readChoice("WALL_WEATHER", ["off", "on"] as const, false) === "on", weatherTop: readChoice("WALL_WEATHER_TOP", weatherTops, false), builtPages: readChoice("WALL_BUILT_PAGES", ["off", "on"] as const, false) === "on" };
+  if (readChoice("WALL_BIG_TIMER", ["off", "on"] as const, false) === "on") wall.bigTimer = true;
   if (wall.wand && !features.wall) notAllowed.push("WAND (on needs WALL=on too)");
   if (wall.builtPages && !features.wall) notAllowed.push("WALL_BUILT_PAGES (on needs WALL=on too)");
   if (readChoice("WALL_MODE_LOOKS", ["off", "on"] as const, false) === "on") wall.modeLooks = true;
