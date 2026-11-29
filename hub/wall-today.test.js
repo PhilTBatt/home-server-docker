@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { farGap, isTodayPage, labelGap, labelWidth, mostLabels, riverEnd, riverStart, riverX, riverY, sourceOf, tickY, todayView } from "./wall-today.js";
+import { readFileSync } from "node:fs";
+import { farGap, isTodayPage, labelGap, labelWidth, mostLabels, riverEnd, riverStart, riverX, riverY, sourceOf, sources, tickY, todayView } from "./wall-today.js";
 
 /**
  * @param {Partial<import("./wall-today.js").TodayPage>} [over]
@@ -59,6 +60,30 @@ test("each kind of event has its source and colour, and a kind the wall doesn't 
   assert.deepEqual(sourceOf("phone.rang"), { name: "Find my phone", tone: "warm" });
   assert.deepEqual(sourceOf("backup.done"), { name: "Other", tone: "grey" });
   assert.deepEqual(sourceOf("toString"), { name: "Other", tone: "grey" });
+});
+
+test("every kind the hub's feed can post has a source on the wall, coloured as the day's board draws it", () => {
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"];
+  assert.deepEqual([...kinds].sort(), Object.keys(sources).sort());
+  assert.deepEqual(sourceOf("backup.ran"), { name: "Backups", tone: "mint" });
+  for (const kind of ["container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "watcher.fired"]) assert.deepEqual(sourceOf(kind), { name: "Health and watchers", tone: "yellow" }, kind);
+  assert.deepEqual(sourceOf("note.arrived"), { name: "The brain", tone: "purple" });
+  assert.deepEqual(sourceOf("deal.found"), { name: "Deals", tone: "mint" });
+  assert.deepEqual(sourceOf("lookup.finished"), { name: "Look-ups", tone: "blue" });
+  const tones = new Set(["cyan", "yellow", "mint", "blue", "warm", "purple", "soft", "grey"]);
+  assert.ok(Object.values(sources).every((one) => tones.has(one.tone)));
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  for (const tone of tones) assert.ok(css.includes(`.td-drop.t-${tone},`), tone);
+});
+
+test("a day with a container, a monitor and a watcher counts them as one source in the key", () => {
+  const view = todayView(page({ events: [
+    { seq: 1, kind: "container.stopped", title: "sonarr stopped", time: "04:12", minute: 252 },
+    { seq: 2, kind: "monitor.down", title: "A Kuma monitor went down", time: "04:13", minute: 253 },
+    { seq: 3, kind: "watcher.fired", title: "Watcher 0000000b fired", time: "21:10", minute: 1270 },
+    { seq: 4, kind: "backup.ran", title: "The backup ran", time: "21:20", minute: 1280 },
+  ] }));
+  assert.deepEqual(view.sources.map((one) => [one.name, one.count, one.tone]), [["Health and watchers", 3, "yellow"], ["Backups", 1, "mint"]]);
 });
 
 test("each event is a drop on the river at its time, the newest marked, and every one has its words when there's room", () => {

@@ -673,6 +673,16 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
   assert.deepEqual(fake.calls, ["GET /sessions"]);
 });
 
+test("get_events names every kind the hub's events feed can post", async () => {
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"];
+  const fake = fakeApi();
+  const { listTools } = await connect(fake, false);
+  const description = (await listTools()).find((one) => one.name === "get_events")?.description ?? "";
+  const listed = /kind \(([^)]*)\)/.exec(description)?.[1].split(/, | or /) ?? [];
+  assert.deepEqual([...listed].sort(), [...kinds].sort());
+  assert.match(description, /a container's name on the server map/);
+});
+
 test("get_network asks GET /network, returns it as text, and says it holds private blocked sites, the hub's two switches and its 404", async () => {
   const page = { kind: "network", guest: false, adguard: { state: "ok", why: null, queries: 12, blocked: 3, statsHours: 24, logCapped: false }, tailscale: { state: "off", why: null }, devices: [{ name: "laptop", addresses: ["192.0.2.10"], adguard: true, tailscale: false, online: null, lastSeen: null, os: null, kind: "computer", queries: 12, blocked: 3, topBlocked: ["ads.example.com"] }] };
   const fake = fakeApi(page);

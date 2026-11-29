@@ -158,6 +158,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const { since, last } = lookUpShown;
     lookUpShown = null;
     const count = (state: string) => last.cards.filter((card) => card.state === state).length;
+    options.events?.post("lookup.finished", { sites: Math.min(count("read"), 1000) }, new Date(at));
     app.log.info({ wall: { lookUp: { ended: true, lastStep: last.step, shownMs: Math.max(0, at - since), searches: last.searches, cards: last.cards.length, found: count("found"), read: count("read"), notRead: count("not read"), stillReading: count("reading") } } }, "a look-up came off the wall");
   };
 

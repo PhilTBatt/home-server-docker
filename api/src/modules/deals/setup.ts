@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Config } from "../../config.js";
+import type { EventSink } from "../events/feed.js";
 import { sendToNtfy } from "../notify/notifier.js";
 import { createEbaySource } from "./ebay.js";
 import { createFeedSource } from "./feed.js";
@@ -10,7 +11,7 @@ import { createDealWatcher, type DealWatcher } from "./watcher.js";
 
 const dealsDir = "/deals";
 
-export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir = dealsDir): DealWatcher {
+export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir = dealsDir, events?: EventSink): DealWatcher {
   const sources: Record<string, Source> = {
     ebay: createEbaySource({
       clientId: config.deals.ebayClientId,
@@ -25,5 +26,6 @@ export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir 
     store: createStore(join(dir, "state.json"), config.deals.seen === "disk"),
     notify: (notification) => sendToNtfy(config.ntfyTopic, notification),
     sandbox: config.deals.ebayEnvironment === "sandbox",
+    events,
   });
 }

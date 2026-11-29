@@ -578,6 +578,29 @@ test("each wrong pairing code is counted for the security page, the one that dro
   assert.equal(counted.length, mostWrongCodes, "a right code isn't counted");
 });
 
+test("a look-up coming off the wall posts lookup.finished with how many sites it read (not those only found), once, and nothing without a feed or with WALL_LOOKUPS off", async () => {
+  const lookUp = { step: "reading", searches: 2, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "not read" }, { site: "example.com", state: "found" }, { site: "example.edu", state: "reading" }] };
+  for (const [lookUps, withFeed] of [[true, true], [true, false], [false, true]] as const) {
+    const posts: { kind: string; facts: unknown; at: string | undefined }[] = [];
+    const events: EventSink = {
+      post(kind, facts, at) {
+        posts.push({ kind, facts, at: at?.toISOString() });
+        return null;
+      },
+    };
+    const clock = { at: 1_000_000 };
+    const app = Fastify();
+    await app.register(cookie);
+    app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, lookUps }, desk: createJarvisDesk(), now: () => clock.at, waitMs: 40, events: withFeed ? events : undefined });
+    await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "looking", muted: null, heard: null, said: null, lookUp } });
+    clock.at += 1_000;
+    await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "speaking", muted: null, heard: null, said: null } });
+    clock.at += 1_000;
+    await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "done", muted: null, heard: null, said: null } });
+    assert.deepEqual(posts, lookUps && withFeed ? [{ kind: "lookup.finished", facts: { sites: 1 }, at: new Date(1_001_000).toISOString() }] : []);
+  }
+});
+
 test("with WALL_LOOKUPS off a look-up's cards are dropped as they come in, and with it on they're kept for the wall, logged only as counts", async () => {
   const lookUp = { step: "reading", searches: 2, cards: [{ site: "example.org", state: "read" }, { site: "example.net", state: "not read" }, { site: "example.com", state: "found" }] };
   for (const lookUps of [false, true]) {

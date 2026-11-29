@@ -1,10 +1,11 @@
 import type { Config } from "../../config.js";
+import type { EventSink } from "../events/feed.js";
 import { downloading, finishedDownloads, libraryCounts } from "../media/routes.js";
 import { sendToNtfy } from "../notify/notifier.js";
 import { readStatus } from "../system/routes.js";
 import { createWatchers, type Watchers } from "./watchers.js";
 
-export function watchersFor(config: Pick<Config, "ntfyTopic" | "qbitApiKey" | "jellyfinApiKey">): Watchers {
+export function watchersFor(config: Pick<Config, "ntfyTopic" | "qbitApiKey" | "jellyfinApiKey">, events?: EventSink): Watchers {
   return createWatchers({
     sources: {
       finished: (signal) => finishedDownloads(config.qbitApiKey, signal),
@@ -18,5 +19,6 @@ export function watchersFor(config: Pick<Config, "ntfyTopic" | "qbitApiKey" | "j
       },
     },
     send: (notification) => sendToNtfy(config.ntfyTopic, notification),
+    events,
   });
 }

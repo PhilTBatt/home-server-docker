@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import { ebayMessages } from "./ebay.js";
 import { readSearches, type Search, type SearchList } from "./searches.js";
@@ -71,7 +72,7 @@ function fakeStore(keepSeen: boolean) {
 
 type Reply = Listing[] | SourceError | Error | Partial<SearchResult>;
 
-function setup(searches: Record<string, unknown>[] = [optiplex], options: { keepSeen?: boolean; limits?: Record<string, number>; sandbox?: boolean } = {}) {
+function setup(searches: Record<string, unknown>[] = [optiplex], options: { keepSeen?: boolean; limits?: Record<string, number>; sandbox?: boolean; events?: EventSink } = {}) {
   const world = {
     list: listOf(searches, options.limits) as SearchList | Error,
     found: new Map<string, Reply>(),
@@ -104,6 +105,7 @@ function setup(searches: Record<string, unknown>[] = [optiplex], options: { keep
         world.sent.push(notification);
       },
       sandbox: options.sandbox,
+      events: options.events,
     });
   return { world, watcher: build(), restart: build };
 }
@@ -204,6 +206,70 @@ test("more new listings than the per-check limit get five alerts and one roll-up
   assert.equal(world.sent[5].message, "£96.00: Dell OptiPlex 7070 SFF number 6\n£97.00: Dell OptiPlex 7070 SFF number 7\n£98.00: Dell OptiPlex 7070 SFF number 8");
   await watcher.run(at(60));
   assert.equal(world.sent.length, 6);
+});
+
+function sink() {
+  const posts: { kind: string; facts: unknown; at: string | undefined }[] = [];
+  const events: EventSink = {
+    post(kind, facts, at) {
+      posts.push({ kind, facts, at: at?.toISOString() });
+      return null;
+    },
+  };
+  return { posts, events };
+}
+
+test("new deals post deal.found to the events feed, one post per notification with the new deals it held", async () => {
+  const { posts, events } = sink();
+  const { world, watcher } = setup([optiplex], { events });
+  await watcher.run(at(0));
+  assert.deepEqual(posts, []);
+  world.found.set("optiplex", listings(1, 2, 3, 4, 5, 6, 7, 8));
+  await watcher.run(at(30));
+  const when = at(30).toISOString();
+  assert.deepEqual(posts, [
+    ...Array.from({ length: 5 }, () => ({ kind: "deal.found", facts: { count: 1 }, at: when })),
+    { kind: "deal.found", facts: { count: 3 }, at: when },
+  ]);
+  await watcher.run(at(60));
+  assert.equal(posts.length, 6);
+});
+
+test("price drops, unsent alerts and the now-watching message post nothing to the events feed", async () => {
+  const { posts, events } = sink();
+  const { world, watcher } = setup([{ ...optiplex, dropPercent: 10 }], { events });
+  world.found.set("optiplex", [listing(1, { price: 10000 })]);
+  await watcher.run(at(0));
+  world.found.set("optiplex", [listing(1, { price: 8000 })]);
+  await watcher.run(at(30));
+  assert.deepEqual(titles(world.sent), ["Deal watcher: now watching", "Price drop: OptiPlex"]);
+  world.failNotify = 1;
+  world.found.set("optiplex", [listing(1, { price: 8000 }), listing(2)]);
+  await watcher.run(at(60));
+  assert.deepEqual(posts, []);
+  await watcher.run(at(90));
+  assert.deepEqual(posts, [{ kind: "deal.found", facts: { count: 1 }, at: at(90).toISOString() }]);
+});
+
+test("sandbox deals post nothing to the events feed, since their listings are made up", async () => {
+  const { posts, events } = sink();
+  const { world, watcher } = setup([optiplex], { events, sandbox: true });
+  await watcher.run(at(0));
+  world.found.set("optiplex", listings(1, 2, 3, 4, 5, 6, 7, 8));
+  await watcher.run(at(30));
+  assert.ok(world.sent.some((notification) => /^Sandbox deal: /.test(notification.title)));
+  assert.ok(world.sent.some((notification) => /^Sandbox deals: /.test(notification.title)));
+  assert.deepEqual(posts, []);
+});
+
+test("without an events feed the deal watcher alerts just the same", async () => {
+  const { world, watcher } = setup();
+  await watcher.run(at(0));
+  world.sent.length = 0;
+  world.found.set("optiplex", listings(1, 2));
+  const summary = await watcher.run(at(30));
+  assert.equal(summary.alerts, 2);
+  assert.deepEqual(titles(world.sent), ["Deal: OptiPlex", "Deal: OptiPlex"]);
 });
 
 test("the per-check limit can be changed in the list", async () => {

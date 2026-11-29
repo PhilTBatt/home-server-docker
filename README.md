@@ -352,7 +352,7 @@ Everything on the wall is a card (record 0094). An item on the orbit is the smal
 - Plain HTTP keeps up: a phone posting 30 moves a second and a wall re-polling `GET /wall/wand` straight after each answer, through a proxy like Caddy on one machine, saw every move, about 1 ms after it was posted (half the time; 1 in 100 over 18 ms), so the hub has no websocket.
 
 ### The events feed
-`EVENTS` switches on the hub's events feed (record 0093): one list of what's happened on the hub today, which the hub's own parts add to as things happen, and which the hub app, Jarvis and the wall can read (the wall's what happened today page draws it). Nothing that worked before is changed or removed: each part still does what it did, and adds a line to the feed as well. Readers move over to it one at a time.
+`EVENTS` switches on the hub's events feed (records 0093 and 0108): one list of what's happened on the hub today, which the hub's own parts add to as things happen, and which the hub app, Jarvis and the wall can read (the wall's what happened today page draws it). Nothing that worked before is changed or removed: each part still does what it did, and adds a line to the feed as well. Readers move over to it one at a time.
 
 What goes in, from where, and who may see each (its audience):
 - `hub.started`, when the API starts (home).
@@ -364,6 +364,15 @@ What goes in, from where, and who may see each (its audience):
 - `screen.paired`, when a screen pairs with the wall (owner).
 - `morning.up`, when you got up on a wake-up morning, from the phone or by voice (home).
 - `projector.switched`, when a key the hub sent switched the projector, and it said how it was before and after (room). Switching it with its own remote posts nothing: the hub only hears from it during a press.
+- `backup.ran`, when the nightly backup's last run changes (the hub looks every 5 minutes), and whether it ran without a problem (home).
+- `container.stopped`, `container.started` and `container.unhealthy`, from container states (looked at every minute): a container on the server map that stopped, started (or restarted between looks: still running, but Docker says it's been up for less time than since the last look), or became unhealthy, by its name on the map (like `sonarr`), never Docker's own name (home). Every node the map gives a container posts (caddy, api, homepage, adguard, jarvis, kokoro, piper, ears, whisper, openwakeword, jellyfin, seerr, qbittorrent, sonarr, radarr, prowlarr, byparr, kuma, beszel and beszel-agent), apart from `mcp`, which runs only while a Claude Code session uses it, so it would post every session. Swapping between Kokoro and Piper posts a stop for one and a start for the other. Only with `SERVER_BESZEL` on.
+- `monitor.down` and `monitor.up`, from Uptime Kuma (looked at every minute): how many monitors went down or came back; maintenance and pending don't count on their own, but one that went down and then came back up by way of pending counts as back (home). Only with `HEALTH_KUMA` on.
+- `note.arrived`, when notes reach the brain's inbox (looked at every 2 minutes): how many, never what they say (home).
+- `deal.found`, when the deal watcher tells you about new deals: how many, never which (home). Digests and its health notes post nothing.
+- `lookup.finished`, when a look-up Jarvis showed on the wall ends: how many sites it got through and read, not those it only found, and never which (room). It's posted when the wall next hears from Jarvis after the look-up ends, so its time can be a little late, and none is posted if the API restarts in the middle of a look-up. Only with `WALL_LOOKUPS` on, since the hub keeps no look-up otherwise.
+- `watcher.fired`, when a watcher fires, by its id (home).
+
+The ones the hub looks for (backups, containers, monitors, notes) never post on the first look after the API starts, which is only where they start from, and a source that couldn't be read starts again from its next look rather than posting everything that changed meanwhile, so Beszel or Kuma coming back doesn't post a flood. At most 10 of a kind are posted from one look: counts are added together, and named ones past 10 are left out (the log counts them). There's no switch of their own: with `EVENTS` off nothing posts or looks.
 
 The audiences: `room` is anything anyone at a screen may see, guests included; `home` is the household's own screens, which the wall shows only while the hub's mode is known (`MODES` on) and isn't guest; `owner` is only you, through the hub's token. Each kind's audience is set in one table in `api/src/modules/events/feed.ts`, and every event's details are checked against its kind's: short lowercase words, small counts and yes or no only, so no one's words can get in. Titles are the hub's own words, made from the details.
 

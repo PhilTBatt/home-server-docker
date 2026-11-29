@@ -24,6 +24,9 @@ import { choresFor } from "./modules/chores/setup.js";
 import { createSessions } from "./modules/sessions/sessions.js";
 import { createEventFeed, createEventStore } from "./modules/events/feed.js";
 import { morningFor } from "./modules/morning/setup.js";
+import { createBeszel } from "./modules/beszel/read.js";
+import { createKuma } from "./modules/kuma/read.js";
+import { startWatching } from "./modules/events/watch.js";
 
 const config = readConfig(process.env);
 const events = config.features.events
@@ -35,7 +38,7 @@ const events = config.features.events
       },
     })
   : undefined;
-const dealWatcher = config.features.deals ? dealWatcherFor(config) : undefined;
+const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events) : undefined;
 
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
 
@@ -48,7 +51,7 @@ const expiryChecker = config.features.expiryAlerts
 
 const tries = { heartbeat: createTries(), alerts: createTries() };
 
-const watchers = config.features.watchers ? watchersFor(config) : undefined;
+const watchers = config.features.watchers ? watchersFor(config, events) : undefined;
 
 const modes = config.features.modes
   ? modesFor(config, {
@@ -95,7 +98,10 @@ const morning = config.features.morning
     }, events)
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning });
+const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") }) : undefined;
+const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
+
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -126,6 +132,17 @@ if (morning !== undefined) await morning.load(new Date());
 
 await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");
+
+if (events !== undefined) {
+  startWatching({
+    feed: events,
+    readBackup: () => readBackupState(),
+    readBeszel: beszel === undefined ? undefined : () => beszel.read(),
+    readKuma: kuma === undefined ? undefined : () => kuma.read(),
+    countNotes: config.features.memoryInbox ? () => countWaiting() : undefined,
+    log: (level, fields, message) => app.log[level]({ watch: fields }, message),
+  });
+}
 
 
 const allProblems = () => currentProblems(undefined, [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? [])]);

@@ -15,6 +15,16 @@ export const eventKinds = {
   "screen.paired": "owner",
   "projector.switched": "room",
   "morning.up": "home",
+  "backup.ran": "home",
+  "container.stopped": "home",
+  "container.started": "home",
+  "container.unhealthy": "home",
+  "monitor.down": "home",
+  "monitor.up": "home",
+  "note.arrived": "home",
+  "deal.found": "home",
+  "lookup.finished": "room",
+  "watcher.fired": "home",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -55,6 +65,16 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "screen.paired": {},
   "projector.switched": { on: "yes" },
   "morning.up": { by: "word" },
+  "backup.ran": { ok: "yes" },
+  "container.stopped": { name: "word" },
+  "container.started": { name: "word" },
+  "container.unhealthy": { name: "word" },
+  "monitor.down": { count: "count" },
+  "monitor.up": { count: "count" },
+  "note.arrived": { count: "count" },
+  "deal.found": { count: "count" },
+  "lookup.finished": { sites: "count" },
+  "watcher.fired": { id: "word" },
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -120,6 +140,26 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return facts.on === true ? "The projector came on" : "The projector went off";
     case "morning.up":
       return `Up for the morning, ${byWords[String(facts.by)] ?? String(facts.by)}`;
+    case "backup.ran":
+      return facts.ok === true ? "The backup ran" : "The backup failed";
+    case "container.stopped":
+      return `${String(facts.name)} stopped`;
+    case "container.started":
+      return `${String(facts.name)} started`;
+    case "container.unhealthy":
+      return `${String(facts.name)} became unhealthy`;
+    case "monitor.down":
+      return facts.count === 1 ? "A Kuma monitor went down" : `${String(facts.count)} Kuma monitors went down`;
+    case "monitor.up":
+      return facts.count === 1 ? "A Kuma monitor came back" : `${String(facts.count)} Kuma monitors came back`;
+    case "note.arrived":
+      return facts.count === 1 ? "A note reached the brain's inbox" : `${String(facts.count)} notes reached the brain's inbox`;
+    case "deal.found":
+      return facts.count === 1 ? "A deal was found" : `${String(facts.count)} deals were found`;
+    case "lookup.finished":
+      return facts.sites === 1 ? "A look-up read 1 site" : `A look-up read ${String(facts.sites)} sites`;
+    case "watcher.fired":
+      return `Watcher ${String(facts.id)} fired`;
   }
 }
 

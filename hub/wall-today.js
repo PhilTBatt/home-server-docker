@@ -33,6 +33,16 @@ export const sources = {
   "morning.up": { name: "You", tone: "soft" },
   "session.waiting": { name: "Claude Code", tone: "grey" },
   "screen.paired": { name: "Screens", tone: "grey" },
+  "backup.ran": { name: "Backups", tone: "mint" },
+  "container.stopped": { name: "Health and watchers", tone: "yellow" },
+  "container.started": { name: "Health and watchers", tone: "yellow" },
+  "container.unhealthy": { name: "Health and watchers", tone: "yellow" },
+  "monitor.down": { name: "Health and watchers", tone: "yellow" },
+  "monitor.up": { name: "Health and watchers", tone: "yellow" },
+  "watcher.fired": { name: "Health and watchers", tone: "yellow" },
+  "note.arrived": { name: "The brain", tone: "purple" },
+  "deal.found": { name: "Deals", tone: "mint" },
+  "lookup.finished": { name: "Look-ups", tone: "blue" },
 };
 const other = { name: "Other", tone: "grey" };
 

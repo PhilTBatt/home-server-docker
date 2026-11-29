@@ -1,3 +1,4 @@
+import type { EventSink } from "../events/feed.js";
 import { londonTime } from "../notify/daily.js";
 import type { Notification } from "../notify/notifier.js";
 import type { Problem } from "../system/alerts.js";
@@ -14,6 +15,7 @@ export type WatcherOptions = {
   notify: (notification: Notification) => Promise<void>;
   sandbox?: boolean;
   maxPages?: number;
+  events?: EventSink;
 };
 
 export type RunSummary = {
@@ -810,6 +812,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
       let sent = 0;
       for (const alert of single) {
         if (!(await send(dealNotification(search, alert.listing, standing(matched, alert.listing), alert.was, now, sandbox)))) break;
+        if (alert.was === null && !sandbox) options.events?.post("deal.found", { count: 1 }, now);
         mark(alert);
         alerted(alert.listing, alert.was === null ? "new" : "drop");
         sent += 1;
@@ -822,6 +825,8 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
         } else if (left <= single.length) {
           for (const alert of rest) hold(alert.listing, "searchLimit");
         } else if (await send(moreNotification(search, rest.map((alert) => alert.listing), sandbox))) {
+          const newDeals = rest.filter((alert) => alert.was === null).length;
+          if (newDeals > 0 && !sandbox) options.events?.post("deal.found", { count: Math.min(newDeals, 1000) }, now);
           rest.forEach(mark);
           for (const alert of rest) alerted(alert.listing, "more");
           sent += rest.length;

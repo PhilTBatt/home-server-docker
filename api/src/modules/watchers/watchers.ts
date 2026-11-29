@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { factWord, type EventSink } from "../events/feed.js";
 import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
 import { ask } from "../system/doctor.js";
@@ -84,7 +85,7 @@ async function read(entries: Entry[], sources: WatchSources, waitMs: number): Pr
   };
 }
 
-export function createWatchers(options: { sources: WatchSources; send: (notification: Notification) => Promise<void>; makeId?: () => string; waitMs?: number; most?: number }): Watchers {
+export function createWatchers(options: { sources: WatchSources; send: (notification: Notification) => Promise<void>; makeId?: () => string; waitMs?: number; most?: number; events?: EventSink }): Watchers {
   const entries = new Map<string, Entry>();
   const makeId = options.makeId ?? newId;
   const most = options.most ?? mostWatchers;
@@ -109,7 +110,10 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
       if (entry.pending === null) {
         const seen = happened(entry.watch, entry.createdAt, readings);
         entry.lastCheck = { at, ok: seen !== null };
-        if (seen === true) entry.pending = { ...firedNotification(entry.watch, readings), sequence: `watcher-${entry.id}` };
+        if (seen === true) {
+          entry.pending = { ...firedNotification(entry.watch, readings), sequence: `watcher-${entry.id}` };
+          if (factWord.test(entry.id)) options.events?.post("watcher.fired", { id: entry.id }, now);
+        }
       }
       if (entry.pending !== null) {
         if (await sent(entry.pending)) {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { EventSink } from "../events/feed.js";
 import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
 import type { Asked, Disk } from "./kinds.js";
@@ -11,7 +12,7 @@ const download = (name = "Alpha", hours = 24): Asked => ({ watch: { kind: "downl
 const disk = (percent = 15, hours = 24): Asked => ({ watch: { kind: "disk-free-below", percent }, hours });
 const service = (name: "jellyfin" | "qbittorrent" = "jellyfin", hours = 24): Asked => ({ watch: { kind: "service-answering", service: name }, hours });
 
-function rig(options: { most?: number; waitMs?: number; ids?: string[] } = {}) {
+function rig(options: { most?: number; waitMs?: number; ids?: string[]; events?: EventSink } = {}) {
   const reads = { finished: 0, disk: 0, qbittorrent: 0, jellyfin: 0 };
   const state = {
     finished: [] as Finished[] | Error,
@@ -52,6 +53,7 @@ function rig(options: { most?: number; waitMs?: number; ids?: string[] } = {}) {
     makeId: () => ids.shift() ?? `0000000${counter++}`.slice(-8),
     most: options.most,
     waitMs: options.waitMs ?? 200,
+    events: options.events,
   });
   return { watchers, reads, state, sent, sources };
 }
@@ -313,4 +315,43 @@ test("a notification sent again after a send that seemed to fail keeps the same 
   assert.deepEqual(await slow.run(later(2)), { fired: 1, expired: 0, unsent: 0, dropped: 0 });
   assert.deepEqual(tries.map((one) => one.sequence), ["watcher-0a1b2c3d", "watcher-0a1b2c3d"]);
   assert.equal(watchers.list().length, 1);
+});
+
+function sink() {
+  const posts: { kind: string; facts: unknown; at: string | undefined }[] = [];
+  const events: EventSink = {
+    post(kind, facts, at) {
+      posts.push({ kind, facts, at: at?.toISOString() });
+      return null;
+    },
+  };
+  return { posts, events };
+}
+
+test("a watcher firing posts watcher.fired with its id once, even when its notification has to be tried again", async () => {
+  const { posts, events } = sink();
+  const { watchers, state } = rig({ ids: ["0a1b2c3d", "4e5f6a7b"], events });
+  added(watchers.add(disk(15), start));
+  added(watchers.add(download("Alpha"), start));
+  await watchers.run(later(1));
+  assert.deepEqual(posts, []);
+  state.disk = { freeGB: 10, totalGB: 100 };
+  state.sendFails = true;
+  await watchers.run(later(2));
+  state.sendFails = false;
+  await watchers.run(later(3));
+  assert.deepEqual(posts, [{ kind: "watcher.fired", facts: { id: "0a1b2c3d" }, at: later(2).toISOString() }]);
+});
+
+test("a watcher that expires posts nothing, and without an events feed firing works just the same", async () => {
+  const { posts, events } = sink();
+  const quiet = rig({ events });
+  added(quiet.watchers.add(disk(15, 1), start));
+  assert.deepEqual(await quiet.watchers.run(later(60)), { fired: 0, expired: 1, unsent: 0, dropped: 0 });
+  assert.deepEqual(posts, []);
+  const { watchers, state, sent } = rig();
+  added(watchers.add(disk(15), start));
+  state.disk = { freeGB: 10, totalGB: 100 };
+  assert.deepEqual(await watchers.run(later(1)), { fired: 1, expired: 0, unsent: 0, dropped: 0 });
+  assert.equal(sent.length, 1);
 });

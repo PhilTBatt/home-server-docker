@@ -38,7 +38,21 @@ const examples: Record<EventKind, Facts> = {
   "screen.paired": {},
   "projector.switched": { on: true },
   "morning.up": { by: "phone" },
+  "backup.ran": { ok: true },
+  "container.stopped": { name: "sonarr" },
+  "container.started": { name: "sonarr" },
+  "container.unhealthy": { name: "seerr" },
+  "monitor.down": { count: 2 },
+  "monitor.up": { count: 1 },
+  "note.arrived": { count: 1 },
+  "deal.found": { count: 3 },
+  "lookup.finished": { sites: 4 },
+  "watcher.fired": { id: "0000000b" },
 };
+
+test("the kinds listed in the hub's and the MCP server's tests are every kind the feed can post", () => {
+  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"]);
+});
 
 test("each kind of event has one audience, set here and nowhere else: what anyone in the room may see, the household, or only Phil", () => {
   assert.deepEqual(eventKinds, {
@@ -51,6 +65,16 @@ test("each kind of event has one audience, set here and nowhere else: what anyon
     "screen.paired": "owner",
     "projector.switched": "room",
     "morning.up": "home",
+    "backup.ran": "home",
+    "container.stopped": "home",
+    "container.started": "home",
+    "container.unhealthy": "home",
+    "monitor.down": "home",
+    "monitor.up": "home",
+    "note.arrived": "home",
+    "deal.found": "home",
+    "lookup.finished": "room",
+    "watcher.fired": "home",
   });
   assert.deepEqual(Object.keys(examples).sort(), Object.keys(eventKinds).sort());
 });
@@ -94,7 +118,7 @@ test("an event's details must be exactly its kind's, as short lowercase words, s
 test("titles are the hub's own words, made from the details", () => {
   assert.deepEqual(
     Object.entries(examples).map(([kind, facts]) => titleFor(kind as EventKind, facts)),
-    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone"],
+    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired"],
   );
   assert.equal(titleFor("mode.switched", { to: "bedtime", from: "normal", by: "schedule" }), "Mode: Bedtime, on a timer");
   assert.equal(titleFor("mode.switched", { to: "normal", from: "away", by: "phone" }), "Mode: Normal, from the phone");
@@ -104,6 +128,12 @@ test("titles are the hub's own words, made from the details", () => {
   assert.equal(titleFor("trains.changed", { count: 1 }), "A train you watch changed");
   assert.equal(titleFor("projector.switched", { on: false }), "The projector went off");
   assert.equal(titleFor("morning.up", { by: "voice" }), "Up for the morning, by voice");
+  assert.equal(titleFor("backup.ran", { ok: false }), "The backup failed");
+  assert.equal(titleFor("monitor.down", { count: 1 }), "A Kuma monitor went down");
+  assert.equal(titleFor("monitor.up", { count: 3 }), "3 Kuma monitors came back");
+  assert.equal(titleFor("note.arrived", { count: 2 }), "2 notes reached the brain's inbox");
+  assert.equal(titleFor("deal.found", { count: 1 }), "A deal was found");
+  assert.equal(titleFor("lookup.finished", { sites: 1 }), "A look-up read 1 site");
 });
 
 test("each event is numbered on from its London day's own start, so a number from another day or before a restart can always be told apart", async () => {
@@ -134,11 +164,12 @@ test("a reader sees only what its reach allows, everything after the number it h
   const { store } = memoryStore();
   const feed = createEventFeed({ store, now: () => at("2026-11-28T09:00:00.000Z") });
   await feed.load();
-  for (const [kind, facts] of Object.entries(examples)) feed.post(kind as EventKind, facts);
+  const firstNine = Object.entries(examples).slice(0, 9);
+  for (const [kind, facts] of firstNine) feed.post(kind as EventKind, facts);
   const kinds = (answer: { events: { kind: string }[] }) => answer.events.map((event) => event.kind);
   assert.deepEqual(kinds(feed.answer(-1, "room")), ["mode.switched", "phone.rang", "projector.switched"]);
   assert.deepEqual(kinds(feed.answer(-1, "home")), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "projector.switched", "morning.up"]);
-  assert.deepEqual(kinds(feed.answer(-1, "owner")), Object.keys(examples));
+  assert.deepEqual(kinds(feed.answer(-1, "owner")), firstNine.map(([kind]) => kind));
   const base = firstSeq("2026-11-28");
   const after = feed.answer(base + 5, "owner");
   assert.deepEqual([after.all, kinds(after), after.seq, after.day], [false, ["session.waiting", "screen.paired", "projector.switched", "morning.up"], base + 9, "2026-11-28"]);
@@ -148,6 +179,20 @@ test("a reader sees only what its reach allows, everything after the number it h
     assert.equal(answer.all, stale !== base, String(stale));
     if (stale !== base) assert.equal(answer.events.length, 9, String(stale));
   }
+});
+
+test("of the kinds patch 60 added, the room sees only lookup.finished, the household sees the rest too, and the owner sees them all", async () => {
+  const { store } = memoryStore();
+  const feed = createEventFeed({ store, now: () => at("2026-11-28T09:00:00.000Z") });
+  await feed.load();
+  const added = Object.entries(examples).slice(9);
+  for (const [kind, facts] of added) feed.post(kind as EventKind, facts);
+  const kinds = (answer: { events: { kind: string }[] }) => answer.events.map((event) => event.kind);
+  const all = ["backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired"];
+  assert.deepEqual(added.map(([kind]) => kind), all);
+  assert.deepEqual(kinds(feed.answer(-1, "room")), ["lookup.finished"]);
+  assert.deepEqual(kinds(feed.answer(-1, "home")), all);
+  assert.deepEqual(kinds(feed.answer(-1, "owner")), all);
 });
 
 test(`an answer holds at most ${mostShown} events, the latest, and says how many earlier ones it left out`, async () => {
