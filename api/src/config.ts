@@ -7,6 +7,7 @@ import { readRedirectUri, validClientId, type SpotifySettings } from "./modules/
 import { projectorPowers, type ProjectorSettings } from "./modules/projector/projector.js";
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
 import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
+import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
@@ -91,6 +92,7 @@ export type Config = {
   morning: MorningSettings;
   network: NetworkSettings;
   media: MediaSettings;
+  beszel: BeszelSettings;
   features: Features;
 };
 
@@ -356,6 +358,17 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     seerrKey: mediaKey(seerrOn, "SEERR_API_KEY", "Seerr"),
     requests: requestsOn && seerrOn,
   };
+  const beszelOn = readChoice("SERVER_BESZEL", ["off", "on"] as const, false) === "on";
+  const beszelText = beszelOn ? read("BESZEL_URL", false) : "";
+  const beszelUrl = beszelText === "" ? defaultBeszelUrl : readBeszelUrl(beszelText);
+  if (beszelUrl === null) notAllowed.push("BESZEL_URL (Beszel's own address, http or https, with no user, password, ?, # or spaces, like http://beszel:8090)");
+  const beszelUser = beszelOn ? read("BESZEL_USER", true) : "";
+  if (beszelUser !== "" && !validBeszelUser(beszelUser)) notAllowed.push("BESZEL_USER (the email of the hub's read-only Beszel user: 3 to 200 printable characters with one @ and no spaces)");
+  const beszelPassword = beszelOn ? read("BESZEL_PASSWORD", true) : "";
+  if (beszelPassword !== "" && !validBeszelPassword(beszelPassword)) notAllowed.push("BESZEL_PASSWORD (up to 200 characters with no control characters)");
+  const beszelSystem = beszelOn ? read("BESZEL_SYSTEM", false) : "";
+  if (beszelSystem !== "" && !validBeszelSystem(beszelSystem)) notAllowed.push("BESZEL_SYSTEM (the system's name in Beszel: up to 80 characters with no control characters)");
+  const beszel: BeszelSettings = { on: beszelOn, url: beszelUrl ?? defaultBeszelUrl, user: beszelUser, password: beszelPassword, system: beszelSystem };
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -363,5 +376,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, features };
 }

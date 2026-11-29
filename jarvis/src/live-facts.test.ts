@@ -267,3 +267,10 @@ test("the network page adds nothing to his live facts, so with its sources off h
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("network"));
   assert.ok(!liveFacts(all).includes("get_network"));
 });
+
+test("container states add nothing to his live facts, so with Beszel off his instructions are as they were; he finds them through the hub's get_containers tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("Beszel"));
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("container"));
+  assert.ok(!liveFacts(all).includes("get_containers"));
+  assert.ok(!liveFacts(all).includes("Beszel"));
+});

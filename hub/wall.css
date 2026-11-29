@@ -3840,7 +3840,15 @@ body.morning-on .caption {
   color: var(--muted);
 }
 
+.hl-rows.hl-more {
+  gap: 14px;
+}
+
 .hl-row-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -3862,6 +3870,10 @@ body.morning-on .caption {
 
 .hl-row.r-disk .hl-bar-fill {
   background: var(--blue);
+}
+
+.hl-row.r-heat .hl-bar-fill {
+  background: linear-gradient(90deg, var(--yellow), var(--warm));
 }
 
 .hl-row.s-warn .hl-row-value {
@@ -3890,6 +3902,10 @@ body.morning-on .caption {
   font-family: var(--heading);
   font-size: 17.5px;
   font-weight: 600;
+}
+
+.hl-rows.hl-more ~ .hl-up {
+  top: 300px;
 }
 
 .hl-note {

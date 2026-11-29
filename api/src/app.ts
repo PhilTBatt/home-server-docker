@@ -62,9 +62,12 @@ import { createMedia, type Media } from "./modules/mediapage/page.js";
 import { mediaPageRoutes, type LookUp } from "./modules/mediapage/routes.js";
 import { lookUpSeerr } from "./modules/mediapage/seerr-request.js";
 import { mediaOn } from "./modules/mediapage/settings.js";
+import { createBeszel } from "./modules/beszel/read.js";
+import { containers } from "./modules/beszel/routes.js";
+import type { Beszel } from "./modules/beszel/types.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -164,9 +167,12 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const mediaSettings = options.config.media;
   const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));
   app.register(mediaPageRoutes, { prefix: "/media", media: mediaReader, requests: options.config.media.requests, lookUp: mediaLookUp });
+  const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") })) : undefined;
+  app.register(containers, { prefix: "/containers", beszel: beszelReader });
+  const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
-    server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null)),
+    server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null)),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
     how: async () => howPage(features, jarvisSwitches.view(Date.now())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
@@ -182,8 +188,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     phone: features.findPhone ? async () => phonePage(phoneWatch.view(), options.config.phone) : undefined,
     pages: async () => pageMap(wallPages, Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), options.config.wall.privatePages, guestNow()),
     health: doctorShown === undefined ? undefined : async () => {
-      const [report, status] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null)]);
-      return healthPage(report, status);
+      const [report, status, beszel] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null), beszelRead === undefined ? undefined : beszelRead().catch(() => null)]);
+      return healthPage(report, status, beszel);
     },
     code: async () => {
       const now = new Date();

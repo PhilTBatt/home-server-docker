@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { beatBase, beatPoints, beatWidth, healthView, isHealthPage, upWords } from "./wall-health.js";
+import { beatBase, beatPoints, beatWidth, healthNote, healthNoteFor, healthView, isHealthPage, upWords } from "./wall-health.js";
 
 /** @returns {import("./wall-health.js").HealthPage} */
 function page() {
@@ -19,7 +19,18 @@ function page() {
     diskState: "warn",
     upSeconds: 4 * 86400 + 3 * 3600,
     beat: true,
+    beszel: "off",
+    beszelWhy: null,
+    cpu: null,
+    heat: null,
+    cpuState: "unchecked",
+    heatState: "unchecked",
   };
+}
+
+/** @returns {import("./wall-health.js").HealthPage} */
+function read() {
+  return { ...page(), beszel: "ok", cpu: 12, heat: { sensor: "k10temp", celsius: 54.4 }, cpuState: "ok", heatState: "ok" };
 }
 
 test("the hub's health page is checked before it's drawn", () => {
@@ -45,6 +56,61 @@ test("the hub's health page is checked before it's drawn", () => {
     { ...good, others: Array.from({ length: 13 }, () => good.others[0]) },
   ]) assert.equal(isHealthPage(bad), false, JSON.stringify(bad)?.slice(0, 100));
   assert.equal(isHealthPage({ ...good, memory: null, disk: null, upSeconds: null }), true);
+});
+
+test("Beszel's fields on the health page are checked too", () => {
+  const good = read();
+  assert.equal(isHealthPage(good), true);
+  assert.equal(isHealthPage({ ...good, cpu: null, heat: null, cpuState: "unchecked", heatState: "unchecked" }), true);
+  assert.equal(isHealthPage({ ...good, beszel: "failed", beszelWhy: "x".repeat(80), cpu: null, heat: null }), true);
+  assert.equal(isHealthPage({ ...good, cpu: 0, heat: { sensor: "", celsius: -50 } }), true);
+  assert.equal(isHealthPage({ ...good, cpu: 100, heat: { sensor: "s".repeat(40), celsius: 150 } }), true);
+  const { beszel, ...withoutBeszel } = good;
+  assert.equal(beszel, "ok");
+  for (const bad of [
+    withoutBeszel,
+    { ...good, beszel: "on" },
+    { ...good, beszel: null },
+    { ...good, beszelWhy: "x".repeat(81) },
+    { ...good, beszelWhy: "" },
+    { ...good, beszelWhy: 3 },
+    { ...good, beszelWhy: undefined },
+    { ...good, cpu: 101 },
+    { ...good, cpu: -1 },
+    { ...good, cpu: Number.NaN },
+    { ...good, cpu: "12" },
+    { ...good, cpu: undefined },
+    { ...good, heat: { sensor: "k10temp", celsius: 151 } },
+    { ...good, heat: { sensor: "k10temp", celsius: -51 } },
+    { ...good, heat: { sensor: "k10temp", celsius: Number.POSITIVE_INFINITY } },
+    { ...good, heat: { sensor: "s".repeat(41), celsius: 54 } },
+    { ...good, heat: { sensor: 1, celsius: 54 } },
+    { ...good, heat: { celsius: 54 } },
+    { ...good, heat: [54] },
+    { ...good, heat: undefined },
+    { ...good, cpuState: "busy" },
+    { ...good, heatState: "hot" },
+    { ...good, cpuState: undefined },
+  ]) assert.equal(isHealthPage(bad), false, JSON.stringify(bad)?.slice(-160));
+});
+
+test("with Beszel read, CPU and heat join memory and disk as vitals", () => {
+  assert.deepEqual(healthView(read()).vitals.slice(2), [{ label: "CPU", value: "12% busy", pct: 12, state: "ok" }, { label: "Heat", value: "54\u00b0C, k10temp", pct: 54, state: "ok" }]);
+  assert.deepEqual(healthView(read()).vitals.map((vital) => vital.label), ["Memory", "Disk", "CPU", "Heat"]);
+  const hot = healthView({ ...read(), cpu: 93.6, cpuState: "warn", heat: { sensor: "", celsius: 112 }, heatState: "problem" }).vitals.slice(2);
+  assert.deepEqual(hot, [{ label: "CPU", value: "94% busy", pct: 94, state: "warn" }, { label: "Heat", value: "112\u00b0C", pct: 100, state: "problem" }], "the bar stops at full and a sensor with no name is left out");
+  assert.equal(healthView({ ...read(), heat: { sensor: "acpitz", celsius: -5 } }).vitals[3].pct, 0);
+  assert.deepEqual(healthView({ ...read(), cpu: null, heat: null, cpuState: "unchecked", heatState: "unchecked" }).vitals.slice(2).map((vital) => [vital.label, vital.value, vital.pct, vital.state]), [["CPU", "Couldn't read it", null, "unchecked"], ["Heat", "Couldn't read it", null, "unchecked"]]);
+  assert.deepEqual(healthView(page()).vitals.map((vital) => vital.label), ["Memory", "Disk"], "with Beszel off there are only the two, as before");
+  assert.deepEqual(healthView({ ...read(), beszel: "failed", beszelWhy: "Beszel can't reach its agent just now" }).vitals.map((vital) => vital.label), ["Memory", "Disk"], "and when it failed, its old numbers aren't shown");
+});
+
+test("the note under the vitals says where the numbers come from", () => {
+  assert.equal(healthNoteFor(page()), healthNote);
+  assert.equal(healthNote, "Only what the hub already checks. It has no Docker access, so a container it doesn't check says so, and the CPU and heat aren't read.");
+  assert.equal(healthNoteFor(read()), "Container states, CPU and heat come from Beszel, read every 30 seconds. The hub itself has no Docker access.");
+  assert.equal(healthNoteFor({ ...read(), beszel: "failed", beszelWhy: "Beszel's user for the hub must be read-only" }), "Beszel couldn't be read just now (Beszel's user for the hub must be read-only), so containers show as not checked.");
+  assert.equal(healthNoteFor({ ...read(), beszel: "failed", beszelWhy: null }), "Beszel couldn't be read just now, so containers show as not checked.");
 });
 
 test("memory and disk are shown as used of total with a bar, and say so when they couldn't be read", () => {

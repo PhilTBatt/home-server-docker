@@ -35,6 +35,7 @@ const config: Config = {
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
   network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
   media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
+  beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -1208,6 +1209,53 @@ test("a real network read logs only how many devices and each source's state, ne
   assert.deepEqual(read.map((line) => [line.level, line.network]), [[30, { devices: 1, adguard: "ok", tailscale: "off" }]]);
   const all = lines.join("\n");
   for (const hidden of ["Secret Laptop", "192.0.2.77", "hidden.example.com", secret, "hub-reader"]) assert.ok(!all.includes(hidden), hidden);
+});
+
+test("with SERVER_BESZEL off, GET /containers is a 404 saying how to switch it on", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  const reply = await app.inject({ method: "GET", url: "/containers", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Container states are switched off: set SERVER_BESZEL to on in api/.env" }]);
+});
+
+test("with SERVER_BESZEL on, the hub's token reads GET /containers and the wall's token can't, as for /network", async () => {
+  let asked = 0;
+  const shown = { source: { state: "ok" as const, why: null }, host: null, containers: [], dropped: 0, stale: 0 };
+  const beszel = { read: async () => (asked++, shown) };
+  const on = { ...config, beszel: { ...config.beszel, on: true, user: "hub@example.org", password: "fake-beszel-pass" } };
+  const app = await buildRealApp({ logger: false, config: on, beszel });
+  const reply = await app.inject({ method: "GET", url: "/containers", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, shown, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/containers", ...auth })).statusCode, 401);
+  assert.equal(asked, 1);
+});
+
+test("a real Beszel read logs only counts and the state, never a name, the email, the password or the token", async () => {
+  const lines: string[] = [];
+  const stream = { write: (line: string) => lines.push(line) };
+  const password = "fake-beszel-pass-never-logged";
+  const token = "fake-beszel-token-never-logged-0123";
+  const fetcher = (async (url: string) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/auth-with-password")) return Response.json({ token, record: { id: "userid000000001", email: "hub@example.org", role: "readonly" } });
+    if (path.endsWith("/systems/records")) return Response.json({ items: [{ id: "abcdefghij12345", name: "secret-box", status: "up", info: {} }] });
+    if (path.endsWith("/containers/records")) return Response.json({ items: [{ system: "abcdefghij12345", name: "secret-container", status: "Up 1 hour", health: 2, updated: Date.now() }] });
+    return Response.json({ items: [] });
+  }) as typeof fetch;
+  const original = globalThis.fetch;
+  globalThis.fetch = fetcher;
+  try {
+    const on = { ...config, beszel: { on: true, url: "http://beszel.example:8090", user: "hub@example.org", password, system: "" } };
+    const app = await buildRealApp({ logger: { stream } as never, config: on });
+    const read = (await app.inject({ method: "GET", url: "/containers", headers: goodHeader })).json();
+    assert.deepEqual([read.source.state, read.containers[0].name], ["ok", "secret-container"]);
+  } finally {
+    globalThis.fetch = original;
+  }
+  const logged = lines.map((line) => JSON.parse(line)).filter((line) => line.beszel !== undefined);
+  assert.equal(logged.length, 1);
+  assert.deepEqual([logged[0].level, Object.keys(logged[0].beszel), logged[0].beszel.containers, logged[0].beszel.state], [30, ["containers", "dropped", "stale", "ms", "state"], 1, "ok"]);
+  const all = lines.join("\n");
+  for (const hidden of ["secret-box", "secret-container", "hub@example.org", password, token]) assert.ok(!all.includes(hidden), hidden);
 });
 
 const mediaPageShown = { kind: "media" as const, sources: { jellyfin: { state: "ok" as const, why: null }, sonarr: { state: "off" as const, why: null }, radarr: { state: "off" as const, why: null }, qbit: { state: "off" as const, why: null }, seerr: { state: "off" as const, why: null } }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false };

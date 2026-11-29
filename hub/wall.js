@@ -5,7 +5,7 @@ import { morningTrainCard, morningView } from "./wall-morning.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
 import { isSecurityPage, securityNote, securityView } from "./wall-security.js";
-import { healthNote, healthView, isHealthPage } from "./wall-health.js";
+import { healthNoteFor, healthView, isHealthPage } from "./wall-health.js";
 import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
 import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
@@ -859,7 +859,7 @@ function showHealth(open, now) {
   setText(byId("hl-sub"), view.sub);
   byId("hl-dot").className = `hl-dot d-${view.dot}`;
   setText(byId("hl-up"), view.up);
-  setText(byId("hl-note"), healthNote);
+  setText(byId("hl-note"), healthNoteFor(details));
   byId("hl-points").setAttribute("points", view.points);
   byId("hl-line").classList.toggle("hl-flat", !view.beat);
   byId("hl-groups").replaceChildren(
@@ -918,6 +918,7 @@ function showHealth(open, now) {
       return one;
     }),
   );
+  byId("hl-rows").classList.toggle("hl-more", view.vitals.length > 2);
   byId("hl-rows").replaceChildren(
     ...view.vitals.map((vital) => {
       const row = made("div", `hl-row r-${vital.label.toLowerCase()} s-${vital.state}`);

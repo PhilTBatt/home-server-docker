@@ -75,6 +75,7 @@ test("reads every setting into its own field", () => {
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
     network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
     media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
+    beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -100,6 +101,7 @@ test("ignores anything else in the environment", () => {
     "morning",
     "network",
     "media",
+    "beszel",
     "features",
   ]);
 });
@@ -1013,6 +1015,43 @@ test("the network's switches are off or on, and its other settings are refused w
 test("the network's switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
   assert.equal(Object.keys(readConfig(complete).features).length, 23);
   assert.ok(!Object.keys(readConfig({ ...complete, NETWORK_TAILSCALE: "on", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s" }).features).some((key) => /network/i.test(key)));
+});
+
+const beszelDefaults = { on: false, url: "http://beszel:8090", user: "", password: "", system: "" };
+const beszelOn = { SERVER_BESZEL: "on", BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-pass" };
+
+test("container states from Beszel are off by default, and nothing else of Beszel's is read while they're off", () => {
+  assert.deepEqual(readConfig(complete).beszel, beszelDefaults);
+  assert.deepEqual(readConfig({ ...complete, SERVER_BESZEL: "off" }).beszel, beszelDefaults);
+  assert.deepEqual(readConfig({ ...complete, BESZEL_URL: "not a url", BESZEL_USER: "no at sign", BESZEL_PASSWORD: "bell\u0007", BESZEL_SYSTEM: "tab\tname" }).beszel, beszelDefaults);
+});
+
+test("SERVER_BESZEL=on needs the read-only user's email and password, and takes Beszel's address and the system's name if given", () => {
+  assert.throws(() => readConfig({ ...complete, SERVER_BESZEL: "on" }), { message: "Missing settings in api/.env: BESZEL_USER, BESZEL_PASSWORD" });
+  assert.deepEqual(readConfig({ ...complete, ...beszelOn }).beszel, { on: true, url: "http://beszel:8090", user: "hub@example.org", password: "fake-beszel-pass", system: "" });
+  assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_URL: "https://beszel.example:8443/", BESZEL_SYSTEM: "home-server" }).beszel, { on: true, url: "https://beszel.example:8443", user: "hub@example.org", password: "fake-beszel-pass", system: "home-server" });
+});
+
+test("Beszel's settings are refused in the usual words when they can't be right, never showing the value", () => {
+  const refused = (env: Record<string, string>, named: string) => {
+    const value = Object.values(env)[0];
+    assert.throws(() => readConfig({ ...complete, ...beszelOn, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+  };
+  for (const value of ["yes", "On", "1", "true"]) refused({ SERVER_BESZEL: value }, "SERVER_BESZEL");
+  assert.throws(() => readConfig({ ...complete, SERVER_BESZEL: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SERVER_BESZEL (off or on)" });
+  for (const value of ["beszel:8090", "ftp://beszel", "http://user:pass@beszel:8090", "http://beszel:8090/?x=1", "http://beszel:8090/#x", "http://bes zel", "javascript:alert(1)"]) refused({ BESZEL_URL: value }, "BESZEL_URL");
+  for (const value of ["hub", "hub@@example.org", "hub @example.org", "@example.org", "hub@", `${"x".repeat(200)}@example.org`]) refused({ BESZEL_USER: value }, "BESZEL_USER");
+  for (const value of ["line\nbreak", "bell\u0007", "y".repeat(201)]) refused({ BESZEL_PASSWORD: value }, "BESZEL_PASSWORD");
+  for (const value of ["tab\tname", "s".repeat(81)]) refused({ BESZEL_SYSTEM: value }, "BESZEL_SYSTEM");
+  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_URL: "ftp://beszel" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_URL (Beszel's own address, http or https, with no user, password, ?, # or spaces, like http://beszel:8090)" });
+  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_USER: "hub" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_USER (the email of the hub's read-only Beszel user: 3 to 200 printable characters with one @ and no spaces)" });
+  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_PASSWORD: "a\nb" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_PASSWORD (up to 200 characters with no control characters)" });
+  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_SYSTEM: "a\tb" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_SYSTEM (the system's name in Beszel: up to 80 characters with no control characters)" });
+});
+
+test("SERVER_BESZEL doesn't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
+  assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn }).features).length, 23);
+  assert.ok(!Object.keys(readConfig({ ...complete, ...beszelOn }).features).some((key) => /beszel/i.test(key)));
 });
 
 const mediaDefaults = { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };
