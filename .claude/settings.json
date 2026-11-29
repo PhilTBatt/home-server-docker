@@ -52,6 +52,7 @@
       "mcp__hub__get_media",
       "mcp__hub__search_media",
       "mcp__hub__get_catch_up",
+      "mcp__hub__get_github",
       "mcp__hub__get_deal_status",
       "mcp__hub__get_deal_searches",
       "mcp__hub__get_deal_matches",

@@ -92,8 +92,8 @@ function wentWrong(error: unknown, ms: number): Error {
   return new Error(name === "TimeoutError" || name === "AbortError" ? `GitHub didn't answer within ${ms / 1000} seconds` : "couldn't reach GitHub");
 }
 
-async function readCapped(response: Response, ms: number): Promise<string> {
-  if (Number(response.headers.get("content-length") ?? "0") > replyMostBytes) {
+export async function readCapped(response: Response, ms: number, most = replyMostBytes): Promise<string> {
+  if (Number(response.headers.get("content-length") ?? "0") > most) {
     await response.body?.cancel().catch(() => undefined);
     throw new Error("GitHub's reply was too big");
   }
@@ -107,7 +107,7 @@ async function readCapped(response: Response, ms: number): Promise<string> {
     });
     if (done) break;
     size += value.byteLength;
-    if (size > replyMostBytes) {
+    if (size > most) {
       await reader.cancel().catch(() => undefined);
       throw new Error("GitHub's reply was too big");
     }

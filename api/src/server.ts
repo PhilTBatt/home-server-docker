@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { createGithub } from "./modules/github/read.js";
 import { createNotifier, holdWith, sendToNtfy } from "./modules/notify/notifier.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
 import { sendHeartbeat } from "./modules/notify/heartbeat.js";
@@ -104,7 +105,9 @@ const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.
 
 const forecast = config.forecast.on ? createForecast(config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") }) : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast });
+const github = config.github.on ? createGithub(config.github, { log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
+
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast, github });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -136,6 +139,7 @@ if (morning !== undefined) await morning.load(new Date());
 await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");
 forecast?.start();
+github?.start();
 
 if (events !== undefined) {
   startWatching({

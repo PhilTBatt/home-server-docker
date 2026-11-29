@@ -15,6 +15,7 @@ import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { mediaView, readMediaPage } from "./wall-media.js";
+import { githubView, readGithubPage } from "./wall-github.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
@@ -45,7 +46,7 @@ export const aside = { x: 400, y: 375 };
 export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked", "watching-media", "weathered"];
+export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "gh-shown", "networked", "watching-media", "weathered"];
 export const keepOutMs = 1_000;
 
 /**
@@ -552,7 +553,8 @@ function showCard(now) {
   const networkShown = showNetwork(open, now);
   const mediaShown = showMedia(open, now);
   const weatherShown = showWeather(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown) {
+  const githubShown = showGithub(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1558,6 +1560,97 @@ function showNetwork(open, now) {
           }),
         );
       return [node, label];
+    }),
+  );
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showGithub(open, now) {
+  const box = byId("github");
+  const read = open?.page.id === "github" ? readGithubPage(detailsShown(detail, "github", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("gh-shown", shown);
+  box.hidden = !shown;
+  if (open === null || read === null) return false;
+  setText(byId("gh-by"), byLine(open.page.by) || "On the wall");
+  byId("gh-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = githubView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("gh-count"), view.centre.count);
+  setText(byId("gh-count-label"), view.centre.label);
+  setText(byId("gh-count-sub"), view.centre.sub);
+  setText(byId("gh-problem"), view.problem);
+  byId("gh-problem").hidden = view.problem === "";
+  setText(byId("gh-guest"), view.guest);
+  setText(byId("gh-note"), view.note);
+  byId("gh-repos").replaceChildren(
+    ...view.repos.map((repo) => {
+      const one = made("div", `gh-repo gh-t-${repo.tone}${repo.live ? " gh-live" : ""}`);
+      one.style.transform = `translate(${repo.x}px, ${repo.y}px)`;
+      one.style.setProperty("--gh-delay", `${repo.delay}s`);
+      const world = made("span", "gh-world");
+      world.setAttribute("aria-hidden", "true");
+      world.style.width = `${repo.d}px`;
+      world.style.height = `${repo.d}px`;
+      world.style.left = `${-repo.d / 2}px`;
+      world.style.top = `${-repo.d / 2}px`;
+      const words = made("div", "gh-repo-words");
+      words.style.top = `${repo.d / 2 + 6}px`;
+      words.append(line("gh-repo-name", repo.name), line("gh-repo-note", repo.note));
+      one.append(world, words);
+      return one;
+    }),
+  );
+  byId("gh-stats").replaceChildren(
+    ...view.stats.map((stat) => {
+      const one = made("div", `gh-stat gh-v-${stat.tone}`);
+      const words = made("span", "gh-stat-words");
+      words.append(line("gh-stat-label", stat.label));
+      if (stat.sub !== "") words.append(line("gh-stat-sub", stat.sub));
+      one.append(words, line("gh-stat-value", stat.value));
+      return one;
+    }),
+  );
+  byId("gh-bar").replaceChildren(
+    ...view.languages.map((language) => {
+      const one = made("span", `gh-bar-part gh-l-${language.tone}`);
+      one.style.width = `${language.pct}%`;
+      return one;
+    }),
+  );
+  byId("gh-langs").replaceChildren(
+    ...view.languages.map((language) => {
+      const one = made("span", "gh-lang");
+      const dot = made("span", `gh-lang-dot gh-l-${language.tone}`);
+      dot.setAttribute("aria-hidden", "true");
+      one.append(dot, line("gh-lang-name", `${language.name} ${language.pct}%`));
+      return one;
+    }),
+  );
+  byId("gh-langs").hidden = view.languages.length === 0;
+  setText(byId("gh-year-sub"), view.year.sub);
+  setText(byId("gh-year-empty"), view.year.empty);
+  byId("gh-year-empty").hidden = view.year.empty === "";
+  byId("gh-year").classList.toggle("gh-not-ready", !view.year.ready);
+  byId("gh-months").replaceChildren(
+    ...view.year.months.map((month) => {
+      const one = line("gh-month", month.label);
+      one.style.left = `${month.x}px`;
+      return one;
+    }),
+  );
+  byId("gh-cells").replaceChildren(
+    ...view.year.cells.map((cell) => {
+      const one = made("span", `gh-cell gh-c${cell.level}${cell.today ? " gh-today" : ""}`);
+      one.style.transform = `translate(${cell.x}px, ${cell.y}px)`;
+      return one;
     }),
   );
   return true;

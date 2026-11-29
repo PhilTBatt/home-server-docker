@@ -76,9 +76,13 @@ import type { Updates } from "./modules/updates/types.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { forecast as forecastRoutes } from "./modules/forecast/routes.js";
 import type { Forecast } from "./modules/forecast/types.js";
+import { createGithub } from "./modules/github/read.js";
+import { github } from "./modules/github/routes.js";
+import type { Github } from "./modules/github/types.js";
+import { githubPage } from "./modules/wall/github.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -205,6 +209,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(mediaPageRoutes, { prefix: "/media", media: mediaReader, requests: options.config.media.requests, lookUp: mediaLookUp });
   const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") })) : undefined;
   app.register(containers, { prefix: "/containers", beszel: beszelReader });
+  const githubReader = options.config.github.on ? (options.github ?? createGithub(options.config.github, { log: (facts) => app.log.info({ github: facts }, "read github") })) : undefined;
+  app.register(github, { prefix: "/github", github: githubReader });
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const kumaReader = options.config.kuma.on ? (options.kuma ?? createKuma(options.config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") })) : undefined;
   app.register(monitors, { prefix: "/monitors", kuma: kumaReader });
@@ -244,6 +250,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     network: networkReader === undefined ? undefined : async () => networkReader.page(guestNow()),
     media: mediaReader === undefined ? undefined : async () => mediaReader.page(),
     weather: forecastReader === undefined || !options.config.wall.weather ? undefined : async () => weatherPage(forecastReader.read()),
+    github: githubReader === undefined ? undefined : async () => githubPage(githubReader.read(), guestNow()),
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);

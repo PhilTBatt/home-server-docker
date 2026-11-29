@@ -289,3 +289,9 @@ test("the forecast adds nothing to his live facts, so with it off his instructio
   assert.ok(!liveFacts(all).includes("Open-Meteo"));
   assert.ok(!liveFacts(all).includes("Met Office"));
 });
+
+test("your GitHub adds nothing to his live facts, so with GITHUB off his instructions are as they were; he finds it through the hub's get_github tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("GitHub page"));
+  assert.ok(!liveFacts(all).includes("get_github"));
+  assert.ok(!liveFacts(all).includes("pull request"));
+});

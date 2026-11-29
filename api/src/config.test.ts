@@ -79,6 +79,7 @@ test("reads every setting into its own field", () => {
     kuma: { on: false, url: "http://kuma:3001", slug: "" },
     updates: { on: false },
     forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
+    github: { on: false, token: "" },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -108,6 +109,7 @@ test("ignores anything else in the environment", () => {
     "kuma",
     "updates",
     "forecast",
+    "github",
     "features",
   ]);
 });
@@ -948,7 +950,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1211,4 +1213,24 @@ test("WALL_WEATHER_TOP is off unless set to calm or on, does nothing without FOR
   assert.equal(readConfig({ ...complete, WALL_WEATHER_TOP: "off" }).wall.weatherTop, "off");
   for (const value of ["yes", "ripples", "On"]) assert.throws(() => readConfig({ ...complete, ...forecastOn, WALL_WEATHER_TOP: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_WEATHER_TOP (off or calm or on)" }, value);
   for (const value of ["calm", "on"] as const) assert.equal(readConfig({ ...complete, FORECAST: "off", WALL_WEATHER_TOP: value }).wall.weatherTop, value, "without FORECAST the API still starts, and the hub draws nothing, like WALL_NOTES without MEMORY_INBOX");
+});
+
+test("the GitHub page is off by default, and its token isn't read while it's off", () => {
+  assert.deepEqual(readConfig(complete).github, { on: false, token: "" });
+  assert.deepEqual(readConfig({ ...complete, GITHUB: "off", GITHUB_TOKEN: "not a token" }).github, { on: false, token: "" });
+});
+
+test("GITHUB=on needs a fine-grained GitHub token, refused in the usual words without showing it", () => {
+  assert.throws(() => readConfig({ ...complete, GITHUB: "on" }), { message: "Missing settings in api/.env: GITHUB_TOKEN" });
+  assert.deepEqual(readConfig({ ...complete, GITHUB: "on", GITHUB_TOKEN: "github_pat_test_0123456789abcdefghij" }).github, { on: true, token: "github_pat_test_0123456789abcdefghij" });
+  for (const bad of ["ghp_0123456789abcdefghij0123456789", "github_pat_short", "github_pat_test 0123456789abcdefghij"]) {
+    assert.throws(() => readConfig({ ...complete, GITHUB: "on", GITHUB_TOKEN: bad }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: GITHUB_TOKEN (a fine-grained, read-only GitHub token, starting github_pat_)" && !error.message.includes(bad));
+  }
+  assert.throws(() => readConfig({ ...complete, GITHUB: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: GITHUB (off or on)" });
+});
+
+test("GITHUB doesn't join the hub's own switch list, and the catch-up token is separate", () => {
+  const config = readConfig({ ...complete, GITHUB: "on", GITHUB_TOKEN: "github_pat_test_0123456789abcdefghij" });
+  assert.equal(Object.keys(config.features).length, 23);
+  assert.equal(config.catchUp.token, "");
 });

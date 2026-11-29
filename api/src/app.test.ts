@@ -43,6 +43,7 @@ const config: Config = {
   kuma: { on: false, url: "http://kuma:3001", slug: "" },
   updates: { on: false },
   forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
+  github: { on: false, token: "" },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
@@ -1799,4 +1800,95 @@ test("with WALL_WEATHER and WALL_WEATHER_TOP off, or FORECAST off, the weather p
     assert.equal((await quiet.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().weatherTop, "off", "the wall's picture tells the page the top edge is off, so it never asks for the weather");
   }
   assert.equal(asked, 0);
+});
+
+const githubShown = {
+  source: { state: "ok" as const, why: null },
+  at: "2026-11-28T10:00:00.000Z",
+  login: "example-user",
+  repos: [
+    { owner: "example-user", name: "alpha", private: true, fork: false, archived: false, language: "TypeScript", pushedAt: "2026-11-28T09:00:00.000Z", stars: 0, openIssues: 1, defaultBranch: "main", description: "A private description", detail: { languages: [{ name: "TypeScript", pct: 100 }], pulls: { count: 1, more: false, items: [{ number: 2, title: "A private title", draft: false, byBot: false }] }, run: { name: "private-run", status: "completed" as const, conclusion: "success" as const, updatedAt: null }, runKnown: true, weeks: null } },
+    { owner: "example-user", name: "beta", private: false, fork: false, archived: false, language: null, pushedAt: null, stars: 1, openIssues: 0, defaultBranch: "main", description: null, detail: null },
+  ],
+  more: false,
+  languages: [{ name: "TypeScript", pct: 100 }],
+  year: null,
+};
+
+function standGithub() {
+  const asked: string[] = [];
+  const github = { read: () => (asked.push("read"), githubShown), refresh: async () => (asked.push("refresh"), githubShown), start: () => asked.push("start"), stop: () => asked.push("stop") };
+  return { github: github as never, asked };
+}
+
+const githubOn = { ...config, github: { on: true, token: "github_pat_test_0123456789abcdefghij" } };
+
+test("with GITHUB off, GET /github is a 404 saying how to switch it on, and the page isn't listed, opened or read", async () => {
+  const { github, asked } = standGithub();
+  const app = await buildRealApp({ logger: false, config, github });
+  const reply = await app.inject({ method: "GET", url: "/github", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The GitHub page is switched off: set GITHUB to on in api/.env" }]);
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
+  assert.ok(!listed.includes("github") && listed.includes("server"));
+  const opened = await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "github", by: "words" } });
+  assert.deepEqual([opened.statusCode, opened.json()], [404, pageSwitchedOff]);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } })).statusCode, 404);
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(map.pages.find((page: { id: string }) => page.id === "github").full, false);
+  assert.deepEqual(asked, []);
+});
+
+test("with GITHUB on, the hub's token reads GET /github, the wall's token can't, and the wall reads the page only through its page route while it's open", async () => {
+  const { github, asked } = standGithub();
+  const app = await buildRealApp({ logger: false, config: githubOn, github });
+  const reply = await app.inject({ method: "GET", url: "/github", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, githubShown, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/github", ...auth })).statusCode, 401);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "github" && page.title === "Your GitHub"));
+  const closed = await app.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } });
+  assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "github", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.repoCount, page.repos[0].name, page.repos[0].pulls.items[0].title, page.login, page.guest], [2, "alpha", "A private title", "example-user", false]);
+  assert.deepEqual(asked, ["read", "read"], "routes only read what the timer kept, and nothing starts a round");
+});
+
+test("in guest mode the wall's GitHub page keeps private repos nameless, and WALL_PRIVATE_PAGES can hide it whole", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const { github } = standGithub();
+  const app = await buildRealApp({ logger: false, config: { ...githubOn, features: { ...githubOn.features, modes: true } }, modes, github });
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "github", by: "words" } })).statusCode, 200);
+  mode = "guest";
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.guest, page.login, page.repos[0].name, page.repos[0].description, page.repos[0].pulls.items[0].title, page.repos[0].run.name, page.repos[1].name], [true, null, null, null, null, null, "beta"]);
+  for (const hidden of ["alpha", "A private description", "A private title", "private-run", "example-user"]) assert.ok(!JSON.stringify(page).includes(hidden), hidden);
+  const hiding = await buildRealApp({ logger: false, config: { ...githubOn, features: { ...githubOn.features, modes: true }, wall: { ...githubOn.wall, privatePages: ["github"] } }, modes, github });
+  assert.equal((await hiding.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } })).statusCode, 403);
+});
+
+test("GET /github never asks GitHub itself: before the server's timer runs a round it says GitHub is being read for the first time", async () => {
+  const lines: string[] = [];
+  const stream = { write: (line: string) => lines.push(line) };
+  const token = "github_pat_test_neverlogged_0123456789";
+  const asked: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    asked.push(`${url} ${(init?.headers as Record<string, string>).authorization === `Bearer ${token}`}`);
+    const path = new URL(url).pathname;
+    if (path === "/user") return Response.json({ login: "secret-login" });
+    if (path === "/user/repos") return Response.json([{ name: "secret-repo", owner: { login: "secret-login" }, private: true, default_branch: "main", description: "secret words" }]);
+    if (path.endsWith("/pulls")) return Response.json([{ number: 1, title: "secret title" }]);
+    if (path.endsWith("/actions/runs")) return Response.json({ workflow_runs: [{ name: "secret run", status: "completed", conclusion: "failure" }] });
+    if (path.endsWith("/stats/commit_activity")) return new Response("{}", { status: 202 });
+    return Response.json({ TypeScript: 10 });
+  }) as typeof fetch;
+  try {
+    const app = await buildRealApp({ logger: { stream } as never, config: { ...githubOn, github: { on: true, token } } });
+    assert.equal((await app.inject({ method: "GET", url: "/github", headers: goodHeader })).json().source.state, "failed", "nothing is read until the server's timer starts a round");
+    assert.deepEqual(asked, []);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.ok(!lines.join("\n").includes(token));
 });
