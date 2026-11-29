@@ -31,7 +31,7 @@ test("finds the one card passed in, with its microphone and mixer", async () => 
 test("any speaker device stops it, naming each one, even alongside a good microphone", async () => {
   await assert.rejects(findMicCard("/x", listing(["controlC1", "pcmC1D0c", "pcmC1D0p", "pcmC0D3p"])), (error: unknown) => {
     assert.ok(error instanceof SpeakersPassedIn);
-    assert.equal(error.message, "A speaker device was passed in (pcmC0D3p, pcmC1D0p). Ears only ever gets a microphone, so this stops here. Check docker-compose.mic.yaml");
+    assert.equal(error.message, "A speaker device was passed in (pcmC0D3p, pcmC1D0p). Ears only ever gets a microphone, so this stops here. Check compose/docker-compose.mic.yaml");
     return true;
   });
 });

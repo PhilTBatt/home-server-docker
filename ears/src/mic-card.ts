@@ -30,7 +30,7 @@ export async function findMicCard(dir = soundDir, list: (dir: string) => Promise
     throw new Error(`Couldn't read ${dir}: ${tidy(error instanceof Error ? error.message : String(error))}`);
   }
   const speakers = names.filter((name) => /^pcmC\d+D\d+p$/.test(name)).sort();
-  if (speakers.length > 0) throw new SpeakersPassedIn(`A speaker device was passed in (${speakers.map(tidy).join(", ")}). Ears only ever gets a microphone, so this stops here. Check docker-compose.mic.yaml`);
+  if (speakers.length > 0) throw new SpeakersPassedIn(`A speaker device was passed in (${speakers.map(tidy).join(", ")}). Ears only ever gets a microphone, so this stops here. Check compose/docker-compose.mic.yaml`);
   const mixers = names
     .map((name) => /^controlC(\d+)$/.exec(name))
     .filter((match) => match !== null)

@@ -143,7 +143,7 @@ compose_file="$here/../docker-compose.yaml"
 ears=$(awk '/^  ears:$/ {on=1; next} on && /^  [a-z]/ {on=0} on && /^[a-z]/ {on=0} on' <(sed -n '/^services:$/,/^networks:$/p' "$compose_file"))
 check "ears is built from its own folder" "    build: ./ears" "$(grep '^    build:' <<< "$ears")"
 check "ears publishes no port" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' <<< "$ears")"
-check "in the main file ears gets no devices and no extra rights: a microphone only comes with docker-compose.mic.yaml" "0" "$(grep -c -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'user:' -e 'pid:' -e 'ipc:' -e 'extra_hosts' <<< "$ears")"
+check "in the main file ears gets no devices and no extra rights: a microphone only comes with compose/docker-compose.mic.yaml" "0" "$(grep -c -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'user:' -e 'pid:' -e 'ipc:' -e 'extra_hosts' <<< "$ears")"
 check "ears runs with a tiny init that reaps the recorder's leftovers, a read-only filesystem, no Linux capabilities, and no way to gain privileges, with nothing else under security_opt or cap_drop" "    init: true
     read_only: true
     cap_drop:
@@ -186,7 +186,7 @@ check "and nothing else is set on it" "0" "$(grep -A4 '^  ears:$' <<< "$networks
 others=$(awk '/^  ears:$/ {skip=1; next} skip && /^  [a-z]/ {skip=0} skip && /^[a-z]/ {skip=0} !skip' <(sed -n '/^services:$/,/^networks:$/p' "$compose_file"))
 check "only Whisper and openWakeWord join ears on its network" "  whisper:
   openwakeword:" "$(awk '/^  [a-z]/ {name=$0; net=0} /^    networks:$/ {net=1; next} /^    [a-z]/ {net=0} net && /^      - ears$/ {print name}' <<< "$others")"
-check "the sound file doesn't put Jarvis on it" "0" "$(grep -c 'ears' "$here/../docker-compose.sound.yaml")"
+check "the sound file doesn't put Jarvis on it" "0" "$(grep -c 'ears' "$here/../compose/docker-compose.sound.yaml")"
 check "the switch, the voiceprint's folder, ears's settings and its build are git-ignored" "ears/node_modules/ ears/dist/ ears/switch/ ears/voice/ " "$(grep '^ears/' "$here/../.gitignore" | tr '\n' ' ')"
 check "and so is Whisper's model" "whisper/models/" "$(grep '^whisper/' "$here/../.gitignore")"
 check "and .env files are too" "1" "$(grep -c '^\.env$' "$here/../.gitignore")"
@@ -268,7 +268,7 @@ check "the health check asks the server to describe itself on its own port, and 
 check "ears asks openWakeWord by the service's name on Wyoming's usual wake port, for hey_jarvis" 'export const wakeWord = "hey_jarvis";
 export const wakeHost = "openwakeword";
 export const wakePort = 10400;' "$(grep -e '^export const wakeWord' -e '^export const wakeHost' -e '^export const wakePort' "$here/../ears/src/listener.ts")"
-mic_file="$here/../docker-compose.mic.yaml"
+mic_file="$here/../compose/docker-compose.mic.yaml"
 check "the mic file gives ears only the named card's mixer and microphone, and the audio group" 'services:
   ears:
     devices:
@@ -286,7 +286,7 @@ check "the voice file gives ears only the voiceprint's folder, read-only, and mo
         read_only: true
         bind:
           create_host_path: false
-    mem_limit: 384m' "$(cat "$here/../docker-compose.voice.yaml")"
+    mem_limit: 384m' "$(cat "$here/../compose/docker-compose.voice.yaml")"
 check "and the main file gives ears no voiceprint" "0" "$(grep -c 'ears/voice' "$here/../docker-compose.yaml")"
 
 mkdir -p "$work/bin"
@@ -418,7 +418,7 @@ fake_model
 mkdir -p "$work/repo/ears"
 printf 'EARS_TOKEN=x\nEARS_MICROPHONE=card\nEARS_SOUND_CARD=pci-0000:04:00.6\n' > "$work/repo/ears/.env"
 output=$(SOUND_DIR="$snd" with_fakes start)
-check "with the card microphone, start adds the mic file, with the card's number and its group" "0|docker compose -f docker-compose.yaml -f docker-compose.mic.yaml up -d --build --wait ears | MIC_CARD_NUMBER=1 AUDIO_GROUP_ID=$(stat -c %g "$snd/controlC1")" "$?|$(cat "$DOCKER_LOG")"
+check "with the card microphone, start adds the mic file, with the card's number and its group" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml up -d --build --wait ears | MIC_CARD_NUMBER=1 AUDIO_GROUP_ID=$(stat -c %g "$snd/controlC1")" "$?|$(cat "$DOCKER_LOG")"
 check_has "saying which card" "Starting ears with sound card 1's microphone, and Whisper..." "$output"
 output=$(SOUND_DIR="$snd" DOCKER_EXIT=7 with_fakes start)
 check "Docker failing makes start fail" "7" "$?"
@@ -474,7 +474,7 @@ fake_model
 mkdir -p "$work/repo/ears"
 printf 'EARS_TOKEN=x\nEARS_MICROPHONE=card\nEARS_SOUND_CARD=pci-0000:04:00.6\nEARS_WAKE=on\nEARS_WAKE_THRESHOLD=0.6\n' > "$work/repo/ears/.env"
 output=$(SOUND_DIR="$snd" with_fakes start)
-check "with the card microphone and the wake word, start adds the mic file and starts openWakeWord too" "0|docker compose -f docker-compose.yaml -f docker-compose.mic.yaml up -d --build --wait ears openwakeword | MIC_CARD_NUMBER=1 AUDIO_GROUP_ID=$(stat -c %g "$snd/controlC1")|WAKE_THRESHOLD=0.6 for: docker compose -f docker-compose.yaml -f docker-compose.mic.yaml up -d --build --wait ears openwakeword" "$?|$(cat "$DOCKER_LOG")|$(cat "$DOCKER_LOG.wake")"
+check "with the card microphone and the wake word, start adds the mic file and starts openWakeWord too" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml up -d --build --wait ears openwakeword | MIC_CARD_NUMBER=1 AUDIO_GROUP_ID=$(stat -c %g "$snd/controlC1")|WAKE_THRESHOLD=0.6 for: docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml up -d --build --wait ears openwakeword" "$?|$(cat "$DOCKER_LOG")|$(cat "$DOCKER_LOG.wake")"
 check_has "saying both" "Starting ears with sound card 1's microphone, Whisper, and openWakeWord at threshold 0.6..." "$output"
 
 for voice in observe require; do
@@ -485,7 +485,7 @@ for voice in observe require; do
   : > "$work/repo/ears/voice/voiceprint.json"
   printf 'EARS_TOKEN=x\nEARS_MICROPHONE=card\nEARS_SOUND_CARD=pci-0000:04:00.6\nEARS_VOICE_ID=%s\n' "$voice" > "$work/repo/ears/.env"
   output=$(SOUND_DIR="$snd" with_fakes start)
-  check "with voice ID set to $voice and a voiceprint made, start adds the voice file after the mic file" "0|docker compose -f docker-compose.yaml -f docker-compose.mic.yaml -f docker-compose.voice.yaml up -d --build --wait ears | MIC_CARD_NUMBER=1 AUDIO_GROUP_ID=$(stat -c %g "$snd/controlC1")" "$?|$(cat "$DOCKER_LOG")"
+  check "with voice ID set to $voice and a voiceprint made, start adds the voice file after the mic file" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml -f compose/docker-compose.voice.yaml up -d --build --wait ears | MIC_CARD_NUMBER=1 AUDIO_GROUP_ID=$(stat -c %g "$snd/controlC1")" "$?|$(cat "$DOCKER_LOG")"
   check_has "saying so ($voice)" "Starting ears with sound card 1's microphone, and Whisper, with your voiceprint..." "$output"
   fresh
   fake_model
@@ -493,7 +493,7 @@ for voice in observe require; do
   : > "$work/repo/ears/voice/voiceprint.json"
   printf 'EARS_TOKEN=x\nEARS_MICROPHONE=pretend\nEARS_WAKE=on\nEARS_VOICE_ID=%s\n' "$voice" > "$work/repo/ears/.env"
   output=$(with_fakes start)
-  check "without a card microphone, voice ID set to $voice adds the voice file to the main one" "0|docker compose -f docker-compose.yaml -f docker-compose.voice.yaml up -d --build --wait ears openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
+  check "without a card microphone, voice ID set to $voice adds the voice file to the main one" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.voice.yaml up -d --build --wait ears openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
   check_has "saying so ($voice, no card)" "Starting ears, Whisper and openWakeWord at threshold 0.5, with your voiceprint..." "$output"
   fresh
   fake_model

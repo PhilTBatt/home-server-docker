@@ -110,7 +110,7 @@ group() {
   stat -c %g "$work/snd/controlC$1"
 }
 
-sound_run="docker compose -f docker-compose.yaml -f docker-compose.sound.yaml run --rm jarvis npm run sound-test"
+sound_run="docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml run --rm jarvis npm run sound-test"
 
 fresh
 output=$(run sound-test)
@@ -269,7 +269,7 @@ voice_on() {
 }
 
 plain_run="docker compose run --rm -e API_TOKEN jarvis | card= group= token=hub-test-token"
-voice_run="docker compose -f docker-compose.yaml -f docker-compose.sound.yaml run --rm -e API_TOKEN jarvis"
+voice_run="docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml run --rm -e API_TOKEN jarvis"
 build_line="docker build -q -t home-hub-jarvis jarvis | card= group= token="
 ps_line="docker compose ps --status running --quiet kokoro | card= group= token="
 up_line="docker compose up -d --wait --wait-timeout 120 kokoro | card= group= token="
@@ -831,7 +831,7 @@ check "Piper's voices are git-ignored, so the public repo never holds them" "1" 
 others=$(awk '/^  (kokoro|piper):$/ {skip=1; next} skip && /^  [a-z]/ {skip=0} skip && /^[a-z]/ {skip=0} !skip' "$compose_file")
 check "nothing else in the main compose file is on the speech network" "1" "$(grep -c 'speech' <<< "$others")"
 
-sound_file="$here/../docker-compose.sound.yaml"
+sound_file="$here/../compose/docker-compose.sound.yaml"
 devices=$(grep -E '^ +- /dev/' "$sound_file")
 check "the sound file passes exactly two devices" "2" "$(grep -c . <<< "$devices")"
 check "one is the card's mixer" "1" "$(grep -c '^ *- /dev/snd/controlC.*:/dev/snd/controlC.*:rw$' <<< "$devices")"
@@ -849,7 +849,7 @@ check "the sound file is the only place Jarvis joins the speech network" "    ne
 check "and it's the only network the sound file adds" "1" "$(grep -c '^      - [a-z]*$' "$sound_file")"
 check "the sound file names networks only where Jarvis joins speech, so it changes no network's settings" "1" "$(grep -c 'networks' "$sound_file")"
 
-talk_file="$here/../docker-compose.talk.yaml"
+talk_file="$here/../compose/docker-compose.talk.yaml"
 check "the talk file only puts Jarvis on ears's network: no devices, ports, settings or other services" "services:
   jarvis:
     networks:
@@ -861,8 +861,8 @@ ears_on() {
   printf '%s\n' "${3-EARS_TOKEN=ears-test-token}" > "$work/repo/ears/.env"
 }
 
-talk_run="docker compose -f docker-compose.yaml -f docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN jarvis"
-talk_voice_run="docker compose -f docker-compose.yaml -f docker-compose.sound.yaml -f docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN jarvis"
+talk_run="docker compose -f docker-compose.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN jarvis"
+talk_voice_run="docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN jarvis"
 
 fresh
 ears_on

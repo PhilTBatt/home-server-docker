@@ -28,7 +28,7 @@ export async function findSoundCard(dir = soundDir, list: (dir: string) => Promi
     throw new Error(`Couldn't read ${dir}: ${shortError(error instanceof Error ? error.message : String(error))}`);
   }
   const microphones = names.filter((name) => /^pcmC\d+D\d+c$/.test(name)).sort();
-  if (microphones.length > 0) throw new MicrophonePassedIn(`A microphone device was passed in (${named(microphones)}). Jarvis must never have one, so this stops here. Check docker-compose.sound.yaml`);
+  if (microphones.length > 0) throw new MicrophonePassedIn(`A microphone device was passed in (${named(microphones)}). Jarvis must never have one, so this stops here. Check compose/docker-compose.sound.yaml`);
   const mixers = names
     .map((name) => /^controlC(\d+)$/.exec(name))
     .filter((match) => match !== null)

@@ -167,7 +167,7 @@ done
 
 echo
 echo "Up to date at $(git rev-parse --short HEAD)."
-if [ "$always_on" = yes ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose)' <<< "$changed"; then
+if [ "$always_on" = yes ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose|compose/)' <<< "$changed"; then
   echo "Jarvis is running always on, with what he had when he started. To use these changes, restart him: home-hub-jarvis restart"
 fi
 offer_installs

@@ -75,8 +75,8 @@ test("a folder that can't be read for another reason says so", async () => {
 });
 
 test("any microphone device stops it, naming each one, even alongside good speakers", async () => {
-  await assert.rejects(findSoundCard("/dev/snd", listing(["controlC1", "pcmC1D0p", "pcmC1D0c"])), { message: "A microphone device was passed in (pcmC1D0c). Jarvis must never have one, so this stops here. Check docker-compose.sound.yaml" });
-  await assert.rejects(findSoundCard("/dev/snd", listing(["pcmC2D0c", "controlC1", "pcmC1D0p", "pcmC0D3c"])), { message: "A microphone device was passed in (pcmC0D3c, pcmC2D0c). Jarvis must never have one, so this stops here. Check docker-compose.sound.yaml" });
+  await assert.rejects(findSoundCard("/dev/snd", listing(["controlC1", "pcmC1D0p", "pcmC1D0c"])), { message: "A microphone device was passed in (pcmC1D0c). Jarvis must never have one, so this stops here. Check compose/docker-compose.sound.yaml" });
+  await assert.rejects(findSoundCard("/dev/snd", listing(["pcmC2D0c", "controlC1", "pcmC1D0p", "pcmC0D3c"])), { message: "A microphone device was passed in (pcmC0D3c, pcmC2D0c). Jarvis must never have one, so this stops here. Check compose/docker-compose.sound.yaml" });
   await assert.rejects(findSoundCard("/dev/snd", listing(["pcmC1D0c"])), { message: /A microphone device was passed in \(pcmC1D0c\)/ });
 });
 

@@ -53,7 +53,7 @@ fresh_repos() {
   touch "$work/docker.log"
   git init -q --bare -b main "$work/origin.git"
   git clone -q "$work/origin.git" "$work/laptop" 2>/dev/null
-  mkdir -p "$work/laptop/host" "$work/laptop/api" "$work/laptop/mcp" "$work/laptop/jarvis/src"
+  mkdir -p "$work/laptop/host" "$work/laptop/compose" "$work/laptop/api" "$work/laptop/mcp" "$work/laptop/jarvis/src"
   cp "$script" "$work/laptop/host/hub-update.sh"
   echo one > "$work/laptop/api/server.ts"
   echo one > "$work/laptop/mcp/server.ts"
@@ -61,7 +61,7 @@ fresh_repos() {
   echo one > "$work/laptop/jarvis/package-lock.json"
   echo one > "$work/laptop/jarvis/package.json"
   echo one > "$work/laptop/docker-compose.yaml"
-  echo one > "$work/laptop/docker-compose.sound.yaml"
+  echo one > "$work/laptop/compose/docker-compose.sound.yaml"
   echo one > "$work/laptop/jarvis/Dockerfile"
   mkdir -p "$work/laptop/caddy"
   echo one > "$work/laptop/caddy/Caddyfile"
@@ -111,7 +111,7 @@ update > /dev/null
 check "a change to Jarvis's sound image runs nothing, since host/jarvis.sh builds it each time it's needed" "" "$(cat "$work/docker.log")"
 
 fresh_repos
-change docker-compose.sound.yaml
+change compose/docker-compose.sound.yaml
 update > /dev/null
 check "a change to the sound file runs nothing, since only host/jarvis.sh uses it" "" "$(cat "$work/docker.log")"
 
@@ -233,7 +233,7 @@ change mcp/server.ts
 output=$(ALWAYS_ON=yes update)
 check "with Jarvis running always on, a change to the hub's tools he runs stops the update too" "1 " "$? $(cat "$work/docker.log")"
 
-for file in jarvis/src/chat.ts docker-compose.sound.yaml; do
+for file in jarvis/src/chat.ts compose/docker-compose.sound.yaml; do
   fresh_repos
   change "$file"
   output=$(ALWAYS_ON=yes update)

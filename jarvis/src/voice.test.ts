@@ -267,7 +267,7 @@ test("something thrown that isn't an error still gives a voice-off line", async 
 });
 
 test("a microphone passed in is never just a voice problem: it stops Jarvis, before the level is touched or anything is said", async () => {
-  const microphone = new MicrophonePassedIn("A microphone device was passed in (pcmC1D0c). Jarvis must never have one, so this stops here. Check docker-compose.sound.yaml");
+  const microphone = new MicrophonePassedIn("A microphone device was passed in (pcmC1D0c). Jarvis must never have one, so this stops here. Check compose/docker-compose.sound.yaml");
   const { seen, parts } = setUp({
     findCard: async () => {
       throw microphone;

@@ -96,7 +96,7 @@ if [ "$1" = sound-test ]; then
   read -r number group <<< "$card"
   echo "Getting Jarvis's sound image ready..."
   docker build -q -t home-hub-jarvis jarvis > /dev/null || exit 1
-  SOUND_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" exec docker compose -f docker-compose.yaml -f docker-compose.sound.yaml run --rm jarvis npm run sound-test
+  SOUND_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" exec docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml run --rm jarvis npm run sound-test
 fi
 
 voice=$(setting JARVIS_VOICE)
@@ -149,7 +149,7 @@ done
 
 if [ "$voice" = off ]; then
   if [ "$ears" != off ]; then
-    API_TOKEN="$token" EARS_TOKEN="$ears_token" exec docker compose -f docker-compose.yaml -f docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN "${mounts[@]}" jarvis
+    API_TOKEN="$token" EARS_TOKEN="$ears_token" exec docker compose -f docker-compose.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN "${mounts[@]}" jarvis
   fi
   API_TOKEN="$token" exec docker compose run --rm -e API_TOKEN "${mounts[@]}" jarvis
 fi
@@ -180,8 +180,8 @@ PIPER_VOICE="$piper_name" docker compose up -d "${keep[@]}" --wait --wait-timeou
 trap - INT
 
 if [ "$ears" != off ]; then
-  SOUND_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" API_TOKEN="$token" EARS_TOKEN="$ears_token" docker compose -f docker-compose.yaml -f docker-compose.sound.yaml -f docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN "${mounts[@]}" jarvis
+  SOUND_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" API_TOKEN="$token" EARS_TOKEN="$ears_token" docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN "${mounts[@]}" jarvis
 else
-  SOUND_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" API_TOKEN="$token" docker compose -f docker-compose.yaml -f docker-compose.sound.yaml run --rm -e API_TOKEN "${mounts[@]}" jarvis
+  SOUND_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" API_TOKEN="$token" docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml run --rm -e API_TOKEN "${mounts[@]}" jarvis
 fi
 exit $?

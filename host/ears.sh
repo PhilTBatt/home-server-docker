@@ -534,7 +534,7 @@ if [ "$1" = start ]; then
       if [ "$owner" = voiceprint ]; then echo "EARS_VOICE_ID is $voice in ears/.env, but there's no voiceprint yet. Make one with: bash host/ears.sh voice-enrol" >&2; else echo "EARS_VOICE_ID is $voice in ears/.env, but there's no voiceprint for the owner, $owner, yet. Make one with: bash host/ears.sh voice-enrol" >&2; fi
       exit 1
     fi
-    voice_file=(-f docker-compose.voice.yaml)
+    voice_file=(-f compose/docker-compose.voice.yaml)
     with_card="$with_card, with your voiceprint"
     without_card="$without_card, with your voiceprint"
   elif [ -n "$voice" ] && [ "$voice" != off ]; then
@@ -545,7 +545,7 @@ if [ "$1" = start ]; then
     card=$(mic_card) || exit 1
     read -r number group <<< "$card"
     echo "Starting ears with sound card $number's microphone, $with_card..."
-    MIC_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" exec docker compose -f docker-compose.yaml -f docker-compose.mic.yaml "${voice_file[@]}" up -d --build --wait "${services[@]}"
+    MIC_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" exec docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml "${voice_file[@]}" up -d --build --wait "${services[@]}"
   fi
   echo "Starting ears$without_card..."
   if [ ${#voice_file[@]} -gt 0 ]; then
