@@ -112,7 +112,7 @@ export function createDailySummary(
     const waiting = features.memoryInbox ? await getWaiting().catch(() => null) : null;
     const backup = await getBackup().catch(() => null);
     const expiring = getExpiring === undefined ? undefined : await getExpiring(now).catch(() => unreadExpiryLine);
-    await sendToNtfy(topic, summaryFor(status, problems, features, waiting, backup, getDeals?.(), expiring));
+    await sendToNtfy(topic, { ...summaryFor(status, problems, features, waiting, backup, getDeals?.(), expiring), unbatched: true });
     lastSentDay = time.day;
     return true;
   };

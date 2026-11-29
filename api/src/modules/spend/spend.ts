@@ -86,7 +86,7 @@ export function spendNotification(totals: SpendTotals, warn: SpendWarn): Notific
     warn.percent === 100
       ? `Jarvis has spent ${money(spent)} of API credit ${which}, past the ${money(most)} limit.`
       : `Jarvis has spent ${money(spent)} of API credit ${which}, ${warn.percent}% of the ${money(most)} limit.`;
-  return { title: "Jarvis's API spend", message: `${line} He keeps answering: the limit only warns.`, tags: "moneybag", sequence: `spend-${warn.period}` };
+  return { title: "Jarvis's API spend", message: `${line} He keeps answering: the limit only warns.`, tags: "moneybag", sequence: `spend-${warn.period}`, unbatched: true };
 }
 
 export function isRepeat(sent: SpendSent, totals: SpendTotals, warn: SpendWarn): boolean {

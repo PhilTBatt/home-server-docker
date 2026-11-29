@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
-import { boardForAlerts, boardReach, changeNotification, changesFor, clockMinutes, clockText, createTrainAlerts, describe, inWindow, lateBy, londonNow, readDays, readWindow, reminderFor, toldFrom, trainKeys, type AlertSettings, type Told } from "./alerts.js";
+import { goesStraight } from "../notify/batch.js";
+import { boardForAlerts, boardReach, changeNotification, changesFor, clockMinutes, clockText, createTrainAlerts, describe, inWindow, lateBy, londonNow, readDays, readWindow, reminderFor, toldFrom, trainAlertSender, trainKeys, type AlertSettings, type Told } from "./alerts.js";
 import type { Board, Departure, TrainSettings } from "./board.js";
 
 const settings: AlertSettings = { days: ["mon", "wed"], start: 7 * 60, end: 8 * 60 + 30, reminder: 6 * 60 + 45 };
@@ -573,4 +574,15 @@ test("the alerts ask the board for its next ten trains", async () => {
   const fetcher = (async (url: string) => (asked.push(url), new Response(JSON.stringify({ crs: "AAA", trainServices: [] }), { status: 200 }))) as typeof fetch;
   assert.deepEqual(await boardForAlerts(trains, fetcher)(), { from: "AAA", to: "BBB", departures: [], buses: 0, messages: [] });
   assert.deepEqual(asked, ["https://api1.raildata.org.uk/test-board/AAA?numRows=10&filterCrs=BBB&filterType=to"]);
+});
+
+test("train alerts, the reminder and changes alike, are marked unbatched for the hub's topic, so batching never delays them", async () => {
+  const sent: { topic: string; notification: Notification }[] = [];
+  const send = trainAlertSender("my-topic", async (topic, notification) => void sent.push({ topic, notification }));
+  const change: Notification = { title: "Train change", message: "08:15 cancelled", tags: "train" };
+  await send(change);
+  await send({ ...change, urgent: true });
+  assert.deepEqual(sent, [{ topic: "my-topic", notification: { ...change, unbatched: true } }, { topic: "my-topic", notification: { ...change, urgent: true, unbatched: true } }]);
+  assert.ok(sent.every((one) => goesStraight(one.notification)));
+  assert.equal(goesStraight(change), false);
 });

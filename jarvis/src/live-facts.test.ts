@@ -308,3 +308,9 @@ test("your GitHub adds nothing to his live facts, so with GITHUB off his instruc
   assert.ok(!liveFacts(all).includes("get_github"));
   assert.ok(!liveFacts(all).includes("pull request"));
 });
+
+test("batched phone alerts add nothing to his live facts, so with NOTIFY_BATCH off his instructions are as they were; he finds them through the hub's get_held_notifications tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("batch"));
+  assert.ok(!liveFacts(all).includes("get_held_notifications"));
+  assert.ok(!liveFacts(all).includes("NOTIFY_BATCH"));
+});

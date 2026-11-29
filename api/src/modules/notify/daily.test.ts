@@ -3,6 +3,7 @@ import { afterEach, mock, test } from "node:test";
 import type { Features } from "../../config.js";
 import type { Problem, Status } from "../system/alerts.js";
 import type { BackupState } from "../system/backup.js";
+import { batchWith } from "./notifier.js";
 import { createDailySummary, formatLondonTime, formatUptime, londonTime, summaryFor } from "./daily.js";
 
 const status: Status = {
@@ -445,4 +446,18 @@ test("the summary asks for the expiring line with its own time, and says when th
   });
   await failing(new Date("2026-11-13T08:01:00Z"));
   assert.match(String(fetchMock.mock.calls[1].arguments[1]?.body), /\nExpiring: couldn't read the list\.$/);
+});
+
+test("the daily summary is never held by the batcher: it's already one message for the day", async () => {
+  const fetchMock = fakeNtfy();
+  const offered: boolean[] = [];
+  batchWith((_topic, notification) => (offered.push(notification.unbatched === true), notification.unbatched !== true));
+  try {
+    const send = createDailySummary("my-topic", async () => status, async () => [], 8, allOn, async () => 0, async () => neverRun);
+    assert.equal(await send(new Date("2026-11-13T08:02:00Z")), true);
+  } finally {
+    batchWith(undefined);
+  }
+  assert.deepEqual(offered, [true]);
+  assert.equal(fetchMock.mock.callCount(), 1);
 });

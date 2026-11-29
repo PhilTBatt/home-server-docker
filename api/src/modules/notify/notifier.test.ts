@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import type { Problem } from "../system/alerts.js";
-import { clearOnNtfy, createNotifier, holdWith, notificationFor, postToNtfy, safeLink, sendToNtfy, type Notification } from "./notifier.js";
+import { createBatcher, goesStraight, type BatchStore } from "./batch.js";
+import { batchWith, clearOnNtfy, createNotifier, holdWith, notificationFor, postToNtfy, safeLink, sendPastBatch, sendToNtfy, type Notification } from "./notifier.js";
 
 const diskLow: Problem = { code: "disk-low", message: "Disk is low: 22 of 230 GB free." };
 const memoryLow: Problem = { code: "memory-low", message: "Memory is low: 700 of 8000 MB available." };
@@ -12,6 +13,7 @@ const sample: Notification = { title: "Home Hub: 1 problem", message: diskLow.me
 afterEach(() => {
   mock.restoreAll();
   holdWith(undefined);
+  batchWith(undefined);
 });
 
 function fakeNtfy(status = 200) {
@@ -27,6 +29,7 @@ test("a new problem produces a warning with its message", () => {
     title: "Home Hub: 1 problem",
     message: "Disk is low: 22 of 230 GB free.",
     tags: "warning",
+    unbatched: true,
   });
 });
 
@@ -35,6 +38,7 @@ test("several new problems are listed one per line, in the order given", () => {
     title: "Home Hub: 3 problems",
     message: [diskLow.message, memoryLow.message, wifi.message].join("\n"),
     tags: "warning",
+    unbatched: true,
   });
 });
 
@@ -56,6 +60,7 @@ test("problems going away produce an all-clear", () => {
     title: "Home Hub: all clear",
     message: "No problems on the server.",
     tags: "white_check_mark",
+    unbatched: true,
   });
 });
 
@@ -67,7 +72,7 @@ test("an extra problem produces a message listing everything current", () => {
 
 test("one of two problems clearing produces a message with what's left", () => {
   const result = notificationFor(["disk-low", "memory-low"], [memoryLow]);
-  assert.deepEqual(result, { title: "Home Hub: 1 problem", message: memoryLow.message, tags: "warning" });
+  assert.deepEqual(result, { title: "Home Hub: 1 problem", message: memoryLow.message, tags: "warning", unbatched: true });
 });
 
 test("one problem swapping for another produces a message", () => {
@@ -400,4 +405,70 @@ test("clearOnNtfy never sends a sequence ID that isn't one", async () => {
   const fetchMock = fakeNtfy();
   await assert.rejects(clearOnNtfy("t", "../x"), { message: "That isn't a sequence ID" });
   assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("with no batcher, as with NOTIFY_BATCH off, nothing is offered to one and every message goes on as before", async () => {
+  const fetchMock = fakeNtfy();
+  await sendToNtfy("my-topic", sample);
+  await sendToNtfy("my-topic", { ...sample, unbatched: true });
+  assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test("bedtime's holder is asked first: what it takes never reaches the batcher, and what it lets through is offered to the batcher", async () => {
+  const fetchMock = fakeNtfy();
+  const asked: string[] = [];
+  let bedtime = true;
+  holdWith(() => (asked.push("bedtime"), bedtime));
+  batchWith(() => (asked.push("batch"), true));
+  await sendToNtfy("my-topic", sample);
+  assert.deepEqual(asked, ["bedtime"]);
+  bedtime = false;
+  await sendToNtfy("my-topic", sample);
+  assert.deepEqual(asked, ["bedtime", "bedtime", "batch"]);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("a batcher that doesn't take a message lets it through, and an urgent one skips bedtime but is still offered to the batcher, which decides", async () => {
+  const fetchMock = fakeNtfy();
+  const offered: Notification[] = [];
+  batchWith((_topic, notification) => (offered.push(notification), false));
+  await sendToNtfy("my-topic", { ...sample, urgent: true });
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.deepEqual(offered, [{ ...sample, urgent: true }]);
+});
+
+test("the unbatched mark is never sent to ntfy as a header", async () => {
+  const fetchMock = fakeNtfy();
+  await sendToNtfy("my-topic", { ...sample, unbatched: true });
+  const headers = new Headers(fetchMock.mock.calls[0].arguments[1]?.headers);
+  assert.deepEqual([...headers.keys()].sort(), ["tags", "title"]);
+});
+
+test("sendPastBatch never asks the batcher, but bedtime still holds what it sends, so batching never lets anything out early", async () => {
+  const fetchMock = fakeNtfy();
+  let batchAsked = 0;
+  batchWith(() => (batchAsked++, true));
+  const held: Notification[] = [];
+  holdWith((_topic, notification) => (held.push(notification), true));
+  await sendPastBatch("my-topic", sample);
+  assert.deepEqual([fetchMock.mock.callCount(), batchAsked, held.length], [0, 0, 1]);
+  holdWith(() => false);
+  await sendPastBatch("my-topic", sample);
+  assert.deepEqual([fetchMock.mock.callCount(), batchAsked], [1, 0]);
+});
+
+test("server problem and all-clear alerts go straight past a batcher that holds everything else", async () => {
+  const fetchMock = fakeNtfy();
+  const store: BatchStore = { load: async () => "missing", save: async () => {} };
+  const batcher = createBatcher({ store, settings: { on: true, minutes: 30 }, topic: "my-topic", send: async () => {} });
+  batchWith((topic, notification) => batcher.take(topic, notification, new Date()));
+  const readings: Problem[][] = [[diskLow], [diskLow, memoryLow], []];
+  const check = createNotifier("my-topic", async () => readings.shift() ?? []);
+  assert.deepEqual([await check(), await check(), await check()], [true, true, true]);
+  const titles = fetchMock.mock.calls.map((call) => new Headers(call.arguments[1]?.headers).get("title"));
+  assert.deepEqual(titles, ["Home Hub: 1 problem", "Home Hub: 2 problems", "Home Hub: all clear"]);
+  assert.equal(batcher.view().count, 0);
+  for (const one of [notificationFor([], [diskLow]), notificationFor(["disk-low"], [])]) assert.ok(one !== null && one.unbatched === true && goesStraight(one));
+  await sendToNtfy("my-topic", sample);
+  assert.deepEqual([fetchMock.mock.callCount(), batcher.view().count], [3, 1]);
 });

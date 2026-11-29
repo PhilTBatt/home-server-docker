@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { EventKind, Facts } from "../events/feed.js";
+import { goesStraight } from "../notify/batch.js";
 import type { Notification } from "../notify/notifier.js";
 import { notSent, spendOff, spendRoutes } from "./routes.js";
 import { createSpend, readSentFile, readSpend, spendNotification, spendShape, staleMs, type Spend, type SpendTotals } from "./spend.js";
@@ -46,8 +47,8 @@ test("readSpend refuses anything else: extra or missing keys, odd dates, negativ
 });
 
 test("the phone's words come from the numbers alone, say the limit only warns, and replace the period's last warning", () => {
-  assert.deepEqual(spendNotification(totals, { period: "day", percent: 80 }), { title: "Jarvis's API spend", message: "Jarvis has spent $4.10 of API credit today, 80% of the $5.00 limit. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-day" });
-  assert.deepEqual(spendNotification({ ...totals, month: { month: "2026-11", usd: 51 } }, { period: "month", percent: 100 }), { title: "Jarvis's API spend", message: "Jarvis has spent $51.00 of API credit this month, past the $50.00 limit. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-month" });
+  assert.deepEqual(spendNotification(totals, { period: "day", percent: 80 }), { title: "Jarvis's API spend", message: "Jarvis has spent $4.10 of API credit today, 80% of the $5.00 limit. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-day", unbatched: true });
+  assert.deepEqual(spendNotification({ ...totals, month: { month: "2026-11", usd: 51 } }, { period: "month", percent: 100 }), { title: "Jarvis's API spend", message: "Jarvis has spent $51.00 of API credit this month, past the $50.00 limit. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-month", unbatched: true });
   assert.ok(!("urgent" in spendNotification(totals, { period: "day", percent: 100 })));
 });
 
@@ -183,4 +184,14 @@ test("a sent-warnings file that isn't the shape is said once and read as nothing
 test("readSentFile takes only the shape it writes", () => {
   assert.deepEqual(readSentFile('{"day":null,"month":{"month":"2026-11","percent":100,"limit":50}}'), { day: null, month: { month: "2026-11", percent: 100, limit: 50 } });
   for (const text of ["{}", "[]", '{"day":null}', '{"day":{"date":"2026-11-29","percent":90,"limit":5},"month":null}', '{"day":{"date":"2026-11-29","percent":80,"limit":0},"month":null}', '{"day":{"date":"2026-11-29","percent":80},"month":null}', `{"day":null,"month":null,"x":"${"a".repeat(2000)}"}`]) assert.equal(readSentFile(text), null, text);
+});
+
+test("both spend warnings are marked unbatched, and their sequence ID alone would already send them straight", () => {
+  for (const warn of [{ period: "day", percent: 80 }, { period: "day", percent: 100 }, { period: "month", percent: 80 }, { period: "month", percent: 100 }] as const) {
+    const notification = spendNotification(totals, warn);
+    assert.equal(notification.unbatched, true);
+    assert.ok(goesStraight(notification));
+    assert.ok(goesStraight({ ...notification, unbatched: undefined }));
+    assert.ok(!("urgent" in notification));
+  }
 });

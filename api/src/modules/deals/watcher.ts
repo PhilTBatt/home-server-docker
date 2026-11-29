@@ -879,7 +879,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
           })
         : [];
       await options
-        .notify(digestNotification(entries, sandbox, health))
+        .notify({ ...digestNotification(entries, sandbox, health), unbatched: true })
         .then(() => {
           state.digested = today;
         })

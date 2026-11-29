@@ -8,6 +8,7 @@ export type Notification = {
   priority?: 1 | 2 | 3 | 4 | 5;
   urgent?: boolean;
   sequence?: string;
+  unbatched?: boolean;
 };
 
 export const sequencePattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -15,9 +16,14 @@ export const sequencePattern = /^[A-Za-z0-9_-]{1,64}$/;
 export type Holder = (topic: string, notification: Notification) => boolean;
 
 let holder: Holder | undefined;
+let batcher: Holder | undefined;
 
 export function holdWith(next: Holder | undefined): void {
   holder = next;
+}
+
+export function batchWith(next: Holder | undefined): void {
+  batcher = next;
 }
 
 export function notificationFor(previousCodes: string[], problems: Problem[]): Notification | null {
@@ -30,12 +36,13 @@ export function notificationFor(previousCodes: string[], problems: Problem[]): N
     return null;
   }
   if (problems.length === 0) {
-    return { title: "Home Hub: all clear", message: "No problems on the server.", tags: "white_check_mark" };
+    return { title: "Home Hub: all clear", message: "No problems on the server.", tags: "white_check_mark", unbatched: true };
   }
   return {
     title: problems.length === 1 ? "Home Hub: 1 problem" : `Home Hub: ${problems.length} problems`,
     message: problems.map((p) => p.message).join("\n"),
     tags: "warning",
+    unbatched: true,
   };
 }
 
@@ -48,6 +55,12 @@ export function safeLink(link: string | undefined): string | null {
 }
 
 export async function sendToNtfy(topic: string, notification: Notification, timeoutMs = 10_000): Promise<void> {
+  if (notification.urgent !== true && holder?.(topic, notification) === true) return;
+  if (batcher?.(topic, notification) === true) return;
+  await postToNtfy(topic, notification, timeoutMs);
+}
+
+export async function sendPastBatch(topic: string, notification: Notification, timeoutMs = 10_000): Promise<void> {
   if (notification.urgent !== true && holder?.(topic, notification) === true) return;
   await postToNtfy(topic, notification, timeoutMs);
 }

@@ -1279,3 +1279,20 @@ test("SPEND is off unless set to on, refused in the usual words otherwise, and o
   assert.equal(readConfig(quiet).ntfyTopic, "");
   assert.throws(() => readConfig({ ...quiet, SPEND: "on" }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
 });
+
+test("NOTIFY_BATCH is left out unless set to on, and NOTIFY_BATCH_MINUTES isn't read while it's off", () => {
+  assert.equal(readConfig(complete).notifyBatch, undefined, "left out, the config is as it was");
+  assert.ok(!("notifyBatch" in readConfig(complete)));
+  assert.equal(readConfig({ ...complete, NOTIFY_BATCH: "off", NOTIFY_BATCH_MINUTES: "nonsense" }).notifyBatch, undefined);
+  assert.deepEqual(readConfig({ ...complete, NOTIFY_BATCH: "on" }).notifyBatch, { on: true, minutes: 30 });
+  assert.deepEqual(readConfig({ ...complete, NOTIFY_BATCH: "on", NOTIFY_BATCH_MINUTES: "5" }).notifyBatch, { on: true, minutes: 5 });
+  assert.deepEqual(readConfig({ ...complete, NOTIFY_BATCH: "on", NOTIFY_BATCH_MINUTES: "240" }).notifyBatch, { on: true, minutes: 240 });
+  assert.equal(Object.keys(readConfig({ ...complete, NOTIFY_BATCH: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
+});
+
+test("NOTIFY_BATCH and NOTIFY_BATCH_MINUTES are refused in the usual words when they can't be right", () => {
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NOTIFY_BATCH: value }), { message: "Settings in api/.env with a value that isn't allowed: NOTIFY_BATCH (off or on)" }, value);
+  for (const value of ["4", "241", "030", "1.5", "half an hour"]) {
+    assert.throws(() => readConfig({ ...complete, NOTIFY_BATCH: "on", NOTIFY_BATCH_MINUTES: value }), { message: "Settings in api/.env with a value that isn't allowed: NOTIFY_BATCH_MINUTES (how many minutes the phone alerts that aren't urgent are held for before they're sent together, a whole number from 5 to 240, like 30)" }, value);
+  }
+});

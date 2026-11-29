@@ -13,6 +13,7 @@ import type { GithubSettings } from "./modules/github/types.js";
 import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
 import { defaultKumaUrl, kumaSlug, readKumaUrl, type KumaSettings } from "./modules/kuma/settings.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
+import { defaultBatchMinutes, leastBatchMinutes, mostBatchMinutes, readBatchMinutes, type BatchSettings } from "./modules/notify/batch.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
 export type Features = {
@@ -110,6 +111,7 @@ export type Config = {
   forecast: ForecastSettings;
   github: GithubSettings;
   spend: { on: boolean };
+  notifyBatch?: BatchSettings;
   features: Features;
 };
 
@@ -415,6 +417,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const pageToken = githubOn ? read("GITHUB_TOKEN", true) : "";
   if (pageToken !== "" && !validGithubToken(pageToken)) notAllowed.push("GITHUB_TOKEN (a fine-grained, read-only GitHub token, starting github_pat_)");
   const github: GithubSettings = { on: githubOn, token: pageToken };
+  const batchOn = readChoice("NOTIFY_BATCH", ["off", "on"] as const, false) === "on";
+  const batchText = batchOn ? read("NOTIFY_BATCH_MINUTES", false) : "";
+  const batchMinutes = readBatchMinutes(batchText);
+  if (batchMinutes === null) notAllowed.push(`NOTIFY_BATCH_MINUTES (how many minutes the phone alerts that aren't urgent are held for before they're sent together, a whole number from ${leastBatchMinutes} to ${mostBatchMinutes}, like 30)`);
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -422,5 +428,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), features };
 }

@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { createGithub } from "./modules/github/read.js";
-import { createNotifier, holdWith, sendToNtfy } from "./modules/notify/notifier.js";
+import { batchWith, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
+import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./modules/notify/batch.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
 import { sendHeartbeat } from "./modules/notify/heartbeat.js";
 import { createDailySummary } from "./modules/notify/daily.js";
@@ -8,7 +9,7 @@ import { readConfig } from "./config.js";
 import { countWaiting } from "./modules/memory/routes.js";
 import { readBackupState } from "./modules/system/backup.js";
 import { dealWatcherFor } from "./modules/deals/setup.js";
-import { boardForAlerts, createTrainAlerts, tickMs, type AlertHooks } from "./modules/trains/alerts.js";
+import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { expiryCheckerFor } from "./modules/expiry/setup.js";
@@ -107,7 +108,21 @@ const forecast = config.forecast.on ? createForecast(config.forecast, { log: (fa
 
 const github = config.github.on ? createGithub(config.github, { log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast, github });
+const batcher = config.notifyBatch?.on === true
+  ? createBatcher({
+      store: createBatchStore(heldPath),
+      settings: config.notifyBatch,
+      topic: config.ntfyTopic,
+      send: (topic, notification) => sendPastBatch(topic, notification),
+      holding: () => modes?.view().mode === "bedtime",
+      log: {
+        info: (fields, message) => app.log.info({ batch: fields }, message),
+        warn: (fields, message) => app.log.warn({ batch: fields }, message),
+      },
+    })
+  : undefined;
+
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast, github, batcher });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -121,6 +136,17 @@ if (modes !== undefined) {
       app.log.error(error, "mode check failed");
     });
   }, modeTickMs);
+}
+
+if (batcher !== undefined) {
+  await batcher.load(new Date());
+  batchWith((topic, notification) => batcher.take(topic, notification, new Date()));
+  app.log.info({ batch: { minutes: config.notifyBatch?.minutes ?? null, tickMs: batchTickMs } }, "batching is on: phone alerts that aren't urgent are sent together");
+  setInterval(() => {
+    batcher.tick(new Date()).catch((error: unknown) => {
+      app.log.error(error, "held phone alert check failed");
+    });
+  }, batchTickMs);
 }
 
 if (reminders !== undefined) {
@@ -215,7 +241,7 @@ setInterval(runCheck, 5 * 60 * 1000);
 if (config.features.trainAlerts) {
   const hooks: AlertHooks = {
     settings: config.trainAlerts,
-    send: (notification) => sendToNtfy(config.ntfyTopic, notification),
+    send: trainAlertSender(config.ntfyTopic),
     changed: (lines, at) => {
       trainChanges?.add(lines, at);
       if (lines.length > 0) events?.post("trains.changed", { count: Math.min(lines.length, 1000) }, at);

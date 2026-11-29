@@ -2469,6 +2469,7 @@ test("the digest goes once a day, at the first check from its time, and doesn't 
   assert.deepEqual(digests(world.sent), []);
   await watcher.run(at(30));
   assert.equal(digests(world.sent).length, 1);
+  assert.equal(digests(world.sent)[0].unbatched, true, "already a batch, so NOTIFY_BATCH never holds it again");
   assert.match(digests(world.sent)[0].message, /^2 matches across 2 part types\. The best of each:\nWhole PCs: .*, £80\.00, 20% under guide \(OptiPlex\)\.\nRAM: 1 match, none under guide\. Cheapest: .*, £40\.00 \(DDR4 RAM\)\.$/);
   assert.equal(watcher.status(at(30)).alertsToday, 0);
   await watcher.run(at(60));

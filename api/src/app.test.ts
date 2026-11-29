@@ -2042,3 +2042,20 @@ test("with SPEND on, the hub's token tells and reads /spend, a warning goes thro
   assert.deepEqual([again.statusCode, again.json(), sent.length], [200, { warned: false, repeat: true }, 1]);
   assert.deepEqual((await app.inject({ method: "GET", url: "/spend", headers: goodHeader })).json().spend, totals);
 });
+
+test("with NOTIFY_BATCH off, GET /notify/held is a 404 saying how to switch it on, even when a batcher is passed in", async () => {
+  const batcher = { load: async () => {}, take: () => false, tick: async () => {}, view: () => ({ minutes: 30, count: 0, titles: [], nextAt: null }) };
+  for (const app of [await buildRealApp({ logger: false, config }), await buildRealApp({ logger: false, config, batcher })]) {
+    const reply = await app.inject({ method: "GET", url: "/notify/held", headers: goodHeader });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Batching phone alerts is switched off: set NOTIFY_BATCH to on in api/.env" }]);
+  }
+});
+
+test("with NOTIFY_BATCH on, the hub's token reads GET /notify/held and the wall's token can't", async () => {
+  const shown = { minutes: 30, count: 1, titles: [{ at: "2026-11-29T12:00:00.000Z", title: "Deal: GPU" }], nextAt: "2026-11-29T12:30:00.000Z" };
+  const batcher = { load: async () => {}, take: () => false, tick: async () => {}, view: () => shown };
+  const app = await buildRealApp({ logger: false, config: { ...config, notifyBatch: { on: true, minutes: 30 } }, batcher });
+  const reply = await app.inject({ method: "GET", url: "/notify/held", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, shown, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/notify/held", ...auth })).statusCode, 401);
+});

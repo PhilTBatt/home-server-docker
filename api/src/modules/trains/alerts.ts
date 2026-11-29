@@ -1,5 +1,9 @@
-import type { Notification } from "../notify/notifier.js";
+import { sendToNtfy, type Notification } from "../notify/notifier.js";
 import { boardMs, fetchBoard, type Board, type Departure, type TrainSettings } from "./board.js";
+
+export function trainAlertSender(topic: string, send: (topic: string, notification: Notification) => Promise<void> = sendToNtfy): (notification: Notification) => Promise<void> {
+  return (notification) => send(topic, { ...notification, unbatched: true });
+}
 
 export type AlertSettings = { days: string[]; start: number; end: number; reminder: number };
 
