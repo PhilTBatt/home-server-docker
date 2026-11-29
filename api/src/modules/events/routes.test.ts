@@ -7,6 +7,10 @@ import type { Config } from "../../config.js";
 import type { Modes, Mode } from "../modes/modes.js";
 import { createEventFeed, firstSeq, type EventStore } from "./feed.js";
 import { events, eventsOff, wallReach } from "./routes.js";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createLoginSessions } from "../auth/sessions.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -153,7 +157,7 @@ test("the routes themselves refuse while EVENTS is off, even when handed a feed"
   const app = Fastify();
   await app.register(cookie);
   const feed = createEventFeed({ store: emptyStore(), now: () => new Date("2026-11-28T10:00:00.000Z") });
-  app.register(events, { prefix: "/events", features: { ...config.features, events: false }, feed, apiToken: config.apiToken });
+  app.register(events, { prefix: "/events", features: { ...config.features, events: false }, feed, owner: async () => false });
   for (const url of ["/events/today", "/events/feed?after=-1"]) {
     const response = await app.inject({ method: "GET", url, headers: hub });
     assert.deepEqual([response.statusCode, response.json()], [404, eventsOff], url);
@@ -175,4 +179,39 @@ test("a screen's long poll works out what it may see after it waits, so guest mo
   const response = await app.inject({ method: "GET", url: `/events/feed?after=${seq}`, headers: wallHeader });
   const body = response.json();
   assert.deepEqual([body.reach, kinds(body)], ["room", ["phone.rang"]], "the household's reminder isn't shown to a room now in guest mode");
+});
+
+async function sessionsAppWith(on: boolean) {
+  const feed = createEventFeed({ store: emptyStore(), now: () => new Date("2026-11-28T10:00:00.000Z") });
+  await feed.load();
+  feed.post("session.waiting", { name: "docker" });
+  const loginSessions = createLoginSessions({ file: join(await mkdtemp(join(tmpdir(), "hub-events-sessions-")), "sessions.json") });
+  const app = await buildApp({ logger: false, config: { ...config, login: { guard: false, sessions: on } }, events: feed, modes: modesAt("normal"), loginSessions });
+  const login = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+  const session = login.cookies.find((one) => one.name === "hub_session")?.value;
+  return { app, session: session ?? (await createLoginSessions({ file: join(await mkdtemp(join(tmpdir(), "hub-events-sessions-")), "sessions.json") }).create(undefined)) };
+}
+
+test("with logins per device on, a live session reads the events as the owner, and the old hub_token cookie never does", async () => {
+  const { app, session } = await sessionsAppWith(true);
+  for (const url of ["/events/today", "/events/feed?after=-1"]) {
+    const own = await app.inject({ method: "GET", url, cookies: { hub_session: session } });
+    assert.deepEqual([own.statusCode, own.json().reach], [200, "owner"], url);
+    assert.equal((await app.inject({ method: "GET", url, cookies: { hub_token: "test-token" } })).statusCode, 401, url);
+    const screen = await app.inject({ method: "GET", url, cookies: { ...wallCookie, hub_token: "test-token" } });
+    assert.deepEqual([screen.statusCode, screen.json().reach], [200, "home"], `${url}: a screen holding an old hub_token cookie still only gets the screen's reach`);
+    const dead = await app.inject({ method: "GET", url, cookies: { ...wallCookie, hub_session: "B".repeat(43) } });
+    assert.deepEqual([dead.statusCode, dead.json().reach], [200, "home"], `${url}: an unknown session gives no owner reach`);
+  }
+});
+
+test("with logins per device off, the hub_token cookie reads the events as the owner, and a session cookie never does", async () => {
+  const { app, session } = await sessionsAppWith(false);
+  for (const url of ["/events/today", "/events/feed?after=-1"]) {
+    const own = await app.inject({ method: "GET", url, cookies: { hub_token: "test-token" } });
+    assert.deepEqual([own.statusCode, own.json().reach], [200, "owner"], url);
+    assert.equal((await app.inject({ method: "GET", url, cookies: { hub_session: session } })).statusCode, 401, url);
+    const screen = await app.inject({ method: "GET", url, cookies: { ...wallCookie, hub_session: session } });
+    assert.deepEqual([screen.statusCode, screen.json().reach], [200, "home"], url);
+  }
 });

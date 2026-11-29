@@ -5,7 +5,7 @@ import { switchOfJob } from "../chores/chores.js";
 import { createJarvisSwitches, flippingOf, jarvisSwitchesKeptMs, jarvisSwitchesShape, mostJarvisSwitches, readJarvisSwitches, switchboardPage } from "./switchboard.js";
 
 const allOn = Object.fromEntries(Object.keys(switchKeys).map((key) => [key, true])) as Features;
-const byHand = { dealsAi: false, loginGuard: true };
+const byHand = { dealsAi: false, loginGuard: true, loginSessions: false };
 
 test("the hub's group is every feature switch, in the settings file's order, with its label and the chore that would flip it", () => {
   const page = switchboardPage({ ...allOn, reminders: false }, byHand, null);
@@ -29,15 +29,18 @@ test("with chores or switch flipping off, nothing has a chore, and the page says
   }
 });
 
-test("the AI deal checks and the login guard are shown, but are never flipped by a chore", () => {
-  const hand = switchboardPage(allOn, { dealsAi: true, loginGuard: false }, null).groups[1];
+test("the AI deal checks, the login guard and a login per device are shown, but are never flipped by a chore", () => {
+  const hand = switchboardPage(allOn, { dealsAi: true, loginGuard: false, loginSessions: true }, null).groups[1];
   assert.deepEqual(hand, {
     id: "hand",
     rows: [
       { key: "DEALS_AI", label: "AI deal checks", on: true, value: "on", flip: null },
       { key: "LOGIN_GUARD", label: "login guard", on: false, value: "off", flip: null },
+      { key: "LOGIN_SESSIONS", label: "a login per device", on: true, value: "on", flip: null },
     ],
   });
+  assert.equal(switchboardPage(allOn, byHand, null).groups[1].rows[2].on, false);
+  assert.equal(switchOfJob("switch-off-login-sessions"), null, "no chore names it");
 });
 
 test("Jarvis's group is what he last told the hub, in his order, and never has a chore", () => {

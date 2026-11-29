@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readConfig, switchedOff } from "./config.js";
+import { readConfig, switchedOff, switchKeys } from "./config.js";
 
 const complete = {
   API_TOKEN: "test-token",
@@ -70,7 +70,7 @@ test("reads every setting into its own field", () => {
     phone: { ring: "once", seconds: 30 },
     spotify: { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" },
     wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false },
-    login: { guard: false },
+    login: { guard: false, sessions: false },
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
     network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
@@ -467,10 +467,22 @@ test("LOGIN_GUARD must be written out, as exactly on or off, needs no other sett
   assert.throws(() => readConfig({ ...complete, LOGIN_GUARD: "" }), { message: "Missing settings in api/.env: LOGIN_GUARD" });
   for (const value of ["yes", "On", "true", " on", "on "]) assert.throws(() => readConfig({ ...complete, LOGIN_GUARD: value }), { message: "Settings in api/.env that must be on or off: LOGIN_GUARD" }, value);
   const on = readConfig({ ...allOff, LOGIN_GUARD: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
-  assert.deepEqual(on.login, { guard: true });
+  assert.deepEqual(on.login, { guard: true, sessions: false });
   assert.equal(switchedOff(on.features).length, 23);
-  assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "off" }).login, { guard: false });
+  assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "off" }).login, { guard: false, sessions: false });
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "on" }).features, readConfig(complete).features);
+});
+
+test("LOGIN_SESSIONS is off unless written as on, needs no other setting, isn't a switch a chore can flip and takes only on or off", () => {
+  assert.equal(readConfig(complete).login.sessions, false);
+  assert.equal(readConfig({ ...complete, LOGIN_SESSIONS: "" }).login.sessions, false);
+  assert.equal(readConfig({ ...complete, LOGIN_SESSIONS: "off" }).login.sessions, false);
+  const on = readConfig({ ...allOff, LOGIN_SESSIONS: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
+  assert.deepEqual(on.login, { guard: false, sessions: true });
+  assert.deepEqual(readConfig({ ...complete, LOGIN_SESSIONS: "on", LOGIN_GUARD: "on" }).login, { guard: true, sessions: true });
+  assert.deepEqual(readConfig({ ...complete, LOGIN_SESSIONS: "on" }).features, readConfig(complete).features);
+  assert.equal(Object.values(switchKeys).includes("LOGIN_SESSIONS"), false);
+  for (const value of ["yes", "On", "true", " on", "on ", "1"]) assert.throws(() => readConfig({ ...complete, LOGIN_SESSIONS: value }), { message: "Settings in api/.env with a value that isn't allowed: LOGIN_SESSIONS (off or on)" }, value);
 });
 
 test("FIND_PHONE must be written out, as exactly on or off", () => {

@@ -1,9 +1,10 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import { health } from "./modules/health/routes.js";
 import { downloading, libraryCounts, media } from "./modules/media/routes.js";
 import cookie from "@fastify/cookie";
 import { isAuthorized, tokenFromHeader } from "./token.js";
-import { auth } from "./modules/auth/routes.js";
+import { auth, clearCookieFlags, loginCookieFlags } from "./modules/auth/routes.js";
+import { createLoginSessions, sessionCookie, type LoginSessions } from "./modules/auth/sessions.js";
 import { doctorReads, readStatus, system } from "./modules/system/routes.js";
 import { countWaiting, inboxDays, memory } from "./modules/memory/routes.js";
 import type { Config } from "./config.js";
@@ -73,7 +74,7 @@ import { updates as updatesRoutes } from "./modules/updates/routes.js";
 import type { Updates } from "./modules/updates/types.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -82,15 +83,39 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const watching = options.watchers;
 
   await app.register(cookie);
+  const loginSessions = options.config.login.sessions === true ? (options.loginSessions ?? createLoginSessions({ file: options.sessionsFile, log: (facts, message) => (facts.event === "bad store" || facts.event === "not saved" ? app.log.warn({ session: facts }, message) : app.log.info({ session: facts }, message)) })) : undefined;
+
+  const guarded = options.config.login.guard;
+  const ownerOf = async (request: FastifyRequest): Promise<boolean> => {
+    const bearer = tokenFromHeader(request.headers.authorization);
+    if (bearer !== undefined) return isAuthorized(bearer, options.config.apiToken);
+    if (loginSessions === undefined) return isAuthorized(request.cookies.hub_token ?? "", options.config.apiToken);
+    return (await loginSessions.keyOf(request.cookies[sessionCookie])) !== null;
+  };
 
   app.addHook("onRequest", async (request, reply) => {
-    if (request.routeOptions.url === "/auth/login" || request.routeOptions.url === "/wall/pair" || request.routeOptions.url === "/wall/logout") return;
+    if (request.routeOptions.url === "/auth/login" || request.routeOptions.url === "/auth/logout" || request.routeOptions.url === "/wall/pair" || request.routeOptions.url === "/wall/logout") return;
 
-    const token = tokenFromHeader(request.headers.authorization) ?? request.cookies.hub_token ?? "";
-    if (isAuthorized(token, options.config.apiToken)) return;
-    const shown = tokenFromHeader(request.headers.authorization) ?? request.cookies[wallCookie] ?? "";
+    const bearer = tokenFromHeader(request.headers.authorization);
+    const held = request.cookies[sessionCookie];
+    if (loginSessions === undefined) {
+      if (isAuthorized(bearer ?? request.cookies.hub_token ?? "", options.config.apiToken)) return;
+    } else if (bearer !== undefined) {
+      if (isAuthorized(bearer, options.config.apiToken)) return;
+    } else {
+      const found = await loginSessions.check(held);
+      if (found !== null) {
+        if (found.renew && held !== undefined) reply.setCookie(sessionCookie, held, loginCookieFlags(guarded));
+        return;
+      }
+    }
+    const shown = bearer ?? request.cookies[wallCookie] ?? "";
     if (options.config.features.wall && wallReads.has(`${request.method} ${request.routeOptions.url}`) && isAuthorized(shown, options.config.wall.token)) return;
-    if (request.headers.authorization !== undefined || request.cookies.hub_token !== undefined || request.cookies[wallCookie] !== undefined) tally.add("token", new Date());
+    if (request.headers.authorization !== undefined || request.cookies.hub_token !== undefined || request.cookies[wallCookie] !== undefined || (loginSessions !== undefined && held !== undefined)) tally.add("token", new Date());
+    if (loginSessions !== undefined) {
+      if (request.cookies.hub_token !== undefined) reply.clearCookie("hub_token", clearCookieFlags(guarded));
+      if (held !== undefined && !(await loginSessions.live(held))) reply.clearCookie(sessionCookie, clearCookieFlags(guarded));
+    }
     return reply.code(401).send({ error: "Unauthorized" });
   });
 
@@ -100,7 +125,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       qbitApiKey: options.config.qbitApiKey,
       jellyfinApiKey: options.config.jellyfinApiKey,
     });
-  app.register(auth, { prefix: "/auth", apiToken: options.config.apiToken, guard: options.config.login.guard, tally });
+  app.register(auth, { prefix: "/auth", apiToken: options.config.apiToken, guard: options.config.login.guard, tally, sessions: loginSessions });
   const asked: DoctorSources = {
     heartbeat: options.tries?.heartbeat,
     alerts: options.tries?.alerts,
@@ -114,7 +139,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   };
   const doctor: DoctorSources = { ...asked, downloads: kept(asked.downloads), library: kept(asked.library), trains: kept(() => asked.trains()) };
   const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? [])];
-  app.register(system, { prefix: "/system", features: options.config.features, moreProblems, doctor });
+  const listed = loginSessions === undefined ? options.config.features : { ...options.config.features, loginSessions: true };
+  app.register(system, { prefix: "/system", features: listed, moreProblems, doctor });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
     repos: options.config.catchUp.repos,
@@ -164,7 +190,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const doctorShown = shown.doctor;
   const jarvisSwitches = createJarvisSwitches();
   const brainMaps = createBrainMaps();
-  const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard };
+  const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard, loginSessions: options.config.login.sessions === true };
   const guestNow = () => features.modes && options.modes !== undefined && options.modes.view().mode === "guest";
   const wallMode = features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined;
   const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network") })) : undefined;
@@ -220,7 +246,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const desk = options.jarvisDesk ?? createJarvisDesk();
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(wand, { on: features.wall && options.config.wall.wand, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
-  app.register(events, { prefix: "/events", features: options.config.features, feed, apiToken: options.config.apiToken, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",
     features: options.config.features,

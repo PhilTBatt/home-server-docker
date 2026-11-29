@@ -3,6 +3,7 @@ import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
 import { todayLines } from "./today.js";
+import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -94,6 +95,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [projector]
  * @property {boolean} [events]
  * @property {boolean} [morning]
+ * @property {boolean} [loginSessions]
  */
 
 /**
@@ -353,7 +355,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  */
 
 /** @type {Record<string, string>} */
-const featureLabels = { alerts: "alerts", heartbeat: "heartbeat", dailySummary: "daily summary", memoryInbox: "brain inbox", memoryUpload: "note uploads", deals: "deal watcher", findPhone: "find my phone", trains: "train times", trainAlerts: "train alerts", expiryAlerts: "expiry alerts", watchers: "watchers", catchUp: "catch-up", modes: "modes", spotify: "Spotify", talk: "talk to Jarvis", wall: "the wall", projector: "the projector", events: "the events feed", morning: "the morning", switches: "switch flipping" };
+const featureLabels = { alerts: "alerts", heartbeat: "heartbeat", dailySummary: "daily summary", memoryInbox: "brain inbox", memoryUpload: "note uploads", deals: "deal watcher", findPhone: "find my phone", trains: "train times", trainAlerts: "train alerts", expiryAlerts: "expiry alerts", watchers: "watchers", catchUp: "catch-up", modes: "modes", spotify: "Spotify", talk: "talk to Jarvis", wall: "the wall", projector: "the projector", events: "the events feed", morning: "the morning", loginSessions: "a login per device", switches: "switch flipping" };
 
 /**
  * @param {string} id
@@ -382,6 +384,10 @@ const doctorSummary = byId("doctor-summary");
 const doctorChecks = byId("doctor-checks");
 const switchesText = byId("switches");
 const pairSection = byId("pair-screen");
+const devicesSection = byId("devices");
+const devicesList = byId("devices-list");
+const devicesOthers = /** @type {HTMLButtonElement} */ (byId("devices-others"));
+const devicesStatus = byId("devices-status");
 const projectorCard = byId("projector-card");
 const morningCard = byId("morning-card");
 const morningLine = byId("morning-line");
@@ -748,9 +754,7 @@ async function loadSwitches() {
   }
   /** @type {Features} */
   const features = await response.json();
-  const off = Object.entries(features)
-    .filter(([, on]) => !on)
-    .map(([name]) => featureLabels[name] ?? name);
+  const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
   showBrain(features);
   showDeals(features);
@@ -759,6 +763,7 @@ async function loadSwitches() {
   showCatchUp(features);
   showMode(features);
   showHome(features);
+  showDevices(features);
   pairSection.hidden = features.wall !== true;
 }
 
@@ -771,6 +776,135 @@ function showBrain(features) {
   inboxText.hidden = !features.memoryInbox;
   noteForm.hidden = !features.memoryUpload;
   if (features.memoryInbox) loadInbox();
+}
+
+/**
+ * @param {Features} features
+ */
+function showDevices(features) {
+  devicesSection.hidden = features.loginSessions !== true;
+  if (features.loginSessions === true) loadDevices();
+}
+
+/**
+ * @param {import("./devices-card.js").LoginSession} session
+ * @returns {HTMLLIElement}
+ */
+function deviceItem(session) {
+  const item = listItem(sessionLine(session, (at) => new Date(at).toLocaleString(undefined, seenFormat(at, Date.now()))));
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Log out";
+  button.addEventListener("click", () => logOutDevice(session, button));
+  item.append(button);
+  return item;
+}
+
+function devicesLoggedOut() {
+  showView(false);
+  message.textContent = "Logged out.";
+}
+
+/**
+ * @param {string} text
+ */
+function devicesProblem(text) {
+  devicesStatus.textContent = text;
+}
+
+async function loadDevices() {
+  /** @type {Response} */
+  let response;
+  /** @type {unknown} */
+  let reply;
+  try {
+    response = await fetch("/api/auth/sessions");
+    reply = await response.json().catch(() => null);
+  } catch {
+    devicesList.replaceChildren();
+    devicesOthers.hidden = true;
+    devicesProblem("Couldn't reach the API.");
+    return;
+  }
+  if (response.status === 401) {
+    devicesLoggedOut();
+    return;
+  }
+  if (!response.ok) {
+    devicesList.replaceChildren();
+    devicesOthers.hidden = true;
+    devicesProblem(`Couldn't load the devices logged in: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    return;
+  }
+  const sessions = sessionsFrom(reply);
+  if (sessions === null) {
+    devicesList.replaceChildren();
+    devicesOthers.hidden = true;
+    devicesProblem("Couldn't read the API's reply.");
+    return;
+  }
+  devicesList.replaceChildren(...(sessions.length === 0 ? [listItem("No devices are logged in.")] : sessions.map(deviceItem)));
+  devicesOthers.hidden = othersCount(sessions) === 0;
+}
+
+/**
+ * @param {Response} response
+ * @returns {Promise<string>}
+ */
+async function apiError(response) {
+  /** @type {unknown} */
+  const body = await response.json().catch(() => null);
+  return isObject(body) && typeof body.error === "string" ? body.error : `the API replied ${response.status}`;
+}
+
+/**
+ * @param {import("./devices-card.js").LoginSession} session
+ * @param {HTMLButtonElement} button
+ */
+async function logOutDevice(session, button) {
+  button.disabled = true;
+  devicesStatus.textContent = "";
+  try {
+    const response = await fetch(`/api/auth/sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" });
+    const next = afterLogOut(response.status, session.current);
+    if (next === "login") {
+      devicesLoggedOut();
+      return;
+    }
+    if (next === "reload") {
+      await loadDevices();
+      return;
+    }
+    devicesProblem(`Couldn't log it out: ${await apiError(response)}.`);
+  } catch {
+    devicesProblem("Couldn't reach the API.");
+  }
+  button.disabled = false;
+}
+
+async function logOutOthers() {
+  devicesOthers.disabled = true;
+  devicesStatus.textContent = "";
+  try {
+    const response = await fetch("/api/auth/sessions/others", { method: "POST" });
+    if (response.status === 401) {
+      devicesOthers.disabled = false;
+      devicesLoggedOut();
+      return;
+    }
+    if (response.ok) {
+      /** @type {unknown} */
+      const body = await response.json().catch(() => null);
+      const count = isObject(body) && typeof body.count === "number" ? body.count : 0;
+      devicesStatus.textContent = loggedOutText(count);
+      await loadDevices();
+    } else {
+      devicesProblem(`Couldn't log the other devices out: ${await apiError(response)}.`);
+    }
+  } catch {
+    devicesProblem("Couldn't reach the API.");
+  }
+  devicesOthers.disabled = false;
 }
 
 /**
@@ -3006,6 +3140,8 @@ logoutButton.addEventListener("click", async () => {
     message.textContent = `The API replied ${response.status}.`;
   }
 });
+
+devicesOthers.addEventListener("click", logOutOthers);
 
 scanButton.addEventListener("click", async () => {
   scanButton.disabled = true;

@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
 import { isAuthorized } from "../../token.js";
 import type { Tally } from "../wall/security.js";
+import { idPattern, sessionCookie, SessionsNotSaved, type LoginSessions } from "./sessions.js";
 
 type LoginBody = {
   token: string;
@@ -11,6 +12,7 @@ type AuthOptions = Pick<Config, "apiToken"> & {
   guard?: boolean;
   now?: () => number;
   tally?: Tally;
+  sessions?: LoginSessions;
 };
 
 const loginSchema = {
@@ -26,12 +28,35 @@ const loginSchema = {
 export const mostWrongLogins = 10;
 export const wrongLoginWindowMs = 60_000;
 export const plainHttpRefused = { error: "Log in at https://hub.home: with LOGIN_GUARD on, logins over plain http are refused" };
+export const sessionsOff = { error: "Logins per device are switched off: set LOGIN_SESSIONS to on in api/.env" };
+export const sessionsAmbiguous = { error: "More than one login starts with that id, so none was logged out" };
+export const sessionUnknown = { error: "No login has that id" };
+const cookieLife = 60 * 60 * 24 * 60;
+
+export function loginCookieFlags(guard: boolean) {
+  return { httpOnly: true, secure: guard ? true : ("auto" as const), sameSite: "strict" as const, path: "/", maxAge: cookieLife };
+}
+
+export function clearCookieFlags(guard: boolean) {
+  return { path: "/", secure: guard ? true : ("auto" as const) };
+}
+const sessionParams = {
+  params: {
+    type: "object",
+    required: ["id"],
+    properties: { id: { type: "string", pattern: idPattern.source } },
+  },
+};
+
 export const tooManyWrong = { error: "Too many wrong tokens in the last minute, so logins are paused: try again in a minute" };
 
 export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
   const guard = options.guard === true;
   const now = options.now ?? (() => Date.now());
   const wrong: number[] = [];
+  const sessions = options.sessions;
+  const cookieFlags = loginCookieFlags(guard);
+  const clearFlags = clearCookieFlags(guard);
 
   app.post<{ Body: LoginBody }>("/login", { schema: loginSchema }, async (request, reply) => {
     if (guard) {
@@ -54,18 +79,63 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
       }
       return reply.code(401).send({ error: "Unauthorized" });
     }
-    reply.setCookie("hub_token", request.body.token, {
-      httpOnly: true,
-      secure: guard ? true : "auto",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 60,
-    });
+    if (sessions !== undefined) {
+      let id: string;
+      try {
+        id = await sessions.create(request.headers["user-agent"]);
+      } catch (error) {
+        if (error instanceof SessionsNotSaved) return reply.code(500).send({ error: error.message });
+        throw error;
+      }
+      reply.setCookie(sessionCookie, id, cookieFlags);
+      reply.clearCookie("hub_token", clearFlags);
+      return { status: "logged in" };
+    }
+    reply.setCookie("hub_token", request.body.token, cookieFlags);
     return { status: "logged in" };
   });
 
   app.post("/logout", async (request, reply) => {
-    reply.clearCookie("hub_token", { path: "/", secure: guard ? true : "auto" });
+    if (sessions !== undefined) {
+      const key = await sessions.keyOf(request.cookies[sessionCookie]);
+      if (key !== null) await sessions.removeKey(key).catch(() => undefined);
+      reply.clearCookie(sessionCookie, clearFlags);
+    }
+    reply.clearCookie("hub_token", clearFlags);
     return { status: "logged out" };
+  });
+
+  app.get("/sessions", async (request, reply) => {
+    if (sessions === undefined) return reply.code(404).send(sessionsOff);
+    const key = await sessions.keyOf(request.cookies[sessionCookie]);
+    reply.header("cache-control", "no-store");
+    return { sessions: await sessions.list(key) };
+  });
+
+  app.delete<{ Params: { id: string } }>("/sessions/:id", { schema: sessionParams }, async (request, reply) => {
+    if (sessions === undefined) return reply.code(404).send(sessionsOff);
+    const current = await sessions.keyOf(request.cookies[sessionCookie]);
+    let removal: Awaited<ReturnType<LoginSessions["remove"]>>;
+    try {
+      removal = await sessions.remove(request.params.id);
+    } catch (error) {
+      if (error instanceof SessionsNotSaved) return reply.code(500).send({ error: error.message });
+      throw error;
+    }
+    if (removal.result === "unknown") return reply.code(404).send(sessionUnknown);
+    if (removal.result === "ambiguous") return reply.code(409).send(sessionsAmbiguous);
+    if (current !== null && removal.key === current) reply.clearCookie(sessionCookie, clearFlags);
+    return { status: "logged out", id: request.params.id };
+  });
+
+  app.post("/sessions/others", async (request, reply) => {
+    if (sessions === undefined) return reply.code(404).send(sessionsOff);
+    const current = await sessions.keyOf(request.cookies[sessionCookie]);
+    try {
+      return { status: "logged out", count: await sessions.removeOthers(current) };
+    } catch (error) {
+      if (error instanceof SessionsNotSaved) return reply.code(500).send({ error: error.message });
+      throw error;
+    }
   });
 };

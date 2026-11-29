@@ -15,7 +15,7 @@ export type JarvisSwitches = {
   tell(body: unknown, at: number): { count: number; on: number; changed: boolean } | { refused: string };
   view(at: number): JarvisSwitchesView | null;
 };
-export type ByHand = { dealsAi: boolean; loginGuard: boolean };
+export type ByHand = { dealsAi: boolean; loginGuard: boolean; loginSessions: boolean };
 
 export const jarvisSwitchesShape = `Send {"switches": {...}} with at most ${mostJarvisSwitches} of Jarvis's switches, each a JARVIS_ name and a lower-case word like on, off or kokoro`;
 
@@ -68,6 +68,7 @@ export function switchboardPage(features: Features, byHand: ByHand, jarvis: Jarv
   const hand: SwitchRow[] = [
     { key: "DEALS_AI", label: "AI deal checks", on: byHand.dealsAi, value: onOff(byHand.dealsAi), flip: null },
     { key: "LOGIN_GUARD", label: "login guard", on: byHand.loginGuard, value: onOff(byHand.loginGuard), flip: null },
+    { key: "LOGIN_SESSIONS", label: "a login per device", on: byHand.loginSessions, value: onOff(byHand.loginSessions), flip: null },
   ];
   const jarvisRows: SwitchRow[] = (jarvis?.switches ?? []).map(([key, value]) => ({ key, label: jarvisLabel(key), on: value !== "off", value, flip: null }));
   return {

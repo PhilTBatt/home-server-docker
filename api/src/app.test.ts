@@ -15,6 +15,10 @@ import { createMorning } from "./modules/morning/morning.js";
 import { createEventFeed } from "./modules/events/feed.js";
 import type { SpotifyParts } from "./modules/spotify/routes.js";
 import { pageSwitchedOff } from "./modules/wall/routes.js";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createLoginSessions, sessionKey } from "./modules/auth/sessions.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -134,7 +138,6 @@ const protectedRoutes = [
   ["POST", `/media/downloads/${hash}/start`],
   ["GET", "/media/library"],
   ["POST", "/media/library/scan"],
-  ["POST", "/auth/logout"],
   ["GET", "/system/wifi-reconnects"],
   ["GET", "/system/status"],
   ["GET", "/system/alerts"],
@@ -315,6 +318,7 @@ test("the features route shows the switches from the settings it's given", async
   const response = await app.inject({ method: "GET", url: "/system/features", headers: goodHeader });
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.json(), features);
+  assert.equal("loginSessions" in response.json(), false, "with logins per device off, the list is exactly as it was");
 });
 
 test("the app serves /memory/inbox, and switched off it says so", async () => {
@@ -954,11 +958,11 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   assert.deepEqual(details.groups.map((group: { id: string }) => group.id), ["hub", "hand", "jarvis"]);
   assert.equal(details.groups[0].rows.length, 23);
   assert.equal(details.flipping, config.features.chores && config.features.switches ? "on" : config.features.chores ? "off" : "chores-off");
-  assert.deepEqual(details.groups[1].rows.map((row: { key: string; on: boolean }) => [row.key, row.on]), [["DEALS_AI", config.deals.ai], ["LOGIN_GUARD", config.login.guard]]);
+  assert.deepEqual(details.groups[1].rows.map((row: { key: string; on: boolean }) => [row.key, row.on]), [["DEALS_AI", config.deals.ai], ["LOGIN_GUARD", config.login.guard], ["LOGIN_SESSIONS", false]]);
   assert.deepEqual(details.groups[2].rows.map((row: { key: string; value: string }) => [row.key, row.value]), [["JARVIS_WALL", "on"], ["JARVIS_VOICE", "piper"]]);
-  const guarded = await buildRealApp({ logger: false, config: { ...config, login: { guard: true } } });
+  const guarded = await buildRealApp({ logger: false, config: { ...config, login: { guard: true, sessions: true } } });
   const guardedRows = (await guarded.inject({ method: "GET", url: "/wall/pages/switches", headers: { authorization: `Bearer ${wallToken}` } })).json().details.groups[1].rows;
-  assert.deepEqual(guardedRows.map((row: { key: string; on: boolean }) => [row.key, row.on]), [["DEALS_AI", false], ["LOGIN_GUARD", true]], "each by-hand switch comes from its own setting");
+  assert.deepEqual(guardedRows.map((row: { key: string; on: boolean }) => [row.key, row.on]), [["DEALS_AI", false], ["LOGIN_GUARD", true], ["LOGIN_SESSIONS", true]], "each by-hand switch comes from its own setting");
   const offSwitches = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, switches: false } } });
   const offDetails = (await offSwitches.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(offDetails.flipping, "off");
@@ -1463,4 +1467,251 @@ test("with WAND off, or WALL off, every wand route is a 404 and the picture says
     } else assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-1", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 401, "with the wall off its token opens nothing");
     await app.close();
   }
+});
+
+async function sessionsApp(on: boolean, options: { file?: string; clock?: { at: number } } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-sessions-"));
+  const file = options.file ?? join(dir, "sessions.json");
+  const clock = options.clock ?? { at: Date.now() };
+  const counted: string[] = [];
+  const loginSessions = createLoginSessions({ file, now: () => clock.at });
+  const tally = { add: (kind: "token" | "login" | "pairing") => void counted.push(kind), view: () => ({ token: 0, login: 0, pairing: 0, since: null }) };
+  const app = await buildRealApp({ logger: false, config: { ...config, login: { guard: false, sessions: on } }, loginSessions, tally });
+  return { app, counted, loginSessions, file, clock };
+}
+
+async function sessionCookieFrom(app: Awaited<ReturnType<typeof sessionsApp>>["app"]) {
+  const response = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+  assert.equal(response.statusCode, 200);
+  const given = response.cookies.find((one) => one.name === "hub_session");
+  assert.ok(given);
+  return given.value;
+}
+
+
+test("logins per device: the Bearer token still opens every route, on or off", async () => {
+  for (const on of [false, true]) {
+    const { app } = await sessionsApp(on);
+    assert.equal((await app.inject({ method: "GET", url: "/health", headers: goodHeader })).statusCode, 200, `on ${on}`);
+    assert.equal((await app.inject({ method: "GET", url: "/health", headers: { authorization: "Bearer wrong" } })).statusCode, 401, `on ${on}`);
+  }
+});
+
+test("logins per device off: the hub_token cookie works as today and a hub_session cookie opens nothing, uncounted", async () => {
+  const { app, counted, loginSessions } = await sessionsApp(false);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: goodCookie })).statusCode, 200);
+  const login = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+  assert.equal(login.cookies.find((one) => one.name === "hub_token")?.value, "test-token", "off, login sets today's cookie");
+  assert.equal(login.cookies.find((one) => one.name === "hub_session"), undefined);
+  const made = await createLoginSessions({ file: join(await mkdtemp(join(tmpdir(), "hub-app-sessions-")), "s.json") }).create(undefined);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: made } })).statusCode, 401);
+  assert.deepEqual(counted, [], "as today, a cookie the hub doesn't use isn't counted");
+  assert.deepEqual(await loginSessions.list(null), []);
+  for (const [method, url] of [["GET", "/auth/sessions"], ["POST", "/auth/sessions/others"], ["DELETE", "/auth/sessions/0123456789ab"]] as const) {
+    assert.equal((await app.inject({ method, url, headers: goodHeader })).statusCode, 404, `${method} ${url}`);
+  }
+});
+
+test("logins per device on: the old hub_token cookie is refused and counted like any wrong token, even holding the right token", async () => {
+  const { app, counted } = await sessionsApp(true);
+  const response = await app.inject({ method: "GET", url: "/health", cookies: goodCookie });
+  assert.equal(response.statusCode, 401);
+  assert.deepEqual(response.json(), { error: "Unauthorized" });
+  assert.deepEqual(counted, ["token"]);
+});
+
+test("logins per device on: a session cookie from login opens the routes, and its logout closes them again", async () => {
+  const { app, loginSessions } = await sessionsApp(true);
+  const value = await sessionCookieFrom(app);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/auth/sessions", cookies: { hub_session: value } })).json().sessions[0].current, true);
+  const logout = await app.inject({ method: "POST", url: "/auth/logout", cookies: { hub_session: value } });
+  assert.equal(logout.statusCode, 200);
+  assert.equal(logout.cookies.find((one) => one.name === "hub_session")?.value, "");
+  assert.equal(logout.cookies.find((one) => one.name === "hub_token")?.value, "");
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 401);
+  assert.deepEqual(await loginSessions.list(null), []);
+});
+
+test("logins per device on: a removed, unknown, malformed or expired session is refused and counted", async () => {
+  const clock = { at: Date.parse("2026-11-28T12:00:00.000Z") };
+  const { app, counted } = await sessionsApp(true, { clock });
+  const removed = await sessionCookieFrom(app);
+  const id = sessionKey(removed).slice(0, 12);
+  assert.equal((await app.inject({ method: "DELETE", url: `/auth/sessions/${id}`, headers: goodHeader })).statusCode, 200);
+  const expiring = await sessionCookieFrom(app);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: expiring } })).statusCode, 200);
+  clock.at += 60 * 24 * 60 * 60 * 1000 + 1;
+  const unknown = "B".repeat(43);
+  for (const value of [removed, unknown, "short", "", expiring]) {
+    assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 401, value);
+  }
+  assert.deepEqual(counted, ["token", "token", "token", "token", "token"]);
+});
+
+test("logins per device on: a session cookie stops working on every device once its session is logged out from another", async () => {
+  const { app } = await sessionsApp(true);
+  const phone = await sessionCookieFrom(app);
+  const laptop = await sessionCookieFrom(app);
+  const others = await app.inject({ method: "POST", url: "/auth/sessions/others", cookies: { hub_session: phone } });
+  assert.deepEqual(others.json(), { status: "logged out", count: 1 });
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: laptop } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: phone } })).statusCode, 200);
+});
+
+test("logins per device on: a bad header still wins over a good session cookie, as it does over today's cookie", async () => {
+  const { app } = await sessionsApp(true);
+  const value = await sessionCookieFrom(app);
+  for (const [, header] of badHeaders) {
+    assert.equal((await app.inject({ method: "GET", url: "/health", headers: { authorization: header }, cookies: { hub_session: value } })).statusCode, 401, header);
+  }
+});
+
+test("logins per device on: the wall's token and cookie read the wall as before, and never reach the session routes", async () => {
+  const { app } = await sessionsApp(true);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", cookies: { wall_token: wallToken } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { wall_token: wallToken } })).statusCode, 401);
+  for (const [method, url] of [["GET", "/auth/sessions"], ["POST", "/auth/sessions/others"], ["DELETE", "/auth/sessions/0123456789ab"]] as const) {
+    assert.equal((await app.inject({ method, url, cookies: { wall_token: wallToken } })).statusCode, 401, `${method} ${url} with the wall's cookie`);
+    assert.equal((await app.inject({ method, url, headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 401, `${method} ${url} with the wall's token`);
+    assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url} with nothing`);
+  }
+  const value = await sessionCookieFrom(app);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", cookies: { hub_session: value } })).statusCode, 200, "a session reads the wall as the token does");
+});
+
+test("logins per device: the routes that skip the lock are only the login, the hub's logout, the wall's pairing and the wall's logout", async () => {
+  for (const on of [false, true]) {
+    const { app } = await sessionsApp(on);
+    assert.equal((await app.inject({ method: "POST", url: "/auth/login", payload: { token: "wrong" } })).statusCode, 401, "a wrong login is the login's own 401");
+    assert.equal((await app.inject({ method: "POST", url: "/wall/logout" })).statusCode, 200);
+    assert.equal((await app.inject({ method: "POST", url: "/auth/logout" })).statusCode, 200, "the hub's logout needs no login");
+    assert.equal((await app.inject({ method: "GET", url: "/auth/sessions" })).statusCode, 401);
+  }
+});
+
+test("logins per device: the features list says whether they're on", async () => {
+  for (const on of [false, true]) {
+    const { app } = await sessionsApp(on);
+    const features = (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json();
+    if (on) assert.equal(features.loginSessions, true);
+    else assert.deepEqual(features, config.features, "off, the list is exactly as before, with no loginSessions key");
+  }
+});
+
+test("logins per device on: a sessions file the hub didn't write lets nobody in by cookie, fail closed, and the token still works", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-sessions-"));
+  const file = join(dir, "sessions.json");
+  const real = await createLoginSessions({ file: join(dir, "real.json") }).create(undefined);
+  await writeFile(file, JSON.stringify({ version: 1, sessions: [{ key: sessionKey(real), label: "Phil's phone", createdAt: "2026-11-28T10:00:00.000Z", lastSeenAt: "2026-11-28T10:00:00.000Z" }] }));
+  const { app } = await sessionsApp(true, { file });
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: real } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/health", headers: goodHeader })).statusCode, 200);
+  const fresh = await sessionCookieFrom(app);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: fresh } })).statusCode, 200, "logging in again writes a good file");
+});
+
+test("logins per device on: the API's own logs never hold the token, a session cookie or its key", async () => {
+  const lines: string[] = [];
+  const { Writable } = await import("node:stream");
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-sessions-"));
+  const stream = new Writable({ write(chunk, _encoding, done) { lines.push(String(chunk)); done(); } });
+  const app = await buildRealApp({ logger: { stream } as unknown as boolean, config: { ...config, login: { guard: false, sessions: true } }, sessionsFile: join(dir, "sessions.json") });
+  const login = await app.inject({ method: "POST", url: "/auth/login", headers: { "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile Safari/537.36" }, payload: { token: "test-token" } });
+  const value = login.cookies.find((one) => one.name === "hub_session")?.value ?? "";
+  await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } });
+  await app.inject({ method: "GET", url: "/auth/sessions", cookies: { hub_session: value } });
+  await app.inject({ method: "GET", url: "/health", cookies: goodCookie });
+  await app.inject({ method: "DELETE", url: `/auth/sessions/${sessionKey(value).slice(0, 12)}`, headers: goodHeader, cookies: { hub_session: value } });
+  await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+  await app.inject({ method: "POST", url: "/auth/logout", headers: goodHeader });
+  const all = lines.join("");
+  const events = lines.map((line) => JSON.parse(line)).filter((line) => line.session !== undefined).map((line) => line.session);
+  assert.deepEqual(events.map((one) => one.event), ["login", "removed", "login"]);
+  for (const one of events) assert.deepEqual(Object.keys(one).sort(), ["count", "event", "id"]);
+  for (const secret of ["test-token", value, sessionKey(value), "Pixel"]) assert.equal(all.includes(secret), false, secret);
+});
+
+test("logins per device on: a refused hub_token cookie is also cleared, with the login cookie's path, and counted once", async () => {
+  const { app, counted } = await sessionsApp(true);
+  const response = await app.inject({ method: "GET", url: "/health", cookies: goodCookie });
+  assert.equal(response.statusCode, 401);
+  const cleared = response.cookies.find((one) => one.name === "hub_token");
+  assert.equal(cleared?.value, "");
+  assert.equal(cleared?.path, "/");
+  assert.ok((cleared?.expires?.getTime() ?? Infinity) <= Date.now(), "it's set to have expired");
+  assert.equal(response.cookies.find((one) => one.name === "hub_session"), undefined);
+  assert.deepEqual(counted, ["token"]);
+  const guarded = await buildRealApp({ logger: false, config: { ...config, login: { guard: true, sessions: true } }, loginSessions: createLoginSessions({ file: join(await mkdtemp(join(tmpdir(), "hub-app-sessions-")), "sessions.json") }) });
+  const header = String((await guarded.inject({ method: "GET", url: "/health", cookies: goodCookie })).headers["set-cookie"]);
+  assert.match(header, /^hub_token=;/);
+  assert.match(header, /Secure/, "with the guard on it's cleared as https-only, as it was set");
+});
+
+test("logins per device off: a refused cookie is left as it is, as before", async () => {
+  const { app } = await sessionsApp(false);
+  for (const cookies of [{ hub_token: "wrong" }, { hub_session: "B".repeat(43) }] as Record<string, string>[]) {
+    const response = await app.inject({ method: "GET", url: "/health", cookies });
+    assert.equal(response.statusCode, 401);
+    assert.equal(response.headers["set-cookie"], undefined, JSON.stringify(cookies));
+  }
+});
+
+test("logins per device on: a session cookie that isn't live is cleared when refused, a live one never is, and each is counted once", async () => {
+  const { app, counted } = await sessionsApp(true);
+  const removed = await sessionCookieFrom(app);
+  assert.equal((await app.inject({ method: "DELETE", url: `/auth/sessions/${sessionKey(removed).slice(0, 12)}`, headers: goodHeader })).statusCode, 200);
+  for (const value of [removed, "B".repeat(43), "short"]) {
+    const response = await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } });
+    assert.equal(response.statusCode, 401);
+    const cleared = response.cookies.find((one) => one.name === "hub_session");
+    assert.equal(cleared?.value, "", value);
+    assert.equal(cleared?.path, "/", value);
+  }
+  assert.deepEqual(counted, ["token", "token", "token"]);
+  const live = await sessionCookieFrom(app);
+  const wrongHeader = await app.inject({ method: "GET", url: "/health", headers: { authorization: "Bearer wrong" }, cookies: { hub_session: live } });
+  assert.equal(wrongHeader.statusCode, 401);
+  assert.equal(wrongHeader.cookies.find((one) => one.name === "hub_session"), undefined, "a live session isn't cleared by a wrong header beside it");
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: live } })).statusCode, 200);
+});
+
+test("logins per device: logout needs no login, clears both cookies, and only ends a session whose cookie it finds", async () => {
+  for (const on of [false, true]) {
+    const { app, loginSessions } = await sessionsApp(on);
+    const bare = await app.inject({ method: "POST", url: "/auth/logout" });
+    assert.equal(bare.statusCode, 200, `on ${on}`);
+    assert.equal(bare.cookies.find((one) => one.name === "hub_token")?.value, "", `on ${on}`);
+    const stale = await app.inject({ method: "POST", url: "/auth/logout", cookies: { hub_token: "wrong", hub_session: "B".repeat(43) } });
+    assert.equal(stale.statusCode, 200, `on ${on}`);
+    if (on) {
+      const kept = await sessionCookieFrom(app);
+      await app.inject({ method: "POST", url: "/auth/logout", cookies: { hub_session: "C".repeat(43) } });
+      assert.equal((await loginSessions.list(null)).length, 1, "another cookie's logout leaves this one");
+      assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: kept } })).statusCode, 200);
+    }
+  }
+});
+
+test("logins per device on: when a session's last-seen is written, its cookie is renewed for 60 days in that reply, and not in between", async () => {
+  const clock = { at: Date.parse("2026-11-28T12:00:00.000Z") };
+  const { app } = await sessionsApp(true, { clock });
+  const value = await sessionCookieFrom(app);
+  const renewed = async () => (await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).cookies.find((one) => one.name === "hub_session");
+  clock.at += 60_000;
+  assert.equal(await renewed(), undefined);
+  clock.at += 4 * 60_000;
+  const given = await renewed();
+  assert.equal(given?.value, value, "the same cookie, renewed");
+  assert.equal(given?.maxAge, 60 * 24 * 60 * 60);
+  assert.equal(given?.httpOnly, true);
+  assert.equal(given?.sameSite, "Strict");
+  assert.equal(given?.path, "/");
+  clock.at += 60_000;
+  assert.equal(await renewed(), undefined);
+  clock.at += 50 * 24 * 60 * 60 * 1000;
+  assert.equal((await renewed())?.value, value, "a device used again within 60 days stays logged in");
+  clock.at += 50 * 24 * 60 * 60 * 1000;
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 200);
 });

@@ -421,6 +421,27 @@ details details {
   color: var(--yellow);
 }
 
+.devices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.devices li button {
+  flex-shrink: 0;
+}
+
 .button-link {
   display: inline-flex;
   align-items: center;
