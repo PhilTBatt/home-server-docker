@@ -54,7 +54,8 @@ import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
 import { readRecords, timelinePage, type DecisionRecord } from "./modules/wall/timeline.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
-import { hiddenNow, wallPages } from "./modules/wall/pages.js";
+import { hiddenNow, openOnlyPages, wallPages, wordsNow } from "./modules/wall/pages.js";
+import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { modesPage } from "./modules/wall/modes-page.js";
 import type { Status } from "./modules/system/alerts.js";
@@ -200,6 +201,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const picture = keptPicture(() => buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true }, new Date()));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
+  const remindersShown = shown.reminders;
+  const notesShown = shown.notes;
   const jarvisSwitches = createJarvisSwitches();
   const brainMaps = createBrainMaps();
   const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard, loginSessions: options.config.login.sessions === true };
@@ -247,7 +250,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     phone: features.findPhone ? async () => phonePage(phoneWatch.view(), options.config.phone) : undefined,
     pages: async () => {
       const kept = builtStore === undefined ? [] : keptAsPages(await builtStore.list());
-      return pageMap([...wallPages.filter((page) => page.id !== "built" || builtStore !== undefined), ...kept], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
+      return pageMap([...wordsNow(wallPages, (id) => (openOnlyPages.includes(id) && pageDetails[id] === undefined) || (guestNow() && options.config.wall.privatePages.includes(id))).filter((page) => page.id !== "built" || builtStore !== undefined), ...kept], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
     },
     health: doctorShown === undefined ? undefined : async () => {
       const [report, status, beszel, kuma] = await Promise.all([doctorShown().catch(() => null), (options.status ?? readStatus)().catch(() => null), beszelRead === undefined ? undefined : beszelRead().catch(() => null), kumaRead === undefined ? undefined : kumaRead().catch(() => null)]);
@@ -269,6 +272,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       return builtPage(showing, builtShelf(), (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), weather);
     },
     modes: features.modes && options.modes !== undefined && options.config.wall.modeLooks === true ? async () => modesPage((options.modes as Modes).view()) : undefined,
+    remember: !options.config.wall.remember || remindersShown === undefined ? undefined : async () => rememberPage(remindersShown(), notesShown === undefined ? undefined : await notesShown().catch(() => "failed" as const), guestNow(), new Date()),
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);

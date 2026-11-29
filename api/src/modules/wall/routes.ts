@@ -4,7 +4,7 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageBys, pageIds, pageShownMs, wallPages } from "./pages.js";
+import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageBys, pageIds, pageShownMs, wallPages, wordsNow } from "./pages.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
@@ -211,7 +211,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
 
   app.get("/pages", quiet, async (_request, reply) => {
     const kept = options.built === undefined ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: options.settings.privatePages.includes("built") }));
-    return reply.header("cache-control", "no-store").send({ pages: [...wallPages.filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept], seconds: pageShownMs / 1000 });
+    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || hidden(id)).filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept], seconds: pageShownMs / 1000 });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {

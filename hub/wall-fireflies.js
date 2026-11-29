@@ -54,13 +54,21 @@ function dayBefore(day) {
 /**
  * @param {string | null} day
  * @param {string} today
+ * @returns {string}
+ */
+export function noteFrom(day, today) {
+  const when = day === null ? null : day === today ? "today" : day === dayBefore(today) ? "yesterday" : dayWords.format(new Date(`${day}T12:00:00Z`));
+  return when === null ? "A note" : `A note from ${when}`;
+}
+
+/**
+ * @param {string | null} day
+ * @param {string} today
  * @param {number} count
  * @returns {string}
  */
 export function whisperFor(day, today, count) {
-  const when = day === null ? null : day === today ? "today" : day === dayBefore(today) ? "yesterday" : dayWords.format(new Date(`${day}T12:00:00Z`));
-  const lead = when === null ? "A note" : `A note from ${when}`;
-  return `${lead}, waiting in the brain\u2019s inbox${count > 1 ? ` (${count.toLocaleString("en-GB")} waiting)` : ""}`;
+  return `${noteFrom(day, today)}, waiting in the brain\u2019s inbox${count > 1 ? ` (${count.toLocaleString("en-GB")} waiting)` : ""}`;
 }
 
 /**

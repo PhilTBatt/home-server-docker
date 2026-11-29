@@ -24,6 +24,7 @@ import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, reme
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
+import { isRememberPage, rememberView } from "./wall-remember.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -50,7 +51,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "gh-shown", "networked", "watching-media", "weathered"];
 export const keepOutMs = 1_000;
 
 /**
@@ -564,7 +565,8 @@ function showCard(now) {
   const githubShown = showGithub(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown) {
+  const rememberShown = showRemember(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2083,6 +2085,83 @@ function drawPointer(now) {
   showListening(list, now);
   const pointing = pointingOf(pages.reached);
   if (wand.asking !== null && pointing !== wand.sent) wand.asking.abort();
+}
+
+/**
+ * @param {import("./wall-remember.js").FlyView} fly
+ * @returns {HTMLElement}
+ */
+function remFly(fly) {
+  const one = made("div", `rem-fly ${fly.path}`);
+  Object.assign(one.style, { left: `${fly.x}px`, top: `${fly.y}px`, animationDuration: `${fly.seconds}s`, animationDelay: `${fly.delay}s` });
+  const light = made("span", "rem-glow");
+  light.setAttribute("aria-hidden", "true");
+  light.style.animationDelay = `${fly.delay}s`;
+  one.append(light, line("rem-fly-text", fly.text));
+  return one;
+}
+
+/**
+ * @param {HTMLElement} box
+ */
+function clearRemember(box) {
+  delete box.dataset.shown;
+  delete box.dataset.flies;
+  box.classList.remove("rem-guest");
+  for (const id of ["rem-columns", "rem-flies", "rem-hints"]) byId(id).replaceChildren();
+  for (const id of ["rem-notes-line", "rem-note", "rem-by"]) setText(byId(id), "");
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showRemember(open, now) {
+  const box = byId("remember");
+  const got = open?.page.id === "remember" ? detailsShown(detail, "remember", Date.now()) : null;
+  const page = isRememberPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("rem-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) clearRemember(box);
+    return false;
+  }
+  setText(byId("rem-by"), byLine(open.page.by) || "On the wall");
+  byId("rem-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = rememberView(page, Date.now());
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("rem-guest", view.guest);
+  byId("rem-columns").replaceChildren(
+    ...view.columns.map((column) => {
+      const one = made("section", `rem-col rem-c-${column.day}`);
+      one.setAttribute("aria-label", column.name);
+      const head = made("div", "rem-col-head");
+      head.append(line("rem-col-name", column.name), line("rem-col-count", column.count));
+      one.append(head);
+      if (column.empty) one.append(line("rem-empty", "Nothing"));
+      for (const shownCard of column.cards) {
+        const item = made("div", `rem-card${shownCard.due ? " rem-due" : ""}${shownCard.went ? " rem-went" : ""}`);
+        item.append(line("rem-what", shownCard.what), line("rem-when", shownCard.when));
+        one.append(item);
+      }
+      if (column.more !== "") one.append(line("rem-more", column.more));
+      return one;
+    }),
+  );
+  const fliesKey = JSON.stringify(view.flies);
+  if (box.dataset.flies !== fliesKey) {
+    box.dataset.flies = fliesKey;
+    byId("rem-flies").replaceChildren(...view.flies.map(remFly));
+  }
+  setText(byId("rem-notes-line"), view.notesLine);
+  byId("rem-notes-line").classList.toggle("rem-notes-off", view.notesState !== "ok");
+  byId("rem-hints").replaceChildren(...view.hints.map((hint) => line("rem-hint", hint)));
+  setText(byId("rem-note"), view.note);
+  return true;
 }
 
 /**

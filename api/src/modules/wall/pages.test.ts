@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, wallPages } from "./pages.js";
+import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, takesWordsFrom, wallPages, wordsNow } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
-  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather", "github", "built", "modes"]);
+  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather", "github", "built", "modes", "remember"]);
   assert.equal(new Set(pageIds).size, pageIds.length);
-  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather", "github", "built", "modes"], "the brain's, the network's, the media page's, the weather page's, the GitHub page's the built page's and the modes page's details are only given while their page is open");
-  const said = wallPages.flatMap((page) => page.say);
-  assert.equal(new Set(said).size, said.length, "no two pages share words");
-  for (const words of said) assert.match(words, /^(?:show me|put|what's on|what's new|what's the) [a-z' ]{2,40}[a-z]$/, words);
+  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather", "github", "built", "modes", "remember"], "the brain's, the network's, the media page's, the weather page's, the GitHub page's, the built page's, the modes page's and the remember page's details are only given while their page is open");
+  const said = wordsNow(wallPages, () => false).flatMap((page) => page.say);
+  assert.equal(new Set(said).size, said.length, "no two pages share words, once a page that takes words has taken them");
+  for (const words of said) assert.match(words, /^(?:show me|put|what's on|what's new|what's the|what do i) [a-z' ]{2,40}[a-z]$/, words);
   for (const page of wallPages) assert.ok(page.say.length > 0 && page.title.length > 0, page.id);
   assert.equal(pageShownMs, 120_000);
   assert.deepEqual(wallPages.find((page) => page.id === "media")?.say, ["what's new to watch", "show me the media", "show me what's new to watch"]);
@@ -42,4 +42,18 @@ test("a private page is hidden only while the hub says it's in guest mode", () =
   assert.equal(hidden("guest")("deals"), true);
   assert.equal(hidden("guest")("server"), false);
   for (const mode of ["normal", "bedtime", "gaming", null]) assert.equal(hidden(mode)("deals"), false, String(mode));
+});
+
+test("the remember page takes show me my reminders from the reminder card while it's on, and gives it back while it's off", () => {
+  assert.deepEqual(takesWordsFrom, { remember: "reminder" });
+  assert.deepEqual(wallPages.find((page) => page.id === "remember"), { id: "remember", title: "What to remember", say: ["what do i need to remember", "show me my reminders", "show me what i need to remember"] });
+  assert.deepEqual(wallPages.find((page) => page.id === "reminder")?.say, ["show me my reminders", "show me the reminders"], "the list itself is unchanged for the card");
+  const on = wordsNow(wallPages, () => false);
+  assert.deepEqual(on.find((page) => page.id === "reminder")?.say, ["show me the reminders"]);
+  assert.deepEqual(on.find((page) => page.id === "remember")?.say, ["what do i need to remember", "show me my reminders", "show me what i need to remember"]);
+  const off = wordsNow(wallPages, (id) => id === "remember");
+  assert.deepEqual(off.find((page) => page.id === "reminder")?.say, ["show me my reminders", "show me the reminders"]);
+  for (const page of wallPages) if (page.id !== "reminder") assert.deepEqual(on.find((one) => one.id === page.id), page, page.id);
+  const shared = wallPages.flatMap((page) => page.say).filter((words, i, all) => all.indexOf(words) !== i);
+  assert.deepEqual(shared, ["show me my reminders"], "the only words two pages share are the ones the remember page takes");
 });

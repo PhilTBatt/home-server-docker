@@ -1969,3 +1969,51 @@ test("with WALL_MODE_LOOKS off, or MODES off, the picture has no mode look and t
     assert.equal(map.pages.find((page: { id: string }) => page.id === "modes").full, false);
   }
 });
+
+test("with WALL_REMEMBER on and REMINDERS on, the remember page is listed with show me my reminders, read only while it's open, and drops the words in guest mode", async () => {
+  const kept = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} });
+  const soon = new Date(Date.now() + 20 * 60_000);
+  await kept.add({ text: "Bins out", at: soon, repeat: null, urgent: false, kind: "reminder", mode: null }, new Date());
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const on = { ...config, wall: { ...config.wall, remember: true as const, notes: true } };
+  const app = await buildRealApp({ logger: false, config: on, reminders: kept, modes, inboxDays: async () => ({ count: 2, days: ["2026-11-28", null] }) });
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+  assert.deepEqual(listed.find((page: { id: string }) => page.id === "remember"), { id: "remember", title: "What to remember", say: ["what do i need to remember", "show me my reminders", "show me what i need to remember"], private: false });
+  assert.deepEqual(listed.find((page: { id: string }) => page.id === "reminder").say, ["show me the reminders"], "the card gives its words to the page while it's on");
+  const closed = await app.inject({ method: "GET", url: "/wall/pages/remember", cookies: { wall_token: wallToken } });
+  assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/remember", cookies: { wall_token: wallToken } })).json().details;
+  const items = page.columns.flatMap((column: { items: { text: string | null; next: boolean }[] }) => column.items);
+  assert.deepEqual([page.kind, page.guest, items.length, items[0].text, items[0].next, page.notes], ["remember", false, 1, "Bins out", true, { state: "ok", count: 2, days: ["2026-11-28", null] }]);
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([map.pages.find((one: { id: string }) => one.id === "remember").full, map.pages.find((one: { id: string }) => one.id === "reminder").say], [true, "show me the reminders"]);
+  mode = "guest";
+  const guest = (await app.inject({ method: "GET", url: "/wall/pages/remember", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(guest.guest, true);
+  assert.ok(!JSON.stringify(guest).includes("Bins"), "a guest sees the times, never the words");
+  const hiding = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["remember"] } }, reminders: kept, modes });
+  assert.equal((await hiding.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).statusCode, 403, "WALL_PRIVATE_PAGES can hide it whole");
+  const hidingList = (await hiding.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+  assert.deepEqual(hidingList.find((one: { id: string }) => one.id === "reminder").say, ["show me my reminders", "show me the reminders"], "while it's private now, the reminder card keeps show me my reminders");
+  assert.equal(hidingList.find((one: { id: string }) => one.id === "remember").private, true);
+  const hidingMap = (await hiding.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+  assert.equal(hidingMap.pages.find((one: { id: string }) => one.id === "reminder").say, "show me my reminders");
+  mode = "normal";
+  assert.deepEqual((await hiding.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((one: { id: string }) => one.id === "reminder").say, ["show me the reminders"], "out of guest mode the page takes them again");
+});
+
+test("with WALL_REMEMBER off, or on with REMINDERS off, the remember page is quietly left off the list and the reminder card keeps its words", async () => {
+  const kept = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} });
+  for (const off of [config, { ...config, features: { ...config.features, reminders: false }, wall: { ...config.wall, remember: true as const } }]) {
+    const app = await buildRealApp({ logger: false, config: off, reminders: kept });
+    const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+    assert.ok(!listed.some((page: { id: string }) => page.id === "remember"));
+    const card = listed.find((page: { id: string }) => page.id === "reminder");
+    assert.deepEqual(card?.say, ["show me my reminders", "show me the reminders"]);
+    assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).json(), pageSwitchedOff);
+    const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+    assert.deepEqual([map.pages.find((one: { id: string }) => one.id === "remember").full, map.pages.find((one: { id: string }) => one.id === "reminder").say], [false, "show me my reminders"]);
+  }
+});

@@ -950,7 +950,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, built, modes\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, built, modes, remember\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1258,4 +1258,12 @@ test("WALL_MODE_LOOKS is off unless set to on, does nothing without MODES, and a
   assert.equal(readConfig({ ...complete, WALL_MODE_LOOKS: "on" }).wall.modeLooks, true);
   assert.equal(readConfig({ ...complete, MODES: "off", WALL_MODE_LOOKS: "on" }).wall.modeLooks, true, "without MODES the API still starts, and the hub sends no look, like WALL_MUSIC without SPOTIFY");
   for (const value of ["yes", "On", "gaming"]) assert.throws(() => readConfig({ ...complete, WALL_MODE_LOOKS: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MODE_LOOKS (off or on)" }, value);
+});
+
+test("WALL_REMEMBER is left out unless set to on, and anything else is refused", () => {
+  assert.equal(readConfig(complete).wall.remember, undefined);
+  assert.equal(readConfig({ ...complete, WALL_REMEMBER: "off" }).wall.remember, undefined);
+  assert.equal(readConfig({ ...complete, WALL_REMEMBER: "on" }).wall.remember, true);
+  assert.equal(readConfig({ ...complete, REMINDERS: "off", WALL_REMEMBER: "on" }).wall.remember, true, "without REMINDERS it's quietly off: the page has nothing to read, so it isn't listed");
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_REMEMBER: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_REMEMBER (off or on)" }, value);
 });

@@ -690,3 +690,14 @@ test("opening a page asks the hub by words unless it says it's the wand", async 
   await openWallPage(token, "server", signal, hub.url, "wand");
   assert.deepEqual(hub.asked.map((one) => one.body), [JSON.stringify({ page: "server", by: "wand" })]);
 });
+
+test("with the remember page listed, what do I need to remember and show me my reminders open it, said plainly or politely, and the hub's card keeps its other words", () => {
+  const listed: WallPageWords[] = [
+    { id: "reminder", title: "Reminders", say: ["show me the reminders"], private: false },
+    { id: "remember", title: "What to remember", say: ["what do i need to remember", "show me my reminders", "show me what i need to remember"], private: false },
+  ];
+  for (const said of ["What do I need to remember?", "Jarvis, what do I need to remember?", "OK. What do I need to remember?", "Show me my reminders, please.", "Can you show me what I need to remember?", "show me my reminders on the wall"]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "remember" }, said);
+  assert.deepEqual(codeWordIn("Show me the reminders", false, false, false, listed), { kind: "page", id: "reminder" });
+  for (const said of ["What do I need to remember for the trip?", "What do I need to remember about Paris?", "Do I need to remember anything?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
+  assert.equal(codeWordIn("What do I need to remember?"), null, "and without the pages it's Claude's to answer, as before");
+});
