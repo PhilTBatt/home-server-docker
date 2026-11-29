@@ -414,7 +414,8 @@ test("the media page is wired into the wall: details read, on the map of maps, i
   const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
-  assert.match(js, /"networked", "watching-media"\]\.some/);
+  assert.match(js, /"networked", "watching-media"(?:, "[a-z-]+")*\];/);
+  assert.match(js, /!fullPages\.some\(\(name\) => stage\.classList\.contains\(name\)\)/);
   assert.match(js, /stage\.classList\.toggle\("watching-media", shown\)/);
   const section = /<section id="media"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^md-/, one);

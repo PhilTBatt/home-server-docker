@@ -8506,3 +8506,569 @@ body.looking-up .jarvis .sun {
     animation: none;
   }
 }
+
+.wx-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 90px;
+  pointer-events: none;
+}
+
+.wx-top[hidden] {
+  display: none;
+}
+
+.wx-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --wx-rain: #8fa8ff;
+  --wx-temp: #ffb36b;
+  --wx-sun: #f5d547;
+  --wx-line: #1a2333;
+  --wx-edge: #2a3a52;
+  --wx-ground: #05090f;
+  --wx-dim: #8a96a8;
+}
+
+.wx-page[hidden] {
+  display: none;
+}
+
+.stage.weathered > .system,
+.stage.weathered > .jarvis,
+.stage.weathered > .top,
+.stage.weathered > .clock,
+.stage.weathered > .middle,
+.stage.weathered > .morning,
+.stage.weathered > .quiet {
+  opacity: 0;
+}
+
+.wx-head {
+  position: absolute;
+  left: 32px;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wx-by {
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.wx-title {
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.wx-right {
+  position: absolute;
+  right: 40px;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.wx-source {
+  padding: 4px 11px;
+  border-radius: 14px;
+  border: 1px dashed var(--wx-edge);
+  font-size: 11.5px;
+  color: var(--wx-dim);
+  white-space: nowrap;
+}
+
+.wx-source[hidden] {
+  display: none;
+}
+
+.wx-is-stale .wx-source {
+  border: 1px solid var(--warm);
+  color: var(--warm);
+  font-weight: 600;
+}
+
+.wx-big {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.wx-temp {
+  font-family: var(--heading);
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.wx-headline {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.wx-now-line {
+  position: absolute;
+  left: 104px;
+  top: 86px;
+  width: 2px;
+  height: 344px;
+  background: var(--accent);
+  opacity: 0.8;
+  animation: wx-now 3s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wx-now-word {
+  position: absolute;
+  left: 110px;
+  top: 84px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.wx-chart {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.wx-base {
+  stroke: var(--wx-line);
+  stroke-width: 1;
+}
+
+.wx-bar {
+  fill: var(--wx-rain);
+}
+
+.wx-line {
+  fill: none;
+  stroke: var(--wx-temp);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+
+.wx-dot {
+  fill: var(--wx-temp);
+}
+
+.wx-hours,
+.wx-days {
+  position: absolute;
+  inset: 0;
+}
+
+.wx-hour {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.wx-hour .wx-icon {
+  position: absolute;
+  left: -20px;
+  top: 92px;
+}
+
+.wx-hour-temp,
+.wx-hour-rain,
+.wx-hour-label {
+  position: absolute;
+  left: -24px;
+  top: 0;
+  width: 48px;
+  text-align: center;
+}
+
+.wx-hour-temp {
+  font-family: var(--heading);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wx-hour-temp.wx-warmest {
+  color: var(--wx-temp);
+}
+
+.wx-hour-rain {
+  font-size: 11.5px;
+  color: var(--wx-rain);
+}
+
+.wx-hour-label {
+  top: 430px;
+  font-size: 12.5px;
+  color: var(--wx-dim);
+}
+
+.wx-hour-temp[hidden],
+.wx-hour-rain[hidden] {
+  display: none;
+}
+
+.wx-rain-word {
+  position: absolute;
+  left: 44px;
+  top: 412px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--wx-rain);
+  transform: rotate(-90deg);
+  transform-origin: left top;
+}
+
+.wx-card {
+  position: absolute;
+  left: 40px;
+  top: 470px;
+  width: 340px;
+  height: 168px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--wx-edge);
+  background: var(--wx-ground);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wx-card.wx-coat {
+  border: 1.5px solid var(--wx-sun);
+}
+
+.wx-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wx-rain);
+}
+
+.wx-coat .wx-kicker {
+  color: var(--wx-sun);
+}
+
+.wx-card-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.wx-card-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.wx-card-line {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.wx-day {
+  position: absolute;
+  left: 0;
+  top: 470px;
+  width: 110px;
+  height: 168px;
+  padding: 14px 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--wx-line);
+  background: var(--wx-ground);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.wx-day .wx-icon {
+  position: relative;
+}
+
+.wx-day-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wx-day-temps {
+  display: flex;
+  gap: 7px;
+  font-family: var(--heading);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.wx-day-low {
+  color: var(--wx-dim);
+}
+
+.wx-day-rain {
+  font-size: 12px;
+  color: var(--wx-rain);
+  opacity: 0.55;
+}
+
+.wx-day-rain.wx-wet {
+  opacity: 1;
+}
+
+.wx-icon {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.wx-sun,
+.wx-moon,
+.wx-cloud,
+.wx-drop,
+.wx-flake,
+.wx-fog,
+.wx-bolt {
+  position: absolute;
+  display: block;
+}
+
+.wx-sun {
+  left: 8px;
+  top: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--wx-sun);
+  box-shadow: 0 0 10px rgba(245, 213, 71, 0.5);
+}
+
+.wx-moon {
+  left: 11px;
+  top: 11px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #b794f6;
+}
+
+.wx-cloud {
+  left: 2px;
+  top: 8px;
+  width: 36px;
+  height: 18px;
+  border-radius: 9px;
+  background: #5a6b82;
+}
+
+.wx-drop {
+  top: 28px;
+  width: 3px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--wx-rain);
+}
+
+.wx-flake {
+  top: 28px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.wx-d1 {
+  left: 10px;
+}
+
+.wx-d2 {
+  left: 19px;
+}
+
+.wx-d3 {
+  left: 28px;
+}
+
+.wx-fog {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--wx-dim);
+}
+
+.wx-fog1 {
+  left: 4px;
+  top: 15px;
+  width: 32px;
+}
+
+.wx-fog2 {
+  left: 9px;
+  top: 23px;
+  width: 26px;
+}
+
+.wx-bolt {
+  left: 18px;
+  top: 25px;
+  width: 3px;
+  height: 11px;
+  background: var(--wx-sun);
+  transform: skewX(-20deg);
+}
+
+.wx-hour .wx-sun {
+  animation: wx-sun 4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wx-hour .wx-drop,
+.wx-hour .wx-flake {
+  animation: wx-drop 1.4s linear infinite;
+  animation-play-state: paused;
+}
+
+.wx-hour .wx-flake {
+  animation-duration: 2.6s;
+}
+
+.wx-hour .wx-d2 {
+  animation-delay: -0.5s;
+}
+
+.wx-hour .wx-d3 {
+  animation-delay: -1s;
+}
+
+.stage.weathered .wx-now-line,
+.stage.weathered .wx-hour .wx-sun,
+.stage.weathered .wx-hour .wx-drop,
+.stage.weathered .wx-hour .wx-flake {
+  animation-play-state: running;
+}
+
+.wx-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 300px;
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.wx-empty[hidden] {
+  display: none;
+}
+
+.wx-empty-page .wx-now-line,
+.wx-empty-page .wx-now-word,
+.wx-empty-page .wx-rain-word,
+.wx-empty-page .wx-card {
+  display: none;
+}
+
+.wx-credit,
+.wx-fetched {
+  position: absolute;
+  bottom: 24px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.wx-credit {
+  left: 40px;
+}
+
+.wx-fetched {
+  right: 40px;
+}
+
+.wx-is-stale .wx-fetched {
+  color: var(--warm);
+}
+
+.wx-failed .wx-empty,
+.wx-failed .wx-fetched {
+  color: var(--warm);
+}
+
+.wx-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.wx-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@keyframes wx-now {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes wx-sun {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes wx-drop {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-now-line,
+  .wx-hour .wx-sun,
+  .wx-hour .wx-drop,
+  .wx-hour .wx-flake {
+    animation: none;
+  }
+}

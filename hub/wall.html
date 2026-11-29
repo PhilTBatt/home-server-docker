@@ -11,6 +11,7 @@
   </head>
   <body class="phase-daytime">
     <div id="stage" class="stage">
+      <canvas id="wx-top" class="wx-top" width="1280" height="90" aria-hidden="true" hidden></canvas>
       <header class="top">
         <span id="day" class="day"></span>
         <h1>Home Hub</h1>
@@ -275,6 +276,21 @@
         <p id="md-whys" class="md-whys"></p>
         <p id="md-note" class="md-note"></p>
         <span class="md-time" aria-hidden="true"><span id="md-left" class="md-left"></span></span>
+      </section>
+
+      <section id="weather" class="wx-page" aria-label="The weather" hidden>
+        <div class="wx-head"><span id="wx-by" class="wx-by"></span><span class="wx-title">The weather</span></div>
+        <div class="wx-right"><span id="wx-source" class="wx-source"></span><div class="wx-big"><span id="wx-temp" class="wx-temp"></span><span id="wx-headline" class="wx-headline"></span></div></div>
+        <span class="wx-now-line" aria-hidden="true"></span><span class="wx-now-word" aria-hidden="true">Now</span>
+        <svg id="wx-chart" class="wx-chart" width="1280" height="720" viewBox="0 0 1280 720" aria-hidden="true"></svg>
+        <div id="wx-hours" class="wx-hours" aria-label="The next 12 hours"></div>
+        <span class="wx-rain-word" aria-hidden="true">Rain</span>
+        <section id="wx-card" class="wx-card" aria-label="Right now"><span id="wx-kicker" class="wx-kicker"></span><span id="wx-card-title" class="wx-card-title"></span><div id="wx-card-lines" class="wx-card-lines"></div></section>
+        <div id="wx-days" class="wx-days" aria-label="The next 7 days"></div>
+        <p id="wx-empty" class="wx-empty" hidden></p>
+        <p id="wx-credit" class="wx-credit"></p>
+        <p id="wx-fetched" class="wx-fetched"></p>
+        <span class="wx-time" aria-hidden="true"><span id="wx-left" class="wx-left"></span></span>
       </section>
 
       <section id="pages" class="page-map" aria-label="The map of maps" hidden>

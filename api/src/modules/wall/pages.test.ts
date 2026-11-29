@@ -3,16 +3,19 @@ import { test } from "node:test";
 import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, wallPages } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
-  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media"]);
+  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather"]);
   assert.equal(new Set(pageIds).size, pageIds.length);
-  assert.deepEqual([...openOnlyPages], ["brain", "network", "media"], "the brain's, the network's and the media page's details are only given while their page is open");
+  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather"], "the brain's, the network's, the media page's and the weather page's details are only given while their page is open");
   const said = wallPages.flatMap((page) => page.say);
   assert.equal(new Set(said).size, said.length, "no two pages share words");
-  for (const words of said) assert.match(words, /^(?:show me|put|what's on|what's new) [a-z' ]{2,40}[a-z]$/, words);
+  for (const words of said) assert.match(words, /^(?:show me|put|what's on|what's new|what's the) [a-z' ]{2,40}[a-z]$/, words);
   for (const page of wallPages) assert.ok(page.say.length > 0 && page.title.length > 0, page.id);
   assert.equal(pageShownMs, 120_000);
   assert.deepEqual(wallPages.find((page) => page.id === "media")?.say, ["what's new to watch", "show me the media", "show me what's new to watch"]);
+  assert.deepEqual(wallPages.find((page) => page.id === "weather"), { id: "weather", title: "The weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"] });
   for (const generic of ["what's on tonight", "show me what's new"]) assert.ok(!said.includes(generic), `"${generic}" is too general to open the media page`);
+  const jarvisClockWords = ["what time is it", "what time's it", "what's the time", "what is the time", "tell me the time", "tell me what time it is", "do you know the time", "do you know what time it is", "what's the date", "what is the date", "what's the date today", "what is the date today", "what's today's date", "what is today's date", "tell me the date", "tell me today's date", "what day is it", "what day is it today", "what day's it", "tell me what day it is", "do you know what day it is"];
+  for (const words of said) for (const clock of jarvisClockWords) assert.ok(words !== clock && !words.endsWith(clock), `"${words}" would take Jarvis's clock words "${clock}"`);
 });
 
 test("only a listed page and a known way of opening it are taken", () => {

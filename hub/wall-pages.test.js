@@ -36,7 +36,7 @@ test("pages are grouped as on the board, each with its first words, whether it's
 });
 
 test("panels sit two to a row, each row below the taller of the last, and a page the board doesn't know goes in Other", () => {
-  const view = pageMapView({ ...map(), pages: [...map().pages, { id: "weather", title: "Weather", say: "show me the weather", full: true, private: false }] });
+  const view = pageMapView({ ...map(), pages: [...map().pages, { id: "garden", title: "The garden", say: "show me the garden", full: true, private: false }] });
   assert.deepEqual(view.panels.map((panel) => [panel.name, panel.x, panel.y]), [
     ["Your day", 32, panelTop],
     ["The server", 656, panelTop],
@@ -44,7 +44,7 @@ test("panels sit two to a row, each row below the taller of the last, and a page
     ["Around the house", 656, panelTop + view.panels[1].height + 12],
     ["Other", 32, panelTop + view.panels[1].height + 12 + view.panels[2].height + 12],
   ]);
-  assert.deepEqual(view.panels[4].tiles.map((tile) => tile.id), ["weather"]);
+  assert.deepEqual(view.panels[4].tiles.map((tile) => tile.id), ["garden"]);
   assert.equal(view.panels[1].height, 46 + 3 * 58 + 2 * 6);
   const bottom = Math.max(...pageMapView(map()).panels.map((panel) => panel.y + panel.height));
   assert.ok(bottom <= 640, `the key and note stay clear: ${bottom}`);

@@ -6,13 +6,13 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads } from "./routes.js";
+import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, weatherTopOff } from "./routes.js";
 import { openOnlyPages, pageIds, pageShownMs } from "./pages.js";
 import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
-const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false };
+const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" };
 
 async function buildApp(features: Features = allOn, waitMs = 40, picture?: () => Promise<WallPicture>, logs?: string[], guard = false, events?: EventSink) {
   const clock = { at: 1_000_000 };
@@ -229,7 +229,7 @@ test("logging out clears the wall's cookie", async () => {
   assert.equal(cleared?.value, "");
 });
 
-const sample = { at: "2026-11-30T07:02:00.000Z", clock: "07:02", day: "Monday morning", phase: "morning", mode: "normal", modeUntil: null, speaking: "wobble", remote: false, wand: false, standby: null, notes: null, music: null, items: [], train: null, timers: [], playing: null, morning: null } satisfies WallPicture;
+const sample = { at: "2026-11-30T07:02:00.000Z", clock: "07:02", day: "Monday morning", phase: "morning", mode: "normal", modeUntil: null, speaking: "wobble", remote: false, wand: false, weatherTop: "off" as const, standby: null, notes: null, music: null, items: [], train: null, timers: [], playing: null, morning: null } satisfies WallPicture;
 
 test("the wall's picture is given as it was made, never kept by the browser", async () => {
   const { app } = await buildApp(allOn, 40, async () => sample);
@@ -330,8 +330,8 @@ test("a screen paired from the phone posts an event, and a wrong code posts none
   assert.deepEqual(posted, [["screen.paired", undefined]]);
 });
 
-test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand and the media page's posters, and nothing else", () => {
-  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand"]);
+test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters and the weather along the top, and nothing else", () => {
+  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /wall/weather"]);
   for (const route of ["GET /media", "POST /media/search", "POST /media/request", "GET /media/downloads", "POST /media/library/scan"]) assert.ok(!wallReads.has(route), route);
 });
 
@@ -362,9 +362,10 @@ test("a page that gives its details only while open, and has none because its sw
   const logs: string[] = [];
   const { app } = await pagesApp({ pageDetails: { brain: async () => ({ kind: "brain" }) }, logs });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages" })).json();
-  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => id !== "network" && id !== "media"));
+  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => id !== "network" && id !== "media" && id !== "weather"));
   assert.ok(!JSON.stringify(listed).includes("what's new to watch"), "Jarvis isn't told the media page's words while it's off");
-  for (const page of ["media", "network"]) {
+  assert.ok(!JSON.stringify(listed).includes("weather"), "nor the weather page's");
+  for (const page of ["media", "network", "weather"]) {
     const refused = await app.inject({ method: "POST", url: "/wall/page", payload: { page, by: "words" } });
     assert.deepEqual([refused.statusCode, refused.json()], [404, pageSwitchedOff], page);
   }
@@ -372,7 +373,7 @@ test("a page that gives its details only while open, and has none because its sw
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "brain", by: "words" } })).statusCode, 200, "an open-only page with details opens");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "words" } })).statusCode, 200, "a page that isn't open-only opens without details, as its card");
   const refusedLines = logs.map((line) => JSON.parse(line)).filter((line) => line.page?.refused === "switched off");
-  assert.deepEqual(refusedLines.map((line) => line.page), [{ id: "media", by: "words", refused: "switched off" }, { id: "network", by: "words", refused: "switched off" }]);
+  assert.deepEqual(refusedLines.map((line) => line.page), [{ id: "media", by: "words", refused: "switched off" }, { id: "network", by: "words", refused: "switched off" }, { id: "weather", by: "words", refused: "switched off" }]);
   const on = await pagesApp({ pageDetails: openOnlyDetails });
   assert.deepEqual((await on.app.inject({ method: "GET", url: "/wall/pages" })).json().pages.map((page: { id: string }) => page.id), pageIds, "with them on every page is listed");
 });
@@ -632,4 +633,26 @@ test("with WALL_LOOKUPS off a look-up's cards are dropped as they come in, and w
     );
     assert.ok(logs.every((line) => !line.includes("example.")), "no site's name is ever logged");
   }
+});
+
+test("the weather along the top is a no-store read of the hub's small answer, quiet in the log, and a 404 saying how to switch it on when it's off", async () => {
+  const logs: string[] = [];
+  const top = { sky: "rain" as const, intensity: 2 as const, windMph: 14, day: true, ripples: false };
+  let asked = 0;
+  const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
+  await app.register(cookie);
+  app.register(wall, { prefix: "/wall", features: allOn, settings, weatherTop: () => (asked++, top) });
+  const read = await app.inject({ method: "GET", url: "/wall/weather" });
+  assert.deepEqual([read.statusCode, read.json(), read.headers["cache-control"], asked], [200, top, "no-store", 1]);
+  assert.deepEqual(logs.map((line) => JSON.parse(line)).filter((line) => line.level < 40), [], "screens read it every 5 minutes, so it logs warnings only");
+  const off = Fastify();
+  await off.register(cookie);
+  off.register(wall, { prefix: "/wall", features: allOn, settings });
+  const refused = await off.inject({ method: "GET", url: "/wall/weather" });
+  assert.deepEqual([refused.statusCode, refused.json()], [404, weatherTopOff]);
+  const wallOff = Fastify();
+  await wallOff.register(cookie);
+  wallOff.register(wall, { prefix: "/wall", features: { ...allOn, wall: false }, settings, weatherTop: () => top });
+  assert.deepEqual((await wallOff.inject({ method: "GET", url: "/wall/weather" })).json(), switchedOff);
+  await Promise.all([app.close(), off.close(), wallOff.close()]);
 });

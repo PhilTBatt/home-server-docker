@@ -8,12 +8,13 @@ import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageBys, pageIds, pageSho
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
+import type { WeatherTop } from "./weather.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
 export const wallCookie = "wall_token";
 export const wallCookieDays = 365;
-export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id"]);
+export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /wall/weather"]);
 export const switchedOff = { error: "The wall is switched off" };
 export const notOpenNow = { error: "That page only gives its details while it's open on the wall" };
 export const noSuchCode = { error: "No screen is showing that code. Check the code on the screen and try again." };
@@ -30,6 +31,7 @@ export const privateInGuest = { error: "That page is private, so it isn't shown 
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pageDetailsFailed = { error: "The hub couldn't read that page's details just now" };
+export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST on, in api/.env" };
 
 export type PageDetailsAsk = { hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
 
@@ -51,7 +53,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -199,6 +201,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
     return reply.header("cache-control", "no-store").send(shownView());
+  });
+
+  app.get("/weather", quiet, async (_request, reply) => {
+    if (options.weatherTop === undefined) return reply.code(404).send(weatherTopOff);
+    return reply.header("cache-control", "no-store").send(options.weatherTop());
   });
 
   app.get("/pages", quiet, async (_request, reply) => {

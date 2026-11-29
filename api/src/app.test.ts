@@ -33,7 +33,7 @@ const config: Config = {
   modes: { bedtimeFrom: null, bedtimeUntil: null },
   phone: { ring: "once", seconds: 30 },
   spotify: { clientId: "", redirectUri: "" },
-  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false },
+  wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" },
   login: { guard: false },
   projector: { host: "192.168.1.23", power: "wake-sleep" },
   morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -896,7 +896,7 @@ test("with WALL off, the wall's token opens nothing, pairing is a 404, and the h
 });
 
 test("with no wall token set, an empty one opens nothing", async () => {
-  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false } } });
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off" } } });
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: { authorization: "Bearer " } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", cookies: { wall_token: "" } })).statusCode, 401);
 });
@@ -1744,4 +1744,59 @@ test("with FORECAST on, the hub's token reads GET /forecast and the wall's token
   const bothApp = await buildRealApp({ logger: false, config: both, forecast });
   const comparison = await bothApp.inject({ method: "GET", url: "/forecast/compare", headers: goodHeader });
   assert.deepEqual([comparison.statusCode, comparison.json(), comparison.headers["cache-control"]], [200, compared, "no-store"]);
+});
+
+test("with WALL_WEATHER and WALL_WEATHER_TOP on, the wall's token reads the weather page and the top edge, and still not the forecast itself", async () => {
+  const now = new Date().toISOString();
+  const hourly = { at: now, temp: 6.4, feels: 4.1, rainChance: 80, rainMm: 3.2, sky: "rain" as const, windMph: 18.2, gustMph: 31, day: true };
+  const shown = { on: true, chosen: "openmeteo" as const, sources: [{ source: "openmeteo" as const, state: "ok" as const, why: null, fetchedAt: now, stale: false, now: hourly, hours: [hourly], days: [] }], summary: "6\u00b0C and raining now", credit: "Weather data by Open-Meteo.com" };
+  const forecast = { read: () => shown, compare: async () => ({ note: "n", readingNote: "r", since: null, hoursCompared: 0, leads: [] }), refresh: async () => undefined, start: () => () => undefined };
+  const on = { ...config, forecast: { on: true, source: "openmeteo" as const, latitude: 10, longitude: 20, metofficeKey: "" }, wall: { ...config.wall, weather: true, weatherTop: "on" as const } };
+  const app = await buildRealApp({ logger: false, config: on, forecast });
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json();
+  assert.deepEqual(listed.pages.find((page: { id: string }) => page.id === "weather"), { id: "weather", title: "The weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"], private: false });
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "weather", by: "words" } })).statusCode, 200);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }]) {
+    const page = await app.inject({ method: "GET", url: "/wall/pages/weather", ...auth });
+    assert.equal(page.statusCode, 200);
+    const details = page.json().details;
+    assert.deepEqual([details.kind, details.state, details.credit, details.now], ["weather", "ok", "Weather data by Open-Meteo.com", { temp: 6, feels: 4, sky: "rain", windMph: 18, gustMph: 31, rainChance: 80, day: true }]);
+    const top = await app.inject({ method: "GET", url: "/wall/weather", ...auth });
+    assert.deepEqual([top.statusCode, top.json(), top.headers["cache-control"]], [200, { sky: "rain", intensity: 2, windMph: 18, day: true, ripples: true }, "no-store"]);
+    for (const url of ["/forecast", "/forecast/compare", "/wall/pages", "/wall/weather/"]) assert.equal((await app.inject({ method: "GET", url, ...auth })).statusCode, 401, url);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/wall/weather" })).statusCode, 401, "no token, no weather");
+  const calm = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, weatherTop: "calm" as const } }, forecast });
+  assert.equal((await calm.inject({ method: "GET", url: "/wall/weather", cookies: { wall_token: wallToken } })).json().ripples, false);
+  for (const weatherTop of ["calm", "on"] as const) {
+    const told = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, weatherTop } }, forecast, wallSources: { doctor: async () => ({ state: "ok", summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined } });
+    assert.equal((await told.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().weatherTop, weatherTop, "the wall's picture carries the top edge's switch");
+  }
+  const guest = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await guest.load(new Date("2026-11-27T12:00:00.000Z"));
+  const guestApp = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["deals"] } }, forecast, modes: guest });
+  assert.equal((await guestApp.inject({ method: "POST", url: "/mode", headers: goodHeader, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
+  assert.equal((await guestApp.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "weather", by: "words" } })).statusCode, 200, "the weather isn't private, so it shows in guest mode");
+  assert.equal((await guestApp.inject({ method: "GET", url: "/wall/pages/weather", cookies: { wall_token: wallToken } })).statusCode, 200);
+  assert.equal((await guestApp.inject({ method: "GET", url: "/wall/weather", cookies: { wall_token: wallToken } })).statusCode, 200);
+});
+
+test("with WALL_WEATHER and WALL_WEATHER_TOP off, or FORECAST off, the weather page is left off the list and never opened, and the top edge is a 404", async () => {
+  const shown = { on: true, chosen: "openmeteo" as const, sources: [], summary: null, credit: "Weather data by Open-Meteo.com" };
+  let asked = 0;
+  const forecast = { read: () => (asked++, shown), compare: async () => ({ note: "n", readingNote: "r", since: null, hoursCompared: 0, leads: [] }), refresh: async () => undefined, start: () => () => undefined };
+  const forecastOn = { ...config, forecast: { on: true, source: "openmeteo" as const, latitude: 10, longitude: 20, metofficeKey: "" } };
+  for (const off of [config, forecastOn, { ...config, wall: { ...config.wall, weather: true, weatherTop: "on" as const } }]) {
+    const app = await buildRealApp({ logger: false, config: off, forecast });
+    const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json();
+    assert.ok(!listed.pages.some((page: { id: string }) => page.id === "weather"), "Jarvis isn't told the weather page's words while it's off");
+    assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "weather", by: "words" } })).json(), pageSwitchedOff);
+    const top = await app.inject({ method: "GET", url: "/wall/weather", cookies: { wall_token: wallToken } });
+    assert.deepEqual([top.statusCode, top.json()], [404, { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST on, in api/.env" }]);
+    const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
+    assert.equal(map.pages.find((page: { id: string }) => page.id === "weather").full, false);
+    const quiet = await buildRealApp({ logger: false, config: off, forecast, wallSources: { doctor: async () => ({ state: "ok", summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined } });
+    assert.equal((await quiet.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().weatherTop, "off", "the wall's picture tells the page the top edge is off, so it never asks for the weather");
+  }
+  assert.equal(asked, 0);
 });

@@ -136,6 +136,7 @@ test("the picture puts every part on in a fixed order, with the phase, the mode 
     speaking: "string",
     remote: false,
     wand: false,
+    weatherTop: "off",
     standby: null,
     notes: null,
     music: null,
@@ -191,6 +192,8 @@ test("the picture tells the wall's page whether the TV remote's pointer is on, o
   assert.equal((await buildPicture(sources, { speaking: "wobble", remote: true, trainAlerts: null }, morning)).remote, true);
   assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).wand, false, "the wand is off unless WAND says on");
   assert.equal((await buildPicture(sources, { speaking: "wobble", wand: true, trainAlerts: null }, morning)).wand, true);
+  assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).weatherTop, "off", "the weather along the top is off unless WALL_WEATHER_TOP says calm or on");
+  for (const weatherTop of ["calm", "on"] as const) assert.equal((await buildPicture(sources, { speaking: "wobble", weatherTop, trainAlerts: null }, morning)).weatherTop, weatherTop);
   assert.equal((await buildPicture(sources, { speaking: "wobble", standby: 20, trainAlerts: null }, morning)).standby, 20, "the minutes before the wall rests come through, and no setting means none");
   assert.deepEqual((await buildPicture({ ...sources, notes: async () => ({ count: 3, days: ["2026-11-27", null, "2026-11-28"] }) }, { speaking: "wobble", trainAlerts: null }, morning)).notes, { count: 3, days: ["2026-11-27", null, "2026-11-28"] });
   assert.equal((await buildPicture({ ...sources, notes: async () => Promise.reject(new Error("Couldn't read the brain inbox")) }, { speaking: "wobble", trainAlerts: null }, morning)).notes, null, "an inbox that can't be read shows no fireflies, and nothing else is lost");

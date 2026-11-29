@@ -19,6 +19,8 @@ import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
+import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
+import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { timerMiddleMs, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
@@ -43,6 +45,8 @@ export const aside = { x: 400, y: 375 };
 export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
+export const fullPages = ["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked", "watching-media", "weathered"];
+export const keepOutMs = 1_000;
 
 /**
  * @param {string} id
@@ -547,7 +551,8 @@ function showCard(now) {
   const phoneShown = showPhone(open, now);
   const networkShown = showNetwork(open, now);
   const mediaShown = showMedia(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown) {
+  const weatherShown = showWeather(open, now);
+  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1770,12 +1775,98 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !["mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "networked", "watching-media"].some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !fullPages.some((name) => stage.classList.contains(name))) {
     list.push(...pointable(pages.boxes, pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return list;
+}
+
+/**
+ * @param {string} icon
+ * @returns {HTMLElement}
+ */
+function weatherIcon(icon) {
+  const box = made("span", `wx-icon wx-i-${icon}`);
+  box.setAttribute("aria-hidden", "true");
+  if (icon === "sun") box.append(made("span", "wx-sun"));
+  else if (icon === "night") box.append(made("span", "wx-moon"));
+  else if (icon === "fog") box.append(made("span", "wx-fog wx-fog1"), made("span", "wx-fog wx-fog2"));
+  else if (icon !== "none") box.append(made("span", "wx-cloud"));
+  if (icon === "rain") box.append(made("span", "wx-drop wx-d1"), made("span", "wx-drop wx-d2"), made("span", "wx-drop wx-d3"));
+  if (icon === "snow") box.append(made("span", "wx-flake wx-d1"), made("span", "wx-flake wx-d2"), made("span", "wx-flake wx-d3"));
+  if (icon === "thunder") box.append(made("span", "wx-bolt"));
+  return box;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showWeather(open, now) {
+  const box = byId("weather");
+  const got = open?.page.id === "weather" ? detailsShown(detail, "weather", Date.now()) : null;
+  const page = isWeatherPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("weathered", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) return false;
+  setText(byId("wx-by"), byLine(open.page.by) || "On the wall");
+  byId("wx-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = weatherView(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("wx-empty-page", view.mode === "empty");
+  box.classList.toggle("wx-is-stale", view.stale);
+  box.classList.toggle("wx-failed", view.failed);
+  setText(byId("wx-temp"), view.temp);
+  setText(byId("wx-headline"), view.headline);
+  setText(byId("wx-source"), view.source);
+  byId("wx-source").hidden = view.source === "";
+  setText(byId("wx-empty"), view.empty);
+  byId("wx-empty").hidden = view.empty === "";
+  setText(byId("wx-credit"), view.credit);
+  setText(byId("wx-fetched"), view.fetched);
+  setText(byId("wx-kicker"), view.now.kicker);
+  setText(byId("wx-card-title"), view.now.title);
+  byId("wx-card").classList.toggle("wx-coat", view.now.coat);
+  byId("wx-card-lines").replaceChildren(...view.now.lines.map((words) => line("wx-card-line", words)));
+  byId("wx-chart").replaceChildren(
+    ...(view.hours.length === 0 ? [] : [drawn("line", "wx-base", { x1: view.hours[0].x - 40, y1: 420.5, x2: view.hours[view.hours.length - 1].x + 40, y2: 420.5 })]),
+    ...view.hours.map((hour) => drawn("rect", "wx-bar", { x: hour.x - 16, y: hour.barY, width: 32, height: hour.barHeight, rx: 4, opacity: hour.barOpacity })),
+    ...(view.line === "" ? [] : [drawn("polyline", "wx-line", { points: view.line })]),
+    ...view.hours.filter((hour) => hour.dotY >= 0).map((hour) => drawn("circle", "wx-dot", { cx: hour.x, cy: hour.dotY, r: 5 })),
+  );
+  byId("wx-hours").replaceChildren(
+    ...view.hours.map((hour) => {
+      const one = made("div", "wx-hour");
+      one.style.transform = `translateX(${hour.x}px)`;
+      const icon = weatherIcon(hour.icon);
+      const temp = line(`wx-hour-temp${hour.warmest ? " wx-warmest" : ""}`, hour.temp);
+      temp.style.transform = `translateY(${hour.tempY}px)`;
+      temp.hidden = hour.dotY < 0;
+      const rain = line("wx-hour-rain", hour.rain);
+      rain.style.transform = `translateY(${hour.barY - 18}px)`;
+      rain.hidden = !hour.rainShown;
+      one.append(icon, temp, rain, line("wx-hour-label", hour.label));
+      return one;
+    }),
+  );
+  byId("wx-days").replaceChildren(
+    ...view.days.map((day) => {
+      const one = made("div", "wx-day");
+      one.style.transform = `translateX(${day.x}px)`;
+      const range = made("span", "wx-day-temps");
+      range.append(line("wx-day-high", day.high), line("wx-day-low", day.low));
+      one.append(line("wx-day-name", day.name), weatherIcon(day.icon), range, line(`wx-day-rain${day.wet ? " wx-wet" : ""}`, day.rain));
+      return one;
+    }),
+  );
+  box.setAttribute("aria-description", weatherNote);
+  return true;
 }
 
 /**
@@ -2243,6 +2334,7 @@ export function render() {
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
     caption.style.setProperty("--voice", words.colour);
   }
+  topTick();
 }
 
 /**
@@ -2345,6 +2437,251 @@ async function followJarvis(signal) {
   }
 }
 
+const topCanvas = /** @type {HTMLCanvasElement} */ (byId("wx-top"));
+/** @type {CanvasRenderingContext2D | null} */
+let topPen = null;
+/** @type {Map<string, CanvasGradient>} */
+const topShades = new Map();
+const stillMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+/** @type {{ top: import("./wall-weather-top.js").WeatherTop | null, look: import("./wall-weather-top.js").Look, timer: ReturnType<typeof setTimeout> | null, frame: number, keepOut: import("./wall-weather-top.js").Box[], keptAt: number, still: string, layout: string, layoutAt: number }} */
+const sky = { top: null, look: topLook(null, { still: false }), timer: null, frame: 0, keepOut: [], keptAt: -Infinity, still: "", layout: "", layoutAt: -Infinity };
+
+/**
+ * @returns {CanvasRenderingContext2D | null}
+ */
+function topPenNow() {
+  if (topPen === null) topPen = topCanvas.getContext("2d");
+  return topPen;
+}
+
+/**
+ * @param {string} key
+ * @param {() => CanvasGradient} make
+ * @returns {CanvasGradient}
+ */
+function topShade(key, make) {
+  const kept = topShades.get(key);
+  if (kept !== undefined) return kept;
+  const made = make();
+  topShades.set(key, made);
+  return made;
+}
+
+/**
+ * @param {HTMLElement} one
+ * @returns {boolean}
+ */
+function seenOnStage(one) {
+  return shownBy(one, null, (node) => getComputedStyle(/** @type {Element} */ (/** @type {unknown} */ (node))));
+}
+
+/**
+ * @param {HTMLElement} one
+ * @returns {import("./wall-weather-top.js").Box}
+ */
+function stageBox(one) {
+  let left = 0;
+  let top = 0;
+  /** @type {Element | null} */
+  let at = one;
+  while (at instanceof HTMLElement && at !== stage) {
+    left += at.offsetLeft;
+    top += at.offsetTop;
+    at = at.offsetParent;
+  }
+  return { left, top, width: one.offsetWidth, height: one.offsetHeight };
+}
+
+/**
+ * @returns {import("./wall-weather-top.js").Box[]}
+ */
+function keepOutNow() {
+  const words = /** @type {HTMLElement[]} */ ([...stage.querySelectorAll(".top, #clock, #lu-steps, #lu-cards > *, #card, #middle, #music, .music-side, #fit-chip, #caption, .morning")]);
+  return [...words.filter((one) => !one.hidden && one.offsetWidth > 0 && one.offsetHeight > 0 && seenOnStage(one)).map(stageBox), ...pages.boxes.map((one) => one.box)].filter((box) => box.top < strip.height);
+}
+
+/**
+ * @param {number} at
+ */
+function drawTop(at) {
+  const pen = topPenNow();
+  if (pen === null) return;
+  const settling = at - sky.layoutAt < layoutSettleMs;
+  if (!settling && (at - sky.keptAt >= keepOutMs || sky.keptAt < sky.layoutAt + layoutSettleMs)) {
+    sky.keepOut = keepOutNow();
+    sky.keptAt = at;
+  }
+  const plan = topPlan(settledLook(sky.look, at, sky.layoutAt), at, sky.keepOut);
+  pen.clearRect(0, 0, strip.width, strip.height);
+  pen.globalAlpha = 1;
+  if (plan.glow !== null) {
+    const glow = plan.glow;
+    pen.save();
+    pen.translate(glow.x, glow.y);
+    pen.scale(1, glow.squash);
+    pen.globalAlpha = glow.alpha;
+    pen.fillStyle = topShade(`glow ${glow.r}`, () => {
+      const warm = pen.createRadialGradient(0, 0, 0, 0, 0, glow.r);
+      warm.addColorStop(0, "rgba(255, 210, 120, 1)");
+      warm.addColorStop(1, "rgba(255, 210, 120, 0)");
+      return warm;
+    });
+    pen.fillRect(-glow.r, -glow.r, glow.r * 2, glow.r * 2);
+    pen.restore();
+    pen.lineWidth = 1;
+    for (const ray of glow.rays) {
+      const long = Math.round(Math.hypot(ray.x2 - ray.x1, ray.y2 - ray.y1));
+      pen.save();
+      pen.translate(ray.x1, ray.y1);
+      pen.rotate(Math.atan2(ray.y2 - ray.y1, ray.x2 - ray.x1));
+      pen.globalAlpha = ray.alpha;
+      pen.strokeStyle = topShade(`ray ${long}`, () => {
+        const fade = pen.createLinearGradient(0, 0, long, 0);
+        fade.addColorStop(0, "rgba(255, 210, 120, 1)");
+        fade.addColorStop(1, "rgba(255, 210, 120, 0)");
+        return fade;
+      });
+      pen.beginPath();
+      pen.moveTo(0, 0);
+      pen.lineTo(long, 0);
+      pen.stroke();
+      pen.restore();
+    }
+  }
+  pen.fillStyle = "#e4ecf5";
+  for (const star of plan.stars) {
+    pen.globalAlpha = star.alpha;
+    pen.fillRect(star.x - star.r, star.y - star.r, star.r * 2, star.r * 2);
+  }
+  for (const streak of plan.streaks) {
+    const long = Math.round(streak.dx);
+    pen.save();
+    pen.translate(streak.x, streak.y);
+    pen.globalAlpha = streak.alpha;
+    pen.fillStyle = topShade(`streak ${long}`, () => {
+      const gust = pen.createLinearGradient(0, 0, long, 0);
+      gust.addColorStop(0, "rgba(201, 212, 224, 0)");
+      gust.addColorStop(0.5, "rgba(201, 212, 224, 1)");
+      gust.addColorStop(1, "rgba(201, 212, 224, 0)");
+      return gust;
+    });
+    pen.fillRect(0, 0, long, 1);
+    pen.restore();
+  }
+  pen.strokeStyle = "#8fa8ff";
+  pen.lineWidth = 1.5;
+  pen.lineCap = "round";
+  for (const drop of plan.drops) {
+    pen.globalAlpha = drop.alpha;
+    pen.beginPath();
+    pen.moveTo(drop.x, drop.y);
+    pen.lineTo(drop.x + drop.dx, drop.y + drop.dy);
+    pen.stroke();
+  }
+  pen.fillStyle = "#e4ecf5";
+  for (const flake of plan.flakes) {
+    pen.globalAlpha = flake.alpha;
+    pen.beginPath();
+    pen.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+    pen.fill();
+  }
+  pen.lineWidth = 1;
+  for (const ring of plan.ripples) {
+    pen.globalAlpha = ring.alpha;
+    pen.beginPath();
+    pen.ellipse(ring.x, ring.y, ring.rx, ring.ry, 0, 0, Math.PI * 2);
+    pen.stroke();
+  }
+  pen.globalAlpha = 1;
+}
+
+function stopTop() {
+  if (sky.timer !== null) clearTimeout(sky.timer);
+  if (sky.frame !== 0) cancelAnimationFrame(sky.frame);
+  sky.timer = null;
+  sky.frame = 0;
+}
+
+/**
+ * @param {number} at
+ */
+function topFrame(at) {
+  sky.frame = 0;
+  drawTop(at);
+  sky.timer = setTimeout(() => {
+    sky.timer = null;
+    sky.frame = requestAnimationFrame(topFrame);
+  }, Math.max(0, sky.look.everyMs - 17));
+}
+
+function topTick() {
+  const showing = topShows({ hidden: document.hidden, resting: state.resting, fullPage: fullPages.some((name) => stage.classList.contains(name)), paired: login.hidden === true }, topSwitch(state.picture) === "off" ? null : sky.top, sky.look);
+  const layout = `${stage.className}|${document.body.className}|${card.hidden}|${pages.opened?.page.id ?? ""}`;
+  if (layout !== sky.layout) {
+    sky.layout = layout;
+    sky.layoutAt = performance.now();
+  }
+  topCanvas.hidden = !showing;
+  if (!showing) {
+    stopTop();
+    sky.still = "";
+    return;
+  }
+  if (stillMotion.matches) {
+    stopTop();
+    const key = JSON.stringify(sky.top);
+    if (sky.still !== key) {
+      sky.still = key;
+      sky.keptAt = -Infinity;
+      drawTop(700);
+    }
+    return;
+  }
+  if (sky.timer === null && sky.frame === 0) sky.frame = requestAnimationFrame(topFrame);
+}
+
+/**
+ * @param {AbortSignal} signal
+ */
+async function followWeatherTop(signal) {
+  while (!signal.aborted) {
+    if (topSwitch(state.picture) === "off") {
+      if (sky.top !== null) showTop(null);
+      await pause(retryMs, signal);
+      continue;
+    }
+    /** @type {import("./wall-weather-top.js").WeatherTop | null} */
+    let top = null;
+    try {
+      const response = await fetch(topAddress, { cache: "no-store", signal: limited(signal, pictureLimitMs) });
+      if (refused(response)) return;
+      top = response.ok ? readWeatherTop(await response.json()) : null;
+    } catch {
+      if (signal.aborted) return;
+    }
+    showTop(top);
+    await pause(topEveryMs, signal);
+  }
+}
+
+/**
+ * @param {import("./wall-weather-top.js").WeatherTop | null} top
+ */
+function showTop(top) {
+  sky.top = top;
+  sky.look = topLook(sky.top, { still: stillMotion.matches });
+  sky.still = "";
+  topTick();
+}
+
+document.addEventListener("visibilitychange", topTick);
+stillMotion.addEventListener("change", () => {
+  sky.look = topLook(sky.top, { still: stillMotion.matches });
+  sky.still = "";
+  stopTop();
+  topTick();
+});
+
 function start() {
   state.running?.abort();
   const running = new AbortController();
@@ -2354,6 +2691,7 @@ function start() {
   void followPicture(running.signal);
   void followJarvis(running.signal);
   void followWand(running.signal);
+  void followWeatherTop(running.signal);
 }
 
 function showLogin() {
