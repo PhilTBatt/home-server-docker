@@ -19,3 +19,10 @@ test("the phone asks for GET /playtime only when the features list says playTime
   assert.match(app, /async function loadPlayTime\(\) \{\n  if \(knownFeatures\?\.playTime !== true\) return;\n/);
   assert.match(app, /@property \{boolean\} \[playTime\]/);
 });
+
+test("the phone asks for GET /projects only when the features list says projects, and a #projects link waits for it", () => {
+  assert.match(app, /loadSwitches\(\)\.catch\(\(\) => undefined\)\.then\(\(\) => \(knownFeatures\?\.projects === true \? projectsTab\.probe\(\) : false\)\)/);
+  assert.doesNotMatch(app, /^\s{4}projectsTab\.probe\(\)/m);
+  assert.match(app, /if \(name === "projects" && knownFeatures\?\.projects === true\) projectsTab\.shown\(\);/);
+  assert.match(app, /@property \{boolean\} \[projects\]/);
+});

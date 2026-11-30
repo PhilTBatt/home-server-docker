@@ -181,6 +181,12 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ../hub-memory
+        target: /brain
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./deals
         target: /deals
         bind:

@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { agoText, answerFrom, brainFrom, cardView, ideaNote, nextToSend, projectFrom, savedNextFrom, testsView, timeline, todoLine, todosText } from "./projects.js";
+
+const answerText = '{"source":{"state":"ok","why":null},"at":"2026-11-29T12:00:00.000Z","nextState":"ok","projects":[{"owner":"example-user","name":"card-game","source":{"state":"ok","why":null},"at":"2026-11-29T12:00:00.000Z","private":false,"pushedAt":"2026-11-29T10:05:00.000Z","defaultBranch":"main","lastCommit":{"sha":"a1b2c3d","at":"2026-11-29T10:00:00.000Z","message":"Draw the cards in a fan"},"commits":[{"sha":"a1b2c3d","at":"2026-11-29T10:00:00.000Z","message":"Draw the cards in a fan"},{"sha":"b2c3d4e","at":"2026-11-29T08:15:00.000Z","message":"Shuffle with a seed"},{"sha":"c3d4e5f","at":"2026-11-28T21:40:00.000Z","message":"Start the discard pile"},{"sha":"d4e5f60","at":"2026-11-26T19:05:00.000Z","message":""}],"month":{"month":"2026-11","days":9,"commits":31,"more":false},"todos":{"from":"file","count":2,"more":false,"items":[{"text":"A discard pile","number":null},{"text":"Card art for the starter deck","number":null}]},"actions":true,"tests":{"name":"tests","status":"completed","conclusion":"success","updatedAt":"2026-11-29T10:04:00.000Z"},"next":{"text":"Make the discard pile work","at":"2026-11-28T20:00:00.000Z"}},{"owner":"example-user","name":"small-net","source":{"state":"failed","why":"GitHub refused the read (403): check the token\'s permissions"},"at":"2026-11-29T12:00:00.000Z","private":true,"pushedAt":"2026-11-21T19:31:00.000Z","defaultBranch":"main","lastCommit":{"sha":"e5f6071","at":"2026-11-21T19:30:00.000Z","message":"Train on the bigger set"},"commits":[{"sha":"e5f6071","at":"2026-11-21T19:30:00.000Z","message":"Train on the bigger set"}],"month":{"month":"2026-11","days":4,"commits":6,"more":false},"todos":{"from":"issues","count":1,"more":false,"items":[{"text":"Loss goes flat after epoch 3","number":12}]},"actions":false,"tests":null,"next":null}]}';
+const brainText = '{"state":"ok","words":["card-game","card game","cardgame"],"files":[{"path":"index.md","lines":[{"line":1,"text":"- [[card game]]"}],"more":false},{"path":"areas/card-game.md","lines":[{"line":1,"text":"# The card game"},{"line":4,"text":"The Card Game needs a discard pile."}],"more":false},{"path":"inbox/2026-11-28-idea.md","lines":[{"line":1,"text":"Idea for example-user/card-game"}],"more":false}],"more":false,"stopped":false}';
+const now = Date.parse("2026-11-29T12:30:00.000Z");
+
+test("GET /projects's pasted output (from api/src/modules/projects/app-pages.test.ts) is accepted as it is", () => {
+  const answer = answerFrom(JSON.parse(answerText));
+  assert.ok(answer !== null);
+  assert.deepEqual(answer.projects.map((one) => one.name), ["card-game", "small-net"]);
+  assert.ok(projectFrom(JSON.parse(answerText).projects[0]) !== null, "one project, as GET /projects/<owner>/<repo> gives it");
+});
+
+test("the brain search's pasted output is accepted as it is", () => {
+  const found = brainFrom(JSON.parse(brainText));
+  assert.ok(found !== null);
+  assert.deepEqual(found.files.map((file) => file.path), ["index.md", "areas/card-game.md", "inbox/2026-11-28-idea.md"]);
+});
+
+test("bad answers are refused: extra or missing keys, hidden characters, too many, wrong types", () => {
+  const good = JSON.parse(answerText);
+  const bad = [
+    { ...good, extra: 1 },
+    { ...good, nextState: "maybe" },
+    { ...good, projects: Array.from({ length: 7 }, () => good.projects[0]) },
+    { ...good, projects: [{ ...good.projects[0], name: "card\u202egame" }] },
+    { ...good, projects: [{ ...good.projects[0], commits: [{ sha: "not hex!", at: "2026-11-29T10:00:00.000Z", message: "x" }] }] },
+    { ...good, projects: [{ ...good.projects[0], next: { text: "x".repeat(201), at: "2026-11-29T10:00:00.000Z" } }] },
+    { ...good, projects: [{ ...good.projects[0], todos: { ...good.projects[0].todos, items: [{ text: "<b>x</b>\u0000", number: null }] } }] },
+    { ...good, projects: [{ ...good.projects[0], tests: { ...good.projects[0].tests, status: "exploded" } }] },
+    { ...good, projects: [{ ...good.projects[0], private: "no" }] },
+  ];
+  for (const one of bad) assert.equal(answerFrom(one), null, JSON.stringify(one).slice(0, 80));
+  const brain = JSON.parse(brainText);
+  for (const one of [{ ...brain, state: "failed" }, { ...brain, files: Array.from({ length: 9 }, () => brain.files[0]) }, { ...brain, files: [{ ...brain.files[0], lines: [{ line: -1, text: "x" }] }] }, { ...brain, words: ["a", "b", "c", "d"] }]) assert.equal(brainFrom(one), null);
+});
+
+test("a card says when he last worked on it, the days this month, the to-dos, the tests and his next step", () => {
+  const answer = answerFrom(JSON.parse(answerText));
+  assert.ok(answer !== null);
+  assert.deepEqual(cardView(answer.projects[0], now), { key: "example-user/card-game", name: "card-game", owner: "example-user", locked: false, last: "Last worked 2 hours ago", message: "Draw the cards in a fan", days: "9 days this month", todos: "2 to-dos in TODO.md", tests: { tone: "good", words: "Tests passing" }, next: "Make the discard pile work", nextEmpty: false, stale: "" });
+  const second = cardView(answer.projects[1], now);
+  assert.deepEqual([second.locked, second.last, second.todos, second.tests.words, second.nextEmpty, second.stale], [true, "Last worked 7 days ago", "1 open issue", "No GitHub Actions", true, "GitHub refused the read (403): check the token's permissions"]);
+});
+
+test("the timeline groups commits by London day, newest first", () => {
+  const answer = answerFrom(JSON.parse(answerText));
+  assert.ok(answer !== null);
+  assert.deepEqual(timeline(answer.projects[0].commits, now), [
+    { day: "Today", commits: [{ sha: "a1b2c3d", time: "10:00", message: "Draw the cards in a fan" }, { sha: "b2c3d4e", time: "08:15", message: "Shuffle with a seed" }] },
+    { day: "Yesterday", commits: [{ sha: "c3d4e5f", time: "21:40", message: "Start the discard pile" }] },
+    { day: "Thu 26 Nov", commits: [{ sha: "d4e5f60", time: "19:05", message: "(no message)" }] },
+  ]);
+  assert.deepEqual(timeline([{ sha: "abcdef0", at: "2026-07-01T23:30:00.000Z", message: "summer" }], Date.parse("2026-07-10T12:00:00.000Z"))[0].day, "Thu 2 Jul", "in summer, 23:30 UTC is the next London day");
+});
+
+test("words for times, tests and to-dos", () => {
+  assert.deepEqual(["2026-11-29T12:29:40.000Z", "2026-11-29T12:00:00.000Z", "2026-11-29T11:00:00.000Z", "2026-11-28T12:00:00.000Z", "2026-11-01T12:00:00.000Z", "2026-08-01T12:00:00.000Z"].map((at) => agoText(at, now)), ["just now", "30 min ago", "1 hour ago", "1 day ago", "4 weeks ago", "4 months ago"]);
+  const run = { name: "tests", status: "completed", conclusion: "failure", updatedAt: null };
+  assert.equal(testsView(run, true).tone, "bad");
+  assert.equal(testsView({ ...run, status: "in_progress", conclusion: null }, true).tone, "busy");
+  assert.equal(testsView(null, null).words, "Tests not read yet");
+  assert.equal(todosText({ from: "issues", count: 50, more: true, items: [] }), "50+ open issues");
+  assert.equal(todosText({ from: "none", count: 0, more: false, items: [] }), "No open to-dos");
+  assert.equal(todoLine({ text: "Save checkpoints", number: 9 }), "#9 Save checkpoints");
+});
+
+test("an idea goes to the inbox with the project named, and the next step is tidied before it's sent", () => {
+  const answer = answerFrom(JSON.parse(answerText));
+  assert.ok(answer !== null);
+  assert.deepEqual(ideaNote(answer.projects[0], "", "  Cards that burn  "), { title: "Idea for card-game", text: "Project: example-user/card-game\n\nCards that burn\n" });
+  assert.equal(ideaNote(answer.projects[0], "x".repeat(100), "y")?.title.length, 80);
+  assert.equal(ideaNote(answer.projects[0], "t", "   "), null);
+  assert.equal(nextToSend("  Draw the\n cards  "), "Draw the cards");
+  assert.equal(nextToSend("   "), null);
+  assert.equal(nextToSend("x".repeat(201)), undefined);
+  assert.deepEqual(savedNextFrom({ next: { text: "Ship it", at: "2026-11-29T12:00:00.000Z" } }), { text: "Ship it", at: "2026-11-29T12:00:00.000Z" });
+  assert.equal(savedNextFrom({ next: null }), null);
+  assert.equal(savedNextFrom({ next: 5 }), undefined);
+});
+
+test("the tab's code keeps to plain ASCII, with any other character as an escape", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const folder = existsSync("hub/projects-tab.js") ? "hub" : ".";
+  for (const file of ["projects-tab.js", "projects.js", "projects.test.js"]) assert.doesNotMatch(readFileSync(`${folder}/${file}`, "utf8"), /[^\x00-\x7f]/, file);
+});

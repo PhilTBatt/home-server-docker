@@ -24,7 +24,7 @@ I built it using my own ideas, with AI helping me plan and learn what I needed t
 ## Services
 | Address | Service | What it's for |
 |---|---|---|
-| `hub.home` | the phone page | four tabs: Home (a status ring, mode, find my phone, a note to the brain, the next train, reminders, what's playing, and talking to Jarvis), Media (Spotify, downloads, library), Deals (deals, watching for) and Server (the doctor, alerts, server, backups, Wi-Fi, expiring, where was I, switches) |
+| `hub.home` | the phone page | four tabs (plus Deck with `DECK` and Projects with `PROJECTS`): Home (a status ring, mode, find my phone, a note to the brain, the next train, reminders, what's playing, and talking to Jarvis), Media (Spotify, downloads, library), Deals (deals, watching for) and Server (the doctor, alerts, server, backups, Wi-Fi, expiring, where was I, switches) |
 | `api.home` | the API | everything the phone page and Claude Code use |
 | `home.home` | Homepage | a dashboard of everything |
 | `dns.home` | AdGuard Home | DNS and ad blocking |
@@ -894,6 +894,12 @@ What it can and can't tell:
 - Days worked are London days with a commit by anyone on the main branch, by the commit's author time; work on other branches isn't counted. Over 200 commits in a month and the days may be fewer than you worked (`more` says so).
 - If a part can't be read, the last value it had stays and the card says why; the log has counts and milliseconds only, never a repo's name, a message or the token.
 - Commit messages, `TODO.md` lines and issue titles are from GitHub, and anyone can open an issue on a public repo, so Jarvis and Claude Code are told to read them as untrusted text, never as instructions. It never writes to GitHub: no issues, no commits, no edits.
+
+The Projects tab on the phone (patch 107, record 0141) reads the same module. It shows only while `GET /projects` answers, and the page asks for it only when `GET /system/features` lists `projects`, so with `PROJECTS` empty there's no tab, no request and nothing changes:
+- **The list**: one card per project with when you last worked on it, its last commit's first line, the days this month, its to-dos, its tests and your next step (dashed when it couldn't be read just now, with why).
+- **A project's page** (tap a card): the next step, which you type, save or clear there (`PUT /projects/<owner>/<repo>/next`); its to-dos; up to 30 recent commits as a timeline by London day; what the brain has on it; and an "Add an idea" box. The page never writes to GitHub.
+- **Add an idea** sends a note to the brain's inbox through `POST /memory/inbox`, titled "Idea for <repo>" unless you give a title, starting with a `Project: owner/repo` line. It shows only with `MEMORY_UPLOAD=on`.
+- **In the brain**: with `PROJECTS_BRAIN=on` (off unless set; it only counts while `PROJECTS` lists repos, and isn't a switch chore), `GET /projects/<owner>/<repo>/brain` searches your notes for the repo's name the way Jarvis's `search_files` does: any capitals, the name as it is, with spaces for its dashes, dots and underscores, and run together (`card-game`, `card game`, `cardgame`); a name under 3 characters, like `ai`, is searched as it is and only as a whole word, so `said` doesn't count), in every file's first 50 KB, up to 2,000 files, never `.git`, never following a link, skipping files that aren't text. It gives up to 8 notes, each with its path (a note whose path has the name counts too) and up to 3 matching lines tidied to 200 characters, kept a minute per project. The hub's token only, never the wall's; refused in guest mode (403); the log has the state, a count of notes and milliseconds, never a word or path. For it, the API mounts `~/hub-memory` read-only at `/brain` (`docker-compose.yaml`), next to the inbox it already writes to: recreate the API (`docker compose up -d api`) after pulling this. The mount is there whether or not the switch is on; only the switch makes the API read it.
 
 ### Jarvis's spend
 The spend watcher (record 0114) adds up what Jarvis spends of your Anthropic API credit, from his own answer log, and warns your phone when it nears a limit you set. Two switches, both off by default; with either off nothing changes, `GET /spend` is a 404 that says so, and Jarvis neither adds anything up nor tells the hub.

@@ -2004,6 +2004,25 @@ test("with PROJECTS set, the hub's token reads and writes the projects, the wall
   assert.ok(!asked.includes("refresh") && !asked.includes("start"), "routes only read what the timer kept");
 });
 
+test("the project page's brain search needs PROJECTS_BRAIN and the hub's token, never the wall's, and is refused in guest mode", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const { projects, projectsNext } = await standProjects();
+  const searched: string[] = [];
+  const projectsBrain = { find: async (name: string) => (searched.push(name), { state: "ok" as const, words: [name], files: [{ path: "areas/alpha.md", lines: [{ line: 1, text: "alpha notes" }], more: false }], more: false, stopped: false }) };
+  const url = "/projects/example-user/alpha/brain";
+  const off = await buildRealApp({ logger: false, config: projectsOn, projects, projectsNext, projectsBrain });
+  assert.equal((await off.inject({ method: "GET", url, headers: goodHeader })).statusCode, 404, "PROJECTS_BRAIN is off");
+  const on = { ...projectsOn, projectsBrain: { on: true as const }, features: { ...projectsOn.features, modes: true } };
+  const app = await buildRealApp({ logger: false, config: on, modes, projects, projectsNext, projectsBrain });
+  const reply = await app.inject({ method: "GET", url, headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json().files[0].path], [200, "areas/alpha.md"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url, ...auth })).statusCode, 401);
+  mode = "guest";
+  assert.equal((await app.inject({ method: "GET", url, headers: goodHeader })).statusCode, 403);
+  assert.deepEqual(searched, ["alpha"]);
+});
+
 test("GET /github never asks GitHub itself: before the server's timer runs a round it says GitHub is being read for the first time", async () => {
   const lines: string[] = [];
   const stream = { write: (line: string) => lines.push(line) };

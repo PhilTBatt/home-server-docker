@@ -1227,3 +1227,218 @@ dialog::backdrop {
 .playtime-bar-last {
   opacity: 0.25;
 }
+
+.tabs .projects-tab-button[hidden] {
+  display: none;
+}
+
+.tabs:has(.projects-tab-button:not([hidden])) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.tabs:has(.projects-tab-button:not([hidden])):has(.talk:not([hidden])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 68px repeat(3, minmax(0, 1fr));
+}
+
+.projects-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.projects-list[hidden],
+.project-page[hidden],
+.project-stale[hidden] {
+  display: none;
+}
+
+.projects-card {
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+  align-items: stretch;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.projects-card-stale {
+  border-style: dashed;
+}
+
+.projects-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.projects-card-name {
+  font-family: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  margin-right: auto;
+}
+
+.projects-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--blue);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.projects-tests {
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.projects-tests-good {
+  color: var(--mint);
+}
+
+.projects-tests-bad {
+  color: var(--warm);
+}
+
+.projects-tests-busy {
+  color: var(--yellow);
+}
+
+.projects-card-last {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.projects-card-message {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.projects-card-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.85rem;
+}
+
+.projects-card-next {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--raised);
+  border-left: 3px solid var(--accent);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.projects-card-next-empty {
+  border-left-color: var(--line);
+  color: var(--muted);
+}
+
+.projects-card-why {
+  font-size: 0.75rem;
+  color: var(--warm);
+}
+
+.project-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.project-back {
+  align-self: flex-start;
+}
+
+.project-head h2 {
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.project-stale {
+  color: var(--warm);
+}
+
+.project-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.project-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.project-day {
+  margin: 0 0 6px;
+}
+
+.project-day-name {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.5rem 0 0.25rem;
+}
+
+.project-commits {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+}
+
+.project-commit {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+}
+
+.project-commit-time,
+.project-commit-sha {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.project-commit-message {
+  overflow-wrap: anywhere;
+}
+
+.project-brain {
+  list-style: none;
+  padding: 0;
+}
+
+.project-brain-file {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.project-brain-path {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+
+.project-brain-line {
+  font-size: 0.85rem;
+}
+
+.project-brain-more {
+  font-size: 0.75rem;
+  color: var(--muted);
+}

@@ -1542,3 +1542,12 @@ test("PROJECTS is empty by default, takes up to 6 repos as owner/repo, and reads
   for (const bad of ["alpha", "alpha/one,alpha/one", "alpha/one, beta/two", "a/1,a/2,a/3,a/4,a/5,a/6,a/7", "https://github.com/alpha/one"]) assert.throws(() => readConfig({ ...complete, ...withToken, PROJECTS: bad }), { message }, bad);
   assert.equal(Object.keys(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one" }).features).length, 23);
 });
+
+test("PROJECTS_BRAIN is off unless on, and only counts while PROJECTS lists repos", () => {
+  const withRepos = { PROJECTS: "alpha/one", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" };
+  assert.equal(readConfig(complete).projectsBrain, undefined);
+  assert.equal("projectsBrain" in readConfig({ ...complete, ...withRepos }), false);
+  assert.deepEqual(readConfig({ ...complete, ...withRepos, PROJECTS_BRAIN: "on" }).projectsBrain, { on: true });
+  assert.equal(readConfig({ ...complete, PROJECTS_BRAIN: "on" }).projectsBrain, undefined, "no repos, no search");
+  assert.throws(() => readConfig({ ...complete, ...withRepos, PROJECTS_BRAIN: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PROJECTS_BRAIN (off or on)" });
+});
