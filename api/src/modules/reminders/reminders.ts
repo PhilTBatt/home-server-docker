@@ -23,12 +23,13 @@ export type Reminder = {
   snoozedTo: string | null;
   firedAt: string | null;
   createdAt: string;
+  timer?: true;
 };
 
 export type Due = { seq: number; id: string; text: string; at: string; late: boolean; urgent: boolean; addedAt: string };
 export type DueAnswer = { seq: number; due: Omit<Due, "seq" | "addedAt">[] };
 export type Kept = { seq: number; reminders: Reminder[]; due: Due[] };
-export type Asked = { text: string; at: Date; repeat: Repeat | null; urgent: boolean; kind: Kind; mode: Mode | null };
+export type Asked = { text: string; at: Date; repeat: Repeat | null; urgent: boolean; kind: Kind; mode: Mode | null; timer?: true };
 
 export type ReminderStore = {
   load(): Promise<Kept | "missing" | null>;
@@ -108,7 +109,8 @@ function readReminder(value: unknown): Reminder | null {
   if (typeof value.id !== "string" || !idPattern.test(value.id) || kind === undefined || repeat === undefined || mode === undefined || text === null) return null;
   if ((kind === "mode") !== (mode !== null) || typeof value.urgent !== "boolean" || !isTime(value.first) || !isTime(value.createdAt)) return null;
   for (const key of ["at", "snoozedTo", "firedAt"]) if (value[key] !== null && !isTime(value[key])) return null;
-  return { id: value.id, text, kind, mode, first: value.first, at: value.at as string | null, repeat, urgent: value.urgent, snoozedTo: value.snoozedTo as string | null, firedAt: value.firedAt as string | null, createdAt: value.createdAt };
+  if (value.timer !== undefined && (value.timer !== true || kind !== "reminder" || repeat !== null)) return null;
+  return { id: value.id, text, kind, mode, first: value.first, at: value.at as string | null, repeat, urgent: value.urgent, snoozedTo: value.snoozedTo as string | null, firedAt: value.firedAt as string | null, createdAt: value.createdAt, ...(value.timer === true ? { timer: true as const } : {}) };
 }
 
 function readDue(value: unknown): Due | null {
@@ -338,9 +340,9 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       let id = makeId();
       while (find(id) !== undefined || !idPattern.test(id)) id = newId();
       const at = asked.at.toISOString();
-      const reminder: Reminder = { id, text: asked.text, kind: asked.kind, mode: asked.mode, first: at, at, repeat: asked.repeat, urgent: asked.urgent, snoozedTo: null, firedAt: null, createdAt: now.toISOString() };
+      const reminder: Reminder = { id, text: asked.text, kind: asked.kind, mode: asked.mode, first: at, at, repeat: asked.repeat, urgent: asked.urgent, snoozedTo: null, firedAt: null, createdAt: now.toISOString(), ...(asked.timer === true && asked.kind === "reminder" && asked.repeat === null ? { timer: true as const } : {}) };
       reminders.push(reminder);
-      log?.info?.({ id, kind: reminder.kind, mode: reminder.mode, repeat: reminder.repeat, urgent: reminder.urgent, at, inMinutes: Math.round((asked.at.getTime() - now.getTime()) / 60_000), reminders: reminders.length }, "reminder set");
+      log?.info?.({ id, kind: reminder.kind, mode: reminder.mode, repeat: reminder.repeat, urgent: reminder.urgent, timer: reminder.timer === true, at, inMinutes: Math.round((asked.at.getTime() - now.getTime()) / 60_000), reminders: reminders.length }, "reminder set");
       await save();
       return { added: { ...reminder } };
     },

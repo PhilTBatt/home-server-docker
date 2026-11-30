@@ -887,8 +887,8 @@ dialog::backdrop {
 }
 
 .wand-page {
-  min-height: 40px;
-  border-radius: 20px;
+  min-height: 44px;
+  border-radius: 22px;
   font-size: 0.85rem;
   display: inline-flex;
   align-items: center;

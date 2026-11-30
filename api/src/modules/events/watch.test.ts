@@ -302,7 +302,7 @@ test("the timers run on their own, are unref'd, and stop() ends them", async (t)
   t.mock.restoreAll();
   assert.equal(made.length, 2);
   assert.ok(made.every((timer) => !timer.hasRef()));
-  await new Promise((resolve) => setTimeout(resolve, 60));
+  for (let waited = 0; posted.length < 2 && waited < 2_000; waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
   watching.stop();
   const stoppedAt = looks;
   assert.ok(posted.length >= 2, String(posted.length));

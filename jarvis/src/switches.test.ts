@@ -93,7 +93,7 @@ test("he tells the hub at once and then every few minutes, says once when it fai
     note: (line) => notes.push(line),
     everyMs: 10,
   });
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  for (let waited = 0; told.length < 7 && waited < 2_000; waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
   teller.close();
   const count = told.length;
   await new Promise((resolve) => setTimeout(resolve, 50));

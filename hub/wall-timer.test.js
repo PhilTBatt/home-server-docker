@@ -5,40 +5,51 @@ import test from "node:test";
 import { bigTimerShown, bigTimerView, clockOffset, finishShownMs, isTimerRun, isWallTimer, needsLine, offsetsAfter, rememberTimers, ticks, timerSoonSign, timersFrom } from "./wall-timer.js";
 import { countdownMostMs, timerMiddleMs } from "./wall-logic.js";
 
-const fixture = JSON.parse('{"at":"2026-11-30T19:23:18.000Z","clock":"19:23","day":"Monday evening","phase":"daytime","mode":null,"modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[{"key":"backup","label":"Backup","value":"never","note":"not run yet","colour":"grey","needs":false},{"key":"reminder","label":"Reminder","value":"1m","note":"Tea","colour":"yellow","needs":false},{"key":"alerts","label":"Alerts","value":"0","note":"nothing waiting","colour":"grey","needs":false}],"train":null,"timers":[{"text":"Tea","due":"2026-11-30T19:24:06.000Z","from":"2026-11-30T19:20:06.000Z","oneOff":true},{"text":"Pasta","due":"2026-11-30T19:32:00.000Z","from":"2026-11-30T19:22:00.000Z","oneOff":true},{"text":"Laundry","due":"2026-11-30T19:57:28.000Z","from":"2026-11-30T19:10:00.000Z","oneOff":true}],"playing":null,"morning":null,"bigTimer":true}');
+const fixture = JSON.parse('{"at":"2026-11-30T19:23:18.000Z","clock":"19:23","day":"Monday evening","phase":"daytime","mode":null,"modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[{"key":"backup","label":"Backup","value":"never","note":"not run yet","colour":"grey","needs":false},{"key":"reminder","label":"Reminder","value":"1m","note":"Tea","colour":"yellow","needs":false},{"key":"alerts","label":"Alerts","value":"0","note":"nothing waiting","colour":"grey","needs":false}],"train":null,"timers":[{"text":"Tea","due":"2026-11-30T19:24:06.000Z","from":"2026-11-30T19:20:06.000Z","timer":true},{"text":"Pasta","due":"2026-11-30T19:32:00.000Z","from":"2026-11-30T19:22:00.000Z","timer":true},{"text":"Laundry","due":"2026-11-30T19:57:28.000Z","from":"2026-11-30T19:10:00.000Z","timer":true}],"playing":null,"morning":null,"bigTimer":true}');
 const at = Date.parse(fixture.at);
+const mixed = JSON.parse('{"at":"2026-11-29T15:30:24.111Z","clock":"15:30","day":"Sunday afternoon","phase":"daytime","mode":null,"modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[{"key":"server","label":"Server","value":"2/5","note":"qbittorrent needs a look","colour":"warm","needs":true},{"key":"backup","label":"Backup","value":"never","note":"not run yet","colour":"grey","needs":false},{"key":"reminder","label":"Reminder","value":"1m","note":"Tea","colour":"yellow","needs":false},{"key":"alerts","label":"Alerts","value":"0","note":"nothing waiting","colour":"grey","needs":false}],"train":null,"timers":[{"text":"Tea","due":"2026-11-29T15:31:10.875Z","from":"2026-11-29T15:27:10.875Z"},{"text":"Pasta","due":"2026-11-29T15:39:04.875Z","from":"2026-11-29T15:29:04.875Z","timer":true},{"text":"Laundry","due":"2026-11-29T16:04:32.875Z","from":"2026-11-29T15:17:02.875Z"}],"playing":null,"morning":null,"bigTimer":true}');
 
 /**
  * @param {string} text
  * @param {string} due
  * @param {string} from
- * @param {boolean} [oneOff]
+ * @param {boolean} [flagged]
  * @returns {import("./wall-logic.js").WallTimer}
  */
-function timer(text, due, from, oneOff = true) {
-  return { text, due, from, oneOff };
+function timer(text, due, from, flagged = true) {
+  return flagged ? { text, due, from, timer: true } : { text, due, from };
 }
 
 test("the API's real picture is taken as it is, and anything else in the timers is left out", () => {
   assert.deepEqual(timersFrom(fixture.timers), fixture.timers);
   assert.equal(fixture.bigTimer, true);
   const good = fixture.timers[0];
-  for (const bad of [null, [], "x", { ...good, text: 4 }, { ...good, text: "a".repeat(29) }, { ...good, due: "soon" }, { ...good, due: "2026-11-30 19:24" }, { ...good, from: null }, { ...good, extra: 1 }, { text: "x", due: good.due }, { ...good, oneOff: "yes" }]) assert.equal(isWallTimer(bad), false, JSON.stringify(bad));
+  for (const bad of [null, [], "x", { ...good, text: 4 }, { ...good, text: "a".repeat(29) }, { ...good, due: "soon" }, { ...good, due: "2026-11-30 19:24" }, { ...good, from: null }, { ...good, extra: 1 }, { text: "x", due: good.due }, { ...good, oneOff: true }, { ...good, oneOff: "yes" }, { ...good, timer: false }, { ...good, timer: "yes" }]) assert.equal(isWallTimer(bad), false, JSON.stringify(bad));
   assert.deepEqual(timersFrom([good, { ...good, due: "<b>" }]), [good]);
   assert.deepEqual(timersFrom([good, good, good, good]), [], "more than the hub ever sends is refused whole");
   assert.deepEqual(timersFrom("x"), []);
-  const { oneOff, ...asBefore } = good;
-  assert.equal(isWallTimer(asBefore), true, "the picture's timers as they are with WALL_BIG_TIMER off");
+  const { timer: flag, ...asBefore } = good;
+  assert.equal(isWallTimer(asBefore), true, "the picture's timers as they are with WALL_BIG_TIMER off, and a reminder that isn't a timer with it on");
 });
 
-test("a timer is a one-off reminder (not repeating, not one that already went off) due within the hour, as the small ring counts down", () => {
+test("a timer is a reminder Jarvis set as one (timer true in the picture) due within the hour, as the small ring counts down", () => {
   const now = Date.parse("2026-11-30T19:00:00Z");
   assert.equal(countdownMostMs, 60 * 60 * 1000);
   assert.equal(isTimerRun(timer("x", "2026-11-30T20:00:00Z", "2026-11-30T18:00:00Z"), now), true);
   assert.equal(isTimerRun(timer("x", "2026-11-30T20:00:01Z", "2026-11-30T19:00:00Z"), now), false, "over the hour it keeps today's look");
-  assert.equal(isTimerRun(timer("x", "2026-11-30T19:30:00Z", "2026-11-30T19:00:00Z", false), now), false, "a repeating reminder never is");
-  assert.equal(isTimerRun({ text: "x", due: "2026-11-30T19:30:00Z", from: "2026-11-30T19:00:00Z" }, now), false, "without the API saying it's one-off, it isn't");
   assert.equal(isTimerRun(timer("x", "2026-11-30T19:00:00Z", "2026-11-30T18:50:00Z"), now), false, "one that already went off isn't running");
+  assert.equal(isTimerRun(timer("x", "2026-11-30T19:30:00Z", "2026-11-30T19:00:00Z", false), now), false, "a one-off reminder without the flag keeps the small countdown");
+});
+
+test("in the API's real picture with a timer among ordinary reminders, only the flagged one is the big countdown, and the others keep today's look", () => {
+  const timers = timersFrom(mixed.timers);
+  assert.deepEqual(timers, mixed.timers);
+  const now = Date.parse(mixed.at);
+  assert.deepEqual(timers.map((one) => isTimerRun(one, now)), [false, true, false]);
+  const view = bigTimerView(timers, now, { hidden: false });
+  assert.deepEqual([view?.main.label, view?.others], ["Pasta", []]);
+  assert.deepEqual(rememberTimers([], mixed).map((one) => one.text), ["Pasta"]);
+  assert.equal(bigTimerView(timers.filter((one) => one.timer !== true), now, { hidden: false }), null, "without a flagged one there's no big countdown, however soon a reminder is");
 });
 test("one big ring of 60 ticks, every fifth one longer, starting at the top", () => {
   assert.equal(ticks.length, 60);

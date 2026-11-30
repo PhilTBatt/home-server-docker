@@ -6,7 +6,7 @@ import { aheadMostMs, idPattern, kinds, mostReminders, plainText, repeats, type 
 export const bodyLimit = 1024;
 
 const isoTime = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/;
-const allowed = ["text", "at", "repeat", "urgent", "kind", "mode"];
+const allowed = ["text", "at", "repeat", "urgent", "kind", "mode", "timer"];
 
 export function readAsked(body: unknown, now: Date): Asked | { refused: string } {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return { refused: "Send a JSON object with text and at" };
@@ -27,7 +27,10 @@ export function readAsked(body: unknown, now: Date): Asked | { refused: string }
   const mode = kind === "mode" ? modeNames.find((one) => one === fields.mode) : null;
   if (mode === undefined) return { refused: `mode must be one of ${modeNames.join(", ")}` };
   if (kind === "mode" && fields.urgent === true) return { refused: "A timed mode switch can't be urgent" };
-  return { text, at, repeat, urgent: fields.urgent === true, kind, mode };
+  if (fields.timer !== undefined && typeof fields.timer !== "boolean") return { refused: "timer must be true or false" };
+  if (fields.timer === true && kind === "mode") return { refused: "A timed mode switch can't be a timer" };
+  if (fields.timer === true && repeat !== null) return { refused: "A timer can't repeat" };
+  return { text, at, repeat, urgent: fields.urgent === true, kind, mode, ...(fields.timer === true ? { timer: true as const } : {}) };
 }
 
 export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Reminders; now?: () => Date }> = async (app, options) => {

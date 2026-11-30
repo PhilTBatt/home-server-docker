@@ -326,7 +326,7 @@ test("the logs give ids, kinds and times, never a reminder's words", { timeout: 
   await reminders.cancel("0000000a", at("2026-11-27T19:00:00.000Z"));
   assert.deepEqual(logs.map((line) => line.message), ["reminders at start", "reminder set", "reminder due", "reminder snoozed", "reminder cancelled"]);
   assert.equal(JSON.stringify(logs).includes("Private"), false);
-  assert.deepEqual(logs[1].fields, { id: "0000000a", kind: "reminder", mode: null, repeat: null, urgent: false, at: "2026-11-27T19:00:00.000Z", inMinutes: 420, reminders: 1 });
+  assert.deepEqual(logs[1].fields, { id: "0000000a", kind: "reminder", mode: null, repeat: null, urgent: false, timer: false, at: "2026-11-27T19:00:00.000Z", inMinutes: 420, reminders: 1 });
 });
 
 test("readKept takes only a whole, well-formed file", () => {
@@ -343,6 +343,10 @@ test("readKept takes only a whole, well-formed file", () => {
     { ...good, reminders: [{ ...reminder, at: "soon" }] },
     { ...good, due: [{ ...good.due[0], seq: 0 }] },
     { ...good, due: [{ ...good.due[0], addedAt: null }] },
+    { ...good, reminders: [{ ...reminder, repeat: null, timer: false }] },
+    { ...good, reminders: [{ ...reminder, repeat: null, timer: "yes" }] },
+    { ...good, reminders: [{ ...reminder, timer: true }] },
+    { ...good, reminders: [{ ...reminder, repeat: null, kind: "mode", mode: "gaming", timer: true }] },
   ];
   for (const one of bad) assert.equal(readKept(JSON.stringify(one)), null, JSON.stringify(one));
   assert.equal(readKept("not json"), null);
@@ -708,4 +712,28 @@ test("a reminder going off posts an event with its id, whether it's urgent and w
     ["reminder.due", { id: "0000000b", urgent: true, late: true }, "2026-11-27T21:00:00.000Z"],
   ]);
   assert.ok(!JSON.stringify(posted).includes("bins"));
+});
+
+test("a timer keeps its flag through a save and a restart, and a file from before the flag reads as before", { timeout: 5_000 }, async () => {
+  const first = setUp();
+  await first.reminders.load(at("2026-11-27T12:00:00.000Z"));
+  const added = await first.reminders.add(ask({ text: "Pasta", at: at("2026-11-27T12:10:00.000Z"), timer: true }), at("2026-11-27T12:00:00.000Z"));
+  assert.ok("added" in added && added.added.timer === true);
+  await first.reminders.add(ask(), at("2026-11-27T12:00:00.000Z"));
+  const kept = first.saves.at(-1) as Kept;
+  assert.deepEqual(kept.reminders.map((one) => one.timer), [true, undefined]);
+  assert.equal("timer" in (kept.reminders[1] ?? {}), false, "a reminder without the flag is saved exactly as before");
+  assert.deepEqual(readKept(JSON.stringify(kept)), kept);
+  const second = setUp({ start: kept });
+  await second.reminders.load(at("2026-11-27T12:01:00.000Z"));
+  assert.deepEqual(second.reminders.list().map((one) => [one.id, one.timer === true]), [["0000000a", true], ["0000000b", false]]);
+  assert.equal(first.logs.find((line) => line.message === "reminder set")?.fields.timer, true);
+});
+
+test("the store never flags a repeating reminder or a timed mode switch as a timer", { timeout: 5_000 }, async () => {
+  const { reminders } = setUp({ modes: await modesFor() });
+  await reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ repeat: "daily", timer: true }), at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ kind: "mode", mode: "gaming", timer: true }), at("2026-11-27T12:00:00.000Z"));
+  assert.ok(reminders.list().every((one) => !("timer" in one)));
 });

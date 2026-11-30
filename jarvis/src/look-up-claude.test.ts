@@ -245,7 +245,7 @@ test("stopping a look-up ends the program, with a harder stop if it ignores the 
       const stop = new AbortController();
       const running = claudeHelper({ model: "m", credential: {}, program, path, killAfterMs: 150 })("q", stop.signal);
       for (let tries = 0; tries < 200; tries++) {
-        if (await stat(seen).then(() => true, () => false)) break;
+        if (await readFile(seen, "utf8").then((text) => { JSON.parse(text); return true; }, () => false)) break;
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       const started = Date.now();

@@ -35,7 +35,7 @@ export function isWallTimer(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const timer = /** @type {Record<string, unknown>} */ (value);
   const keys = Object.keys(timer).sort().join();
-  if (keys !== "due,from,text" && !(keys === "due,from,oneOff,text" && typeof timer.oneOff === "boolean")) return false;
+  if (keys !== "due,from,text" && !(keys === "due,from,text,timer" && timer.timer === true)) return false;
   return typeof timer.text === "string" && timer.text.length <= 28 && isTime(timer.due) && isTime(timer.from);
 }
 
@@ -54,7 +54,7 @@ export function timersFrom(value) {
  */
 export function isTimerRun(timer, now) {
   const left = Date.parse(timer.due) - now;
-  return timer.oneOff === true && left > 0 && left <= countdownMostMs;
+  return timer.timer === true && left > 0 && left <= countdownMostMs;
 }
 
 /**
@@ -105,7 +105,7 @@ function sweep(timer, now) {
  * @returns {BigTimerView | null}
  */
 export function bigTimerView(timers, now, options) {
-  const runs = timers.filter((one) => one.oneOff === true);
+  const runs = timers.filter((one) => one.timer === true);
   const finished = runs.filter((one) => Date.parse(one.due) <= now && now - Date.parse(one.due) < finishShownMs).sort((a, b) => Date.parse(b.due) - Date.parse(a.due));
   const running = runs.filter((one) => isTimerRun(one, now)).sort((a, b) => Date.parse(a.from) - Date.parse(b.from) || Date.parse(a.due) - Date.parse(b.due));
   const first = finished[0] ?? running[running.length - 1];

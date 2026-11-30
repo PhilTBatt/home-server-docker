@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detailEvery, detailKeptMs, detailsDue, detailsShown, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailOf } from "./wall-cards.js";
+import { readFileSync } from "node:fs";
+import { detailEvery, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
 
 /** @type {import("./wall-cards.js").OpenPage} */
 const page = { id: "server", title: "The server", by: "words", ageMs: 0 };
@@ -242,6 +243,30 @@ test("the train details are checked before the page uses them", () => {
   for (const bad of [null, { ...details, kind: "server" }, { ...details, rows: "x" }, { ...details, rows: [{ ...row(), leaves: 7 }] }, { ...details, rows: [{ ...row(), change: { leaves: "07:33" } }] }, { ...details, updates: "2" }]) assert.equal(isTrainDetails(bad), false, JSON.stringify(bad));
 });
 
+test("when the picture turns to guest, details read in another mode stop showing at once, on every page, and are read again", () => {
+  const held = { ...nextDetails({ id: null, details: null, at: "", goodAt: -Infinity }, "github", { details: { repos: ["private"] }, at: "2026-11-30T07:00:00.000Z" }, 1_000), madeIn: "normal" };
+  const dropped = guestUnseen(held, "guest");
+  assert.equal(detailsShown(dropped, "github", 1_001), null, "nothing private is left to draw before the next read");
+  assert.equal(detailsDue({ ...dropped, fetchedAt: 1_000, mode: "normal" }, "github", 1_001, "guest"), true, "and it's read again straight away");
+  assert.equal(guestUnseen(held, "normal"), held, "out of guest, nothing changes");
+  assert.equal(guestUnseen(held, null), held);
+  const inGuest = { ...held, madeIn: "guest" };
+  assert.equal(guestUnseen(inGuest, "guest"), inGuest, "details read in guest mode stay");
+  assert.equal(detailsShown(guestUnseen({ ...held, id: "health", madeIn: undefined }, "guest"), "health", 1_001), null, "details from before anything recorded a mode don't stay either");
+});
+
+test("the wall drops them before it draws a page, and remembers which mode each read was made in", () => {
+  const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const follow = js.slice(js.indexOf("function followDetails("), js.indexOf("function showMorning("));
+  assert.ok(follow.indexOf("guestUnseen(detail, mode)") > -1 && follow.indexOf("guestUnseen(detail, mode)") < follow.indexOf("return;"), "before it decides whether a page is open");
+  const read = js.slice(js.indexOf("async function readDetails("), js.indexOf("function followDetails("));
+  assert.match(read, /nextDetails\(detail, id, got, Date\.now\(\)\), \{ fetchedAt: Date\.now\(\), madeIn: got === undefined \? detail\.madeIn : mode \}/);
+  const taken = js.slice(js.indexOf("      state.picture = picture;"));
+  assert.ok(taken.startsWith("      state.picture = picture;\n      Object.assign(detail, guestUnseen(detail, picture.mode));"), "as soon as a new picture is taken");
+  const render = js.slice(js.indexOf("  followDetails(now);"));
+  assert.ok(render.indexOf("followDetails(now);") < render.indexOf("showCard(now);"), "and before the open page is drawn");
+});
+
 test("an open page's details are read again every 30 seconds, and the phone's every 3, so found it shows soon", () => {
   assert.deepEqual([detailEvery("train"), detailEvery("today"), detailEvery("phone")], [30_000, 30_000, 3_000]);
 });
@@ -254,4 +279,29 @@ test("details are read again when they're old, for another page, or the mode has
   assert.equal(detailsDue(held, "health", 2_000, "normal"), true);
   assert.equal(detailsDue(held, "network", 31_000, "normal"), true);
   assert.equal(detailsDue({ ...held, id: "phone" }, "phone", 4_000, "normal"), true);
+});
+
+test("an orbit item's words never reach past the stage's edges, whichever side they hang", () => {
+  for (let x = 0; x <= stageSize.width; x += 10) {
+    const left = wordsRoom(x, "left");
+    const right = wordsRoom(x, "right");
+    assert.ok(left >= 0 && left <= wordsWidth && right >= 0 && right <= wordsWidth);
+    if (x - 24 - left < 0 && left > 0) assert.fail(`left words at ${x} start at ${x - 24 - left}`);
+    if (x + 24 + right > stageSize.width && right > 0) assert.fail(`right words at ${x} end at ${x + 24 + right}`);
+  }
+  assert.equal(wordsRoom(200, "left"), 168);
+  assert.equal(wordsRoom(259, "left"), wordsWidth);
+  assert.equal(wordsRoom(1080, "right"), 168);
+  assert.equal(wordsRoom(640, "top"), wordsWidth);
+  assert.equal(wordsRoom(640, "bottom"), wordsWidth);
+  assert.equal(itemBox(200, 375, "left").left, 200 - 24 - wordsWidth);
+});
+
+test("the wall sizes each item's words by the room its slot has, and the song title is clipped inside them", () => {
+  const wallSource = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const wallStyle = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  assert.match(wallSource, /element\.style\.setProperty\("--words-room", `\$\{wordsRoom\(slot\.x, slot\.side\)\}px`\);/);
+  assert.match(wallStyle, /\n\.words \{[^}]*width: var\(--words-room, 200px\);/);
+  assert.match(wallStyle, /\n\.item-value \{[^}]*max-width: 100%;/);
+  assert.match(wallStyle, /\n\.item-note \{[^}]*max-width: 100%;/);
 });

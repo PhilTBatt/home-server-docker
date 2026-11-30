@@ -1,6 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
 import { morningTrainCard, morningView } from "./wall-morning.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -110,8 +110,8 @@ const pages = { opened: null, seen: { opens: null, backs: null }, privateNow: []
 /** @type {{ seq: number, seen: string[], first: boolean, failures: number, sent: string, asking: AbortController | null, spin: number, spinning: import("./wall-wand.js").Spinning | null, frame: number, orbitAway: string | null, orbitAccent: string, hold: { at: number, kind: string, key: string, box: import("./wall-cards.js").Box } | null, fling: import("./wall-wand.js").Fling | null, dropTimer: ReturnType<typeof setTimeout> | null, landTimer: ReturnType<typeof setTimeout> | null, trailTimer: ReturnType<typeof setTimeout> | null, idleTimer: ReturnType<typeof setTimeout> | null, holdTimer: ReturnType<typeof setTimeout> | null }} */
 const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: null, spin: 0, spinning: null, frame: 0, orbitAway: null, orbitAccent: "", hold: null, fling: null, dropTimer: null, landTimer: null, trailTimer: null, idleTimer: null, holdTimer: null };
 
-/** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null }} */
-const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null };
+/** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null, madeIn: string | null }} */
+const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null, madeIn: null };
 
 /**
  * @param {string} id
@@ -125,7 +125,7 @@ async function readDetails(id, mode) {
     if (refused(response)) return;
     const body = response.ok ? await response.json() : null;
     const got = response.ok ? { details: body?.details ?? null, at: typeof body?.at === "string" ? body.at : "" } : response.status === 403 || response.status === 404 ? null : undefined;
-    Object.assign(detail, nextDetails(detail, id, got, Date.now()), { fetchedAt: Date.now() });
+    Object.assign(detail, nextDetails(detail, id, got, Date.now()), { fetchedAt: Date.now(), madeIn: got === undefined ? detail.madeIn : mode });
   } catch {
     Object.assign(detail, nextDetails(detail, id, undefined, Date.now()), { fetchedAt: Date.now() });
   } finally {
@@ -138,9 +138,10 @@ async function readDetails(id, mode) {
  * @param {number} now
  */
 function followDetails(now) {
+  const mode = state.picture?.mode ?? null;
+  Object.assign(detail, guestUnseen(detail, mode));
   const id = pages.opened?.page.id ?? (document.body.classList.contains("morning-on") ? "train" : null);
   if (id === null || !detailPages.includes(id) || detail.asking) return;
-  const mode = state.picture?.mode ?? null;
   if (!detailsDue(detail, id, now, mode)) return;
   void readDetails(id, mode);
 }
@@ -508,6 +509,7 @@ function showOrbit(picture, away, accent) {
     const slot = slots[i];
     element.classList.remove("left", "right", "top-side", "bottom-side");
     element.classList.add(slot.side === "top" ? "top-side" : slot.side === "bottom" ? "bottom-side" : slot.side);
+    element.style.setProperty("--words-room", `${wordsRoom(slot.x, slot.side)}px`);
     const target = `translate(${slot.x}px, ${slot.y}px)`;
     if (element.classList.contains("hidden")) {
       void element.offsetWidth;
@@ -2853,6 +2855,7 @@ async function followPicture(signal) {
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
       state.lastItems = shownItems;
       state.picture = picture;
+      Object.assign(detail, guestUnseen(detail, picture.mode));
       bigTimer.known = picture.bigTimer === true ? rememberTimers(bigTimer.known, picture) : [];
       bigTimer.offsets = picture.bigTimer === true ? offsetsAfter(bigTimer.offsets, picture, Date.now()) : [];
       state.pictureAt = Date.now();

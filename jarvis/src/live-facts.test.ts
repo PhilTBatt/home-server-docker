@@ -314,3 +314,24 @@ test("batched phone alerts add nothing to his live facts, so with NOTIFY_BATCH o
   assert.ok(!liveFacts(all).includes("get_held_notifications"));
   assert.ok(!liveFacts(all).includes("NOTIFY_BATCH"));
 });
+
+test("with reminders on, he's told set a timer is a timer and remind me in isn't, and never in a guest chat", () => {
+  const facts = (guest: boolean) => liveFacts(factsWiring(wiringConfig, { voice: "kokoro", guest, hubOn: !guest, atHub: allAtHub }).input);
+  const line = "When he says set a timer for some minutes, set it with timer true, which the wall shows as its big countdown if that's switched on there; for remind me in or remind me at, leave timer out.";
+  assert.ok(facts(false).includes(line));
+  assert.ok(!facts(true).includes(line));
+  assert.ok(!liveFacts(factsWiring({ ...wiringConfig, reminders: false }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).input).includes(line));
+  assert.ok(!facts(false).includes("puts the wall's big countdown up"), "he can't see WALL_BIG_TIMER, so he isn't promised the big countdown");
+});
+
+test("with his reminder tools on, he isn't also told he can't set reminders or timers, and with them off he still is", () => {
+  const on = liveFacts({ ...all, reminders: true });
+  assert.ok(on.includes("use your reminder tools"), on);
+  assert.ok(!on.includes("set reminders or timers"), on);
+  assert.ok(on.includes("You can't run commands, change files, or browse the web."), on);
+  assert.ok(liveFacts({ ...all, reminders: true, web: "auto" }).includes("You can't run commands, change files, or browse the web beyond that one tool."));
+  assert.ok(liveFacts(all).includes("or set reminders or timers."));
+  const wired = (guest: boolean) => liveFacts(factsWiring(wiringConfig, { voice: "kokoro", guest, hubOn: !guest, atHub: allAtHub }).input);
+  assert.ok(!wired(false).includes("set reminders or timers"));
+  assert.ok(wired(true).includes("set reminders or timers"));
+});

@@ -72,6 +72,8 @@ for name in beszel-agent kokoro piper whisper openwakeword; do
   check "$name is pinned by version and digest" "1" "$(image "$name" | grep -cE "$pinned")"
 done
 check "the Beszel agent is the version and digest checked on 28 Nov" "henrygd/beszel-agent:0.21.2@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a" "$(image beszel-agent)"
+agentversion=$(image beszel-agent | sed -E 's/^[^:]+:([^@]+).*$/\1/')
+check "the Beszel hub is pinned to the agent's version (record 0116)" "henrygd/beszel:$agentversion" "$(image beszel | sed -E 's/@sha256:[0-9a-f]{64}$//')"
 
 security="$repo/api/src/modules/wall/security.ts"
 fact() {

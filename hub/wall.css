@@ -144,7 +144,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 200px;
+  width: var(--words-room, 200px);
   white-space: nowrap;
   transition: opacity 1s ease;
 }
@@ -185,7 +185,7 @@ body {
   font-size: 28px;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 200px;
+  max-width: 100%;
 }
 
 .item-note {
@@ -193,7 +193,7 @@ body {
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 200px;
+  max-width: 100%;
 }
 
 .item-note.good {
@@ -1870,7 +1870,7 @@ body.morning-on .caption {
 }
 
 .morning-kicker {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--yellow);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2030,7 +2030,7 @@ body.morning-on .caption {
 }
 
 .morning-what {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2054,7 +2054,7 @@ body.morning-on .caption {
 }
 
 .morning-train-title {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--yellow);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2072,7 +2072,7 @@ body.morning-on .caption {
 }
 
 .morning-train-sub {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--soft);
 }
 

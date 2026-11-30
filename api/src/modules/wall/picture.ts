@@ -23,7 +23,7 @@ export type Phase = "morning" | "daytime" | "bedtime";
 export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
-export type WallTimer = { text: string; due: string; from: string; oneOff?: boolean };
+export type WallTimer = { text: string; due: string; from: string; timer?: true };
 export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true };
 
 export type WallSources = {
@@ -161,17 +161,13 @@ export function trainItem(train: WallTrain | null): WallItem {
   return { key: "train", label: "Next train", value: train.leaves, note: cut(train.platform === null ? state : `${state} · plat ${train.platform}`, mostNoteChars), colour: train.late ? "warm" : "accent", needs: false };
 }
 
-export function isOneOff(reminder: Reminder): boolean {
-  return reminder.repeat === null && (reminder.firedAt === null || reminder.snoozedTo !== null);
-}
-
-export function timersOf(reminders: Reminder[], now: Date, oneOffs = false): WallTimer[] {
+export function timersOf(reminders: Reminder[], now: Date, flagged = false): WallTimer[] {
   return reminders
     .filter((reminder) => reminder.kind === "reminder")
     .map((reminder) => {
       const due = reminder.snoozedTo ?? reminder.at;
       const from = reminder.snoozedTo !== null && reminder.firedAt !== null ? reminder.firedAt : reminder.createdAt;
-      return { text: cut(reminder.text, mostValueChars), due, from, ...(oneOffs ? { oneOff: isOneOff(reminder) } : {}) };
+      return { text: cut(reminder.text, mostValueChars), due, from, ...(flagged && reminder.timer === true ? { timer: true as const } : {}) };
     })
     .filter((timer): timer is WallTimer => timer.due !== null && Date.parse(timer.due) > now.getTime() && Date.parse(timer.due) - now.getTime() <= timersAheadMs)
     .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))

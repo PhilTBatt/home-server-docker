@@ -917,3 +917,24 @@ test("request_media refuses odd ids, kinds, titles and years without calling the
   for (const args of [{}, { kind: "film" }, { mediaId: 1 }, { mediaId: 0, kind: "film" }, { mediaId: 1.5, kind: "film" }, { mediaId: "45", kind: "film" }, { mediaId: 1_000_000_000, kind: "film" }, { mediaId: 1, kind: "movie" }, { mediaId: 1, kind: "film", title: "" }, { mediaId: 1, kind: "film", title: "a".repeat(81) }, { mediaId: 1, kind: "film", year: 1869 }, { mediaId: 1, kind: "film", year: 2019.5 }]) assert.ok(refused(await callTool("request_media", args)), JSON.stringify(args));
   assert.deepEqual(fake.calls, []);
 });
+
+test("set_reminder passes timer through only when given, refuses anything but true or false, and says when to use it", async () => {
+  const fake = fakeApi();
+  const { callTool, listTools } = await connect(fake);
+  await callTool("set_reminder", { text: "Pasta", at: "2026-01-31T19:10:00Z", timer: true });
+  await callTool("set_reminder", { text: "Bins", at: "2026-01-31T19:00:00Z", timer: false });
+  assert.ok(refused(await callTool("set_reminder", { text: "Pasta", at: "2026-01-31T19:10:00Z", timer: "yes" })));
+  assert.deepEqual(fake.calls, ['POST /reminders {"text":"Pasta","at":"2026-01-31T19:10:00Z","timer":true}', 'POST /reminders {"text":"Bins","at":"2026-01-31T19:00:00Z","timer":false}']);
+  const schema = (await listTools()).find((one) => one.name === "set_reminder")?.inputSchema as { properties: Record<string, { type?: string; description?: string }>; required?: string[] };
+  assert.equal(schema.properties.timer?.type, "boolean");
+  assert.match(schema.properties.timer?.description ?? "", /set a timer for 10 minutes/);
+  assert.match(schema.properties.timer?.description ?? "", /remind me in 10 minutes/);
+  assert.ok(!(schema.required ?? []).includes("timer"));
+});
+
+test("get_reminders says a timer Phil asked for carries timer true, and other reminders have no timer key", async () => {
+  const { listTools } = await connect(fakeApi());
+  const description = (await listTools()).find((one) => one.name === "get_reminders")?.description ?? "";
+  assert.match(description, /timer \(true only on a timer/);
+  assert.match(description, /left out on any other reminder/);
+});

@@ -25,6 +25,8 @@ export const fineStepPx = 10;
 export const heldStepPx = 60;
 export const wordsWidth = 200;
 export const wordsHeight = 72;
+export const wordsGap = 24;
+export const edgeGap = 8;
 export const stageSize = { width: 1280, height: 720 };
 export const cardBox = { left: 700, top: 96, width: 520, height: 420 };
 export const fitChip = { left: 1080, top: 640, width: 160, height: 44 };
@@ -135,6 +137,16 @@ export function cardFor(page, picture, sinceMs) {
   }
   if (page.id === "reminder" && item.value !== "none") return { kind: item.label, title: item.note, facts: [item.value], colour: item.colour, empty: false, by };
   return { kind: item.label, title: item.value, facts: item.note === "" ? [] : [item.note], colour: item.colour, empty: false, by };
+}
+
+/**
+ * @param {number} x
+ * @param {string} side
+ * @returns {number}
+ */
+export function wordsRoom(x, side) {
+  const room = side === "left" ? x - wordsGap - edgeGap : side === "right" ? stageSize.width - x - wordsGap - edgeGap : wordsWidth;
+  return Math.max(0, Math.min(wordsWidth, Math.floor(room)));
 }
 
 /**
@@ -279,6 +291,17 @@ export function nextDetails(held, id, got, now) {
   if (got !== undefined && got !== null) return { id, details: got.details, at: got.at, goodAt: now };
   if (got === undefined && held.id === id && held.details !== null && now - held.goodAt < detailKeptMs) return { ...held };
   return { id, details: null, at: "", goodAt: -Infinity };
+}
+
+/**
+ * @template {HeldDetails & { madeIn?: string | null }} T
+ * @param {T} held
+ * @param {string | null} mode
+ * @returns {T}
+ */
+export function guestUnseen(held, mode) {
+  if (mode !== "guest" || held.details === null || held.madeIn === "guest") return held;
+  return { ...held, details: null, at: "", goodAt: -Infinity };
 }
 
 /**

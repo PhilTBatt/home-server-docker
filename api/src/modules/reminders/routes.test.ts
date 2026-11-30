@@ -39,7 +39,7 @@ test("a body that isn't right is a 400 saying what's allowed, and nothing is set
   const { app, kept } = await buildApp();
   const cases: [unknown, string][] = [
     [[], "Send a JSON object with text and at"],
-    [{ ...body, extra: true }, "Only text, at, repeat, urgent, kind, mode are allowed"],
+    [{ ...body, extra: true }, "Only text, at, repeat, urgent, kind, mode, timer are allowed"],
     [{ ...body, text: "" }, "text must be 1 to 200 characters of plain text"],
     [{ ...body, text: "   " }, "text must be 1 to 200 characters of plain text"],
     [{ ...body, text: "x".repeat(201) }, "text must be 1 to 200 characters of plain text"],
@@ -56,6 +56,10 @@ test("a body that isn't right is a 400 saying what's allowed, and nothing is set
     [{ ...body, kind: "mode" }, "mode must be one of normal, guest, bedtime, gaming, coding, away"],
     [{ ...body, kind: "mode", mode: "party" }, "mode must be one of normal, guest, bedtime, gaming, coding, away"],
     [{ ...body, kind: "mode", mode: "gaming", urgent: true }, "A timed mode switch can't be urgent"],
+    [{ ...body, timer: "yes" }, "timer must be true or false"],
+    [{ ...body, timer: null }, "timer must be true or false"],
+    [{ ...body, kind: "mode", mode: "gaming", timer: true }, "A timed mode switch can't be a timer"],
+    [{ ...body, repeat: "daily", timer: true }, "A timer can't repeat"],
   ];
   for (const [payload, error] of cases) {
     const reply = await app.inject({ method: "POST", url: "/reminders", payload: payload as object });
@@ -120,4 +124,16 @@ test("a body over 1 KB is refused", async () => {
   const { app } = await buildApp();
   const reply = await app.inject({ method: "POST", url: "/reminders", headers: { "content-type": "application/json" }, payload: JSON.stringify({ ...body, pad: "x".repeat(1100) }) });
   assert.equal(reply.statusCode, 413);
+});
+
+test("timer: true is kept and listed, and timer: false or leaving it out sets a reminder exactly as before", async () => {
+  const { app } = await buildApp();
+  assert.deepEqual(readAsked({ text: "Pasta", at: "2026-11-27T12:10:00Z", timer: true }, clock.now), { text: "Pasta", at: new Date("2026-11-27T12:10:00Z"), repeat: null, urgent: false, kind: "reminder", mode: null, timer: true });
+  assert.deepEqual(readAsked({ text: "Pasta", at: "2026-11-27T12:10:00Z", timer: false }, clock.now), { text: "Pasta", at: new Date("2026-11-27T12:10:00Z"), repeat: null, urgent: false, kind: "reminder", mode: null });
+  const timer = await app.inject({ method: "POST", url: "/reminders", payload: { text: "Pasta", at: "2026-11-27T12:10:00Z", timer: true } });
+  assert.deepEqual([timer.statusCode, timer.json().timer], [200, true]);
+  const plain = await app.inject({ method: "POST", url: "/reminders", payload: { ...body, timer: false } });
+  assert.equal("timer" in plain.json(), false);
+  const list = (await app.inject({ method: "GET", url: "/reminders" })).json().reminders as Record<string, unknown>[];
+  assert.deepEqual(list.map((one) => [one.id, one.timer]), [["0000000a", true], ["0000000b", undefined]]);
 });
