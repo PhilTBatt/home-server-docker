@@ -16,3 +16,4 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `deck/presses.json`: press counts per button id (`DECK`), mode 600.
 - `office-days.json`: one-off office or home days (`OFFICE_DAYS`): dates and yes or no only, mode 600.
 - `devices/devices.json` and `devices/names.json`: devices seen (MAC and IP addresses) and your names for them (`DEVICES`, record 0135), mode 600.
+- `xbox/budget.json` and `xbox/kept.json`: the hour's call budget, and the XUID and any wait (`XBOX`, record 0138), mode 600 in a 700 folder.

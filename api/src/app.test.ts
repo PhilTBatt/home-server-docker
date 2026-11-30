@@ -2515,3 +2515,28 @@ test("with EXPLORER on, the hub's token reads GET /explorer, the wall's can't, a
   assert.doesNotMatch(JSON.stringify((await guestApp.inject({ method: "GET", url: "/wall/pages/explorer", cookies: { wall_token: wallToken } })).json()), /192\.168/);
   assert.deepEqual(asked, [false, false, true, true]);
 });
+
+const xboxShown = { platform: "xbox", source: { state: "ok", why: null }, at: "2026-11-29T18:00:00.000Z", online: "online", playing: { id: "1111111111", name: "Test Racer", since: "2026-11-29T17:40:00.000Z", detail: null }, recent: [], achievements: [], budget: { perHour: 120, usedLastHour: 4 } };
+
+function standXbox() {
+  const asked: string[] = [];
+  const xbox = { read: () => (asked.push("read"), xboxShown), refresh: async () => (asked.push("refresh"), xboxShown), get: async () => (asked.push("get"), {}), budget: { perHour: 120, take: () => true, used: () => 0, left: () => 120, load: async () => undefined }, start: () => asked.push("start"), stop: () => asked.push("stop") };
+  return { xbox: xbox as never, asked };
+}
+
+test("with XBOX off, GET /xbox is a 404 saying how to switch it on, and the reader isn't touched", async () => {
+  const { xbox, asked } = standXbox();
+  const app = await buildRealApp({ logger: false, config, xbox });
+  const reply = await app.inject({ method: "GET", url: "/xbox", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Xbox is switched off: set XBOX to on in api/.env" }]);
+  assert.deepEqual(asked, []);
+});
+
+test("with XBOX on, the hub's token reads GET /xbox from the last read, and the wall's token can't", async () => {
+  const { xbox, asked } = standXbox();
+  const app = await buildRealApp({ logger: false, config: { ...config, xbox: { on: true, key: "test-xbox-key-0123456789abcdef" } }, xbox });
+  const reply = await app.inject({ method: "GET", url: "/xbox", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, xboxShown, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/xbox", ...auth })).statusCode, 401);
+  assert.deepEqual(asked, ["read"], "the route only reads what the timer kept");
+});

@@ -309,6 +309,12 @@ test("your GitHub adds nothing to his live facts, so with GITHUB off his instruc
   assert.ok(!liveFacts(all).includes("pull request"));
 });
 
+test("Xbox adds nothing to his live facts, so with XBOX off his instructions are as they were; he finds it through the hub's get_xbox tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("Xbox"));
+  assert.ok(!liveFacts(all).includes("get_xbox"));
+  assert.ok(!liveFacts(all).includes("OpenXBL"));
+});
+
 test("batched phone alerts add nothing to his live facts, so with NOTIFY_BATCH off his instructions are as they were; he finds them through the hub's get_held_notifications tool", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("batch"));
   assert.ok(!liveFacts(all).includes("get_held_notifications"));

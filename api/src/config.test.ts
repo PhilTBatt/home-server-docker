@@ -1331,6 +1331,17 @@ test("NOTIFY_BATCH and NOTIFY_BATCH_MINUTES are refused in the usual words when 
   }
 });
 
+test("XBOX_API_BASE takes only OpenXBL's two bases, xbl.io/api/v2 unless set, and isn't read while Xbox is off", () => {
+  const on = { ...complete, XBOX: "on", XBOX_API_KEY: "test-xbox-key-0123456789abcdef" };
+  assert.equal(readConfig(on).xbox?.base, "https://xbl.io/api/v2");
+  assert.equal(readConfig({ ...on, XBOX_API_BASE: "https://xbl.io/api/v2" }).xbox?.base, "https://xbl.io/api/v2");
+  assert.equal(readConfig({ ...on, XBOX_API_BASE: "https://api.xbl.io/v2" }).xbox?.base, "https://api.xbl.io/v2");
+  for (const bad of ["https://api.xbl.io", "https://xbl.io/api/v2/", "http://api.xbl.io/v2", "https://example.org/api/v2", "xbl.io"]) {
+    assert.throws(() => readConfig({ ...on, XBOX_API_BASE: bad }), { message: "Settings in api/.env with a value that isn't allowed: XBOX_API_BASE (https://xbl.io/api/v2 or https://api.xbl.io/v2)" }, bad);
+  }
+  assert.equal(readConfig({ ...complete, XBOX_API_BASE: "https://example.org" }).xbox, undefined);
+});
+
 test("WALL_VOICE is left out unless set to on, needs WALL=on, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.voice, undefined);
   assert.equal(readConfig({ ...complete, WALL_VOICE: "off" }).wall.voice, undefined);
@@ -1484,4 +1495,18 @@ test("EXPLORER is off unless set, takes only off or on, and needs DEVICES on", (
   assert.deepEqual(readConfig({ ...complete, DEVICES: "on", EXPLORER: "off" }).explorer, { on: false });
   assert.throws(() => readConfig({ ...complete, DEVICES: "on", EXPLORER: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLORER (off or on)" });
   assert.throws(() => readConfig({ ...complete, EXPLORER: "on" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLORER (on needs DEVICES=on too)" });
+});
+
+test("Xbox is off by default, adds nothing to the config while off, and its key isn't read then", () => {
+  assert.equal(readConfig(complete).xbox, undefined);
+  assert.equal(readConfig({ ...complete, XBOX: "off", XBOX_API_KEY: "not a key" }).xbox, undefined);
+});
+
+test("XBOX=on needs an OpenXBL key, refused in the usual words without showing it", () => {
+  assert.throws(() => readConfig({ ...complete, XBOX: "on" }), { message: "Missing settings in api/.env: XBOX_API_KEY" });
+  assert.deepEqual(readConfig({ ...complete, XBOX: "on", XBOX_API_KEY: "test-xbox-key-0123456789abcdef" }).xbox, { on: true, key: "test-xbox-key-0123456789abcdef", base: "https://xbl.io/api/v2" });
+  for (const bad of ["short", "test xbox key 0123456789"]) {
+    assert.throws(() => readConfig({ ...complete, XBOX: "on", XBOX_API_KEY: bad }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: XBOX_API_KEY (the OpenXBL key from xbl.io: 16 to 200 printable characters with no spaces)" && !error.message.includes(bad));
+  }
+  assert.throws(() => readConfig({ ...complete, XBOX: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: XBOX (off or on)" });
 });

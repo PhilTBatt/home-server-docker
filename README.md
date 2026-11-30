@@ -794,6 +794,33 @@ What it can and can't tell:
 - Game and achievement names come from game makers, so they're tidied and cut to 80 characters, and Jarvis and Claude Code are told to read them as untrusted text.
 - The key goes in the request's address (Steam takes no header), so the hub never logs, stores or shows a Steam address: errors are fixed words, the log has counts and milliseconds only, never the key, your Steam ID or a game's name, and tests check that a failure carrying the address doesn't leak it.
 
+### Xbox
+`GET /xbox` (record 0138) reads your Xbox through OpenXBL (xbl.io), a third-party service that isn't run by Microsoft: what you're playing now, your recent games and your achievements. One switch, off by default. With it off nothing changes: `GET /xbox` is a 404 that says so, and OpenXBL isn't asked. `GET /xbox` needs the hub's token (never the wall's), and Claude Code and Jarvis read it with the `get_xbox` tool. This is a new outside connection, outbound only, to OpenXBL (`https://xbl.io/api/v2` unless `XBOX_API_BASE` says otherwise), with a key that has access to your Xbox account.
+- `XBOX`: `off` unless set, or `on`.
+- `XBOX_API_KEY`, needed while `XBOX=on`: your OpenXBL key, a secret.
+- `XBOX_API_BASE`: `https://xbl.io/api/v2` unless set, or `https://api.xbl.io/v2`. Nothing else is allowed. OpenXBL's own API list (github.com/OpenXBL/Docs, checked November 2026) gives its paths as `/api/v2/...` on its own site, xbl.io, with no other host, so that's the default; older write-ups use `api.xbl.io/v2`. Check which answers with step 3 below.
+
+Getting the key (you do this in your own browser, so the hub never sees your Microsoft password):
+1. Go to xbl.io and sign in with the Microsoft account your Xbox uses. OpenXBL asks to verify a phone number.
+2. Copy the API key from its dashboard once into `api/.env` as `XBOX_API_KEY`, and restart the API.
+3. Check the base, from the repo's folder on the server. This prints only a status code, never the key: the key goes from `api/.env` straight into curl's header, so it isn't on the command line, in your shell's history or on the screen. Each run is one of OpenXBL's 150 calls an hour.
+   ```
+   curl -s -o /dev/null -w '%{http_code}\n' -H @<(sed -n 's/^XBOX_API_KEY=/x-authorization: /p' api/.env) https://xbl.io/api/v2/account
+   ```
+   `200` means that base works: leave `XBOX_API_BASE` unset. `401` or `403` means the base is right but the key isn't (step 2 again; if the key in `api/.env` has quotes round it, take them off). Anything else (`404`, a `3xx` redirect, which the hub never follows, or `000`, no answer): run it again with `https://api.xbl.io/v2/account` at the end, and if that says `200`, set `XBOX_API_BASE=https://api.xbl.io/v2` and restart the API.
+4. If anything looks wrong, make a new key on xbl.io, which ends the old one, and put the new one in `api/.env`. OpenXBL deletes your account and its data when you ask its support.
+
+What the key can do: more than reading. OpenXBL's own API list (its OpenAPI file, checked in November 2026) uses the same key to send messages, add and remove friends, create clubs and change clips' privacy, and it doesn't say how it holds your account's access. The hub only ever asks four fixed read-only addresses, all GETs to the one base in `XBOX_API_BASE` and never following a redirect: your account (once, for your XUID), your presence, your title history and one game's achievements. Anything else is refused before it's asked, and a test proves it. The key only goes in each request's header, never in a log, an error, a reply or the wall.
+
+What's read, all on a timer and never per request:
+- Presence every 5 minutes: online, away or offline, and the game in full view, if any (not the Home screen), with the game's own words about what you're doing. `since` is when the hub first saw you playing that game, so the session's length.
+- Your title history every 30 minutes, or when the game changes: up to 10 games, newest first, each with when you last played and its achievement and gamerscore counts. Xbox gives no play time.
+- A game's achievements only when its unlocked count moves, for your 3 most recent games, at most 2 games a round: the 20 newest unlocked across them, each with its game, name, when and its gamerscore.
+
+The budget: every Xbox call on the hub takes one from a shared budget of 120 an hour (OpenXBL's free tier is 150), kept in `api/data/xbox/budget.json` so a restarting API doesn't get a fresh hour; once it's used up nothing more is asked until calls age out. In use it's about 15 to 20 an hour. When OpenXBL says to wait, the hub waits (at least a minute, at most an hour). `budget` in the reply says how many were used in the last hour. `api/data/xbox/kept.json` keeps only your XUID and any wait, never the key or the replies; both files are mode 600 in a 700 folder.
+
+The last good read is kept in memory: if OpenXBL can't be read, `GET /xbox` keeps it, with why in fixed words. The log has counts and milliseconds only, never the key, your XUID, your gamertag or a game's name. Game names and the games' own words are tidied and cut to 80 characters, and Jarvis and Claude Code are told to read them as untrusted text.
+
 ### Jarvis's spend
 The spend watcher (record 0114) adds up what Jarvis spends of your Anthropic API credit, from his own answer log, and warns your phone when it nears a limit you set. Two switches, both off by default; with either off nothing changes, `GET /spend` is a 404 that says so, and Jarvis neither adds anything up nor tells the hub.
 - `SPEND` in `api/.env`: `off` unless set, or `on`. It needs `NTFY_TOPIC`, since the warnings go to your phone.
