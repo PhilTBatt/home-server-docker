@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#080C13">
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <title>Pong</title>
+    <link rel="stylesheet" href="pong.css">
+    <script type="module" src="pong.js"></script>
+  </head>
+  <body>
+    <main class="pp">
+      <h1>Pong</h1>
+      <section id="pp-join" class="pp-join" hidden>
+        <form id="pp-join-form" class="pp-form">
+          <label for="pp-code">The code on the wall</label>
+          <input id="pp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" required>
+          <button type="submit">Join</button>
+        </form>
+        <button id="pp-start" class="pp-quiet" type="button">Start a game</button>
+      </section>
+      <section id="pp-pad" class="pp-pad" hidden>
+        <h2 id="pp-title"></h2>
+        <p id="pp-line"></p>
+        <div id="pp-area" class="pp-area" role="slider" aria-label="Your paddle" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" tabindex="0">
+          <span id="pp-paddle" class="pp-paddle"></span>
+        </div>
+        <div class="pp-buttons">
+          <button id="pp-allow" type="button" hidden>Use the phone's tilt</button>
+          <button id="pp-centre" type="button">Centre the tilt</button>
+          <button id="pp-leave" class="pp-quiet" type="button">Leave the game</button>
+        </div>
+      </section>
+      <p id="pp-message" class="pp-message" aria-live="polite">Loading...</p>
+    </main>
+  </body>
+</html>

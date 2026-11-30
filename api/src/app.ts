@@ -115,6 +115,7 @@ import { createTeach, withTeachCard, type Teach } from "./modules/teach/teach.js
 import { teachRoutes } from "./modules/teach/routes.js";
 import { createDeck, type Deck } from "./modules/deck/deck.js";
 import { deckRoutes } from "./modules/deck/routes.js";
+import { gameOpenRoutes, gameWallRead, games } from "./modules/games/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
 export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string }) {
@@ -138,6 +139,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
 
   app.addHook("onRequest", async (request, reply) => {
     if (request.routeOptions.url === "/auth/login" || request.routeOptions.url === "/auth/logout" || request.routeOptions.url === "/wall/pair" || request.routeOptions.url === "/wall/logout") return;
+    if (gameOpenRoutes.has(`${request.method} ${request.routeOptions.url}`)) return;
 
     const bearer = tokenFromHeader(request.headers.authorization);
     const held = request.cookies[sessionCookie];
@@ -154,6 +156,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     }
     const shown = bearer ?? request.cookies[wallCookie] ?? "";
     if (options.config.features.wall && wallReads.has(`${request.method} ${request.routeOptions.url}`) && isAuthorized(shown, options.config.wall.token)) return;
+    if (options.config.features.wall && `${request.method} ${request.routeOptions.url}` === gameWallRead && isAuthorized(shown, options.config.wall.token)) return;
     if (request.headers.authorization !== undefined || request.cookies.hub_token !== undefined || request.cookies[wallCookie] !== undefined || (loginSessions !== undefined && held !== undefined)) tally.add("token", new Date());
     if (loginSessions !== undefined) {
       if (request.cookies.hub_token !== undefined) reply.clearCookie("hub_token", clearCookieFlags(guarded));
@@ -329,6 +332,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(wand, { on: features.wall && options.config.wall.wand, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
+  app.register(games, { on: features.wall && options.config.wall.games === true, guard: options.config.login.guard });
   const spendStore = options.config.spend.on ? (options.spend ?? createSpend({ file: options.spendFile, log: (facts, line) => app.log.warn({ spend: facts }, line) })) : undefined;
   const explainer = options.config.explain?.on === true && features.chores ? (options.explainer ?? createExplainer({
     dir: options.explainDir ?? choresDir,
