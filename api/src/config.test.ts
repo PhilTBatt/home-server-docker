@@ -1304,3 +1304,15 @@ test("WALL_VOICE is left out unless set to on, needs WALL=on, and anything else 
   assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_VOICE: "on" }), /WALL_VOICE \(on needs WALL=on too\)/);
   for (const value of ["yes", "On", "wall"]) assert.throws(() => readConfig({ ...complete, WALL_VOICE: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_VOICE (off or on)" }, value);
 });
+
+test("NIGHTLY_TESTS is left out unless set to on, at 04:00 unless NIGHTLY_TESTS_AT says, and needs CHORES and the ntfy topic", () => {
+  assert.ok(!("nightly" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("nightly" in readConfig({ ...complete, NIGHTLY_TESTS: "off", NIGHTLY_TESTS_AT: "nonsense" })));
+  assert.deepEqual(readConfig({ ...complete, NIGHTLY_TESTS: "on" }).nightly, { on: true, at: 240 });
+  assert.deepEqual(readConfig({ ...complete, NIGHTLY_TESTS: "on", NIGHTLY_TESTS_AT: "02:30" }).nightly, { on: true, at: 150 });
+  assert.equal(Object.keys(readConfig({ ...complete, NIGHTLY_TESTS: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
+  assert.throws(() => readConfig({ ...complete, NIGHTLY_TESTS: "on", CHORES: "off" }), { message: "Settings in api/.env with a value that isn't allowed: NIGHTLY_TESTS (on needs CHORES=on too)" });
+  assert.throws(() => readConfig({ ...allOff, CHORES: "on", NIGHTLY_TESTS: "on", NTFY_TOPIC: undefined }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NIGHTLY_TESTS: value }), { message: "Settings in api/.env with a value that isn't allowed: NIGHTLY_TESTS (off or on)" }, value);
+  for (const value of ["4:00", "24:00", "04:60", "0400", "four"]) assert.throws(() => readConfig({ ...complete, NIGHTLY_TESTS: "on", NIGHTLY_TESTS_AT: value }), { message: "Settings in api/.env with a value that isn't allowed: NIGHTLY_TESTS_AT (the London time the tests run each night, a 24-hour time like 04:00)" }, value);
+});

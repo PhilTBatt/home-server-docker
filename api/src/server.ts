@@ -23,6 +23,8 @@ import { remindersFor } from "./modules/reminders/setup.js";
 import { projectorFor } from "./modules/projector/setup.js";
 import { tickMs as reminderTickMs } from "./modules/reminders/reminders.js";
 import { choresFor } from "./modules/chores/setup.js";
+import { nightlyFor } from "./modules/chores/nightly-setup.js";
+import { nightlyTickMs } from "./modules/chores/nightly.js";
 import { createSessions } from "./modules/sessions/sessions.js";
 import { createEventFeed, createEventStore } from "./modules/events/feed.js";
 import { morningFor } from "./modules/morning/setup.js";
@@ -77,6 +79,13 @@ const chores = config.features.chores
     }, undefined, config.features.switches)
   : undefined;
 
+const nightly = chores !== undefined && config.nightly?.on === true
+  ? nightlyFor(config.nightly, chores, config.ntfyTopic, {
+      info: (fields, message) => app.log.info(fields, message),
+      warn: (fields, message) => app.log.warn(fields, message),
+    })
+  : undefined;
+
 const sessions = config.features.sessions
   ? createSessions({
       log: {
@@ -122,7 +131,7 @@ const batcher = config.notifyBatch?.on === true
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast, github, batcher });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast, github, batcher, nightly });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -161,6 +170,15 @@ if (reminders !== undefined) {
 if (projector !== undefined) await projector.start();
 
 if (morning !== undefined) await morning.load(new Date());
+
+if (nightly !== undefined) {
+  await nightly.load(new Date());
+  setInterval(() => {
+    nightly.tick(new Date()).catch((error: unknown) => {
+      app.log.error(error, "nightly tests check failed");
+    });
+  }, nightlyTickMs);
+}
 
 await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");

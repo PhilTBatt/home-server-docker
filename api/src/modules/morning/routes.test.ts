@@ -69,3 +69,21 @@ test("the body must be exactly a JSON object with by, phone or voice, and small"
   assert.equal((await app.inject({ method: "POST", url: "/morning/up", headers: { "content-type": "application/json" }, payload: JSON.stringify({ by: "phone", pad: "x".repeat(bodyLimit) }) })).statusCode, 413);
   assert.deepEqual(saves, []);
 });
+
+test("with the nightly tests on, GET /morning and the I'm up and five more minutes answers carry them as nightly; without, nothing is added", async () => {
+  const clock = { now: new Date("2026-11-30T06:50:00.000Z") };
+  const kept = createMorning({ settings: { at: 6 * 60 + 45, days: ["mon", "tue", "wed", "thu", "fri"] }, store: { load: async () => "missing", save: async () => {} } });
+  const nightly = { at: "04:00", day: "2026-11-30", fresh: true, state: "passed" as const, endedAt: "2026-11-30T04:10:30Z", failed: [], timedOut: false, missed: null };
+  const asked: string[] = [];
+  const app = Fastify();
+  app.register(morning, { prefix: "/morning", features: allOn, morning: kept, nightly: (at) => (asked.push(at.toISOString()), nightly), now: () => clock.now });
+  const got = await app.inject({ method: "GET", url: "/morning" });
+  assert.deepEqual([got.json().phase, got.json().nightly], ["speaking", nightly]);
+  const snoozed = await app.inject({ method: "POST", url: "/morning/snooze", payload: { by: "phone" } });
+  assert.deepEqual([snoozed.json().phase, snoozed.json().nightly], ["snoozed", nightly]);
+  const up = await app.inject({ method: "POST", url: "/morning/up", payload: { by: "phone" } });
+  assert.deepEqual([up.json().phase, up.json().nightly], ["up", nightly]);
+  assert.deepEqual(asked, Array(3).fill("2026-11-30T06:50:00.000Z"));
+  const plain = buildApp(createMorning({ settings: { at: 6 * 60 + 45, days: ["mon"] }, store: { load: async () => "missing", save: async () => {} } }), allOn, () => clock.now);
+  assert.ok(!("nightly" in (await plain.inject({ method: "GET", url: "/morning" })).json()));
+});

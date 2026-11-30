@@ -1,6 +1,7 @@
 import type { RepoReport } from "../catchup/catchup.js";
 import type { ChoreResult } from "../chores/chores.js";
 import { londonNow } from "../trains/alerts.js";
+import type { NightlyView } from "../chores/nightly.js";
 
 export const codeSuites = [
   { id: "api", name: "The API" },
@@ -19,7 +20,7 @@ export type Tests = { at: string; ok: boolean; timedOut: boolean; suites: Suite[
 export type HeatDay = { day: string; weekday: string; count: number; known: boolean };
 export type LatestCommit = { sha: string; what: string; at: string; repo: string };
 export type Commits = { days: HeatDay[]; total: number; more: boolean; latest: LatestCommit[]; repos: number; failed: string[] } | { none: "catch-up-off" | "no-repos" };
-export type CodePage = { kind: "code"; tests: Tests; commits: Commits };
+export type CodePage = { kind: "code"; tests: Tests; commits: Commits; nightly?: NightlyView };
 
 function cut(text: string, most: number): string {
   const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
@@ -84,6 +85,6 @@ export function commitsOf(reports: RepoReport[] | null, now: Date): Commits {
   return { days, total: days.reduce((sum, day) => sum + day.count, 0), more, latest: all.slice(0, latestShown), repos: reports.length, failed };
 }
 
-export function codePage(tests: Tests, commits: Commits): CodePage {
-  return { kind: "code", tests, commits };
+export function codePage(tests: Tests, commits: Commits, nightly?: NightlyView): CodePage {
+  return nightly === undefined ? { kind: "code", tests, commits } : { kind: "code", tests, commits, nightly };
 }

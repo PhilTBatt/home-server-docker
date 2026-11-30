@@ -38,6 +38,7 @@ const readPaths: Record<string, string> = {
   get_mode: "/mode",
   get_held_notifications: "/notify/held",
   get_reminders: "/reminders",
+  get_nightly_tests: "/chores/nightly",
   get_sessions: "/sessions",
   get_events: "/events/today",
   get_network: "/network",
@@ -930,6 +931,18 @@ test("set_reminder passes timer through only when given, refuses anything but tr
   assert.match(schema.properties.timer?.description ?? "", /set a timer for 10 minutes/);
   assert.match(schema.properties.timer?.description ?? "", /remind me in 10 minutes/);
   assert.ok(!(schema.required ?? []).includes("timer"));
+});
+
+test("get_nightly_tests asks GET /chores/nightly, returns it as text, takes no input, says it only reads, names its states and its switch", async () => {
+  const view = { at: "04:00", day: "2026-11-30", fresh: true, state: "failed", endedAt: "2026-11-30T04:10:30Z", failed: ["jarvis"], timedOut: false, missed: null };
+  const fake = fakeApi(view);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_nightly_tests");
+  for (const words of [/NIGHTLY_TESTS_AT/, /passed, failed or missed/, /api, mcp, jarvis, ears/, /home-hub-runner@<user>.path/, /isn't urgent/, /It only reads/, /NIGHTLY_TESTS, off by default, which needs CHORES/, /404/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_nightly_tests", {});
+  assert.deepEqual(fake.calls, ["GET /chores/nightly"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(view));
 });
 
 test("get_reminders says a timer Phil asked for carries timer true, and other reminders have no timer key", async () => {

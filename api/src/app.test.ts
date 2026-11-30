@@ -2091,3 +2091,30 @@ test("WALL_VOICE: the wall's token hears of and takes the newest clip of his voi
   assert.equal((await off.inject({ method: "GET", url: "/wall/voice/next?after=0", ...asWall })).statusCode, 404);
   assert.equal((await off.inject({ method: "POST", url: "/wall/voice", headers: { ...goodHeader, "content-type": "audio/wav" }, payload: wav })).statusCode, 404);
 });
+
+test("with NIGHTLY_TESTS off, GET /chores/nightly is a 404, the morning and the code page are as they were, even when a nightly is passed in", async () => {
+  const view = { at: "04:00", day: "2026-11-30", fresh: true, state: "failed" as const, endedAt: "2026-11-30T04:10:30Z", failed: ["jarvis" as const], timedOut: false, missed: null };
+  const nightly = { load: async () => {}, tick: async () => {}, view: () => view };
+  const morning = createMorning({ settings: config.morning, store: { load: async () => "missing", save: async () => {} } });
+  for (const app of [await buildRealApp({ logger: false, config, morning }), await buildRealApp({ logger: false, config, morning, nightly }), await buildRealApp({ logger: false, config: { ...config, nightly: { on: true, at: 240 }, features: { ...config.features, chores: false } }, morning, nightly })]) {
+    const reply = await app.inject({ method: "GET", url: "/chores/nightly", headers: goodHeader });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The nightly tests are switched off: set NIGHTLY_TESTS to on in api/.env, with CHORES=on" }]);
+    assert.ok(!("nightly" in (await app.inject({ method: "GET", url: "/morning", headers: goodHeader })).json()));
+    assert.ok(!("nightly" in (await app.inject({ method: "GET", url: "/wall/pages/code", cookies: { wall_token: wallToken } })).json().details));
+  }
+});
+
+test("with NIGHTLY_TESTS on, the hub's token reads GET /chores/nightly and the wall's can't; the morning and the code page carry the same view", async () => {
+  const view = { at: "04:00", day: "2026-11-30", fresh: true, state: "failed" as const, endedAt: "2026-11-30T04:10:30Z", failed: ["jarvis" as const], timedOut: false, missed: null };
+  const nightly = { load: async () => {}, tick: async () => {}, view: () => view };
+  const morning = createMorning({ settings: config.morning, store: { load: async () => "missing", save: async () => {} } });
+  const app = await buildRealApp({ logger: false, config: { ...config, nightly: { on: true, at: 240 } }, morning, nightly });
+  const reply = await app.inject({ method: "GET", url: "/chores/nightly", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, view, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/chores/nightly", ...auth })).statusCode, 401);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/morning", headers: goodHeader })).json().nightly, view);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/code", cookies: { wall_token: wallToken } })).json().details.nightly, view);
+  assert.equal((await app.inject({ method: "GET", url: "/chores/0123456789abcdef", headers: goodHeader })).statusCode, 404, "a chore's own id is still read as before");
+  const picture = (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${wallToken}` } })).json();
+  assert.deepEqual(Object.keys(picture.morning ?? {}), ["phase", "at", "snoozedUntil"], "the wall's picture of the morning is unchanged");
+});

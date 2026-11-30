@@ -29,6 +29,8 @@ import { talk } from "./modules/talk/routes.js";
 import type { Reminders } from "./modules/reminders/reminders.js";
 import { chores } from "./modules/chores/routes.js";
 import type { Chores } from "./modules/chores/chores.js";
+import type { Nightly } from "./modules/chores/nightly.js";
+import { nightlyRoutes } from "./modules/chores/nightly-routes.js";
 import { sessions } from "./modules/sessions/routes.js";
 import type { Sessions } from "./modules/sessions/sessions.js";
 import { spotify, type SpotifyParts } from "./modules/spotify/routes.js";
@@ -93,7 +95,7 @@ import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; batcher?: Batcher; wallVoice?: WallVoice }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -183,7 +185,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching });
   app.register(modes, { prefix: "/mode", features: options.config.features, modes: options.config.features.modes ? options.modes : undefined });
   app.register(reminders, { prefix: "/reminders", features: options.config.features, reminders: options.config.features.reminders ? options.reminders : undefined });
-  app.register(morning, { prefix: "/morning", features: options.config.features, morning: options.config.features.morning ? options.morning : undefined });
+  const nightly = options.config.nightly?.on === true && options.config.features.chores ? options.nightly : undefined;
+  app.register(nightlyRoutes, { prefix: "/chores", nightly });
+  app.register(morning, { prefix: "/morning", features: options.config.features, morning: options.config.features.morning ? options.morning : undefined, nightly: nightly === undefined ? undefined : (now) => nightly.view(now) });
   app.register(projector, { prefix: "/projector", features: options.config.features, projector: options.config.features.projector ? options.projector : undefined });
   app.register(chores, { prefix: "/chores", features: options.config.features, chores: options.config.features.chores ? options.chores : undefined });
   app.register(sessions, { prefix: "/sessions", features: options.config.features, sessions: options.config.features.sessions ? options.sessions : undefined });
@@ -268,7 +272,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       const now = new Date();
       const choresOn = features.chores && options.chores !== undefined;
       const [result, reports] = await Promise.all([choresOn ? (options.chores as Chores).latest("run-tests").catch(() => null) : null, features.catchUp ? catchingUp.commits(heatDays, now) : null]);
-      return codePage(testsOf(result, choresOn), commitsOf(reports, now));
+      return codePage(testsOf(result, choresOn), commitsOf(reports, now), nightly?.view(now));
     },
     network: networkReader === undefined ? undefined : async () => networkReader.page(guestNow()),
     media: mediaReader === undefined ? undefined : async () => mediaReader.page(),

@@ -104,3 +104,14 @@ test("times read as today with the clock, or the day and date, in London", () =>
   assert.equal(whenWords("2026-11-29T23:30:00Z", now), "Sun 29 Nov, 23:30");
   assert.equal(whenWords("2026-06-30T23:30:00Z", new Date("2026-07-01T10:00:00Z")), "today, 00:30", "in summer, London is an hour ahead");
 });
+
+test("with the nightly tests on, the code page's first pill says every suite passed or names the one that failed; without, the pills are as they were", () => {
+  const fixture = JSON.parse('{"kind":"code","tests":{"none":"not-run"},"commits":{"none":"catch-up-off"},"nightly":{"at":"04:00","day":"2026-11-30","fresh":true,"state":"failed","endedAt":"2026-11-30T04:10:30Z","failed":["jarvis"],"timedOut":false,"missed":null}}');
+  assert.equal(isCodePage(fixture), true);
+  assert.deepEqual(codeView(fixture, now).pills, [{ text: "The 04:00 tests: Jarvis failed", tone: "warn" }]);
+  const passed = { ...page(), nightly: { ...fixture.nightly, state: "passed", failed: [] } };
+  assert.equal(isCodePage(passed), true);
+  assert.deepEqual(codeView(passed, now).pills[0], { text: "The 04:00 tests: every suite passed", tone: "good" });
+  assert.deepEqual(codeView(page(), now).pills.map((pill) => pill.text), codeView(passed, now).pills.slice(1).map((pill) => pill.text));
+  for (const nightly of [null, { ...fixture.nightly, failed: ["rm"] }, { ...fixture.nightly, state: "odd" }]) assert.equal(isCodePage({ ...fixture, nightly }), false, JSON.stringify(nightly));
+});

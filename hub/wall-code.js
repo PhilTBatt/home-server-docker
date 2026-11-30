@@ -1,4 +1,5 @@
 // @ts-check
+import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 
 export const codeSuiteIds = ["api", "mcp", "jarvis", "ears"];
 export const weekdayIds = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -12,7 +13,7 @@ export const skylineShortest = 38;
  * @typedef {{ day: string, weekday: string, count: number, known: boolean }} HeatDay
  * @typedef {{ sha: string, what: string, at: string, repo: string }} LatestCommit
  * @typedef {{ days: HeatDay[], total: number, more: boolean, latest: LatestCommit[], repos: number, failed: string[] } | { none: string }} Commits
- * @typedef {{ kind: "code", tests: Tests, commits: Commits }} CodePage
+ * @typedef {{ kind: "code", tests: Tests, commits: Commits, nightly?: import("./nightly-tests.js").NightlyView }} CodePage
  * @typedef {{ id: string, name: string, count: string, height: number, left: number, failing: boolean }} BarView
  * @typedef {{ col: number, row: number, level: number, today: boolean, unknown: boolean, title: string }} CellView
  * @typedef {{ sha: string, what: string, where: string }} CommitView
@@ -80,7 +81,7 @@ function isCommits(commits) {
  * @returns {value is CodePage}
  */
 export function isCodePage(value) {
-  return isObject(value) && value.kind === "code" && isTests(value.tests) && isCommits(value.commits);
+  return isObject(value) && value.kind === "code" && isTests(value.tests) && isCommits(value.commits) && (!("nightly" in value) || isNightlyView(value.nightly));
 }
 
 const dayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short" });
@@ -117,6 +118,10 @@ export function levelOf(count) {
 export function codeView(page, now) {
   /** @type {{ text: string, tone: string }[]} */
   const pills = [];
+  if (page.nightly !== undefined) {
+    const shows = nightlyShows(page.nightly);
+    pills.push({ text: shows.text.replace(/\.$/, ""), tone: shows.tone });
+  }
   let testsTitle = "Tests, as a skyline";
   let testsEmpty = "";
   /** @type {BarView[]} */

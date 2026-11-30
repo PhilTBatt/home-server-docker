@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import { isMorningBy, type Morning, type MorningBy } from "./morning.js";
+import type { NightlyView } from "../chores/nightly.js";
 
 export const bodyLimit = 1024;
 export const morningOff = { error: "The morning is switched off" };
@@ -13,12 +14,13 @@ function byOf(body: unknown): MorningBy | null {
   return isMorningBy(fields.by) ? fields.by : null;
 }
 
-export const morning: FastifyPluginAsync<{ features: Features; morning?: Morning; now?: () => Date }> = async (app, options) => {
+export const morning: FastifyPluginAsync<{ features: Features; morning?: Morning; nightly?: (now: Date) => NightlyView; now?: () => Date }> = async (app, options) => {
   const now = options.now ?? (() => new Date());
 
   app.get("/", { logLevel: "warn" }, async (_request, reply) => {
     if (!options.features.morning || options.morning === undefined) return reply.code(404).send(morningOff);
-    return reply.header("cache-control", "no-store").send(options.morning.view(now()));
+    const at = now();
+    return reply.header("cache-control", "no-store").send(options.nightly === undefined ? options.morning.view(at) : { ...options.morning.view(at), nightly: options.nightly(at) });
   });
 
   for (const action of ["up", "snooze"] as const) {
@@ -28,7 +30,7 @@ export const morning: FastifyPluginAsync<{ features: Features; morning?: Morning
       if (by === null) return reply.code(400).send(morningByWrong);
       const answer = action === "up" ? await options.morning.up(by, now()) : await options.morning.snooze(by, now());
       if ("refused" in answer) return reply.code(409).send({ error: answer.refused });
-      return answer.view;
+      return options.nightly === undefined ? answer.view : { ...answer.view, nightly: options.nightly(now()) };
     });
   }
 };

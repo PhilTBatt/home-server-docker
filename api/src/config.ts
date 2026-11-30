@@ -14,6 +14,7 @@ import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem
 import { defaultKumaUrl, kumaSlug, readKumaUrl, type KumaSettings } from "./modules/kuma/settings.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
 import { defaultBatchMinutes, leastBatchMinutes, mostBatchMinutes, readBatchMinutes, type BatchSettings } from "./modules/notify/batch.js";
+import { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./modules/chores/nightly-settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
 export type Features = {
@@ -114,6 +115,7 @@ export type Config = {
   github: GithubSettings;
   spend: { on: boolean };
   notifyBatch?: BatchSettings;
+  nightly?: NightlySettings;
   features: Features;
 };
 
@@ -235,7 +237,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     switches: readSwitch(switchKeys.switches),
   };
   const spend = { on: readChoice("SPEND", ["off", "on"] as const, false) === "on" };
-  const ntfyTopic = read("NTFY_TOPIC", spend.on || features.alerts || features.dailySummary || features.deals || features.findPhone || features.trainAlerts || features.expiryAlerts || features.watchers || features.reminders);
+  const nightlyOn = readChoice("NIGHTLY_TESTS", ["off", "on"] as const, false) === "on";
+  const ntfyTopic = read("NTFY_TOPIC", nightlyOn || spend.on || features.alerts || features.dailySummary || features.deals || features.findPhone || features.trainAlerts || features.expiryAlerts || features.watchers || features.reminders);
   const healthcheckUrl = read("HEALTHCHECK_URL", features.heartbeat);
   const deals: DealSettings = {
     seen: readChoice("DEALS_SEEN", ["memory", "disk"], features.deals),
@@ -426,6 +429,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const batchText = batchOn ? read("NOTIFY_BATCH_MINUTES", false) : "";
   const batchMinutes = readBatchMinutes(batchText);
   if (batchMinutes === null) notAllowed.push(`NOTIFY_BATCH_MINUTES (how many minutes the phone alerts that aren't urgent are held for before they're sent together, a whole number from ${leastBatchMinutes} to ${mostBatchMinutes}, like 30)`);
+  if (nightlyOn && !features.chores) notAllowed.push("NIGHTLY_TESTS (on needs CHORES=on too)");
+  const nightlyText = nightlyOn ? read("NIGHTLY_TESTS_AT", false) : "";
+  const nightlyAt = nightlyText === "" ? defaultNightlyAt : readNightlyAt(nightlyText);
+  if (nightlyAt === null) notAllowed.push("NIGHTLY_TESTS_AT (the London time the tests run each night, a 24-hour time like 04:00)");
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -433,5 +440,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), features };
 }

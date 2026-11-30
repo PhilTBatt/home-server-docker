@@ -101,3 +101,15 @@ test("a repo GitHub couldn't give is named, a long message is cut, and odd chara
   assert.deepEqual(commitsOf([], now), { none: "no-repos" });
   assert.deepEqual(codePage({ none: "not-run" }, { none: "no-repos" }), { kind: "code", tests: { none: "not-run" }, commits: { none: "no-repos" } });
 });
+
+test("the code page carries the nightly tests' view only when it's given, with these keys and types, for the hub's pasted fixture", () => {
+  const tests = testsOf(result(), true);
+  const commits = commitsOf(null, now);
+  assert.ok(!("nightly" in codePage(tests, commits)));
+  const nightly = { at: "04:00", day: "2026-11-30", fresh: true, state: "failed" as const, endedAt: "2026-11-30T04:10:30Z", failed: ["jarvis" as const], timedOut: false, missed: null };
+  const page = codePage(tests, commits, nightly);
+  assert.deepEqual(Object.keys(page), ["kind", "tests", "commits", "nightly"]);
+  const shown = JSON.parse(JSON.stringify(page.nightly)) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(shown), ["at", "day", "fresh", "state", "endedAt", "failed", "timedOut", "missed"]);
+  assert.deepEqual(Object.values(shown).map((value) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)), ["string", "string", "boolean", "string", "string", "array", "boolean", "null"]);
+});

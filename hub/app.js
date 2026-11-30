@@ -2,6 +2,7 @@
 import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
+import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { todayLines } from "./today.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
@@ -391,6 +392,7 @@ const devicesStatus = byId("devices-status");
 const projectorCard = byId("projector-card");
 const morningCard = byId("morning-card");
 const morningLine = byId("morning-line");
+const morningTests = byId("morning-tests");
 const morningUp = /** @type {HTMLButtonElement} */ (byId("morning-up"));
 const morningSnooze = /** @type {HTMLButtonElement} */ (byId("morning-snooze"));
 const projectorState = byId("projector-state");
@@ -1961,6 +1963,9 @@ function showMorning(view) {
   morningLine.textContent = shows.line;
   morningUp.hidden = !shows.up;
   morningSnooze.hidden = !shows.snooze;
+  const nightly = /** @type {{ nightly?: unknown }} */ (view).nightly;
+  morningTests.hidden = !isNightlyView(nightly);
+  morningTests.textContent = isNightlyView(nightly) ? nightlyShows(nightly).text : "";
 }
 
 async function loadMorning() {

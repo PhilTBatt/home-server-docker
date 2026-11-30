@@ -76,6 +76,11 @@ export const readTools: ReadTool[] = [
     path: "/reminders",
   },
   {
+    name: "get_nightly_tests",
+    description: "Last night's self-test: with NIGHTLY_TESTS on, the hub asks the server's runner for the run-tests chore at the same London time each night (at, 04:00 unless NIGHTLY_TESTS_AT says). day is the London day it was asked for (null before the first), fresh is whether that's the last time it was due, state is none, waiting, running, passed, failed or missed, endedAt is when it ended, failed lists the suites that failed (api, mcp, jarvis, ears), timedOut says it ran out of time, and missed says why it didn't run: busy (another chore had the runner the whole hour), runner (the runner didn't pick it up: is home-hub-runner@<user>.path enabled?), refused, unwritten, stopped or lost. A failed or missed night sends Phil's phone one alert that isn't urgent, so bedtime and batching hold it. The counts are in the run-tests chore's own result, through get_chore. It only reads: nothing here runs the tests. Fails with a 404 while it's off (NIGHTLY_TESTS, off by default, which needs CHORES).",
+    path: "/chores/nightly",
+  },
+  {
     name: "get_sessions",
     description: "Phil's Claude Code sessions that tell the hub how they're doing, through their hooks: each one's name, state (waiting: it's waiting on Phil, for an answer or a permission; working; stopped), since (when it got to that state) and lastSeen. Kept in memory only, so a restart of the API forgets them until each session's next change. Start or stop one with run_chore and session-start-<name> or session-stop-<name>. Fails with a 404 while sessions are switched off (SESSIONS).",
     path: "/sessions",

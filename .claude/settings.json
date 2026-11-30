@@ -44,6 +44,7 @@
       "mcp__hub__get_held_notifications",
       "mcp__hub__get_reminders",
       "mcp__hub__get_chore",
+      "mcp__hub__get_nightly_tests",
       "mcp__hub__get_sessions",
       "mcp__hub__get_events",
       "mcp__hub__get_network",
