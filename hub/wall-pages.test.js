@@ -64,6 +64,6 @@ test("every page on today's list has a group on the board", () => {
 });
 
 test("finding the phone is around the house and what happened today is Jarvis's, as in the register", () => {
-  assert.deepEqual(pageGroups.find((group) => group.name === "Around the house")?.ids, ["phone", "network", "devices", "explorer", "media", "library", "football", "deals", "dealwatch", "wifi"]);
+  assert.deepEqual(pageGroups.find((group) => group.name === "Around the house")?.ids, ["phone", "network", "devices", "explorer", "house", "media", "library", "football", "deals", "dealwatch", "wifi"]);
   assert.deepEqual(pageGroups.find((group) => group.name === "Jarvis")?.ids, ["how", "brain", "timeline", "today", "modes", "pages", "sets"]);
 });

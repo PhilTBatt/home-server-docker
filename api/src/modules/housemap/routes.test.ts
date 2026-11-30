@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import Fastify from "fastify";
+import type { HouseMap, HouseMapPage, SaveResult } from "./housemap.js";
+import { houseMapRoutes } from "./routes.js";
+import { houseMapOff, roomsHelp, spotHelp } from "./settings.js";
+
+const empty: HouseMapPage = { kind: "house", guest: false, grid: { width: 48, height: 27 }, home: null, scout: "ok", rooms: [], placed: [], waiting: [], more: 0, heardOnly: 0, counts: { placed: 0, waiting: 0, online: 0, onlinePlaced: 0 } };
+
+function fake(result: SaveResult = "ok") {
+  const asked: unknown[] = [];
+  const map: HouseMap = {
+    page: async (guest) => (asked.push(["page", guest]), { ...empty, guest }),
+    rooms: async (body) => (asked.push(["rooms", body]), result),
+    place: async (id, body) => (asked.push(["place", id, body]), result),
+    unplace: async (id) => (asked.push(["unplace", id]), result),
+  };
+  return { asked, map };
+}
+
+test("GET /house-map gives the page, as a guest in guest mode, never cached", async () => {
+  const { asked, map } = fake();
+  let guest = false;
+  const app = Fastify();
+  app.register(houseMapRoutes, { prefix: "/house-map", houseMap: map, guest: () => guest });
+  const reply = await app.inject({ method: "GET", url: "/house-map" });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, empty, "no-store"]);
+  guest = true;
+  assert.equal((await app.inject({ method: "GET", url: "/house-map" })).json().guest, true);
+  assert.deepEqual(asked, [["page", false], ["page", true]]);
+});
+
+test("every house map route is a 404 that says how to switch it on while HOUSE_MAP is off", async () => {
+  const app = Fastify();
+  app.register(houseMapRoutes, { prefix: "/house-map", guest: () => false });
+  for (const [method, url] of [["GET", "/house-map"], ["PUT", "/house-map/rooms"], ["PUT", "/house-map/devices/0123456789ab"], ["DELETE", "/house-map/devices/0123456789ab"]] as const) {
+    const reply = await app.inject({ method, url, payload: method === "PUT" ? {} : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, houseMapOff], `${method} ${url}`);
+  }
+  assert.match(houseMapOff.error, /HOUSE_MAP \(and DEVICES\) to on/);
+});
+
+test("PUT /house-map/rooms, PUT and DELETE /house-map/devices/<id> pass the body on and answer in fixed words", async () => {
+  const { asked, map } = fake();
+  const app = Fastify();
+  app.register(houseMapRoutes, { prefix: "/house-map", houseMap: map, guest: () => false });
+  assert.deepEqual((await app.inject({ method: "PUT", url: "/house-map/rooms", payload: { rooms: [] } })).json(), { ok: true });
+  assert.deepEqual((await app.inject({ method: "PUT", url: "/house-map/devices/0123456789ab", payload: { x: 1, y: 2 } })).json(), { ok: true });
+  assert.deepEqual((await app.inject({ method: "DELETE", url: "/house-map/devices/0123456789ab" })).json(), { ok: true });
+  assert.equal((await app.inject({ method: "PUT", url: "/house-map/devices/not-an-id", payload: { x: 1, y: 2 } })).statusCode, 404);
+  assert.deepEqual(asked, [["rooms", { rooms: [] }], ["place", "0123456789ab", { x: 1, y: 2 }], ["unplace", "0123456789ab"]]);
+  for (const [result, code] of [["bad", 400], ["unknown", 404], ["full", 409], ["not saved", 500]] as const) {
+    const one = Fastify();
+    one.register(houseMapRoutes, { prefix: "/house-map", houseMap: fake(result).map, guest: () => false });
+    const rooms = await one.inject({ method: "PUT", url: "/house-map/rooms", payload: { rooms: [] } });
+    const place = await one.inject({ method: "PUT", url: "/house-map/devices/0123456789ab", payload: { x: 1, y: 2 } });
+    assert.deepEqual([rooms.statusCode, place.statusCode], [code, code], result);
+    if (result === "bad") assert.deepEqual([rooms.json().error, place.json().error], [roomsHelp, spotHelp]);
+  }
+});

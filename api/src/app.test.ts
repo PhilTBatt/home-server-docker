@@ -2645,6 +2645,46 @@ test("with EXPLORER on, the hub's token reads GET /explorer, the wall's can't, a
   assert.deepEqual(asked, [false, false, true, true]);
 });
 
+test("with HOUSE_MAP off, or on without DEVICES, every /house-map route is a 404 and the house page isn't listed or opened", async () => {
+  const { tracker, asked } = standDevices();
+  for (const one of [devicesOn, { ...config, houseMap: { on: true as const }, wall: { ...config.wall, preact: true as const } }, { ...devicesOn, wall: { ...devicesOn.wall, preact: true as const } }]) {
+    const app = await buildRealApp({ logger: false, config: one, devices: tracker });
+    assert.equal((await app.inject({ method: "GET", url: "/house-map", headers: goodHeader })).statusCode, 404);
+    assert.equal((await app.inject({ method: "PUT", url: "/house-map/rooms", headers: goodHeader, payload: { rooms: [] } })).statusCode, 404);
+    assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "house"));
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "house", by: "words" } })).statusCode, 404);
+  }
+  assert.deepEqual(asked, []);
+});
+
+test("with HOUSE_MAP on, the hub's token draws rooms and places devices, the wall's can't, and the wall's page needs WALL_PREACT too", async () => {
+  const { tracker } = standDevices();
+  const houseMapFile = join(await mkdtemp(join(tmpdir(), "app-house-")), "house-map.json");
+  const on = { ...devicesOn, houseMap: { on: true as const } };
+  const app = await buildRealApp({ logger: false, config: on, devices: tracker, houseMapFile });
+  assert.equal((await app.inject({ method: "PUT", url: "/house-map/rooms", headers: goodHeader, payload: { rooms: [{ name: "Lounge", x: 0, y: 0, width: 10, height: 8 }] } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "PUT", url: "/house-map/devices/0123456789ab", headers: goodHeader, payload: { x: 2, y: 3 } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/house-map", headers: goodHeader })).json();
+  assert.deepEqual(page.placed, [{ id: "0123456789ab", name: "Xbox", kind: "console", online: true, x: 2, y: 3, room: "Lounge" }]);
+  assert.deepEqual(page.rooms, [{ name: "Lounge", x: 0, y: 0, width: 10, height: 8, placed: 1, online: 1 }]);
+  assert.doesNotMatch(JSON.stringify(page), /192\.168|00:1a/, "no address is on the map");
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/house-map", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "PUT", url: "/house-map/rooms", payload: { rooms: [] }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "DELETE", url: "/house-map/devices/0123456789ab", ...auth })).statusCode, 401);
+  }
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((one: { id: string }) => one.id === "house"), "no wall page without WALL_PREACT, since it has no plain twin");
+  const wall = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, preact: true as const } }, devices: tracker, houseMapFile });
+  assert.ok((await wall.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((one: { id: string; title: string }) => one.id === "house" && one.title === "The house map"));
+  assert.equal((await wall.inject({ method: "GET", url: "/wall/pages/house", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await wall.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "house", by: "words" } })).statusCode, 200);
+  assert.deepEqual((await wall.inject({ method: "GET", url: "/wall/pages/house", cookies: { wall_token: wallToken } })).json().details.placed, page.placed);
+  const modes = { view: () => ({ mode: "guest" }), set: () => ({}) } as unknown as Modes;
+  const guest = await buildRealApp({ logger: false, config: { ...on, features: { ...on.features, modes: true } }, modes, devices: tracker, houseMapFile });
+  const shown = (await guest.inject({ method: "GET", url: "/house-map", headers: goodHeader })).json();
+  assert.deepEqual([shown.guest, shown.home], [true, null]);
+});
+
 const xboxShown = { platform: "xbox", source: { state: "ok", why: null }, at: "2026-11-29T18:00:00.000Z", online: "online", playing: { id: "1111111111", name: "Test Racer", since: "2026-11-29T17:40:00.000Z", detail: null }, recent: [], achievements: [], budget: { perHour: 120, usedLastHour: 4 } };
 
 function standXbox() {

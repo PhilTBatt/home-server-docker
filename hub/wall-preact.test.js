@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -220,4 +220,16 @@ test("the wall draws the connections' tiles through Preact only, asks for them o
   assert.match(body, /if \(drawer !== null\) drawer\.drawConnections\(byId\("cn-tiles"\), view\);/);
   assert.ok(body.indexOf("loaded.forgetConnections(") < body.indexOf('byId("cn-tiles").replaceChildren()'), "forgotten before the box is emptied");
   assert.ok(body.indexOf("viewsFor(") > body.indexOf("return false;"), "not asked for while the page is shut");
+});
+
+test("the house map is drawn only by its Preact file, with both its functions, and says how to build it while that file isn't there", () => {
+  assert.equal(isHouseMapDrawer({ drawHouseMap: () => {}, forgetHouseMap: () => {} }), true);
+  for (const views of [null, {}, { drawHouseMap: () => {} }, { forgetHouseMap: () => {} }, { drawHouseMap: "x", forgetHouseMap: () => {} }, drawer]) assert.equal(isHouseMapDrawer(views), false);
+  assert.ok(isViewsName("wall-house-view"));
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showHouse("), wall.indexOf("function showDevices("));
+  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-house-view"\);/);
+  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
+  assert.match(body, /setText\(waiting, drawer === null \? houseWaiting : ""\);/);
+  assert.match(body, /if \(drawer !== null\) drawer\.drawHouseMap\(byId\("hm-body"\), view\);/);
 });

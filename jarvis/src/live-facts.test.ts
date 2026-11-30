@@ -436,3 +436,8 @@ test("commute stats add nothing to his live facts, so with COMMUTE_STATS off his
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("commute"));
   assert.ok(!liveFacts(all).includes("get_commute"));
 });
+
+test("the house map adds nothing to his live facts, so with HOUSE_MAP off his instructions are as they were; he answers \"where's the TV on the map?\" with the hub's get_house_map tool", () => {
+  assert.ok(!liveFacts(all).includes("get_house_map"));
+  assert.ok(!liveFacts(all).includes("house map"));
+});

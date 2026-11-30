@@ -20,6 +20,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawFootball: (box: HTMLElement, view: import("./wall-football.js").FootballPageView) => void, forgetFootball: (box: HTMLElement) => void }} FootballDrawer
  * @typedef {import("./wall-connections.js").ConnectionsView} ConnectionsView
  * @typedef {{ drawConnections: (box: HTMLElement, view: ConnectionsView) => void, forgetConnections: (box: HTMLElement) => void }} ConnectionsDrawer
+ * @typedef {{ drawHouseMap: (box: HTMLElement, view: import("./wall-house.js").HouseView) => void, forgetHouseMap: (box: HTMLElement) => void }} HouseMapDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -230,4 +231,12 @@ export function isDealWatchDrawer(views) {
  */
 export function isConnectionsDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawConnections?: unknown }} */ (views).drawConnections) === "function" && typeof (/** @type {{ forgetConnections?: unknown }} */ (views).forgetConnections) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is HouseMapDrawer}
+ */
+export function isHouseMapDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawHouseMap?: unknown }} */ (views).drawHouseMap) === "function" && typeof (/** @type {{ forgetHouseMap?: unknown }} */ (views).forgetHouseMap) === "function";
 }

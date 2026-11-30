@@ -375,6 +375,26 @@
           <ul id="home-explorer-list" class="home-explorer"></ul>
           <p class="small">Read-only: the hub only asks the questions devices answer anyway, once an hour. It never logs in, sends commands or checks ports.</p>
         </section>
+        <section id="house-map" class="card" aria-labelledby="house-map-heading" hidden>
+          <h2 id="house-map-heading">House map</h2>
+          <p id="house-map-summary" class="small"></p>
+          <div class="hc-tools" role="group" aria-label="What to do on the map">
+            <button id="house-map-rooms-mode" type="button" aria-pressed="false">Draw rooms</button>
+            <button id="house-map-devices-mode" type="button" aria-pressed="true">Place devices</button>
+          </div>
+          <div id="house-map-plan" class="hc-plan"></div>
+          <form id="house-map-room-form" class="hc-room-form" hidden>
+            <input id="house-map-room-name" placeholder="Room name, like Lounge" aria-label="Room name" autocomplete="off">
+            <button type="submit">Save room</button>
+            <button id="house-map-room-delete" type="button" class="plain">Delete room</button>
+            <button id="house-map-room-cancel" type="button" class="plain">Cancel</button>
+          </form>
+          <button id="house-map-take-off" type="button" class="plain" hidden>Take it off the map</button>
+          <p id="house-map-help" class="small"></p>
+          <ul id="house-map-tray" class="hc-tray"></ul>
+          <p id="house-map-status" class="small" aria-live="polite"></p>
+          <p class="small">Home or away only: the map never says which room anyone is in.</p>
+        </section>
         <div id="expiry" class="card" hidden>
           <h2>Expiring</h2>
           <ul id="expiry-list"></ul>

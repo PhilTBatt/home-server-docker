@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -28,6 +28,7 @@ import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { mediaView, readMediaPage } from "./wall-media.js";
 import { githubView, readGithubPage } from "./wall-github.js";
 import { devicesNote, devicesView, readDevicesPage } from "./wall-devices.js";
+import { houseView, houseWaiting, readHouseMap } from "./wall-house.js";
 import { explorerNote, explorerView, readExplorerPage } from "./wall-explorer.js";
 import { devicesMapView, isDevicesR9 } from "./wall-devices-map.js";
 import { sweepView } from "./wall-explorer-sweep.js";
@@ -96,6 +97,7 @@ fullPages.push("cg-shown");
 fullPages.push("cw-shown");
 fullPages.push("lb-shown");
 fullPages.push("dw-shown");
+fullPages.push("hm-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -715,6 +717,7 @@ function showCard(now) {
   const githubShown = showGithub(open, now);
   const devicesShown = showDevices(open, now);
   const explorerShown = showExplorer(open, now);
+  const houseShown = showHouse(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
@@ -733,7 +736,7 @@ function showCard(now) {
   const dealsShown = showDealWatch(open, now);
   const connectionsShown = showConnections(open, now);
   const commuteOn = showCommute(open, now);
-  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -4765,6 +4768,33 @@ function showExplorer(open, now) {
       return one;
     }),
   );
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showHouse(open, now) {
+  const box = byId("house-page");
+  const read = open?.page.id === "house" ? readHouseMap(detailsShown(detail, "house", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("hm-shown", shown);
+  box.hidden = !shown;
+  if (open === null || read === null) return false;
+  setText(byId("hm-by"), byLine(open.page.by) || "On the wall");
+  byId("hm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-house-view");
+  const drawer = isHouseMapDrawer(views) ? views : null;
+  const view = houseView(read.page, { guestNow: state.picture?.mode === "guest", dropped: read.dropped });
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const waiting = byId("hm-waiting");
+  waiting.hidden = drawer !== null;
+  setText(waiting, drawer === null ? houseWaiting : "");
+  if (drawer !== null) drawer.drawHouseMap(byId("hm-body"), view);
   return true;
 }
 

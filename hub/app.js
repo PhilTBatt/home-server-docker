@@ -25,6 +25,7 @@ import { showImageUpdates } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
 import { readDevicesPage } from "./wall-devices.js";
+import { createHouseCard } from "./house-card.js";
 import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
 import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
@@ -131,6 +132,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
+ * @property {boolean} [houseMap]
  * @property {boolean} [playTime]
  * @property {boolean} [commute]
  * @property {boolean} [privacy]
@@ -891,6 +893,7 @@ async function loadSwitches() {
   void showPrivacy(byId("privacy"), features.privacy === true);
   loadHomeDevices();
   loadHomeExplorer();
+  loadHouseMap();
   pairSection.hidden = features.wall !== true;
   showDeckSwitches(features, features.deck === true);
 }
@@ -1322,6 +1325,14 @@ function devicesAppName(device, page, now) {
     void saveDeviceName(device.id, input.value, kind.value, /** @type {HTMLButtonElement} */ (save));
   });
   return [devicesAppBack(), dvaMade("h3", "dva-title", device.named ? "Rename it" : "Name the new device"), about, form];
+}
+
+/** @type {import("./house-card.js").HouseCard | null} */ let houseCard = null;
+
+async function loadHouseMap() {
+  if (knownFeatures?.houseMap !== true) return;
+  houseCard ??= createHouseCard();
+  await houseCard.load();
 }
 
 async function loadHomeExplorer() {

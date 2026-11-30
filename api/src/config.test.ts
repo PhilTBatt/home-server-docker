@@ -969,7 +969,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1664,4 +1664,12 @@ test("DECKBUILDER is left out unless set to on, then needs its own DECKBUILDER_T
   assert.throws(() => readConfig({ ...complete, API_TOKEN: hubToken, DECKBUILDER: "on", DECKBUILDER_TOKEN: hubToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
   const wallToken = "w".repeat(40);
   assert.throws(() => readConfig({ ...complete, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", DECKBUILDER: "on", DECKBUILDER_TOKEN: wallToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
+});
+
+test("HOUSE_MAP is off unless set, takes only off or on, and needs DEVICES on", () => {
+  assert.equal("houseMap" in readConfig(complete), false);
+  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "on" }).houseMap, { on: true });
+  assert.equal("houseMap" in readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "off" }), false);
+  assert.throws(() => readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HOUSE_MAP (off or on)" });
+  assert.throws(() => readConfig({ ...complete, HOUSE_MAP: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HOUSE_MAP (on needs DEVICES=on too)" });
 });
