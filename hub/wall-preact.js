@@ -1,0 +1,61 @@
+// @ts-check
+
+export const preactFolder = "./dist/";
+
+/**
+ * @typedef {import("./wall-pages.js").PageMapView} PageMapView
+ * @typedef {{ drawPageMap: (box: HTMLElement, view: PageMapView) => void, forgetPageMap: (box: HTMLElement) => void }} PageMapDrawer
+ * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
+ */
+
+/**
+ * @param {unknown} picture
+ * @returns {boolean}
+ */
+export function isPreactWall(picture) {
+  return typeof picture === "object" && picture !== null && !Array.isArray(picture) && /** @type {{ preact?: unknown }} */ (picture).preact === true;
+}
+
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function isViewsName(name) {
+  return /^wall-[a-z]+(-[a-z]+)*-view$/.test(name);
+}
+
+/**
+ * @param {(url: string) => Promise<unknown>} load
+ * @returns {PreactPages}
+ */
+export function createPreactPages(load) {
+  /** @type {Map<string, { views: unknown }>} */
+  const pages = new Map();
+  return {
+    viewsFor(picture, name) {
+      if (!isPreactWall(picture) || !isViewsName(name)) return null;
+      const known = pages.get(name);
+      if (known !== undefined) return known.views;
+      const one = { views: /** @type {unknown} */ (null) };
+      pages.set(name, one);
+      load(`${preactFolder}${name}.js`).then(
+        (views) => {
+          one.views = views;
+        },
+        () => {},
+      );
+      return null;
+    },
+    loaded(name) {
+      return pages.get(name)?.views ?? null;
+    },
+  };
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is PageMapDrawer}
+ */
+export function isPageMapDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawPageMap?: unknown }} */ (views).drawPageMap) === "function" && typeof (/** @type {{ forgetPageMap?: unknown }} */ (views).forgetPageMap) === "function";
+}

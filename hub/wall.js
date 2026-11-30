@@ -12,6 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
+import { createPreactPages, isPageMapDrawer } from "./wall-preact.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -1473,6 +1474,8 @@ function showPhone(open, now) {
   return true;
 }
 
+const preactPages = createPreactPages((url) => import(url));
+
 /**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
@@ -1487,12 +1490,20 @@ function showPageMap(open, now) {
   if (!shown || open === null || !isPageMap(details)) return false;
   setText(byId("pm-by"), byLine(open.page.by) || "On the wall");
   byId("pm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
-  const key = JSON.stringify(details);
+  const views = preactPages.viewsFor(state.picture, "wall-pages-view");
+  const drawer = isPageMapDrawer(views) ? views : null;
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(details)}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   const view = pageMapView(details);
   setText(byId("pm-summary"), view.summary);
   setText(byId("pm-note"), view.note);
+  if (drawer !== null) {
+    drawer.drawPageMap(byId("pm-panels"), view);
+    return true;
+  }
+  const loaded = preactPages.loaded("wall-pages-view");
+  if (isPageMapDrawer(loaded)) loaded.forgetPageMap(byId("pm-panels"));
   let lit = 0;
   byId("pm-panels").replaceChildren(
     ...view.panels.map((panel) => {

@@ -1,0 +1,96 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createPreactPages, isPageMapDrawer, isPreactWall, isViewsName, preactFolder } from "./wall-preact.js";
+
+/** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
+function loader() {
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {(views: unknown) => void} */
+  let answer = () => {};
+  /** @type {() => void} */
+  let fail = () => {};
+  return {
+    asked,
+    load: (url) => {
+      asked.push(url);
+      return new Promise((resolve, reject) => {
+        answer = resolve;
+        fail = () => reject(new Error("missing"));
+      });
+    },
+    answer: (views) => answer(views),
+    fail: () => fail(),
+  };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const drawer = { drawPageMap: () => {}, forgetPageMap: () => {} };
+
+test("the Preact pages are wanted only when the picture says preact true", () => {
+  assert.equal(isPreactWall({ preact: true }), true);
+  for (const picture of [null, undefined, [], {}, { preact: "true" }, { preact: 1 }, { preact: false }]) assert.equal(isPreactWall(picture), false, JSON.stringify(picture));
+});
+
+test("only a wall-...-view name is ever loaded, from the built folder", () => {
+  assert.equal(preactFolder, "./dist/");
+  for (const name of ["wall-pages-view", "wall-big-timer-view"]) assert.equal(isViewsName(name), true, name);
+  for (const name of ["pages-view", "wall-pages", "wall-../x-view", "wall-Pages-view", "wall--view", "wall-pages-view.js", "https://x/wall-pages-view"]) assert.equal(isViewsName(name), false, name);
+});
+
+test("with the switch off nothing is loaded, and the plain page draws", () => {
+  const one = loader();
+  const pages = createPreactPages(one.load);
+  assert.equal(pages.viewsFor({}, "wall-pages-view"), null);
+  assert.equal(pages.viewsFor(null, "wall-pages-view"), null);
+  assert.equal(pages.loaded("wall-pages-view"), null);
+  assert.deepEqual(one.asked, []);
+});
+
+test("with it on the built file is asked for once, the plain page draws until it arrives, then the Preact one", async () => {
+  const one = loader();
+  const pages = createPreactPages(one.load);
+  assert.equal(pages.viewsFor({ preact: true }, "wall-pages-view"), null);
+  assert.equal(pages.viewsFor({ preact: true }, "wall-pages-view"), null);
+  assert.deepEqual(one.asked, ["./dist/wall-pages-view.js"]);
+  one.answer(drawer);
+  await settle();
+  assert.equal(pages.viewsFor({ preact: true }, "wall-pages-view"), drawer);
+  assert.equal(pages.viewsFor({}, "wall-pages-view"), null, "switched off again, the plain page draws");
+  assert.equal(pages.loaded("wall-pages-view"), drawer, "and what was loaded is kept so its drawing can be taken down");
+  assert.deepEqual(one.asked, ["./dist/wall-pages-view.js"]);
+});
+
+test("a build that isn't there leaves the plain page, and isn't asked for again until the wall reloads", async () => {
+  const one = loader();
+  const pages = createPreactPages(one.load);
+  assert.equal(pages.viewsFor({ preact: true }, "wall-pages-view"), null);
+  one.fail();
+  await settle();
+  assert.equal(pages.viewsFor({ preact: true }, "wall-pages-view"), null);
+  assert.equal(pages.loaded("wall-pages-view"), null);
+  assert.deepEqual(one.asked, ["./dist/wall-pages-view.js"]);
+});
+
+test("a name that isn't a views file is never loaded, even with the switch on", () => {
+  const one = loader();
+  const pages = createPreactPages(one.load);
+  assert.equal(pages.viewsFor({ preact: true }, "../api/x"), null);
+  assert.deepEqual(one.asked, []);
+});
+
+test("only a file with both drawing functions is used", () => {
+  assert.equal(isPageMapDrawer(drawer), true);
+  for (const views of [null, {}, { drawPageMap: () => {} }, { forgetPageMap: () => {} }, { drawPageMap: "x", forgetPageMap: () => {} }]) assert.equal(isPageMapDrawer(views), false);
+});
+
+test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /const preactPages = createPreactPages\(\(url\) => import\(url\)\);/);
+  const body = wall.slice(wall.indexOf("function showPageMap("), wall.indexOf("const svgSpace"));
+  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-pages-view"\);/);
+  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(details\)\}`;/);
+  assert.ok(body.indexOf("drawer.drawPageMap(") < body.indexOf("loaded.forgetPageMap(") && body.indexOf("loaded.forgetPageMap(") < body.indexOf('byId("pm-panels").replaceChildren('));
+});

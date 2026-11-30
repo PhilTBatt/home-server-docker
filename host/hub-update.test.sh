@@ -13,6 +13,7 @@ mkdir "$work/bin"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 echo "docker $*" >> "$DOCKER_LOG"
+if [ "$*" = "compose images -q api" ]; then echo sha256:0123abcd; exit 0; fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
 exit 0
 FAKE
@@ -55,6 +56,7 @@ fresh_repos() {
   git clone -q "$work/origin.git" "$work/laptop" 2>/dev/null
   mkdir -p "$work/laptop/host" "$work/laptop/compose" "$work/laptop/api" "$work/laptop/mcp" "$work/laptop/jarvis/src"
   cp "$script" "$work/laptop/host/hub-update.sh"
+  cp "$(dirname "$script")/hub-build.sh" "$work/laptop/host/hub-build.sh"
   echo one > "$work/laptop/api/server.ts"
   echo one > "$work/laptop/mcp/server.ts"
   echo one > "$work/laptop/jarvis/src/chat.ts"
@@ -313,6 +315,99 @@ git -C "$work/laptop" commit -q -m explorer
 git -C "$work/laptop" push -q 2>/dev/null
 output=$(update)
 check_has "the explorer's helper is offered for /usr/local/bin as home-hub-explorer" "Skipped. To install it later: sudo install host/explorer.py /usr/local/bin/home-hub-explorer" "$output"
+
+with_hub() {
+  mkdir -p "$work/laptop/hub/src"
+  echo "{}" > "$work/laptop/hub/package.json"
+  echo one > "$work/laptop/hub/src/wall-pages-view.tsx"
+  echo one > "$work/laptop/hub/wall.js"
+  echo one > "$work/laptop/hub/wall.test.js"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m hub
+  git -C "$work/laptop" push -q 2>/dev/null
+  echo "WALL_PREACT=${1:-on}" > "$work/server/api/.env"
+}
+
+in_api="docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u node -v $work/server/hub:/hub:ro -w /hub"
+built_hub="docker compose images -q api
+$in_api -v $work/server/hub/node_modules:/hub/node_modules sha256:0123abcd npm ci --ignore-scripts --no-audit --no-fund
+$in_api --network none -v $work/server/hub/node_modules:/hub/node_modules:ro -v $work/server/hub/dist:/hub/dist sha256:0123abcd npm run build"
+
+fresh_repos
+with_hub
+output=$(update)
+check "the hub's Preact pages arriving builds them in the API's own image" "$built_hub" "$(cat "$work/docker.log")"
+check_has "and the step is listed" "  bash host/hub-build.sh" "$output"
+
+fresh_repos
+with_hub
+update > /dev/null
+mkdir -p "$work/server/hub/dist"
+: > "$work/docker.log"
+change hub/wall.test.js
+output=$(update)
+check "a change to a hub test alone builds nothing" "" "$(cat "$work/docker.log")"
+check_has "and says so" "Nothing needs rebuilding." "$output"
+change hub/wall.js
+update > /dev/null
+check "a change to a hub page builds again, since a .tsx page may import it" "$built_hub" "$(cat "$work/docker.log")"
+: > "$work/docker.log"
+change hub/src/wall-pages-view.tsx
+update > /dev/null
+check "and so does a change to a .tsx page" "$built_hub" "$(cat "$work/docker.log")"
+
+fresh_repos
+with_hub
+update > /dev/null
+rm -rf "$work/server/hub/dist"
+: > "$work/docker.log"
+change api/server.ts
+update > /dev/null
+check "with the build never run, the next update builds it, after the API is rebuilt" "docker compose up --build --wait api
+$built_hub" "$(cat "$work/docker.log")"
+
+fresh_repos
+mkdir -p "$work/laptop/hub"
+echo one > "$work/laptop/hub/wall.js"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m old-hub
+git -C "$work/laptop" push -q 2>/dev/null
+git -C "$work/server" pull -q 2>/dev/null
+change hub/wall.js
+update > /dev/null
+check "without hub/package.json a hub change builds nothing, as before" "" "$(cat "$work/docker.log")"
+
+fresh_repos
+with_hub
+output=$(update --dry-run)
+check "a dry run builds nothing" "" "$(cat "$work/docker.log")"
+check_has "but lists the build" "  bash host/hub-build.sh" "$output"
+
+fresh_repos
+with_hub
+output=$(DOCKER_FAIL="npm run build" update)
+check "a failed build stops the update" "1" "$?"
+check_has "and says to run it once it's fixed" "Once it's fixed, run these yourself:
+  bash host/hub-build.sh" "$output"
+
+for setting in off "" "WALL_PREACT=on # no"; do
+  fresh_repos
+  with_hub
+  if [ -z "$setting" ]; then rm "$work/server/api/.env"; else printf '%s\n' "$setting" > "$work/server/api/.env"; fi
+  [ "$setting" = off ] && echo "WALL_PREACT=off" > "$work/server/api/.env"
+  output=$(update)
+  check "with WALL_PREACT not exactly on (${setting:-no api/.env}), the hub's pages arriving builds nothing and runs no npm ci" "" "$(cat "$work/docker.log")"
+  check "and nothing about it is printed" "0" "$(grep -c 'hub-build\|WALL_PREACT' <<< "$output")"
+done
+
+fresh_repos
+with_hub off
+update > /dev/null
+echo "WALL_PREACT=on" > "$work/server/api/.env"
+change api/server.ts
+update > /dev/null
+check "once it's switched on, the next update builds the missing dist" "docker compose up --build --wait api
+$built_hub" "$(cat "$work/docker.log")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

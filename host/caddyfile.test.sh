@@ -45,7 +45,7 @@ check "the https site never serves a copy of the root certificate left in the hu
 check "the https site uses Caddy's own certificate authority" "1" "$(grep -cx '	tls internal' <<< "$secure")"
 check "and passes /api/ to the API" "1" "$(grep -cx '		reverse_proxy api:3000' <<< "$secure")"
 check "and serves the hub folder" "1" "$(grep -cx '		root \* /srv/hub' <<< "$secure")"
-check "with any file called caddy-root.crt hidden, whatever path asks for it" "1" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cx '			hide caddy-root.crt')"
+check "with any file called caddy-root.crt hidden, whatever path asks for it, and the hub's packages, page sources and build settings too, so only what's built is served" "1" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cx '			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json')"
 
 policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 check "the https site sends the content security policy" "1" "$(grep -cxF "		Content-Security-Policy \"$policy\"" <<< "$secure")"
