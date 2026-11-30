@@ -79,6 +79,7 @@ import { wifiPage, type GuestWifiSettings } from "./modules/wifi/wifi.js";
 import { modesPage } from "./modules/wall/modes-page.js";
 import { createSky, type Sky } from "./modules/sky/sky.js";
 import { sky as skyRoutes, skyWall } from "./modules/sky/routes.js";
+import { cityWindowPage } from "./modules/wall/city-window.js";
 import type { Status } from "./modules/system/alerts.js";
 import { createNetwork, type Network } from "./modules/network/network.js";
 import { network } from "./modules/network/routes.js";
@@ -468,6 +469,11 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     wifi: options.config.guestWifi === undefined || !features.modes || options.modes === undefined ? undefined : async () => wifiPage(options.config.guestWifi as GuestWifiSettings, guestNow()),
     sky: skyReader === undefined ? undefined : async () => skyReader.page(),
     growth: growthRead,
+    window: skyReader === undefined || options.config.wall.cityWindow !== true ? undefined : async () => {
+      const now = new Date();
+      const beszel = beszelRead === undefined ? undefined : await beszelRead().catch(() => null);
+      return cityWindowPage(skyReader.page(), beszel, forecastReader === undefined ? undefined : weatherPage(forecastReader.read(), now), now);
+    },
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);

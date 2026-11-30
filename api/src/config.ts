@@ -109,6 +109,7 @@ export type WallSettings = {
   games?: true;
   musicBars?: true;
   sky?: SkySettings;
+  cityWindow?: true;
   surfaces?: true;
   gameCard?: true;
   gamesR9?: true;
@@ -547,6 +548,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (!forecastOn && skyLatitude === null) notAllowed.push("FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)");
     if (!forecastOn && skyLongitude === null) notAllowed.push("FORECAST_LONGITUDE (a longitude in decimal degrees from -180 to 180, like 20.00)");
     wall.sky = { latitude: skyLatitude ?? 0, longitude: skyLongitude ?? 0 };
+  }
+  if (readChoice("WALL_CITY_WINDOW", ["off", "on"] as const, false) === "on") {
+    if (!features.wall || wall.sky === undefined || wall.preact !== true) notAllowed.push("WALL_CITY_WINDOW (on needs WALL=on, WALL_SKY=on and WALL_PREACT=on too)");
+    wall.cityWindow = true;
   }
   const githubOn = readChoice("GITHUB", ["off", "on"] as const, false) === "on";
   const pageToken = githubOn ? read("GITHUB_TOKEN", true) : "";

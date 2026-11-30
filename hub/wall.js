@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -42,6 +42,7 @@ import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, n
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
+import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
@@ -86,6 +87,7 @@ fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
+fullPages.push("cw-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -711,13 +713,14 @@ function showCard(now) {
   const memoryShown = showMemory(open, now);
   const wifiShown = showWifi(open, now);
   const skyShown = showSky(open, now);
+  const windowShown = showWindow(open, now);
   const playtimeShown = showPlaytime(open, now);
   const projectsShown = showProjects(open, now);
   const calendarShown = showCalendar(open, now);
   const mailShown = showMail(open, now);
   const setsShown = showSets(open, now);
   const growthShown = showGrowth(open, now);
-  if (setsShown || trainsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3212,6 +3215,36 @@ function showSky(open, now) {
   byId("ns-marks").replaceChildren(...compassMarks(plan).map((mark) => placed("ns-mark", mark.word, mark.x, mark.y)), ...nameSpots(plan).map((spot) => placed("ns-name", spot.name, spot.x, spot.y)));
   paintCanvas(/** @type {HTMLCanvasElement} */ (byId("ns-dome")), plan, true);
   box.setAttribute("aria-description", skyNote);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showWindow(open, now) {
+  const box = byId("window");
+  const got = open?.page.id === "window" ? detailsShown(detail, "window", Date.now()) : null;
+  const page = isWindowPage(got) ? got : null;
+  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-window-view");
+  const drawer = isWindowDrawer(views) ? views : null;
+  const shown = open !== null && page !== null && drawer !== null;
+  stage.classList.toggle("cw-shown", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || page === null || drawer === null) {
+    const loaded = preactPages.loaded("wall-window-view");
+    if (box.dataset.shown !== undefined && isWindowDrawer(loaded)) loaded.forgetWindow(byId("cw-scene"));
+    delete box.dataset.shown;
+    return false;
+  }
+  setText(byId("cw-by"), byLine(open.page.by) || "On the wall");
+  byId("cw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const key = `preact ${page.at}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  drawer.drawWindow(byId("cw-scene"), windowView(page));
+  box.setAttribute("aria-description", windowNote);
   return true;
 }
 

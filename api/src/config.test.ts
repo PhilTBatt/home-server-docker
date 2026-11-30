@@ -960,7 +960,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1294,6 +1294,18 @@ test("WALL_SKY is left out unless set to on, takes the forecast's place rounded,
   assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "91", WALL_SKY: "on" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
   assert.throws(() => readConfig({ ...complete, ...forecastOn, WALL: "off", WALL_SKY: "on" }), /WALL_SKY \(on needs WALL=on too\)/);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_SKY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SKY (off or on)" }, value);
+});
+
+test("WALL_CITY_WINDOW is left out unless set to on, needs WALL, WALL_SKY and WALL_PREACT, and anything else is refused", () => {
+  const sky = { WALL_SKY: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
+  assert.equal(readConfig(complete).wall.cityWindow, undefined);
+  assert.equal(readConfig({ ...complete, ...sky, WALL_PREACT: "on", WALL_CITY_WINDOW: "off" }).wall.cityWindow, undefined);
+  assert.equal(readConfig({ ...complete, ...sky, WALL_PREACT: "on", WALL_CITY_WINDOW: "on" }).wall.cityWindow, true);
+  const needs = /WALL_CITY_WINDOW \(on needs WALL=on, WALL_SKY=on and WALL_PREACT=on too\)/;
+  assert.throws(() => readConfig({ ...complete, WALL_PREACT: "on", WALL_CITY_WINDOW: "on" }), needs, "without the sky");
+  assert.throws(() => readConfig({ ...complete, ...sky, WALL_CITY_WINDOW: "on" }), needs, "without Preact");
+  assert.throws(() => readConfig({ ...complete, ...sky, WALL: "off", WALL_PREACT: "on", WALL_CITY_WINDOW: "on" }), needs, "without the wall");
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_CITY_WINDOW: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CITY_WINDOW (off or on)" }, value);
 });
 
 test("WALL_REMEMBER is left out unless set to on, and anything else is refused", () => {

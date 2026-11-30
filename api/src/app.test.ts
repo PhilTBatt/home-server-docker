@@ -1866,6 +1866,34 @@ test("with WALL_SKY off the sky's routes are 404s, the page isn't listed and the
   for (const url of ["/sky", "/wall/sky"]) assert.equal((await wallOff.inject({ method: "GET", url, headers: goodHeader })).statusCode, 404, url);
 });
 
+test("with WALL_CITY_WINDOW off the window over the city isn't listed or opened; on, with the sky, the wall's token reads tonight's sky in view, the city's states from Beszel and frost from the forecast, and nothing changes elsewhere", async () => {
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const sky = createSky({ latitude: 10, longitude: 20 }, () => Date.parse("2026-12-01T22:30:00Z"));
+  const skyOn = { ...config, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 }, preact: true as const } };
+  const off = await buildRealApp({ logger: false, config: skyOn, wallSources: sources, sky });
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "window"));
+  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "window", by: "words" } })).statusCode, 404);
+  const offPicture = (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json();
+  const beszel = { read: async () => ({ source: { state: "ok" as const, why: null }, host: null, containers: [{ name: "docker-jellyfin-1", health: "none" as const, status: "Up", cpu: 40, memoryMB: 900, image: "example/image:1", seenAt: "2026-12-01T22:29:00.000Z" }], dropped: 0, stale: 0 }) };
+  const on = await buildRealApp({ logger: false, config: { ...skyOn, beszel: { ...config.beszel, on: true }, wall: { ...skyOn.wall, cityWindow: true } }, wallSources: sources, sky, beszel });
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "window"), { id: "window", title: "The window over the city", say: ["show me the window", "show me the city at night", "show me the window over the city", "show me the city under the stars"], private: false });
+  const wall = { cookies: { wall_token: wallToken } };
+  const onPicture = (await on.inject({ method: "GET", url: "/wall", ...wall })).json();
+  assert.deepEqual(Object.keys(onPicture).sort(), Object.keys(offPicture).sort(), "the picture has no new key");
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/window", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "window", by: "words" } })).statusCode, 200);
+  const page = await on.inject({ method: "GET", url: "/wall/pages/window", ...wall });
+  assert.equal(page.statusCode, 200);
+  const details = page.json().details;
+  assert.equal(details.kind, "window");
+  assert.ok(details.stars.length > 0 && details.stars.every(([az, alt]: number[]) => az >= 90 && az <= 270 && alt >= 0 && alt <= 75));
+  assert.deepEqual(details.buildings.find((one: { id: string }) => one.id === "jellyfin"), { id: "jellyfin", district: "media", state: "up", cpu: 40 });
+  assert.equal(details.buildings.find((one: { id: string }) => one.id === "sonarr").state, "problem");
+  assert.equal(details.weather, null, "no forecast here, so no frost and no temperature");
+  assert.equal(details.planes, null);
+  assert.ok(!JSON.stringify(details).includes("latitude") && !JSON.stringify(details).includes("longitude"), "the place is never sent");
+});
+
 test("with WALL_BUILT_PAGES off nothing about built pages shows; on, the hub's token shows and keeps them and the wall's token only reads the open one", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const off = await buildRealApp({ logger: false, config, wallSources: sources });

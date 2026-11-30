@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -97,6 +97,20 @@ test("the projects page's two views are used only with both of their drawing fun
   for (const views of [null, {}, { drawProjects: () => {} }, { forgetProjects: () => {} }, { drawProjects: "x", forgetProjects: () => {} }, drawer]) assert.equal(isProjectsDrawer(views), false);
   for (const views of [null, {}, { drawProject: () => {} }, { forgetProject: () => {} }, { drawProject: () => {}, forgetProject: 1 }, { drawProjects: () => {}, forgetProjects: () => {} }]) assert.equal(isProjectDrawer(views), false);
   assert.equal(isViewsName("wall-projects-view") && isViewsName("wall-project-view"), true);
+});
+
+test("the window over the city is drawn only by a file with both of its drawing functions", () => {
+  assert.equal(isWindowDrawer({ drawWindow: () => {}, forgetWindow: () => {} }), true);
+  for (const views of [null, {}, drawer, { drawWindow: () => {} }, { forgetWindow: () => {} }, { drawWindow: () => {}, forgetWindow: "x" }]) assert.equal(isWindowDrawer(views), false);
+});
+
+test("the window over the city has no plain twin: it shows only once its Preact file has loaded, and otherwise the card waits", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showWindow("), wall.indexOf("function showLook("));
+  assert.match(body, /const views = page === null \? null : preactPages\.viewsFor\(state\.picture, "wall-window-view"\);/);
+  assert.match(body, /const drawer = isWindowDrawer\(views\) \? views : null;/);
+  assert.match(body, /const shown = open !== null && page !== null && drawer !== null;/);
+  assert.match(body, /drawer\.drawWindow\(byId\("cw-scene"\), windowView\(page\)\);/);
 });
 
 test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {
