@@ -12,13 +12,15 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
 import { cityView, isCityMap } from "./wall-city.js";
 import { growthView, isGrowthPage } from "./wall-growth.js";
 import { libraryView, readLibraryPage } from "./wall-library.js";
+import { isFootballPage } from "./football.js";
+import { footballPageView } from "./wall-football.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -83,7 +85,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "gm-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "pj-shown", "cal-shown", "gm-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -723,7 +725,8 @@ function showCard(now) {
   const setsShown = showSets(open, now);
   const growthShown = showGrowth(open, now);
   const libraryShown = showLibrary(open, now);
-  if (setsShown || trainsShown || memoryShown || libraryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const footballShown = showFootball(open, now);
+  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1737,6 +1740,39 @@ function showGrowth(open, now) {
   setText(byId("cg-sub"), view.sub);
   setText(byId("cg-note"), view.note);
   drawer.drawGrowth(byId("cg-stage"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showFootball(open, now) {
+  const box = byId("football");
+  const into = byId("fb-box");
+  const got = open?.page.id === "football" ? detailsShown(detail, "football", Date.now()) : null;
+  const page = isFootballPage(got) ? got : null;
+  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-football-view");
+  const drawer = isFootballDrawer(views) ? views : null;
+  const on = open !== null && page !== null && drawer !== null;
+  stage.classList.toggle("fb-shown", on);
+  box.hidden = !on;
+  if (open === null || page === null || drawer === null) {
+    if (into.dataset.shown !== undefined) {
+      delete into.dataset.shown;
+      const loaded = preactPages.loaded("wall-football-view");
+      if (isFootballDrawer(loaded)) loaded.forgetFootball(into);
+    }
+    return false;
+  }
+  setText(byId("fb-by"), byLine(open.page.by) || "On the wall");
+  byId("fb-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = footballPageView(page);
+  const key = JSON.stringify(view);
+  if (into.dataset.shown === key) return true;
+  into.dataset.shown = key;
+  drawer.drawFootball(into, view);
   return true;
 }
 

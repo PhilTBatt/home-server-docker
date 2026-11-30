@@ -4,6 +4,7 @@ import { createGithub } from "./modules/github/read.js";
 import { createDevices } from "./modules/devices/devices.js";
 import { checkEveryMs as devicesEveryMs } from "./modules/devices/settings.js";
 import { createSteam } from "./modules/steam/read.js";
+import { createFootball } from "./modules/football/read.js";
 import { createXbox } from "./modules/xbox/read.js";
 import { readersOf } from "./modules/games/now.js";
 import { createPlayTime } from "./modules/playtime/watch.js";
@@ -197,6 +198,7 @@ const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "
 const steam = config.steam?.on === true ? createSteam(config.steam, { log: (facts) => app.log.info({ steam: facts }, "read steam") }) : undefined;
 
 const xbox = config.xbox?.on === true ? createXbox(config.xbox, { log: (facts) => app.log.info({ xbox: facts }, "read xbox") }) : undefined;
+const football = config.football?.on === true ? createFootball(config.football, { log: (facts) => app.log.info({ football: facts }, "read football") }) : undefined;
 const playTime = config.playTime?.on === true && (steam !== undefined || xbox !== undefined) ? createPlayTime({ readers: readersOf({ steam, xbox }), log: (facts) => app.log.info({ playTime: facts }, "note play time") }) : undefined;
 const achievements = config.achievements?.on === true && (steam !== undefined || xbox !== undefined) ? createAchievements({ readers: readersOf({ steam, xbox }), feed: events, quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: (facts) => app.log.info({ achievements: facts }, "check achievements") }) : undefined;
 const projects = config.projects.repos.length > 0 ? createProjects(config.projects, { log: (facts) => app.log.info({ projects: facts }, "read the projects") }) : undefined;
@@ -225,7 +227,7 @@ const patterns = config.patterns?.on === true && events !== undefined
 const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, playTime, achievements, lockdown, tally, trams });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams });
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);
@@ -297,6 +299,7 @@ if (devices !== undefined) setInterval(() => void (shut() ? undefined : devices.
 if (suggester !== undefined) setInterval(() => void suggester.check(new Date()).catch(() => undefined), suggestTickMs);
 steam?.start();
 xbox?.start();
+football?.start();
 playTime?.start();
 achievements?.start();
 projects?.start();

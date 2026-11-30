@@ -425,3 +425,9 @@ test("trams add nothing to his live facts, so with TRAMS off his instructions ar
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("tram"));
   assert.ok(!liveFacts(all).includes("get_trams"));
 });
+
+test("football adds nothing to his live facts, so with FOOTBALL off his instructions are as they were; he reads the spoiler-safe view through the hub's get_football tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("football"));
+  assert.ok(!liveFacts(all).includes("get_football"));
+  assert.ok(!liveFacts(all).includes("Football"));
+});

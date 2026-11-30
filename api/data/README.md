@@ -20,3 +20,4 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `xbox/budget.json` and `xbox/kept.json`: the hour's call budget, and the XUID and any wait (`XBOX`, record 0138), mode 600 in a 700 folder.
 - `playtime/sessions.json`: a year of play sessions (`PLAY_TIME`), mode 600.
 - `projects/next.json`, `projects/last.json` and `projects/last-read.json`: typed next steps, GitHub's waits and the last good read (`PROJECTS`, record 0140), mode 600.
+- `football/watched.json`: the ids of matches unlocked by I've watched it and when (`FOOTBALL`, record 0154), mode 600 in a 700 folder.

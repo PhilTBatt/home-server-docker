@@ -2371,3 +2371,37 @@ dialog::backdrop {
   font-size: 0.75rem;
   color: var(--muted);
 }
+
+.football-standing {
+  margin: 6px 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.football-sub {
+  margin: 14px 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.football-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.football-more {
+  margin-top: 14px;
+}
+
+.football-more summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+}

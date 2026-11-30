@@ -10,6 +10,7 @@ import { explainCard } from "./explain-card.js";
 import { lockdownCard } from "./lockdown-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
+import { loadFootball, showFootball } from "./football-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -134,6 +135,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [libraryPhone]
  * @property {boolean} [libraryYoutube]
  * @property {boolean} [libraryWall]
+ * @property {boolean} [football]
  * @property {boolean} [wand]
  */
 
@@ -2321,6 +2323,7 @@ function showHome(features) {
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   showDogs(features.dogLog === true);
+  showFootball(features.football === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   if (features.morning !== true) morningCard.hidden = true;
@@ -2341,6 +2344,7 @@ function refreshHome() {
   if (knownFeatures.reminders === true) loadReminders();
   if (knownFeatures.projector === true) loadProjector();
   if (knownFeatures.dogLog === true) loadDogs();
+  if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.events === true) loadToday();
   if (playTimeOn !== false) loadPlayTime();
   if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {

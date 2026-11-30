@@ -125,6 +125,12 @@ import { steam } from "./modules/steam/routes.js";
 import type { Steam } from "./modules/steam/types.js";
 import { createXbox } from "./modules/xbox/read.js";
 import { xbox } from "./modules/xbox/routes.js";
+import { createFootball } from "./modules/football/read.js";
+import { football as footballRoutes, type FootballParts } from "./modules/football/routes.js";
+import { footballView } from "./modules/football/spoilers.js";
+import type { Football } from "./modules/football/types.js";
+import { createWatchedStore, type WatchedStore } from "./modules/football/watched.js";
+import { footballPage } from "./modules/wall/football.js";
 import type { Xbox } from "./modules/xbox/types.js";
 import { gameNow, readersOf } from "./modules/games/now.js";
 import { createPlayTime, type PlayTime } from "./modules/playtime/watch.js";
@@ -180,7 +186,7 @@ import type { Lockdown } from "./modules/lockdown/lockdown.js";
 import { lockedWallReads, wallLockedOut, withLockdown } from "./modules/lockdown/gate.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -366,6 +372,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(steam, { prefix: "/steam", steam: steamReader });
   const xboxReader = options.config.xbox?.on === true ? (options.xbox ?? createXbox(options.config.xbox, { log: (facts) => app.log.info({ xbox: facts }, "read xbox") })) : undefined;
   app.register(xbox, { prefix: "/xbox", xbox: xboxReader });
+  const footballSettings = options.config.football;
+  const footballParts: FootballParts | undefined = footballSettings?.on === true ? { settings: footballSettings, reader: options.football ?? createFootball(footballSettings, { log: (facts) => app.log.info({ football: facts }, "read football") }), watched: options.footballWatched ?? createWatchedStore({ note: (facts, line) => app.log.warn({ football: facts }, line) }) } : undefined;
+  app.register(footballRoutes, { prefix: "/football", football: footballParts });
   const consoleOn = devicesTracker?.consoleOn === undefined ? undefined : () => devicesTracker.consoleOn?.() ?? null;
   const gameReaders = readersOf({ steam: steamReader, xbox: xboxReader, console: consoleOn });
   if (options.config.wall.gameCard === true && shown.game === undefined && (steamReader !== undefined || xboxReader !== undefined || consoleOn !== undefined)) shown.game = () => gameNow(gameReaders);
@@ -477,6 +486,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       await playTimeReader.load();
       return playTimePage(playTimeReader.view());
     },
+    football: footballParts === undefined || options.config.wall.preact !== true ? undefined : async () => footballPage(footballView(footballParts.reader.read(), footballParts.settings, await footballParts.watched.load(), Date.now())),
     remember: !options.config.wall.remember || remindersShown === undefined ? undefined : async () => rememberPage(remindersShown(), notesShown === undefined ? undefined : await notesShown().catch(() => "failed" as const), guestNow(), new Date()),
     wifi: options.config.guestWifi === undefined || !features.modes || options.modes === undefined ? undefined : async () => wifiPage(options.config.guestWifi as GuestWifiSettings, guestNow()),
     sky: skyReader === undefined ? undefined : async () => skyReader.page(),
