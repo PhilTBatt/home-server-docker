@@ -1,0 +1,5 @@
+{
+  "searches": [
+    { "id": "lab", "name": "Lab search", "switch": "on", "query": "lab thing" }
+  ]
+}

@@ -1,0 +1,157 @@
+name: home-hub-lab
+
+services:
+  lab-standin:
+    image: home-hub-lab-api:lab
+    pull_policy: never
+    command: ["node", "dist/modules/lab/run.js"]
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    volumes:
+      - type: volume
+        source: lab-scout
+        target: /home/node
+    networks:
+      lab:
+        aliases:
+          - lab-standin.invalid
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/_lab/counts"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+
+  api:
+    build: ../api
+    image: home-hub-lab-api:lab
+    pull_policy: build
+    env_file:
+      - path: ../lab/api.env
+        required: true
+      - path: ../lab/token.env
+        required: false
+    environment:
+      TZ: Europe/London
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=16m
+      - /data:uid=1000,gid=1000,mode=0700,size=64m
+      - /memory/inbox:uid=1000,gid=1000,mode=0700,size=8m
+      - /deals:uid=1000,gid=1000,mode=0700,size=8m
+      - /expiry:uid=1000,gid=1000,mode=0700,size=8m
+      - /spotify:uid=1000,gid=1000,mode=0700,size=1m
+      - /google:uid=1000,gid=1000,mode=0700,size=1m
+      - /projector:uid=1000,gid=1000,mode=0700,size=1m
+      - /chores/requests:uid=1000,gid=1000,mode=0700,size=1m
+      - /chores/results:uid=1000,gid=1000,mode=0700,size=1m
+    volumes:
+      - type: volume
+        source: lab-scout
+        target: /var/lib/home-hub/scout
+        read_only: true
+      - type: bind
+        source: ../lab/brain
+        target: /brain
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../lab/deals-searches.json
+        target: /deals/searches.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../lab/expiry-items.json
+        target: /expiry/items.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../docs/decisions
+        target: /decisions
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - lab
+    depends_on:
+      lab-standin:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header \"Authorization: Bearer $$API_TOKEN\" http://127.0.0.1:3000/health"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  caddy:
+    image: caddy:2
+    environment:
+      TZ: Europe/London
+    cap_drop:
+      - AUDIT_WRITE
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - FSETID
+      - KILL
+      - MKNOD
+      - NET_RAW
+      - SETFCAP
+      - SETGID
+      - SETPCAP
+      - SETUID
+      - SYS_CHROOT
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    volumes:
+      - type: bind
+        source: ../caddy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../hub
+        target: /srv/hub
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: lab-caddy-data
+        target: /data
+      - type: volume
+        source: lab-caddy-config
+        target: /config
+    networks:
+      - lab
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  lab-scout:
+  lab-caddy-data:
+  lab-caddy-config:
+
+networks:
+  lab:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

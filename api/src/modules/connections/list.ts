@@ -20,7 +20,7 @@ export const connectionList: readonly Connection[] = [
   { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["TRAINS", "TRAIN_ALERTS"], on: (config) => config.features.trains || config.features.trainAlerts, expiry: ["rail data"] },
   { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },
   { id: "metoffice", name: "Met Office", hosts: ["metoffice.gov.uk"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("metoffice"), limit: { most: metOfficeLimitPerDay, per: "day" }, expiry: ["met office", "metoffice"] },
-  { id: "ebay", name: "eBay", hosts: ["ebay.com"], switches: ["DEALS"], on: (config) => config.features.deals },
+  { id: "ebay", name: "eBay", hosts: ["ebay.com", "ebay.co.uk"], switches: ["DEALS"], on: (config) => config.features.deals },
   { id: "hotukdeals", name: "HotUKDeals feed", hosts: ["hotukdeals.com"], switches: ["DEALS"], on: (config) => config.features.deals },
   { id: "football", name: "Football (football-data.org)", hosts: ["football-data.org"], switches: ["FOOTBALL"], on: (config) => config.football?.on === true },
   { id: "ntfy", name: "Phone alerts (ntfy)", hosts: ["ntfy.sh"], switches: ["ALERTS", "DAILY_SUMMARY"], on: (config) => config.ntfyTopic !== "" },

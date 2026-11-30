@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "name": "Lab subscription", "date": "2099-01-31", "note": "A made-up item for the lab" },
+    { "name": "Lab licence", "date": "2099-06-30" }
+  ]
+}

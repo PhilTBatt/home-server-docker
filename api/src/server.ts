@@ -63,8 +63,10 @@ import { createSuggester, suggestTickMs } from "./modules/lockdown/suggest.js";
 import { lockWith } from "./modules/notify/notifier.js";
 import { createTally } from "./modules/wall/security.js";
 import { createConnectionStatus, watchFetches } from "./modules/connections/status.js";
+import { startLab } from "./modules/lab/fetch.js";
 
 const config = readConfig(process.env);
+const inLab = startLab(config.lab);
 const lockdown = config.lockdown?.on === true
   ? createLockdown({
       file: lockdownPath(dataDir),
@@ -232,6 +234,7 @@ const tally = config.lockdown?.suggest === true ? createTally(new Date()) : unde
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 
 const app = await buildApp({ logger: true, config, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
+if (inLab) app.log.warn({ lab: 1 }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);

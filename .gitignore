@@ -55,3 +55,4 @@ hub/caddy-root.crt
 caddy/root.crt
 hub/node_modules/
 hub/dist/
+lab/token.env
