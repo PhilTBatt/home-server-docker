@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { brainDir } from "./config.js";
 import { errorOf, fillersAfter, fillersBefore, hubAsk, londonStamp, neverMindWords, reasonOf, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import type { Lesson } from "./teach.js";
 
 export type QuestionKind = "gap" | "mistake";
 
@@ -10,7 +11,7 @@ export type BrainQuestion = { ask: string; files: string[]; kind: QuestionKind; 
 
 export type Asked = { question: BrainQuestion; answer: { text: string; by: "typed" | "spoken" } | null; at: Date };
 
-export type QuestionsRun = { found: BrainQuestion[]; at: number; asked: Asked[]; confirming: boolean };
+export type QuestionsRun = { found: BrainQuestion[]; at: number; asked: Asked[]; confirming: boolean; lesson?: Lesson };
 
 export type FiledReply = CodeWordReply & { saved: boolean };
 

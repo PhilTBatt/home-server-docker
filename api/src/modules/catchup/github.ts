@@ -1,7 +1,7 @@
 import { cleanText } from "../deals/source.js";
 import { formatLondonTime } from "../notify/daily.js";
 
-export type Commit = { sha: string; at: string; message: string };
+export type Commit = { sha: string; at: string; message: string; records?: string[] };
 
 export type Commits = { commits: Commit[]; more: boolean };
 
@@ -32,6 +32,16 @@ const namePattern = /^[A-Za-z0-9._-]{1,100}$/;
 const tokenPattern = /^github_pat_[A-Za-z0-9_]{20,250}$/;
 const shaPattern = /^[0-9a-f]{40}$/;
 const formatCharacters = /[\p{Cf}\u034F\u2800]/gu;
+const recordsCited = /\brecords?\s+(\d{4}(?:(?:,\s*|\s+and\s+)\d{4})*)/gi;
+
+export function recordsIn(message: string): string[] {
+  return [...message.matchAll(recordsCited)].flatMap((found) => found[1].match(/\d{4}/g) ?? []);
+}
+
+function recordsOf(value: unknown): string[] {
+  if (typeof value !== "string") return [];
+  return [...new Set(recordsIn(value.slice(0, messageMost * 8).split(/\r\n|\r|\n/)[0].replace(formatCharacters, "")))];
+}
 
 export function readRepos(text: string): string[] | null {
   const repos = text.split(",");
@@ -83,7 +93,8 @@ export function readCommits(body: unknown): Commit[] {
     const inner = entry.commit;
     const at = timeOf(isObject(inner.committer) ? inner.committer.date : undefined) ?? timeOf(isObject(inner.author) ? inner.author.date : undefined);
     if (at === null) return [];
-    return [{ sha: entry.sha.slice(0, 7), at, message: firstLine(inner.message) }];
+    const records = recordsOf(inner.message);
+    return [{ sha: entry.sha.slice(0, 7), at, message: firstLine(inner.message), ...(records.length === 0 ? {} : { records }) }];
   });
 }
 

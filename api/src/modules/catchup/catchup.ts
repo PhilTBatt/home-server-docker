@@ -86,6 +86,11 @@ export function repoReport(repo: string, got: Commits): RepoReport {
   return { repo, count: got.commits.length, more: got.more, latestAt: days[0]?.commits[0].at ?? null, days };
 }
 
+function withoutRecords(report: RepoReport): RepoReport {
+  if ("failed" in report) return report;
+  return { ...report, days: report.days.map((day) => ({ day: day.day, commits: day.commits.map((commit) => ({ sha: commit.sha, at: commit.at, message: commit.message })) })) };
+}
+
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
@@ -183,7 +188,7 @@ export function createCatchUp(options: CatchUpOptions): CatchUp {
       const expiries = hub.expiries;
       const watchers = hub.watchers;
       const [repos, inbox, expiring, watching, problems, backup, server] = await Promise.all([
-        Promise.all(github.map((entry) => entry.answer)),
+        Promise.all(github.map((entry) => entry.answer.then(withoutRecords))),
         part(hub.inbox, "MEMORY_INBOX", (notes) => ({ notes }), waitMs),
         part(expiries === undefined ? undefined : () => expiries(now), "EXPIRY_ALERTS", (items) => ({ within: expirySoonDays, items: items.filter((item) => item.daysLeft <= expirySoonDays) }), waitMs),
         part(watchers === undefined ? undefined : async () => watchers(), "WATCHERS", (list) => ({ watching: list.map((watcher) => watcher.what) }), waitMs),

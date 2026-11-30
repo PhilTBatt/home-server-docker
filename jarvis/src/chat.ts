@@ -14,6 +14,7 @@ import { brainDir, type ChatMode, type Config, type OtherVoices, type Engine, ty
 import { actionQuestion, hubToolPrefix, isHubAction } from "./hub-tools.js";
 import type { Prices } from "./prices.js";
 import { withPausableTimeout } from "./run.js";
+import { lessonIn, lessonInstruction, lessonNoteText, lessonQuestionNote, teachIn, teachOffNote, teachWord, type Teach } from "./teach.js";
 import { withLiveFacts } from "./live-facts.js";
 import { withFactsChange, type FeaturesEvent } from "./hub-features.js";
 import { withIntro } from "./intro.js";
@@ -209,6 +210,7 @@ export type ChatDeps = {
   web?: WebDeps;
   trains?: TrainNews;
   questions?: BrainQuestions;
+  teach?: Teach;
   modes?: { hub: ModeHub; events: AsyncIterable<ModeEvent>; retryMs?: number };
   guest?: { open(): Promise<NewChat> };
   guestChanged?: (on: boolean) => void;
@@ -892,6 +894,11 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
+  if (deps.teach !== undefined && word === null && teachIn(sent.heard.text)) {
+    state.turn++;
+    if (sent.heard.wake === true || sent.heard.button === true) state.followed = 0;
+    return startLesson(deps, state, voiced(sent.heard));
+  }
   if (word?.kind === "questions" && (state.guest || heldForGuest(state))) {
     state.turn++;
     await hush(deps, state);
@@ -1187,7 +1194,7 @@ async function applySwitch(base: ChatDeps, current: ChatDeps, state: ChatState):
     state.guestLocal = null;
   }
   await tellEars(base, current, state.guest);
-  const switched: ChatDeps = state.guest ? { ...base, ...chat, codeWords: undefined, questions: undefined } : { ...base, ...chat };
+  const switched: ChatDeps = state.guest ? { ...base, ...chat, codeWords: undefined, questions: undefined, teach: undefined } : { ...base, ...chat };
   switched.write(`  (${state.guest ? guestOnNote : guestOffNote})\n`);
   const say = state.guest ? (state.guestSay ?? modeSays.guest) : guestOffSay;
   state.guestSay = null;
@@ -1750,6 +1757,7 @@ export function questionsCommandNote(talk: boolean): string {
 }
 
 export function questionNote(run: QuestionsRun): string {
+  if (run.lesson !== undefined) return lessonQuestionNote(run.lesson, run.at, run.found.length);
   const question = run.found[run.at];
   const kind = question.kind === "gap" ? "a gap" : "a suspected mistake";
   return `question ${run.at + 1} of ${run.found.length}, ${kind}, about ${question.files.join(", ")}. What looked wrong: ${question.wrong.replace(/[.\s]+$/, "")}. Answer it, or type or say skip or never mind`;
@@ -1831,6 +1839,73 @@ async function startQuestions(deps: ChatDeps, state: ChatState, voice: boolean):
   return "go";
 }
 
+export const readingPatchNote = "reading the last patch from the hub";
+export const lessonUnreadableSay = "I couldn't read my own lesson, so I've stopped there.";
+
+async function startLesson(deps: ChatDeps, state: ChatState, voice: boolean): Promise<"go" | "stop"> {
+  await hush(deps, state);
+  if (state.questions !== null) {
+    deps.write(`  (${questionsOpenNote})\n`);
+    return "go";
+  }
+  if (state.guest || heldForGuest(state)) {
+    await sayLine(deps, state, { say: state.guest ? notInGuestSay : guestHeldSay });
+    return "go";
+  }
+  if (deps.teach === undefined) {
+    await sayLine(deps, state, { say: "Teaching is off.", note: teachOffNote });
+    return "go";
+  }
+  if (overCap(deps, state.lastRequestTokens)) {
+    deps.write(`  (${capNote(deps.lengthCap)})\n`);
+    return "go";
+  }
+  deps.write(`  (${readingPatchNote})\n`);
+  const patch = await deps.teach.latest(new AbortController().signal);
+  if ("say" in patch) {
+    await sayLine(deps, state, patch);
+    return "go";
+  }
+  deps.web?.tool?.block();
+  const timer = withPausableTimeout(
+    deps.session.ask(lessonInstruction(patch), {
+      tool: (name, input) => deps.write(`  (${printable(toolNote(name, input))})\n`),
+      note: (text) => deps.write(`  (${printable(text)})\n`),
+      confirm: async () => false,
+    }),
+    deps.questionTimeoutMs,
+    () => deps.session.close(),
+  );
+  let answer: Answer;
+  try {
+    answer = await timer.promise;
+  } catch (error) {
+    const reason = printable(error instanceof Error ? error.message : String(error));
+    if (reason === closedMessage) deps.write("  (stopped)\n");
+    else deps.write(`Jarvis couldn't make the lesson: ${reason}\n`);
+    if (deps.session.stoppedReason() === null) return "go";
+    if (reason !== closedMessage) deps.write(`${stoppedMessage}\n`);
+    return "stop";
+  }
+  const size = answer.stats?.lastRequestTokens ?? null;
+  const length = size === null || overCap(deps, size) ? null : (deps.lengthNote?.(size) ?? null);
+  if (length !== null) deps.write(`  (${length})\n`);
+  if (overCap(deps, size)) deps.write(`  (${capReachedNote(deps.lengthCap)})\n`);
+  if (size !== null) {
+    state.lastRequestTokens = size;
+    await deps.rememberSize?.(size);
+  }
+  const taught = lessonIn(answer.text, patch);
+  if (typeof taught === "string") {
+    await sayLine(deps, state, { say: lessonUnreadableSay, note: `the reply wasn't in the format asked for: ${taught}` });
+    return "go";
+  }
+  await sayLine(deps, state, { say: taught.lesson.explain, note: `patch ${taught.lesson.patch}: ${taught.lesson.concept}` });
+  state.questions = { found: taught.questions, at: 0, asked: [], confirming: false, lesson: taught.lesson };
+  await askQuestion(deps, state, state.questions, voice);
+  return "go";
+}
+
 async function nextQuestion(deps: ChatDeps, state: ChatState, run: QuestionsRun, voice: boolean): Promise<"go"> {
   run.at++;
   if (run.at < run.found.length) await askQuestion(deps, state, run, voice);
@@ -1881,12 +1956,13 @@ async function finishQuestions(deps: ChatDeps, state: ChatState): Promise<void> 
   const run = state.questions;
   state.questions = null;
   if (run === null) return;
-  if (run.asked.length === 0 || deps.questions === undefined) {
+  const filer = run.lesson === undefined ? deps.questions : deps.teach;
+  if (run.asked.length === 0 || filer === undefined) {
     await sayLine(deps, state, nothingFiledReply);
     return;
   }
-  const text = questionsNoteText(run.asked, deps.questions.now?.() ?? new Date());
-  const filed = await deps.questions.file(text, new AbortController().signal);
+  const text = run.lesson === undefined ? questionsNoteText(run.asked, filer.now?.() ?? new Date()) : lessonNoteText(run.lesson, run.asked, filer.now?.() ?? new Date());
+  const filed = await filer.file(text, new AbortController().signal);
   await sayLine(deps, state, filed);
   if (!filed.saved) deps.write(`  (${keptHereNote})\n\n${printable(text)}\n`);
 }
@@ -2024,6 +2100,8 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         else await startListening(talking, state);
       } else if (message.toLowerCase() === questionsWord) {
         if ((await startQuestions(current, state, false)) === "stop") break;
+      } else if (message.toLowerCase() === teachWord) {
+        if ((await startLesson(current, state, false)) === "stop") break;
       } else if (current.web !== undefined && (message.toLowerCase() === lookUpWord || message.toLowerCase().startsWith(`${lookUpWord} `))) {
         if (state.questions !== null) {
           current.write(`  (${lookUpInQuestionsNote})\n`);

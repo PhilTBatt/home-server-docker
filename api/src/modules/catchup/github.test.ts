@@ -53,6 +53,16 @@ test("the committer's date is used, or the author's when there's no committer da
   assert.deepEqual(readCommits([both, authorOnly]).map((read) => read.at), ["2026-11-21T00:00:00.000Z", "2026-11-20T00:00:00.000Z"]);
 });
 
+test("the records a commit's first line cites are read before the cut, so a long line keeps its record, and a commit citing none has no records key", () => {
+  const long = `79 ${"teach me the last patch ".repeat(7).slice(0, 163)} (record 0114)`;
+  assert.equal(long.length, 180);
+  const [read] = readCommits([{ sha: sha(1), commit: { message: `${long}\n\nsee record 0076`, committer: { date: "2026-11-20T00:00:00Z" } } }]);
+  assert.equal(read.message.length, 120);
+  assert.equal(read.message.includes("0114"), false);
+  assert.deepEqual(read.records, ["0114"]);
+  assert.equal("records" in readCommits([{ sha: sha(2), commit: { message: "Fix\n\nrecord 0076", committer: { date: "2026-11-20T00:00:00Z" } } }])[0], false);
+});
+
 test("a message is cut to its first line and 120 characters, with control and unseen characters taken out, and an empty one says so", () => {
   assert.equal(messageMost, 120);
   assert.equal(firstLine("x".repeat(500)), "x".repeat(120));

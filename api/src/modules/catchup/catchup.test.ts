@@ -271,3 +271,12 @@ test("commits alone asks GitHub once per repo and keeps the answer, without aski
   assert.ok(stand.asked[0].includes("per_page=30"));
   assert.deepEqual(first.map((one) => ("days" in one ? one.days.map((day) => day.day) : one.failed)), [["2026-11-25"]]);
 });
+
+test("the records a commit cites reach commits alone, for teach, but catch-up's own answer stays as it was, without them", async () => {
+  const stand = github({ "alpha/one": () => Response.json([commit(1, "2026-11-25T08:00:00Z", "79 Teach me (record 0123)")]) });
+  const catchUp = createCatchUp({ repos: ["alpha/one"], token: "", hub: hub(), fetcher: stand.fetcher });
+  const read = await catchUp.read(28, now);
+  const alone = await catchUp.commits(28, now);
+  assert.deepEqual(read.repos.flatMap((one) => ("days" in one ? one.days.flatMap((day) => day.commits) : [])), [{ sha: "1111111", at: "2026-11-25T08:00:00.000Z", message: "79 Teach me (record 0123)" }]);
+  assert.deepEqual(alone.flatMap((one) => ("days" in one ? one.days.flatMap((day) => day.commits.map((commit) => commit.records)) : [])), [["0123"]]);
+});

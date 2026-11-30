@@ -119,6 +119,7 @@ export type Config = {
   nightly?: NightlySettings;
   explain?: { on: boolean };
   timings?: { on: true };
+  teach?: { repo: string };
   features: Features;
 };
 
@@ -440,6 +441,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (nightlyAt === null) notAllowed.push("NIGHTLY_TESTS_AT (the London time the tests run each night, a 24-hour time like 04:00)");
   const explainOn = readChoice("EXPLAIN", ["off", "on"] as const, false) === "on";
   if (explainOn && !features.chores) notAllowed.push("EXPLAIN (on needs CHORES=on too, since the runner gathers the facts and asks claude -p)");
+  const teachOn = readChoice("TEACH", ["off", "on"] as const, false) === "on";
+  const teachRepo = teachOn ? read("TEACH_REPO", true) : "";
+  if (teachOn && !features.catchUp) notAllowed.push("TEACH (on needs CATCH_UP=on too, since the last patch comes from catch-up's commits)");
+  if (teachRepo !== "" && !catchUp.repos.includes(teachRepo)) notAllowed.push("TEACH_REPO (the Home Hub repo as owner/repo, written exactly as it is in CATCH_UP_REPOS)");
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -447,5 +452,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), features };
 }

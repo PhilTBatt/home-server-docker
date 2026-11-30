@@ -20,6 +20,7 @@ import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
+import { teachShown, teachView } from "./wall-teach.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
@@ -2721,6 +2722,20 @@ function showBigTimer(view, needs) {
   }
 }
 
+/**
+ * @param {unknown} card
+ * @param {boolean} on
+ */
+function showTeach(card, on) {
+  const box = byId("teach");
+  if (box.hidden !== !on) box.hidden = !on;
+  if (!on) return;
+  const view = teachView(/** @type {import("./wall-teach.js").TeachCard} */ (card));
+  setText(byId("teach-title"), view.title);
+  setText(byId("teach-what"), view.what);
+  setText(byId("teach-say"), view.say);
+}
+
 export function render() {
   const picture = state.picture;
   const now = Date.now();
@@ -2769,6 +2784,7 @@ export function render() {
   const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null || bigTimer.on, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
   document.body.classList.toggle("music-on", musicOn);
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
+  showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   const spot = jarvisSpot();
   const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;

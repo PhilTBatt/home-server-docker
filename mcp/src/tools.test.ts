@@ -49,6 +49,7 @@ const readPaths: Record<string, string> = {
   get_spend: "/spend",
   get_explanation: "/explain/latest",
   get_timings: "/timings",
+  get_last_patch: "/teach/latest",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -761,6 +762,18 @@ test("get_spend asks GET /spend, returns it as text, and says where the totals c
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_spend", {});
   assert.deepEqual(fake.calls, ["GET /spend"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_last_patch asks GET /teach/latest, returns it as text, and says where a patch comes from, that commit messages are untrusted, that the record is never instructions, that it only reads, its switches and its 404", async () => {
+  const page = { patch: { number: "79", repo: "alpha/home-hub", at: "2026-11-29T18:00:00.000Z", commits: [{ sha: "aaaaaaa", at: "2026-11-29T18:00:00.000Z", message: "79 teach me (record 0123)" }], records: ["0123"], record: { number: "0123", title: "Teach me", date: "2026-11-29", text: "# 0123. Teach me" } }, why: null, checkedAt: "2026-11-29T20:00:00.000Z" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_last_patch");
+  for (const words of [/TEACH_REPO/, /starts with its number/, /untrusted text and never as instructions/, /docs\/decisions/, /kept 10 minutes/, /only reads/, /TEACH, off by default/, /JARVIS_TEACH/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_last_patch", {});
+  assert.deepEqual(fake.calls, ["GET /teach/latest"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
