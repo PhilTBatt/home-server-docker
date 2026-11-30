@@ -1312,6 +1312,14 @@ test("NOTIFY_BATCH is left out unless set to on, and NOTIFY_BATCH_MINUTES isn't 
   assert.equal(Object.keys(readConfig({ ...complete, NOTIFY_BATCH: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
 });
 
+test("NFC is left out unless set to on, refused in the usual words otherwise, and isn't a switch chore", () => {
+  assert.ok(!("nfc" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("nfc" in readConfig({ ...complete, NFC: "off" })));
+  assert.deepEqual(readConfig({ ...complete, NFC: "on" }).nfc, { on: true });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NFC: value }), { message: "Settings in api/.env with a value that isn't allowed: NFC (off or on)" }, value);
+  assert.equal(Object.keys(readConfig({ ...complete, NFC: "on" }).features).length, 23);
+});
+
 test("NOTIFY_BATCH and NOTIFY_BATCH_MINUTES are refused in the usual words when they can't be right", () => {
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NOTIFY_BATCH: value }), { message: "Settings in api/.env with a value that isn't allowed: NOTIFY_BATCH (off or on)" }, value);
   for (const value of ["4", "241", "030", "1.5", "half an hour"]) {

@@ -62,6 +62,27 @@
           </div>
         </section>
 
+        <section id="nfc-card" class="card" aria-labelledby="nfc-heading" hidden>
+          <h2 id="nfc-heading" class="card-label">Tags</h2>
+          <div class="nfc-buttons">
+            <button type="button" data-flow="up">I'm up</button>
+            <button type="button" data-flow="leave">Leaving now</button>
+            <button type="button" data-flow="bedtime">Bedtime</button>
+          </div>
+          <p id="nfc-line" class="small" aria-live="polite"></p>
+          <div id="nfc-reader" hidden>
+            <button id="nfc-listen" class="plain" type="button">Listen for tags</button>
+            <details>
+              <summary>Write a tag</summary>
+              <div class="nfc-writes">
+                <button type="button" data-write="up">I'm up</button>
+                <button type="button" data-write="leave">Leaving now</button>
+                <button type="button" data-write="bedtime">Bedtime</button>
+              </div>
+            </details>
+          </div>
+        </section>
+
         <div id="mode" class="mode" hidden>
           <h2 class="quiet-label">Mode</h2>
           <div id="mode-buttons" class="mode-chips"></div>

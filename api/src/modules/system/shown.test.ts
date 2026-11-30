@@ -36,3 +36,8 @@ test("with EXPLAIN on the features list says explain, so the phone page asks for
   assert.equal("explain" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ features: { ...config.features, chores: true }, explain: { on: true } })).explain, true);
 });
+
+test("with NFC on the features list says nfc, so the phone page asks for GET /nfc only then", async () => {
+  assert.equal("nfc" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ nfc: { on: true } })).nfc, true);
+});

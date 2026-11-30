@@ -109,6 +109,7 @@ import { timingsRoutes } from "./modules/timings/routes.js";
 import { patternRoutes } from "./modules/patterns/routes.js";
 import type { Patterns } from "./modules/patterns/service.js";
 import { imageUpdates } from "./modules/imagewatch/routes.js";
+import { nfc } from "./modules/nfc/routes.js";
 import { sendToNtfy, type Notification } from "./modules/notify/notifier.js";
 import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
@@ -358,6 +359,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(imageUpdates, { prefix: "/image-updates", on: options.config.updateWatch?.on === true, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification) });
   const deckStore = options.config.deck === undefined ? undefined : (options.deck ?? createDeck({ keys: options.config.deck.keys, file: options.deckFile, log: (facts, line) => app.log.warn({ deck: facts }, line) }));
   app.register(deckRoutes, { prefix: "/deck", deck: deckStore });
+  app.register(nfc, { prefix: "/nfc", on: options.config.nfc?.on === true });
   app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",

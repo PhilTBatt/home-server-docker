@@ -135,6 +135,7 @@ export type Config = {
   updateWatch?: { on: true };
   guestWifi?: GuestWifiSettings;
   deck?: DeckSettings;
+  nfc?: { on: true };
   features: Features;
 };
 
@@ -466,6 +467,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (pageToken !== "" && !validGithubToken(pageToken)) notAllowed.push("GITHUB_TOKEN (a fine-grained, read-only GitHub token, starting github_pat_)");
   const github: GithubSettings = { on: githubOn, token: pageToken };
   const timingsOn = readChoice("TIMINGS", ["off", "on"] as const, false) === "on";
+  const nfcOn = readChoice("NFC", ["off", "on"] as const, false) === "on";
   const batchOn = readChoice("NOTIFY_BATCH", ["off", "on"] as const, false) === "on";
   const batchText = batchOn ? read("NOTIFY_BATCH_MINUTES", false) : "";
   const batchMinutes = readBatchMinutes(batchText);
@@ -502,5 +504,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), features };
 }

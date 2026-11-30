@@ -5,6 +5,7 @@ import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
+import { nfcCard } from "./nfc-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
@@ -82,6 +83,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} heartbeat
  * @property {boolean} [deck]
  * @property {boolean} dailySummary
+ * @property {boolean} [nfc]
  * @property {boolean} memoryInbox
  * @property {boolean} memoryUpload
  * @property {boolean} deals
@@ -1792,6 +1794,7 @@ function showHome(features) {
   projectorCard.hidden = features.projector !== true;
   todayCard.hidden = features.events !== true;
   if (features.morning !== true) morningCard.hidden = true;
+  nfcTags.show(features.nfc === true);
   talkButton.hidden = features.talk !== true;
   wandAsk.hidden = features.talk !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
@@ -2512,6 +2515,24 @@ talkButton.addEventListener("keyup", (event) => {
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault();
   finishTalking();
+});
+const nfcTags = nfcCard({
+  modeOf: (reply) => (isModeNow(reply) ? reply.mode : null),
+  trainLine: (reply) => {
+    const read = trainLegs(reply);
+    const leg = read?.legs[0];
+    if (read === null) return "Couldn't read the trains.";
+    if (leg === undefined) return "No trains listed right now.";
+    return `Next train ${leg.leaves}${leg.platform === null ? "" : `, platform ${leg.platform}`}: ${trainStateText(leg).text}.`;
+  },
+  morningShown: (reply) => {
+    if (isMorningView(reply)) showMorning(reply);
+  },
+  modeChanged: () => {
+    if (knownFeatures?.modes === true) loadMode();
+  },
+  morningOn: () => knownFeatures?.morning === true,
+  trainsOn: () => knownFeatures?.trains === true,
 });
 morningUp.addEventListener("click", () => morningSay("up"));
 morningSnooze.addEventListener("click", () => morningSay("snooze"));

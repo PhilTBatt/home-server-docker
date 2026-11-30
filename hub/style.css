@@ -668,6 +668,25 @@ dialog::backdrop {
   display: none;
 }
 
+.nfc-buttons {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.nfc-buttons button {
+  min-height: 64px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.nfc-writes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .wand-joined {
   display: flex;
   align-items: center;
