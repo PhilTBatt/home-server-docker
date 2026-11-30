@@ -335,3 +335,9 @@ test("with his reminder tools on, he isn't also told he can't set reminders or t
   assert.ok(!wired(false).includes("set reminders or timers"));
   assert.ok(wired(true).includes("set reminders or timers"));
 });
+
+test("the restore drill adds nothing to his live facts, so with it off his instructions are as they were; he finds it through the hub's get_backup_drill tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("drill"));
+  assert.ok(!liveFacts(all).includes("get_backup_drill"));
+  assert.ok(!liveFacts(all).includes("drill"));
+});

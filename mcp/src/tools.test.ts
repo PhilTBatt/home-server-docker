@@ -45,6 +45,7 @@ const readPaths: Record<string, string> = {
   get_containers: "/containers",
   get_monitors: "/monitors",
   get_updates: "/updates",
+  get_backup_drill: "/backup-drill",
   get_spend: "/spend",
   get_explanation: "/explain/latest",
   get_media: "/media",
@@ -955,6 +956,18 @@ test("get_explanation asks GET /explain/latest, takes nothing, and says what Cla
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_explanation", {});
   assert.deepEqual(fake.calls, ["GET /explain/latest"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_backup_drill asks GET /backup-drill, returns it as text, and says when the drill runs, that it never names the file, that a failure is an alert, that it only reads, its switch and its 404", async () => {
+  const page = { source: { state: "ok", why: null }, checkedAt: "2026-12-01T05:00:12.000Z", result: "pass", bytes: 4096, step: null, stale: false };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_backup_drill");
+  for (const words of [/home-hub-backup-drill\.timer/, /1st of each month at 05:00 London time/, /SHA-256/, /pass or fail/, /bytes/, /settings, repository, list, pick, restore, compare or started/, /more than 35 days old/, /never says which file/, /reaches Phil's phone/, /kept for 60 seconds/, /only reads/, /never runs a drill/, /BACKUP_DRILL, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_backup_drill", {});
+  assert.deepEqual(fake.calls, ["GET /backup-drill"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

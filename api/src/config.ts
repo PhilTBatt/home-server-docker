@@ -111,6 +111,7 @@ export type Config = {
   beszel: BeszelSettings;
   kuma: KumaSettings;
   updates: { on: boolean };
+  drill: { on: boolean };
   forecast: ForecastSettings;
   github: GithubSettings;
   spend: { on: boolean };
@@ -411,6 +412,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (kumaPage === null) notAllowed.push("KUMA_STATUS_PAGE (the slug of Kuma's status page, the part after /status/ in its address: up to 64 letters and digits, with single dashes between, like home)");
   const kuma: KumaSettings = { on: kumaOn, url: kumaUrl ?? defaultKumaUrl, slug: kumaPage ?? "" };
   const updates = { on: readChoice("SECURITY_UPDATES", ["off", "on"] as const, false) === "on" };
+  const drill = { on: readChoice("BACKUP_DRILL", ["off", "on"] as const, false) === "on" };
   const forecastOn = readChoice("FORECAST", ["off", "on"] as const, false) === "on";
   const forecastSource = forecastOn ? readChoice("FORECAST_SOURCE", forecastSourceChoices, false) : "openmeteo";
   const latitudeText = forecastOn ? read("FORECAST_LATITUDE", true) : "";
@@ -443,5 +445,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), features };
 }

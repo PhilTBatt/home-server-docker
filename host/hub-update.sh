@@ -51,6 +51,7 @@ destination() {
     host/wifi-watchdog.sh) echo /usr/local/sbin/wifi-watchdog ;;
     host/backup.sh) echo /usr/local/sbin/home-hub-backup ;;
     host/updates.sh) echo /usr/local/sbin/home-hub-updates ;;
+    host/backup-drill.sh) echo /usr/local/sbin/home-hub-backup-drill ;;
     host/runner.sh) echo /usr/local/bin/home-hub-runner ;;
     host/digest.sh) echo /usr/local/bin/home-hub-digest ;;
     host/explain.sh) echo /usr/local/bin/home-hub-explain ;;

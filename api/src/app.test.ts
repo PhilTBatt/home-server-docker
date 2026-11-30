@@ -42,6 +42,7 @@ const config: Config = {
   beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
   kuma: { on: false, url: "http://kuma:3001", slug: "" },
   updates: { on: false },
+  drill: { on: false },
   forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   github: { on: false, token: "" },
   spend: { on: false },
@@ -2153,4 +2154,37 @@ test("with EXPLAIN on, the hub's token asks and the facts are states only, and t
   assert.ok(!facts.join(" ").includes("words"), "never a check's words");
   assert.equal((await app.inject({ method: "GET", url: `/explain/${id}`, headers: goodHeader })).json().state, "waiting");
   assert.deepEqual((await app.inject({ method: "GET", url: "/explain/latest", headers: goodHeader })).json(), { latest: null });
+});
+
+test("with BACKUP_DRILL off, GET /backup-drill is a 404 saying how to switch it on, the drill is never read and the security page and alerts are as before", async () => {
+  let asked = 0;
+  const drill = { read: async () => (asked++, Promise.reject(new Error("never read"))), problems: () => (asked++, [{ code: "backup-drill-failed" as const, message: "never shown" }]) };
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const app = await buildRealApp({ logger: false, config, drill, wallSources: sources, bootTime: async () => null });
+  const reply = await app.inject({ method: "GET", url: "/backup-drill", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The restore drill's result is switched off: set BACKUP_DRILL to on in api/.env" }]);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/security", cookies: { wall_token: wallToken } })).json();
+  assert.ok(!JSON.stringify(page).includes("Restore drill"));
+  const alerts = (await app.inject({ method: "GET", url: "/system/alerts", headers: goodHeader })).json();
+  assert.ok(!JSON.stringify(alerts).includes("drill"));
+  assert.equal(asked, 0);
+});
+
+test("with BACKUP_DRILL on, the hub's token reads GET /backup-drill and the wall's can't; the security page shows the drill after the last backup, and a failed drill is an alert", async () => {
+  let asked = 0;
+  const failedDrill = { source: { state: "ok" as const, why: null }, checkedAt: "2026-12-01T05:00:12.000Z", result: "fail" as const, bytes: 12, step: "compare" as const, stale: false };
+  const drill = { read: async () => (asked++, failedDrill), problems: () => [{ code: "backup-drill-failed" as const, message: "The last backup restore drill failed: the restored copy didn't match the original." }] };
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const app = await buildRealApp({ logger: false, config: { ...config, drill: { on: true } }, drill, wallSources: sources, bootTime: async () => null });
+  const reply = await app.inject({ method: "GET", url: "/backup-drill", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, failedDrill, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/backup-drill", ...auth })).statusCode, 401);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/security", cookies: { wall_token: wallToken } })).json().details;
+  const running = page.cards.find((card: { id: string }) => card.id === "running");
+  assert.deepEqual(running.rows.map((row: { k: string }) => row.k), ["Last backup", "Restore drill", "Server running since", "The hub running since"]);
+  assert.deepEqual(running.rows[1], { k: "Restore drill", v: "Failed \u00b7 Tue 1 Dec", tone: "warn" });
+  assert.equal(running.look, true);
+  const alerts = (await app.inject({ method: "GET", url: "/system/alerts", headers: goodHeader })).json();
+  assert.deepEqual(alerts.problems.at(-1), { code: "backup-drill-failed", message: "The last backup restore drill failed: the restored copy didn't match the original." });
+  assert.equal(asked, 2);
 });

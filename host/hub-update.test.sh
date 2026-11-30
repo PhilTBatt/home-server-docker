@@ -286,5 +286,15 @@ output=$(update)
 check_has "the update counter is offered for /usr/local/sbin as home-hub-updates" "Skipped. To install it later: sudo install host/updates.sh /usr/local/sbin/home-hub-updates" "$output"
 check_has "and its timer for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-updates.timer /etc/systemd/system/home-hub-updates.timer" "$output"
 
+fresh_repos
+printf '#!/bin/bash\n' > "$work/laptop/host/backup-drill.sh"
+printf '[Timer]\n' > "$work/laptop/host/home-hub-backup-drill.timer"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m drill
+git -C "$work/laptop" push -q 2>/dev/null
+output=$(update)
+check_has "the restore drill is offered for /usr/local/sbin as home-hub-backup-drill" "Skipped. To install it later: sudo install host/backup-drill.sh /usr/local/sbin/home-hub-backup-drill" "$output"
+check_has "and its timer for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-backup-drill.timer /etc/systemd/system/home-hub-backup-drill.timer" "$output"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

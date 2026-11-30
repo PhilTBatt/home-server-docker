@@ -30,6 +30,7 @@ import { createEventFeed, createEventStore } from "./modules/events/feed.js";
 import { morningFor } from "./modules/morning/setup.js";
 import { createBeszel } from "./modules/beszel/read.js";
 import { createKuma } from "./modules/kuma/read.js";
+import { createDrill } from "./modules/drill/read.js";
 import { startWatching } from "./modules/events/watch.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 
@@ -112,6 +113,7 @@ const morning = config.features.morning
 
 const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") }) : undefined;
 const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
+const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") }) : undefined;
 
 const forecast = config.forecast.on ? createForecast(config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") }) : undefined;
 
@@ -131,7 +133,7 @@ const batcher = config.notifyBatch?.on === true
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, forecast, github, batcher, nightly });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -197,7 +199,8 @@ if (events !== undefined) {
 }
 
 
-const allProblems = () => currentProblems(undefined, [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? [])]);
+const allProblems = () => currentProblems(undefined, [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drill?.problems() ?? [])]);
+await drill?.read();
 const checkAndNotify = createNotifier(config.ntfyTopic, allProblems);
 const countDeals = () => {
   const searches = dealWatcher?.searches() ?? [];

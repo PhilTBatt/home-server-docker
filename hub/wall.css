@@ -3338,6 +3338,16 @@ body.morning-on .caption {
   color: var(--yellow);
 }
 
+.sec-card.c-running .sec-card-title {
+  flex-shrink: 0;
+}
+
+.sec-card.c-running .sec-row:first-of-type:nth-last-of-type(4),
+.sec-card.c-running .sec-row:first-of-type:nth-last-of-type(4) ~ .sec-row {
+  margin-top: -4px;
+  padding-bottom: 3px;
+}
+
 .sec-note {
   position: absolute;
   left: 608px;

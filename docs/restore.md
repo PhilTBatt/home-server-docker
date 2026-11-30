@@ -34,6 +34,8 @@ sudo cmp ~/docker/api/.env /tmp/restore-test/home/phil/docker/api/.env
 ```
 Both print nothing when the files match. Copy back what you need, then delete the restored copy, because it can hold secrets: `sudo rm -rf /tmp/restore-test`.
 
+A monthly drill does a one-file version of this by itself and checks it the same way (`host/backup-drill.sh`, record 0120; README, "The restore drill").
+
 ## Restore an app's data (not tested yet)
 1. Stop the app: `docker compose stop jellyfin`.
 2. Restore its folder to `/tmp/restore-test` as above, with `--include /home/phil/docker/jellyfin/config`.

@@ -52,6 +52,7 @@
       "mcp__hub__get_containers",
       "mcp__hub__get_monitors",
       "mcp__hub__get_updates",
+      "mcp__hub__get_backup_drill",
       "mcp__hub__get_spend",
       "mcp__hub__get_media",
       "mcp__hub__search_media",

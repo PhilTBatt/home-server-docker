@@ -79,6 +79,10 @@ import type { Kuma } from "./modules/kuma/types.js";
 import { createUpdates } from "./modules/updates/read.js";
 import { updates as updatesRoutes } from "./modules/updates/routes.js";
 import type { Updates } from "./modules/updates/types.js";
+import { createDrill } from "./modules/drill/read.js";
+import { backupDrill } from "./modules/drill/routes.js";
+import type { Drill } from "./modules/drill/types.js";
+import { withDrill } from "./modules/wall/security-drill.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { forecast as forecastRoutes } from "./modules/forecast/routes.js";
 import type { Forecast } from "./modules/forecast/types.js";
@@ -98,7 +102,7 @@ import { explainRoutes } from "./modules/explain/routes.js";
 import { choresDir } from "./modules/chores/setup.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -162,7 +166,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.doctor,
   };
   const doctor: DoctorSources = { ...asked, downloads: kept(asked.downloads), library: kept(asked.library), trains: kept(() => asked.trains()) };
-  const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? [])];
+  const drillReader = options.config.drill.on ? (options.drill ?? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") })) : undefined;
+  const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drillReader?.problems() ?? [])];
   const listed = { ...(loginSessions === undefined ? options.config.features : { ...options.config.features, loginSessions: true }), ...(options.config.explain?.on === true ? { explain: true } : {}) };
   app.register(system, { prefix: "/system", features: listed, moreProblems, doctor });
   const features = options.config.features;
@@ -238,6 +243,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const kumaRead = kumaReader === undefined ? undefined : () => kumaReader.read();
   const updatesReader = options.config.updates.on ? (options.updates ?? createUpdates({ log: (facts) => app.log.info({ updates: facts }, "read the update count") })) : undefined;
   app.register(updatesRoutes, { prefix: "/updates", updates: updatesReader });
+  app.register(backupDrill, { prefix: "/backup-drill", drill: drillReader });
   app.register(notify, { prefix: "/notify", batcher: options.config.notifyBatch?.on === true ? options.batcher : undefined });
   const updatesRead = updatesReader === undefined ? undefined : () => updatesReader.read();
   const builtStore = features.wall && options.config.wall.builtPages ? (options.builtPages ?? createBuiltPages({ file: options.builtPagesFile, log: (facts, line) => (facts.event === "kept" || facts.event === "forgot" ? app.log.info({ builtPages: facts }, line) : app.log.warn({ builtPages: facts }, line)) })) : undefined;
@@ -291,7 +297,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);
-      return securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now, updates });
+      const page = securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now, updates });
+      return drillReader === undefined ? page : withDrill(page, await drillReader.read().catch(() => null));
     },
   };
   const desk = options.jarvisDesk ?? createJarvisDesk();

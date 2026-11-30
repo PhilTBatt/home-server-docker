@@ -78,6 +78,7 @@ test("reads every setting into its own field", () => {
     beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
     kuma: { on: false, url: "http://kuma:3001", slug: "" },
     updates: { on: false },
+    drill: { on: false },
     forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
     github: { on: false, token: "" },
     spend: { on: false },
@@ -109,6 +110,7 @@ test("ignores anything else in the environment", () => {
     "beszel",
     "kuma",
     "updates",
+    "drill",
     "forecast",
     "github",
     "spend",
@@ -1323,4 +1325,12 @@ test("EXPLAIN is left out unless set to on, and on needs CHORES=on", () => {
   assert.deepEqual(readConfig({ ...complete, EXPLAIN: "on" }).explain, { on: true });
   assert.throws(() => readConfig({ ...complete, EXPLAIN: "on", CHORES: "off" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLAIN (on needs CHORES=on too, since the runner gathers the facts and asks claude -p)" });
   for (const value of ["yes", "On"]) assert.throws(() => readConfig({ ...complete, EXPLAIN: value }), { message: "Settings in api/.env with a value that isn't allowed: EXPLAIN (off or on)" }, value);
+});
+
+test("BACKUP_DRILL is off by default, needs nothing more when on, is refused in the usual words and doesn't join the hub's own switch list", () => {
+  assert.deepEqual(readConfig(complete).drill, { on: false });
+  assert.deepEqual(readConfig({ ...complete, BACKUP_DRILL: "off" }).drill, { on: false });
+  assert.deepEqual(readConfig({ ...complete, BACKUP_DRILL: "on" }).drill, { on: true });
+  for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...complete, BACKUP_DRILL: value }), { message: "Settings in api/.env with a value that isn't allowed: BACKUP_DRILL (off or on)" });
+  assert.deepEqual(Object.keys(readConfig({ ...complete, BACKUP_DRILL: "on" }).features), Object.keys(readConfig(complete).features));
 });
