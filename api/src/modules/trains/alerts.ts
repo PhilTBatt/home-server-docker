@@ -203,7 +203,7 @@ export function changeNotification(lines: string[], cancelled: boolean): Notific
   return { title: lines.length === 1 ? "Train change" : "Train changes", message: lines.join("\n"), tags: "warning", ...(cancelled ? { priority: 4 as const, urgent: true } : {}) };
 }
 
-export type AlertHooks = { settings: AlertSettings; send: (notification: Notification) => Promise<void>; changed?: (lines: string[], at: Date) => void; warn?: (message: string) => void; info?: (message: string) => void };
+export type AlertHooks = { settings: AlertSettings; send: (notification: Notification) => Promise<void>; officeDay?: (now: Date) => boolean; changed?: (lines: string[], at: Date) => void; warn?: (message: string) => void; info?: (message: string) => void };
 
 export function boardWatch(settings: AlertSettings, board: () => Promise<Board>): Watch<Board, Map<string, Told>> {
   const inside = (seen: Board) => seen.departures.filter((departure) => inWindow(departure, settings));
@@ -247,7 +247,7 @@ export function createAlerts<Seen, Kept>(options: AlertHooks & { watch: Watch<Se
       unsent = [];
       unsentCancelled = false;
     }
-    if (!settings.days.includes(time.weekday)) return "not today";
+    if (!settings.days.includes(time.weekday) || options.officeDay?.(now) === false) return "not today";
     if (time.minutes < settings.reminder) return "too early";
     if (finished) return "finished";
     if (time.minutes > settings.end + afterWindowMinutes) {

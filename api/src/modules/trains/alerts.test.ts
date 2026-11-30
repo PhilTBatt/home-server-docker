@@ -586,3 +586,25 @@ test("train alerts, the reminder and changes alike, are marked unbatched for the
   assert.ok(sent.every((one) => goesStraight(one.notification)));
   assert.equal(goesStraight(change), false);
 });
+
+test("with office days, the check runs only when today is an office day as well as one of its own days, and stops if today becomes a home day", async () => {
+  const office = { today: false };
+  const sent: Notification[] = [];
+  let asked = 0;
+  const check = createTrainAlerts({
+    settings,
+    board: async () => (asked++, board([train("07:14")])),
+    send: async (notification) => void sent.push(notification),
+    officeDay: () => office.today,
+  });
+  assert.equal(await check(monday("06:45")), "not today");
+  assert.equal(asked, 0);
+  office.today = true;
+  assert.equal(await check(monday("06:46")), "reminded");
+  office.today = false;
+  assert.equal(await check(monday("06:50")), "not today");
+  assert.equal(asked, 1);
+  assert.equal(sent.length, 1);
+  office.today = true;
+  assert.equal(await check(at("2026-11-24T06:50:00Z")), "not today", "an office day that isn't one of TRAIN_ALERT_DAYS gets no alerts: both are needed");
+});

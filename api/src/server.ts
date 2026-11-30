@@ -28,6 +28,7 @@ import { nightlyTickMs } from "./modules/chores/nightly.js";
 import { createSessions } from "./modules/sessions/sessions.js";
 import { createEventFeed, createEventStore } from "./modules/events/feed.js";
 import { morningFor } from "./modules/morning/setup.js";
+import { officeFor } from "./modules/office/setup.js";
 import { createBeszel } from "./modules/beszel/read.js";
 import { createMemoryWatch, startMemoryWatch } from "./modules/memwatch/watch.js";
 import { sendToNtfy } from "./modules/notify/notifier.js";
@@ -129,6 +130,10 @@ const morning = config.features.morning
     }, events)
   : undefined;
 
+const office = officeFor(config, {
+  info: (fields, message) => app.log.info(fields, message),
+  warn: (fields, message) => app.log.warn(fields, message),
+});
 const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: config.memoryWatch?.on === true }) : undefined;
 const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
 const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") }) : undefined;
@@ -158,7 +163,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk, office });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -197,6 +202,7 @@ if (reminders !== undefined) {
 if (projector !== undefined) await projector.start();
 
 if (morning !== undefined) await morning.load(new Date());
+if (office !== undefined) await office.load(new Date());
 
 if (nightly !== undefined) {
   await nightly.load(new Date());
@@ -321,6 +327,7 @@ if (config.features.trainAlerts) {
   const hooks: AlertHooks = {
     settings: config.trainAlerts,
     send: trainAlertSender(config.ntfyTopic),
+    ...(office === undefined ? {} : { officeDay: (now: Date) => office.officeToday(now) }),
     changed: (lines, at) => {
       trainChanges?.add(lines, at);
       if (lines.length > 0) events?.post("trains.changed", { count: Math.min(lines.length, 1000) }, at);

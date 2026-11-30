@@ -350,6 +350,10 @@ details details {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.pair:not(:has(> :not([hidden]) ~ :not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .card {
   padding: 12px 14px;
   border-radius: 20px;

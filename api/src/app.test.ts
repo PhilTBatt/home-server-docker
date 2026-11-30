@@ -2358,3 +2358,21 @@ test("with DOG_LOG on, the features list says so, and the wall's token can neith
   }
   assert.equal((await app.inject({ method: "POST", url: "/dogs", headers: goodHeader, payload: { what: "bathed", by: "phone" } })).statusCode, 400);
 });
+
+test("with OFFICE_DAYS empty, /office-days is a 404 even when office days are passed in; set, the hub's token reads and changes it and the wall's token can't", async () => {
+  const { createOfficeDays } = await import("./modules/office/days.js");
+  const office = createOfficeDays({ settings: { days: ["tue"] }, store: { load: async () => "missing", save: async () => {} } });
+  const off = await buildRealApp({ logger: false, config, office });
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/office-days", headers: goodHeader })).statusCode], [404]);
+  const app = await buildRealApp({ logger: false, config: { ...config, officeDays: { days: ["tue"] } }, office });
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/office-days", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/office-days/one-off", payload: { when: "tomorrow", office: true }, ...auth })).statusCode, 401);
+  }
+  assert.deepEqual((await app.inject({ method: "GET", url: "/office-days", headers: goodHeader })).json().days, ["tue"]);
+  assert.equal((await app.inject({ method: "POST", url: "/office-days/one-off", headers: goodHeader, payload: { when: "tomorrow", office: true } })).json().day.office, true);
+  const quiet = await buildRealApp({ logger: false, config: { ...config, officeDays: { days: ["tue"] }, features: { ...config.features, trainAlerts: false } }, office });
+  assert.equal((await quiet.inject({ method: "POST", url: "/office-days/one-off", headers: goodHeader, payload: { when: "tomorrow", office: true } })).json().trains, false, "train alerts off: no watching promised");
+  const alerting = await buildRealApp({ logger: false, config: { ...config, officeDays: { days: ["tue"] }, trainAlerts: { ...config.trainAlerts, days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } }, office });
+  assert.equal((await alerting.inject({ method: "POST", url: "/office-days/one-off", headers: goodHeader, payload: { when: "tomorrow", office: true } })).json().trains, true);
+});

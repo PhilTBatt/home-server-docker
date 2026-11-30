@@ -24,7 +24,7 @@ export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
 export type WallTimer = { text: string; due: string; from: string; timer?: true };
-export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true; lowPower?: true; voice?: true; musicBars?: true; sky?: true; surfaces?: true };
+export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true; lowPower?: true; voice?: true; musicBars?: true; sky?: true; surfaces?: true; homeDay?: HomeDay };
 
 export type WallSources = {
   mode?: () => ModeView;
@@ -39,6 +39,8 @@ export type WallSources = {
   notes?: () => Promise<WallNotes>;
   queue?: () => Promise<{ next: Item[] }>;
   sessions?: () => Session[];
+  officeDay?: (now: Date) => boolean;
+  weather?: () => string | null;
 };
 
 export type WallMusic = { progressMs: number | null; durationMs: number | null; device: string | null; next: { title: string; by: string }[] };
@@ -48,6 +50,28 @@ const deviceWords: Record<string, string> = { computer: "a computer", smartphone
 export function deviceWord(type: string | null): string | null {
   if (type === null) return null;
   return deviceWords[type.toLowerCase()] ?? "a device";
+}
+
+export type HomeDay = { weather: string | null; reminders: { text: string; at: string }[] };
+export const homeRemindersMost = 4;
+
+export function todaysReminders(reminders: Reminder[], now: Date): HomeDay["reminders"] {
+  const today = londonNow(now).day;
+  return reminders
+    .filter((reminder) => reminder.kind === "reminder")
+    .map((reminder) => ({ text: cut(reminder.text, mostValueChars), due: reminder.snoozedTo ?? reminder.at }))
+    .filter((one): one is { text: string; due: string } => one.due !== null && Number.isFinite(Date.parse(one.due)) && Date.parse(one.due) > now.getTime() && londonNow(new Date(Date.parse(one.due))).day === today)
+    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+    .slice(0, homeRemindersMost)
+    .map((one) => ({ text: one.text, at: clockText(londonNow(new Date(Date.parse(one.due))).minutes) }));
+}
+
+function weatherLine(read: WallSources["weather"]): string | null {
+  try {
+    return read?.() ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export type WallNotes = { count: number; days: (string | null)[] };
@@ -186,11 +210,13 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
   const ms = settings.waitMs ?? sourceMs;
   const view = sources.mode?.() ?? null;
   const mode = view?.mode ?? null;
+  const homeDay = sources.officeDay !== undefined && !sources.officeDay(now);
+  const trainsRead = homeDay ? undefined : sources.trains;
   const [doctor, problems, backup, trains, playing, notes] = await Promise.all([
     sources.doctor === undefined ? null : within(sources.doctor, ms).catch(() => "failed" as const),
     within(sources.problems, ms).catch(() => "failed" as const),
     within(sources.backup, ms).catch(() => "failed" as const),
-    sources.trains === undefined ? null : within(sources.trains, ms).catch(() => "failed" as const),
+    trainsRead === undefined ? null : within(trainsRead, ms).catch(() => "failed" as const),
     sources.playing === undefined ? null : within(sources.playing, ms).catch(() => null),
     sources.notes === undefined ? null : within(sources.notes, ms).catch(() => null),
   ]);
@@ -220,7 +246,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     at: now.toISOString(),
     clock: clockText(london.minutes),
     day: `${weekdays[london.weekday] ?? ""} ${partOfDay(london.minutes)}`.trim(),
-    phase: phaseOf(mode, settings.trainAlerts, now),
+    phase: homeDay && mode !== "bedtime" ? "daytime" : phaseOf(mode, settings.trainAlerts, now),
     mode,
     modeUntil: view?.until ?? null,
     speaking: settings.speaking,
@@ -242,6 +268,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     ...(settings.musicBars === true ? { musicBars: true as const } : {}),
     ...(settings.sky === true ? { sky: true as const } : {}),
     ...(settings.surfaces === true ? { surfaces: true as const } : {}),
+    ...(homeDay ? { homeDay: { weather: weatherLine(sources.weather), reminders: sources.reminders === undefined ? [] : todaysReminders(sources.reminders(), now) } } : {}),
   };
 }
 

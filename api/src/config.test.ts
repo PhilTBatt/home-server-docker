@@ -1435,3 +1435,15 @@ test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything e
   assert.equal(Object.keys(readConfig({ ...complete, DOG_LOG: "on" }).features).length, 23);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DOG_LOG: value }), { message: "Settings in api/.env with a value that isn't allowed: DOG_LOG (off or on)" }, value);
 });
+
+test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the week's order, and lets TRAIN_ALERT_DAYS be left out", () => {
+  assert.equal("officeDays" in readConfig(complete), false);
+  assert.equal("officeDays" in readConfig({ ...complete, OFFICE_DAYS: "" }), false);
+  assert.deepEqual(readConfig({ ...complete, OFFICE_DAYS: "Thu,tue" }).officeDays, { days: ["tue", "thu"] });
+  assert.deepEqual(readConfig({ ...complete, OFFICE_DAYS: "tue,thu" }).trainAlerts.days, ["mon", "wed"], "both set: the alerts still keep to TRAIN_ALERT_DAYS, and need an office day too");
+  assert.deepEqual(readConfig({ ...complete, OFFICE_DAYS: "tue,thu", TRAIN_ALERT_DAYS: undefined }).trainAlerts.days, ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "office days alone: any day can be one, so the office day decides");
+  assert.throws(() => readConfig({ ...complete, TRAIN_ALERT_DAYS: undefined }), { message: "Missing settings in api/.env: TRAIN_ALERT_DAYS" });
+  for (const days of ["tuesday", "tue thu", "tue,", ","]) {
+    assert.throws(() => readConfig({ ...complete, OFFICE_DAYS: days }), { message: "Settings in api/.env with a value that isn't allowed: OFFICE_DAYS (empty, or days from mon, tue, wed, thu, fri, sat and sun, with commas between, like tue,thu)" }, days);
+  }
+});

@@ -27,6 +27,7 @@ import { sessionSay, type SessionEvent, type SessionNews } from "./session-news.
 import { askOnPhone, phoneVoiceCutNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, withPhoneTag, withPointing, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceNote, type PhoneEvent, type PhoneParts } from "./phone.js";
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase } from "./morning.js";
+import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
@@ -207,6 +208,7 @@ export type ChatDeps = {
   codeWords?: CodeWordActions;
   projectorWords?: boolean;
   dogWords?: boolean;
+  officeDays?: (word: OfficeWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   web?: WebDeps;
@@ -893,6 +895,14 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   if (modeWord !== null) {
     counted(sent.heard, state);
     await onModeWord(deps, state, modeWord, voiced(sent.heard), voice?.owner === true);
+    return "go";
+  }
+  const officeWord = state.questions === null && deps.officeDays !== undefined ? officeWordIn(sent.heard.text) : null;
+  if (officeWord !== null && deps.officeDays !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.officeDays(officeWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true);

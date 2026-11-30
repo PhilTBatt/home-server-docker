@@ -54,6 +54,7 @@ const readPaths: Record<string, string> = {
   get_patterns: "/patterns",
   get_deck: "/deck",
   get_dog_log: "/dogs",
+  get_office_days: "/office-days",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -1111,4 +1112,16 @@ test("get_reminders says a timer Phil asked for carries timer true, and other re
   const description = (await listTools()).find((one) => one.name === "get_reminders")?.description ?? "";
   assert.match(description, /timer \(true only on a timer/);
   assert.match(description, /left out on any other reminder/);
+});
+
+test("get_office_days asks GET /office-days, returns it as text, and says what each part means, that a one-off lasts a day, what a home day keeps away, that it only reads and its 404", async () => {
+  const page = { days: ["tue", "thu"], today: { day: "2026-12-01", weekday: "tue", office: true, oneOff: false }, tomorrow: { day: "2026-12-02", weekday: "wed", office: true, oneOff: true }, oneOffs: [{ day: "2026-12-02", office: true }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_office_days");
+  for (const words of [/OFFICE_DAYS/, /London date/, /oneOff/, /that day only/, /train alerts/, /Bank holidays/, /only reads/, /404/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_office_days", {});
+  assert.deepEqual(fake.calls, ["GET /office-days"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });

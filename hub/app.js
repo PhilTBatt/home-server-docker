@@ -7,6 +7,7 @@ import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
+import { trainCardShown } from "./office-day.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
@@ -1853,6 +1854,9 @@ function trainStateText(leg) {
 }
 
 async function loadTrain() {
+  const office = await fetch("/api/office-days", { cache: "no-store" }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
+  trainCard.hidden = !trainCardShown(office.status, office.reply);
+  if (trainCard.hidden) return;
   const got = await fetchReply("/api/trains", "Couldn't load the trains");
   if ("text" in got) {
     trainTime.textContent = "-";

@@ -2,6 +2,7 @@
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
 import { morningTrainCard, morningView } from "./wall-morning.js";
+import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
 import { isSecurityPage, securityNote, securityView } from "./wall-security.js";
@@ -152,7 +153,7 @@ async function readDetails(id, mode) {
 function followDetails(now) {
   const mode = state.picture?.mode ?? null;
   Object.assign(detail, guestUnseen(detail, mode));
-  const id = pages.opened?.page.id ?? (document.body.classList.contains("morning-on") ? "train" : null);
+  const id = pages.opened?.page.id ?? (document.body.classList.contains("morning-on") && state.picture?.homeDay === undefined ? "train" : null);
   if (id === null || !detailPages.includes(id) || detail.asking) return;
   if (!detailsDue(detail, id, now, mode)) return;
   void readDetails(id, mode);
@@ -205,6 +206,13 @@ function showMorning(picture, clockNow) {
       }),
     );
   }
+  const home = homeDayView(picture.homeDay);
+  box.classList.toggle("home", home !== null);
+  showHomeDay(home);
+  if (home !== null) {
+    byId("morning-train").hidden = true;
+    return;
+  }
   const shownDetails = detailsShown(detail, "train", Date.now());
   const details = isTrainDetails(shownDetails) ? shownDetails : null;
   const row = details === null || picture.train === null ? undefined : details.rows.find((one) => one.leaves === picture.train?.leaves);
@@ -215,6 +223,33 @@ function showMorning(picture, clockNow) {
   trainBox.classList.toggle("warm", trainCard.tone === "warm");
   setText(byId("morning-train-main"), trainCard.main);
   setText(byId("morning-train-sub"), trainCard.sub);
+}
+
+/**
+ * @param {import("./wall-home-day.js").HomeDayView | null} home
+ */
+function showHomeDay(home) {
+  const panel = byId("morning-home");
+  panel.hidden = home === null;
+  if (home === null) return;
+  const key = JSON.stringify(home);
+  if (panel.dataset.shown === key) return;
+  panel.dataset.shown = key;
+  setText(byId("morning-home-weather"), home.weather);
+  setText(byId("morning-home-quiet"), home.quiet);
+  byId("morning-home-reminders").replaceChildren(
+    ...home.reminders.map((reminder) => {
+      const one = document.createElement("li");
+      one.className = "morning-home-reminder";
+      const at = document.createElement("span");
+      at.className = "morning-home-at";
+      at.textContent = reminder.at;
+      const what = document.createElement("span");
+      what.textContent = reminder.text;
+      one.append(at, what);
+      return one;
+    }),
+  );
 }
 
 /**

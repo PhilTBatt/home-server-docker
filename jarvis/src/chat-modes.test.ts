@@ -103,7 +103,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -176,6 +176,7 @@ function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: bo
     ...(options.voices === undefined ? {} : { voices: { other: options.voices } }),
     projectorWords: options.projector === true,
     dogWords: options.dogs === true,
+    ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
     ...(options.ears === false ? {} : { earsGuests: async (on: boolean) => void guestsThrough.push(on) }),
     ...(options.guest === false ? {} : { guest: { open: async () => chatFor("guest") } }),
@@ -1028,5 +1029,29 @@ test("with JARVIS_DOG_LOG on, saying the dogs were fed or walked logs it through
   await off.say("I've fed the dogs.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("I've fed the dogs."), "with it off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with JARVIS_OFFICE_DAYS on, saying I'm going in tomorrow or I'm working from home tomorrow changes the day through the hub, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, office: true });
+  await chat.say("Jarvis, I'm going in tomorrow.");
+  await chat.say("I'm working from home tomorrow");
+  await chat.say("Morning. I'm not going in today.");
+  assert.deepEqual(chat.phone, ["in tomorrow", "home tomorrow", "home today"]);
+  assert.equal(chat.spoken.at(-1), "Got it, a home day.");
+  assert.equal(chat.asked.length, 0);
+  await chat.say("Am I going in tomorrow?");
+  await chat.type("I'm going in tomorrow");
+  assert.equal(chat.phone.length, 3, "a question and typed words are never code words");
+  assert.equal(chat.asked.length, 2);
+  await chat.type("/guest");
+  await chat.say("I'm going in tomorrow.");
+  assert.equal(chat.phone.length, 3);
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+  const off = modeChat({ modes: true });
+  await off.say("I'm going in tomorrow.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("I'm going in tomorrow."), "with it off, the words go to Claude as before");
   await off.end();
 });

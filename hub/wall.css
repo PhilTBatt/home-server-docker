@@ -2076,6 +2076,91 @@ body.morning-on .caption {
   color: var(--soft);
 }
 
+.morning.home .morning-glow {
+  background: radial-gradient(ellipse 50% 55% at 50% 70%, rgba(110, 231, 183, 0.16), rgba(96, 165, 250, 0.08) 45%, rgba(0, 0, 0, 0) 75%);
+}
+
+.morning.home .morning-kicker {
+  color: var(--mint);
+}
+
+.morning.home .morning-clock {
+  font-size: 132px;
+  top: 110px;
+  color: var(--soft);
+}
+
+.morning.home .morning-steps {
+  opacity: 0.55;
+}
+
+.morning-home {
+  position: absolute;
+  left: 200px;
+  width: 880px;
+  top: 520px;
+  display: flex;
+  gap: 14px;
+}
+
+.morning-home[hidden],
+.morning-home-calendar[hidden] {
+  display: none;
+}
+
+.morning-home-part {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 1px solid #2a3a52;
+  background: rgba(3, 6, 10, 0.85);
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.morning-home-title {
+  font-size: 13px;
+  color: var(--mint);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.morning-home-weather {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--soft);
+}
+
+.morning-home-reminders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.morning-home-reminder {
+  display: flex;
+  gap: 10px;
+}
+
+.morning-home-at {
+  font-family: var(--heading);
+  font-weight: 600;
+  color: var(--yellow);
+}
+
+.morning-home-quiet {
+  font-size: 14px;
+  color: var(--muted);
+}
+
 .map {
   position: absolute;
   inset: 0;
