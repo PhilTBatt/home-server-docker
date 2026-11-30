@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Notification } from "../notify/notifier.js";
+import { createOnBoard } from "./change-watch.js";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
+import type { LeaveSettings } from "./leave-settings.js";
+
+const settings: LeaveSettings = { nudge: true, train: "07:14", walk: 12, spare: 4, link: "https://hub.test/" };
+const on = (clock: string, day = "2026-12-01") => new Date(`${day}T${clock}:00Z`);
+const train = (due: string, more: Partial<LeaveTrain> = {}): LeaveTrain => ({ due, expected: "On time", platform: "2", cancelled: false, ...more });
+
+function nudgeWith(more: { board?: () => Promise<LeaveTrain[]>; officeDay?: (now: Date) => boolean; spare?: number } = {}) {
+  const sent: Notification[] = [];
+  const nudge = createLeaveNudge({ ...settings, spare: more.spare ?? settings.spare }, { days: ["tue", "thu"], officeDay: more.officeDay, send: async (notification) => void sent.push(notification), board: more.board });
+  return { nudge, sent };
+}
+
+test("the usual train is the set time, or the next running train after it when it's cancelled or gone", () => {
+  const trains = [train("06:58"), train("07:14", { cancelled: true }), train("07:29"), train("07:44")];
+  assert.equal(pickUsual(trains, "07:14", (one) => one.due, (one) => one.cancelled)?.due, "07:29");
+  assert.equal(pickUsual([train("07:44"), train("07:14")], "07:14", (one) => one.due, (one) => one.cancelled)?.due, "07:14");
+  assert.equal(pickUsual([train("06:58")], "07:14", (one) => one.due, (one) => one.cancelled), null);
+  assert.equal(pickUsual(trains, "soon", (one) => one.due, (one) => one.cancelled), null);
+});
+
+test("leaving is the train's expected time less the walk and the spare minutes; the last call is less the walk alone, and only with spare minutes", () => {
+  assert.equal(departsAt(train("07:14", { expected: "07:20" })), 7 * 60 + 20);
+  assert.equal(departsAt(train("07:14", { expected: "Delayed" })), 7 * 60 + 14);
+  assert.equal(departsAt(train("07:14", { expected: "07:10" })), 7 * 60 + 14);
+  assert.deepEqual(leavePlan(train("07:14"), settings), { leaveAt: 6 * 60 + 58, lastCall: 7 * 60 + 2, departs: 7 * 60 + 14 });
+  assert.deepEqual(leavePlan(train("07:14", { expected: "07:21" }), { walk: 10, spare: 0 }), { leaveAt: 7 * 60 + 11, lastCall: null, departs: 7 * 60 + 21 });
+});
+
+test("the nudge says only the one train, at high priority, past bedtime and batching, replacing itself, with the On my way button", () => {
+  const leave = leaveNotification("leave", train("07:14"), { due: "07:14", cancelled: false }, true, "2026-12-01", "https://hub.test/");
+  assert.deepEqual(leave, { title: "Time to go", message: "Leave now for the 07:14, platform 2.", tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: "leave-2026-12-01", view: { label: "On my way", url: "https://hub.test/#on-my-way" } });
+  assert.equal(leaveNotification("leave", train("07:29", { expected: "07:33", platform: null }), { due: "07:14", cancelled: true }, true, "2026-12-01", null).message, "Leave now for the 07:29, expected 07:33. The 07:14 is cancelled.");
+  const last = leaveNotification("last", train("07:14", { expected: "Delayed" }), { due: "07:14", cancelled: false }, false, "2026-12-01", null);
+  assert.deepEqual([last.title, last.message, "view" in last], ["Last call", "Leave now to make the 07:14, platform 2, delayed. The board couldn't be read, so that's its timetabled time.", false]);
+});
+
+test("on an office day it buzzes at the leave time and again at the last call, once each, and a late train moves both back", async () => {
+  const { nudge, sent } = nudgeWith();
+  nudge.see([train("06:58"), train("07:14"), train("07:29")], on("06:40"));
+  assert.equal(await nudge.tick(on("06:57")), "waiting");
+  assert.equal(sent.length, 0);
+  nudge.see([train("06:58"), train("07:14", { expected: "07:19" }), train("07:29")], on("06:57"));
+  assert.equal(await nudge.tick(on("06:58")), "waiting", "five minutes late: leave at 07:03 instead");
+  assert.equal(await nudge.tick(on("07:03")), "sent");
+  assert.deepEqual(sent.map((one) => [one.title, one.message]), [["Time to go", "Leave now for the 07:14, platform 2, expected 07:19."]]);
+  assert.equal(await nudge.tick(on("07:04")), "sent");
+  assert.equal(sent.length, 1, "once");
+  assert.equal(await nudge.tick(on("07:07")), "sent");
+  assert.deepEqual(sent.map((one) => one.title), ["Time to go", "Last call"]);
+  assert.equal(await nudge.tick(on("07:08")), "sent");
+  assert.equal(sent.length, 2);
+  assert.equal(await nudge.tick(on("07:20")), "done");
+  assert.equal(sent.length, 2);
+});
+
+test("a cancelled usual train moves the nudge to the next one, and it sticks with that train after the buzz even when it leaves the board", async () => {
+  const { nudge, sent } = nudgeWith();
+  nudge.see([train("07:14", { cancelled: true }), train("07:29", { platform: "3" })], on("06:50"));
+  assert.equal(await nudge.tick(on("06:58")), "waiting");
+  nudge.see([train("07:14", { cancelled: true }), train("07:29", { platform: "3" })], on("07:10"));
+  assert.equal(await nudge.tick(on("07:13")), "sent");
+  assert.deepEqual(sent.map((one) => one.message), ["Leave now for the 07:29, platform 3. The 07:14 is cancelled."]);
+  assert.deepEqual(nudge.view(on("07:14")), { state: "sent", day: "2026-12-01", usual: "07:14", train: "07:29", expected: "07:29", platform: "3", usualCancelled: true, leaveAt: "07:13", lastCall: "07:17", stoppedBy: null, board: "live" });
+  nudge.see([train("07:44")], on("07:30"));
+  assert.equal(await nudge.tick(on("07:30")), "done");
+  assert.deepEqual(sent.length, 1);
+});
+
+test("On my way, through the change watch's tap, stops it before or after the buzz, and the tap still reaches the change watch", async () => {
+  const { nudge, sent } = nudgeWith();
+  const onBoard = withLeaveTap(createOnBoard(), nudge);
+  nudge.see([train("07:14")], on("06:50"));
+  onBoard.tap(on("06:55"), null);
+  assert.equal(onBoard.peek(on("06:55"))?.leaves, "07:14", "the nudge's train goes with the tap");
+  assert.equal(await nudge.tick(on("06:58")), "stopped");
+  assert.equal(sent.length, 0);
+  assert.equal(nudge.view(on("06:59")).stoppedBy, "tap");
+  const after = nudgeWith();
+  after.nudge.see([train("07:14")], on("06:50"));
+  await after.nudge.tick(on("06:58"));
+  after.nudge.stop("tap", on("07:00"));
+  assert.equal(await after.nudge.tick(on("07:02")), "stopped");
+  assert.deepEqual(after.sent.map((one) => one.title), ["Time to go"]);
+});
+
+test("who's home seeing the phone leave after the buzz stops the last call; a leave seen before the buzz doesn't count", async () => {
+  const { nudge, sent } = nudgeWith();
+  let left = 0;
+  nudge.watchHome(() => left);
+  nudge.see([train("07:14")], on("06:50"));
+  left = 1;
+  await nudge.tick(on("06:55"));
+  await nudge.tick(on("06:58"));
+  assert.equal(sent.length, 1, "the earlier leave didn't stop the buzz");
+  left = 2;
+  assert.equal(await nudge.tick(on("07:00")), "stopped");
+  assert.equal(await nudge.tick(on("07:02")), "stopped");
+  assert.deepEqual([sent.length, nudge.view(on("07:02")).stoppedBy], [1, "home"]);
+});
+
+test("on a home day, another weekday, or a dropped office day it does nothing; a new day starts again", async () => {
+  let office = false;
+  const { nudge, sent } = nudgeWith({ officeDay: () => office });
+  nudge.see([train("07:14")], on("06:50"));
+  assert.equal(await nudge.tick(on("06:58")), "off today");
+  assert.equal(nudge.timer(on("06:50"), true), null);
+  assert.equal(nudge.view(on("06:58")).state, "off today");
+  office = true;
+  assert.equal(await nudge.tick(on("06:58", "2026-12-02")), "off today", "a Wednesday");
+  nudge.stop("tap", on("06:40", "2026-12-03"));
+  assert.equal(await nudge.tick(on("06:58", "2026-12-08")), "sent", "the next Tuesday");
+  assert.equal(sent.length, 1);
+});
+
+test("without a fresh board it asks for one from half an hour before, at most every 2 minutes, and falls back to the timetable", async () => {
+  let asked = 0;
+  let failing = true;
+  const { nudge, sent } = nudgeWith({
+    board: async () => {
+      asked++;
+      if (failing) throw new Error("no answer");
+      return [train("07:14", { expected: "07:16" })];
+    },
+  });
+  await nudge.tick(on("06:20"));
+  assert.equal(asked, 0);
+  await nudge.tick(on("06:28"));
+  await nudge.tick(on("06:29"));
+  assert.equal(asked, 1);
+  await nudge.tick(on("06:31"));
+  assert.equal(asked, 2);
+  assert.equal(nudge.view(on("06:31")).board, "timetable");
+  failing = false;
+  await nudge.tick(on("06:34"));
+  assert.deepEqual([asked, nudge.view(on("06:34")).leaveAt, nudge.view(on("06:34")).board], [3, "07:00", "live"]);
+  await nudge.tick(on("06:35"));
+  assert.equal(asked, 3);
+  const quiet = nudgeWith();
+  assert.equal(await quiet.nudge.tick(on("06:58")), "sent");
+  assert.match(quiet.sent[0].message, /timetabled time/);
+  assert.equal(sent.length, 0);
+});
+
+test("started too late to make the train, it doesn't buzz", async () => {
+  const { nudge, sent } = nudgeWith({ spare: 0 });
+  nudge.see([train("07:14")], on("07:02"));
+  assert.equal(await nudge.tick(on("07:03")), "sent");
+  assert.equal(sent.length, 0);
+});
+
+test("the wall gets a countdown to the leave time within its last hour, then to the last call, and none once stopped", async () => {
+  const { nudge } = nudgeWith();
+  nudge.see([train("07:14")], on("05:50"));
+  assert.equal(nudge.timer(on("05:57"), true), null, "over an hour away");
+  assert.deepEqual(nudge.timer(on("06:30"), true), { text: "Leave for the 07:14", due: "2026-12-01T06:58:00.000Z", from: "2026-12-01T05:58:00.000Z", timer: true });
+  assert.deepEqual(nudge.timer(on("06:30"), false), { text: "Leave for the 07:14", due: "2026-12-01T06:58:00.000Z", from: "2026-12-01T05:58:00.000Z" });
+  await nudge.tick(on("06:58"));
+  assert.deepEqual(nudge.timer(on("06:59"), true), { text: "Last call, the 07:14", due: "2026-12-01T07:02:00.000Z", from: "2026-12-01T05:58:00.000Z", timer: true });
+  nudge.stop("tap", on("07:00"));
+  assert.equal(nudge.timer(on("07:00"), true), null);
+});
+
+test("the picture gets the countdown among its timers, soonest first and at most three, only with the nudge", async () => {
+  const { nudge } = nudgeWith();
+  nudge.see([train("07:14")], on("06:20"));
+  const picture = { at: "x", timers: [{ text: "a", due: "2026-12-01T06:40:00.000Z", from: "2026-12-01T06:00:00.000Z" }, { text: "b", due: "2026-12-01T07:40:00.000Z", from: "2026-12-01T06:00:00.000Z" }, { text: "c", due: "2026-12-01T08:40:00.000Z", from: "2026-12-01T06:00:00.000Z" }], bigTimer: true as const };
+  const made = await withLeave(Promise.resolve(picture), nudge, () => on("06:30"));
+  assert.deepEqual(made.timers.map((one) => one.text), ["a", "Leave for the 07:14", "b"]);
+  assert.equal((made.timers.find((one) => one.text === "Leave for the 07:14") as { timer?: true } | undefined)?.timer, true, "patch 72's flag, so the big countdown shows it");
+  assert.equal(made.at, "x");
+  assert.equal(await withLeave(Promise.resolve(picture), undefined), picture);
+});
+
+test("the alerts' boards feed the nudge as they're read, the plain board's trains or the first legs of a journey", async () => {
+  const { nudge } = nudgeWith();
+  const board = { from: "A", to: "B", departures: [{ due: "07:14", expected: "07:18", platform: "1", cancelled: false, reason: null, destination: null }], buses: 0, messages: [] };
+  assert.deepEqual(trainsOfBoard(board), [{ due: "07:14", expected: "07:18", platform: "1", cancelled: false }]);
+  const got = teeTrains(async () => board, nudge, trainsOfBoard, () => on("06:40"));
+  assert.equal(await got(), board);
+  assert.equal(nudge.view(on("06:41")).leaveAt, "07:02");
+  const plain = async () => board;
+  assert.equal(teeTrains(plain, undefined, trainsOfBoard), plain);
+  const legs = trainsOfJourneys({ arrivals: { from: "A", via: "C", legs: [{ leaves: "07:14", expected: "On time", cancelled: true, bus: false, reason: null, arrives: "07:40", arrivesExpected: "On time", platform: "9" }], messages: [] }, departures: { to: "B", legs: [], messages: [] } });
+  assert.deepEqual(legs, [{ due: "07:14", expected: "On time", platform: null, cancelled: true }]);
+});
+
+test("the 06:58 repro: On my way from the buzz names the nudge's train to the change watch, the next one when the usual is cancelled, and nothing once the nudge is done or off", async () => {
+  const { nudge } = nudgeWith();
+  const onBoard = withLeaveTap(createOnBoard(), nudge);
+  nudge.see([train("07:00"), train("07:14")], on("06:50"));
+  assert.equal(await nudge.tick(on("06:58")), "sent");
+  onBoard.tap(on("06:58"), null);
+  assert.equal(onBoard.peek(on("06:58"))?.leaves, "07:14");
+  onBoard.tap(on("06:59"), "07:00");
+  assert.equal(onBoard.peek(on("06:59"))?.leaves, "07:00", "a named train still wins");
+  const moved = nudgeWith();
+  const movedTap = withLeaveTap(createOnBoard(), moved.nudge);
+  moved.nudge.see([train("07:14", { cancelled: true }), train("07:29")], on("07:00"));
+  movedTap.tap(on("07:05"), null);
+  assert.equal(movedTap.peek(on("07:05"))?.leaves, "07:29");
+  const evening = nudgeWith();
+  const eveningTap = withLeaveTap(createOnBoard(), evening.nudge);
+  evening.nudge.see([train("07:14")], on("06:50"));
+  assert.equal(await evening.nudge.tick(on("07:30")), "done");
+  eveningTap.tap(on("17:20"), null);
+  assert.equal(eveningTap.peek(on("17:20"))?.leaves, null);
+  const home = nudgeWith({ officeDay: () => false });
+  const homeTap = withLeaveTap(createOnBoard(), home.nudge);
+  homeTap.tap(on("06:58"), null);
+  assert.equal(homeTap.peek(on("06:58"))?.leaves, null);
+});
+
+test("a restart on the day remembers the buzz, the last call and a stop, so nothing comes twice; another day's file is ignored", async () => {
+  let file: unknown = null;
+  const store = { load: async () => file, save: async (kept: unknown) => void (file = kept) };
+  const sent: Notification[] = [];
+  const make = () => createLeaveNudge(settings, { days: ["tue", "thu"], send: async (notification) => void sent.push(notification), store });
+  const first = make();
+  await first.load(on("06:50"));
+  first.see([train("07:14")], on("06:50"));
+  assert.equal(await first.tick(on("06:58")), "sent");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(file, { day: "2026-12-01", sent: true, lastSent: false, stoppedBy: null });
+  const again = make();
+  await again.load(on("07:00"));
+  again.see([train("07:14")], on("07:00"));
+  assert.equal(await again.tick(on("07:00")), "sent");
+  assert.deepEqual(sent.map((one) => one.title), ["Time to go"], "no second buzz after the restart");
+  assert.equal(await again.tick(on("07:02")), "sent");
+  assert.deepEqual(sent.map((one) => one.title), ["Time to go", "Last call"]);
+  again.stop("tap", on("07:03"));
+  await new Promise((resolve) => setImmediate(resolve));
+  const third = make();
+  await third.load(on("07:04"));
+  assert.equal(third.view(on("07:04")).stoppedBy, "tap");
+  file = { day: "2026-11-26", sent: true, lastSent: true, stoppedBy: "home" };
+  const fresh = make();
+  await fresh.load(on("06:50"));
+  fresh.see([train("07:14")], on("06:50"));
+  assert.equal(await fresh.tick(on("06:58")), "sent");
+  assert.equal(sent.length, 3, "yesterday's file doesn't stop today's buzz");
+  for (const wrong of ["no", { day: "2026-12-01", sent: "yes" }, { day: "2026-12-01", sent: true, lastSent: false, stoppedBy: "cat" }, { day: "2026-12-01", sent: true, lastSent: false, stoppedBy: null, more: 1 }]) assert.equal(readLeaveKept(wrong), null, JSON.stringify(wrong));
+});
+
+test("the leave nudge's file is written mode 600 and a missing or broken file reads as nothing kept", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "leave-kept-"));
+  try {
+    const store = createLeaveStore(join(dir, "leave-nudge.json"));
+    assert.equal(await store.load(), null);
+    await store.save({ day: "2026-12-01", sent: true, lastSent: false, stoppedBy: null });
+    assert.equal((await stat(join(dir, "leave-nudge.json"))).mode & 0o777, 0o600);
+    assert.deepEqual(await store.load(), { day: "2026-12-01", sent: true, lastSent: false, stoppedBy: null });
+    await writeFile(join(dir, "leave-nudge.json"), "{not json");
+    assert.equal(await store.load(), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

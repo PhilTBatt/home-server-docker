@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { buildApp } from "./app.js";
 import { createGithub } from "./modules/github/read.js";
 import { batchWith, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
@@ -13,12 +14,13 @@ import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type Alert
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { chooseWatch, createChangeWatch, createOnBoard } from "./modules/trains/change-watch.js";
+import { createLeaveNudge, createLeaveStore, leaveTickMs, teeTrains, trainsOfBoard, trainsOfJourneys, withLeaveTap } from "./modules/trains/leave.js";
 import { expiryCheckerFor } from "./modules/expiry/setup.js";
 import { expiringLine } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
 import { watchersFor } from "./modules/watchers/setup.js";
 import { checkEveryMs } from "./modules/watchers/watchers.js";
-import { modesFor } from "./modules/modes/setup.js";
+import { dataDir, modesFor } from "./modules/modes/setup.js";
 import { tickMs as modeTickMs } from "./modules/modes/modes.js";
 import { remindersFor } from "./modules/reminders/setup.js";
 import { projectorFor } from "./modules/projector/setup.js";
@@ -67,7 +69,18 @@ const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDes
 const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events) : undefined;
 
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
-const onBoard = config.features.trainAlerts && config.trainWatch?.change === true ? createOnBoard() : undefined;
+const leaveSettings = config.features.trainAlerts && config.leave?.nudge === true ? config.leave : undefined;
+const leaveNudge = leaveSettings === undefined
+  ? undefined
+  : createLeaveNudge(leaveSettings, {
+      days: config.trainAlerts.days,
+      officeDay: (now) => office?.officeToday(now) ?? true,
+      send: trainAlertSender(config.ntfyTopic),
+      board: config.trains.journey === undefined ? async () => trainsOfBoard(await boardForAlerts(config.trains)()) : async () => trainsOfJourneys(await journeysForAlerts(config.trains)()),
+      warn: (message) => app.log.warn(message),
+      store: createLeaveStore(join(dataDir, "leave-nudge.json")),
+    });
+const onBoard = config.features.trainAlerts && (config.trainWatch?.change === true || leaveNudge !== undefined) ? withLeaveTap(createOnBoard(), leaveNudge) : undefined;
 
 const expiryChecker = config.features.expiryAlerts
   ? expiryCheckerFor(config, {
@@ -165,7 +178,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk, office });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -205,6 +218,7 @@ if (projector !== undefined) await projector.start();
 
 if (morning !== undefined) await morning.load(new Date());
 if (office !== undefined) await office.load(new Date());
+if (leaveNudge !== undefined) await leaveNudge.load(new Date());
 
 if (nightly !== undefined) {
   await nightly.load(new Date());
@@ -338,9 +352,11 @@ if (config.features.trainAlerts) {
     info: (message) => app.log.info(message),
   };
   const journey = config.trains.journey;
+  const morningBoard = teeTrains(boardForAlerts(config.trains), leaveNudge, trainsOfBoard);
+  const morningJourneys = teeTrains(journeysForAlerts(config.trains), leaveNudge, trainsOfJourneys);
   const change = config.trainWatch?.change === true;
   const walk = journey?.walk ?? 0;
-  const checkTrains = chooseWatch({ journey: journey !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...hooks, board: boardForAlerts(config.trains) }), change: (tap) => createChangeWatch({ ...hooks, boards: journeysForAlerts(config.trains), walk, onBoard: tap }), journeys: () => createJourneyAlerts({ ...hooks, boards: journeysForAlerts(config.trains), walk }) });
+  const checkTrains = chooseWatch({ journey: journey !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...hooks, board: morningBoard }), change: (tap) => createChangeWatch({ ...hooks, boards: morningJourneys, walk, onBoard: tap, ...(config.leave === undefined ? {} : { usual: config.leave.train, walkTo: config.leave.walk }) }), journeys: () => createJourneyAlerts({ ...hooks, boards: morningJourneys, walk }) });
   const home = config.trainWatch?.home ?? null;
   const homeJourney = home?.trains.journey;
   const homeHooks: AlertHooks = { ...hooks, settings: home?.alerts ?? config.trainAlerts };
@@ -356,6 +372,15 @@ if (config.features.trainAlerts) {
   };
   runTrainCheck();
   setInterval(runTrainCheck, tickMs);
+  if (leaveNudge !== undefined) {
+    const runLeave = () => {
+      leaveNudge.tick(new Date()).catch((error: unknown) => {
+        app.log.error(error, "leave nudge failed");
+      });
+    };
+    runLeave();
+    setInterval(runLeave, leaveTickMs);
+  }
 }
 
 if (watchers !== undefined) {

@@ -1,0 +1,75 @@
+// @ts-check
+
+/**
+ * @typedef {{ state: "off today" | "waiting" | "sent" | "stopped" | "done", usual: string, train: string | null, expected: string | null, platform: string | null, usualCancelled: boolean, leaveAt: string | null, lastCall: string | null, stoppedBy: "tap" | "home" | null }} LeaveView
+ */
+
+export const onMyWayHash = "#on-my-way";
+const states = ["off today", "waiting", "sent", "stopped", "done"];
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isClock(value) {
+  return typeof value === "string" && /^\d\d:\d\d$/.test(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isClockOrNull(value) {
+  return value === null || isClock(value);
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {reply is LeaveView}
+ */
+export function isLeaveView(reply) {
+  if (typeof reply !== "object" || reply === null || Array.isArray(reply)) return false;
+  const fields = /** @type {Record<string, unknown>} */ (reply);
+  const platform = fields.platform === null || (typeof fields.platform === "string" && fields.platform.length <= 10);
+  const by = fields.stoppedBy === null || fields.stoppedBy === "tap" || fields.stoppedBy === "home";
+  return typeof fields.state === "string" && states.includes(fields.state) && isClock(fields.usual) && isClockOrNull(fields.train) && isClockOrNull(fields.expected) && platform && typeof fields.usualCancelled === "boolean" && isClockOrNull(fields.leaveAt) && isClockOrNull(fields.lastCall) && by;
+}
+
+/**
+ * @param {LeaveView} view
+ * @returns {string | null}
+ */
+export function leaveLine(view) {
+  if (view.state === "stopped") return view.stoppedBy === "home" ? "On your way: your phone left the Wi-Fi" : "On your way";
+  if ((view.state !== "waiting" && view.state !== "sent") || view.train === null || view.leaveAt === null) return null;
+  const instead = view.usualCancelled && view.train !== view.usual ? `The ${view.usual} is cancelled. ` : "";
+  const late = view.expected !== null && view.expected !== view.train ? `, expected ${view.expected}` : "";
+  if (view.state === "waiting") return `${instead}Leave at ${view.leaveAt} for the ${view.train}${late}`;
+  return `${instead}Time to go for the ${view.train}${late}${view.lastCall === null ? "" : `, last call ${view.lastCall}`}`;
+}
+
+/**
+ * @param {LeaveView} view
+ * @returns {boolean}
+ */
+export function onMyWayShown(view) {
+  return view.state === "waiting" || view.state === "sent";
+}
+
+/**
+ * @param {string} hash
+ * @returns {boolean}
+ */
+export function wantsOnMyWay(hash) {
+  return hash === onMyWayHash;
+}
+
+/**
+ * @param {string} hash
+ * @param {boolean} loggedIn
+ * @returns {"send" | "later" | null}
+ */
+export function onMyWayStep(hash, loggedIn) {
+  if (!wantsOnMyWay(hash)) return null;
+  return loggedIn ? "send" : "later";
+}

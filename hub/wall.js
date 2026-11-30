@@ -1,7 +1,7 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
-import { morningTrainCard, morningView } from "./wall-morning.js";
+import { leaveChip, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -167,7 +167,7 @@ function showMorning(picture, clockNow) {
   const box = byId("morning");
   const [hours, minutes] = clockNow.split(":");
   const snoozed = picture?.morning?.snoozedUntil ?? null;
-  const view = picture === null ? null : morningView(picture.morning ?? null, Number(hours) * 60 + Number(minutes) + new Date().getSeconds() / 60, snoozed === null ? "" : londonClock(new Date(snoozed)), picture.train);
+  const view = picture === null ? null : morningView(picture.morning ?? null, Number(hours) * 60 + Number(minutes) + new Date().getSeconds() / 60, snoozed === null ? "" : londonClock(new Date(snoozed)), picture.train, leaveChip(picture.timers, Date.now()));
   document.body.classList.toggle("morning-on", view !== null);
   box.hidden = view === null;
   if (view === null || picture === null) return;

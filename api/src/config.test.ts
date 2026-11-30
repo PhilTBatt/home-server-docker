@@ -1455,3 +1455,13 @@ test("the change watch and the way home are carried only when on, and refused wi
   assert.throws(() => readConfig({ ...complete, TRAINS_CHANGE_WATCH: "on" }), /TRAINS_CHANGE_WATCH \(on needs TRAINS_CHANGE_AT and the journey's settings too\)/);
   assert.throws(() => readConfig({ ...complete, TRAINS_HOME: "on" }), /Missing settings in api\/\.env: TRAINS_HOME_WINDOW, TRAINS_HOME_REMINDER/);
 });
+
+test("the leave-now nudge is carried only when LEAVE_NUDGE is on or LEAVE_TRAIN is set, and refused without what it needs", () => {
+  assert.equal("leave" in readConfig(complete), false);
+  assert.equal("leave" in readConfig({ ...complete, LEAVE_NUDGE: "off" }), false);
+  assert.deepEqual(readConfig({ ...complete, LEAVE_TRAIN: "07:14" }).leave, { nudge: false, train: "07:14", walk: 0, spare: 0, link: null });
+  assert.deepEqual(readConfig({ ...complete, LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "3" }).leave, { nudge: true, train: "07:14", walk: 12, spare: 3, link: "https://hub.home/" });
+  assert.throws(() => readConfig({ ...complete, LEAVE_NUDGE: "on" }), { message: "Missing settings in api/.env: LEAVE_TRAIN, LEAVE_WALK_MINUTES" });
+  assert.throws(() => readConfig({ ...complete, LEAVE_NUDGE: "on", LEAVE_TRAIN: "06:30", LEAVE_WALK_MINUTES: "12" }), /LEAVE_TRAIN \(a train inside TRAIN_ALERT_WINDOW\)/);
+  assert.throws(() => readConfig({ ...complete, TRAIN_ALERTS: "off", LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }), /LEAVE_NUDGE \(on needs TRAIN_ALERTS=on too\)/);
+});

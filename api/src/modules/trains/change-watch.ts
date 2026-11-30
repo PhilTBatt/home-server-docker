@@ -1,6 +1,7 @@
 import { alertRows, clockMinutes, createAlerts, inWindow, londonNow, trainKeys, withReason, type AlertHooks, type AlertSettings, type Watch } from "./alerts.js";
 import { connectionText, firstOf, journeyChanges, journeyWatch, type JourneyKept } from "./journey-alerts.js";
 import { bestOf, connectionOf, expectedOffset, journeysFrom, offset, optionsFor, type Journey, type JourneyBoards, type SecondLeg } from "./journeys.js";
+import { pickUsual } from "./leave.js";
 
 export type Tap = { at: number; minutes: number; leaves: string | null };
 
@@ -40,12 +41,18 @@ function firstLeaving(journey: Journey, now: number): number | null {
   return expectedOffset(now, journey.leaves, journey.expected) ?? offset(now, journey.leaves);
 }
 
-export function pickBoarded(inside: Journey[], now: number, tap: Tap | null): Journey | null {
+export function pickBoarded(inside: Journey[], now: number, tap: Tap | null, usual?: string, walkTo = 0): Journey | null {
   const running = inside.filter((journey) => !journey.cancelled);
   if (tap !== null) {
     if (tap.leaves !== null) return running.find((journey) => journey.leaves === tap.leaves) ?? null;
-    const since = tap.minutes - now;
-    return running.map((journey) => ({ journey, at: firstLeaving(journey, now) })).filter(({ at }) => at !== null && at >= since).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))[0]?.journey ?? null;
+    const since = tap.minutes - now + walkTo;
+    const reachable = running.map((journey) => ({ journey, at: firstLeaving(journey, now) })).filter(({ at }) => at !== null && at >= since).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).map(({ journey }) => journey);
+    return (usual === undefined ? null : pickUsual(reachable, usual, (journey) => journey.leaves, (journey) => journey.cancelled)) ?? reachable[0] ?? null;
+  }
+  const mine = usual === undefined ? null : pickUsual(inside, usual, (journey) => journey.leaves, (journey) => journey.cancelled);
+  if (mine !== null) {
+    const at = firstLeaving(mine, now);
+    return at !== null && at <= 0 ? mine : null;
   }
   return running.find((journey) => {
     const at = firstLeaving(journey, now);
@@ -107,12 +114,12 @@ export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: numb
   return { lines, cancelled: false, boarded: { ...boarded, platform: leg.platform ?? boarded.platform }, done: false };
 }
 
-export function changeWatch(settings: AlertSettings, boards: () => Promise<JourneyBoards>, walk: number, onBoard: OnBoard, clock: () => Date = () => new Date()): Watch<JourneyBoards, WatchKept> {
+export function changeWatch(settings: AlertSettings, boards: () => Promise<JourneyBoards>, walk: number, onBoard: OnBoard, clock: () => Date = () => new Date(), usual?: string, walkTo = 0): Watch<JourneyBoards, WatchKept> {
   const base = journeyWatch(settings, boards, walk);
   const insideOf = (seen: JourneyBoards, now: number) => journeysFrom(seen, walk, now, alertRows).journeys.filter((journey) => inWindow(firstOf(journey), settings));
   const boardOn = (seen: JourneyBoards, kept: JourneyKept, now: number, tap: Tap | null): Boarded | null => {
     const inside = insideOf(seen, now);
-    const chosen = pickBoarded(inside, now, tap);
+    const chosen = pickBoarded(inside, now, tap, usual, walkTo);
     if (chosen === null) return null;
     const key = trainKeys(inside.map(firstOf))[inside.indexOf(chosen)];
     const link = kept.links.get(key);
@@ -157,8 +164,8 @@ export function changeWatch(settings: AlertSettings, boards: () => Promise<Journ
   };
 }
 
-export function createChangeWatch(options: AlertHooks & { boards: () => Promise<JourneyBoards>; walk: number; onBoard: OnBoard; clock?: () => Date }) {
-  return createAlerts({ ...options, watch: changeWatch(options.settings, options.boards, options.walk, options.onBoard, options.clock) });
+export function createChangeWatch(options: AlertHooks & { boards: () => Promise<JourneyBoards>; walk: number; onBoard: OnBoard; clock?: () => Date; usual?: string; walkTo?: number }) {
+  return createAlerts({ ...options, watch: changeWatch(options.settings, options.boards, options.walk, options.onBoard, options.clock, options.usual, options.walkTo) });
 }
 
 export function readLeaves(value: unknown): string | null | undefined {

@@ -47,9 +47,10 @@ export function isWallMorning(value) {
  * @param {number} now
  * @param {string} snoozedClock
  * @param {MorningTrain | null} train
+ * @param {MorningChip | null} [leave]
  * @returns {MorningView | null}
  */
-export function morningView(morning, now, snoozedClock, train) {
+export function morningView(morning, now, snoozedClock, train, leave = null) {
   if (!isWallMorning(morning) || !morningPhases.includes(morning.phase)) return null;
   const at = /** @type {number} */ (minutesOf(morning.at));
   const start = at - brightenMinutes;
@@ -65,6 +66,7 @@ export function morningView(morning, now, snoozedClock, train) {
   /** @type {MorningChip[]} */
   const chips = [];
   if (train !== null && !train.cancelled && train.inMinutes !== null && train.inMinutes >= 0) chips.push({ text: `Train in ${train.inMinutes} min`, tone: "yellow" });
+  if (leave !== null) chips.push(leave);
   if (morning.phase === "snoozed" && snoozedClock !== "") chips.push({ text: `Five more minutes, till ${snoozedClock}`, tone: "yellow" });
   if (speaking) {
     chips.push({ text: "Say “I'm up”", tone: "mint" });
@@ -83,4 +85,20 @@ export function morningTrainCard(train, change) {
   const status = train.cancelled ? "cancelled" : /^\d\d:\d\d$/.test(train.expected) && train.expected !== train.leaves ? `expected ${train.expected}` : train.expected.toLowerCase() === "on time" ? "on time" : train.expected.toLowerCase();
   const platform = train.platform === null ? "" : `Platform ${train.platform}`;
   return { main: `${train.leaves} · ${status}`, sub: change !== "" ? change : platform, tone: train.cancelled || train.late ? "warm" : "good" };
+}
+
+/**
+ * @param {{ text: string, due: string }[]} timers
+ * @param {number} now
+ * @returns {MorningChip | null}
+ */
+export function leaveChip(timers, now) {
+  for (const timer of timers) {
+    const match = /^(Leave for|Last call,) the \d\d:\d\d$/.exec(timer.text);
+    const left = Date.parse(timer.due) - now;
+    if (match === null || !(left > 0)) continue;
+    const minutes = Math.ceil(left / 60_000);
+    return { text: `${match[1] === "Leave for" ? "Leave" : "Last call"} in ${minutes} min`, tone: "yellow" };
+  }
+  return null;
 }

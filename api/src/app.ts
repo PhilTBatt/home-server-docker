@@ -17,6 +17,8 @@ import type { DealWatcher } from "./modules/deals/watcher.js";
 import type { ChangeFeed } from "./modules/trains/changes.js";
 import type { OnBoard } from "./modules/trains/change-watch.js";
 import { onBoardRoute } from "./modules/trains/on-board-routes.js";
+import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
+import { leaveRoute } from "./modules/trains/leave-routes.js";
 import { expiry } from "./modules/expiry/routes.js";
 import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
@@ -129,7 +131,7 @@ import type { OfficeDays } from "./modules/office/days.js";
 import { officeRoutes } from "./modules/office/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -221,7 +223,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const phoneWatch = createPhoneWatch();
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
   app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined });
-  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && options.config.trainWatch?.change === true ? options.onBoard : undefined });
+  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? options.onBoard : undefined });
+  const leaveNudge = options.config.features.trainAlerts && options.config.leave?.nudge === true ? options.leave : undefined;
+  app.register(leaveRoute, { prefix: "/trains/leave", nudge: leaveNudge });
   app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
   app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching });
   app.register(modes, { prefix: "/mode", features: options.config.features, modes: options.config.features.modes ? options.modes : undefined });
@@ -254,7 +258,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.wallSources,
   };
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
-  const picture = keptPicture(withTeachCard(() => withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true }, new Date()), whoHome), teaching));
+  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true }, new Date()), whoHome), leaveNudge), teaching));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const remindersShown = shown.reminders;
@@ -268,6 +272,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network") })) : undefined;
   app.register(network, { prefix: "/network", network: networkReader });
   const whoHome = options.config.whoHome === undefined || networkReader === undefined ? undefined : (options.whoHome ?? createWhoHome(options.config.whoHome, homeSources(() => networkReader.page(false), options.config.network), { log: (facts) => app.log.info({ whoHome: facts }, "who's home"), mode: wallMode }));
+  const homeLeaving = whoHome?.departures;
+  if (leaveNudge !== undefined && homeLeaving !== undefined) leaveNudge.watchHome(homeLeaving);
   const mediaReader = mediaOn(options.config.media) ? (options.media ?? createMedia(options.config.media, { jellyfin: options.config.jellyfinApiKey, qbit: options.config.qbitApiKey }, { log: (facts) => app.log.info({ media: facts }, "read the media page") })) : undefined;
   const mediaSettings = options.config.media;
   const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));

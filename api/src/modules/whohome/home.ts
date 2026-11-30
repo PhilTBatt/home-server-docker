@@ -14,7 +14,7 @@ export type HomeSources = {
   tailscale: (() => Promise<TailnetDevice[]>) | null;
 };
 export type HomeFacts = { home: boolean };
-export type WhoHome = { arrivals: () => number; settled: () => Promise<void> };
+export type WhoHome = { arrivals: () => number; departures?: () => number; settled: () => Promise<void> };
 
 export const checkMs = 60_000;
 export const homeWithinMs = 15 * 60_000;
@@ -103,6 +103,7 @@ export function homeVerdict(adguard: number | null | "off" | "failed", tailscale
 export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, options: { now?: () => number; log?: (facts: HomeFacts) => void; mode?: () => string | null } = {}): WhoHome {
   const now = options.now ?? Date.now;
   let arrivals = 0;
+  let departures = 0;
   let last: boolean | null = null;
   let checkedAt: number | null = null;
   let running: Promise<void> | null = null;
@@ -125,20 +126,29 @@ export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, o
     const home = await look().catch(() => null);
     if (home === null) return;
     if (last === false && home && options.mode?.() !== "bedtime") arrivals++;
+    if (last === true && !home) departures++;
     if (home !== last) options.log?.({ home });
     last = home;
   };
 
+  const poke = () => {
+    const at = now();
+    if (running === null && (checkedAt === null || at - checkedAt >= checkMs || at < checkedAt)) {
+      checkedAt = at;
+      running = check().finally(() => {
+        running = null;
+      });
+    }
+  };
+
   return {
     arrivals: () => {
-      const at = now();
-      if (running === null && (checkedAt === null || at - checkedAt >= checkMs || at < checkedAt)) {
-        checkedAt = at;
-        running = check().finally(() => {
-          running = null;
-        });
-      }
+      poke();
       return arrivals;
+    },
+    departures: () => {
+      poke();
+      return departures;
     },
     settled: async () => {
       await running;

@@ -108,6 +108,28 @@ test("arriving counts once when the phone goes from away to home, never on the f
   assert.deepEqual(logs, [{ home: true }, { home: false }, { home: true }], "logged as a yes or no, only on a change");
 });
 
+test("leaving counts once when the phone goes from home to away, never on the first look, for the leave-now nudge", async () => {
+  const clock = { at };
+  const { state, sources } = fakes();
+  const home = createWhoHome({ on: true, phones: ["phone"] }, sources, { now: () => clock.at });
+  const step = async () => {
+    clock.at += checkMs;
+    home.departures?.();
+    await home.settled();
+    return home.departures?.();
+  };
+  state.queries = [];
+  home.departures?.();
+  await home.settled();
+  assert.equal(home.departures?.(), 0, "away when the hub started isn't a leave");
+  state.queries = [{ client: "192.168.1.57", name: "phone", at: clock.at + checkMs }];
+  assert.equal(await step(), 0);
+  assert.equal(home.arrivals(), 1, "home again");
+  clock.at += homeWithinMs;
+  assert.equal(await step(), 1, "quiet for over a quarter hour: gone");
+  assert.equal(await step(), 1, "once only");
+});
+
 test("a failed read changes nothing, and coming home during one still counts after", async () => {
   const clock = { at };
   const { state, sources } = fakes({ tailscale: null });

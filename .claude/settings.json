@@ -65,6 +65,7 @@
       "mcp__hub__get_sky",
       "mcp__hub__get_dog_log",
       "mcp__hub__get_office_days",
+      "mcp__hub__get_leave_nudge",
       "mcp__hub__get_media",
       "mcp__hub__search_media",
       "mcp__hub__get_catch_up",

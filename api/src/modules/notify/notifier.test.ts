@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import type { Problem } from "../system/alerts.js";
 import { createBatcher, goesStraight, type BatchStore } from "./batch.js";
-import { batchWith, clearOnNtfy, createNotifier, holdWith, notificationFor, postToNtfy, safeLink, sendPastBatch, sendToNtfy, type Notification } from "./notifier.js";
+import { batchWith, clearOnNtfy, createNotifier, holdWith, notificationFor, postToNtfy, safeLink, sendPastBatch, sendToNtfy, viewAction, type Notification } from "./notifier.js";
 
 const diskLow: Problem = { code: "disk-low", message: "Disk is low: 22 of 230 GB free." };
 const memoryLow: Problem = { code: "memory-low", message: "Memory is low: 700 of 8000 MB available." };
@@ -471,4 +471,13 @@ test("server problem and all-clear alerts go straight past a batcher that holds 
   for (const one of [notificationFor([], [diskLow]), notificationFor(["disk-low"], [])]) assert.ok(one !== null && one.unbatched === true && goesStraight(one));
   await sendToNtfy("my-topic", sample);
   assert.deepEqual([fetchMock.mock.callCount(), batcher.view().count], [3, 1]);
+});
+
+test("a view button goes to ntfy as one action that clears the notification, only with a safe link and a plain label", async () => {
+  const fetchMock = fakeNtfy();
+  await postToNtfy("my-topic", { ...sample, view: { label: "On my way", url: "https://hub.test/#on-my-way" } });
+  const headers = new Headers(fetchMock.mock.calls[0].arguments[1]?.headers);
+  assert.equal(headers.get("actions"), "view, On my way, https://hub.test/#on-my-way, clear=true");
+  for (const view of [{ label: "On my way", url: "http://hub.test/" }, { label: "On my way", url: "https://hub.test/a,b" }, { label: "Go; now", url: "https://hub.test/" }, { label: "", url: "https://hub.test/" }]) assert.equal(viewAction(view), null, JSON.stringify(view));
+  assert.equal(viewAction(undefined), null);
 });

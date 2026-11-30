@@ -398,6 +398,15 @@ details details {
   color: var(--warm);
 }
 
+.leave-line {
+  margin-top: 0.4rem;
+}
+
+.leave-go {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
 .reminders {
   list-style: none;
   padding: 0;

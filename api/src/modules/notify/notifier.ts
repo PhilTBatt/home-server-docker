@@ -9,6 +9,7 @@ export type Notification = {
   urgent?: boolean;
   sequence?: string;
   unbatched?: boolean;
+  view?: { label: string; url: string };
 };
 
 export const sequencePattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -54,6 +55,13 @@ export function safeLink(link: string | undefined): string | null {
   return url.href;
 }
 
+export function viewAction(view: Notification["view"]): string | null {
+  if (view === undefined || !/^[A-Za-z][A-Za-z ']{0,39}$/.test(view.label)) return null;
+  const url = safeLink(view.url);
+  if (url === null || /[,;]/.test(url)) return null;
+  return `view, ${view.label}, ${url}, clear=true`;
+}
+
 export async function sendToNtfy(topic: string, notification: Notification, timeoutMs = 10_000): Promise<void> {
   if (notification.urgent !== true && holder?.(topic, notification) === true) return;
   if (batcher?.(topic, notification) === true) return;
@@ -69,6 +77,8 @@ export async function postToNtfy(topic: string, notification: Notification, time
   const headers: Record<string, string> = { Title: notification.title, Tags: notification.tags };
   const link = safeLink(notification.click);
   if (link !== null) headers.Click = link;
+  const action = viewAction(notification.view);
+  if (action !== null) headers.Actions = action;
   if (notification.priority !== undefined && [1, 2, 4, 5].includes(notification.priority)) headers.Priority = String(notification.priority);
   if (notification.sequence !== undefined && sequencePattern.test(notification.sequence)) headers["X-Sequence-ID"] = notification.sequence;
   const response = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {

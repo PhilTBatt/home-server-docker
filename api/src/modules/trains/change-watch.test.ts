@@ -117,6 +117,17 @@ test("the whole watch: the reminder, then his connection followed past the windo
   assert.equal(sent.length, 2);
 });
 
+test("with LEAVE_TRAIN set and no tap, he's on that train once it has left, or the next running one when it's cancelled; earlier trains leaving don't count", () => {
+  const inside = journeysFrom(boards([first("08:13", "08:22"), first("08:20", "08:29"), first("08:33", "08:42")]), 3, at("08:10"), 10).journeys;
+  assert.equal(pickBoarded(inside, at("08:14"), null, "08:20"), null, "the 08:13 has left, but it isn't his");
+  assert.equal(pickBoarded(inside, at("08:21"), null, "08:20")?.leaves, "08:20");
+  assert.equal(pickBoarded(inside, at("08:21"), { at: 0, minutes: at("08:21"), leaves: null }, "08:20")?.leaves, "08:33", "a tap still wins");
+  const cancelled = journeysFrom(boards([first("08:13", "08:22"), first("08:20", "08:29", { cancelled: true }), first("08:33", "08:42")]), 3, at("08:10"), 10).journeys;
+  assert.equal(pickBoarded(cancelled, at("08:21"), null, "08:20"), null);
+  assert.equal(pickBoarded(cancelled, at("08:34"), null, "08:20")?.leaves, "08:33");
+  assert.equal(pickBoarded(inside, at("08:14"), null, "08:50")?.leaves, "08:13", "not on the board: the first to have left, as before");
+});
+
 test("the change watch is chosen only with TRAINS_CHANGE_WATCH on: the leave nudge's tap alone keeps the plain journey watch", () => {
   const onBoard = createOnBoard();
   const make = { board: () => "board", journeys: () => "journeys", change: (tap: typeof onBoard) => (tap === onBoard ? "change" : "wrong") };
@@ -124,4 +135,13 @@ test("the change watch is chosen only with TRAINS_CHANGE_WATCH on: the leave nud
   assert.equal(chooseWatch({ journey: true, change: true, onBoard }, make), "change");
   assert.equal(chooseWatch({ journey: true, change: true }, make), "journeys");
   assert.equal(chooseWatch({ journey: false, change: true, onBoard }, make), "board");
+});
+
+test("the 06:58 repro: a tap with no train named starts the walk's length after the tap and prefers the usual train, so an earlier train he can't reach isn't taken", () => {
+  const inside = journeysFrom(boards([first("07:00", "07:09"), first("07:14", "07:23"), first("07:29", "07:38")]), 3, at("06:50"), 10).journeys;
+  const tap = { at: 0, minutes: at("06:58"), leaves: null };
+  assert.equal(pickBoarded(inside, at("06:58"), tap, "07:14", 12)?.leaves, "07:14");
+  assert.equal(pickBoarded(inside, at("06:58"), tap, undefined, 12)?.leaves, "07:14", "without LEAVE_TRAIN, the first he can walk to");
+  assert.equal(pickBoarded(inside, at("06:58"), tap, "07:29", 0)?.leaves, "07:29", "the usual train wins over an earlier one he could reach");
+  assert.equal(pickBoarded(inside, at("07:05"), { at: 0, minutes: at("07:05"), leaves: null }, "07:14", 12)?.leaves, "07:29", "too late for the usual: the next he can reach");
 });

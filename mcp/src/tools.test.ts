@@ -55,6 +55,7 @@ const readPaths: Record<string, string> = {
   get_deck: "/deck",
   get_dog_log: "/dogs",
   get_office_days: "/office-days",
+  get_leave_nudge: "/trains/leave",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -1123,5 +1124,17 @@ test("get_office_days asks GET /office-days, returns it as text, and says what e
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_office_days", {});
   assert.deepEqual(fake.calls, ["GET /office-days"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_leave_nudge asks GET /trains/leave, returns it as text, and says what each part means, what stops it, that it only reads and its 404", async () => {
+  const page = { state: "waiting", day: "2026-12-01", usual: "07:14", train: "07:14", expected: "07:17", platform: "2", usualCancelled: false, leaveAt: "07:05", lastCall: null, stoppedBy: null, board: "live" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_leave_nudge");
+  for (const words of [/LEAVE_TRAIN/, /off today/, /leaveAt/, /lastCall/, /on his way/, /Wi-Fi/, /London/, /only reads/, /LEAVE_NUDGE/, /404/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_leave_nudge", {});
+  assert.deepEqual(fake.calls, ["GET /trains/leave"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });

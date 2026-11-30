@@ -1,0 +1,308 @@
+import { readFile, rename, writeFile } from "node:fs/promises";
+import type { Notification } from "../notify/notifier.js";
+import { clockMinutes, clockText, londonNow } from "./alerts.js";
+import type { Board } from "./board.js";
+import type { OnBoard } from "./change-watch.js";
+import type { JourneyBoards } from "./journeys.js";
+import type { LeaveSettings } from "./leave-settings.js";
+
+export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean };
+export type LeaveState = "off today" | "waiting" | "sent" | "stopped" | "done";
+export type StoppedBy = "tap" | "home";
+export type LeaveView = { state: LeaveState; day: string; usual: string; train: string | null; expected: string | null; platform: string | null; usualCancelled: boolean; leaveAt: string | null; lastCall: string | null; stoppedBy: StoppedBy | null; board: "live" | "timetable" };
+export type LeaveTimer = { text: string; due: string; from: string; timer?: true };
+export type LeaveNudge = {
+  see: (trains: LeaveTrain[], at: Date) => void;
+  tick: (now: Date) => Promise<LeaveState>;
+  stop: (by: StoppedBy, at: Date) => void;
+  watchHome: (departures: () => number) => void;
+  view: (now: Date) => LeaveView;
+  timer: (now: Date, oneOff: boolean) => LeaveTimer | null;
+  load: (now: Date) => Promise<void>;
+};
+export type LeaveKept = { day: string; sent: boolean; lastSent: boolean; stoppedBy: StoppedBy | null };
+export type LeaveStore = { load(): Promise<unknown>; save(kept: LeaveKept): Promise<void> };
+export type LeaveHooks = { days: string[]; officeDay?: (now: Date) => boolean; send: (notification: Notification) => Promise<void>; board?: () => Promise<LeaveTrain[]>; warn?: (message: string) => void; store?: LeaveStore };
+
+export const leaveTickMs = 30_000;
+export const liveForMs = 15 * 60_000;
+export const askEveryMs = 2 * 60_000;
+export const askAheadMinutes = 30;
+export const countdownMinutes = 60;
+
+export function trainsOfBoard(board: Board): LeaveTrain[] {
+  return board.departures.map(({ due, expected, platform, cancelled }) => ({ due, expected, platform, cancelled }));
+}
+
+export function trainsOfJourneys(boards: JourneyBoards): LeaveTrain[] {
+  return boards.arrivals.legs.map(({ leaves, expected, cancelled }) => ({ due: leaves, expected, platform: null, cancelled }));
+}
+
+export function pickUsual<T>(trains: T[], usual: string, due: (train: T) => string, cancelled: (train: T) => boolean): T | null {
+  const from = clockMinutes(usual);
+  if (from === null) return null;
+  const later = trains
+    .map((train) => ({ train, at: clockMinutes(due(train)) }))
+    .filter((one): one is { train: T; at: number } => one.at !== null && one.at >= from)
+    .sort((a, b) => a.at - b.at);
+  return later.find((one) => !cancelled(one.train))?.train ?? null;
+}
+
+export function departsAt(train: LeaveTrain): number {
+  const due = clockMinutes(train.due) ?? 0;
+  const expected = clockMinutes(train.expected);
+  return expected === null || expected < due ? due : expected;
+}
+
+export function leavePlan(train: LeaveTrain, settings: Pick<LeaveSettings, "walk" | "spare">): { leaveAt: number; lastCall: number | null; departs: number } {
+  const departs = departsAt(train);
+  return { leaveAt: departs - settings.walk - settings.spare, lastCall: settings.spare > 0 ? departs - settings.walk : null, departs };
+}
+
+function trainWords(train: LeaveTrain): string {
+  const late = departsAt(train) - (clockMinutes(train.due) ?? 0);
+  const platform = train.platform === null ? "" : `, platform ${train.platform}`;
+  const running = late > 0 ? `, expected ${clockText(departsAt(train))}` : train.expected.toLowerCase() === "delayed" ? ", delayed" : "";
+  return `the ${train.due}${platform}${running}`;
+}
+
+export function leaveNotification(kind: "leave" | "last", train: LeaveTrain, usual: { due: string; cancelled: boolean }, live: boolean, day: string, link: string | null): Notification {
+  const instead = usual.cancelled && usual.due !== train.due ? ` The ${usual.due} is cancelled.` : "";
+  const timetable = live ? "" : " The board couldn't be read, so that's its timetabled time.";
+  const message = kind === "leave" ? `Leave now for ${trainWords(train)}.${instead}${timetable}` : `Leave now to make ${trainWords(train)}.${instead}${timetable}`;
+  return { title: kind === "leave" ? "Time to go" : "Last call", message, tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: `leave-${day}`, ...(link === null ? {} : { view: { label: "On my way", url: `${link}#on-my-way` } }) };
+}
+
+export function readLeaveKept(value: unknown): LeaveKept | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const fields = value as Record<string, unknown>;
+  if (Object.keys(fields).some((key) => !["day", "sent", "lastSent", "stoppedBy"].includes(key))) return null;
+  if (typeof fields.day !== "string" || !/^\d{4}-\d\d-\d\d$/.test(fields.day) || typeof fields.sent !== "boolean" || typeof fields.lastSent !== "boolean") return null;
+  if (fields.stoppedBy !== null && fields.stoppedBy !== "tap" && fields.stoppedBy !== "home") return null;
+  return { day: fields.day, sent: fields.sent, lastSent: fields.lastSent, stoppedBy: fields.stoppedBy };
+}
+
+export function createLeaveStore(path: string): LeaveStore {
+  return {
+    async load() {
+      try {
+        return readLeaveKept(JSON.parse(await readFile(path, "utf8")));
+      } catch {
+        return null;
+      }
+    },
+    async save(kept) {
+      const temporary = `${path}.tmp`;
+      await writeFile(temporary, JSON.stringify(kept), { mode: 0o600 });
+      await rename(temporary, path);
+    },
+  };
+}
+
+function minuteStart(now: Date): number {
+  return Math.floor(now.getTime() / 60_000) * 60_000;
+}
+
+export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): LeaveNudge {
+  const planned: LeaveTrain = { due: settings.train, expected: "On time", platform: null, cancelled: false };
+  let day = "";
+  let seen: { trains: LeaveTrain[]; at: number } | null = null;
+  let askedAt = 0;
+  let failing = false;
+  let sent = false;
+  let lastSent = false;
+  let done = false;
+  let stoppedBy: StoppedBy | null = null;
+  let homeMark: number | null = null;
+  let held: LeaveTrain | null = null;
+  let departures: (() => number) | null = null;
+  let running = false;
+  let keptText = "";
+
+  const remember = () => {
+    if (hooks.store === undefined) return;
+    const kept: LeaveKept = { day, sent, lastSent, stoppedBy };
+    const text = JSON.stringify(kept);
+    if (text === keptText) return;
+    keptText = text;
+    hooks.store.save(kept).catch(() => hooks.warn?.("the leave nudge couldn't save what it has sent today"));
+  };
+
+  const dayOf = (now: Date) => {
+    const time = londonNow(now);
+    if (time.day !== day) {
+      day = time.day;
+      seen = null;
+      askedAt = 0;
+      sent = false;
+      lastSent = false;
+      done = false;
+      stoppedBy = null;
+      homeMark = null;
+      held = null;
+    }
+    return time;
+  };
+  const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && hooks.officeDay?.(now) !== false;
+  const live = (now: Date) => seen !== null && now.getTime() - seen.at <= liveForMs && now.getTime() >= seen.at - 60_000;
+  const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean } => {
+    if (seen === null || !live(now)) return { train: held ?? planned, usualCancelled: false, live: false };
+    const from = held?.due ?? settings.train;
+    const named = seen.trains.find((train) => train.due === from);
+    const usualCancelled = seen.trains.find((train) => train.due === settings.train)?.cancelled === true;
+    if (held !== null && named === undefined) return { train: held, usualCancelled, live: true };
+    const picked = pickUsual(seen.trains, from, (train) => train.due, (train) => train.cancelled);
+    return { train: picked ?? (named === undefined ? planned : null), usualCancelled, live: true };
+  };
+  const stateOf = (now: Date, weekday: string): LeaveState => {
+    if (!officeMorning(now, weekday)) return "off today";
+    if (stoppedBy !== null) return "stopped";
+    if (done) return "done";
+    return sent ? "sent" : "waiting";
+  };
+
+  const step = async (now: Date): Promise<LeaveState> => {
+    const time = dayOf(now);
+    if (!officeMorning(now, time.weekday)) return "off today";
+    if (stoppedBy !== null || done) return stateOf(now, time.weekday);
+    const first = leavePlan(target(now).train ?? planned, settings);
+    const plannedLeave = leavePlan(planned, settings).leaveAt;
+    if (hooks.board !== undefined && (seen === null || now.getTime() - seen.at >= askEveryMs + leaveTickMs) && time.minutes >= plannedLeave - askAheadMinutes && time.minutes <= first.departs && now.getTime() - askedAt >= askEveryMs) {
+      askedAt = now.getTime();
+      try {
+        seen = { trains: await hooks.board(), at: now.getTime() };
+        failing = false;
+      } catch (error) {
+        if (!failing) hooks.warn?.(`the leave nudge couldn't read the departure board: ${error instanceof Error ? error.message : "no reason given"}`);
+        failing = true;
+      }
+    }
+    const chosen = target(now);
+    if (chosen.train === null) {
+      if (time.minutes > leavePlan(planned, settings).departs) done = true;
+      return stateOf(now, time.weekday);
+    }
+    if (sent) held = chosen.train;
+    const plan = leavePlan(chosen.train, settings);
+    if (time.minutes > plan.departs) {
+      done = true;
+      return "done";
+    }
+    const usual = { due: settings.train, cancelled: chosen.usualCancelled };
+    if (!sent && time.minutes >= plan.leaveAt) {
+      sent = true;
+      held = chosen.train;
+      if (time.minutes <= plan.departs - settings.walk) {
+        await hooks.send(leaveNotification("leave", chosen.train, usual, chosen.live, day, settings.link));
+        homeMark = departures?.() ?? null;
+      } else lastSent = true;
+      return stateOf(now, time.weekday);
+    }
+    if (sent && homeMark !== null && departures !== null && departures() > homeMark) {
+      stoppedBy = "home";
+      return "stopped";
+    }
+    if (sent && !lastSent && plan.lastCall !== null && time.minutes >= plan.lastCall) {
+      lastSent = true;
+      if (time.minutes <= plan.departs - settings.walk) await hooks.send(leaveNotification("last", chosen.train, usual, chosen.live, day, settings.link));
+    }
+    return stateOf(now, time.weekday);
+  };
+
+  return {
+    see(trains, at) {
+      dayOf(at);
+      seen = { trains, at: at.getTime() };
+    },
+    async tick(now) {
+      if (running) return stateOf(now, dayOf(now).weekday);
+      running = true;
+      try {
+        return await step(now);
+      } finally {
+        running = false;
+        remember();
+      }
+    },
+    stop(by, at) {
+      const time = dayOf(at);
+      if (officeMorning(at, time.weekday) && !done && stoppedBy === null) stoppedBy = by;
+      remember();
+    },
+    async load(now) {
+      const kept = readLeaveKept(await hooks.store?.load().catch(() => null));
+      const time = dayOf(now);
+      if (kept === null || kept.day !== time.day) return;
+      sent = kept.sent;
+      lastSent = kept.lastSent;
+      stoppedBy = kept.stoppedBy;
+      keptText = JSON.stringify(kept);
+    },
+    watchHome(next) {
+      departures = next;
+    },
+    view(now) {
+      const time = dayOf(now);
+      const state = stateOf(now, time.weekday);
+      const chosen = target(now);
+      const plan = chosen.train === null ? null : leavePlan(chosen.train, settings);
+      return {
+        state,
+        day,
+        usual: settings.train,
+        train: chosen.train?.due ?? null,
+        expected: chosen.train === null ? null : clockText(departsAt(chosen.train)),
+        platform: chosen.train?.platform ?? null,
+        usualCancelled: chosen.usualCancelled,
+        leaveAt: plan === null ? null : clockText(plan.leaveAt),
+        lastCall: plan?.lastCall === null || plan === null ? null : clockText(plan.lastCall),
+        stoppedBy,
+        board: chosen.live ? "live" : "timetable",
+      };
+    },
+    timer(now, oneOff) {
+      const time = dayOf(now);
+      if (stateOf(now, time.weekday) !== "waiting" && stateOf(now, time.weekday) !== "sent") return null;
+      const chosen = target(now);
+      if (chosen.train === null) return null;
+      const plan = leavePlan(chosen.train, settings);
+      const at = !sent ? plan.leaveAt : lastSent ? null : plan.lastCall;
+      if (at === null || at - time.minutes > countdownMinutes) return null;
+      const base = minuteStart(now) - time.minutes * 60_000;
+      const due = new Date(base + at * 60_000);
+      if (due.getTime() <= now.getTime()) return null;
+      const from = new Date(base + (leavePlan(planned, settings).leaveAt - countdownMinutes) * 60_000);
+      return { text: `${!sent ? "Leave for" : "Last call,"} the ${chosen.train.due}`, due: due.toISOString(), from: from.toISOString(), ...(oneOff ? { timer: true as const } : {}) };
+    },
+  };
+}
+
+export function withLeaveTap(onBoard: OnBoard, nudge: LeaveNudge | undefined): OnBoard {
+  if (nudge === undefined) return onBoard;
+  return {
+    ...onBoard,
+    tap(at, leaves) {
+      const view = nudge.view(at);
+      onBoard.tap(at, leaves ?? (view.state === "waiting" || view.state === "sent" ? view.train : null));
+      nudge.stop("tap", at);
+    },
+  };
+}
+
+export function teeTrains<Seen>(get: () => Promise<Seen>, nudge: LeaveNudge | undefined, trainsOf: (seen: Seen) => LeaveTrain[], clock: () => Date = () => new Date()): () => Promise<Seen> {
+  if (nudge === undefined) return get;
+  return async () => {
+    const seen = await get();
+    nudge.see(trainsOf(seen), clock());
+    return seen;
+  };
+}
+
+export async function withLeave<Picture extends { timers: LeaveTimer[]; bigTimer?: true }>(picture: Promise<Picture>, nudge: LeaveNudge | undefined, now: () => Date = () => new Date()): Promise<Picture> {
+  if (nudge === undefined) return picture;
+  const made = await picture;
+  const timer = nudge.timer(now(), made.bigTimer === true);
+  if (timer === null) return made;
+  const timers = [...made.timers, timer].sort((a, b) => Date.parse(a.due) - Date.parse(b.due)).slice(0, 3);
+  return { ...made, timers };
+}

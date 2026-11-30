@@ -51,6 +51,14 @@ test("in the API's real picture with a timer among ordinary reminders, only the 
   assert.deepEqual(rememberTimers([], mixed).map((one) => one.text), ["Pasta"]);
   assert.equal(bigTimerView(timers.filter((one) => one.timer !== true), now, { hidden: false }), null, "without a flagged one there's no big countdown, however soon a reminder is");
 });
+test("the leave-now countdown, as the API puts it among the timers with the flag, is the big countdown", () => {
+  const now = Date.parse("2026-12-01T06:30:00.000Z");
+  const leave = { text: "Leave for the 07:14", due: "2026-12-01T06:58:00.000Z", from: "2026-12-01T05:58:00.000Z", timer: /** @type {true} */ (true) };
+  assert.deepEqual(timersFrom([leave]), [leave]);
+  assert.equal(isTimerRun(leave, now), true);
+  assert.equal(bigTimerView([leave], now, { hidden: false })?.main.label, "Leave for the 07:14");
+});
+
 test("one big ring of 60 ticks, every fifth one longer, starting at the top", () => {
   assert.equal(ticks.length, 60);
   assert.deepEqual(ticks.slice(0, 6), [{ angle: 0, long: true }, { angle: 6, long: false }, { angle: 12, long: false }, { angle: 18, long: false }, { angle: 24, long: false }, { angle: 30, long: true }]);

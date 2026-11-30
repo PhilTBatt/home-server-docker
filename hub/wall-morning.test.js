@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isWallMorning, morningTrainCard, morningView } from "./wall-morning.js";
+import { isWallMorning, leaveChip, morningTrainCard, morningView } from "./wall-morning.js";
 
 const at = 6 * 60 + 45;
 
@@ -59,4 +59,17 @@ test("the train card gives the time and how it's running, with the change of tra
   assert.deepEqual(morningTrainCard({ ...train, expected: "07:20", late: true, platform: null }, ""), { main: "07:14 · expected 07:20", sub: "", tone: "warm" });
   assert.deepEqual(morningTrainCard({ ...train, expected: "Cancelled", cancelled: true }, "")?.main, "07:14 · cancelled");
   assert.deepEqual(morningTrainCard({ ...train, expected: "Delayed", late: true }, "")?.main, "07:14 · delayed");
+});
+
+test("the leave-now countdown, hidden behind the morning page, shows on it as a chip after the train's, in whole minutes", () => {
+  const now = Date.parse("2026-12-01T07:30:00.000Z");
+  const leave = { text: "Leave for the 07:58", due: "2026-12-01T07:41:20.000Z", from: "2026-12-01T06:42:00.000Z", timer: /** @type {true} */ (true) };
+  assert.deepEqual(leaveChip([leave], now), { text: "Leave in 12 min", tone: "yellow" });
+  assert.deepEqual(leaveChip([{ ...leave, text: "Last call, the 07:58", timer: undefined }], now), { text: "Last call in 12 min", tone: "yellow" });
+  assert.equal(leaveChip([{ ...leave, text: "Pasta on" }], now), null);
+  assert.equal(leaveChip([{ ...leave, due: "2026-12-01T07:29:00.000Z" }], now), null);
+  assert.equal(leaveChip([], now), null);
+  const chips = morningView(morning("speaking"), at, "", train, leaveChip([leave], now))?.chips.map((chip) => chip.text);
+  assert.deepEqual(chips, ["Train in 20 min", "Leave in 12 min", "Say “I'm up”", "or “five more minutes”"]);
+  assert.deepEqual(morningView(morning("speaking"), at, "", train)?.chips.map((chip) => chip.text), ["Train in 20 min", "Say “I'm up”", "or “five more minutes”"]);
 });

@@ -8,6 +8,7 @@ import { explainCard } from "./explain-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { trainCardShown } from "./office-day.js";
+import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
@@ -471,6 +472,9 @@ const trainCard = byId("train-card");
 const trainTime = byId("train-time");
 const trainTo = byId("train-to");
 const trainState = byId("train-state");
+const leaveText = byId("leave-line");
+const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
+const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
 const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
 const todayCard = byId("today-card");
@@ -560,6 +564,11 @@ function showView(loggedIn) {
     refreshTimer = setInterval(refreshDownloads, 10_000);
     homeTimer = setInterval(refreshHome, 30_000);
     showTab(tabFromHash());
+    if (leaveAsked.onMyWay) {
+      leaveAsked.onMyWay = false;
+      sayOnMyWay();
+      dropOnMyWayHash();
+    }
   }
 }
 
@@ -1857,6 +1866,7 @@ async function loadTrain() {
   const office = await fetch("/api/office-days", { cache: "no-store" }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
   trainCard.hidden = !trainCardShown(office.status, office.reply);
   if (trainCard.hidden) return;
+  loadLeave();
   const got = await fetchReply("/api/trains", "Couldn't load the trains");
   if ("text" in got) {
     trainTime.textContent = "-";
@@ -1883,6 +1893,30 @@ async function loadTrain() {
   trainTo.textContent = leg.platform === null ? `To ${read.to}` : `To ${read.to}, platform ${leg.platform}`;
   trainState.textContent = state.text;
   trainState.classList.toggle("late", state.late);
+}
+
+async function loadLeave() {
+  const got = await fetch("/api/trains/leave", { cache: "no-store" }).then(async (response) => (response.ok ? /** @type {unknown} */ (await response.json().catch(() => null)) : null)).catch(() => null);
+  const line = isLeaveView(got) ? leaveLine(got) : null;
+  leaveText.textContent = line ?? "";
+  leaveText.hidden = line === null;
+  leaveGo.hidden = !isLeaveView(got) || !onMyWayShown(got);
+}
+
+function dropOnMyWayHash() {
+  if (wantsOnMyWay(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+}
+
+async function sayOnMyWay() {
+  leaveGo.disabled = true;
+  const response = await fetch("/api/trains/on-board", { method: "POST" }).catch(() => null);
+  leaveGo.disabled = false;
+  if (response === null || !response.ok) {
+    leaveText.textContent = response === null ? "Couldn't reach the API." : `Couldn't say you're on your way: the API replied ${response.status}.`;
+    leaveText.hidden = false;
+    return;
+  }
+  await loadLeave();
 }
 
 /**
@@ -2543,6 +2577,13 @@ const nfcTags = nfcCard({
   trainsOn: () => knownFeatures?.trains === true,
 });
 morningUp.addEventListener("click", () => morningSay("up"));
+leaveGo.addEventListener("click", () => sayOnMyWay());
+window.addEventListener("hashchange", () => {
+  const step = onMyWayStep(location.hash, !dashboard.hidden);
+  if (step === "send") sayOnMyWay();
+  if (step === "later") leaveAsked.onMyWay = true;
+  if (step === "send") dropOnMyWayHash();
+});
 morningSnooze.addEventListener("click", () => morningSay("snooze"));
 projectorOn.addEventListener("click", () => projectorTo(true));
 projectorOff.addEventListener("click", () => projectorTo(false));

@@ -2376,3 +2376,28 @@ test("with OFFICE_DAYS empty, /office-days is a 404 even when office days are pa
   const alerting = await buildRealApp({ logger: false, config: { ...config, officeDays: { days: ["tue"] }, trainAlerts: { ...config.trainAlerts, days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } }, office });
   assert.equal((await alerting.inject({ method: "POST", url: "/office-days/one-off", headers: goodHeader, payload: { when: "tomorrow", office: true } })).json().trains, true);
 });
+
+test("with LEAVE_NUDGE on, On my way is taken without the change watch and stops the nudge, GET /trains/leave reads it, and the wall's picture gets its countdown; off, both routes are 404s", async () => {
+  const { createOnBoard } = await import("./modules/trains/change-watch.js");
+  const { withLeaveTap } = await import("./modules/trains/leave.js");
+  const stops: string[] = [];
+  const due = new Date(Date.now() + 30 * 60_000).toISOString();
+  const view = { state: "waiting" as const, day: "2026-12-01", usual: "07:14", train: "07:14", expected: "07:14", platform: null, usualCancelled: false, leaveAt: "07:02", lastCall: null, stoppedBy: null, board: "live" as const };
+  const nudge = { see: () => {}, tick: async () => "waiting" as const, stop: (by: string) => void stops.push(by), watchHome: () => {}, load: async () => {}, view: () => view, timer: (_now: Date, oneOff: boolean) => ({ text: "Leave for the 07:14", due, from: due, ...(oneOff ? { timer: true as const } : {}) }) };
+  const onBoard = withLeaveTap(createOnBoard(), nudge);
+  const off = await buildRealApp({ logger: false, config, onBoard, leave: nudge });
+  assert.equal((await off.inject({ method: "GET", url: "/trains/leave", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "POST", url: "/trains/on-board", headers: goodHeader })).statusCode, 404);
+  assert.deepEqual((await off.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${config.wall.token}` } })).json().timers, []);
+  const on = { ...config, leave: { nudge: true, train: "07:14", walk: 12, spare: 0, link: null } };
+  const app = await buildRealApp({ logger: false, config: on, onBoard, leave: nudge });
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/trains/leave", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/trains/on-board", ...auth })).statusCode, 401);
+  }
+  assert.deepEqual((await app.inject({ method: "GET", url: "/trains/leave", headers: goodHeader })).json(), view);
+  assert.equal((await app.inject({ method: "POST", url: "/trains/on-board", headers: goodHeader })).statusCode, 200);
+  assert.deepEqual(stops, ["tap"]);
+  assert.equal(onBoard.peek(new Date())?.leaves, "07:14", "the tap names the nudge's train");
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${config.wall.token}` } })).json().timers, [{ text: "Leave for the 07:14", due, from: due }]);
+});
