@@ -190,7 +190,7 @@ export type ChatDeps = {
   askYes?: (question: string, signal: AbortSignal) => Promise<string | null>;
   answered?: (result: { text: string } | { error: string }) => void;
   fromPhone?: boolean;
-  factsChange?: () => string | null;
+  factsChange?: () => string | null | Promise<string | null>;
   features?: AsyncIterable<FeaturesEvent>;
   describe?: (tool: string, input: unknown, signal: AbortSignal) => Promise<string>;
   speak?: (after?: Promise<void>, caption?: (piece: SpokenPiece) => () => void) => AnswerSpeech;
@@ -230,7 +230,7 @@ export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWor
 
 export const neverMindNote = "left there, so nothing was asked";
 
-export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; factsChange?: () => string | null };
+export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; factsChange?: () => string | null | Promise<string | null> };
 
 export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
@@ -507,6 +507,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     if (text !== "") lineEnded = text.endsWith("\n");
   };
   const newLine = () => (lineEnded ? "" : "\n");
+  const factsLine = (await deps.factsChange?.()) ?? null;
   show("Jarvis: ");
   const shown = (heard === undefined ? deps.wall?.quiet : deps.wall)?.answer();
   const speech = deps.speak?.(state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {}), shown === undefined ? undefined : (piece) => shown.caption(piece)) ?? null;
@@ -535,7 +536,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     return asked;
   };
   const timer = withPausableTimeout(
-    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(message, deps.factsChange?.() ?? null), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
+    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(message, factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
       text: (delta) => {
         streamed = true;
         said += delta;

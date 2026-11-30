@@ -96,6 +96,8 @@ import { createSpend, type Spend } from "./modules/spend/spend.js";
 import { spendRoutes } from "./modules/spend/routes.js";
 import { createTimings, type Timings } from "./modules/timings/timings.js";
 import { timingsRoutes } from "./modules/timings/routes.js";
+import { patternRoutes } from "./modules/patterns/routes.js";
+import type { Patterns } from "./modules/patterns/service.js";
 import { sendToNtfy, type Notification } from "./modules/notify/notifier.js";
 import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
@@ -106,7 +108,7 @@ import { createTeach, withTeachCard, type Teach } from "./modules/teach/teach.js
 import { teachRoutes } from "./modules/teach/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -325,6 +327,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(explainRoutes, { prefix: "/explain", explainer });
   app.register(timingsRoutes, { prefix: "/timings", timings: timingsStore });
   app.register(spendRoutes, { prefix: "/spend", spend: spendStore, send: options.spendSend ?? ((notification) => sendToNtfy(options.config.ntfyTopic, notification)), events: feed });
+  app.register(patternRoutes, { prefix: "/patterns", patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined });
   app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",

@@ -63,7 +63,7 @@ test("each kind of event has its source and colour, and a kind the wall doesn't 
 });
 
 test("every kind the hub's feed can post has a source on the wall, coloured as the day's board draws it", () => {
-  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned"];
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed"];
   assert.deepEqual([...kinds].sort(), Object.keys(sources).sort());
   assert.deepEqual(sourceOf("spend.warned"), { name: "Jarvis's spend", tone: "warm" });
   assert.deepEqual(sourceOf("backup.ran"), { name: "Backups", tone: "mint" });

@@ -49,10 +49,11 @@ const examples: Record<EventKind, Facts> = {
   "lookup.finished": { sites: 4 },
   "watcher.fired": { id: "0000000b" },
   "spend.warned": { percent: 80 },
+  "reminder.snoozed": { id: "0000000c" },
 };
 
 test("the kinds listed in the hub's and the MCP server's tests are every kind the feed can post", () => {
-  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned"]);
+  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed"]);
 });
 
 test("each kind of event has one audience, set here and nowhere else: what anyone in the room may see, the household, or only Phil", () => {
@@ -77,6 +78,7 @@ test("each kind of event has one audience, set here and nowhere else: what anyon
     "lookup.finished": "room",
     "watcher.fired": "home",
     "spend.warned": "owner",
+    "reminder.snoozed": "owner",
   });
   assert.deepEqual(Object.keys(examples).sort(), Object.keys(eventKinds).sort());
 });
@@ -120,7 +122,7 @@ test("an event's details must be exactly its kind's, as short lowercase words, s
 test("titles are the hub's own words, made from the details", () => {
   assert.deepEqual(
     Object.entries(examples).map(([kind, facts]) => titleFor(kind as EventKind, facts)),
-    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired", "Jarvis's API spend reached 80% of a limit"],
+    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired", "Jarvis's API spend reached 80% of a limit", "A reminder was snoozed"],
   );
   assert.equal(titleFor("mode.switched", { to: "bedtime", from: "normal", by: "schedule" }), "Mode: Bedtime, on a timer");
   assert.equal(titleFor("mode.switched", { to: "normal", from: "away", by: "phone" }), "Mode: Normal, from the phone");
@@ -493,4 +495,20 @@ test("with keepYesterday the file store keeps the day before too, for the diary,
   assert.equal(dayBefore("2026-03-01"), "2026-02-28");
   assert.equal(dayBefore("2026-10-26"), "2026-10-25");
   assert.equal(dayBefore("2027-01-01"), "2026-12-31");
+});
+
+test("after midnight the feed still has the day before's events for previous, past a seq and within a reach, while its answer starts the new day empty", async () => {
+  let clock = at("2026-11-28T23:59:00.000Z");
+  const feed = createEventFeed({ store: memoryStore().store, now: () => clock });
+  await feed.load();
+  const first = feed.post("watcher.fired", { id: "0000000b" });
+  const second = feed.post("reminder.snoozed", { id: "0000000a" });
+  assert.deepEqual(feed.previous(0, "owner"), [], "nothing before the first midnight");
+  clock = at("2026-11-29T00:00:10.000Z");
+  assert.deepEqual(feed.answer(0, "owner").events, []);
+  assert.deepEqual(feed.previous(0, "owner"), [first, second]);
+  assert.deepEqual(feed.previous(first?.seq ?? 0, "owner"), [second]);
+  assert.deepEqual(feed.previous(0, "home"), [first]);
+  clock = at("2026-11-30T00:00:10.000Z");
+  assert.deepEqual(feed.previous(0, "owner"), [], "only the one day before");
 });

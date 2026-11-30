@@ -2188,3 +2188,34 @@ test("with BACKUP_DRILL on, the hub's token reads GET /backup-drill and the wall
   assert.deepEqual(alerts.problems.at(-1), { code: "backup-drill-failed", message: "The last backup restore drill failed: the restored copy didn't match the original." });
   assert.equal(asked, 2);
 });
+
+test("with PATTERNS off, /patterns and its posts are 404s saying how to switch it on", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  for (const [method, url] of [["GET", "/patterns"], ["POST", "/patterns/offered"], ["POST", "/patterns/accept"]] as const) {
+    const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? { key: "bedtime" } : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Patterns are switched off: set PATTERNS to on in api/.env" }]);
+  }
+});
+
+test("with PATTERNS on, only the hub's token reads and posts /patterns: the wall's token gets nothing", async () => {
+  const seen: string[] = [];
+  const patterns = {
+    load: async () => {},
+    sync: async () => 0,
+    view: () => ({ offerable: false, blocked: null, patterns: [], offered: null, since: "2026-11-29", days: 0 }),
+    offer: async (key: string) => (seen.push(`offer ${key}`), { offered: key }),
+    accept: async (key: string) => (seen.push(`accept ${key}`), { done: "set the reminder 0000000e" }),
+  };
+  const events = { post: () => null, load: async () => {}, answer: () => ({ day: "2026-11-29", seq: 0, all: true, events: [], more: 0 }), waitForChange: async () => {}, previous: () => [], waiters: () => 0 };
+  const app = await buildRealApp({ logger: false, config: { ...config, patterns: { on: true } }, patterns, events });
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/patterns", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/patterns/offered", payload: { key: "bedtime" }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/patterns/accept", payload: { key: "bedtime" }, ...auth })).statusCode, 401);
+  }
+  assert.deepEqual(seen, []);
+  assert.equal((await app.inject({ method: "GET", url: "/patterns", headers: goodHeader })).json().since, "2026-11-29");
+  assert.deepEqual((await app.inject({ method: "POST", url: "/patterns/offered", headers: goodHeader, payload: { key: "bedtime" } })).json(), { offered: "bedtime" });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/patterns/accept", headers: goodHeader, payload: { key: "bedtime" } })).json(), { done: "set the reminder 0000000e" });
+  assert.deepEqual(seen, ["offer bedtime", "accept bedtime"]);
+});

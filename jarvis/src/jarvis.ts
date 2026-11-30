@@ -55,6 +55,7 @@ import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
+import { askHubForPatterns, offerHubPattern, watchPatterns, withPatternLine, type PatternWatch } from "./patterns.js";
 
 const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: "You: " });
 const heard = heardLines(lines, promptWhileOpen(lines));
@@ -69,6 +70,7 @@ let switchTeller: SwitchesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
 let timingsWatch: TimingsWatch | undefined;
+let patternWatch: PatternWatch | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -106,6 +108,7 @@ try {
   const timingsBook = config.timings === true && config.hubToken !== null ? createTimingsBook() : undefined;
   if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
   timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
+  patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const hubBase = config.hubToken === null ? undefined : hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes);
@@ -211,7 +214,7 @@ try {
       lengthNote: hints.newLengthNote(),
       knownSize: setup.knownSize,
       rememberSize: setup.rememberSize,
-      factsChange,
+      factsChange: withPatternLine(factsChange, guest ? undefined : patternWatch),
     };
   };
   const chats = await setUpChats(config.chats, config.engine);
@@ -325,6 +328,7 @@ try {
   brainTeller?.close();
   spendWatch?.close();
   timingsWatch?.close();
+  patternWatch?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

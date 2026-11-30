@@ -22,7 +22,7 @@ function memoryStore(start: Kept | "missing" | null = "missing") {
   return { store, saves };
 }
 
-function setUp(options: { start?: Kept | "missing" | null; modes?: Modes; failSend?: () => boolean; failClear?: boolean; ids?: string[]; events?: EventSink } = {}) {
+function setUp(options: { start?: Kept | "missing" | null; modes?: Modes; failSend?: () => boolean; failClear?: boolean; ids?: string[]; events?: EventSink; snoozeEvents?: boolean } = {}) {
   const { store, saves } = memoryStore(options.start);
   const sent: Notification[] = [];
   const cleared: string[] = [];
@@ -32,6 +32,7 @@ function setUp(options: { start?: Kept | "missing" | null; modes?: Modes; failSe
     store,
     modes: options.modes,
     events: options.events,
+    snoozeEvents: options.snoozeEvents,
     makeId: () => ids.shift() ?? "ffffffff",
     send: async (notification) => {
       if (options.failSend?.() === true) throw new Error("ntfy replied 500");
@@ -712,6 +713,31 @@ test("a reminder going off posts an event with its id, whether it's urgent and w
     ["reminder.due", { id: "0000000b", urgent: true, late: true }, "2026-11-27T21:00:00.000Z"],
   ]);
   assert.ok(!JSON.stringify(posted).includes("bins"));
+});
+
+test("a snooze posts reminder.snoozed only while patterns asked for it, so with EVENTS on and PATTERNS off the feed is as before", { timeout: 5_000 }, async () => {
+  for (const snoozeEvents of [undefined, false, true]) {
+    const posted: unknown[] = [];
+    const { reminders } = setUp({ events: { post: (kind, facts) => (posted.push([kind, facts]), null) }, snoozeEvents });
+    await reminders.load(at("2026-11-27T12:00:00.000Z"));
+    await reminders.add(ask(), at("2026-11-27T12:00:00.000Z"));
+    await reminders.snooze("0000000a", 10, at("2026-11-27T13:00:00.000Z"));
+    assert.deepEqual(posted, snoozeEvents === true ? [["reminder.snoozed", { id: "0000000a" }]] : [], String(snoozeEvents));
+  }
+});
+
+test("the hub's reminders post snoozes only when the setup is told patterns is on", { timeout: 5_000 }, async () => {
+  mock.method(globalThis, "fetch", async () => new Response(null, { status: 200 }));
+  for (const patterns of [false, true]) {
+    const posted: string[] = [];
+    const dir = await mkdtemp(join(tmpdir(), "reminders-snooze-"));
+    const reminders = remindersFor({ ntfyTopic: "test-topic", ...(patterns ? { patterns: { on: true as const } } : {}) }, undefined, {}, dir, { post: (kind) => (posted.push(kind), null) });
+    await reminders.load(at("2026-11-27T12:00:00.000Z"));
+    const added = await reminders.add(ask(), at("2026-11-27T12:00:00.000Z"));
+    assert.ok("added" in added);
+    await reminders.snooze(added.added.id, 10, at("2026-11-27T13:00:00.000Z"));
+    assert.deepEqual(posted, patterns ? ["reminder.snoozed"] : []);
+  }
 });
 
 test("a timer keeps its flag through a save and a restart, and a file from before the flag reads as before", { timeout: 5_000 }, async () => {

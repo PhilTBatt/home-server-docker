@@ -44,6 +44,7 @@ export const sources = {
   "deal.found": { name: "Deals", tone: "mint" },
   "lookup.finished": { name: "Look-ups", tone: "blue" },
   "spend.warned": { name: "Jarvis's spend", tone: "warm" },
+  "reminder.snoozed": { name: "Reminders", tone: "blue" },
 };
 const other = { name: "Other", tone: "grey" };
 

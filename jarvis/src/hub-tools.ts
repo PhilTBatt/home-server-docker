@@ -9,9 +9,9 @@ export const hubToolPrefix = `mcp__${hubServerName}__`;
 export const hubMusicReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const hubMusicControls = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"];
 export const hubMusicChanges = ["spotify_playlist_add", "spotify_save"];
-export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_github", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", ...hubMusicReadTools];
-export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", ...hubMusicControls, ...hubMusicChanges];
-export const hubNoYesTools = ["set_reminder", "snooze_reminder"];
+export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_github", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", ...hubMusicReadTools];
+export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", ...hubMusicControls, ...hubMusicChanges];
+export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern"];
 export const hubWallTools = ["open_wall_page"];
 export const hubBuiltTools = ["show_cards"];
 export const defaultMusicYes: MusicYes = "changes";
@@ -169,6 +169,16 @@ function reminderId(input: unknown): string {
   return typeof id === "string" && /^[0-9a-f]{8}$/.test(id) ? `the reminder ${id}` : "a reminder";
 }
 
+export function patternText(input: unknown): string {
+  const key = fieldsOf(input).key;
+  if (key === "bedtime") return "do what he offered: switch to bedtime every night by itself, at the time the hub found, on a timer you can cancel";
+  if (key === "trains") return "do what he offered: set a reminder on your train days, 10 minutes before your train reminder, to leave a bit earlier";
+  if (key === "backup") return "do what he offered: set a reminder for 10:00 to look at the backup";
+  const snooze = typeof key === "string" ? /^snooze-([0-9a-f]{8})$/.exec(key) : null;
+  if (snooze !== null) return `do what he offered: move the reminder ${snooze[1]} you keep snoozing to tomorrow, or a repeating one to its next time`;
+  return "do something for a pattern the hub won't accept";
+}
+
 function watcherId(input: unknown): string {
   const id = typeof input === "object" && input !== null ? (input as Record<string, unknown>).id : undefined;
   return typeof id === "string" && /^[0-9a-f]{8}$/.test(id) ? `the watcher ${id}` : "a watcher";
@@ -229,6 +239,7 @@ export function actionQuestion(name: string, input: unknown): string {
     cancel_reminder: `cancel ${reminderId(input)}`,
     run_chore: chore(input),
     request_media: "ask Seerr for a film or series with details the hub won't accept",
+    accept_pattern: patternText(input),
   };
   if (name === "request_media") {
     const question = mediaText(input);

@@ -1343,3 +1343,11 @@ test("DIARY is left out unless set to on, needs EVENTS=on, and is refused in the
   assert.throws(() => readConfig({ ...complete, EVENTS: "off", DIARY: "on" }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (on needs EVENTS=on too)" });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, EVENTS: "on", DIARY: value }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (off or on)" }, value);
 });
+
+test("PATTERNS is left out unless set to on, needs EVENTS, and anything else is refused in the usual words", () => {
+  assert.equal(readConfig(complete).patterns, undefined);
+  assert.equal(readConfig({ ...complete, PATTERNS: "off" }).patterns, undefined);
+  assert.deepEqual(readConfig({ ...complete, PATTERNS: "on" }).patterns, { on: true });
+  assert.throws(() => readConfig({ ...complete, PATTERNS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PATTERNS (off or on)" });
+  assert.throws(() => readConfig({ ...complete, EVENTS: "off", PATTERNS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: PATTERNS (on needs EVENTS=on too, since it counts from the events feed)" });
+});

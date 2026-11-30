@@ -34,6 +34,8 @@ import { createDrill } from "./modules/drill/read.js";
 import { startWatching } from "./modules/events/watch.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { createDiary, diaryTickMs } from "./modules/diary/diary.js";
+import { patternsFor } from "./modules/patterns/setup.js";
+import { syncMs as patternSyncMs } from "./modules/patterns/service.js";
 
 const config = readConfig(process.env);
 const events = config.features.events
@@ -134,7 +136,14 @@ const batcher = config.notifyBatch?.on === true
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly });
+const patterns = config.patterns?.on === true && events !== undefined
+  ? patternsFor(config, events, modes, reminders, {
+      info: (fields, message) => app.log.info({ patterns: fields }, message),
+      warn: (fields, message) => app.log.warn({ patterns: fields }, message),
+    })
+  : undefined;
+
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -181,6 +190,15 @@ if (nightly !== undefined) {
       app.log.error(error, "nightly tests check failed");
     });
   }, nightlyTickMs);
+}
+
+if (patterns !== undefined) {
+  await patterns.load(new Date());
+  setInterval(() => {
+    patterns.sync(new Date()).catch((error: unknown) => {
+      app.log.error(error, "pattern count failed");
+    });
+  }, patternSyncMs);
 }
 
 await app.listen({ port: 3000, host: "0.0.0.0" });

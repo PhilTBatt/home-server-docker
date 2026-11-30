@@ -177,7 +177,7 @@ function nextFire(reminder: Reminder): number | null {
   return times.length === 0 ? null : Math.min(...times);
 }
 
-export function createReminders(options: { store: ReminderStore; send: (notification: Notification) => Promise<void>; clear?: (sequence: string) => Promise<void>; modes?: Modes; makeId?: () => string; log?: ReminderLog; events?: EventSink }): Reminders {
+export function createReminders(options: { store: ReminderStore; send: (notification: Notification) => Promise<void>; clear?: (sequence: string) => Promise<void>; modes?: Modes; makeId?: () => string; log?: ReminderLog; events?: EventSink; snoozeEvents?: boolean }): Reminders {
   const { log } = options;
   const makeId = options.makeId ?? newId;
   let reminders: Reminder[] = [];
@@ -371,6 +371,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       if (message !== null) shows.set(id, message);
       const replaced = message === null ? false : await send(message, id, now);
       log?.info?.({ id, minutes, repeat: reminder.repeat, replaced, unsentDropped }, "reminder snoozed");
+      if (options.snoozeEvents === true) options.events?.post("reminder.snoozed", { id }, now);
       await save();
       return { snoozed: { ...reminder } };
     },

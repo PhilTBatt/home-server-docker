@@ -50,6 +50,7 @@ const readPaths: Record<string, string> = {
   get_explanation: "/explain/latest",
   get_timings: "/timings",
   get_last_patch: "/teach/latest",
+  get_patterns: "/patterns",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -72,6 +73,8 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   add_watcher: { args: { kind: "download-finished", name: "alpha beta", hours: 6 }, call: 'POST /watchers {"kind":"download-finished","name":"alpha beta","hours":6}' },
   cancel_watcher: { args: { id: "0a1b2c3d" }, call: "DELETE /watchers/0a1b2c3d" },
   run_chore: { args: { job: "run-tests" }, call: "POST /chores/run-tests" },
+  offer_pattern: { args: { key: "bedtime" }, call: 'POST /patterns/offered {"key":"bedtime"}' },
+  accept_pattern: { args: { key: "snooze-0a1b2c3d" }, call: 'POST /patterns/accept {"key":"snooze-0a1b2c3d"}' },
   set_reminder: { args: { text: "Stretch", at: "2026-01-31T07:00:00Z" }, call: 'POST /reminders {"text":"Stretch","at":"2026-01-31T07:00:00Z"}' },
   cancel_reminder: { args: { id: "0a1b2c3d" }, call: "DELETE /reminders/0a1b2c3d" },
   snooze_reminder: { args: { id: "0a1b2c3d", minutes: 10 }, call: 'POST /reminders/0a1b2c3d/snooze {"minutes":10}' },
@@ -696,7 +699,7 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
 });
 
 test("get_events names every kind the hub's events feed can post", async () => {
-  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned"];
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed"];
   const fake = fakeApi();
   const { listTools } = await connect(fake, false);
   const description = (await listTools()).find((one) => one.name === "get_events")?.description ?? "";
@@ -996,6 +999,29 @@ test("get_timings asks GET /timings, returns it as text, and says what each stag
   const reply = await callTool("get_timings", {});
   assert.deepEqual(fake.calls, ["GET /timings"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_patterns says what it counts from, that it keeps no words, the one-a-day, mode and week rules, that it only reads, its switches and its 404", async () => {
+  const { listTools } = await connect(fakeApi(), false);
+  const tool = (await listTools()).find((one) => one.name === "get_patterns");
+  for (const words of [/snoozed 3 or more times/, /5 of the last 7 nights/, /last 4 train days/, /last 2 days/, /never words/, /bedtime or guest mode/, /at most one a day/, /last 7 days/, /only reads/, /PATTERNS, off by default/, /JARVIS_PATTERNS/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+});
+
+test("offer_pattern and accept_pattern take only a pattern's key, refuse anything else without calling the API, and exist only with the actions on", async () => {
+  const fake = fakeApi();
+  const { listTools, callTool } = await connect(fake);
+  for (const name of ["offer_pattern", "accept_pattern"]) {
+    const tool = (await listTools()).find((one) => one.name === name);
+    assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["key"]);
+    for (const key of ["rm -rf /", "snooze-XYZ", "bedtime ", "", "trains;backup"]) assert.ok(refused(await callTool(name, { key })), key);
+  }
+  assert.deepEqual(fake.calls, []);
+  for (const words of [/changes nothing else/, /second offer on the same London day/, /within 7 days/, /don't offer it/]) assert.match((await listTools()).find((one) => one.name === "offer_pattern")?.description ?? "", words);
+  for (const words of [/after Phil said yes/, /nothing else can be asked/, /last 12 hours/]) assert.match((await listTools()).find((one) => one.name === "accept_pattern")?.description ?? "", words);
+  const reading = await connect(fakeApi(), false);
+  const names = (await reading.listTools()).map((one) => one.name);
+  assert.ok(!names.includes("offer_pattern") && !names.includes("accept_pattern"));
 });
 
 test("get_reminders says a timer Phil asked for carries timer true, and other reminders have no timer key", async () => {

@@ -26,6 +26,7 @@ export const eventKinds = {
   "lookup.finished": "room",
   "watcher.fired": "home",
   "spend.warned": "owner",
+  "reminder.snoozed": "owner",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -46,6 +47,7 @@ export type EventStore = {
 export type EventFeed = EventSink & {
   load(): Promise<void>;
   answer(after: number, reach: Audience, most?: number): FeedAnswer;
+  previous(after: number, reach: Audience): HubEvent[];
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   waiters(): number;
 };
@@ -77,6 +79,7 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "lookup.finished": { sites: "count" },
   "watcher.fired": { id: "word" },
   "spend.warned": { percent: "count" },
+  "reminder.snoozed": { id: "word" },
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -164,6 +167,8 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return `Watcher ${String(facts.id)} fired`;
     case "spend.warned":
       return `Jarvis's API spend reached ${String(facts.percent)}% of a limit`;
+    case "reminder.snoozed":
+      return "A reminder was snoozed";
   }
 }
 
@@ -245,6 +250,7 @@ export function createEventFeed(options: { store: EventStore; log?: EventLog; no
   const held: Array<{ kind: EventKind; facts: Facts; at: Date }> = [];
   let day = londonNow(now()).day;
   let events: HubEvent[] = [];
+  let earlier: { day: string; events: HubEvent[] } = { day: "", events: [] };
   let seq = firstSeq(day);
   let refused = 0;
   let saving: Promise<void> = Promise.resolve();
@@ -267,6 +273,7 @@ export function createEventFeed(options: { store: EventStore; log?: EventLog; no
     const today = londonNow(at).day;
     if (today === day) return;
     log?.info?.({ events: { day: today, was: day, events: events.length, refused } }, "a new day for the events feed");
+    earlier = { day, events };
     day = today;
     events = [];
     seq = firstSeq(day);
@@ -353,6 +360,11 @@ export function createEventFeed(options: { store: EventStore; log?: EventLog; no
       const seen = events.filter((event) => canSee(event.audience, reach) && (all || event.seq > after));
       const shown = seen.slice(-most);
       return { day, seq, all, events: shown, more: seen.length - shown.length };
+    },
+    previous(after, reach) {
+      roll(now());
+      if (earlier.day !== dayBefore(day)) return [];
+      return earlier.events.filter((event) => event.seq > after && canSee(event.audience, reach));
     },
     waiters: () => waiting.size,
     waitForChange(after, ms, signal) {

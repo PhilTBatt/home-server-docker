@@ -1539,6 +1539,15 @@ test("the note for a look-up shows the question, or nothing after the colon when
   assert.equal(toolNote("WebSearch", { query: "x" }), "using WebSearch");
 });
 
+test("a line his code works out first, like an offer the hub has to take, is waited for and goes after the question", async () => {
+  const at = new Date("2026-11-28T09:15:00Z");
+  const time = timeLine(at);
+  const session = fakeSession({ [`Hello\n\n[offer]\n\n${time}`]: hello });
+  const { run } = chat(session, ["Hello"], { clock: () => at, factsChange: () => new Promise((resolve) => setTimeout(() => resolve("[offer]"), 20)) });
+  await run();
+  assert.deepEqual(session.asked, [`Hello\n\n[offer]\n\n${time}`]);
+});
+
 test("a change to the hub's switches goes after the question once, before the time line, and a new chat's own facts take over", async () => {
   const line = "[From your own code: since this chat started, the hub's switches changed: the hub's reminders now off. Go by this over what your live facts say about them.]";
   let pending: string | null = line;

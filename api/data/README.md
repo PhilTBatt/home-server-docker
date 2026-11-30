@@ -8,3 +8,4 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `notify/held.jsonl`: the phone alerts held to be sent together (`NOTIFY_BATCH`, record 0115), one line each with when it was held and its title, never its message, link or the topic, and a count past 200. Readable only by the API; emptied when they're sent.
 - `nightly-tests.json`: the last night's tests (`NIGHTLY_TESTS`, record 0118): the London day, the run-tests chore's id, its state, which suites failed (fixed ids), whether it timed out, why it was missed (fixed words) and whether the phone was told. Never the tests' output. Readable only by the API.
 - `diary/written.json`: the last day the diary wrote (`DIARY`, record 0122), mode 600.
+- `patterns.json`: 14 days of counts, minutes and ids, and the last 8 days' offers (`PATTERNS`, record 0123), mode 600.
