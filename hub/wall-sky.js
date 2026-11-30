@@ -159,6 +159,24 @@ export function skyPlan(page, dome) {
   return { dome, stars, lines, planets, moon };
 }
 
+/**
+ * @param {SkyPlan} plan
+ * @returns {{ name: string, x: number, y: number }[]}
+ */
+export function nameSpots(plan) {
+  const moon = plan.moon;
+  return plan.planets.map(({ name, x, y }) => (moon !== null && Math.hypot(x - moon.x, y - moon.y) < moon.r + 12 ? { name, x, y: Math.round((moon.y + moon.r + 4) * 10) / 10 } : { name, x, y }));
+}
+
+/**
+ * @param {{ sky: boolean, bedtime: boolean }} before
+ * @param {{ sky: boolean, bedtime: boolean }} after
+ * @returns {boolean}
+ */
+export function backWakes(before, after) {
+  return after.sky && after.bedtime && !(before.sky && before.bedtime);
+}
+
 const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**

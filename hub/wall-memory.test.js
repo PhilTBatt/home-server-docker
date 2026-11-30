@@ -87,7 +87,9 @@ test("the page is wired into the wall: details read, on the map of maps after Gi
   const classes = [...shown.matchAll(/(?:made\("[a-z]+", |line\()[`"]([^`"$]*)/g)].flatMap((one) => one[1].split(" ").filter((word) => word !== ""));
   assert.ok(classes.length >= 10);
   for (const one of classes) assert.match(one, /^mem-/, one);
-  const memCss = css.slice(css.indexOf(".mem-page {"));
+  const memFrom = css.indexOf(".mem-page {");
+  const memAfter = css.slice(memFrom).search(/\n\.(?!mem-|stage\.mem-)[^\n]*\{/);
+  const memCss = memAfter === -1 ? css.slice(memFrom) : css.slice(memFrom, memFrom + memAfter);
   assert.doesNotMatch(css.slice(0, css.indexOf(".mem-page {")), /\.mem-|mem-shown/, "nothing else in wall.css uses the mem- prefix");
   assert.equal((memCss.match(/@keyframes/g) ?? []).length, 0, "no animation of its own");
   assert.match(memCss, /@media \(prefers-reduced-motion: reduce\) \{\n  \.mem-page \{\n    animation: none;/);

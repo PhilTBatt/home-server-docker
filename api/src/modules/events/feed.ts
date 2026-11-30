@@ -29,6 +29,7 @@ export const eventKinds = {
   "reminder.snoozed": "owner",
   "dogs.fed": "home",
   "dogs.walked": "home",
+  "game.achievement": "home",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -84,6 +85,7 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "reminder.snoozed": { id: "word" },
   "dogs.fed": {},
   "dogs.walked": {},
+  "game.achievement": { platform: "word", count: "count" },
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -177,6 +179,8 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return "The dogs were fed";
     case "dogs.walked":
       return "The dogs were walked";
+    case "game.achievement":
+      return facts.count === 1 ? (facts.platform === "xbox" ? "An Xbox achievement unlocked" : "A Steam achievement unlocked") : `${String(facts.count)} ${facts.platform === "xbox" ? "Xbox" : "Steam"} achievements unlocked`;
   }
 }
 

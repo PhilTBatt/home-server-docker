@@ -39,10 +39,10 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 20px;
-  margin: -8px 0 0 -10px;
+  width: 24px;
+  margin: -9px 0 0 -12px;
   text-align: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: #6f86ad;
@@ -53,7 +53,7 @@
   left: 0;
   top: 0;
   margin: 8px 0 0 8px;
-  font-size: 11px;
+  font-size: 14px;
   color: #ffe39a;
   white-space: nowrap;
 }
@@ -109,7 +109,7 @@
 }
 
 .ns-kicker {
-  font-size: 10px;
+  font-size: 14px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #6f86ad;
@@ -140,7 +140,7 @@
   bottom: 70px;
   width: 400px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: #8293b0;
 }
 
@@ -150,7 +150,7 @@
   bottom: 30px;
   width: 400px;
   margin: 0;
-  font-size: 11px;
+  font-size: 14px;
   color: #56647c;
 }
 

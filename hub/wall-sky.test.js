@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { backDome, backShown, compassMarks, drawSky, isSkyPage, moonKeys, pageDome, pageKeys, planetKeys, project, skyPlan, skyView, starAlpha, starSize } from "./wall-sky.js";
+import { backDome, backShown, backWakes, compassMarks, nameSpots, drawSky, isSkyPage, moonKeys, pageDome, pageKeys, planetKeys, project, skyPlan, skyView, starAlpha, starSize } from "./wall-sky.js";
 import { pageGroups } from "./wall-pages.js";
 import { detailPages } from "./wall-cards.js";
 
@@ -187,4 +187,62 @@ test("low-power mode quiets the sky page though wall-sky.css loads after it: the
   const moving = [...css.matchAll(/(^|[\s;{])(animation|transition)[a-z-]*\s*:/gm)].map((match) => match[2]);
   assert.deepEqual([...new Set(moving)].sort(), ["animation", "transition"]);
   assert.match(low, /body\.low-power \*,\s*body\.low-power \*::before,\s*body\.low-power \*::after \{[^}]*animation: none !important;[^}]*transition: none !important;/);
+});
+
+test("a planet's name moves below the moon when the planet sits within the moon's disc and 12 pixels, and stays by the planet otherwise", () => {
+  const up = /** @type {import("./wall-sky.js").SkyPage} */ (changed((page) => {
+    Object.assign(page.moon, { up: true });
+    const jupiter = page.planets.find((/** @type {{ name: string }} */ one) => one.name === "Jupiter");
+    Object.assign(page.moon, { az: jupiter.az, alt: jupiter.alt + 1 });
+  }));
+  const plan = skyPlan(up, pageDome);
+  const moon = plan.moon;
+  assert.ok(moon !== null);
+  const spots = nameSpots(plan);
+  assert.deepEqual(spots.map((spot) => spot.name), plan.planets.map((planet) => planet.name));
+  for (const [i, planet] of plan.planets.entries()) {
+    const near = Math.hypot(planet.x - moon.x, planet.y - moon.y) < moon.r + 12;
+    const spot = spots[i];
+    if (near) {
+      assert.ok(spot.y + 8 >= moon.y + moon.r + 12, "the name's top is clear of the moon's rim");
+      assert.equal(spot.x, planet.x);
+    } else assert.deepEqual(spot, { name: planet.name, x: planet.x, y: planet.y });
+  }
+  assert.ok(plan.planets.some((planet) => planet.name === "Jupiter" && Math.hypot(planet.x - moon.x, planet.y - moon.y) < moon.r + 12), "the moon was put on Jupiter");
+  const down = skyPlan(fromTheApi, pageDome);
+  assert.deepEqual(nameSpots(down), down.planets.map(({ name, x, y }) => ({ name, x, y })));
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /nameSpots\(plan\)\.map\(\(spot\) => placed\("ns-name", spot\.name, spot\.x, spot\.y\)\)/, "the wall places the names where nameSpots says");
+});
+
+test("the bedtime sky is fetched as soon as the mode turns to bedtime, not after the next 30-second wait", () => {
+  const off = { sky: true, bedtime: false };
+  assert.equal(backWakes(off, { sky: true, bedtime: true }), true);
+  assert.equal(backWakes({ sky: true, bedtime: true }, { sky: true, bedtime: true }), false, "only on the change");
+  assert.equal(backWakes(off, { sky: false, bedtime: true }), false, "not without WALL_SKY");
+  assert.equal(backWakes({ sky: false, bedtime: true }, { sky: true, bedtime: true }), true, "WALL_SKY turned on during bedtime");
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const follow = wall.slice(wall.indexOf("async function followSkyBack("), wall.indexOf("}\n}\n", wall.indexOf("async function followSkyBack(")));
+  assert.doesNotMatch(follow, /await pause\(/, "every wait in followSkyBack can be woken");
+  assert.match(follow, /await skyPause\(/);
+  assert.match(wall, /if \(backWakes\(backBefore, \{ sky: picture\.sky === true, bedtime: bedtimeLook\(look\) \}\)\) nightBack\.wake\.abort\(\);/, "the picture loop wakes it");
+});
+
+/**
+ * @param {string} css
+ * @param {string} selector
+ * @returns {number}
+ */
+function fontSizeOf(css, selector) {
+  const at = css.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, selector);
+  const rule = css.slice(at, css.indexOf("}", at));
+  const size = /font-size:\s*([\d.]+)px/.exec(rule) ?? /font:[^;]*?([\d.]+)px/.exec(rule);
+  assert.ok(size !== null, `${selector} sets its size`);
+  return Number(size[1]);
+}
+
+test("the sky page's words are at least 14px, to be read from across the room", () => {
+  const css = readFileSync(new URL("./wall-sky.css", import.meta.url), "utf8");
+  for (const selector of [".ns-mark", ".ns-name", ".ns-kicker", ".ns-stars", ".ns-credit"]) assert.ok(fontSizeOf(css, selector) >= 14, `${selector} is at least 14px, to be read across a room`);
 });

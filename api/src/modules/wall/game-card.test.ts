@@ -33,3 +33,15 @@ test("with WALL_GAME_CARD the picture carries game, its keys and types pinned fo
   const xbox = await buildPicture({ ...sources, mode: gaming, game: () => gameNow({ xbox: () => xboxOf({ id: "1111111111", name: "Test Racer", since: null }) }) }, { speaking: "wobble", trainAlerts: null, gameCard: true }, at);
   assert.deepEqual(xbox.game, { platform: "xbox", name: "Test Racer", since: null });
 });
+
+test("with ACHIEVEMENTS the picture carries sparks, each pinned to seq, platform, game and name, in every mode (the wall drops those of bedtime and away, so they never replay after); off, the key isn't there", async () => {
+  const sparks = () => [{ seq: 3, platform: "xbox" as const, game: "Test Racer", name: "First lap" }];
+  const before = await buildPicture({ ...sources, mode: gaming, sparks }, { speaking: "wobble", trainAlerts: null }, at);
+  assert.equal("sparks" in before, false);
+  const on = await buildPicture({ ...sources, mode: gaming, sparks }, { speaking: "wobble", trainAlerts: null, sparks: true }, at);
+  assert.equal(JSON.stringify(on.sparks), '[{"seq":3,"platform":"xbox","game":"Test Racer","name":"First lap"}]');
+  const { sparks: shown, ...rest } = on;
+  assert.deepEqual(rest, before);
+  for (const mode of ["bedtime", "away"] as const) assert.deepEqual((await buildPicture({ ...sources, mode: () => ({ ...gaming(), mode }), sparks }, { speaking: "wobble", trainAlerts: null, sparks: true }, at)).sparks, sparks(), mode);
+  assert.deepEqual((await buildPicture({ ...sources, sparks: () => { throw new Error("broken"); } }, { speaking: "wobble", trainAlerts: null, sparks: true }, at)).sparks, []);
+});

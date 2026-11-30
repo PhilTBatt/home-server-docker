@@ -47,6 +47,7 @@ export const sources = {
   "reminder.snoozed": { name: "Reminders", tone: "blue" },
   "dogs.fed": { name: "The dogs", tone: "soft" },
   "dogs.walked": { name: "The dogs", tone: "soft" },
+  "game.achievement": { name: "Games", tone: "blue" },
 };
 const other = { name: "Other", tone: "grey" };
 

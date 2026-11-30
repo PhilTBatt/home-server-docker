@@ -29,7 +29,7 @@ import { teachShown, teachView } from "./wall-teach.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
-import { backDome, backEveryMs, backShown, compassMarks, isSkyPage, pageDome, paintCanvas, skyNote, skyPlan, skyView } from "./wall-sky.js";
+import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, nameSpots, pageDome, paintCanvas, skyNote, skyPlan, skyView } from "./wall-sky.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
@@ -37,6 +37,7 @@ import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
+import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -2726,7 +2727,7 @@ function showSky(open, now) {
     one.style.transform = `translate(${x}px, ${y}px)`;
     return one;
   };
-  byId("ns-marks").replaceChildren(...compassMarks(plan).map((mark) => placed("ns-mark", mark.word, mark.x, mark.y)), ...plan.planets.map((planet) => placed("ns-name", planet.name, planet.x, planet.y)));
+  byId("ns-marks").replaceChildren(...compassMarks(plan).map((mark) => placed("ns-mark", mark.word, mark.x, mark.y)), ...nameSpots(plan).map((spot) => placed("ns-name", spot.name, spot.x, spot.y)));
   paintCanvas(/** @type {HTMLCanvasElement} */ (byId("ns-dome")), plan, true);
   box.setAttribute("aria-description", skyNote);
   return true;
@@ -2995,6 +2996,7 @@ export function render() {
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showGame(picture, now, lookUpOn);
+  showSpark(picture, now);
   const spot = jarvisSpot();
   const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;
@@ -3091,6 +3093,35 @@ function showPlaytime(open, now) {
   return true;
 }
 
+/** @type {import("./wall-achievements.js").SparkState} */
+let achievements = sparkStart();
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {number} now
+ */
+function showSpark(picture, now) {
+  const box = byId("sk");
+  const step = sparkStep(achievements, { blocked: sparksBlocked({ phase: picture?.phase ?? null, mode: picture?.mode ?? null, resting: state.resting }), held: pages.opened !== null || document.body.classList.contains("morning-on") }, now);
+  achievements = step.state;
+  if (step.started !== null) {
+    const view = sparkView(step.started);
+    box.dataset.platform = view.tone;
+    setText(byId("sk-kicker"), view.kicker);
+    setText(byId("sk-name"), view.name);
+    setText(byId("sk-game"), view.game);
+    box.hidden = false;
+    box.classList.remove("sk-go");
+    void box.offsetWidth;
+    box.classList.add("sk-go");
+    burst();
+  }
+  if (achievements.showing === null && !box.hidden) {
+    box.hidden = true;
+    box.classList.remove("sk-go");
+  }
+}
+
 /**
  * @param {WallPicture | null} picture
  * @param {number} now
@@ -3177,9 +3208,12 @@ async function followPicture(signal) {
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
       state.lastItems = shownItems;
       const lowBefore = isLowPower(state.picture);
+      const backBefore = { sky: state.picture?.sky === true, bedtime: state.picture !== null && bedtimeLook(modeLook(state.picture)) };
       state.picture = picture;
       Object.assign(detail, guestUnseen(detail, picture.mode));
+      if (backWakes(backBefore, { sky: picture.sky === true, bedtime: bedtimeLook(look) })) nightBack.wake.abort();
       if (isLowPower(picture) !== lowBefore) lowPowerChanged();
+      achievements = sparksArrived(achievements, isWallSparks(picture.sparks) ? picture.sparks : null);
       bigTimer.known = picture.bigTimer === true ? rememberTimers(bigTimer.known, picture) : [];
       bigTimer.offsets = picture.bigTimer === true ? offsetsAfter(bigTimer.offsets, picture, Date.now()) : [];
       state.pictureAt = Date.now();
@@ -3453,8 +3487,8 @@ async function followWeatherTop(signal) {
 }
 
 export const skyAddress = "/api/wall/sky";
-/** @type {{ page: import("./wall-sky.js").SkyPage | null, drawn: string }} */
-const nightBack = { page: null, drawn: "" };
+/** @type {{ page: import("./wall-sky.js").SkyPage | null, drawn: string, wake: AbortController }} */
+const nightBack = { page: null, drawn: "", wake: new AbortController() };
 
 /**
  * @param {import("./wall-modes.js").ModeLook} look
@@ -3478,13 +3512,26 @@ function showSkyBack(look) {
 }
 
 /**
+ * @param {number} ms
+ * @param {AbortSignal} signal
+ */
+async function skyPause(ms, signal) {
+  const wake = new AbortController();
+  nightBack.wake = wake;
+  const stop = () => wake.abort();
+  signal.addEventListener("abort", stop, { once: true });
+  await pause(ms, wake.signal);
+  signal.removeEventListener("abort", stop);
+}
+
+/**
  * @param {AbortSignal} signal
  */
 async function followSkyBack(signal) {
   while (!signal.aborted) {
     if (state.picture?.sky !== true || !bedtimeLook(modeLook(state.picture))) {
       nightBack.page = null;
-      await pause(retryMs * 10, signal);
+      await skyPause(retryMs * 10, signal);
       continue;
     }
     try {
@@ -3495,7 +3542,7 @@ async function followSkyBack(signal) {
     } catch {
       if (signal.aborted) return;
     }
-    await pause(backEveryMs, signal);
+    await skyPause(backEveryMs, signal);
   }
 }
 

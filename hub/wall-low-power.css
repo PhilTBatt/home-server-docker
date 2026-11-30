@@ -30,3 +30,7 @@ body.low-power .mo-ring.mo-here {
 body.low-power .mo-glow.mo-here {
   opacity: var(--mo-o, 1);
 }
+
+body.low-power .sk-burst.sk-go {
+  opacity: 1;
+}

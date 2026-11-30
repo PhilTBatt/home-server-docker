@@ -6,7 +6,7 @@ import { pause } from "./wake.js";
 export const modes = ["normal", "guest", "bedtime", "gaming", "coding", "away"] as const;
 export type Mode = (typeof modes)[number];
 export type ModeState = { mode: Mode; until: string | null; by: string };
-export type Notice = "trains" | "reminder" | "session";
+export type Notice = "trains" | "reminder" | "session" | "achievement";
 
 export const modePollMs = 5_000;
 export const whenMs = 4_000;
@@ -16,7 +16,7 @@ export const whenMost = 200;
 export function speaksUnprompted(mode: Mode, notice: Notice, urgent = false): boolean {
   if (mode === "normal") return notice !== "session";
   if (mode === "coding") return true;
-  if (mode === "gaming") return notice === "reminder";
+  if (mode === "gaming") return notice === "reminder" || notice === "achievement";
   if (mode === "bedtime") return notice === "reminder" && urgent;
   return false;
 }
