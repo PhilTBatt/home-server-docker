@@ -60,6 +60,7 @@ const readPaths: Record<string, string> = {
   get_forecast: "/forecast",
   get_forecast_compare: "/forecast/compare",
   get_image_updates: "/image-updates",
+  get_sky: "/sky",
 };
 
 const catchUpTool = "get_catch_up";
@@ -821,6 +822,18 @@ test("get_forecast_compare asks GET /forecast/compare, returns it as text, and s
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_forecast_compare", {});
   assert.deepEqual(fake.calls, ["GET /forecast/compare"]);
+});
+
+test("get_sky asks GET /sky, returns it as text, and says it's worked out on the hub, what it holds, that the place is never given, that it only reads, its switch and its 404", async () => {
+  const page = { at: "2026-12-01T22:30:00.000Z", dark: "night", sunAlt: -78, starsUp: 453, moon: { az: 85.5, alt: -9.7, lit: 0.43, phase: "last quarter", direction: "east", up: false, rises: "2026-12-01T23:10:00.945Z", sets: "2026-12-02T11:32:31.689Z" }, planets: [{ name: "Saturn", az: 265.2, alt: 29.8, mag: 0.6, direction: "west", up: true }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_sky");
+  for (const words of [/no outside connection/, /night, twilight or day/, /starsUp/, /magnitude 4\.5/, /phase/, /rises and sets/, /Mercury, Venus, Mars, Jupiter and Saturn/, /compass bearing/, /never given/, /whole degrees/, /roughly where home is/, /only reads/, /WALL_SKY, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_sky", {});
+  assert.deepEqual(fake.calls, ["GET /sky"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
 test("get_github asks GET /github, returns it as text, and says its text is untrusted, private names stay private, the year is the 12 repos only, it only reads, its switch and its 404", async () => {

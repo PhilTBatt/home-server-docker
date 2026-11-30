@@ -9,11 +9,13 @@
     <link rel="stylesheet" href="wall.css">
     <link rel="stylesheet" href="wall-low-power.css">
     <link rel="stylesheet" href="wall-pong.css">
+    <link rel="stylesheet" href="wall-sky.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
     <div id="stage" class="stage">
       <canvas id="wx-top" class="wx-top" width="1280" height="90" aria-hidden="true" hidden></canvas>
+      <canvas id="ns-back" class="ns-back" width="1280" height="720" aria-hidden="true" hidden></canvas>
       <header class="top">
         <span id="day" class="day"></span>
         <h1>Home Hub</h1>
@@ -352,6 +354,19 @@
         <div class="wf-side"><span class="wf-kicker">Network</span><span id="wf-network" class="wf-network"></span><p id="wf-note" class="wf-note"></p></div>
         <span class="wf-time" aria-hidden="true"><span id="wf-left" class="wf-left"></span></span>
       </section>
+
+      <section id="sky" class="ns-page" aria-label="The night sky" hidden>
+        <canvas id="ns-dome" class="ns-dome" width="1280" height="720" aria-hidden="true"></canvas>
+        <div id="ns-marks" class="ns-marks" aria-hidden="true"></div>
+        <div class="ns-head"><span id="ns-by" class="ns-by"></span><span class="ns-title">The night sky</span></div>
+        <p id="ns-state" class="ns-state"></p>
+        <section class="ns-moon" aria-label="The moon"><span class="ns-kicker">The moon</span><span id="ns-moon-phase" class="ns-moon-phase"></span><span id="ns-moon-when" class="ns-moon-when"></span></section>
+        <section class="ns-planets" aria-label="The planets"><span class="ns-kicker">Planets up</span><div id="ns-planet-list" class="ns-planet-list"></div></section>
+        <p id="ns-stars" class="ns-stars"></p>
+        <p id="ns-credit" class="ns-credit"></p>
+        <span class="ns-time" aria-hidden="true"><span id="ns-left" class="ns-left"></span></span>
+      </section>
+
       <section id="remember" class="rem-page" aria-label="What to remember" hidden>
         <div class="rem-head"><span id="rem-by" class="rem-by"></span><span class="rem-title">&ldquo;What do I need to remember?&rdquo;</span></div>
         <div id="rem-columns" class="rem-columns"></div>

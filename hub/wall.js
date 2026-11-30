@@ -26,6 +26,7 @@ import { teachShown, teachView } from "./wall-teach.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
+import { backDome, backEveryMs, backShown, compassMarks, isSkyPage, pageDome, paintCanvas, skyNote, skyPlan, skyView } from "./wall-sky.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
@@ -60,6 +61,7 @@ export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
 export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -578,7 +580,8 @@ function showCard(now) {
   const rememberShown = showRemember(open, now);
   const memoryShown = showMemory(open, now);
   const wifiShown = showWifi(open, now);
-  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || wifiShown || rememberShown) {
+  const skyShown = showSky(open, now);
+  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2648,6 +2651,44 @@ const musicBars = createBars({
 });
 
 /**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showSky(open, now) {
+  const box = byId("sky");
+  const got = open?.page.id === "sky" ? detailsShown(detail, "sky", Date.now()) : null;
+  const page = isSkyPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("ns-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) return false;
+  setText(byId("ns-by"), byLine(open.page.by) || "On the wall");
+  byId("ns-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  if (box.dataset.shown === page.at) return true;
+  box.dataset.shown = page.at;
+  const view = skyView(page);
+  const plan = skyPlan(page, pageDome);
+  box.classList.toggle("ns-light", view.light);
+  setText(byId("ns-state"), view.state);
+  setText(byId("ns-moon-phase"), view.moon);
+  setText(byId("ns-moon-when"), view.moonWhen);
+  setText(byId("ns-stars"), view.stars);
+  setText(byId("ns-credit"), view.credit);
+  byId("ns-planet-list").replaceChildren(...view.planets.map((words) => line("ns-planet", words)));
+  /** @param {string} className @param {string} words @param {number} x @param {number} y */
+  const placed = (className, words, x, y) => {
+    const one = line(className, words);
+    one.style.transform = `translate(${x}px, ${y}px)`;
+    return one;
+  };
+  byId("ns-marks").replaceChildren(...compassMarks(plan).map((mark) => placed("ns-mark", mark.word, mark.x, mark.y)), ...plan.planets.map((planet) => placed("ns-name", planet.name, planet.x, planet.y)));
+  paintCanvas(/** @type {HTMLCanvasElement} */ (byId("ns-dome")), plan, true);
+  box.setAttribute("aria-description", skyNote);
+  return true;
+}
+
+/**
  * @param {import("./wall-modes.js").ModeLook} look
  * @param {WallPicture | null} picture
  * @param {number} now
@@ -2876,6 +2917,7 @@ export function render() {
   }
   const look = modeLook(picture);
   showLook(look, picture, now);
+  showSkyBack(look);
   const resting = restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, look), lastSignAt: state.signAt, now, signs }), look, document.body.classList.contains("captioned"));
   if (state.resting && !resting) state.wokeAt = now;
   state.resting = resting;
@@ -3273,6 +3315,53 @@ async function followWeatherTop(signal) {
   }
 }
 
+export const skyAddress = "/api/wall/sky";
+/** @type {{ page: import("./wall-sky.js").SkyPage | null, drawn: string }} */
+const nightBack = { page: null, drawn: "" };
+
+/**
+ * @param {import("./wall-modes.js").ModeLook} look
+ * @returns {boolean}
+ */
+function bedtimeLook(look) {
+  return look.on && look.mode === "bedtime";
+}
+
+/**
+ * @param {import("./wall-modes.js").ModeLook} look
+ */
+function showSkyBack(look) {
+  const canvas = /** @type {HTMLCanvasElement} */ (byId("ns-back"));
+  const page = nightBack.page;
+  const on = page !== null && backShown({ sky: state.picture?.sky === true, bedtime: bedtimeLook(look), opened: pages.opened !== null, hidden: document.hidden, resting: state.resting });
+  if (canvas.hidden === on) canvas.hidden = !on;
+  if (!on || page === null || nightBack.drawn === page.at) return;
+  nightBack.drawn = page.at;
+  paintCanvas(canvas, skyPlan(page, backDome), false);
+}
+
+/**
+ * @param {AbortSignal} signal
+ */
+async function followSkyBack(signal) {
+  while (!signal.aborted) {
+    if (state.picture?.sky !== true || !bedtimeLook(modeLook(state.picture))) {
+      nightBack.page = null;
+      await pause(retryMs * 10, signal);
+      continue;
+    }
+    try {
+      const response = await fetch(skyAddress, { cache: "no-store", signal: limited(signal, pictureLimitMs) });
+      if (refused(response)) return;
+      const got = response.ok ? await response.json() : null;
+      nightBack.page = isSkyPage(got) ? got : null;
+    } catch {
+      if (signal.aborted) return;
+    }
+    await pause(backEveryMs, signal);
+  }
+}
+
 /**
  * @param {import("./wall-weather-top.js").WeatherTop | null} top
  */
@@ -3311,6 +3400,7 @@ function start() {
   void followWeatherTop(running.signal);
   void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
   void followPong(byId("stage"), running.signal, { refused, pause });
+  void followSkyBack(running.signal);
 }
 
 function showLogin() {

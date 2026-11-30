@@ -1,0 +1,176 @@
+.ns-back {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.ns-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  background: #000;
+}
+
+.stage.ns-shown > .system,
+.stage.ns-shown > .jarvis,
+.stage.ns-shown > .top,
+.stage.ns-shown > .clock,
+.stage.ns-shown > .middle,
+.stage.ns-shown > .morning,
+.stage.ns-shown > .quiet,
+.stage.ns-shown > .ns-back {
+  opacity: 0;
+}
+
+.ns-dome {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.ns-marks {
+  position: absolute;
+  inset: 0;
+}
+
+.ns-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  margin: -8px 0 0 -10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #6f86ad;
+}
+
+.ns-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 8px 0 0 8px;
+  font-size: 11px;
+  color: #ffe39a;
+  white-space: nowrap;
+}
+
+.ns-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ns-by {
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.ns-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.ns-state {
+  position: absolute;
+  left: 32px;
+  top: 96px;
+  margin: 0;
+  font-size: 15px;
+  color: #b9c6dd;
+}
+
+.ns-moon,
+.ns-planets {
+  position: absolute;
+  left: 32px;
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ns-moon {
+  top: 150px;
+}
+
+.ns-planets {
+  top: 270px;
+}
+
+.ns-kicker {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6f86ad;
+  font-weight: 600;
+}
+
+.ns-moon-phase {
+  font-family: var(--heading);
+  font-size: 22px;
+  color: #f4efd8;
+}
+
+.ns-moon-when,
+.ns-planet {
+  font-size: 15px;
+  color: #b9c6dd;
+}
+
+.ns-planet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ns-stars {
+  position: absolute;
+  left: 32px;
+  bottom: 70px;
+  width: 400px;
+  margin: 0;
+  font-size: 13px;
+  color: #8293b0;
+}
+
+.ns-credit {
+  position: absolute;
+  left: 32px;
+  bottom: 30px;
+  width: 400px;
+  margin: 0;
+  font-size: 11px;
+  color: #56647c;
+}
+
+.ns-page.ns-light .ns-dome {
+  opacity: 0.5;
+}
+
+.ns-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ns-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}

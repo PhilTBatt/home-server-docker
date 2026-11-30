@@ -7,6 +7,7 @@ import type { DealWatcher } from "./modules/deals/watcher.js";
 import { createExpiryChecker } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
 import { createWatchers } from "./modules/watchers/watchers.js";
+import { createSky } from "./modules/sky/sky.js";
 import { createModes, type Modes } from "./modules/modes/modes.js";
 import { createReminders } from "./modules/reminders/reminders.js";
 import { createChores } from "./modules/chores/chores.js";
@@ -1786,6 +1787,33 @@ test("with WALL_WEATHER and WALL_WEATHER_TOP on, the wall's token reads the weat
   assert.equal((await guestApp.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "weather", by: "words" } })).statusCode, 200, "the weather isn't private, so it shows in guest mode");
   assert.equal((await guestApp.inject({ method: "GET", url: "/wall/pages/weather", cookies: { wall_token: wallToken } })).statusCode, 200);
   assert.equal((await guestApp.inject({ method: "GET", url: "/wall/weather", cookies: { wall_token: wallToken } })).statusCode, 200);
+});
+
+test("with WALL_SKY off the sky's routes are 404s, the page isn't listed and the picture has no sky key; on, the wall's token reads the page and the sky behind it, and only the hub's token the summary", async () => {
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const off = await buildRealApp({ logger: false, config, wallSources: sources });
+  for (const url of ["/sky", "/wall/sky"]) assert.equal((await off.inject({ method: "GET", url, headers: goodHeader })).statusCode, 404, url);
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "sky"));
+  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "sky", by: "words" } })).statusCode, 404);
+  assert.equal("sky" in (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json(), false);
+  const sky = createSky({ latitude: 10, longitude: 20 }, () => Date.parse("2026-12-01T22:30:00Z"));
+  const on = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 } } }, wallSources: sources, sky });
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "sky"), { id: "sky", title: "The night sky", say: ["show me the sky", "show me the night sky", "show me the stars"], private: false });
+  assert.equal((await on.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().sky, true);
+  const wall = { cookies: { wall_token: wallToken } };
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/sky", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "sky", by: "words" } })).statusCode, 200);
+  const page = await on.inject({ method: "GET", url: "/wall/pages/sky", ...wall });
+  assert.equal(page.statusCode, 200);
+  assert.equal(page.json().details.kind, "sky");
+  const back = await on.inject({ method: "GET", url: "/wall/sky", ...wall });
+  assert.deepEqual([back.statusCode, back.json().at, back.json().stars.length > 0], [200, "2026-12-01T22:30:00.000Z", true]);
+  assert.equal((await on.inject({ method: "GET", url: "/sky", ...wall })).statusCode, 401, "the summary is the hub's token's");
+  assert.equal((await on.inject({ method: "GET", url: "/wall/sky" })).statusCode, 401, "no token, no sky");
+  const summary = await on.inject({ method: "GET", url: "/sky", headers: goodHeader });
+  assert.deepEqual(Object.keys(summary.json()).sort(), ["at", "dark", "moon", "planets", "starsUp", "sunAlt"]);
+  const wallOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, wall: false }, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 } } }, wallSources: sources, sky });
+  for (const url of ["/sky", "/wall/sky"]) assert.equal((await wallOff.inject({ method: "GET", url, headers: goodHeader })).statusCode, 404, url);
 });
 
 test("with WALL_BUILT_PAGES off nothing about built pages shows; on, the hub's token shows and keeps them and the wall's token only reads the open one", async () => {

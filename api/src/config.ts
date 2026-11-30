@@ -7,6 +7,7 @@ import { readRedirectUri, validClientId, type SpotifySettings } from "./modules/
 import { projectorPowers, type ProjectorSettings } from "./modules/projector/projector.js";
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
 import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
+import type { SkySettings } from "./modules/sky/sky.js";
 import { forecastSourceChoices, readCoordinate, sourcesOf, validMetofficeKey, type ForecastSettings } from "./modules/forecast/settings.js";
 import { validGithubToken } from "./modules/github/settings.js";
 import type { GithubSettings } from "./modules/github/types.js";
@@ -82,6 +83,7 @@ export type WallSettings = {
   voice?: true;
   games?: true;
   musicBars?: true;
+  sky?: SkySettings;
 };
 
 export type CatchUpSettings = {
@@ -447,6 +449,16 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const metofficeKey = forecastOn && sourcesOf(forecastSource).includes("metoffice") ? read("METOFFICE_API_KEY", true) : "";
   if (metofficeKey !== "" && !validMetofficeKey(metofficeKey)) notAllowed.push("METOFFICE_API_KEY (the Met Office DataHub key: 10 to 400 printable characters with no spaces)");
   const forecast: ForecastSettings = { on: forecastOn, source: forecastSource, latitude: latitude ?? 0, longitude: longitude ?? 0, metofficeKey };
+  if (readChoice("WALL_SKY", ["off", "on"] as const, false) === "on") {
+    if (!features.wall) notAllowed.push("WALL_SKY (on needs WALL=on too)");
+    const skyLatitudeText = forecastOn ? "" : read("FORECAST_LATITUDE", true);
+    const skyLongitudeText = forecastOn ? "" : read("FORECAST_LONGITUDE", true);
+    const skyLatitude = forecastOn ? latitude : skyLatitudeText === "" ? 0 : readCoordinate(skyLatitudeText, 90);
+    const skyLongitude = forecastOn ? longitude : skyLongitudeText === "" ? 0 : readCoordinate(skyLongitudeText, 180);
+    if (!forecastOn && skyLatitude === null) notAllowed.push("FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)");
+    if (!forecastOn && skyLongitude === null) notAllowed.push("FORECAST_LONGITUDE (a longitude in decimal degrees from -180 to 180, like 20.00)");
+    wall.sky = { latitude: skyLatitude ?? 0, longitude: skyLongitude ?? 0 };
+  }
   const githubOn = readChoice("GITHUB", ["off", "on"] as const, false) === "on";
   const pageToken = githubOn ? read("GITHUB_TOKEN", true) : "";
   if (pageToken !== "" && !validGithubToken(pageToken)) notAllowed.push("GITHUB_TOKEN (a fine-grained, read-only GitHub token, starting github_pat_)");
