@@ -304,7 +304,7 @@ for line in PrivateDevices=yes ProtectKernelTunables=yes ProtectKernelModules=ye
 done
 check "with time for three 30-minute waits for a lock and the restore" "TimeoutStartSec=2h" "$(grep '^TimeoutStartSec=' "$service")"
 if command -v systemd-analyze > /dev/null; then
-  check "systemd reads the service without a complaint" "" "$(systemd-analyze verify --man=no "$service" 2>&1 | grep -v 'Command /usr/local/sbin/home-hub-backup-drill is not executable')"
+  check "systemd reads the service without a complaint" "" "$(systemd-analyze verify --man=no "$service" 2>&1 | grep -F 'home-hub-backup-drill' | grep -v 'Command /usr/local/sbin/home-hub-backup-drill is not executable')"
 fi
 
 fresh

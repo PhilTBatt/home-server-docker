@@ -192,7 +192,11 @@ check "so claude isn't asked" "no" "$([ -e "$work/args" ] && echo yes || echo no
 
 facts
 mv "$work/home/.local/bin/claude" "$work/claude.away"
-(cd "$work" && PATH="$work/bin:/usr/bin:/bin" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" bash "$script" "$work/facts" > /dev/null 2>&1)
+mkdir -p "$work/noclaude"
+for tool in bash sh env timeout cat rm tr head tail grep stat sed mktemp mkdir awk date sleep wc cut sort mv cp chmod dirname basename id tee; do
+  found=$(command -v "$tool") && ln -sf "$found" "$work/noclaude/$tool"
+done
+(cd "$work" && PATH="$work/bin:$work/noclaude" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" "$work/noclaude/bash" "$script" "$work/facts" > /dev/null 2>&1)
 check "with no claude installed it ends with 67" "67" "$?"
 mv "$work/claude.away" "$work/home/.local/bin/claude"
 
