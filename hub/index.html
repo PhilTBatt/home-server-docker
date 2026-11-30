@@ -204,6 +204,29 @@
 
       <div id="tab-server" class="tab" hidden>
         <h1>Server</h1>
+        <section id="lockdown-card" class="card" aria-labelledby="lockdown-heading" hidden>
+          <h2 id="lockdown-heading">Lockdown</h2>
+          <p id="lockdown-text" aria-live="polite">Loading...</p>
+          <button id="lockdown-lock" type="button" hidden>Lock down now</button>
+          <button id="lockdown-undo" type="button" hidden>Undo lockdown</button>
+          <div id="lockdown-sure" hidden>
+            <label for="lockdown-pin">Undo PIN</label>
+            <input id="lockdown-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+            <div class="pair">
+              <button id="lockdown-yes" type="button">Yes, undo it</button>
+              <button id="lockdown-keep" type="button">Keep it locked</button>
+            </div>
+          </div>
+          <form id="lockdown-pin-form" hidden>
+            <div id="lockdown-old" hidden>
+              <label for="lockdown-old-pin">Current undo PIN</label>
+              <input id="lockdown-old-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+            </div>
+            <label for="lockdown-new-pin">New undo PIN (6 to 12 digits)</label>
+            <input id="lockdown-new-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+            <button id="lockdown-save-pin" type="submit">Set undo PIN</button>
+          </form>
+        </section>
         <section class="card">
           <h2>Is everything OK?</h2>
           <p id="doctor-summary">Loading...</p>

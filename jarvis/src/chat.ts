@@ -31,6 +31,7 @@ import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswe
 import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase } from "./morning.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
+import { lockdownWordIn, type LockdownWord } from "./lockdown.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
@@ -212,6 +213,7 @@ export type ChatDeps = {
   projectorWords?: boolean;
   dogWords?: boolean;
   officeDays?: (word: OfficeWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
@@ -850,6 +852,14 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   if (voice !== undefined) deps.write(`  (${voiceNote(voice)})\n`);
   const afterLookUp = sent.heard.follow === true ? state.followLookUp : null;
   state.followLookUp = null;
+  const lockdownWord = deps.lockdown === undefined ? null : lockdownWordIn(sent.heard.text);
+  if (lockdownWord !== null && deps.lockdown !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, await deps.lockdown(lockdownWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   if (voice !== undefined && !voice.owner && voice.who === null && !state.guest && deps.voices?.other === "guest" && deps.guest !== undefined) {
     counted(sent.heard, state);
     deps.write(`  (${strangerGuestNote})\n`);

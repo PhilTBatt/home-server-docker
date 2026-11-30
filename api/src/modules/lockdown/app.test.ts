@@ -1,0 +1,242 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, test } from "node:test";
+import { buildApp } from "../../app.js";
+import { readConfig, type Config } from "../../config.js";
+import { createLoginSessions } from "../auth/sessions.js";
+import { createChores, choresLockedWhy, holdWaitingChores, pauseChoresWith } from "../chores/chores.js";
+import { clearOnNtfy, lockWith, lockedNtfyWhy, postToNtfy, sendToNtfy } from "../notify/notifier.js";
+import { createLockdown, lockdownPath, type Lockdown } from "./lockdown.js";
+import { noPin, phoneOnly, pinShut, sessionsNeeded, switchedOff, wrongPin, wrongYes } from "./routes.js";
+import { wallLockedOut } from "./gate.js";
+
+const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
+const wallToken = "test-wall-token-0123456789abcdef0123";
+const env: Record<string, string> = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble" };
+const bearer = { authorization: "Bearer test-token" };
+const cookie = { hub_token: "test-token" };
+
+afterEach(() => {
+  lockWith(undefined);
+  pauseChoresWith(undefined);
+});
+
+async function madeLockdown(): Promise<{ lockdown: Lockdown; file: string }> {
+  const file = lockdownPath(await mkdtemp(join(tmpdir(), "lockdown-app-")));
+  const lockdown = createLockdown({ file });
+  await lockdown.load();
+  return { lockdown, file };
+}
+
+async function built(settings: Record<string, string>, more: { lockdown?: Lockdown; sessions?: boolean } = {}) {
+  const config: Config = readConfig({ ...env, ...settings, ...(more.sessions === true ? { LOGIN_SESSIONS: "on" } : {}) });
+  const loginSessions = more.sessions === true ? createLoginSessions({ file: join(await mkdtemp(join(tmpdir(), "lockdown-sessions-")), "sessions.json") }) : undefined;
+  return buildApp({ logger: false, config, lockdown: more.lockdown, loginSessions });
+}
+
+test("LOCKDOWN is off by default: left out of the config, and every lockdown route is a 404 that says so", async () => {
+  assert.equal("lockdown" in readConfig(env), false);
+  assert.equal("lockdown" in readConfig({ ...env, LOCKDOWN: "off" }), false);
+  assert.deepEqual(readConfig({ ...env, LOCKDOWN: "on" }).lockdown, { on: true, suggest: false });
+  assert.equal(Object.keys(readConfig({ ...env, LOCKDOWN: "on" }).features).length, 23, "not a switch chore");
+  const { lockdown } = await madeLockdown();
+  const app = await built({}, { lockdown });
+  for (const [method, url] of [["GET", "/lockdown"], ["POST", "/lockdown"], ["POST", "/lockdown/undo/ask"], ["POST", "/lockdown/undo"]] as const) {
+    const reply = await app.inject({ method, url, headers: bearer, ...(method === "POST" ? { payload: { by: "phone" } } : {}) });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, switchedOff], url);
+  }
+  assert.equal(lockdown.locked(), false);
+});
+
+test("LOCKDOWN_SUGGEST needs LOCKDOWN and a phone topic, and anything but on or off is refused", () => {
+  assert.deepEqual(readConfig({ ...env, LOCKDOWN: "on", LOCKDOWN_SUGGEST: "on", NTFY_TOPIC: "test-topic" }).lockdown, { on: true, suggest: true });
+  assert.throws(() => readConfig({ ...env, LOCKDOWN_SUGGEST: "on", NTFY_TOPIC: "test-topic" }), { message: "Settings in api/.env with a value that isn't allowed: LOCKDOWN_SUGGEST (on needs LOCKDOWN=on too)" });
+  assert.throws(() => readConfig({ ...env, LOCKDOWN: "on", LOCKDOWN_SUGGEST: "on" }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
+  for (const value of ["yes", "On"]) assert.throws(() => readConfig({ ...env, LOCKDOWN: value }), { message: "Settings in api/.env with a value that isn't allowed: LOCKDOWN (off or on)" });
+});
+
+test("Jarvis's token or the phone locks it down, with by voice or phone; the wall's token can't, and anything else is refused", async () => {
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on" }, { lockdown });
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown", headers: { authorization: `Bearer ${wallToken}` }, payload: { by: "voice" } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/lockdown", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 401);
+  for (const payload of [{}, { by: "jarvis" }, { by: "voice", until: "later" }, ["voice"]]) assert.equal((await app.inject({ method: "POST", url: "/lockdown", headers: bearer, payload })).statusCode, 400, JSON.stringify(payload));
+  assert.equal(lockdown.locked(), false);
+  const reply = await app.inject({ method: "POST", url: "/lockdown", headers: bearer, payload: { by: "voice" } });
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual({ ...(reply.json() as Record<string, unknown>), since: null }, { changed: true, saved: true, locked: true, since: null, by: "voice", unreadable: false, pinSet: false });
+  const read = await app.inject({ method: "GET", url: "/lockdown", headers: bearer });
+  assert.equal(read.json().locked, true);
+  const again = await app.inject({ method: "POST", url: "/lockdown", cookies: cookie, payload: { by: "phone" } });
+  assert.equal(again.json().changed, false);
+});
+
+const pin = "246810";
+
+async function phoneApp(lockdown: Lockdown) {
+  const app = await built({ LOCKDOWN: "on" }, { lockdown, sessions: true });
+  const logIn = async () => {
+    const reply = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+    const set = reply.cookies.find((one) => one.name === "hub_session");
+    assert.ok(set !== undefined);
+    return { hub_session: set.value };
+  };
+  return { app, logIn };
+}
+
+test("without logins per device nothing can undo it, the old token cookie included, and it says LOGIN_SESSIONS is needed", async () => {
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on" }, { lockdown });
+  await lockdown.lock("voice", new Date());
+  for (const url of ["/lockdown/undo/ask", "/lockdown/undo", "/lockdown/pin"]) {
+    const reply = await app.inject({ method: "POST", url, cookies: cookie, payload: { challenge: "0".repeat(32), pin } });
+    assert.deepEqual([reply.statusCode, reply.json()], [403, sessionsNeeded], url);
+  }
+  assert.equal(lockdown.locked(), true);
+});
+
+test("only the phone's login undoes it, with a yes it asked for first and the undo PIN: never a Bearer token (Jarvis, Claude Code, scripts), the token cookie or the wall's token", async () => {
+  const { lockdown, file } = await madeLockdown();
+  const { app, logIn } = await phoneApp(lockdown);
+  const phone = await logIn();
+  const set = await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin } });
+  assert.deepEqual([set.statusCode, set.json().pinSet], [200, true]);
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/pin", headers: bearer, payload: { pin: "135790", oldPin: pin } })).statusCode, 403, "a token can't change the PIN");
+  await lockdown.lock("voice", new Date());
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin: "135790", oldPin: pin } })).statusCode, 409, "nor can anyone while locked");
+  for (const headers of [bearer, { ...bearer, cookie: `hub_session=${phone.hub_session}` }, { authorization: `Bearer ${wallToken}` }]) {
+    for (const url of ["/lockdown/undo/ask", "/lockdown/undo"]) {
+      const reply = await app.inject({ method: "POST", url, headers, payload: { challenge: "0".repeat(32), pin } });
+      assert.ok(reply.statusCode === 403 || reply.statusCode === 401, `${url} ${JSON.stringify(headers)}`);
+      if (reply.statusCode === 403) assert.deepEqual(reply.json(), phoneOnly);
+    }
+  }
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: { wall_token: wallToken } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: cookie })).statusCode, 401, "the token cookie is refused with logins per device");
+  assert.equal(lockdown.locked(), true);
+  const wrong = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge: "0".repeat(32), pin } });
+  assert.deepEqual([wrong.statusCode, wrong.json()], [403, wrongYes], "no yes asked yet");
+  const challengeOf = async () => ((await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: phone })).json() as { challenge: string }).challenge;
+  const badPin = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge: await challengeOf(), pin: "999999" } });
+  assert.deepEqual([badPin.statusCode, badPin.json()], [403, wrongPin]);
+  const challenge = await challengeOf();
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/undo", headers: bearer, payload: { challenge, pin } })).statusCode, 403, "the token can't use the phone's yes either");
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge } })).statusCode, 400, "a PIN is needed");
+  const undone = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge, pin } });
+  assert.deepEqual([undone.statusCode, undone.json().locked], [200, false]);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).locked, false);
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: phone })).statusCode, 409, "nothing to undo");
+});
+
+test("the yes belongs to the login that asked for it; with no PIN set it can't be undone from the phone; five wrong PINs shut it", async () => {
+  const { lockdown } = await madeLockdown();
+  const { app, logIn } = await phoneApp(lockdown);
+  const phone = await logIn();
+  const laptop = await logIn();
+  await lockdown.lock("phone", new Date());
+  const noPinYet = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge: ((await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: phone })).json() as { challenge: string }).challenge, pin } });
+  assert.deepEqual([noPinYet.statusCode, noPinYet.json()], [409, noPin]);
+  const other = createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "lockdown-app-"))) });
+  await other.load();
+  await other.setPin(pin, null, new Date());
+  await other.lock("phone", new Date());
+  const second = await phoneApp(other);
+  const p2 = await second.logIn();
+  const l2 = await second.logIn();
+  const asked = await second.app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: p2 });
+  const { challenge } = asked.json() as { challenge: string };
+  assert.equal((await second.app.inject({ method: "POST", url: "/lockdown/undo", cookies: l2, payload: { challenge, pin } })).statusCode, 403);
+  assert.equal(other.locked(), true);
+  for (let wrong = 0; wrong < 5; wrong++) {
+    const c = ((await second.app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: p2 })).json() as { challenge: string }).challenge;
+    assert.equal((await second.app.inject({ method: "POST", url: "/lockdown/undo", cookies: p2, payload: { challenge: c, pin: "000000" } })).statusCode, 403);
+  }
+  const c = ((await second.app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: p2 })).json() as { challenge: string }).challenge;
+  const shut = await second.app.inject({ method: "POST", url: "/lockdown/undo", cookies: p2, payload: { challenge: c, pin } });
+  assert.deepEqual([shut.statusCode, shut.json()], [429, pinShut]);
+  assert.equal(other.locked(), true);
+  void laptop;
+});
+
+test("while locked the wall's token reads only GET /wall and GET /wall/jarvis, with a 423 (never a 401 that would send it to pairing); the hub's token is unaffected", async () => {
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on" }, { lockdown });
+  const wall = { authorization: `Bearer ${wallToken}` };
+  assert.notEqual((await app.inject({ method: "GET", url: "/wall/weather", headers: wall })).statusCode, 423);
+  await lockdown.lock("voice", new Date());
+  assert.equal((await app.inject({ method: "GET", url: "/wall", headers: wall })).statusCode, 200);
+  const jarvis = await app.inject({ method: "GET", url: "/wall/jarvis?after=999999", headers: wall });
+  assert.notEqual(jarvis.statusCode, 423);
+  for (const url of ["/wall/pages/server", "/wall/weather", "/wall/wand", "/wall/voice/next", "/wall/loudness", "/wall/sky", "/wall/pong"]) {
+    const reply = await app.inject({ method: "GET", url, headers: wall });
+    assert.deepEqual([reply.statusCode, reply.json()], [423, wallLockedOut], url);
+    const cookied = await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } });
+    assert.equal(cookied.statusCode, 423, url);
+  }
+  assert.notEqual((await app.inject({ method: "GET", url: "/wall/weather", headers: bearer })).statusCode, 423);
+});
+
+test("while locked the wall's picture is blank apart from the clock and says locked down; open again, it's as before", async () => {
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on" }, { lockdown });
+  const wall = { authorization: `Bearer ${wallToken}` };
+  const before = (await app.inject({ method: "GET", url: "/wall", headers: wall })).json();
+  assert.equal("lockdown" in before, false);
+  await lockdown.lock("voice", new Date());
+  const locked = (await app.inject({ method: "GET", url: "/wall", headers: wall })).json();
+  assert.equal(locked.lockdown, true);
+  assert.deepEqual([locked.items, locked.timers, locked.train, locked.playing, locked.notes, locked.remote], [[], [], null, null, null, false]);
+  const off = await built({}, { lockdown });
+  assert.equal("lockdown" in (await off.inject({ method: "GET", url: "/wall", headers: wall })).json(), false, "LOCKDOWN off: the picture is as it was even with a locked file");
+});
+
+test("while locked only urgent phone alerts go; with the gate unset nothing changes", async () => {
+  const sent: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
+    sent.push(String(input));
+    return new Response("{}");
+  }) as typeof fetch;
+  try {
+    await postToNtfy("t", { title: "A", message: "m", tags: "x" });
+    let shut = true;
+    lockWith(() => shut);
+    await assert.rejects(postToNtfy("t", { title: "B", message: "m", tags: "x" }), { message: lockedNtfyWhy });
+    await assert.rejects(sendToNtfy("t", { title: "C", message: "m", tags: "x", unbatched: true }), { message: lockedNtfyWhy });
+    await sendToNtfy("t", { title: "D", message: "m", tags: "x", urgent: true });
+    await assert.rejects(clearOnNtfy("t", "leave-2026-11-30"), { message: lockedNtfyWhy }, "no clearing on ntfy while locked either");
+    shut = false;
+    await postToNtfy("t", { title: "E", message: "m", tags: "x" });
+    assert.equal(sent.length, 3);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("while locked every chore request is refused before anything is written, and undone they go again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lockdown-chores-"));
+  await mkdir(join(dir, "requests"));
+  await mkdir(join(dir, "results"));
+  const chores = createChores({ dir, makeId: () => "0123456789abcdef" });
+  let shut = true;
+  pauseChoresWith(() => shut);
+  assert.deepEqual(await chores.request("run-tests", new Date()), { refused: choresLockedWhy, status: 409 });
+  shut = false;
+  const asked = await chores.request("run-tests", new Date());
+  assert.equal("id" in asked, true);
+});
+
+test("on a lock the chores already waiting for the runner are moved aside, so none starts", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lockdown-held-"));
+  await mkdir(join(dir, "requests"));
+  await writeFile(join(dir, "requests", "0123456789abcdef.job"), "run-tests\n");
+  await writeFile(join(dir, "requests", "0123456789abcdef.facts"), "check disk ok\n");
+  const file = lockdownPath(dir);
+  const lockdown = createLockdown({ file, onLock: () => holdWaitingChores(dir) });
+  await lockdown.load();
+  await lockdown.lock("phone", new Date());
+  assert.deepEqual((await readdir(join(dir, "requests"))).sort(), [".held-0123456789abcdef", "0123456789abcdef.facts"]);
+  assert.equal(await holdWaitingChores(join(dir, "missing")), 0);
+});

@@ -33,7 +33,7 @@ import { tickMs as modeTickMs } from "./modules/modes/modes.js";
 import { remindersFor } from "./modules/reminders/setup.js";
 import { projectorFor } from "./modules/projector/setup.js";
 import { tickMs as reminderTickMs } from "./modules/reminders/reminders.js";
-import { choresFor } from "./modules/chores/setup.js";
+import { choresDir, choresFor } from "./modules/chores/setup.js";
 import { nightlyFor } from "./modules/chores/nightly-setup.js";
 import { nightlyTickMs } from "./modules/chores/nightly.js";
 import { createSessions } from "./modules/sessions/sessions.js";
@@ -53,8 +53,31 @@ import { patternsFor } from "./modules/patterns/setup.js";
 import { syncMs as patternSyncMs } from "./modules/patterns/service.js";
 import { createLights, lightsDesk, lightsSink } from "./modules/wled/lights.js";
 import { createJarvisDesk } from "./modules/wall/jarvis.js";
+import { createLockdown, lockdownPath } from "./modules/lockdown/lockdown.js";
+import { gatedFetch } from "./modules/lockdown/gate.js";
+import { holdWaitingChores, pauseChoresWith } from "./modules/chores/chores.js";
+import { createSuggester, suggestTickMs } from "./modules/lockdown/suggest.js";
+import { lockWith } from "./modules/notify/notifier.js";
+import { createTally } from "./modules/wall/security.js";
 
 const config = readConfig(process.env);
+const lockdown = config.lockdown?.on === true
+  ? createLockdown({
+      file: lockdownPath(dataDir),
+      send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification),
+      log: (facts, line) => (appReady ? app.log.warn({ lockdown: facts }, line) : early.push({ facts, line })),
+      onLock: config.features.chores ? () => holdWaitingChores(choresDir) : undefined,
+    })
+  : undefined;
+let appReady = false;
+const early: { facts: Record<string, string | number | boolean>; line: string }[] = [];
+await lockdown?.load();
+const shut = () => lockdown?.locked() === true;
+if (lockdown !== undefined) {
+  globalThis.fetch = gatedFetch(globalThis.fetch.bind(globalThis), shut, ["https://ntfy.sh", ...(config.features.heartbeat ? [config.healthcheckUrl] : [])]);
+  lockWith(shut);
+  pauseChoresWith(shut);
+}
 const events = config.features.events
   ? createEventFeed({
       store: createEventStore(undefined, { keepYesterday: config.diary?.on === true }),
@@ -166,7 +189,7 @@ const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ dri
 const forecast = config.forecast.on ? createForecast(config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") }) : undefined;
 
 const github = config.github.on ? createGithub(config.github, { log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
-const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.info({ devices: facts }, line) }) : undefined;
+const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "" ? undefined : (notification) => (suggester?.newDevice(modes?.view().mode === "away"), sendToNtfy(config.ntfyTopic, notification)), log: (facts, line) => app.log.info({ devices: facts }, line) }) : undefined;
 
 const steam = config.steam?.on === true ? createSteam(config.steam, { log: (facts) => app.log.info({ steam: facts }, "read steam") }) : undefined;
 
@@ -196,8 +219,13 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, playTime, achievements });
+const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
+const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
+
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, playTime, achievements, lockdown, tally });
 app.log.info({ features: config.features }, "feature switches");
+appReady = true;
+for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);
 
 if (events !== undefined) await events.load();
 
@@ -262,7 +290,8 @@ await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");
 forecast?.start();
 github?.start();
-if (devices !== undefined) setInterval(() => void devices.check().catch(() => undefined), devicesEveryMs);
+if (devices !== undefined) setInterval(() => void (shut() ? undefined : devices.check().catch(() => undefined)), devicesEveryMs);
+if (suggester !== undefined) setInterval(() => void suggester.check(new Date()).catch(() => undefined), suggestTickMs);
 steam?.start();
 xbox?.start();
 playTime?.start();
@@ -341,7 +370,7 @@ function runCheck() {
     });
   }
 
-  if (dealWatcher !== undefined) {
+  if (dealWatcher !== undefined && !shut()) {
     dealWatcher
       .run(new Date())
       .then((summary) => {
@@ -391,6 +420,7 @@ if (config.features.trainAlerts) {
   const homeWalk = homeJourney?.walk ?? 0;
   const checkHome = home === null ? null : chooseWatch({ journey: homeJourney !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...homeHooks, board: boardForAlerts(home.trains) }), change: (tap) => createChangeWatch({ ...homeHooks, boards: journeysForAlerts(home.trains), walk: homeWalk, onBoard: tap }), journeys: () => createJourneyAlerts({ ...homeHooks, boards: journeysForAlerts(home.trains), walk: homeWalk }) });
   const runTrainCheck = () => {
+    if (shut()) return;
     checkTrains(new Date()).catch((error: unknown) => {
       app.log.error(error, "train check failed");
     });
@@ -402,6 +432,7 @@ if (config.features.trainAlerts) {
   setInterval(runTrainCheck, tickMs);
   if (leaveNudge !== undefined) {
     const runLeave = () => {
+      if (shut()) return;
       leaveNudge.tick(new Date()).catch((error: unknown) => {
         app.log.error(error, "leave nudge failed");
       });

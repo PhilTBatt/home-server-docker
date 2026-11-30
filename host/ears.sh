@@ -558,9 +558,23 @@ if [ "$1" = stop ]; then
   exec docker compose stop ears whisper openwakeword
 fi
 
+locked_down() {
+  local key reply
+  [ "$(setting LOCKDOWN api/.env)" = on ] || return 1
+  key=$(setting API_TOKEN api/.env)
+  [ -n "$key" ] || return 0
+  reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/lockdown" 2> /dev/null) || return 0
+  [[ "$reply" == *'"locked":false'* ]] && return 1
+  return 0
+}
+
 if [ "$1" = mute ]; then
   says=muted
 else
+  if locked_down; then
+    echo "The hub is locked down, or couldn't say it isn't, so the room mic stays muted. Undo the lockdown from your phone first." >&2
+    exit 1
+  fi
   says="unmuted $(date +%s%N)"
 fi
 

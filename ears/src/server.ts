@@ -4,7 +4,7 @@ import { claimMs, type Ears, type EarsView, type Refused } from "./ears.js";
 
 export const earsPort = 8090;
 
-const routes: Record<string, string> = { "/state": "GET", "/recording/start": "POST", "/recording/stop": "POST", "/recording/cancel": "POST", "/wait": "GET", "/wake/claim": "POST", "/wake/hold": "POST", "/wake/release": "POST", "/wake/follow": "POST", "/wake/talk": "POST", "/wake/turn": "POST", "/wake/guests": "POST", "/loudness": "GET" };
+const routes: Record<string, string> = { "/state": "GET", "/recording/start": "POST", "/recording/stop": "POST", "/recording/cancel": "POST", "/wait": "GET", "/wake/claim": "POST", "/wake/hold": "POST", "/wake/release": "POST", "/wake/follow": "POST", "/wake/talk": "POST", "/wake/turn": "POST", "/wake/guests": "POST", "/loudness": "GET", "/mute": "POST" };
 
 export type WakeApi = { full(): Record<string, unknown>; wait(after: number, run: string | null, signal: AbortSignal, judge?: boolean): Promise<Record<string, unknown>>; hold(by: string): boolean; release(by: string): boolean; follow(withinMs: number): { ok: true; view: EarsView; id: number } | Refused; press(): { ok: true; view: EarsView; id: number } | Refused; turn(id: number, n: number, verdict: "done" | "more"): boolean; guests(on: boolean): boolean; loudness?: () => number | null };
 
@@ -21,6 +21,8 @@ export const stillSending = "ears is still sending the last recording, so press 
 export const alreadyListening = "ears is already listening, so just speak: it sends what you say when you stop talking";
 
 export const notAsking = "ears isn't waiting on that question any more: you spoke again, the recording ended, or it was already answered";
+
+export const mutedByHubWhy = "the hub is locked down, so Jarvis asked ears to mute itself. Unmute it on the server with bash host/ears.sh unmute once the lockdown is undone";
 
 export const wakeOffError = "ears has the wake word off, so set EARS_WAKE=on in ears/.env and start it again with bash host/ears.sh start";
 
@@ -119,6 +121,10 @@ export function earsHandler(ears: Ears, token: string, wake?: WakeApi, timing = 
     }
     const known = () => ({ ...ears.view(), lastId: ears.lastId() });
     if (path === "/state") return send(response, 200, known());
+    if (path === "/mute") {
+      await ears.mute(mutedByHubWhy);
+      return send(response, 200, known());
+    }
     if (path === "/recording/start") {
       const started = ears.start();
       return started.ok ? send(response, 200, { ...started.view, lastId: ears.lastId(), id: started.id }) : send(response, 409, { error: started.error, ...known() });

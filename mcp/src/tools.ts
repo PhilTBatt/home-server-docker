@@ -250,7 +250,35 @@ export const readTools: ReadTool[] = [
     description: "The wall's page sets and its slideshow. sets has the five sets (visual, data, network, projects, plans), each with its name, the words Phil says for it and the pages in it that can be shown right now, by short name and title, each marked private when it's hidden in guest mode; skipped counts the set's pages left out because they're switched off or not built, or private while guests are here. show is the slideshow running (null when none): its name, the page showing, its position out of count, the next pages (upNext), gapSeconds between pages, order (in order or shuffled), held (paused, stay or null), leftSeconds until the next page, minutesLeft before it ends by itself and who started it (words, jarvis or claude); lastEnd says how the last one ended. gapSeconds gives the least, most and usual gap, and most the caps on pages and minutes. It only reads. Its switch on the hub is WALL_PAGE_SETS, off by default (it needs WALL and WALL_PREACT); it fails with a 404 while it's off.",
     path: "/wall/sets",
   },
+  {
+    name: "get_lockdown",
+    description: "Whether the hub is locked down: locked is true while it is, since is when it was locked down and by says how (voice, Phil's code word \"Jarvis, lockdown\", or phone, the button in the app), and unreadable is true when the hub kept it locked because its saved state couldn't be read. While locked the hub asks nothing outside the home network (trains, deals, Steam, Xbox, Google, Spotify, GitHub, the forecast and the rest), the wall shows only its locked standby, Jarvis's look-ups stop, the room mic is muted, the device scout and explorer pause, chores are refused, only urgent phone alerts go, and every other hub tool here is refused. Only Phil's phone can undo it, with a yes: never Jarvis, the wall or you, and nothing here can lock it or undo it. It only reads. Its switch on the hub is LOCKDOWN, off by default; it fails with a 404 while it's off.",
+    path: "/lockdown",
+  },
 ];
+
+export const lockdownTool = "get_lockdown";
+export const lockedToolWhy = "The hub is locked down, so its tools are paused for Claude Code and Jarvis until Phil undoes it from his phone. Only get_lockdown works, and nothing here can undo it.";
+export type LockState = "open" | "locked";
+export type LockdownCheck = () => Promise<LockState>;
+
+export function lockdownCheck(get: ApiGet): LockdownCheck {
+  return async () => {
+    const view = await get("/lockdown").catch(() => null);
+    return typeof view === "object" && view !== null && !Array.isArray(view) && (view as Record<string, unknown>).locked === true ? "locked" : "open";
+  };
+}
+
+function gatedTools(server: McpServer, check: LockdownCheck): void {
+  const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => unknown;
+  const gated = (name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
+    register(name, config, name === lockdownTool ? handler : async (...args: unknown[]) => {
+      const state = await check();
+      if (state === "open") return handler(...args);
+      return { content: [{ type: "text" as const, text: lockedToolWhy }], isError: true };
+    });
+  server.registerTool = gated as unknown as typeof server.registerTool;
+}
 
 const searchId = z.string().max(40).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
@@ -520,8 +548,9 @@ export const wallBackTool = {
   description: "Takes whatever page is open off the screen in Phil's room, so the wall goes back to its main page, as when Phil says back. Use it when he asks for the main page back, or as the last step of something he asked for. It changes nothing else; when no page is open it does nothing (back: false). Fails with a 404 while the wall is switched off (WALL).",
 };
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false): McpServer {
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
+  if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
   }

@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isLockdown, lockdownCard, lockdownShows } from "./lockdown-card.js";
+
+const open = { locked: false, since: null, by: null, unreadable: false, pinSet: true };
+/** @type {import("./lockdown-card.js").LockdownView} */
+const locked = { locked: true, since: "2026-11-30T21:05:00.000Z", by: "voice", unreadable: false, pinSet: true };
+const clock = (/** @type {Date} */ at) => at.toISOString().slice(11, 16);
+
+test("the API's reply for GET /lockdown is taken, and odd ones are refused", () => {
+  assert.ok(isLockdown(open));
+  assert.ok(isLockdown(locked));
+  for (const bad of [null, [], {}, { ...open, locked: "no" }, { ...locked, by: "jarvis" }, { ...locked, since: "soon" }, { ...open, unreadable: undefined }, { ...open, pinSet: undefined }]) assert.equal(isLockdown(bad), false, JSON.stringify(bad));
+});
+
+test("open it offers to lock down and says what that does; locked it says how and when, and that only this phone undoes it", () => {
+  const shownOpen = lockdownShows(open, clock);
+  assert.deepEqual([shownOpen.lock, shownOpen.undo, shownOpen.pinForm, shownOpen.oldPin], [true, false, true, true]);
+  const noPinYet = lockdownShows({ ...open, pinSet: false }, clock);
+  assert.match(noPinYet.line, /Set an undo PIN first: without one, a lockdown can only be undone on the server\./);
+  assert.deepEqual([noPinYet.pinForm, noPinYet.oldPin], [true, false]);
+  assert.deepEqual(lockdownShows({ ...locked, pinSet: false }, clock), { line: "Locked down. Locked by voice at 21:05. No undo PIN was set, so it can only be undone on the server.", lock: false, undo: false, pinForm: false, oldPin: false });
+  assert.match(shownOpen.line, /stops every outside connection, blanks the wall, mutes the room mic/);
+  assert.deepEqual(lockdownShows(locked, clock), { line: "Locked down. Locked by voice at 21:05. Only this phone can undo it, with your undo PIN.", lock: false, undo: true, pinForm: false, oldPin: false });
+  assert.match(lockdownShows({ ...locked, by: null, since: null, unreadable: true }, clock).line, /couldn't be read, so it stayed locked/);
+});
+
+function element() {
+  return { hidden: true, disabled: false, textContent: "", value: "", classList: { on: false, toggle(/** @type {string} */ _name, /** @type {boolean} */ on) { this.on = on; } } };
+}
+
+function parts() {
+  return { card: element(), text: element(), lock: element(), undo: element(), sure: element(), pin: element(), yes: element(), keep: element(), pinForm: element(), oldBox: element(), oldPin: element(), newPin: element(), savePin: element() };
+}
+
+/** @param {Record<string, { status: number; body: unknown }[]>} replies */
+function fakeFetch(replies) {
+  /** @type {string[]} */
+  const calls = [];
+  const fetcher = async (/** @type {string} */ path, /** @type {RequestInit | undefined} */ init) => {
+    calls.push(`${init?.method ?? "GET"} ${path}${init?.body === undefined ? "" : ` ${init.body}`}`);
+    const next = replies[path]?.shift() ?? { status: 500, body: { error: "unexpected" } };
+    return new Response(JSON.stringify(next.body), { status: next.status, headers: { "content-type": "application/json" } });
+  };
+  return { calls, fetcher: /** @type {typeof fetch} */ (/** @type {unknown} */ (fetcher)) };
+}
+
+test("with LOCKDOWN off (a 404) the card stays hidden", async () => {
+  const shown = parts();
+  const api = fakeFetch({ "/api/lockdown": [{ status: 404, body: { error: "Lockdown is switched off" } }] });
+  await lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock }).load();
+  assert.equal(shown.card.hidden, true);
+});
+
+test("the button locks it down from the phone, and undoing takes a second tap: ask for a yes, then send it back", async () => {
+  const shown = parts();
+  const api = fakeFetch({
+    "/api/lockdown": [{ status: 200, body: open }, { status: 200, body: { ...locked, by: "phone", changed: true, saved: true } }],
+    "/api/lockdown/undo/ask": [{ status: 200, body: { challenge: "ab".repeat(16), until: "2026-11-30T21:07:00.000Z" } }],
+    "/api/lockdown/undo": [{ status: 200, body: open }],
+  });
+  const card = lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock });
+  await card.load();
+  assert.deepEqual([shown.card.hidden, shown.lock.hidden, shown.undo.hidden], [false, false, true]);
+  await card.lock();
+  assert.deepEqual([shown.lock.hidden, shown.undo.hidden, shown.sure.hidden, shown.card.classList.on], [true, false, true, true]);
+  assert.equal(shown.text.textContent, "Locked down. Locked from the phone at 21:05. Only this phone can undo it, with your undo PIN.");
+  assert.equal(shown.pinForm.hidden, true, "no PIN changes while locked");
+  card.askUndo();
+  assert.deepEqual([shown.undo.hidden, shown.sure.hidden], [true, false]);
+  card.keep();
+  assert.deepEqual([shown.undo.hidden, shown.sure.hidden], [false, true]);
+  assert.equal(api.calls.length, 2, "asking for the yes on the phone sends nothing");
+  card.askUndo();
+  shown.pin.value = "246810";
+  await card.undo();
+  assert.equal(shown.pin.value, "", "the PIN is cleared from the page");
+  assert.deepEqual(api.calls, ["GET /api/lockdown", 'POST /api/lockdown {"by":"phone"}', "POST /api/lockdown/undo/ask {}", `POST /api/lockdown/undo {"challenge":"${"ab".repeat(16)}","pin":"246810"}`]);
+  assert.deepEqual([shown.lock.hidden, shown.undo.hidden, shown.card.classList.on], [false, true, false]);
+});
+
+test("a refused undo says the API's reason and stays locked", async () => {
+  const shown = parts();
+  const api = fakeFetch({ "/api/lockdown/undo/ask": [{ status: 403, body: { error: "Only the phone's login can undo a lockdown" } }] });
+  await lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock }).undo();
+  assert.equal(shown.text.textContent, "Couldn't undo it: Only the phone's login can undo a lockdown.");
+  assert.equal(api.calls.length, 1);
+});
+
+test("the PIN form sets a first PIN, and changing it sends the old one", async () => {
+  const shown = parts();
+  const api = fakeFetch({
+    "/api/lockdown": [{ status: 200, body: { ...open, pinSet: false } }],
+    "/api/lockdown/pin": [{ status: 200, body: open }, { status: 403, body: { error: "That PIN is wrong" } }],
+  });
+  const card = lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock });
+  await card.load();
+  assert.deepEqual([shown.pinForm.hidden, shown.oldBox.hidden, shown.savePin.textContent], [false, true, "Set undo PIN"]);
+  shown.newPin.value = "246810";
+  await card.savePin();
+  assert.equal(shown.text.textContent, "Undo PIN saved. You'll need it to undo a lockdown.");
+  assert.deepEqual([shown.oldBox.hidden, shown.savePin.textContent, shown.newPin.value], [false, "Change undo PIN", ""]);
+  shown.oldPin.value = "000000";
+  shown.newPin.value = "135790";
+  await card.savePin();
+  assert.equal(shown.text.textContent, "Couldn't save the PIN: That PIN is wrong.");
+  assert.deepEqual(api.calls.slice(1), ['POST /api/lockdown/pin {"pin":"246810"}', 'POST /api/lockdown/pin {"pin":"135790","oldPin":"000000"}']);
+  assert.deepEqual([shown.oldPin.value, shown.newPin.value], ["", ""]);
+});

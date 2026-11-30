@@ -1596,3 +1596,37 @@ dialog::backdrop {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+#lockdown-card.locked-down {
+  border-color: #ff9f5a;
+}
+
+#lockdown-card > button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+#lockdown-sure {
+  margin-top: 8px;
+}
+
+#lockdown-sure[hidden] {
+  display: none;
+}
+
+#lockdown-pin-form[hidden],
+#lockdown-old[hidden] {
+  display: none;
+}
+
+#lockdown-pin-form,
+#lockdown-sure {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#lockdown-old:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}

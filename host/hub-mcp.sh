@@ -17,4 +17,9 @@ if [ -z "$token" ]; then
   exit 1
 fi
 
-API_TOKEN="$token" MCP_ACTIONS="$actions" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS mcp
+lockdown=off
+if grep -q -E '^[[:space:]]*(export[[:space:]]+)?LOCKDOWN[[:space:]]*=[[:space:]]*"?on"?[[:space:]]*$' api/.env; then
+  lockdown=on
+fi
+
+API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN mcp

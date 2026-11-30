@@ -16,6 +16,20 @@ say() {
   echo "home-hub-runner: $*"
 }
 
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
+locked_down() {
+  local key reply
+  [ "$(setting LOCKDOWN "$hub/api/.env")" = on ] || return 1
+  key=$(setting API_TOKEN "$hub/api/.env")
+  [ -n "$key" ] || return 0
+  reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/lockdown" 2> /dev/null) || return 0
+  [[ "$reply" == *'"locked":false'* ]] && return 1
+  return 0
+}
+
 now() {
   date -u +%Y-%m-%dT%H:%M:%SZ
 }
@@ -361,6 +375,11 @@ fi
 exec 9> "$results/.lock"
 if ! flock -n 9; then
   say "another run is going, so this one leaves the requests to it"
+  exit 0
+fi
+
+if locked_down; then
+  say "the hub is locked down, or couldn't say it isn't, so no chore runs and the requests are left as they are"
   exit 0
 fi
 

@@ -39,6 +39,7 @@ import { askHubForAchievements, watchAchievements } from "./achievement-news.js"
 import { voiceMoreActions } from "./voice-more.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
+import { earsMuter, hubLockdownAsk, lockedHelper, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
@@ -77,6 +78,7 @@ let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
 let timingsWatch: TimingsWatch | undefined;
 let patternWatch: PatternWatch | undefined;
+let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
@@ -119,7 +121,7 @@ try {
   patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
-  const hubBase = config.hubToken === null ? undefined : hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes);
+  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}) };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
@@ -134,7 +136,7 @@ try {
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken } });
-  const webHelper = anyHelper === undefined ? undefined : lookingOnWall(anyHelper, shown);
+  const webHelper = anyHelper === undefined ? undefined : lookingOnWall(config.lockdown === true ? lockedHelper(anyHelper, () => lockdownWatch?.shut() ?? true) : anyHelper, shown);
   const lookUpLog =
     webHelper === undefined || !config.webLog
       ? undefined
@@ -222,7 +224,7 @@ try {
       lengthNote: hints.newLengthNote(),
       knownSize: setup.knownSize,
       rememberSize: setup.rememberSize,
-      factsChange: withPatternLine(factsChange, guest ? undefined : patternWatch),
+      factsChange: withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch),
     };
   };
   const chats = await setUpChats(config.chats, config.engine);
@@ -236,6 +238,7 @@ try {
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);
+  lockdownWatch = config.lockdown === true && config.hubToken !== null ? watchLockdown({ ask: hubLockdownAsk(config.hubToken), signal: closing.signal, mute: earsCall === null ? undefined : earsMuter(earsCall), note: noteLine }) : undefined;
   const hold = earsCall === null || config.voice === "off" ? undefined : startWakeHold(earsCall);
   wakeHold = hold;
   const starts = voiceFor(config, starting.signal, (line) => process.stdout.write(`${line}\n`));
@@ -320,6 +323,7 @@ try {
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
+    lockdown: lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
     wall: shown?.chat,
     features: hubSwitches?.events,
     phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
@@ -341,6 +345,7 @@ try {
   spendWatch?.close();
   timingsWatch?.close();
   patternWatch?.close();
+  lockdownWatch?.close();
   barsRelay?.close();
   lines.close();
   await hubTools?.close().catch(() => {});

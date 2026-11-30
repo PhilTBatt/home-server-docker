@@ -74,6 +74,7 @@ const readPaths: Record<string, string> = {
   get_calendar: "/calendar",
   get_mail: "/mail/subjects",
   get_page_sets: "/wall/sets",
+  get_lockdown: "/lockdown",
 };
 
 const catchUpTool = "get_catch_up";

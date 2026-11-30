@@ -22,6 +22,7 @@ import { githubView, readGithubPage } from "./wall-github.js";
 import { devicesNote, devicesView, readDevicesPage } from "./wall-devices.js";
 import { explorerNote, explorerView, readExplorerPage } from "./wall-explorer.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
+import { lockdownHint, lockdownTitle, lockedDown, lockedTargets, restsLocked } from "./wall-lockdown.js";
 import { arrivedNow, arrivedOf, wakeLook } from "./wall-home.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
@@ -2104,7 +2105,7 @@ function targets() {
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
-  return list;
+  return lockedTargets(list, state.picture);
 }
 
 /**
@@ -3201,7 +3202,7 @@ function showTeach(card, on) {
 export function render() {
   const picture = state.picture;
   const now = Date.now();
-  pages.opened = stillOpen(pages.opened, now);
+  pages.opened = lockedDown(picture) ? null : stillOpen(pages.opened, now);
   const accent = modeColour(picture?.mode ?? null);
   document.documentElement.style.setProperty("--accent", accent);
   for (const phase of ["morning", "daytime", "bedtime"]) document.body.classList.toggle(`phase-${phase}`, (picture?.phase ?? "daytime") === phase);
@@ -3223,7 +3224,10 @@ export function render() {
   showLook(look, picture, now);
   showSkyBack(look);
   const restLook = wakeLook(look, state.arrivedAt, now);
-  const resting = restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, restLook), lastSignAt: state.signAt, now, signs }), restLook, document.body.classList.contains("captioned"));
+  const resting = restsLocked(restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, restLook), lastSignAt: state.signAt, now, signs }), restLook, document.body.classList.contains("captioned")), picture);
+  document.body.classList.toggle("ld-on", lockedDown(picture));
+  setText(byId("ld-title"), lockedDown(picture) ? lockdownTitle : "");
+  setText(byId("ld-hint"), lockedDown(picture) ? lockdownHint : "");
   if (state.resting && !resting) state.wokeAt = now;
   state.resting = resting;
   document.body.classList.toggle("resting", resting);

@@ -13899,3 +13899,36 @@ body.resting .sf-clock {
   line-height: 1.35;
   color: var(--soft);
 }
+
+.ld-title,
+.ld-hint {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.ld-title {
+  top: 540px;
+  font-family: var(--heading);
+  font-size: 28px;
+  letter-spacing: 0.08em;
+  color: #ff9f5a;
+}
+
+.ld-hint {
+  top: 584px;
+  font-size: 16px;
+  color: #8a99ad;
+}
+
+body.ld-on .ld-title,
+body.ld-on .ld-hint {
+  display: block;
+}
+
+body.ld-on .standby-words {
+  display: none;
+}

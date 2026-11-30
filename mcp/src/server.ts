@@ -1,8 +1,8 @@
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { createApiDelete, createApiGet, createApiPost } from "./api.js";
 import { readConfig } from "./config.js";
-import { buildServer } from "./tools.js";
+import { buildServer, lockdownCheck } from "./tools.js";
 
 const config = readConfig(process.env);
-const server = buildServer(createApiGet(config.apiToken), createApiPost(config.apiToken), config.actions, createApiGet(config.apiToken, 60_000), createApiDelete(config.apiToken), config.wallPages, config.builtPages, config.pageSets, config.voiceMore === true);
+const server = buildServer(createApiGet(config.apiToken), createApiPost(config.apiToken), config.actions, createApiGet(config.apiToken, 60_000), createApiDelete(config.apiToken), config.wallPages, config.builtPages, config.pageSets, config.voiceMore === true, config.lockdown === true ? lockdownCheck(createApiGet(config.apiToken, 5_000)) : undefined);
 await server.connect(new StdioServerTransport());

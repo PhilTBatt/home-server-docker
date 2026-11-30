@@ -25,6 +25,20 @@ ask_hub() {
   day=${BASH_REMATCH[1]}
 }
 
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
+locked_down() {
+  local key reply
+  [ "$(setting LOCKDOWN api/.env)" = on ] || return 1
+  key=$(setting API_TOKEN api/.env)
+  [ -n "$key" ] || return 0
+  reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/lockdown" 2> /dev/null) || return 0
+  [[ "$reply" == *'"locked":false'* ]] && return 1
+  return 0
+}
+
 ears_state() {
   local said wait=${1:-15}
   if [ -z "$(timeout "$wait" docker compose ps --status running --quiet ears 2> /dev/null)" ]; then
@@ -66,6 +80,10 @@ case "$phase" in
   speaking | snoozed) waking=yes ;;
   *) waking=no ;;
 esac
+if [ "$waking" = yes ] && locked_down; then
+  waking=no
+  echo "The hub is locked down, or couldn't say it isn't, so the morning leaves the room mic muted."
+fi
 
 if [ "$held_what" = open ] && { [ "$waking" = no ] || [ "$held_day" != "$day" ]; }; then
   after=""

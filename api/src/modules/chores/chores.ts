@@ -53,6 +53,26 @@ export type Chores = {
   latest(job: string): Promise<ChoreResult | null>;
 };
 
+let paused: (() => boolean) | undefined;
+
+export const choresLockedWhy = "the hub is locked down, so chores are paused until it's undone from the phone";
+
+export function pauseChoresWith(next: (() => boolean) | undefined): void {
+  paused = next;
+}
+
+export async function holdWaitingChores(dir: string): Promise<number> {
+  const requests = join(dir, "requests");
+  const names = await readdir(requests).catch(() => [] as string[]);
+  let held = 0;
+  for (const name of names) {
+    const found = /^([0-9a-f]{16})\.job$/.exec(name);
+    if (found === null) continue;
+    await rename(join(requests, name), join(requests, `.held-${found[1]}`)).then(() => held++, () => undefined);
+  }
+  return held;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -141,6 +161,10 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
 
   return {
     async request(job, now) {
+      if (paused?.() === true) {
+        log?.info?.({ job }, "chore refused: the hub is locked down");
+        return { refused: choresLockedWhy, status: 409 };
+      }
       if (!isJob(job)) return { refused: "That isn't a chore", status: 409 };
       const pending = await waiting(now);
       if (pending !== null) {

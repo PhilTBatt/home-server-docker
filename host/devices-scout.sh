@@ -216,6 +216,21 @@ if [ "$(setting DEVICES)" != on ]; then
   exit 0
 fi
 
+locked_down() {
+  local key reply
+  [ "$(setting LOCKDOWN)" = on ] || return 1
+  key=$(setting API_TOKEN)
+  [ -n "$key" ] || return 0
+  reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/lockdown" 2> /dev/null) || return 0
+  [[ "$reply" == *'"locked":false'* ]] && return 1
+  return 0
+}
+
+if locked_down; then
+  echo "The hub is locked down, or couldn't say it isn't, so the scout did nothing."
+  exit 0
+fi
+
 if [ ! -d "$out" ] || [ -L "$out" ]; then
   echo "$out isn't a folder. Make it with: sudo install -d -o \"\$USER\" -g \"\$USER\" -m 700 $out" >&2
   exit 1

@@ -27,6 +27,14 @@ export function batchWith(next: Holder | undefined): void {
   batcher = next;
 }
 
+let locker: (() => boolean) | undefined;
+
+export const lockedNtfyWhy = "the hub is locked down, so only urgent phone alerts go";
+
+export function lockWith(next: (() => boolean) | undefined): void {
+  locker = next;
+}
+
 export function notificationFor(previousCodes: string[], problems: Problem[]): Notification | null {
   const before = [...previousCodes].sort().join(",");
   const now = problems
@@ -74,6 +82,7 @@ export async function sendPastBatch(topic: string, notification: Notification, t
 }
 
 export async function postToNtfy(topic: string, notification: Notification, timeoutMs = 10_000): Promise<void> {
+  if (notification.urgent !== true && locker?.() === true) throw new Error(lockedNtfyWhy);
   const headers: Record<string, string> = { Title: notification.title, Tags: notification.tags };
   const link = safeLink(notification.click);
   if (link !== null) headers.Click = link;
@@ -94,6 +103,7 @@ export async function postToNtfy(topic: string, notification: Notification, time
 
 export async function clearOnNtfy(topic: string, sequence: string, timeoutMs = 10_000): Promise<void> {
   if (!sequencePattern.test(sequence)) throw new Error("That isn't a sequence ID");
+  if (locker?.() === true) throw new Error(lockedNtfyWhy);
   const response = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}/${sequence}/clear`, { method: "PUT", signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
     throw new Error(`ntfy replied ${response.status}`);
