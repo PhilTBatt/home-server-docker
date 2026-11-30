@@ -974,6 +974,13 @@ test("WALL_BIG_TIMER is off unless set to on, left out of the settings while off
   for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, WALL_BIG_TIMER: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_BIG_TIMER (off or on)" }, value);
 });
 
+test("WALL_SURFACES is off unless set to on, left out of the settings while off, and anything else is refused", () => {
+  assert.equal("surfaces" in readConfig(complete).wall, false);
+  assert.equal("surfaces" in readConfig({ ...complete, WALL_SURFACES: "off" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_SURFACES: "on" }).wall.surfaces, true);
+  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_SURFACES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SURFACES (off or on)" }, value);
+});
+
 test("WALL_MUSIC is off unless set to on, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.music, false);
   assert.equal(readConfig({ ...complete, WALL_MUSIC: "on" }).wall.music, true);

@@ -11525,3 +11525,106 @@ body.big-timer .jarvis .moons {
   transform: scaleY(calc(0.35 + 1.25 * var(--mb-loud, 0) * var(--mb-share, 1)));
   transition: transform 0.25s linear;
 }
+
+.sf-surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 640px;
+  height: 360px;
+  transform-origin: 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  text-align: center;
+}
+
+.sf-surface[hidden],
+.sf-bar[hidden] {
+  display: none;
+}
+
+.sf-title {
+  font: 600 28px var(--heading);
+  color: var(--accent);
+}
+
+.sf-title:empty {
+  display: none;
+}
+
+.sf-big {
+  font-family: var(--mono);
+  font-size: 96px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-clock .sf-big {
+  font-size: 150px;
+}
+
+.sf-small {
+  max-width: 100%;
+  font-size: 30px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sf-number {
+  display: none;
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  font: 600 22px var(--body);
+  color: var(--accent);
+}
+
+body.fitting .sf-surface {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+body.fitting .sf-surface.sf-editing {
+  outline-style: solid;
+}
+
+body.fitting .sf-number {
+  display: block;
+}
+
+body.phase-bedtime .sf-clock,
+body.resting .sf-clock {
+  opacity: 0.35;
+}
+
+.sf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sf-bar button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #3a4658;
+  background: transparent;
+  color: var(--text);
+  font: 14px var(--body);
+  cursor: pointer;
+}
+
+.sf-bar button.sf-on {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}

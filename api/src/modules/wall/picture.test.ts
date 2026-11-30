@@ -281,3 +281,19 @@ test("with MUSIC_BARS the picture says so with musicBars true, and without it th
   assert.equal(on.musicBars, true);
   assert.deepEqual({ ...on, musicBars: undefined }, { ...off, musicBars: undefined });
 });
+
+test("with WALL_SURFACES the picture says so with surfaces true, and without it the key isn't there, so the picture is as before", async () => {
+  const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
+  assert.equal("surfaces" in off, false);
+  assert.equal("surfaces" in (await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, surfaces: false }, morning)), false);
+  const on = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, surfaces: true }, morning);
+  assert.equal(on.surfaces, true);
+  assert.deepEqual({ ...on, surfaces: undefined }, { ...off, surfaces: undefined }, "nothing else changes");
+  assert.equal(typeof on.clock, "string");
+  assert.equal(typeof on.day, "string");
+  assert.ok(["morning", "daytime", "bedtime"].includes(on.phase));
+  for (const item of on.items) assert.deepEqual(Object.keys(item), ["key", "label", "value", "note", "colour", "needs"], "the card surface reads these from each item");
+  assert.ok(on.train !== null);
+  assert.deepEqual(Object.keys(on.train), ["leaves", "expected", "platform", "to", "cancelled", "late", "inMinutes"], "and these from the train");
+  for (const timer of on.timers) assert.deepEqual(Object.keys(timer), ["text", "due", "from"], "and these from each timer");
+});

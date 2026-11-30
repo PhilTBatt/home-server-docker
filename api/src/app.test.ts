@@ -1156,6 +1156,9 @@ test("the wall's token reads the wall's picture, made from the hub's own reads",
   assert.equal(await bigTimerFor(true, true), true, "WALL_BIG_TIMER reaches the page");
   assert.equal(await bigTimerFor(true, false), undefined, "off, the picture is as before");
   assert.equal(await bigTimerFor(false, true), undefined, "without REMINDERS there are no timers, so the look stays off");
+  const surfacesFor = async (surfaces: boolean) => (await (await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, ...(surfaces ? { surfaces: true as const } : {}) } } })).inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().surfaces;
+  assert.equal(await surfacesFor(true), true, "WALL_SURFACES reaches the page");
+  assert.equal(await surfacesFor(false), undefined, "off, the picture is as before");
   assert.equal((await app.inject({ method: "HEAD", url: "/wall", cookies: { wall_token: wallToken } })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall" })).statusCode, 401);
 });

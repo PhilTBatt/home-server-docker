@@ -36,6 +36,8 @@ import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress
 import { followPong } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
+import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
+import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -2965,6 +2967,7 @@ export function render() {
     setText(byId("quiet-clock"), londonClock(new Date()));
     setText(byId("quiet-words"), bedtimeLine(picture));
   }
+  showExtraSurfaces(picture, look, now, clockNow);
   followDetails(now);
   showCard(now);
   followFling(now);
@@ -3466,6 +3469,66 @@ async function pairScreen(signal) {
 /** @type {{ corners: import("./wall-fit.js").Corners, before: import("./wall-fit.js").Corners, picked: number | null, dragging: number | null, buttonTimer: ReturnType<typeof setTimeout> | null }} */
 const fitting = { corners: cornersNow(), before: cornersNow(), picked: null, dragging: null, buttonTimer: null };
 
+/** @type {{ draft: import("./wall-surfaces.js").Surface[] | null, target: number, main: import("./wall-fit.js").Corners }} */
+const surfacing = { draft: null, target: -1, main: fitting.corners };
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {import("./wall-modes.js").ModeLook} look
+ * @param {number} now
+ * @param {string} clockNow
+ */
+function showExtraSurfaces(picture, look, now, clockNow) {
+  if (picture === null || !surfacesOn(picture)) return dropSurfaces();
+  const list = surfacing.draft ?? savedSurfaces();
+  const fittingNow = !setup.hidden;
+  const looked = lookedPicture(picture, look, pages.privateNow);
+  const views = list.map((surface) => (surfaceShown(surface.kind, { phase: picture.phase, resting: state.resting, fitting: fittingNow }) ? (surface.kind === "clock" ? clockView(clockNow, picture.day) : cardView(looked, now, pages.privateNow)) : null));
+  showSurfaces(stage, list, views, fittingNow ? surfacing.target : -1);
+}
+
+function showBarNow() {
+  if (surfacing.draft === null) return;
+  showSurfaceBar(byId("setup-message"), surfacing.draft, surfacing.target, { pick: pickSurface, add: (kind) => {
+    if (surfacing.draft === null) return;
+    commitSurface();
+    surfacing.draft = addSurface(surfacing.draft, kind, window.innerWidth, window.innerHeight);
+    surfacing.main = clearMain(surfacing.main, surfacing.draft, window.innerWidth, window.innerHeight, width, height);
+    if (surfacing.target < 0) fitting.corners = surfacing.main;
+    showFit(surfacing.main);
+    pickSurface(surfacing.draft.length - 1);
+  }, remove: () => {
+    if (surfacing.draft === null || surfacing.target < 0) return;
+    surfacing.draft = removeSurface(surfacing.draft, surfacing.target);
+    surfacing.target = -1;
+    fitting.corners = surfacing.main;
+    fitting.picked = null;
+    placeHandles();
+    showBarNow();
+    render();
+  } });
+}
+
+function commitSurface() {
+  if (surfacing.target < 0) surfacing.main = fitting.corners;
+  else if (surfacing.draft !== null) surfacing.draft = placeSurface(surfacing.draft, surfacing.target, fitting.corners);
+}
+
+/**
+ * @param {number} target
+ */
+function pickSurface(target) {
+  if (surfacing.draft === null) return;
+  commitSurface();
+  surfacing.target = target;
+  fitting.corners = target < 0 ? surfacing.main : surfacing.draft[target]?.corners ?? surfacing.main;
+  fitting.picked = null;
+  setText(byId("setup-message"), "");
+  placeHandles();
+  showBarNow();
+  render();
+}
+
 function placeHandles() {
   handles.forEach((handle, i) => {
     const [x, y] = fitting.corners[i];
@@ -3482,6 +3545,12 @@ function tryCorners(corners) {
   const message = byId("setup-message");
   fitting.corners = corners;
   placeHandles();
+  if (surfacing.target >= 0 && surfacing.draft !== null) {
+    surfacing.draft = placeSurface(surfacing.draft, surfacing.target, corners);
+    render();
+    setText(message, matrixFor(corners, surfaceWidth, surfaceHeight) !== null ? "" : "That shape folds over itself or is too small, so it isn't used: move a corner back.");
+    return;
+  }
   setText(message, showFit(corners) ? "" : "That shape folds over itself or is too small, so it isn't used: move a corner back.");
 }
 
@@ -3495,12 +3564,20 @@ function openSetup() {
   document.body.classList.add("fitting");
   setText(byId("setup-message"), "");
   placeHandles();
+  surfacing.target = -1;
+  surfacing.main = fitting.corners;
+  surfacing.draft = surfacesOn(state.picture) ? savedSurfaces() : null;
+  showBarNow();
 }
 
 function closeSetup() {
   setup.hidden = true;
   document.body.classList.remove("fitting");
+  surfacing.draft = null;
+  surfacing.target = -1;
+  hideSurfaceBar();
   fitStage();
+  render();
 }
 
 function offerSetup() {
@@ -3570,8 +3647,11 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("pointermove", offerSetup);
 fitOpen.addEventListener("click", openSetup);
 byId("fit-save").addEventListener("click", () => {
-  if (matrixFor(fitting.corners, width, height) === null) return;
-  const fit = writeFit(fitting.corners, window.innerWidth, window.innerHeight);
+  commitSurface();
+  if (matrixFor(surfacing.main, width, height) === null) return;
+  if (surfacing.draft !== null && surfacing.draft.some((surface) => matrixFor(surface.corners, surfaceWidth, surfaceHeight) === null)) return setText(byId("setup-message"), "One of the extra surfaces folds over itself or is too small: pick it and move a corner back.");
+  if (surfacing.draft !== null) keepSurfaces(surfacing.draft);
+  const fit = writeFit(surfacing.main, window.innerWidth, window.innerHeight);
   try {
     window.localStorage.setItem(fitKey, fit);
     unsaved = null;
@@ -3582,7 +3662,7 @@ byId("fit-save").addEventListener("click", () => {
 });
 byId("fit-reset").addEventListener("click", () => {
   fitting.picked = null;
-  tryCorners(letterbox(window.innerWidth, window.innerHeight, width, height));
+  tryCorners(surfacing.target >= 0 ? spotFor(surfacing.target, window.innerWidth, window.innerHeight) : letterbox(window.innerWidth, window.innerHeight, width, height));
 });
 byId("fit-cancel").addEventListener("click", () => {
   showFit(fitting.before);
