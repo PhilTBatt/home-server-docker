@@ -2594,3 +2594,56 @@ dialog::backdrop {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 8px;
 }
+
+.here-where {
+  margin: 0 0 4px;
+}
+
+.here-away {
+  color: var(--accent);
+}
+
+.here-summary {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.here-hours {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.here-hours li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.here-time,
+.here-rain {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.here-temp {
+  font-weight: 600;
+}
+
+.here-why {
+  overflow-wrap: anywhere;
+}
+
+.here-credit {
+  margin-bottom: 0;
+}

@@ -376,5 +376,6 @@ test("the trail is a personal store: it counts its days and forgets the trail an
   assert.deepEqual([view.here?.id, view.days.length, view.today.points], ["home", 0, 0]);
   assert.equal(await readFile(join(folder, "places.json"), "utf8"), placesFile);
   assert.deepEqual(JSON.parse(await readFile(join(folder, "days.json"), "utf8")), {});
+  assert.equal((await location.position()).fix, null);
   assert.deepEqual(personalStores({}).map((one) => one.id), []);
 });

@@ -6,6 +6,7 @@ import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
 import { isMailReply, mailCard } from "./mail-card.js";
 import { isDealPageReply, worthCard } from "./deals-worth.js";
+import { hereCard, isHereReply } from "./here-card.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard } from "./lockdown-card.js";
@@ -142,6 +143,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [libraryWall]
  * @property {boolean} [football]
  * @property {boolean} [dealsPage]
+ * @property {boolean} [forecastHere]
  * @property {boolean} [wand]
  */
 
@@ -558,6 +560,12 @@ let mailOn = null;
 let mailChosen = null;
 /** @type {import("./mail-card.js").MailReply | null} */
 let mailReply = null;
+const hereBox = byId("here-card");
+const hereBody = byId("here-body");
+const hereEveryMs = 5 * 60_000;
+let hereAt = 0;
+/** @type {boolean | null} */
+let hereOn = null;
 const todayList = byId("today-list");
 const spotifyCard = byId("spotify-card");
 const spotifyNow = byId("spotify-now");
@@ -2419,6 +2427,10 @@ function refreshHome() {
     mailAt = Date.now();
     loadMail();
   }
+  if (hereOn !== false && Date.now() - hereAt >= hereEveryMs) {
+    hereAt = Date.now();
+    loadHere();
+  }
   if (knownFeatures.morning === true) loadMorning();
   if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {
     lastTrainAt = Date.now();
@@ -2734,6 +2746,62 @@ function drawMail() {
     ...(view.problem === "" ? [] : [calendarLine(view.addGmail ? "This account was signed in before Gmail was added: sign in again to add Gmail." : view.problem, "calendar-problem")]),
     ...(view.empty === "" ? [] : [calendarLine(view.empty)]),
     ...(view.lines.length === 0 && view.more === "" ? [] : [list]),
+  );
+}
+
+async function loadHere() {
+  if (knownFeatures?.forecastHere !== true) return;
+  /** @type {Response} */
+  let response;
+  /** @type {unknown} */
+  let reply;
+  try {
+    response = await fetch("/api/forecast/here");
+    reply = await response.json().catch(() => null);
+  } catch {
+    hereBody.replaceChildren(calendarLine("Couldn't reach the API."));
+    hereAt = 0;
+    return;
+  }
+  if (response.status === 404) {
+    hereOn = false;
+    hereBox.hidden = true;
+    return;
+  }
+  hereOn = true;
+  hereBox.hidden = false;
+  if (!response.ok || !isHereReply(reply)) {
+    hereBody.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the forecast: ${reply.error}.` : "Couldn't read the API's reply."));
+    hereAt = 0;
+    return;
+  }
+  const view = hereCard(reply, Date.now());
+  const list = document.createElement("ul");
+  list.className = "here-hours";
+  list.append(
+    ...view.hours.map((one) => {
+      const item = document.createElement("li");
+      const time = document.createElement("span");
+      time.className = "here-time";
+      time.textContent = one.time;
+      const temp = document.createElement("span");
+      temp.className = "here-temp";
+      temp.textContent = one.temp;
+      const rain = document.createElement("span");
+      rain.className = "here-rain";
+      rain.textContent = one.rain;
+      item.append(time, temp, rain);
+      return item;
+    }),
+  );
+  const summary = calendarLine(view.summary, "here-summary");
+  hereBody.replaceChildren(
+    calendarLine(view.where, view.away ? "small here-where here-away" : "small here-where"),
+    summary,
+    ...(view.hours.length === 0 ? [] : [list]),
+    ...(view.why === "" ? [] : [calendarLine(view.why, "small here-why")]),
+    ...(view.home === "" ? [] : [calendarLine(view.home, "small")]),
+    calendarLine(view.credit, "small here-credit"),
   );
 }
 

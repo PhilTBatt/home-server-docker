@@ -25,6 +25,7 @@ export type LocationView = {
 };
 export type PlacesView = { at: string; here: { name: string; since: string | null } | null; lastSeen: string | null; today: Array<{ name: string; from: string; to: string | null }>; yesterday: Array<{ name: string; from: string; to: string | null }> };
 export type TakeFacts = { kept: number; ignored: number; changes: number };
+export type Position = { fix: { lat: number; lon: number; at: number } | null; place: string | null; home: { lat: number; lon: number; radius: number } | null };
 export type LocationFacts = { event: "taken"; kept: number; ignored: number; changes: number } | { event: "pruned"; days: number } | { event: "places"; state: "missing" | "bad" } | { event: "not saved"; why: string };
 export type Location = {
   load(): Promise<void>;
@@ -34,6 +35,7 @@ export type Location = {
   prune(): Promise<number>;
   kept(): Promise<{ days: number; oldest: string | null }>;
   forget(): Promise<void>;
+  position(): Promise<Position>;
   home: { arrivals: () => number; departures: () => number };
 };
 
@@ -47,6 +49,7 @@ export const locationPruneMs = 60 * 60_000;
 export const replayDays = 2;
 export const keptTimeDays = 3;
 export const sameChangeMs = 10 * 60_000;
+export const positionAccuracy = 2_000;
 
 function iso(at: number | null): string | null {
   return at === null ? null : new Date(at).toISOString();
@@ -171,6 +174,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
   let arrivals = 0;
   let departures = 0;
   let placesSeen: PlacesRead["state"] | null = null;
+  let latest: Fix | null = null;
 
   const serial = <Value>(work: () => Promise<Value>): Promise<Value> => {
     const next = queue.then(work, work);
@@ -325,6 +329,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
           else {
             seen.add(fix.at);
             fresh.push(fix);
+            if (fix.acc <= positionAccuracy && (latest === null || fix.at > latest.at)) latest = fix;
           }
         }
         const byDay = new Map<string, string[]>();
@@ -401,9 +406,17 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
         for (const day of await store.trailDays()) await store.remove(day);
         days = new Map();
         timesOf.clear();
+        latest = null;
         kept = { place: kept.place, anchor: null, starts: {} };
         await save();
       });
+    },
+    async position() {
+      await ensure();
+      const read = await readPlacesNow();
+      const home = read.state === "ok" ? read.places.find((place) => place.id === homeId) : undefined;
+      const known = latest ?? kept.anchor;
+      return { fix: known === null ? null : { lat: known.lat, lon: known.lon, at: known.at }, place: kept.place.at, home: home === undefined ? null : { lat: home.lat, lon: home.lon, radius: home.radius } };
     },
     home: { arrivals: () => arrivals, departures: () => departures },
   };

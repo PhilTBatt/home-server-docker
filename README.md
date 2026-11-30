@@ -1134,6 +1134,19 @@ Reading it:
 
 Colota (the stop-gap phone app, AGPL-3.0, from F-Droid or Google Play; docs at https://colota.app/docs/introduction): Settings, Connection: the endpoint `https://hub.home/api/location/positions`, method POST, the default field-mapped format (no Dawarich, Overland or Traccar template), Authentication Bearer token with `LOCATION_TOKEN`. It sends `lat`, `lon`, `acc`, `tst` (Unix seconds), `batt`, `bs`, and `alt`, `vel` and `bear` when it has them (https://colota.app/docs/configuration/request-format/), one position per request, or a list of up to 500. It retries any answer outside 200 to 299 forever (https://colota.app/docs/api-reference/), so the hub answers 200 for a post it can read even when it ignores a position in it (too old, too far ahead, out of range, or a geofence transition), and says how many it kept and ignored.
 
+### Weather where you are
+Patch 136 (record 0164) gives the forecast for where your phone is, on the phone's home tab ("Weather where you are") and to Jarvis and Claude Code (`get_forecast_here`): "will it rain where I am?". The wall keeps showing home's weather (Phil's choice). Off by default; with it off nothing changes, `GET /forecast/here` is a 404 that says so, and no position is ever sent.
+- `FORECAST_HERE`: `off` unless set, or `on`. It needs `FORECAST=on` and `LOCATION=on` (with Colota posting), and the API refuses to start otherwise.
+
+How it works:
+- **At home nothing is sent.** If you're at the place `home`, or within 2 km of home's forecast point (`FORECAST_LATITUDE` and `FORECAST_LONGITUDE`) or of your `home` circle, the answer is home's forecast. The same goes when the hub has no position from your phone, or none in the last 2 hours, and in guest mode.
+- **Away, the position is rounded first**, to a cell at least 1 km across each way: latitude to 0.01 degrees (about 1.1 km), longitude to 0.02 degrees across Britain (about 1.3 km). Only the cell's two numbers are sent, never the position.
+- **Only when it's read**: the phone card reads it every 5 minutes while the page is open, and Jarvis or Claude Code when asked. The hub asks at most once every 2 minutes and 60 times a London day, keeps each cell's answer 15 minutes, and pauses an hour if the source says it's been asked too often. When it can't ask, the answer is home's forecast and says why.
+- **One source**: Open-Meteo, even with `FORECAST_SOURCE=both`, so only one outside party sees where you are; the Met Office only when `FORECAST_SOURCE=metoffice`. That's at most 60 more calls a day to Open-Meteo, well inside its 10,000, or 120 of the Met Office's 360 (two calls an ask), on top of home's 192.
+- The answer says `where` (`home`, `away`, `unknown` or `guest`), `forecastFor` (`here` or `home`), why in plain words, when the phone's position was taken, the forecast (the same fields as `GET /forecast`'s sources), one summary line, home's own line, and the credit line, which goes with it wherever it's shown.
+- `GET /forecast/here` takes the hub's token or a login, never the wall's or `LOCATION_TOKEN`. It never gives a coordinate or a cell; the cell is kept only in memory with its answer, and logs hold the source, the state and milliseconds only.
+- Claude Code asks before `get_forecast_here` (not allowed ahead), since it says whether you're at home. Jarvis reads it like `get_forecast`.
+
 ### Jarvis's spend
 The spend watcher (record 0114) adds up what Jarvis spends of your Anthropic API credit, from his own answer log, and warns your phone when it nears a limit you set. Two switches, both off by default; with either off nothing changes, `GET /spend` is a 404 that says so, and Jarvis neither adds anything up nor tells the hub.
 - `SPEND` in `api/.env`: `off` unless set, or `on`. It needs `NTFY_TOPIC`, since the warnings go to your phone.

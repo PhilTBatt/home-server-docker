@@ -50,3 +50,8 @@ test("the phone asks for GET /mail only when the features list says mail, and th
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(index, /<section id="mail-card"[^]*?<a class="sign-in-link" href="google.html">Google sign-in<\/a>[^]*?<\/section>/);
 });
+
+test("the phone asks for GET /forecast/here only when the features list says forecastHere", () => {
+  assert.match(app, /async function loadHere\(\) \{\n  if \(knownFeatures\?\.forecastHere !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[forecastHere\]/);
+});

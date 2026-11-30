@@ -68,6 +68,7 @@ const readPaths: Record<string, string> = {
   get_deal_page: "/deals/ai/page",
   get_forecast: "/forecast",
   get_forecast_compare: "/forecast/compare",
+  get_forecast_here: "/forecast/here",
   get_image_updates: "/image-updates",
   get_sky: "/sky",
   get_steam: "/steam",
@@ -1547,5 +1548,17 @@ test("get_places is offered only with MCP_PLACES on, with or without the actions
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_places", {});
   assert.deepEqual(fake.calls, ["GET /location/places"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_forecast_here asks GET /forecast/here, returns it as text, and says it never gives a coordinate, sends nothing from home, rounds and limits its asks, its credit, its switches and its 404", async () => {
+  const page = { on: true, where: "away", forecastFor: "here", why: null, lastSeen: "2026-11-30T12:00:00.000Z", forecast: { source: "openmeteo", state: "ok", why: null, fetchedAt: "2026-11-30T12:01:00.000Z", stale: false, now: null, hours: [], days: [] }, summary: "Rain likely from 14:00 (70%)", home: "7\u00b0C and cloudy now", credit: "Weather data by Open-Meteo.com" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_forecast_here");
+  for (const words of [/never a coordinate/, /home, away, unknown/, /guest/, /forecastFor/, /within 2 km of it nothing is sent/, /at least 1 km across/, /once every 2 minutes and 60 times a day/, /15 minutes/, /credit/, /only reads/, /whether he's at home/, /FORECAST_HERE, off by default/, /FORECAST and LOCATION/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_forecast_here", {});
+  assert.deepEqual(fake.calls, ["GET /forecast/here"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });

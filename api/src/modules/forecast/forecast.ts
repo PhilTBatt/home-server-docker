@@ -45,8 +45,8 @@ export const forecastWhys = {
   waiting: "The hub hasn't asked yet",
 } as const;
 
-type Kept = { fetched: Fetched; at: number } | null;
-type Slot = { state: "ok" | "failed" | "waiting"; why: string | null; kept: Kept };
+export type Kept = { fetched: Fetched; at: number } | null;
+export type Slot = { state: "ok" | "failed" | "waiting"; why: string | null; kept: Kept };
 
 function hourStart(at: number): number {
   return Math.floor(at / hourMs) * hourMs;

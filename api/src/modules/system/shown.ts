@@ -19,6 +19,7 @@ const shownSources = {
   connections: (config: Config) => config.connections?.on === true,
   privacy: (config: Config) => config.privacy?.on === true,
   location: (config: Config) => config.location?.on === true,
+  forecastHere: (config: Config) => config.forecastHere?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;
