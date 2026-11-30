@@ -6,6 +6,7 @@ export const preactFolder = "./dist/";
  * @typedef {import("./wall-pages.js").PageMapView} PageMapView
  * @typedef {{ drawPageMap: (box: HTMLElement, view: PageMapView) => void, forgetPageMap: (box: HTMLElement) => void }} PageMapDrawer
  * @typedef {{ drawMorning: (box: HTMLElement, view: import("./wall-morning.js").MorningPageView) => void, forgetMorning: (box: HTMLElement) => void }} MorningDrawer
+ * @typedef {{ drawLeave: (box: HTMLElement, view: import("./wall-train.js").LeavePageView) => void, forgetLeave: (box: HTMLElement) => void, drawTrains: (box: HTMLElement, view: import("./wall-train.js").TrainPageView, by: string) => void, forgetTrains: (box: HTMLElement) => void }} TrainDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  */
 
@@ -81,4 +82,14 @@ export function isSetsDrawer(views) {
  */
 export function isMorningDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawMorning?: unknown }} */ (views).drawMorning) === "function" && typeof (/** @type {{ forgetMorning?: unknown }} */ (views).forgetMorning) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is TrainDrawer}
+ */
+export function isTrainDrawer(views) {
+  if (typeof views !== "object" || views === null) return false;
+  const named = /** @type {Record<string, unknown>} */ (views);
+  return ["drawLeave", "forgetLeave", "drawTrains", "forgetTrains"].every((name) => typeof named[name] === "function");
 }

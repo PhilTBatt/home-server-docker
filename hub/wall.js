@@ -12,8 +12,9 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isMorningDrawer, isPageMapDrawer, isSetsDrawer } from "./wall-preact.js";
+import { createPreactPages, isMorningDrawer, isPageMapDrawer, isSetsDrawer, isTrainDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
+import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -77,6 +78,7 @@ export const fitButtonMs = 5_000;
 export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "gm-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
+fullPages.push("tn-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -121,6 +123,7 @@ const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speaking
 /** @typedef {{ box: HTMLElement, ring: HTMLElement, head: HTMLElement }} TimerParts */
 /** @type {{ known: import("./wall-logic.js").WallTimer[], on: boolean, gone: number, done: boolean, othersKey: string, mainKey: string, offsets: number[], parts: TimerParts | null }} */
 const bigTimer = { known: [], on: false, gone: -1, done: false, othersKey: "", mainKey: "", offsets: [], parts: null };
+const leaving = { wanted: false, on: false };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
@@ -165,7 +168,7 @@ async function readDetails(id, mode) {
 function followDetails(now) {
   const mode = state.picture?.mode ?? null;
   Object.assign(detail, guestUnseen(detail, mode));
-  const id = pages.opened?.page.id ?? (document.body.classList.contains("morning-on") && state.picture?.homeDay === undefined ? "train" : null);
+  const id = pages.opened?.page.id ?? (leaving.wanted || (document.body.classList.contains("morning-on") && state.picture?.homeDay === undefined) ? "train" : null);
   if (id === null || !detailPages.includes(id) || detail.asking) return;
   if (!detailsDue(detail, id, now, mode)) return;
   void readDetails(id, mode);
@@ -569,6 +572,7 @@ function jarvisSpot() {
   if (picture?.phase === "bedtime" || state.resting) return bedtimeSpot;
   if (bigTimer.on) return bigTimerSpot;
   if (stage.classList.contains("ps-shown")) return centre;
+  if (leaving.on) return leaveSpot;
   return pages.opened === null && currentMiddle() === null ? centre : aside;
 }
 
@@ -684,6 +688,7 @@ function showCard(now) {
   const brainShown = showBrain(open, now);
   const timelineShown = showTimeline(open, now);
   const pagesShown = showPageMap(open, now);
+  const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
   const phoneShown = showPhone(open, now);
   const networkShown = showNetwork(open, now);
@@ -703,7 +708,7 @@ function showCard(now) {
   const calendarShown = showCalendar(open, now);
   const mailShown = showMail(open, now);
   const setsShown = showSets(open, now);
-  if (setsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1529,6 +1534,78 @@ function showPhone(open, now) {
 const preactPages = createPreactPages((url) => import(url));
 
 /**
+ * @param {WallPicture | null} picture
+ * @param {number} now
+ * @param {boolean} lookingUp
+ * @returns {boolean}
+ */
+function showLeave(picture, now, lookingUp) {
+  const box = byId("ln");
+  const into = byId("ln-box");
+  const got = picture === null ? null : /** @type {{ leave?: unknown }} */ (picture).leave;
+  const leave = isWallLeave(got) ? got : null;
+  leaving.wanted = leaveWanted({ leave, now, opened: pages.opened !== null, lookingUp, bedtime: picture?.phase === "bedtime", guest: picture?.mode === "guest" });
+  const views = leaving.wanted ? preactPages.viewsFor(picture, "wall-train-view") : null;
+  const drawer = isTrainDrawer(views) ? views : null;
+  const on = leave !== null && leaving.wanted && drawer !== null;
+  document.body.classList.toggle("ln-on", on);
+  box.hidden = !on;
+  box.setAttribute("aria-hidden", String(!on));
+  if (leave === null || drawer === null || !on) {
+    if (into.dataset.shown !== undefined) {
+      delete into.dataset.shown;
+      const loaded = preactPages.loaded("wall-train-view");
+      if (isTrainDrawer(loaded)) loaded.forgetLeave(into);
+    }
+    return false;
+  }
+  const shownDetails = detailsShown(detail, "train", Date.now());
+  const view = leavePageView(leave, isTrainMore(shownDetails) ? shownDetails : null, { now, clock: londonClock(new Date(now)) });
+  const key = JSON.stringify(view);
+  if (into.dataset.shown !== key) {
+    into.dataset.shown = key;
+    drawer.drawLeave(into, view);
+  }
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showTrains(open, now) {
+  const box = byId("tn");
+  const into = byId("tn-box");
+  const got = open?.page.id === "train" ? detailsShown(detail, "train", Date.now()) : null;
+  const details = isTrainMore(got) ? got : null;
+  const views = details === null ? null : preactPages.viewsFor(state.picture, "wall-train-view");
+  const drawer = isTrainDrawer(views) ? views : null;
+  const shown = open !== null && details !== null && drawer !== null;
+  stage.classList.toggle("tn-shown", shown);
+  box.hidden = !shown;
+  if (open === null || details === null || drawer === null) {
+    if (into.dataset.shown !== undefined) {
+      delete into.dataset.shown;
+      const loaded = preactPages.loaded("wall-train-view");
+      if (isTrainDrawer(loaded)) loaded.forgetTrains(into);
+    }
+    return false;
+  }
+  byId("tn-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const leave = /** @type {{ leave?: unknown }} */ (state.picture ?? {}).leave;
+  const focus = isWallLeave(leave) ? leave.train : (state.picture?.train?.leaves ?? null);
+  const view = trainPageView(details, { checkedAt: detail.at === "" ? "" : londonClock(new Date(detail.at)), focus, guest: state.picture?.mode === "guest" });
+  const by = byLine(open.page.by) || "On the wall";
+  const key = JSON.stringify([by, view]);
+  if (into.dataset.shown !== key) {
+    into.dataset.shown = key;
+    drawer.drawTrains(into, view, by);
+  }
+  return true;
+}
+
+/**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
  * @returns {boolean}
@@ -2147,7 +2224,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !fullPages.some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !document.body.classList.contains("ln-on") && !fullPages.some((name) => stage.classList.contains(name))) {
     list.push(...pointable(pages.boxes, pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
@@ -3292,23 +3369,24 @@ export function render() {
   document.body.classList.toggle("looking-up", lookUpOn);
   byId("lu").setAttribute("aria-hidden", String(!lookUpOn));
   if (lookUpOn && lookUp !== null) showLookUp(lookUp);
-  bigTimer.on = bigTimerShown({ on: picture?.bigTimer === true, view: bigView, opened: pages.opened !== null, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
+  leaving.on = showLeave(picture, now, lookUpOn);
+  bigTimer.on = !leaving.on && bigTimerShown({ on: picture?.bigTimer === true, view: bigView, opened: pages.opened !== null, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
   document.body.classList.toggle("big-timer", bigTimer.on);
   if (bigTimer.on || bigTimer.parts !== null) timerParts().box.setAttribute("aria-hidden", String(!bigTimer.on));
   if (bigTimer.on && bigView !== null) showBigTimer(bigView, needsLine(picture?.items ?? []));
-  const chosen = bigTimer.on ? null : wanted;
+  const chosen = bigTimer.on || leaving.on ? null : wanted;
   const music = isWallMusic(picture?.music) ? picture.music : null;
-  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null || bigTimer.on, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
+  const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null || bigTimer.on || leaving.on, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
   document.body.classList.toggle("music-on", musicOn);
   musicBars.set(barsLive({ on: picture?.musicBars === true, musicOn, muted: state.jarvis?.muted ?? null, still: stillNow(stillMotion.matches, picture), hidden: document.hidden }));
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
-  showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
+  showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showGame(picture, now, lookUpOn);
   showSpark(picture, now);
   const spot = jarvisSpot();
-  const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : 1;
+  const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : leaving.on ? leaveSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;
-  jarvisBox.classList.toggle("centred-off", chosen !== null || bigTimer.on || pages.opened !== null || picture?.phase !== "daytime" || state.resting);
+  jarvisBox.classList.toggle("centred-off", chosen !== null || bigTimer.on || leaving.on || pages.opened !== null || picture?.phase !== "daytime" || state.resting);
   const quietPoses = ["waiting", "guest", "done", "sleepy", "muted"];
   sun.hidden = (picture?.playing ?? null) === null || !quietPoses.includes(pose);
   const counting = picture === null ? null : countdownOf(picture.timers, now);
@@ -3746,7 +3824,7 @@ function topFrame(at) {
 }
 
 function topTick() {
-  const showing = topShows({ hidden: document.hidden, resting: state.resting, fullPage: fullPages.some((name) => stage.classList.contains(name)), paired: login.hidden === true }, topSwitch(state.picture) === "off" ? null : sky.top, sky.look);
+  const showing = topShows({ hidden: document.hidden, resting: state.resting, fullPage: fullPages.some((name) => stage.classList.contains(name)) || document.body.classList.contains("ln-on"), paired: login.hidden === true }, topSwitch(state.picture) === "off" ? null : sky.top, sky.look);
   const layout = `${stage.className}|${document.body.className}|${card.hidden}|${pages.opened?.page.id ?? ""}`;
   if (layout !== sky.layout) {
     sky.layout = layout;

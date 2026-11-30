@@ -98,6 +98,7 @@ export type WallSettings = {
   preact?: true;
   pageSets?: true;
   morningR9?: true;
+  leaveR9?: true;
   voice?: true;
   games?: true;
   musicBars?: true;
@@ -412,6 +413,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.pageSets === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_PAGE_SETS (on needs WALL=on and WALL_PREACT=on too)");
   if (readChoice("WALL_MORNING_R9", ["off", "on"] as const, false) === "on") wall.morningR9 = true;
   if (wall.morningR9 === true && wall.preact !== true) notAllowed.push("WALL_MORNING_R9 (on needs WALL_PREACT=on too)");
+  if (readChoice("WALL_LEAVE_R9", ["off", "on"] as const, false) === "on") wall.leaveR9 = true;
   if (readChoice("WALL_VOICE", ["off", "on"] as const, false) === "on") wall.voice = true;
   if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL=on too)");
   if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;

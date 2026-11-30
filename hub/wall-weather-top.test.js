@@ -162,7 +162,7 @@ test("the top edge's tick draws only while the wall is awake, through one pure c
   assert.equal(topShows(wall, null, look), false, "nothing to draw before an answer");
   assert.equal(topShows(wall, top({ intensity: 0, sky: "cloudy", windMph: 3 }), topLook(top({ intensity: 0, sky: "cloudy", windMph: 3 }), { still: false })), false, "a still grey sky draws nothing");
   const tick = body("topTick");
-  assert.match(tick, /const showing = topShows\(\{ hidden: document\.hidden, resting: state\.resting, fullPage: fullPages\.some\(\(name\) => stage\.classList\.contains\(name\)\), paired: login\.hidden === true \}/);
+  assert.match(tick, /const showing = topShows\(\{ hidden: document\.hidden, resting: state\.resting, fullPage: fullPages\.some\(\(name\) => stage\.classList\.contains\(name\)\) \|\| document\.body\.classList\.contains\("ln-on"\), paired: login\.hidden === true \}/);
   assert.ok(tick.indexOf("const showing = topShows(") < tick.indexOf("requestAnimationFrame"));
 });
 

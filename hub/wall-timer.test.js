@@ -220,8 +220,8 @@ test("the wall draws it only with the picture's bigTimer, keeps the small ring o
   assert.match(js, /const bigView = picture\?\.bigTimer === true \? bigTimerView\(/);
   assert.match(js, /bigTimer\.known = picture\.bigTimer === true \? rememberTimers\(bigTimer\.known, picture\) : \[\];/);
   assert.match(js, /countdown\.toggleAttribute\("hidden", counting === null \|\| picture\?\.phase === "bedtime" \|\| bigTimer\.on\);/);
-  assert.match(js, /const chosen = bigTimer\.on \? null : wanted;/);
-  assert.match(js, /middle: chosen !== null \|\| bigTimer\.on,/, "music steps aside for it");
+  assert.match(js, /const chosen = bigTimer\.on \|\| leaving\.on \? null : wanted;/);
+  assert.match(js, /middle: chosen !== null \|\| bigTimer\.on \|\| leaving\.on,/, "music steps aside for it");
   assert.match(js, /!document\.body\.classList\.contains\("big-timer"\)/, "the pointer skips the hidden orbit");
   assert.match(js, /hidden: pages\.privateNow\.includes\("reminder"\)/);
 });

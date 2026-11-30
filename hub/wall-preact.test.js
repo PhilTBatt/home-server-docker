@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isMorningDrawer, isPageMapDrawer, isPreactWall, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isMorningDrawer, isPageMapDrawer, isPreactWall, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -98,4 +98,10 @@ test("the wall draws the map of maps through Preact only when the switch says so
   assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-pages-view"\);/);
   assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(details\)\}`;/);
   assert.ok(body.indexOf("drawer.drawPageMap(") < body.indexOf("loaded.forgetPageMap(") && body.indexOf("loaded.forgetPageMap(") < body.indexOf('byId("pm-panels").replaceChildren('));
+});
+
+test("the trains views file is used only with all four drawing functions", () => {
+  const fn = () => {};
+  assert.equal(isTrainDrawer({ drawLeave: fn, forgetLeave: fn, drawTrains: fn, forgetTrains: fn }), true);
+  for (const views of [null, {}, drawer, { drawLeave: fn, forgetLeave: fn, drawTrains: fn }, { drawLeave: fn, forgetLeave: fn, drawTrains: fn, forgetTrains: "x" }]) assert.equal(isTrainDrawer(views), false);
 });

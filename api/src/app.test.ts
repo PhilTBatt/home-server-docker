@@ -2718,3 +2718,29 @@ test("with GMAIL on, the mail page is listed with show me my email, gives unread
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "mail"));
   assert.equal((await off.inject({ method: "GET", url: "/mail", headers: goodHeader })).statusCode, 404);
 });
+
+test("with WALL_PREACT and WALL_LEAVE_R9 both on, the wall's picture gets the leave page and the train page its walk, fallbacks and moves; with either off, both are exactly as before", async () => {
+  const due = new Date(Date.now() + 10 * 60_000).toISOString();
+  const view = { state: "waiting" as const, day: "2026-12-01", usual: "07:14", train: "07:14", expected: "07:20", platform: "1", usualCancelled: false, leaveAt: "07:08", lastCall: "07:12", stoppedBy: null, board: "live" as const };
+  const nudge = { see: () => {}, tick: async () => "waiting" as const, stop: () => {}, watchHome: () => {}, load: async () => {}, view: () => view, timer: () => ({ text: "Leave for the 07:14", due, from: due }) };
+  const trains = async () => ({ from: "Northgate", via: "Midtown", to: "Southfield", walk: 4, messages: [], journeys: [{ leaves: "07:14", expected: "07:20", cancelled: false, bus: false, platform: "1", arrives: "07:24", arrivesExpected: "07:30", tight: null, best: { leaves: "07:33", expected: "On time", platform: "15", arrives: "08:21", arrivesExpected: "On time", change: 3, bus: false }, fallback: null }] });
+  const leave = { nudge: true, train: "07:14", walk: 12, spare: 4, link: null };
+  const read = async (wall: Partial<Config["wall"]>) => {
+    const app = await buildRealApp({ logger: false, config: { ...config, leave, wall: { ...config.wall, ...wall } }, leave: nudge, wallSources: { trains } });
+    const auth = { authorization: `Bearer ${config.wall.token}` };
+    const picture = (await app.inject({ method: "GET", url: "/wall", headers: auth })).json();
+    const page = (await app.inject({ method: "GET", url: "/wall/pages/train", headers: auth })).json();
+    await app.close();
+    return { picture, page: page.details };
+  };
+  for (const wall of [{}, { preact: true as const }, { leaveR9: true as const }]) {
+    const { picture, page } = await read(wall);
+    assert.equal("leave" in picture, false, JSON.stringify(wall));
+    assert.equal("walk" in page, false);
+    assert.equal("fallback" in page.rows[0], false);
+  }
+  const { picture, page } = await read({ preact: true, leaveR9: true });
+  assert.deepEqual(picture.leave, { kind: "leave", usual: "07:14", train: "07:14", expected: "07:20", late: 6, platform: "1", leaveAt: "07:08", plannedLeaveAt: "06:58", lastCall: "07:12", due, walk: 12, spare: 4, usualCancelled: false, board: "live" });
+  assert.equal(page.walk, 4);
+  assert.deepEqual([page.rows[0].fallback, page.rows[0].platformWas, page.rows[0].changeWas, page.rows[0].change.platformWas], [null, null, null, null]);
+});

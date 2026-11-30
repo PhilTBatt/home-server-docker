@@ -18,6 +18,8 @@ import type { ChangeFeed } from "./modules/trains/changes.js";
 import type { OnBoard } from "./modules/trains/change-watch.js";
 import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
+import { withLeavePage } from "./modules/trains/leave-page.js";
+import { londonNow } from "./modules/trains/alerts.js";
 import { leaveRoute } from "./modules/trains/leave-routes.js";
 import { createTrams, type TramsView } from "./modules/trams/board.js";
 import { tramOfTrain, withTrams } from "./modules/trams/legs.js";
@@ -57,7 +59,7 @@ import type { WallVoice } from "./modules/wall/voice.js";
 import { loudness } from "./modules/wall/loudness-routes.js";
 import type { LoudnessStore } from "./modules/wall/loudness.js";
 import type { Wand } from "./modules/wand/wand.js";
-import { trainPage } from "./modules/wall/page-data.js";
+import { createTrainSeen, trainPage, trainPageMore } from "./modules/wall/page-data.js";
 import { serverMapPage } from "./modules/wall/server-map.js";
 import { createJarvisSwitches, switchboardPage } from "./modules/wall/switchboard.js";
 import { createTally, readBootTime, securityPage, type Tally } from "./modules/wall/security.js";
@@ -302,7 +304,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.wallSources,
   };
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
-  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, preact: options.config.wall.preact === true, morningR9: features.morning && options.config.wall.morningR9 === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true, backupStaleDays: options.config.backupExpected?.staleDays }, new Date()), whoHome), leaveNudge), teaching));
+  const leaveR9 = features.wall && options.config.wall.preact === true && options.config.wall.leaveR9 === true;
+  const picture = keptPicture(withTeachCard(() => withLeavePage(withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, preact: options.config.wall.preact === true, morningR9: features.morning && options.config.wall.morningR9 === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true, backupStaleDays: options.config.backupExpected?.staleDays }, new Date()), whoHome), leaveNudge), leaveR9 ? leaveNudge : undefined, options.config.leave), teaching));
   const wallPicture = lockdownStore === undefined ? picture : withLockdown(picture, () => lockdownStore.locked());
   const phoneLogin = async (request: FastifyRequest): Promise<string | null> => {
     if (request.headers.authorization !== undefined || loginSessions === undefined) return null;
@@ -387,9 +390,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   if (forecastReader !== undefined && morningR9 && shown.forecast === undefined) shown.forecast = () => forecastReader.read();
   app.register(skyRoutes, { prefix: "/sky", sky: skyReader });
   app.register(skyWall, { prefix: "/wall/sky", sky: skyReader });
+  const trainSeen = createTrainSeen();
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
-    train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
+    train: trainsShown === undefined ? undefined : leaveR9 ? async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day) : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
     how: async () => howPage(features, jarvisSwitches.view(Date.now()), timingsStore?.summary(new Date())),
