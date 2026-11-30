@@ -27,6 +27,11 @@ test("with UPDATE_WATCH on the features list says imageUpdates, so the phone pag
   assert.equal(featuresShown({ ...config, updateWatch: { on: true } }, false).imageUpdates, true);
 });
 
+test("with DECK on the features list says deck, so the phone page asks for GET /deck only then", async () => {
+  assert.equal("deck" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ deck: { on: true, keys: 6 } })).deck, true);
+});
+
 test("with EXPLAIN on the features list says explain, so the phone page asks for GET /explain/latest only then", async () => {
   assert.equal("explain" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ features: { ...config.features, chores: true }, explain: { on: true } })).explain, true);

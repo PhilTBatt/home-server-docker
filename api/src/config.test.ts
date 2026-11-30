@@ -1382,3 +1382,12 @@ test("GUEST_WIFI's settings are refused by name, never repeating the network's n
   assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "x".repeat(33), WIFI_PASSWORD: "seven77" }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: WIFI_SSID (the main network's name as phones see it: 1 to 32 bytes, no control characters or spaces at either end), WIFI_PASSWORD (the main network's WPA password: 8 to 63 printable characters)" && !error.message.includes("seven77"));
   assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass", MODES: "off" }), { message: "Settings in api/.env with a value that isn't allowed: GUEST_WIFI (on needs WALL=on and MODES=on too, since the code only shows in guest mode)" });
 });
+
+test("DECK is left out unless set to on, DECK_KEYS is 15 unless set, a real Stream Deck's key count, and anything else is refused", () => {
+  assert.equal(readConfig(complete).deck, undefined);
+  assert.equal(readConfig({ ...complete, DECK: "off", DECK_KEYS: "99" }).deck, undefined, "the key count isn't read while the deck is off");
+  assert.deepEqual(readConfig({ ...complete, DECK: "on" }).deck, { on: true, keys: 15 });
+  for (const keys of [6, 8, 15, 32]) assert.deepEqual(readConfig({ ...complete, DECK: "on", DECK_KEYS: String(keys) }).deck, { on: true, keys });
+  assert.throws(() => readConfig({ ...complete, DECK: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: DECK (off or on)" });
+  for (const keys of ["12", "36", "15 "]) assert.throws(() => readConfig({ ...complete, DECK: "on", DECK_KEYS: keys }), { message: "Settings in api/.env with a value that isn't allowed: DECK_KEYS (how many keys the deck has, like a real Stream Deck: 6, 8, 15 or 32)" }, keys);
+});

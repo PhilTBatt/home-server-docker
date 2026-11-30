@@ -17,6 +17,7 @@ import { readWhoHome, type WhoHomeSettings } from "./modules/whohome/settings.js
 import { defaultBatchMinutes, leastBatchMinutes, mostBatchMinutes, readBatchMinutes, type BatchSettings } from "./modules/notify/batch.js";
 import { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./modules/chores/nightly-settings.js";
 import { validSsid, validWifiPassword, type GuestWifiSettings } from "./modules/wifi/wifi.js";
+import { readDeckKeys, type DeckSettings } from "./modules/deck/deck.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
 export type Features = {
@@ -128,6 +129,7 @@ export type Config = {
   memoryWatch?: { on: true };
   updateWatch?: { on: true };
   guestWifi?: GuestWifiSettings;
+  deck?: DeckSettings;
   features: Features;
 };
 
@@ -470,6 +472,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const wifiPassword = guestWifiOn ? read("WIFI_PASSWORD", true) : "";
   if (wifiPassword !== "" && !validWifiPassword(wifiPassword)) notAllowed.push("WIFI_PASSWORD (the main network's WPA password: 8 to 63 printable characters)");
   if (guestWifiOn && !(features.wall && features.modes)) notAllowed.push("GUEST_WIFI (on needs WALL=on and MODES=on too, since the code only shows in guest mode)");
+  const deckOn = readChoice("DECK", ["off", "on"] as const, false) === "on";
+  const deckKeys = readDeckKeys(deckOn ? read("DECK_KEYS", false) : "");
+  if (deckKeys === null) notAllowed.push("DECK_KEYS (how many keys the deck has, like a real Stream Deck: 6, 8, 15 or 32)");
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -477,5 +482,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), features };
 }

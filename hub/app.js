@@ -7,6 +7,7 @@ import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
+import { deckTab, showDeckSwitches } from "./deck-tab.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -79,6 +80,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} alerts
  * @property {boolean} [imageUpdates]
  * @property {boolean} heartbeat
+ * @property {boolean} [deck]
  * @property {boolean} dailySummary
  * @property {boolean} memoryInbox
  * @property {boolean} memoryUpload
@@ -516,7 +518,7 @@ const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", w
 /** @type {number | undefined} */ let phoneRingingTimer;
 let lastTrainAt = 0;
 const trainEveryMs = 120_000;
-const tabNames = ["home", "media", "deals", "server", "wand"];
+const tabNames = ["home", "media", "deals", "server", "wand", "deck"];
 const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
@@ -538,6 +540,7 @@ function showView(loggedIn) {
   clearInterval(refreshTimer);
   clearInterval(homeTimer);
   if (!loggedIn) wandTab(false);
+  if (!loggedIn) deckTab(false);
 
   if (loggedIn) {
     loadDownloads();
@@ -775,6 +778,7 @@ async function loadSwitches() {
   showDevices(features);
   showImageUpdates(byId("image-updates"), features.imageUpdates === true);
   pairSection.hidden = features.wall !== true;
+  showDeckSwitches(features, features.deck === true);
 }
 
 /**
@@ -1743,6 +1747,7 @@ function showTab(name) {
   if (location.hash !== hash) history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
   window.scrollTo(0, 0);
   wandTab(name === "wand");
+  deckTab(name === "deck");
   if (name === "home") refreshHome();
 }
 

@@ -61,6 +61,7 @@
       "mcp__hub__get_timings",
       "mcp__hub__get_last_patch",
       "mcp__hub__get_patterns",
+      "mcp__hub__get_deck",
       "mcp__hub__get_media",
       "mcp__hub__search_media",
       "mcp__hub__get_catch_up",

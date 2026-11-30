@@ -2247,3 +2247,27 @@ test("with MEMORY_WATCH on, the hub's token reads GET /memory-watch, the wall's 
   const page = (await app.inject({ method: "GET", url: "/wall/pages/memory", cookies: { wall_token: wallToken } })).json().details;
   assert.deepEqual([page.kind, page.memoryPct, page.top.length, page.containersMB], ["memory", 80, 1, 900]);
 });
+
+test("with DECK off, GET /deck and POST /deck/press are 404s saying how to switch it on", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  for (const [method, url] of [["GET", "/deck"], ["POST", "/deck/press"]] as const) {
+    const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? { button: "back" } : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The deck is switched off: set DECK to on in api/.env" }]);
+  }
+});
+
+test("with DECK on, the hub's token counts presses and reads them with the deck's size, and the wall's token can do neither", async () => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const deckFile = join(await mkdtemp(join(tmpdir(), "b86app-")), "presses.json");
+  const app = await buildRealApp({ logger: false, config: { ...config, deck: { on: true, keys: 32 } }, deckFile });
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "POST", url: "/deck/press", payload: { button: "back" }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "GET", url: "/deck", ...auth })).statusCode, 401);
+  }
+  const pressed = await app.inject({ method: "POST", url: "/deck/press", headers: goodHeader, payload: { button: "page-weather" } });
+  assert.deepEqual([pressed.statusCode, pressed.json()], [200, { button: "page-weather", presses: 1, saved: true }]);
+  const view = (await app.inject({ method: "GET", url: "/deck", headers: goodHeader })).json();
+  assert.deepEqual([view.keys, view.model, view.columns, view.rows, view.total, view.most], [32, "XL", 8, 4, 1, [{ button: "page-weather", presses: 1 }]]);
+});

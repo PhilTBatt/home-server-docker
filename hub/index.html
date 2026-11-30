@@ -264,6 +264,32 @@
         </div>
       </div>
 
+      <div id="tab-deck" class="tab" hidden>
+        <h1>Deck</h1>
+        <p id="deck-model" class="small">Checking the deck...</p>
+        <section id="deck-off" class="card" hidden>
+          <h2>The deck is switched off</h2>
+          <p>The hub's DECK switch is off. Turn on DECK in the hub's settings to try a Stream Deck in software.</p>
+        </section>
+        <div id="deck-on" hidden>
+          <div id="deck-grid" class="deck-grid" role="group" aria-label="The deck's keys"></div>
+          <div id="deck-ask" class="card deck-ask" hidden>
+            <p id="deck-question"></p>
+            <div class="pair">
+              <button id="deck-yes" type="button">Yes</button>
+              <button id="deck-no" class="plain" type="button">No</button>
+            </div>
+          </div>
+          <p id="deck-status" class="small deck-status" aria-live="polite">Tap a key. Keys with a dot ask first.</p>
+          <section class="card" aria-labelledby="deck-most-heading">
+            <h2 id="deck-most-heading">Most pressed</h2>
+            <p id="deck-count" class="small"></p>
+            <ol id="deck-most" class="deck-most" hidden></ol>
+            <p id="deck-size" class="small" hidden></p>
+          </section>
+        </div>
+      </div>
+
       <dialog id="note-dialog" aria-labelledby="note-heading">
         <div id="brain" hidden>
           <h2 id="note-heading">Note to brain</h2>
@@ -313,6 +339,7 @@
           <button id="tab-button-deals" type="button" data-tab="deals"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg><span>Deals</span></button>
           <button id="tab-button-server" type="button" data-tab="server"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"></rect><rect x="3" y="14" width="18" height="7" rx="2"></rect><path d="M7 6.5h.01M7 17.5h.01"></path></svg><span>Server</span></button>
           <button id="tab-button-wand" type="button" data-tab="wand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 11-11"></path><path d="M17 3v3M20.5 6.5 18.4 8.6M21 12h-3M14 2.5l1 2"></path><circle cx="17" cy="7" r="1"></circle></svg><span>Wand</span></button>
+          <button id="tab-button-deck" type="button" data-tab="deck" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="5" height="5" rx="1"></rect><rect x="9.5" y="5" width="5" height="5" rx="1"></rect><rect x="16" y="5" width="5" height="5" rx="1"></rect><rect x="3" y="14" width="5" height="5" rx="1"></rect><rect x="9.5" y="14" width="5" height="5" rx="1"></rect><rect x="16" y="14" width="5" height="5" rx="1"></rect></svg><span>Deck</span></button>
         </nav>
       </div>
     </section>

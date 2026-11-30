@@ -52,6 +52,7 @@ const readPaths: Record<string, string> = {
   get_timings: "/timings",
   get_last_patch: "/teach/latest",
   get_patterns: "/patterns",
+  get_deck: "/deck",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -1065,6 +1066,18 @@ test("update_container is an action only, takes one container from the fixed lis
   assert.deepEqual(fake.calls, []);
   await callTool("update_container", { service: "seerr" });
   assert.deepEqual(fake.calls, ["POST /image-updates/seerr/update"]);
+});
+
+test("get_deck asks GET /deck, returns it as text, and says what the deck is, its sizes, its buttons, that it counts numbers only, which ask first, that it only reads, its switch and its 404", async () => {
+  const page = { keys: 15, model: "MK.2", columns: 5, rows: 3, buttons: ["back", "music-next"], presses: { back: 1, "music-next": 2 }, total: 3, most: [{ button: "music-next", presses: 2 }, { button: "back", presses: 1 }], since: "2026-11-29T12:00:00.000Z" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_deck");
+  for (const words of [/Stream Deck/, /before buying/, /6, 8, 15 or 32/, /Mini, Neo, MK\.2 or XL/, /find-phone, projector-on/, /page-remember/, /numbers only/, /after the yes for find-phone, projector-off, mode-guest and mode-away/, /a 0 can mean it wasn't there/, /only reads/, /DECK, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_deck", {});
+  assert.deepEqual(fake.calls, ["GET /deck"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
 test("get_reminders says a timer Phil asked for carries timer true, and other reminders have no timer key", async () => {

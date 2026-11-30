@@ -699,6 +699,14 @@ The rules, kept by the hub: at most one offer a London day, none in bedtime or g
 
 `GET /patterns` (the hub's token, never the wall's) gives `patterns` (each a `key`, `kind`, `seen`, `offer` and `at`), `offerable`, `blocked` (`bedtime`, `guest` or `offered today`), today's `offered`, `since` and `days`. Claude Code and Jarvis read it with `get_patterns`; `offer_pattern` and `accept_pattern` ask first in Claude Code.
 
+### The deck
+`DECK` (`off` unless set, or `on`) adds a Deck tab to the phone page: a grid of big buttons laid out like a real Stream Deck, so you can see which buttons you'd really press before buying one. Off, the tab's button isn't there, `GET /deck` and `POST /deck/press` are 404s, the phone page doesn't ask for them (it asks only when `GET /system/features` lists `deck`), and nothing else changes.
+- `DECK_KEYS`: how many keys, like a real Stream Deck: `6` (Mini, 3 by 2), `8` (Neo, 4 by 2), `15` (MK.2, 5 by 3, the default) or `32` (XL, 8 by 4; on a phone narrower than 480px it's drawn 4 by 8, so each key is big enough to press). Elgato's comparison page lists those key counts (checked 29 Nov 2026); it doesn't give the grids, which are from the decks themselves.
+- The keys, in order: Wall back, Find phone, Projector on, Projector off, Play / pause, Next song, 5 min timer, 25 min timer, the six modes, and Today, Weather, Server, Music and Remember opened on the wall. Each uses the route the hub already has for it (`POST /wall/page/back`, `/phone/find`, `/projector/power`, `/spotify/play`, `/pause` and `/next`, `/reminders`, `/mode` with `"by": "phone"`, `/wall/page`), so each still follows its own switch and rules; a key whose switch is off isn't drawn, and a page key only while the wall lists that page. Pages opened from the deck say "From your phone" on the wall, like the wand's.
+- Find phone, Projector off, Guest and Away have a dot and ask first, on the phone: Yes does it, No or 8 seconds without an answer does nothing.
+- More keys than the deck has: the last key is More, which turns to the next page of keys, as a real deck's folders do.
+- Each press that's sent (after its yes, even if the hub then refuses it) is counted by `POST /deck/press` with `{"button": "<id>"}`, the hub's token only. The counts are numbers per button id and the time of the first, in `api/data/deck/presses.json` (mode 600), never anything else. `GET /deck` (the hub's token) gives `keys`, `model`, `columns`, `rows`, `buttons`, `presses`, `total`, `most` (up to 5) and `since`; the tab shows the most pressed and the smallest real deck that would hold the buttons you've used. Jarvis and Claude Code read it with `get_deck`. To start the counts again, delete the file and restart the API.
+
 ### Jarvis's settings
 Lines in `jarvis/.env`. Jarvis prints the `JARVIS_` ones in one line when he starts.
 - `ANTHROPIC_API_KEY`: required.

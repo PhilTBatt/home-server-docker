@@ -905,3 +905,129 @@ dialog::backdrop {
   font-size: 0.7rem;
   color: var(--muted);
 }
+
+.tabs:has(#tab-button-deck:not([hidden])) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.tabs:has(#tab-button-deck:not([hidden])):has(.talk:not([hidden])) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 72px repeat(4, minmax(0, 1fr));
+}
+
+.tabs #tab-button-deck[hidden],
+#deck-on[hidden],
+.deck-ask[hidden],
+.deck-most[hidden],
+#deck-size[hidden] {
+  display: none;
+}
+
+.deck-grid {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 18px;
+  background: #05080d;
+  border: 1px solid var(--line);
+  container-type: inline-size;
+}
+
+.deck-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.deck-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.deck-cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.deck-cols-8 {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.deck-key {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 2px;
+  border-radius: 12px;
+  border: 1px solid #2a3b57;
+  background: #121c2c;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  touch-action: manipulation;
+}
+
+.deck-cols-5 .deck-key {
+  font-size: min(0.64rem, 2.75cqi);
+}
+
+.deck-cols-8 .deck-key {
+  border-radius: 8px;
+  font-size: min(0.56rem, 1.85cqi);
+  padding: 1px;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 480px) {
+  .deck-cols-8 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .deck-cols-8 .deck-key {
+    border-radius: 12px;
+    font-size: 0.64rem;
+    padding: 2px;
+    letter-spacing: normal;
+  }
+}
+
+.deck-key:active:not(:disabled) {
+  background: #1b2a40;
+  border-color: var(--accent);
+}
+
+.deck-blank {
+  display: block;
+  background: #0b111b;
+  border-style: dashed;
+}
+
+.deck-more {
+  color: var(--accent);
+}
+
+.deck-asks::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warm);
+}
+
+.deck-ask {
+  margin-top: 12px;
+  border-color: var(--warm);
+}
+
+.deck-status {
+  min-height: 1.4em;
+  margin: 10px 2px;
+}
+
+.deck-most {
+  margin: 8px 0;
+  padding-left: 1.4rem;
+}
