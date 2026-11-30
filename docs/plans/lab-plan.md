@@ -4,7 +4,7 @@ Written on 30 Nov 2026 for patch 130 (ideas doc items 130 to 133). Patch 130 bui
 
 The lab is for four things (Phil, 30 Nov: "a simulation lab for testing... a safe environment"):
 - **130, now:** the whole hub in lab mode.
-- **131:** trying a batch of patches on real hardware before the server gets them.
+- **131:** trying a batch of patches on real hardware before the server gets them (step 8, `host/lab-try.sh`).
 - **132:** the skill test kits, Jarvis against the fake hub and fake brain, and experiments with a switch each way (5 runs each, Phil's answer).
 - **133:** unattended Claude Code, locked down, so the worst case breaks the lab and never the server.
 
@@ -200,6 +200,26 @@ On the lab, once steps 3 and 4 are done:
 - From inside the lab's API container, the internet isn't there: `wget -T 5 https://example.com` fails.
 - The stand-in's counts (`GET /_lab/counts`, from inside the network) list only addresses it answered or couldn't; there's no other way out to count.
 - In Tailscale's admin console, the policy saves with its tests, and the lab shows the tag `tag:example-lab` (your name for it).
+
+## Step 8: the lab's marker, and trying a batch of patches (patch 131)
+`bash host/lab-try.sh` (record 0159) tries a batch of patches on the lab and writes a report. It refuses unless the lab's marker says this machine is the lab. Make the marker once, on the lab only, after steps 1 to 7:
+
+```
+sudo install -d -m 0755 /etc/home-hub-lab
+echo home-hub-lab | sudo tee /etc/home-hub-lab/marker > /dev/null
+sudo chmod 0644 /etc/home-hub-lab/marker
+```
+
+- `install -d -m 0755` makes the folder, owned by root, which anyone can read and only root can change.
+- `sudo tee` writes the one word as root; `> /dev/null` stops it echoing back.
+- `chmod 0644`: anyone can read it, only root can change it. The script refuses a marker that isn't root's or that anyone else can change, a link, a folder or any other wording.
+
+**Never make this file on the real server.** The script also refuses where `/etc/home-hub` (the backup's settings) or `~/docker/api/.env` exists, or where a container is called `api`, `caddy`, `adguard`, `jellyfin` or `beszel`, so a marker made there by mistake still isn't enough on its own.
+
+A batch is a folder, for example `~/batches/example`: `batch.env` with `base=` and `from=`, the patch files, and `pages.txt` if you want pages other than `/` and `/wall.html`. Then `bash host/lab-try.sh ~/batches/example`. The report is in `~/lab-reports/`, and the README's "Trying patches in the lab" says what's in it.
+
+- **Chrome for the page rehearsals isn't installed by any patch.** Without it the report says `no-chrome` and everything else still runs. Installing Google Chrome or Chromium on the lab is a new package and needs your yes.
+- **What it reaches:** the clone (GitHub, or nothing with `from=bundle`), Docker Hub for `node:26-alpine` and npm's registry for the installs. Every suite and the rehearsal run with no network. The host tests run on the lab itself as you, with the docker group: that's code from the patches, which is what the lab is for.
 
 ## The safe check now, on the real server
 `docker compose -p home-hub-lab -f compose/docker-compose.lab.yaml config --quiet` reads the lab file and checks it, and starts nothing. It reads no `.env` of the real stack and prints nothing when it's right. `bash host/lab.test.sh` checks the file's rules: no ports, no container names, an internal network, only the lab's own folders, every bind read-only, long-form volumes and settings files, read-only filesystems and dropped capabilities, and that `COMPOSE_PROJECT_NAME` isn't set, since it would put the lab under another name. With Docker there, it also checks the file as Compose reads it.
