@@ -84,6 +84,13 @@ test("with GMAIL on the features list says mail, so the phone asks for GET /mail
   assert.equal(featuresShown({ ...config, google: { ...google, gmail: true } }, false).mail, true);
 });
 
+test("with WALL_CAST on (it needs WALL) the features list says cast, so the phone shows its Cast card only then", async () => {
+  assert.equal("cast" in (await featuresOf({})), false);
+  assert.equal("cast" in featuresShown({ ...config, wall: { ...config.wall, cast: true } }, false), false);
+  assert.equal("cast" in featuresShown({ ...config, features: { ...config.features, wall: true } }, false), false);
+  assert.equal((await featuresOf({ features: { ...config.features, wall: true }, wall: { ...config.wall, cast: true } })).cast, true);
+});
+
 test("with WAND on (it needs WALL) the features list says wand, so the phone asks for GET /wand/state only then", async () => {
   assert.equal("wand" in (await featuresOf({})), false);
   assert.equal("wand" in featuresShown({ ...config, wall: { ...config.wall, wand: true } }, false), false);

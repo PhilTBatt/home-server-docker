@@ -1,5 +1,6 @@
 // @ts-check
 import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
+import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
@@ -154,6 +155,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [wrapped]
  * @property {boolean} [wand]
  * @property {boolean} [touch]
+ * @property {boolean} [cast]
  */
 
 /**
@@ -468,6 +470,9 @@ const homeDevicesApp = byId("home-devices-app");
 /** @type {{ page: import("./wall-devices.js").DevicesPage | null, heard: import("./wall-explorer.js").HeardDevice[], screen: { kind: "list" } | { kind: "detail" | "name", id: string }, later: Set<string>, more: boolean }} */
 const devicesApp = { page: null, heard: [], screen: { kind: "list" }, later: new Set(), more: false };
 const projectorCard = byId("projector-card");
+const castCard = byId("cast-card");
+const castFoundText = byId("cast-found");
+const castFoundList = byId("cast-found-list");
 const morningCard = byId("morning-card");
 const morningLine = byId("morning-line");
 const morningTests = byId("morning-tests");
@@ -555,6 +560,8 @@ let playTimeOn = null;
 const commuteCard = byId("commute-card");
 const calendarBox = byId("calendar-card");
 const calendarDays = byId("calendar-days");
+const castEveryMs = 300_000;
+let castAt = 0;
 const calendarEveryMs = 120_000;
 let calendarAt = 0;
 /** @type {boolean | null} */
@@ -1344,6 +1351,63 @@ async function loadHouseMap() {
   if (knownFeatures?.houseMap !== true) return;
   houseCard ??= createHouseCard();
   await houseCard.load();
+}
+
+function showCastWays() {
+  byId("cast-ways").replaceChildren(...castWays(location.host).map((way) => {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = way.title;
+    const how = document.createElement("p");
+    how.className = "small";
+    how.textContent = way.how;
+    item.append(title, how);
+    if (way.open !== null) {
+      const open = document.createElement("a");
+      open.className = "cast-open";
+      open.href = way.open;
+      open.textContent = "Open the wall for casting";
+      item.append(open);
+    }
+    return item;
+  }));
+  byId("cast-note").textContent = castCardNote;
+}
+
+async function loadCastFound() {
+  if (knownFeatures?.explorer !== true) {
+    castFoundText.hidden = true;
+    castFoundList.hidden = true;
+    return;
+  }
+  /** @type {unknown} */
+  let reply = null;
+  try {
+    const response = await fetch("/api/explorer");
+    reply = response.ok ? await response.json().catch(() => null) : null;
+  } catch {
+    reply = null;
+  }
+  const read = readExplorerPage(reply);
+  castFoundText.hidden = false;
+  if (read === null) {
+    castFoundText.textContent = "Couldn't read what the explorer heard.";
+    castFoundList.hidden = true;
+    return;
+  }
+  const found = castFound(read.page.devices);
+  castFoundText.textContent = castFoundLine(found);
+  castFoundList.hidden = found.targets.length === 0;
+  castFoundList.replaceChildren(...found.targets.map((target) => {
+    const item = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = target.name;
+    const how = document.createElement("span");
+    how.className = "small";
+    how.textContent = ` ${target.how}`;
+    item.append(name, how);
+    return item;
+  }));
 }
 
 async function loadHomeExplorer() {
@@ -2417,6 +2481,9 @@ function showHome(features) {
   remindersCard.hidden = features.reminders !== true;
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
+  castCard.hidden = features.cast !== true;
+  castAt = 0;
+  if (features.cast === true) showCastWays();
   showDogs(features.dogLog === true);
   showFootball(features.football === true);
   showDeckbuilder(features.deckbuilder === true);
@@ -2443,6 +2510,10 @@ function refreshHome() {
   if (byId("tab-home").hidden) return;
   if (knownFeatures.reminders === true) loadReminders();
   if (knownFeatures.projector === true) loadProjector();
+  if (knownFeatures.cast === true && Date.now() - castAt >= castEveryMs) {
+    castAt = Date.now();
+    loadCastFound();
+  }
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();

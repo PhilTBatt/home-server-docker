@@ -1002,6 +1002,65 @@ body {
   color: var(--muted);
 }
 
+.wcast {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(520px, 92vw);
+  height: fit-content;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px;
+  border: 1px solid #22314a;
+  border-radius: 20px;
+  background: #080c13;
+  font-size: 18px;
+  z-index: 30;
+}
+
+.wcast[hidden],
+.wcast-note[hidden] {
+  display: none;
+}
+
+.wcast-heading {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 28px;
+}
+
+.wcast-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  color: var(--soft);
+}
+
+.wcast-start {
+  min-height: 52px;
+  border: 1.5px solid var(--accent);
+  border-radius: 26px;
+  background: transparent;
+  color: var(--text);
+  font: 600 18px var(--body);
+}
+
+.wcast-note {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #080c13;
+  color: var(--warm);
+  font-size: 16px;
+  z-index: 30;
+}
+
 .pair-code {
   font-family: var(--heading);
   font-size: 88px;

@@ -299,6 +299,15 @@ test("with MUSIC_BARS the picture says so with musicBars true, and without it th
   assert.deepEqual({ ...on, musicBars: undefined }, { ...off, musicBars: undefined });
 });
 
+test("with WALL_CAST the picture says cast true, and without it the key isn't there, so the picture is as before", async () => {
+  const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
+  assert.equal("cast" in off, false);
+  assert.equal("cast" in (await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, cast: false }, morning)), false);
+  const on = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, cast: true }, morning);
+  assert.equal(on.cast, true);
+  assert.deepEqual({ ...on, cast: undefined }, { ...off, cast: undefined }, "nothing else changes");
+});
+
 test("with WALL_SURFACES the picture says so with surfaces true, and without it the key isn't there, so the picture is as before", async () => {
   const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
   assert.equal("surfaces" in off, false);

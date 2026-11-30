@@ -70,6 +70,7 @@ import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voi
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { startTouch } from "./wall-touch-show.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
+import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
@@ -129,6 +130,10 @@ const sparks = byId("sparks");
 const middle = byId("middle");
 const caption = byId("caption");
 const login = byId("login");
+const castShade = byId("wcast");
+const castNoteLine = byId("wcast-note");
+/** @type {{ asked: boolean, started: boolean, lock: import("./wall-cast.js").AwakeLock | null, noteTimer: number | undefined }} */
+const casting = { asked: castAsked(location.search), started: false, lock: null, noteTimer: undefined };
 const pairCode = byId("pair-code");
 const pairMessage = byId("login-message");
 const setup = byId("setup");
@@ -2388,6 +2393,7 @@ function showMedia(open, now) {
 function targets() {
   /** @type {Target[]} */
   const list = [];
+  if (!castShade.hidden) return list;
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
   else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !document.body.classList.contains("ln-on") && !document.body.classList.contains("g9-on") && !fullPages.some((name) => stage.classList.contains(name))) {
     list.push(...pointable(pages.boxes.filter((one) => !one.key.startsWith("so-")), pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
@@ -4056,6 +4062,7 @@ export function render() {
     setText(byId("quiet-words"), bedtimeLine(picture));
   }
   showExtraSurfaces(picture, look, now, clockNow);
+  showCastShade(picture);
   followDetails(now);
   showCard(now);
   showSetShow(now);
@@ -4754,6 +4761,17 @@ document.addEventListener("visibilitychange", () => {
   byId("devices-page").classList.toggle("dm-paused", document.hidden);
   byId("explorer-page").classList.toggle("es-paused", document.hidden);
 });
+document.addEventListener("visibilitychange", () => void castAwakeAgain());
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement === null) void stopCast();
+});
+setText(byId("wcast-heading"), castHeading);
+byId("wcast-steps").replaceChildren(...castSteps.map((step) => {
+  const item = document.createElement("li");
+  item.textContent = step;
+  return item;
+}));
+byId("wcast-start").addEventListener("click", () => void beginCast());
 stillMotion.addEventListener("change", () => {
   sky.look = topLook(sky.top, { still: stillNow(stillMotion.matches, state.picture) });
   sky.still = "";
@@ -4841,6 +4859,48 @@ const fitting = { corners: cornersNow(), before: cornersNow(), picked: null, dra
 
 /** @type {{ draft: import("./wall-surfaces.js").Surface[] | null, target: number, main: import("./wall-fit.js").Corners }} */
 const surfacing = { draft: null, target: -1, main: fitting.corners };
+
+/**
+ * @param {WallPicture | null} picture
+ */
+function showCastShade(picture) {
+  const shown = castShadeShown({ asked: casting.asked, on: castOn(picture), paired: login.hidden === true, full: document.fullscreenElement !== null });
+  if (castShade.hidden === shown) castShade.hidden = !shown;
+}
+
+/** @returns {import("./wall-cast.js").AwakeAsk | null} */
+function awakeAsk() {
+  return "wakeLock" in navigator ? /** @type {import("./wall-cast.js").AwakeAsk} */ (/** @type {unknown} */ (navigator.wakeLock)) : null;
+}
+
+async function beginCast() {
+  const turn = /** @type {import("./wall-cast.js").TurnAsk | null} */ (/** @type {unknown} */ (screen.orientation ?? null));
+  const { started, lock } = await startCast(document.documentElement, turn, casting.lock === null ? awakeAsk() : null);
+  casting.started = started.full;
+  if (lock !== null) casting.lock = lock;
+  const note = castNote({ ...started, awake: started.awake || casting.lock !== null }, window.innerHeight > window.innerWidth);
+  clearTimeout(casting.noteTimer);
+  setText(castNoteLine, note);
+  castNoteLine.hidden = note === "";
+  casting.noteTimer = window.setTimeout(() => {
+    castNoteLine.hidden = true;
+  }, castNoteMs);
+  showCastShade(state.picture);
+}
+
+async function castAwakeAgain() {
+  if (!casting.started || document.hidden || document.fullscreenElement === null) return;
+  const before = casting.lock;
+  casting.lock = await keepAwake(awakeAsk());
+  if (before !== null) await before.release().catch(() => undefined);
+}
+
+async function stopCast() {
+  casting.started = false;
+  const lock = casting.lock;
+  casting.lock = null;
+  if (lock !== null) await lock.release().catch(() => undefined);
+}
 
 /**
  * @param {WallPicture | null} picture

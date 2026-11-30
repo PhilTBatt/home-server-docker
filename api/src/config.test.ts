@@ -1002,6 +1002,15 @@ test("WALL_SURFACES is off unless set to on, left out of the settings while off,
   for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_SURFACES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SURFACES (off or on)" }, value);
 });
 
+test("WALL_CAST is off unless set to on, left out of the settings while off, needs WALL, and anything else is refused", () => {
+  assert.equal("cast" in readConfig(complete).wall, false);
+  assert.equal("cast" in readConfig({ ...complete, WALL_CAST: "off" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_CAST: "on" }).wall.cast, true);
+  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_CAST: "on" }), /WALL_CAST \(on needs WALL=on too\)/);
+  assert.equal("cast" in readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_CAST: "off" }).wall, false);
+  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST (off or on)" }, value);
+});
+
 test("WALL_MUSIC is off unless set to on, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.music, false);
   assert.equal(readConfig({ ...complete, WALL_MUSIC: "on" }).wall.music, true);

@@ -32,7 +32,7 @@ export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
 export type WallTimer = { text: string; due: string; from: string; timer?: true };
-export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true; lowPower?: true; preact?: true; devicesR9?: true; cityStandby?: true; shapedOrbit?: true; voice?: true; musicBars?: true; sky?: true; surfaces?: true; games?: true; touch?: true; homeDay?: HomeDay; morningDay?: MorningDay; game?: WallGame | null; sparks?: WallSpark[]; gamesR9?: true; friends?: WallFriends | null };
+export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true; lowPower?: true; preact?: true; devicesR9?: true; cityStandby?: true; shapedOrbit?: true; voice?: true; musicBars?: true; sky?: true; surfaces?: true; cast?: true; games?: true; touch?: true; homeDay?: HomeDay; morningDay?: MorningDay; game?: WallGame | null; sparks?: WallSpark[]; gamesR9?: true; friends?: WallFriends | null };
 
 export type WallSources = {
   mode?: () => ModeView;
@@ -98,7 +98,7 @@ function weatherLine(read: WallSources["weather"]): string | null {
 
 export type WallNotes = { count: number; days: (string | null)[] };
 
-export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; bigTimer?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean; lowPower?: boolean; preact?: boolean; devicesR9?: boolean; morningR9?: boolean; cityStandby?: boolean; shapedOrbit?: boolean; voice?: boolean; musicBars?: boolean; sky?: boolean; surfaces?: boolean; games?: boolean; gameCard?: boolean; sparks?: boolean; gamesR9?: boolean; backupStaleDays?: number; touch?: boolean };
+export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; bigTimer?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean; lowPower?: boolean; preact?: boolean; devicesR9?: boolean; morningR9?: boolean; cityStandby?: boolean; shapedOrbit?: boolean; voice?: boolean; musicBars?: boolean; sky?: boolean; surfaces?: boolean; cast?: boolean; games?: boolean; gameCard?: boolean; sparks?: boolean; gamesR9?: boolean; backupStaleDays?: number; touch?: boolean };
 
 const weekdays: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
@@ -304,6 +304,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     ...(settings.musicBars === true ? { musicBars: true as const } : {}),
     ...(settings.sky === true ? { sky: true as const } : {}),
     ...(settings.surfaces === true ? { surfaces: true as const } : {}),
+    ...(settings.cast === true ? { cast: true as const } : {}),
     ...(homeDay ? { homeDay: { weather: weatherLine(sources.weather), reminders: sources.reminders === undefined || mode === "guest" ? [] : todaysReminders(sources.reminders(), now), ...(calendar === null ? {} : { calendar: calendarSlot(calendar, mode === "guest", now) }) } } : {}),
     ...(r9 ? { morningDay: morningDayOf({ office: !homeDay, guest, reminders: sources.reminders === undefined ? undefined : todaysReminders(sources.reminders(), now), forecast: forecastOf(sources.forecast), calendar: sources.calendar === undefined ? undefined : calendar }, now) } : {}),
     ...(settings.gameCard === true ? { game: gameCardOf(mode, sources.game) } : {}),
