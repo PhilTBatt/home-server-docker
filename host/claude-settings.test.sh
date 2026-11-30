@@ -42,5 +42,7 @@ check "get_forecast_here isn't allowed ahead, so Claude Code asks before reading
 check "get_day_map isn't allowed ahead either, so Claude Code asks before reading his day" "0" "$(count '"mcp__hub__get_day_map"')"
 check "get_recap isn't allowed ahead, so Claude Code asks before reading a recap that can name his places" "0" "$(count '"mcp__hub__get_recap"')"
 
+check "get_wrapped isn't allowed ahead, so Claude Code asks before reading Phil's year, with its places when MCP_PLACES is on" "0" "$(count '"mcp__hub__get_wrapped"')"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

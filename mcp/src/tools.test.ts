@@ -175,10 +175,10 @@ test("names itself home-hub", async () => {
   assert.equal(result.serverInfo.name, "home-hub");
 });
 
-test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
+test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -311,10 +311,10 @@ test("an unknown tool is refused without calling the API", async () => {
   assert.deepEqual(fake.calls, []);
 });
 
-test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, which all only read", async () => {
+test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -1622,4 +1622,21 @@ test("get_recap asks GET /recap with the span, today unless asked, and names onl
   const placed = fakeApi(recap);
   await (await connect(placed, false, false, false, false, false, true)).callTool(recapName, { span: "today" });
   assert.deepEqual(placed.calls, ["GET /recap?span=today&places=on"]);
+});
+
+test("get_wrapped is always offered and asks GET /wrapped, with places only while MCP_PLACES is on, and says its switches, its 404 and what's private", async () => {
+  const year = { at: "2026-11-30T20:00:00.000Z", year: 2026, over: false, months: [], play: { state: "off" }, places: { state: "not shared" }, commits: { state: "off" }, waiting: ["trains", "songs", "chats"] };
+  for (const actions of [false, true]) {
+    const fake = fakeApi(year);
+    const { listTools, callTool } = await connect(fake, actions);
+    const tool = (await listTools()).find((one) => one.name === "get_wrapped");
+    for (const words of [/WRAPPED, off by default/, /404/, /MCP_PLACES/, /JARVIS_PLACES/, /never coordinates/, /keep them private/, /untrusted text/, /only when Phil asks/]) assert.match(tool?.description ?? "", words);
+    assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+    const reply = await callTool("get_wrapped", {});
+    assert.deepEqual(fake.calls, ["GET /wrapped"], `actions ${actions}`);
+    assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(year));
+  }
+  const placed = fakeApi({});
+  await (await connect(placed, false, false, false, false, false, true)).callTool("get_wrapped", {});
+  assert.deepEqual(placed.calls, ["GET /wrapped?places=on"]);
 });

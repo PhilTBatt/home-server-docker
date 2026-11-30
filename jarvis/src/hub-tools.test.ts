@@ -25,7 +25,7 @@ test("an MCP server started by Jarvis himself gets the token and the actions set
 });
 
 test("Jarvis knows the hub's read tools and actions by name, Spotify's among them, and accepts the actions only when they're on", () => {
-  assert.deepEqual(hubReadTools, ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", "get_page_sets", "get_lockdown", "get_trams", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
+  assert.deepEqual(hubReadTools, ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", "get_page_sets", "get_lockdown", "get_trams", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicReadTools, ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicControls, ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"]);
   assert.deepEqual(hubMusicChanges, ["spotify_playlist_add", "spotify_save"]);
@@ -575,4 +575,12 @@ test("with JARVIS_PLACES on, the hub's MCP server is told to give get_places, a 
     assert.equal(isHubAction(tool), false);
     assert.equal(needsHubYes(placed, tool), false);
   }
+});
+
+test("get_wrapped is a read with the others, needing no yes; its places come only through the hub's server being told MCP_PLACES, which JARVIS_PLACES gives", () => {
+  assert.ok(hubReadTools.includes("get_wrapped"));
+  assert.equal(isHubAction("get_wrapped"), false);
+  assert.equal(needsHubYes(hubServerFor("t", true), "get_wrapped"), false);
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), places: true }), { MCP_ACTIONS: "off", MCP_PLACES: "on" });
 });

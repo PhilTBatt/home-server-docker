@@ -2,6 +2,7 @@ import { chmod, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { gameNow, playingNow, steamTwoWeeks, type GameReaders } from "../games/now.js";
+import { playYear, type PlayYear } from "../wrapped/year.js";
 import { noteTick, playedMinutes, playTickMs, playTimeView, pruned, readSessions, type PlaySession, type PlayTimeView } from "./log.js";
 
 export const playTimeFolder = "/data/playtime";
@@ -9,7 +10,7 @@ export const sessionsFile = "sessions.json";
 export const mostFileBytes = 4 * 1024 * 1024;
 
 export type PlayTimeFacts = Record<string, number | string>;
-export type PlayTime = { load(): Promise<void>; tick(): Promise<void>; view(): PlayTimeView; sessions(): PlaySession[]; played?(from: number, to: number): number; start(): void; stop(): void; forget?(): Promise<void> };
+export type PlayTime = { load(): Promise<void>; tick(): Promise<void>; view(): PlayTimeView; sessions(): PlaySession[]; played?(from: number, to: number): number; year(year: number): PlayYear; start(): void; stop(): void; forget?(): Promise<void> };
 export type PlayTimeOptions = { readers: GameReaders; folder?: string | null; now?: () => number; everyMs?: number; log?: (facts: PlayTimeFacts) => void; save?: (file: string, text: string) => Promise<void> };
 
 export function createPlayTime(options: PlayTimeOptions): PlayTime {
@@ -108,6 +109,7 @@ export function createPlayTime(options: PlayTimeOptions): PlayTime {
     view: () => playTimeView(sessions, now(), { playing: gameNow(options.readers), steam: steamTwoWeeks(steamRead()) }),
     sessions: () => sessions.map((one) => ({ ...one })),
     played: (from, to) => playedMinutes(sessions, from, to),
+    year: (year) => playYear(sessions, year),
     start() {
       if (timer !== null) return;
       void tick();

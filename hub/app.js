@@ -21,6 +21,7 @@ import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from 
 import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
+import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
@@ -150,6 +151,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [dealsPage]
  * @property {boolean} [forecastHere]
  * @property {boolean} [dayMap]
+ * @property {boolean} [wrapped]
  * @property {boolean} [wand]
  */
 
@@ -561,6 +563,11 @@ const mailBox = byId("mail-card");
 const mailTabs = byId("mail-tabs");
 const mailList = byId("mail-list");
 const mailEveryMs = 120_000;
+const wrappedCard = byId("wrapped-card");
+const wrappedEveryMs = 600_000;
+let wrappedAt = 0;
+/** @type {boolean | null} */
+let wrappedOn = null;
 let mailAt = 0;
 /** @type {boolean | null} */
 let mailOn = null;
@@ -2415,6 +2422,8 @@ function showHome(features) {
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   commuteCard.hidden = features.commute !== true;
+  wrappedOn = null;
+  wrappedAt = 0;
   if (features.morning !== true) morningCard.hidden = true;
   nfcTags.show(features.nfc === true);
   talkButton.hidden = features.talk !== true;
@@ -2441,6 +2450,10 @@ function refreshHome() {
   if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {
     calendarAt = Date.now();
     loadCalendar();
+  }
+  if (wrappedOn !== false && Date.now() - wrappedAt >= wrappedEveryMs) {
+    wrappedAt = Date.now();
+    loadWrapped();
   }
   if (mailOn !== false && Date.now() - mailAt >= mailEveryMs) {
     mailAt = Date.now();
@@ -2731,6 +2744,50 @@ function calendarLine(text, className) {
 async function loadDayMap() {
   if (knownFeatures?.dayMap !== true || dayMapCard.on() === false) return;
   await dayMapCard.load();
+}
+
+async function loadWrapped() {
+  if (knownFeatures?.wrapped !== true) return;
+  /** @type {Response} */
+  let response;
+  try {
+    response = await fetch("/api/wrapped?places=on", { cache: "no-store" });
+  } catch {
+    wrappedAt = 0;
+    return;
+  }
+  if (response.status === 404) {
+    wrappedOn = false;
+    wrappedCard.hidden = true;
+    return;
+  }
+  const reply = response.ok ? await response.json().catch(() => null) : null;
+  const page = readWrappedPage(isObject(reply) ? { kind: "wrapped", guest: false, ...reply } : null);
+  if (page === null) {
+    wrappedAt = 0;
+    return;
+  }
+  wrappedOn = true;
+  wrappedCard.hidden = false;
+  const view = wrappedShown(page);
+  byId("wrapped-heading").textContent = view.title;
+  byId("wrapped-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const item = document.createElement("li");
+      item.className = `wrapped-tile wrapped-${tile.id}${tile.off ? " wrapped-off" : ""}`;
+      const value = document.createElement("span");
+      value.className = "wrapped-value";
+      value.textContent = tile.off ? "-" : tile.value;
+      const unit = document.createElement("span");
+      unit.className = "wrapped-unit";
+      unit.textContent = tile.off ? `${tile.unit}: ${tile.words.toLowerCase()}` : tile.unit;
+      item.append(value, unit);
+      return item;
+    }),
+  );
+  const tops = [view.games[0] === undefined ? "" : `Most played: ${view.games[0].name}, ${view.games[0].value}`, view.places[0] === undefined ? "" : `Most visited: ${view.places[0].name}, ${view.places[0].value}`].filter((one) => one !== "");
+  byId("wrapped-tops").replaceChildren(...[...tops, ...view.highlights.slice(0, 1)].map((one) => listItem(one)));
+  byId("wrapped-note").textContent = view.waiting;
 }
 
 async function loadMail() {

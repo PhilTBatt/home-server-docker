@@ -5,6 +5,7 @@ import { decideAccuracy, emptyState, readPlaceState, readPlaces, stepPlaces, typ
 import { metresBetween, readFix as readPosted, takeFixes, type Fix } from "./fix.js";
 import type { LocationStore } from "./store.js";
 import type { LocationSettings } from "./settings.js";
+import { placesYear, type PlacesYear } from "../wrapped/year.js";
 
 export type Visit = { place: string; from: number; to: number | null };
 export type DaySummary = { points: number; metres: number; visits: Visit[] };
@@ -33,6 +34,7 @@ export type Location = {
   take(body: unknown): Promise<TakeFacts | null>;
   view(): Promise<LocationView>;
   places(): Promise<PlacesView>;
+  year(year: number): Promise<PlacesYear>;
   prune(): Promise<number>;
   kept(): Promise<{ days: number; oldest: string | null }>;
   forget(): Promise<void>;
@@ -418,6 +420,12 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
         today: names(today),
         yesterday: names(dayAfter(today, -1)),
       };
+    },
+    async year(year) {
+      await ensure();
+      const read = await readPlacesNow();
+      const places = read.state === "ok" ? read.places : [];
+      return placesYear(days, (id) => named(places, id), year, now(), homeId);
     },
     prune: () => serial(() => pruneNow()),
     kept() {

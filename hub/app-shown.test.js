@@ -65,3 +65,10 @@ test("the phone asks for GET /daymap only when the features list says dayMap, an
   assert.match(app, /async function loadDayMap\(\) \{\n  if \(knownFeatures\?\.dayMap !== true \|\| dayMapCard\.on\(\) === false\) return;\n/);
   assert.match(app, /@property \{boolean\} \[dayMap\]/);
 });
+
+test("the phone asks for GET /wrapped, with its places, only when the features list says wrapped, and at most every 10 minutes", () => {
+  assert.match(app, /async function loadWrapped\(\) \{\n  if \(knownFeatures\?\.wrapped !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[wrapped\]/);
+  assert.match(app, /fetch\("\/api\/wrapped\?places=on", \{ cache: "no-store" \}\)/);
+  assert.match(app, /const wrappedEveryMs = 600_000;/);
+});

@@ -60,6 +60,7 @@ import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
 import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
 import { anchorOf, bandsView, labelSides, clockText, dayLine, doingAt, endOf, hoursView, introAt, introMs, positionAt, readDayMap, smoothPath, splitTrail, statsOf, ticksView, xOf } from "./wall-daymap.js";
+import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -90,7 +91,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -738,7 +739,8 @@ function showCard(now) {
   const connectionsShown = showConnections(open, now);
   const commuteOn = showCommute(open, now);
   const dayMapShown = showDayMap(open, now);
-  if (setsShown || trainsShown || memoryShown || dayMapShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const wrappedShownNow = showWrapped(open, now);
+  if (setsShown || trainsShown || memoryShown || dayMapShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2864,6 +2866,76 @@ function showDayMap(open, now) {
     };
     dayMap.frame = requestAnimationFrame(frame);
   }
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showWrapped(open, now) {
+  const box = byId("wrapped");
+  const page = open?.page.id === "wrapped" ? readWrappedPage(detailsShown(detail, "wrapped", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("yw-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      for (const id of ["yw-tiles", "yw-legend", "yw-bars", "yw-games", "yw-places", "yw-highlights"]) byId(id).replaceChildren();
+      for (const id of ["yw-title", "yw-games-note", "yw-places-note", "yw-guest", "yw-note"]) setText(byId(id), "");
+    }
+    return false;
+  }
+  setText(byId("yw-by"), byLine(open.page.by) || "On the wall");
+  byId("yw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = wrappedShown(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("yw-private", view.guest !== "");
+  setText(byId("yw-title"), view.title);
+  setText(byId("yw-guest"), view.guest);
+  byId("yw-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const item = made("section", `yw-tile yw-tile-${tile.id}${tile.off ? " yw-off" : ""}`);
+      item.setAttribute("aria-label", tile.unit);
+      item.append(line("yw-value", tile.value), line("yw-unit", tile.unit), line("yw-words", tile.words));
+      return item;
+    }),
+  );
+  const series = /** @type {const} */ ([["play", "Games"], ["km", "Travelled"], ["commits", "Commits"]]).filter(([id]) => view.series[id]);
+  byId("yw-legend").replaceChildren(...series.map(([id, words]) => line(`yw-key yw-key-${id}`, words)));
+  byId("yw-bars").replaceChildren(
+    ...(view.tiles.length === 0
+      ? []
+      : view.months.map((month) => {
+          const one = made("div", "yw-month");
+          const column = made("div", "yw-column");
+          for (const [id] of series) {
+            const bar = made("span", `yw-bar yw-bar-${id}`);
+            const pct = month[id];
+            bar.style.height = `${pct === 0 ? 0 : Math.max(pct, 3)}%`;
+            column.append(bar);
+          }
+          one.append(column, line("yw-letter", month.letter));
+          return one;
+        })),
+  );
+  /** @param {import("./wall-wrapped.js").WrappedRow[]} rows */
+  const rowsOf = (rows) =>
+    rows.map((row) => {
+      const item = made("li", `yw-row yw-${row.tone}`);
+      item.append(line("yw-name", row.name), line("yw-amount", row.value));
+      return item;
+    });
+  byId("yw-games").replaceChildren(...rowsOf(view.games));
+  byId("yw-places").replaceChildren(...rowsOf(view.places));
+  setText(byId("yw-games-note"), view.gamesNote);
+  setText(byId("yw-places-note"), view.placesNote);
+  byId("yw-highlights").replaceChildren(...view.highlights.map((words) => line("yw-highlight", words)));
+  setText(byId("yw-note"), [view.waiting, view.note].filter((one) => one !== "").join(" "));
   return true;
 }
 
