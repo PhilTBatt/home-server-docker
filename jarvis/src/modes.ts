@@ -7,7 +7,7 @@ import { spanIn, wholeNumbersIn } from "./voice-more.js";
 export const modes = ["normal", "guest", "bedtime", "gaming", "coding", "away"] as const;
 export type Mode = (typeof modes)[number];
 export type ModeState = { mode: Mode; until: string | null; by: string };
-export type Notice = "trains" | "reminder" | "session" | "achievement";
+export type Notice = "trains" | "reminder" | "session" | "achievement" | "recap";
 
 export const modePollMs = 5_000;
 export const whenMs = 4_000;

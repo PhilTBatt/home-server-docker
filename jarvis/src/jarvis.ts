@@ -37,6 +37,7 @@ import { hubModes as modeHub, watchModes, whenCheck } from "./modes.js";
 import { askHubForDue, hubReminders, watchReminders } from "./reminders.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
 import { voiceMoreActions } from "./voice-more.js";
+import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./recap-news.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
@@ -325,6 +326,7 @@ try {
     earsGuests: guestDoor(config.ears, earsCall),
     sessions: config.sessions && config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
     achievements: config.achievements === true && config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
+    recap: config.recapSunday === true && config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,

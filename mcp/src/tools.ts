@@ -413,6 +413,15 @@ const catchUpInput = z.object({
   days: z.number().int().min(1).max(30).optional().describe("How many days back to look, from 1 to 30; 7 if left out."),
 });
 
+const recapInput = z.object({
+  span: z.enum(["today", "yesterday", "week"]).optional().describe("today (the default), yesterday, or week: Monday to today"),
+});
+
+export const recapTool = {
+  name: "get_recap",
+  description: "\"How was my day?\" or \"How was my week?\": the hub's spoken recap. sentences are three short sentences the hub wrote from the day's or week's data, ready to say as they are; say them, or say the same things in your own three sentences, and add nothing they don't say. facts has what they came from: London times as HH:MM, counts and minutes; stays are his visits to his own named places (name, home, from, to); played is minutes of games, commits counts commits to the repos catch-up reads, house counts the hub's events (reminders gone off, dog walks and feeds, notes reaching the brain's inbox, deals, achievements), and a part that's null came from a source that's off or couldn't be read. It never holds coordinates or distances. Place names are given only while names is true, which needs the places switch (MCP_PLACES, or JARVIS_PLACES for Jarvis); otherwise visits are counted and timed with no name. Place names are Phil's own words for where he goes, so keep them private. It only reads. Fails with a 404 while the recap is switched off (RECAP, off by default).",
+};
+
 export const reminderRepeats = ["daily", "weekdays", "weekly"] as const;
 export const reminderWaits = ["office", "home"] as const;
 
@@ -687,6 +696,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
     },
     async ({ days }) => asText(await get(days === undefined ? "/catch-up" : `/catch-up?days=${days}`)),
   );
+  server.registerTool(recapTool.name, { description: recapTool.description, inputSchema: recapInput }, async ({ span }) => asText(await get(`/recap?span=${span ?? "today"}&places=${places ? "on" : "off"}`)));
   server.registerTool(
     "get_chore",
     {

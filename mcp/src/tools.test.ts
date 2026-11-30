@@ -90,6 +90,7 @@ const readPaths: Record<string, string> = {
 };
 
 const catchUpTool = "get_catch_up";
+const recapName = "get_recap";
 const choreTool = "get_chore";
 const matchesTool = "get_deal_matches";
 const listingTool = "get_deal_listing";
@@ -177,7 +178,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -313,7 +314,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -1603,4 +1604,22 @@ test("get_day_map is offered only with MCP_PLACES on, asks GET /daymap/summary f
   assert.deepEqual(fake.calls, ["GET /daymap/summary?day=today", "GET /daymap/summary?day=yesterday"]);
   const refused = await callTool("get_day_map", { day: "2026-11-01" });
   assert.equal((refused.result as CallResult & { isError?: boolean }).isError, true);
+});
+
+
+test("get_recap asks GET /recap with the span, today unless asked, and names only with MCP_PLACES on; it says what the facts hold, keeps names private, its switch and its 404", async () => {
+  const recap = { kind: "day", span: "today", names: false, sentences: ["a.", "b.", "c."], facts: {} };
+  const fake = fakeApi(recap);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === recapName);
+  for (const words of [/How was my day/, /three short sentences/, /never holds coordinates/, /MCP_PLACES/, /JARVIS_PLACES/, /keep them private/, /RECAP, off by default/, /404/]) assert.match(tool?.description ?? "", words);
+  const reply = await callTool(recapName, {});
+  await callTool(recapName, { span: "week" });
+  await callTool(recapName, { span: "yesterday" });
+  assert.ok(refused(await callTool(recapName, { span: "month" })));
+  assert.deepEqual(fake.calls, ["GET /recap?span=today&places=off", "GET /recap?span=week&places=off", "GET /recap?span=yesterday&places=off"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(recap));
+  const placed = fakeApi(recap);
+  await (await connect(placed, false, false, false, false, false, true)).callTool(recapName, { span: "today" });
+  assert.deepEqual(placed.calls, ["GET /recap?span=today&places=on"]);
 });

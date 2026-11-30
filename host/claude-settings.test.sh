@@ -40,6 +40,7 @@ check "get_places isn't allowed ahead, so Claude Code asks before reading where 
 check "Claude Code is told not to read the location trail or the places file" "1" "$(count '"Read(./api/data/location/**)"')"
 check "get_forecast_here isn't allowed ahead, so Claude Code asks before reading whether Phil is at home" "0" "$(count '"mcp__hub__get_forecast_here"')"
 check "get_day_map isn't allowed ahead either, so Claude Code asks before reading his day" "0" "$(count '"mcp__hub__get_day_map"')"
+check "get_recap isn't allowed ahead, so Claude Code asks before reading a recap that can name his places" "0" "$(count '"mcp__hub__get_recap"')"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

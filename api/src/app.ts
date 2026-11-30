@@ -53,7 +53,7 @@ import type { Projector } from "./modules/projector/projector.js";
 import { morning } from "./modules/morning/routes.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
-import type { EventFeed } from "./modules/events/feed.js";
+import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
 import { createJarvisDesk, type JarvisDesk } from "./modules/wall/jarvis.js";
 import { wand } from "./modules/wand/routes.js";
 import { wallVoice } from "./modules/wall/voice-routes.js";
@@ -210,9 +210,12 @@ import { createDayMap, type DayMap } from "./modules/daymap/daymap.js";
 import { createDayTally, type DayTally } from "./modules/daymap/tally.js";
 import { dayMapRoutes } from "./modules/daymap/routes.js";
 import { talliedDesk } from "./modules/daymap/desk.js";
+import { createRecaps, type RecapSources } from "./modules/recap/recap.js";
+import { createSunday, type SaidStore } from "./modules/recap/sunday.js";
+import { recapRoutes } from "./modules/recap/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally; recapStore?: SaidStore; recapNow?: () => Date }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -423,6 +426,34 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(commuteRoutes, { prefix: "/commute", commute: commuteLog });
   const achievementsReader = options.config.achievements?.on === true && (steamReader !== undefined || xboxReader !== undefined) ? (options.achievements ?? createAchievements({ readers: gameReaders, feed, quiet: () => quietModes.includes(features.modes && options.modes !== undefined ? options.modes.view().mode : "normal"), log: (facts) => app.log.info({ achievements: facts }, "check achievements") })) : undefined;
   app.register(achievements, { prefix: "/achievements", achievements: achievementsReader });
+  const recapSources: RecapSources = {
+    ...(locationReader === undefined ? {} : { days: async () => {
+      const view = await locationReader.view();
+      return [view.today, ...view.days].map((day) => ({ day: day.day, visits: day.visits }));
+    } }),
+    ...(feed === undefined ? {} : { events: (day: string) => {
+      const today = feed.answer(0, "owner", mostPerDay);
+      if (today.day === day) return today.events;
+      const earlier = feed.previous(0, "owner").filter((event) => londonNow(new Date(event.at)).day === day);
+      return earlier.length === 0 ? null : earlier;
+    } }),
+    ...(playTimeReader?.played === undefined ? {} : { played: async (from: number, to: number) => {
+      await playTimeReader.load();
+      return (playTimeReader.played as (from: number, to: number) => number)(from, to);
+    }, week: async () => {
+      await playTimeReader.load();
+      const view = playTimeReader.view();
+      return { minutes: view.week.minutes, lastWeek: view.lastWeek.minutes };
+    } }),
+    ...(features.catchUp && options.config.catchUp.repos.length > 0 ? { commits: async (days: number, now: Date) => {
+      const counts = new Map<string, number>();
+      for (const repo of await catchingUp.commits(days, now)) if ("days" in repo) for (const day of repo.days) counts.set(day.day, (counts.get(day.day) ?? 0) + day.commits.length);
+      return counts;
+    } } : {}),
+  };
+  const recaps = options.config.recap?.on === true ? createRecaps(recapSources, { now: options.recapNow }) : undefined;
+  const sunday = recaps !== undefined && options.config.recap?.sunday === true ? createSunday({ recaps, store: options.recapStore, mode: wallMode ?? (() => null), now: options.recapNow, log: (facts) => app.log.info({ recap: facts }, "the sunday recap") }) : undefined;
+  app.register(recapRoutes, { recaps, sunday, guest: () => guestNow() });
   if (achievementsReader !== undefined && shown.sparks === undefined) shown.sparks = () => achievementsReader.sparks();
   const friendsReader = options.config.gamesFriends?.on === true && (steamReader !== undefined || xboxReader !== undefined) ? (options.friends ?? createFriends({ steam: steamReader === undefined ? undefined : steamSettings, xbox: xboxReader, mine: () => gameNow(gameReaders), log: (facts) => app.log.info({ friends: facts }, "read friends") })) : undefined;
   app.register(friendsRoutes, { prefix: "/friends", friends: friendsReader });

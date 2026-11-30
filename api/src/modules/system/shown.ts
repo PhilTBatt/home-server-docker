@@ -23,6 +23,7 @@ const shownSources = {
   forecastHere: (config: Config) => config.forecastHere?.on === true,
   commute: (config: Config) => config.commute?.on === true && config.features.trainAlerts,
   dayMap: (config: Config) => config.dayMap?.on === true,
+  recap: (config: Config) => config.recap?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;
