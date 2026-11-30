@@ -1403,6 +1403,17 @@ test("PATTERNS is left out unless set to on, needs EVENTS, and anything else is 
   assert.throws(() => readConfig({ ...complete, EVENTS: "off", PATTERNS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: PATTERNS (on needs EVENTS=on too, since it counts from the events feed)" });
 });
 
+test("BACKUP_EXPECTED is left out unless set to on, takes BACKUP_STALE_DAYS (2 unless set, 1 to 30), needs NTFY_TOPIC and isn't a switch chore", () => {
+  assert.ok(!("backupExpected" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("backupExpected" in readConfig({ ...complete, BACKUP_EXPECTED: "off", BACKUP_STALE_DAYS: "nonsense" })), "the days aren't read while it's off");
+  assert.deepEqual(readConfig({ ...complete, BACKUP_EXPECTED: "on" }).backupExpected, { staleDays: 2 });
+  assert.deepEqual(readConfig({ ...complete, BACKUP_EXPECTED: "on", BACKUP_STALE_DAYS: "5" }).backupExpected, { staleDays: 5 });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, BACKUP_EXPECTED: value }), { message: "Settings in api/.env with a value that isn't allowed: BACKUP_EXPECTED (off or on)" }, value);
+  for (const value of ["0", "31", "two"]) assert.throws(() => readConfig({ ...complete, BACKUP_EXPECTED: "on", BACKUP_STALE_DAYS: value }), { message: "Settings in api/.env with a value that isn't allowed: BACKUP_STALE_DAYS (how many days without a good backup before the hub warns, a whole number from 1 to 30, like 2)" }, value);
+  assert.throws(() => readConfig({ ...complete, NTFY_TOPIC: "", ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", FIND_PHONE: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", REMINDERS: "off", BACKUP_EXPECTED: "on" }), /NTFY_TOPIC/);
+  assert.equal(Object.keys(readConfig({ ...complete, BACKUP_EXPECTED: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
+});
+
 test("MEMORY_WATCH is left out unless set to on, needs SERVER_BESZEL, and isn't a switch chore", () => {
   assert.ok(!("memoryWatch" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("memoryWatch" in readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "off" })));

@@ -6,7 +6,7 @@ import type { Session } from "../sessions/sessions.js";
 import type { Item, Playing } from "../spotify/client.js";
 import type { DoctorReport } from "../system/doctor.js";
 import type { Problem } from "../system/alerts.js";
-import type { BackupState } from "../system/backup.js";
+import { backupMissing, type BackupState } from "../system/backup.js";
 import { clockMinutes, clockText, londonNow, type AlertSettings } from "../trains/alerts.js";
 import { modeLooksOf, type ModeLooks } from "./modes-page.js";
 import { gameCardOf, sparksOf, type WallGame } from "./game-card.js";
@@ -84,7 +84,7 @@ function weatherLine(read: WallSources["weather"]): string | null {
 
 export type WallNotes = { count: number; days: (string | null)[] };
 
-export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; bigTimer?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean; lowPower?: boolean; voice?: boolean; musicBars?: boolean; sky?: boolean; surfaces?: boolean; games?: boolean; gameCard?: boolean; sparks?: boolean };
+export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; bigTimer?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean; lowPower?: boolean; voice?: boolean; musicBars?: boolean; sky?: boolean; surfaces?: boolean; games?: boolean; gameCard?: boolean; sparks?: boolean; backupStaleDays?: number };
 
 const weekdays: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
@@ -132,9 +132,9 @@ export function serverItem(report: DoctorReport): WallItem {
   return { key: "server", label: "Server", value: `${fine}/${counted.length}`, note: worst === undefined ? "all good" : cut(`${worst.name.toLowerCase()} needs a look`, mostNoteChars), colour: report.state === "problem" ? "warm" : report.state === "warn" ? "yellow" : "mint", needs: report.state === "problem" };
 }
 
-export function backupItem(state: BackupState, now: Date): WallItem {
+export function backupItem(state: BackupState, now: Date, staleDays?: number): WallItem {
   const last = state.lastRun;
-  if (last === null) return { key: "backup", label: "Backup", value: "never", note: "not run yet", colour: "grey", needs: false };
+  if (last === null) return { key: "backup", label: "Backup", value: "never", note: staleDays === undefined ? "not run yet" : "none yet", colour: staleDays === undefined ? "grey" : "yellow", needs: false };
   if (last.problem !== null) return { key: "backup", label: "Backup", value: "failed", note: cut(last.problem, mostNoteChars), colour: "warm", needs: true };
   const clock = londonClock(last.time);
   if (clock === null) return { key: "backup", label: "Backup", value: "?", note: "couldn't read its time", colour: "grey", needs: false };
@@ -142,6 +142,7 @@ export function backupItem(state: BackupState, now: Date): WallItem {
   const then = londonNow(new Date(Date.parse(last.time)));
   const yesterday = londonNow(new Date(now.getTime() - 24 * 60 * 60 * 1000)).day;
   const note = then.day === today ? "today" : then.day === yesterday ? "last night" : weekdays[then.weekday] ?? then.day;
+  if (staleDays !== undefined && backupMissing(state, staleDays, now) !== null) return { key: "backup", label: "Backup", value: clock, note: cut(`${note}, none since`, mostNoteChars), colour: "yellow", needs: false };
   return { key: "backup", label: "Backup", value: clock, note, colour: "blue", needs: false };
 }
 
@@ -239,7 +240,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
   const items: WallItem[] = [];
   if (doctor !== null) items.push(doctor === "failed" ? unknown("server", "Server") : serverItem(doctor));
   if (trains !== null) items.push(trains === "failed" ? unknown("train", "Next train") : trainItem(train));
-  items.push(backup === "failed" ? unknown("backup", "Backup") : backupItem(backup, now));
+  items.push(backup === "failed" ? unknown("backup", "Backup") : backupItem(backup, now, settings.backupStaleDays));
   if (sources.deals !== undefined) items.push(dealsItem(sources.deals(now).alertsToday));
   if (sources.reminders !== undefined) items.push(guest ? { ...reminderItem(timers, now), ...(timers.length > 0 ? { note: "" } : {}) } : reminderItem(timers, now));
   items.push(problems === "failed" ? unknown("alerts", "Alerts") : alertsItem(problems));

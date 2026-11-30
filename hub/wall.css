@@ -260,6 +260,10 @@ body {
   stroke: var(--warm) !important;
 }
 
+#arc-backup.arc-look {
+  stroke: #ffb36b;
+}
+
 .moons {
   left: -50px;
   top: -50px;

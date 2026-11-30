@@ -63,6 +63,18 @@ export function modeColour(mode) {
 }
 
 /**
+ * @param {WallItem[]} items
+ * @param {string} key
+ * @returns {"bad" | "look" | null}
+ */
+export function arcState(items, key) {
+  const item = items.find((one) => one.key === key);
+  if (item === undefined) return null;
+  if (item.needs || item.colour === "warm") return "bad";
+  return item.colour === "yellow" ? "look" : null;
+}
+
+/**
  * @param {string} colour
  * @param {string} accent
  * @returns {string}

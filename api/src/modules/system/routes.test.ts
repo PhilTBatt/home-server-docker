@@ -141,6 +141,13 @@ test("backup says never run when there's no status yet", async () => {
   assert.deepEqual(response.json(), { lastRun: null, lastSuccess: null });
 });
 
+test("with BACKUP_EXPECTED on, backup adds the days allowed and whether one is missing", async () => {
+  const app = Fastify();
+  app.register(system, { prefix: "/system", features: allOn, backupDir: join(tmpdir(), "no-such-backup-status-here"), backupStaleDays: 2, now: () => new Date("2026-11-30T12:00:00Z") });
+  const response = await app.inject({ method: "GET", url: "/system/backup" });
+  assert.deepEqual(response.json(), { lastRun: null, lastSuccess: null, expected: { staleDays: 2, missing: true } });
+});
+
 test("backup answers with the last run and the last success", async () => {
   const dir = await mkdtemp(join(tmpdir(), "backup-"));
   await writeFile(join(dir, "backup-last-run"), "2026-11-15T03:31:12Z ok\n");

@@ -21,7 +21,7 @@ export type SecurityPage = { kind: "security"; quiet: boolean; wrong: number; lo
 export type TallyKind = "token" | "login" | "pairing";
 export type TallyView = { token: number; login: number; pairing: number; since: string | null };
 export type Tally = { add(kind: TallyKind, at: Date): void; view(at: Date): TallyView };
-export type SecurityInput = { guard: boolean; wallOn: boolean; tally: TallyView; backup: BackupState | null; bootAt: Date | null; apiAt: Date; now: Date; updates?: UpdatesRead | null };
+export type SecurityInput = { guard: boolean; wallOn: boolean; tally: TallyView; backup: BackupState | null; bootAt: Date | null; apiAt: Date; now: Date; updates?: UpdatesRead | null; backupStaleDays?: number };
 
 export function createTally(startedAt: Date): Tally {
   let day = londonNow(startedAt).day;
@@ -86,18 +86,18 @@ export function updatesCard(updates: UpdatesRead | null, now: Date): SecurityCar
 }
 
 export function securityPage(input: SecurityInput): SecurityPage {
-  const { guard, wallOn, tally, backup, bootAt, apiAt, now, updates } = input;
+  const { guard, wallOn, tally, backup, bootAt, apiAt, now, updates, backupStaleDays } = input;
   const tokens = tally.token + tally.login;
   const wrong = tokens + tally.pairing;
   const named = (list: string[]) => (list.length === 0 ? "None" : list.join(", "));
   const listTone = (list: string[]): Tone => (list.length === 0 ? "good" : "warn");
   const backupRow = (): SecurityRow => {
     if (backup === null) return { k: "Last backup", v: "Couldn't read it", tone: "plain" };
-    const item = backupItem(backup, now);
+    const item = backupItem(backup, now, backupStaleDays);
     if (item.value === "failed") return { k: "Last backup", v: "Failed", tone: "warn" };
     if (item.value === "never") return { k: "Last backup", v: "None yet", tone: "warn" };
     if (item.value === "?") return { k: "Last backup", v: "Couldn't read its time", tone: "plain" };
-    return { k: "Last backup", v: `${item.value} · ${item.note}`, tone: "good" };
+    return { k: "Last backup", v: `${item.value} · ${item.note}`, tone: item.colour === "yellow" ? "warn" : "good" };
   };
   const drafts: SecurityCard[] = [
     {

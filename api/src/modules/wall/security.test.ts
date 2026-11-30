@@ -60,6 +60,13 @@ test("the login guard off is something to look at, on the Caddy ring and the key
   assert.deepEqual(rowOf(securityPage({ ...base, wallOn: false }), "keys", "Wall token · reads the wall"), { k: "Wall token · reads the wall", v: "Wall off", tone: "plain" });
 });
 
+test("with BACKUP_EXPECTED on, a backup older than the days allowed needs a look, and a fresh one is good", () => {
+  const old = { lastRun: { time: "2026-11-20T03:10:00.000Z", problem: null }, lastSuccess: null };
+  assert.equal(rowOf(securityPage({ ...base, backup: old, backupStaleDays: 2 }), "running", "Last backup")?.tone, "warn");
+  assert.equal(rowOf(securityPage({ ...base, backup: old }), "running", "Last backup")?.tone, "good", "off: as before");
+  assert.deepEqual(rowOf(securityPage({ ...base, backup: { lastRun: null, lastSuccess: null }, backupStaleDays: 2 }), "running", "Last backup"), { k: "Last backup", v: "None yet", tone: "warn" });
+});
+
 test("a failed backup, no backup yet, or one that can't be read each say so", () => {
   assert.deepEqual(rowOf(securityPage({ ...base, backup: { lastRun: { time: "2026-11-30T03:10:00.000Z", problem: "restic exited 1" }, lastSuccess: null } }), "running", "Last backup"), { k: "Last backup", v: "Failed", tone: "warn" });
   assert.deepEqual(rowOf(securityPage({ ...base, backup: { lastRun: null, lastSuccess: null } }), "running", "Last backup"), { k: "Last backup", v: "None yet", tone: "warn" });

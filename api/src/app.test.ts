@@ -590,6 +590,29 @@ test("the server doctor is a route of the hub's, asking qBittorrent and Jellyfin
   assert.deepEqual(offReport.checks.filter((check: { state: string }) => check.state === "off").map((check: { name: string }) => check.name), ["Backups", "Brain inbox", "Train times", "Expiry list", "Watchers"]);
 });
 
+test("with BACKUP_EXPECTED on and no backup ever, the doctor, GET /system/backup, the wall's backup and its health page say so; off, they're as before", async () => {
+  mock.method(globalThis, "fetch", async () => Response.json([]));
+  const read = async (on: boolean) => {
+    const app = await buildRealApp({ logger: false, config: on ? { ...config, backupExpected: { staleDays: 2 } } : config, doctor: { inbox: async () => 0, trains: async () => ({}) }, wallSources: { backup: async () => ({ lastRun: null, lastSuccess: null }) } });
+    const doctor = (await app.inject({ method: "GET", url: "/system/doctor", headers: goodHeader })).json();
+    const backup = (await app.inject({ method: "GET", url: "/system/backup", headers: goodHeader })).json();
+    const picture = (await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json();
+    const health = (await app.inject({ method: "GET", url: "/wall/pages/health", cookies: { wall_token: wallToken } })).json().details;
+    return { check: doctor.checks.find((check: { name: string }) => check.name === "Backups"), backup, item: picture.items.find((item: { key: string }) => item.key === "backup"), card: health.cards.find((card: { id: string }) => card.id === "backups") };
+  };
+  const on = await read(true);
+  assert.deepEqual([on.check.state, on.check.detail], ["warn", "No backup has run yet, and backups are expected."]);
+  assert.match(on.check.next, /^systemctl list-timers home-hub-backup\.timer /);
+  assert.deepEqual(on.backup.expected, { staleDays: 2, missing: true });
+  assert.deepEqual([on.item.colour, on.item.note], ["yellow", "none yet"]);
+  assert.deepEqual([on.card.state, on.card.value], ["warn", "Needs a look"]);
+  const off = await read(false);
+  assert.deepEqual([off.check.state, off.check.detail], ["off", "Off on purpose: BACKUP_EXPECTED is off, and no backup has run yet."]);
+  assert.ok(!("expected" in off.backup));
+  assert.deepEqual([off.item.colour, off.item.note], ["grey", "not run yet"]);
+  assert.deepEqual([off.card.state, off.card.value], ["off", "None yet"]);
+});
+
 test("the server doctor shows the heartbeat's and the alerts' latest outcomes from the tries it was handed", async () => {
   mock.method(globalThis, "fetch", async () => Response.json([]));
   const tries = { heartbeat: createTries(), alerts: createTries() };

@@ -2,7 +2,7 @@ import type { Features } from "../../config.js";
 import { whenText, type ExpiryStatus } from "../expiry/checker.js";
 import { formatLondonTime } from "../notify/daily.js";
 import type { Problem, Status } from "./alerts.js";
-import type { BackupState } from "./backup.js";
+import { backupGraceMs, type BackupState } from "./backup.js";
 import type { WatcherView } from "../watchers/watchers.js";
 
 export type CheckState = "ok" | "warn" | "problem" | "off";
@@ -46,6 +46,7 @@ export type Seen = {
   trains: Got<unknown> | null;
   expiries: Got<ExpiryStatus[]> | null;
   watchers: WatcherView[] | null;
+  backupExpected?: number;
 };
 
 export type DoctorSources = {
@@ -57,6 +58,7 @@ export type DoctorSources = {
   trains: () => Promise<unknown>;
   expiries?: (now: Date) => Promise<ExpiryStatus[]>;
   watchers?: () => WatcherView[];
+  backupExpected?: number;
   waitMs?: number;
 };
 
@@ -65,6 +67,7 @@ export const doctorKeepMs = 10_000;
 export const diskWarnFraction = 0.2;
 export const backupStaleDays = 7;
 export const expirySoonDays = 7;
+export const backupTimerNext = "systemctl list-timers home-hub-backup.timer says when the nightly backup last ran and runs next (0 timers listed means it isn't on), and sudo home-hub-backup runs one now.";
 const dayMs = 24 * 60 * 60 * 1000;
 
 export function createTries(): Tries {
@@ -178,13 +181,15 @@ function backupCheck(seen: Seen, now: Date): Check {
   const name = "Backups";
   const backup = seen.backup;
   if (backup === null) return { name, state: "warn", detail: "Couldn't read the backup status.", next: "The API reads it from /var/lib/home-hub, which the backup script writes after each real run." };
-  if (backup.lastRun === null) return { name, state: "off", detail: "No backup has run yet.", next: null };
+  const expected = seen.backupExpected;
+  if (backup.lastRun === null) return expected === undefined ? { name, state: "off", detail: "Off on purpose: BACKUP_EXPECTED is off, and no backup has run yet.", next: null } : { name, state: "warn", detail: "No backup has run yet, and backups are expected.", next: backupTimerNext };
   const lastGood = backup.lastSuccess === null ? "There's no good backup yet." : `The last good one was ${formatLondonTime(backup.lastSuccess)}.`;
   const failed = found(seen.problems, "backup-failed");
   if (failed !== undefined) return { name, state: "problem", detail: `${failed.message} ${lastGood}`, next: "journalctl -u home-hub-backup -n 30 shows the last run's log, and sudo home-hub-backup --dry-run what a run would do." };
   const good = backup.lastRun.time;
   const age = now.getTime() - Date.parse(good);
-  if (!(age <= backupStaleDays * dayMs)) return { name, state: "warn", detail: `The last good backup was ${formatLondonTime(good)}, more than a week ago.`, next: "sudo home-hub-backup runs one now. If the nightly timer is meant to be on, systemctl status home-hub-backup.timer says whether it is." };
+  if (expected !== undefined && !(age <= expected * dayMs + backupGraceMs)) return { name, state: "warn", detail: `The last good backup was ${formatLondonTime(good)}, more than ${plural(expected, "day")} ago.`, next: backupTimerNext };
+  if (expected === undefined && !(age <= backupStaleDays * dayMs)) return { name, state: "warn", detail: `The last good backup was ${formatLondonTime(good)}, more than a week ago.`, next: "sudo home-hub-backup runs one now. If the nightly timer is meant to be on, systemctl status home-hub-backup.timer says whether it is." };
   return { name, state: "ok", detail: `The last good backup was ${formatLondonTime(good)}.`, next: null };
 }
 
@@ -313,5 +318,5 @@ export async function runDoctor(
     features.trains ? ask(() => sources.trains(), waitMs) : null,
     features.expiryAlerts && expiries !== undefined ? ask(() => expiries(now), waitMs) : null,
   ]);
-  return examine({ features, problems, status, backup, heartbeat: sources.heartbeat?.last() ?? null, alerts: sources.alerts?.last() ?? null, downloads, library, inbox, trains, expiries: expiring, watchers: features.watchers && sources.watchers !== undefined ? sources.watchers() : null }, now);
+  return examine({ features, problems, status, backup, heartbeat: sources.heartbeat?.last() ?? null, alerts: sources.alerts?.last() ?? null, downloads, library, inbox, trains, expiries: expiring, watchers: features.watchers && sources.watchers !== undefined ? sources.watchers() : null, ...(sources.backupExpected === undefined ? {} : { backupExpected: sources.backupExpected }) }, now);
 }

@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { modeColours, saidAfterSpeechMs, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, arrivalsBetween, bedtimeLine, captionFor, countdownMostMs, countdownOf, countdownText, heardShownMs, itemColour, lastWords, leavesText, londonClock, middleFor, middleKey, modeColour, mostCaptionChars, orbitSlots, poseFor, poseLabels, saidShownMs, timerMiddleMs, trainState, unknownVoiceColour, voiceColour, voiceColours } from "./wall-logic.js";
+import { readFileSync } from "node:fs";
+import { arcState, modeColours, saidAfterSpeechMs, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, arrivalsBetween, bedtimeLine, captionFor, countdownMostMs, countdownOf, countdownText, heardShownMs, itemColour, lastWords, leavesText, londonClock, middleFor, middleKey, modeColour, mostCaptionChars, orbitSlots, poseFor, poseLabels, saidShownMs, timerMiddleMs, trainState, unknownVoiceColour, voiceColour, voiceColours } from "./wall-logic.js";
 
 /** @type {import("./wall-logic.js").JarvisView} */
 const running = { seq: 1, running: true, activity: "waiting", muted: false, heard: null, said: null, saidAgeMs: null };
@@ -176,4 +177,24 @@ test("his last caption stays up while he's speaking, and for a while after, howe
   assert.equal(captionFor(view, 0, "#abc", saidAfterSpeechMs - 1)?.text, "A long sentence that started a while ago.");
   assert.equal(captionFor(view, 0, "#abc", saidAfterSpeechMs), null);
   assert.equal(captionFor({ ...view, saidAgeMs: 2_000 }, 0, "#abc", 60_000)?.text, "A long sentence that started a while ago.", "a new one shows its 10 seconds anyway");
+});
+
+test("an arc is bad when its item needs a look or is warm, amber when it's yellow, and plain otherwise", () => {
+  const item = (/** @type {string} */ colour, needs = false) => ({ key: "backup", label: "Backup", value: "never", note: "", colour, needs });
+  assert.equal(arcState([item("yellow")], "backup"), "look");
+  assert.equal(arcState([item("grey")], "backup"), null);
+  assert.equal(arcState([item("blue")], "backup"), null);
+  assert.equal(arcState([item("warm", true)], "backup"), "bad");
+  assert.equal(arcState([item("yellow", true)], "backup"), "bad");
+  assert.equal(arcState([item("warm")], "backup"), "bad");
+  assert.equal(arcState([item("yellow")], "server"), null, "another key's item isn't read");
+  assert.equal(arcState([], "backup"), null);
+});
+
+test("the backup arc goes amber by its own class and its own colour, which beats its id's blue", () => {
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  assert.match(css, /#arc-backup\.arc-look \{\n  stroke: #ffb36b;\n\}/, "its own amber, so it doesn't read as the alerts arc's yellow");
+  assert.equal(css.match(/\.arc-look\b/g)?.length, 1, "the class is used nowhere else");
+  const page = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(page, /byId\("arc-backup"\)\.classList\.toggle\("arc-look", arcState\(picture\.items, "backup"\) === "look"\)/);
 });

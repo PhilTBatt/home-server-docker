@@ -223,6 +223,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     trains: boardFor(options.config.trains),
     expiries: expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now),
     watchers: watching === undefined ? undefined : () => watching.list(),
+    backupExpected: options.config.backupExpected?.staleDays,
     ...options.doctor,
   };
   const doctor: DoctorSources = { ...asked, downloads: kept(asked.downloads), library: kept(asked.library), trains: kept(() => asked.trains()) };
@@ -230,7 +231,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drillReader?.problems() ?? [])];
   const listed = featuresShown(options.config, loginSessions !== undefined);
   const shownFeatures = options.config.dogLog?.on === true ? { ...listed, dogLog: true } : listed;
-  app.register(system, { prefix: "/system", features: shownFeatures, moreProblems, doctor });
+  app.register(system, { prefix: "/system", features: shownFeatures, moreProblems, doctor, backupStaleDays: options.config.backupExpected?.staleDays });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
     repos: options.config.catchUp.repos,
@@ -287,7 +288,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.wallSources,
   };
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
-  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true }, new Date()), whoHome), leaveNudge), teaching));
+  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true, backupStaleDays: options.config.backupExpected?.staleDays }, new Date()), whoHome), leaveNudge), teaching));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const remindersShown = shown.reminders;
@@ -419,7 +420,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);
-      const page = securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now, updates });
+      const page = securityPage({ guard: options.config.login.guard, wallOn: features.wall, tally: tally.view(now), backup, bootAt, apiAt: startedAt, now, updates, backupStaleDays: options.config.backupExpected?.staleDays });
       return drillReader === undefined ? page : withDrill(page, await drillReader.read().catch(() => null));
     },
   };

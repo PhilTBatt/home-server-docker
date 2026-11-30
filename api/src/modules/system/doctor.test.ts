@@ -4,7 +4,7 @@ import type { Features } from "../../config.js";
 import type { ExpiryStatus } from "../expiry/checker.js";
 import type { WatcherView } from "../watchers/watchers.js";
 import type { Problem, Status } from "./alerts.js";
-import { ask, createTries, doctorKeepMs, doctorWaitMs, examine, kept, runDoctor, summaryOf, type Check, type DoctorSources, type Seen } from "./doctor.js";
+import { ask, backupTimerNext, createTries, doctorKeepMs, doctorWaitMs, examine, kept, runDoctor, summaryOf, type Check, type DoctorSources, type Seen } from "./doctor.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const allOff: Features = { alerts: false, heartbeat: false, dailySummary: false, memoryInbox: false, memoryUpload: false, deals: false, findPhone: false, trains: false, trainAlerts: false, expiryAlerts: false, watchers: false, catchUp: false, modes: false, reminders: false, chores: false, sessions: false, spotify: false, talk: false, wall: false, projector: false, events: false, morning: false, switches: false };
@@ -121,7 +121,7 @@ test("Wi-Fi reconnects in the last day are something to look at, in the alert's 
 });
 
 test("backups: never run is off, a failed run is a problem naming the last good one, and an unreadable status is a warning", () => {
-  assert.deepEqual(checkOf({ ...healthy(), backup: { lastRun: null, lastSuccess: null } }, "Backups"), { name: "Backups", state: "off", detail: "No backup has run yet.", next: null });
+  assert.deepEqual(checkOf({ ...healthy(), backup: { lastRun: null, lastSuccess: null } }, "Backups"), { name: "Backups", state: "off", detail: "Off on purpose: BACKUP_EXPECTED is off, and no backup has run yet.", next: null });
   const failed = checkOf({ ...healthy(), backup: { lastRun: { time: "2026-11-26T02:00:00Z", problem: "restic exited 1" }, lastSuccess: "2026-11-24T02:00:00Z" }, problems: [problem("backup-failed", "The last backup failed: restic exited 1.")] }, "Backups");
   assert.deepEqual([failed.state, failed.detail], ["problem", "The last backup failed: restic exited 1. The last good one was 24 Nov at 02:00."]);
   assert.match(failed.next ?? "", /journalctl -u home-hub-backup/);
@@ -129,6 +129,38 @@ test("backups: never run is off, a failed run is a problem naming the last good 
   assert.equal(never.detail, "The last backup failed: restic exited 1. There's no good backup yet.");
   const unread = checkOf({ ...healthy(), backup: null }, "Backups");
   assert.deepEqual([unread.state, unread.detail], ["warn", "Couldn't read the backup status."]);
+});
+
+test("with BACKUP_EXPECTED on, never run is a warning that says how to check the timer, with nothing to fill in", () => {
+  const check = checkOf({ ...healthy(), backup: { lastRun: null, lastSuccess: null }, backupExpected: 2 }, "Backups");
+  assert.deepEqual(check, { name: "Backups", state: "warn", detail: "No backup has run yet, and backups are expected.", next: backupTimerNext });
+  assert.match(check.next ?? "", /^systemctl list-timers home-hub-backup\.timer /);
+  assert.doesNotMatch(check.next ?? "", /[<>]/);
+  assert.equal(examine({ ...healthy(), backup: { lastRun: null, lastSuccess: null }, backupExpected: 2 }, now).state, "warn");
+  assert.match(examine({ ...healthy(), backup: { lastRun: null, lastSuccess: null }, backupExpected: 2 }, now).summary, /1 thing to look at: Backups\./);
+});
+
+test("with BACKUP_EXPECTED on, a good backup more than BACKUP_STALE_DAYS and 6 hours old is a warning, and one exactly that old is fine", () => {
+  const run = (time: string, days: number) => checkOf({ ...healthy(), backup: { lastRun: { time, problem: null }, lastSuccess: time }, backupExpected: days }, "Backups");
+  assert.deepEqual(run("2026-11-24T06:00:00Z", 2), { name: "Backups", state: "ok", detail: "The last good backup was 24 Nov at 06:00.", next: null });
+  assert.deepEqual(run("2026-11-24T05:59:00Z", 2), { name: "Backups", state: "warn", detail: "The last good backup was 24 Nov at 05:59, more than 2 days ago.", next: backupTimerNext });
+  assert.equal(run("2026-11-25T05:59:00Z", 1).detail, "The last good backup was 25 Nov at 05:59, more than 1 day ago.");
+  assert.equal(run("2026-11-25T11:00:00Z", 1).state, "ok", "a nightly run finishing a little later than the night before is never missing");
+  assert.equal(run("2026-11-17T12:00:00Z", 10).state, "ok", "a longer BACKUP_STALE_DAYS replaces the week");
+  assert.equal(run("2026-11-16T05:59:00Z", 10).state, "warn");
+  assert.equal(run("not a time", 2).state, "warn");
+  const failed = checkOf({ ...healthy(), backup: { lastRun: { time: "2026-11-26T02:00:00Z", problem: "restic exited 1" }, lastSuccess: "2026-11-01T02:00:00Z" }, problems: [problem("backup-failed", "The last backup failed: restic exited 1.")], backupExpected: 2 }, "Backups");
+  assert.equal(failed.state, "problem", "a failed run stays a problem");
+  assert.equal(checkOf({ ...healthy(), backup: null, backupExpected: 2 }, "Backups").detail, "Couldn't read the backup status.");
+});
+
+test("runDoctor takes BACKUP_STALE_DAYS from its sources, and without it never run stays off", async () => {
+  const sources: DoctorSources = { downloads: async () => [], library: async () => ({ movies: 0, series: 0, episodes: 0 }), inbox: async () => 0, trains: async () => ({}) };
+  const read = { problems: async () => [], status: async () => status, backup: async () => ({ lastRun: null, lastSuccess: null }) };
+  const on = await runDoctor(allOff, { ...sources, backupExpected: 3 }, read, now);
+  assert.equal(on.checks.find((check) => check.name === "Backups")?.state, "warn");
+  const off = await runDoctor(allOff, sources, read, now);
+  assert.equal(off.checks.find((check) => check.name === "Backups")?.state, "off");
 });
 
 test("a good backup more than a week old is a warning, and one exactly a week old is still fine", () => {

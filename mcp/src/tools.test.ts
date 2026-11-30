@@ -1078,12 +1078,22 @@ test("get_explanation asks GET /explain/latest, takes nothing, and says what Cla
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
+test("get_backup and get_doctor say what BACKUP_EXPECTED changes: expected and missing, the daily alert, and backups off on purpose", async () => {
+  const fake = fakeApi({ lastRun: null, lastSuccess: null, expected: { staleDays: 2, missing: true } });
+  const { listTools } = await connect(fake, false);
+  const tools = await listTools();
+  const backup = tools.find((one) => one.name === "get_backup");
+  for (const words of [/BACKUP_EXPECTED is on \(off by default/, /staleDays \(BACKUP_STALE_DAYS, 2 unless set\)/, /missing, true when no good backup/, /one alert a day, not urgent/, /Without expected, a backup that has never run isn't a problem/]) assert.match(backup?.description ?? "", words);
+  const doctor = tools.find((one) => one.name === "get_doctor");
+  for (const words of [/BACKUP_EXPECTED is off, which means on purpose/, /a warning while it's on and none has worked for BACKUP_STALE_DAYS/]) assert.match(doctor?.description ?? "", words);
+});
+
 test("get_backup_drill asks GET /backup-drill, returns it as text, and says when the drill runs, that it never names the file, that a failure is an alert, that it only reads, its switch and its 404", async () => {
   const page = { source: { state: "ok", why: null }, checkedAt: "2026-12-01T05:00:12.000Z", result: "pass", bytes: 4096, step: null, stale: false };
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_backup_drill");
-  for (const words of [/home-hub-backup-drill\.timer/, /1st of each month at 05:00 London time/, /SHA-256/, /pass or fail/, /bytes/, /settings, repository, list, pick, restore, compare or started/, /more than 35 days old/, /never says which file/, /reaches Phil's phone/, /kept for 60 seconds/, /only reads/, /never runs a drill/, /BACKUP_DRILL, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/home-hub-backup-drill\.timer/, /1st of each month at 05:00 London time/, /SHA-256/, /pass or fail/, /bytes/, /settings, repository, list, pick, restore, compare or started/, /more than 35 days old/, /never says which file/, /reaches Phil's phone/, /BACKUP_EXPECTED is on the hub's backup alert also says it, once for each drill result/, /kept for 60 seconds/, /only reads/, /never runs a drill/, /BACKUP_DRILL, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_backup_drill", {});
   assert.deepEqual(fake.calls, ["GET /backup-drill"]);

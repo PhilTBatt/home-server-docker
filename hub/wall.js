@@ -47,7 +47,7 @@ import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLi
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
-import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
+import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
@@ -610,9 +610,10 @@ function showOrbit(picture, away, accent) {
  * @param {WallPicture} picture
  */
 function showArcs(picture) {
-  const bad = (/** @type {string} */ key) => picture.items.some((item) => item.key === key && (item.needs || item.colour === "warm"));
+  const bad = (/** @type {string} */ key) => arcState(picture.items, key) === "bad";
   byId("arc-server").classList.toggle("bad", bad("server"));
   byId("arc-backup").classList.toggle("bad", bad("backup"));
+  byId("arc-backup").classList.toggle("arc-look", arcState(picture.items, "backup") === "look");
   byId("arc-alerts").classList.toggle("bad", bad("alerts"));
 }
 

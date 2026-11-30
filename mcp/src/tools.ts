@@ -42,7 +42,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_backup",
-    description: "When the last backup ran and whether it worked (problem is null when it did), and when the last good backup was. lastRun is null if backups have never run.",
+    description: "When the last backup ran and whether it worked (problem is null when it did), and when the last good backup was. lastRun is null if backups have never run. While BACKUP_EXPECTED is on (off by default, while backups are off on purpose), expected gives staleDays (BACKUP_STALE_DAYS, 2 unless set) and missing, true when no good backup has been made in that many days or ever; then the hub also sends Phil's phone one alert a day, not urgent, until one is made. Without expected, a backup that has never run isn't a problem.",
     path: "/system/backup",
   },
   {
@@ -52,7 +52,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_doctor",
-    description: "One answer to \"is everything OK on the home server?\": state is ok, warn or problem, summary says it in plain words, and checks lists each check (disk, memory, Wi-Fi, backups, the heartbeat, phone alerts, qBittorrent, Jellyfin, the brain inbox, the deal watcher, train times, the expiry list, watchers) with its own state (ok, warn, problem, or off when its feature is switched off, which is never a problem), detail in plain words, and next, what to try (null when ok or off). It only reads what the hub can already see; asking it calls qBittorrent and Jellyfin, and the departure board once while train times are on.",
+    description: "One answer to \"is everything OK on the home server?\": state is ok, warn or problem, summary says it in plain words, and checks lists each check (disk, memory, Wi-Fi, backups, the heartbeat, phone alerts, qBittorrent, Jellyfin, the brain inbox, the deal watcher, train times, the expiry list, watchers) with its own state (ok, warn, problem, or off when its feature is switched off, which is never a problem; backups are off while none has run and BACKUP_EXPECTED is off, which means on purpose, and a warning while it's on and none has worked for BACKUP_STALE_DAYS), detail in plain words, and next, what to try (null when ok or off). It only reads what the hub can already see; asking it calls qBittorrent and Jellyfin, and the departure board once while train times are on.",
     path: "/system/doctor",
   },
   {
@@ -117,7 +117,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_backup_drill",
-    description: "How the last backup restore drill went. A timer on the server (home-hub-backup-drill.timer) runs it on the 1st of each month at 05:00 London time: restic restores one file, picked at random from the latest backup among those unchanged since it, into a private scratch folder, the hub compares it with the original by its SHA-256, and the copy is deleted. source says whether the result could be read: ok, off or failed, with why in plain words (failed until the drill has run once). checkedAt is when it ran, result is pass or fail, bytes is the size of the file it compared (null when it failed before reading one), step is where a failed drill stopped (settings, repository, list, pick, restore, compare or started; null for a pass), and stale is true when the result is more than 35 days old, which means the timer has stopped. It never says which file was tried. A failed drill is also one of the hub's alerts, so it reaches Phil's phone. Answers are kept for 60 seconds. It only reads, and never runs a drill or restores anything. Use it when Phil asks whether his backups can really be restored. Its switch on the hub is BACKUP_DRILL, off by default; it fails with a 404 while it's off.",
+    description: "How the last backup restore drill went. A timer on the server (home-hub-backup-drill.timer) runs it on the 1st of each month at 05:00 London time: restic restores one file, picked at random from the latest backup among those unchanged since it, into a private scratch folder, the hub compares it with the original by its SHA-256, and the copy is deleted. source says whether the result could be read: ok, off or failed, with why in plain words (failed until the drill has run once). checkedAt is when it ran, result is pass or fail, bytes is the size of the file it compared (null when it failed before reading one), step is where a failed drill stopped (settings, repository, list, pick, restore, compare or started; null for a pass), and stale is true when the result is more than 35 days old, which means the timer has stopped. It never says which file was tried. A failed drill is also one of the hub's alerts, so it reaches Phil's phone, and while BACKUP_EXPECTED is on the hub's backup alert also says it, once for each drill result. Answers are kept for 60 seconds. It only reads, and never runs a drill or restores anything. Use it when Phil asks whether his backups can really be restored. Its switch on the hub is BACKUP_DRILL, off by default; it fails with a 404 while it's off.",
     path: "/backup-drill",
   },
   {

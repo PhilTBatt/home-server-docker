@@ -49,7 +49,7 @@ test("the chips are the server check's summary, then memory, disk and backups in
   const map = serverMapPage(report([
     { name: "Memory", state: "ok", detail: "2.1 of 6.6 GB available.", next: null },
     { name: "Disk", state: "warn", detail: "40 of 230 GB free, under a fifth.", next: null },
-    { name: "Backups", state: "off", detail: "No backup has run yet.", next: null },
+    { name: "Backups", state: "off", detail: "Off on purpose: BACKUP_EXPECTED is off, and no backup has run yet.", next: null },
   ], "warn", "1 thing to look at: Disk."));
   assert.deepEqual(map.chips, [
     { text: "1 thing to look at: Disk.", tone: "warn" },

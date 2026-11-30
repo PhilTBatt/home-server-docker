@@ -34,3 +34,33 @@ export async function readBackupState(dir = backupDir): Promise<BackupState> {
   const lastSuccess = (await readIfThere(join(dir, "backup-last-success"))).trim();
   return { lastRun, lastSuccess: lastSuccess === "" ? null : lastSuccess };
 }
+
+export const defaultBackupStaleDays = 2;
+export const mostBackupStaleDays = 30;
+const dayMs = 24 * 60 * 60 * 1000;
+export const backupGraceMs = 6 * 60 * 60 * 1000;
+
+export type BackupView = BackupState & { expected?: { staleDays: number; missing: boolean } };
+
+export function readStaleDays(text: string): number | null {
+  if (text === "") return defaultBackupStaleDays;
+  if (!/^[1-9]\d?$/.test(text)) return null;
+  const days = Number(text);
+  return days <= mostBackupStaleDays ? days : null;
+}
+
+export function lastGoodTime(state: BackupState): string | null {
+  if (state.lastRun !== null && state.lastRun.problem === null) return state.lastRun.time;
+  return state.lastSuccess;
+}
+
+export function backupMissing(state: BackupState, staleDays: number, now: Date): { lastGood: string | null } | null {
+  const good = lastGoodTime(state);
+  if (good === null) return { lastGood: null };
+  return now.getTime() - Date.parse(good) <= staleDays * dayMs + backupGraceMs ? null : { lastGood: good };
+}
+
+export function backupView(state: BackupState, staleDays: number | undefined, now: Date): BackupView {
+  if (staleDays === undefined) return state;
+  return { ...state, expected: { staleDays, missing: backupMissing(state, staleDays, now) !== null } };
+}

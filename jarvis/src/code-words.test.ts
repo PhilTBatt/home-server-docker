@@ -335,6 +335,15 @@ test("the server check says the summary, then problems before things to look at,
   assert.deepEqual(spokenDoctor({ summary: "Everything's OK: 3 checks fine, 1 switched off.", checks: [{ name: "Disk", state: "ok", detail: "40 of 100 GB free.", next: null }, { name: "Train times", state: "off", detail: "Switched off (TRAINS).", next: null }] }), { say: "Everything's OK: 3 checks fine, 1 switched off." });
 });
 
+test("the server check reads missing backups aloud with no switch name, puts the timer command on screen, and never reads backups that are off on purpose", () => {
+  const next = "systemctl list-timers home-hub-backup.timer says when the nightly backup last ran and runs next (0 timers listed means it isn't on), and sudo home-hub-backup runs one now.";
+  const expected = spokenDoctor({ summary: "1 thing to look at: Backups.", checks: [{ name: "Backups", state: "warn", detail: "No backup has run yet, and backups are expected.", next }] });
+  assert.deepEqual(expected, { say: "1 thing to look at: Backups. Backups: No backup has run yet, and backups are expected.", note: `Backups: ${next.replace(/\.$/, "")}` });
+  assert.doesNotMatch(expected.say, /BACKUP_|systemctl/);
+  const off = spokenDoctor({ summary: "Everything's OK: 1 check fine, 1 switched off.", checks: [{ name: "Backups", state: "off", detail: "Off on purpose: BACKUP_EXPECTED is off, and no backup has run yet.", next: null }] });
+  assert.deepEqual(off, { say: "Everything's OK: 1 check fine, 1 switched off." });
+});
+
 test("the server check says at most three checks aloud and counts the rest for the hub page", () => {
   assert.equal(spokenChecksMost, 3);
   const many: DoctorReport = { summary: "4 problems: A, B, C and D.", checks: ["A", "B", "C", "D"].map((name) => ({ name, state: "problem" as const, detail: `${name} is broken.`, next: null })) };

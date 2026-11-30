@@ -3,7 +3,7 @@ import { freemem, totalmem, uptime } from "node:os";
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
 import { findProblems, type Problem, type Status } from "./alerts.js";
-import { readBackupState } from "./backup.js";
+import { backupView, readBackupState } from "./backup.js";
 import { runDoctor, type DoctorSources } from "./doctor.js";
 
 const reconnectLog = "/var/log/wifi-watchdog/reconnects.log";
@@ -65,7 +65,7 @@ export function doctorReads(backupDir?: string, moreProblems?: () => Problem[]) 
   };
 }
 
-export const system: FastifyPluginAsync<Pick<Config, "features"> & { backupDir?: string; moreProblems?: () => Problem[]; doctor?: DoctorSources; now?: () => Date }> = async (app, options) => {
+export const system: FastifyPluginAsync<Pick<Config, "features"> & { backupDir?: string; moreProblems?: () => Problem[]; doctor?: DoctorSources; now?: () => Date; backupStaleDays?: number }> = async (app, options) => {
   app.get("/wifi-reconnects", async () => {
     return parseReconnects(await readReconnectLog());
   });
@@ -84,7 +84,7 @@ export const system: FastifyPluginAsync<Pick<Config, "features"> & { backupDir?:
   });
 
   app.get("/backup", async () => {
-    return readBackupState(options.backupDir);
+    return backupView(await readBackupState(options.backupDir), options.backupStaleDays, options.now?.() ?? new Date());
   });
 
   app.get("/doctor", async (_request, reply) => {

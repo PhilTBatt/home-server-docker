@@ -45,6 +45,7 @@ import { createMemoryWatch, startMemoryWatch } from "./modules/memwatch/watch.js
 import { sendToNtfy } from "./modules/notify/notifier.js";
 import { createKuma } from "./modules/kuma/read.js";
 import { createDrill } from "./modules/drill/read.js";
+import { createBackupWatch, drillAlertOf, startBackupWatch } from "./modules/system/backup-watch.js";
 import { startWatching } from "./modules/events/watch.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { createDiary, diaryTickMs } from "./modules/diary/diary.js";
@@ -305,11 +306,15 @@ if (beszel !== undefined && config.memoryWatch?.on === true) {
 const allProblems = () => currentProblems(undefined, [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drill?.problems() ?? [])]);
 await drill?.read();
 const checkAndNotify = createNotifier(config.ntfyTopic, allProblems);
+if (config.backupExpected !== undefined) {
+  const log = (facts: Record<string, number | string>, line: string) => app.log.warn({ backupWatch: facts }, line);
+  startBackupWatch({ watch: createBackupWatch({ staleDays: config.backupExpected.staleDays, send: (notification) => sendToNtfy(config.ntfyTopic, notification), log }), read: () => readBackupState(), drill: async () => (drill === undefined ? null : drillAlertOf(await drill.read())), log });
+}
 const countDeals = () => {
   const searches = dealWatcher?.searches() ?? [];
   return { on: searches.filter((search) => search.on).length, off: searches.filter((search) => !search.on).length };
 };
-const sendDailySummary = createDailySummary(config.ntfyTopic, readStatus, allProblems, 8, config.features, countWaiting, readBackupState, dealWatcher === undefined ? undefined : countDeals, expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now).then(expiringLine));
+const sendDailySummary = createDailySummary(config.ntfyTopic, readStatus, allProblems, 8, config.features, countWaiting, readBackupState, dealWatcher === undefined ? undefined : countDeals, expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now).then(expiringLine), config.backupExpected?.staleDays);
 
 function runCheck() {
   if (config.features.alerts) {

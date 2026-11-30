@@ -1,6 +1,6 @@
 import { switchedOff, type Features } from "../../config.js";
 import type { Problem, Status } from "../system/alerts.js";
-import type { BackupState } from "../system/backup.js";
+import { backupMissing, type BackupState } from "../system/backup.js";
 import { sendToNtfy, type Notification } from "./notifier.js";
 
 export function londonTime(now: Date): { day: string; hour: number } {
@@ -44,11 +44,11 @@ export function formatLondonTime(iso: string): string {
   return `${part("day")} ${part("month")} at ${part("hour")}:${part("minute")}`;
 }
 
-function backupLine(backup: BackupState | null): string {
+function backupLine(backup: BackupState | null, staleDays?: number, now = new Date()): string {
   if (backup === null) return "Backups: couldn't read the backup status.";
-  if (backup.lastRun === null) return "Backups: never run.";
+  if (backup.lastRun === null) return staleDays === undefined ? "Backups: never run, off on purpose (BACKUP_EXPECTED is off)." : "Backups: never run, though they're expected.";
   const ran = formatLondonTime(backup.lastRun.time);
-  if (backup.lastRun.problem === null) return `Backups: last ran ${ran}.`;
+  if (backup.lastRun.problem === null) return staleDays !== undefined && backupMissing(backup, staleDays, now) !== null ? `Backups: last ran ${ran}, more than ${staleDays} day${staleDays === 1 ? "" : "s"} ago.` : `Backups: last ran ${ran}.`;
   const lastGood = backup.lastSuccess === null ? "No good backup yet." : `Last good backup: ${formatLondonTime(backup.lastSuccess)}.`;
   return `Backups: the last run (${ran}) failed: ${backup.lastRun.problem}. ${lastGood}`;
 }
@@ -72,7 +72,7 @@ function brainLine(waiting: number | null): string {
 
 export const unreadExpiryLine = "Expiring: couldn't read the list.";
 
-export function summaryFor(status: Status, problems: Problem[], features: Features, waiting: number | null, backup: BackupState | null, deals?: DealCount, expiring?: string | null): Notification {
+export function summaryFor(status: Status, problems: Problem[], features: Features, waiting: number | null, backup: BackupState | null, deals?: DealCount, expiring?: string | null, backupStaleDays?: number, now = new Date()): Notification {
   const memoryFree = (status.memoryAvailableMB / 1024).toFixed(1);
   const memoryTotal = (status.memoryTotalMB / 1024).toFixed(1);
   const off = switchedOff(features);
@@ -83,7 +83,7 @@ export function summaryFor(status: Status, problems: Problem[], features: Featur
     problems.length === 0 ? "No problems." : `Problems:\n${problems.map((p) => p.message).join("\n")}`,
   ];
   if (features.memoryInbox) lines.push(brainLine(waiting));
-  lines.push(backupLine(backup));
+  lines.push(backupLine(backup, backupStaleDays, now));
   if (deals !== undefined) lines.push(dealsLine(deals));
   if (expiring !== undefined && expiring !== null) lines.push(expiring);
   if (off.length > 0) lines.push(`Switched off: ${off.join(", ")}.`);
@@ -99,7 +99,8 @@ export function createDailySummary(
   getWaiting: () => Promise<number>,
   getBackup: () => Promise<BackupState>,
   getDeals?: () => DealCount,
-  getExpiring?: (now: Date) => Promise<string | null>
+  getExpiring?: (now: Date) => Promise<string | null>,
+  backupStaleDays?: number
 ) {
   let lastSentDay = "";
   return async function sendIfDue(now: Date): Promise<boolean> {
@@ -112,7 +113,7 @@ export function createDailySummary(
     const waiting = features.memoryInbox ? await getWaiting().catch(() => null) : null;
     const backup = await getBackup().catch(() => null);
     const expiring = getExpiring === undefined ? undefined : await getExpiring(now).catch(() => unreadExpiryLine);
-    await sendToNtfy(topic, { ...summaryFor(status, problems, features, waiting, backup, getDeals?.(), expiring), unbatched: true });
+    await sendToNtfy(topic, { ...summaryFor(status, problems, features, waiting, backup, getDeals?.(), expiring, backupStaleDays, now), unbatched: true });
     lastSentDay = time.day;
     return true;
   };

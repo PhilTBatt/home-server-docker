@@ -45,6 +45,23 @@ test("the backup says when it last ran, or that it failed or never ran", () => {
   assert.equal(backupItem({ lastRun: { time: "not a time", problem: null }, lastSuccess: null }, morning).value, "?");
 });
 
+test("with BACKUP_EXPECTED on, no backup or none for the days allowed is amber, and a fresh one is as before", () => {
+  assert.deepEqual(backupItem({ lastRun: null, lastSuccess: null }, morning, 2), { key: "backup", label: "Backup", value: "never", note: "none yet", colour: "yellow", needs: false });
+  assert.deepEqual(backupItem({ lastRun: { time: "2026-11-26T03:00:00Z", problem: null }, lastSuccess: null }, morning, 2), { key: "backup", label: "Backup", value: "03:00", note: "Thursday, none since", colour: "yellow", needs: false });
+  assert.deepEqual(backupItem({ lastRun: { time: "2026-11-30T03:00:00Z", problem: null }, lastSuccess: null }, morning, 2), backupItem({ lastRun: { time: "2026-11-30T03:00:00Z", problem: null }, lastSuccess: null }, morning));
+  assert.equal(backupItem({ lastRun: { time: "2026-11-26T03:00:00Z", problem: null }, lastSuccess: null }, morning).colour, "blue", "off: an old backup stays blue");
+  assert.equal(backupItem({ lastRun: { time: "2026-11-30T03:00:00Z", problem: "restic exited 1" }, lastSuccess: null }, morning, 2).colour, "warm", "a failed run is still warm and needs a look");
+});
+
+test("the picture passes BACKUP_STALE_DAYS to the backup item", async () => {
+  const sources = { problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }) };
+  const on = await buildPicture(sources, { speaking: "wobble", trainAlerts: null, backupStaleDays: 2 }, morning);
+  assert.equal(on.items.find((item) => item.key === "backup")?.colour, "yellow");
+  assert.ok(!("backupStaleDays" in on), "the setting itself isn't sent to the wall");
+  const off = await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.equal(off.items.find((item) => item.key === "backup")?.colour, "grey");
+});
+
 test("alerts count, and the first one's words are cut short", () => {
   assert.deepEqual(alertsItem([]), { key: "alerts", label: "Alerts", value: "0", note: "nothing waiting", colour: "grey", needs: false });
   const item = alertsItem([{ code: "disk-low", message: "Disk is nearly full: only 3 GB free of 120 GB, so clear some space" }, { code: "memory-low", message: "x" }]);

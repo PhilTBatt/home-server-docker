@@ -80,7 +80,7 @@ test("a healthy summary lists the numbers and says no problems", () => {
       "Disk: 180 of 231 GB free.",
       "No problems.",
       "Brain: no notes waiting.",
-      "Backups: never run.",
+      "Backups: never run, off on purpose (BACKUP_EXPECTED is off).",
     ].join("\n"),
     tags: "memo",
   });
@@ -98,7 +98,7 @@ test("a summary with problems lists each one under a heading", () => {
       diskLow.message,
       wifi.message,
       "Brain: no notes waiting.",
-      "Backups: never run.",
+      "Backups: never run, off on purpose (BACKUP_EXPECTED is off).",
     ].join("\n"),
   );
 });
@@ -216,7 +216,7 @@ test("a summary names anything switched off, in a fixed order", () => {
       "Memory: 3.1 of 7.2 GB available.",
       "Disk: 180 of 231 GB free.",
       "No problems.",
-      "Backups: never run.",
+      "Backups: never run, off on purpose (BACKUP_EXPECTED is off).",
       "Switched off: alerts, heartbeat, brain inbox.",
     ].join("\n"),
   );
@@ -224,7 +224,7 @@ test("a summary names anything switched off, in a fixed order", () => {
 
 test("the switched-off line comes after the problems", () => {
   const summary = summaryFor(status, [diskLow], { alerts: true, heartbeat: false, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }, 2, neverRun);
-  assert.deepEqual(summary.message.split("\n").slice(-5), ["Problems:", diskLow.message, "Brain: 2 notes waiting.", "Backups: never run.", "Switched off: heartbeat."]);
+  assert.deepEqual(summary.message.split("\n").slice(-5), ["Problems:", diskLow.message, "Brain: 2 notes waiting.", "Backups: never run, off on purpose (BACKUP_EXPECTED is off).", "Switched off: heartbeat."]);
 });
 
 test("a summary with everything on says nothing about switches", () => {
@@ -330,7 +330,33 @@ const backupLine = (backup: BackupState | null) =>
   summaryFor(status, [], allOn, 0, backup).message.split("\n").find((line) => line.startsWith("Backups:"));
 
 test("a backup that has never run says so", () => {
-  assert.equal(backupLine(neverRun), "Backups: never run.");
+  assert.equal(backupLine(neverRun), "Backups: never run, off on purpose (BACKUP_EXPECTED is off).");
+});
+
+test("with BACKUP_EXPECTED on, never run, a good run more than BACKUP_STALE_DAYS old and a fresh one each say so", () => {
+  const at = new Date("2026-11-30T09:00:00Z");
+  const line = (backup: BackupState | null, staleDays?: number) => summaryFor(status, [], allOn, 0, backup, undefined, undefined, staleDays, at).message.split("\n").find((one) => one.startsWith("Backups:"));
+  assert.equal(line(neverRun, 2), "Backups: never run, though they're expected.");
+  const old = { lastRun: { time: "2026-11-28T02:59:00Z", problem: null }, lastSuccess: "2026-11-28T02:59:00Z" };
+  assert.equal(line(old, 2), "Backups: last ran 28 Nov at 02:59, more than 2 days ago.");
+  assert.equal(line(old, 1), "Backups: last ran 28 Nov at 02:59, more than 1 day ago.");
+  assert.equal(line(old), "Backups: last ran 28 Nov at 02:59.", "off: no staleness words");
+  assert.equal(line({ lastRun: { time: "2026-11-28T03:00:00Z", problem: null }, lastSuccess: "2026-11-28T03:00:00Z" }, 2), "Backups: last ran 28 Nov at 03:00.", "exactly 2 days and 6 hours is still fresh");
+  assert.equal(line(null, 2), "Backups: couldn't read the backup status.");
+  const failed = { lastRun: { time: "2026-11-30T03:30:00Z", problem: "restic exited 1" }, lastSuccess: "2026-11-20T03:30:00Z" };
+  assert.equal(line(failed, 2), line(failed), "a failed run reads the same either way");
+});
+
+test("createDailySummary passes BACKUP_STALE_DAYS through to the backups line", async () => {
+  const sent: string[] = [];
+  const fetchMock = mock.method(globalThis, "fetch", async (_url: string, init: { body: string }) => {
+    sent.push(init.body);
+    return new Response("", { status: 200 });
+  });
+  const send = createDailySummary("topic", async () => status, async () => [], 8, allOn, async () => 0, async () => neverRun, undefined, undefined, 2);
+  assert.equal(await send(new Date("2026-11-30T08:10:00Z")), true);
+  fetchMock.mock.restore();
+  assert.match(sent[0], /Backups: never run, though they're expected\./);
 });
 
 test("a good last run gives its time", () => {
@@ -360,7 +386,7 @@ test("an unreadable backup status says so", () => {
 
 test("the backups line comes after the brain line and before what's switched off", () => {
   const summary = summaryFor(status, [], { ...allOn, heartbeat: false }, 1, neverRun);
-  assert.deepEqual(summary.message.split("\n").slice(-3), ["Brain: 1 note waiting.", "Backups: never run.", "Switched off: heartbeat."]);
+  assert.deepEqual(summary.message.split("\n").slice(-3), ["Brain: 1 note waiting.", "Backups: never run, off on purpose (BACKUP_EXPECTED is off).", "Switched off: heartbeat."]);
 });
 
 test("the summary that's sent includes the backup state", async () => {
@@ -398,7 +424,7 @@ test("the Deals line says how many searches are being watched and how many are o
 test("the Deals line comes after the backups and before what's switched off", () => {
   const features: Features = { ...allOn, heartbeat: false };
   const lines = summaryFor(status, [diskLow], features, 2, neverRun, { on: 3, off: 1 }).message.split("\n");
-  assert.deepEqual(lines.slice(-4), ["Brain: 2 notes waiting.", "Backups: never run.", "Deals: watching 3 searches, 1 switched off.", "Switched off: heartbeat."]);
+  assert.deepEqual(lines.slice(-4), ["Brain: 2 notes waiting.", "Backups: never run, off on purpose (BACKUP_EXPECTED is off).", "Deals: watching 3 searches, 1 switched off.", "Switched off: heartbeat."]);
 });
 
 test("the summary that's sent includes the deal count when it's given one, asked for at send time", async () => {
