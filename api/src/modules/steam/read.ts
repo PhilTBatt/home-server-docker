@@ -11,6 +11,7 @@ export const steamPaths = {
   summary: "/ISteamUser/GetPlayerSummaries/v2/",
   recent: "/IPlayerService/GetRecentlyPlayedGames/v1/",
   achievements: "/ISteamUserStats/GetPlayerAchievements/v1/",
+  friends: "/ISteamUser/GetFriendList/v1/",
 } as const;
 export const steamEveryMs = 2 * 60_000;
 export const steamRecentEveryMs = 30 * 60_000;

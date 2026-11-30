@@ -1537,6 +1537,19 @@ test("WALL_GAME_CARD is left out unless set to on, and anything else is refused"
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_GAME_CARD: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GAME_CARD (off or on)" }, value);
 });
 
+test("WALL_GAMES_R9 and GAMES_FRIENDS are left out unless set to on, and anything else is refused", () => {
+  assert.equal(readConfig(complete).wall.gamesR9, undefined);
+  assert.equal(readConfig({ ...complete, WALL_GAMES_R9: "off" }).wall.gamesR9, undefined);
+  assert.equal(readConfig({ ...complete, WALL_GAMES_R9: "on" }).wall.gamesR9, true);
+  assert.equal("gamesFriends" in readConfig(complete), false);
+  assert.equal("gamesFriends" in readConfig({ ...complete, GAMES_FRIENDS: "off" }), false);
+  assert.deepEqual(readConfig({ ...complete, GAMES_FRIENDS: "on" }).gamesFriends, { on: true });
+  for (const value of ["yes", "On", "1"]) {
+    assert.throws(() => readConfig({ ...complete, WALL_GAMES_R9: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GAMES_R9 (off or on)" }, value);
+    assert.throws(() => readConfig({ ...complete, GAMES_FRIENDS: value }), { message: "Settings in api/.env with a value that isn't allowed: GAMES_FRIENDS (off or on)" }, value);
+  }
+});
+
 test("PROJECTS is empty by default, takes up to 6 repos as owner/repo, and reads with its own PROJECTS_GITHUB_TOKEN, not GITHUB's", () => {
   const projectsToken = "github_pat_test_projects_0123456789ab";
   const withToken = { PROJECTS_GITHUB_TOKEN: projectsToken };

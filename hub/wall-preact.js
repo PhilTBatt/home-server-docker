@@ -10,6 +10,10 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawDevicesMap: (box: HTMLElement, view: import("./wall-devices-map.js").DevicesMapView) => void, forgetDevicesMap: (box: HTMLElement) => void }} DevicesMapDrawer
  * @typedef {{ drawSweep: (box: HTMLElement, view: import("./wall-explorer-sweep.js").SweepView) => void, forgetSweep: (box: HTMLElement) => void }} SweepDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
+ * @typedef {import("./wall-gaming.js").GamingView} GamingView
+ * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
+ * @typedef {import("./wall-gaming.js").SparkR9View} SparkR9View
+ * @typedef {{ drawGaming: (box: HTMLElement, view: GamingView) => void, forgetGaming: (box: HTMLElement) => void, drawPlayTime: (box: HTMLElement, view: PlayTimeR9View) => void, forgetPlayTime: (box: HTMLElement) => void, drawSpark: (box: HTMLElement, view: SparkR9View) => void, forgetSpark: (box: HTMLElement) => void }} GamingDrawer
  */
 
 /**
@@ -122,4 +126,16 @@ export function isDevicesMapDrawer(views) {
  */
 export function isSweepDrawer(views) {
   return hasPair(views, "drawSweep", "forgetSweep");
+}
+
+export const gamingDrawerParts = ["drawGaming", "forgetGaming", "drawPlayTime", "forgetPlayTime", "drawSpark", "forgetSpark"];
+
+/**
+ * @param {unknown} views
+ * @returns {views is GamingDrawer}
+ */
+export function isGamingDrawer(views) {
+  if (typeof views !== "object" || views === null) return false;
+  const parts = /** @type {Record<string, unknown>} */ (views);
+  return gamingDrawerParts.every((name) => typeof parts[name] === "function");
 }

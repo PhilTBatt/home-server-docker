@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isPageMapDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isPageMapDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { isTodayPage, todayView } from "./wall-today.js";
@@ -44,6 +44,7 @@ import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
+import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
@@ -575,6 +576,7 @@ function jarvisSpot() {
   if (bigTimer.on) return bigTimerSpot;
   if (stage.classList.contains("ps-shown")) return centre;
   if (leaving.on) return leaveSpot;
+  if (document.body.classList.contains("g9-on")) return centre;
   return pages.opened === null && currentMiddle() === null ? centre : aside;
 }
 
@@ -2226,7 +2228,7 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
-  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !document.body.classList.contains("ln-on") && !fullPages.some((name) => stage.classList.contains(name))) {
+  else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !document.body.classList.contains("ln-on") && !document.body.classList.contains("g9-on") && !fullPages.some((name) => stage.classList.contains(name))) {
     list.push(...pointable(pages.boxes, pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
@@ -3428,11 +3430,19 @@ export function render() {
  */
 function showPlaytime(open, now) {
   const box = byId("playtime");
+  const r9 = byId("g9-pt");
   const got = open?.page.id === "playtime" ? detailsShown(detail, "playtime", Date.now()) : null;
   const page = isPlayTimePage(got) ? got : null;
   const on = open !== null && page !== null;
+  const drawer = gamingDrawer(on ? state.picture : null);
   stage.classList.toggle("pt-shown", on);
-  box.hidden = !on;
+  box.hidden = !on || drawer !== null;
+  r9.hidden = !on || drawer === null;
+  if (drawer === null && r9.dataset.shown !== undefined) {
+    delete r9.dataset.shown;
+    const loaded = preactPages.loaded("wall-gaming-view");
+    if (isGamingDrawer(loaded)) loaded.forgetPlayTime(byId("g9-pt-body"));
+  }
   if (open === null || page === null) {
     if (box.dataset.shown !== undefined) {
       delete box.dataset.shown;
@@ -3440,6 +3450,16 @@ function showPlaytime(open, now) {
       byId("pt-playing").textContent = "";
     }
     return false;
+  }
+  if (drawer !== null) {
+    byId("g9-pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+    const r9View = playTimeR9View(page, byLine(open.page.by) || "On the wall");
+    const r9Key = `preact ${JSON.stringify(r9View)}`;
+    if (r9.dataset.shown !== r9Key) {
+      r9.dataset.shown = r9Key;
+      drawer.drawPlayTime(byId("g9-pt-body"), r9View);
+    }
+    return true;
   }
   setText(byId("pt-by"), byLine(open.page.by) || "On the wall");
   byId("pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
@@ -3493,7 +3513,22 @@ function showSpark(picture, now) {
   const box = byId("sk");
   const step = sparkStep(achievements, { blocked: sparksBlocked({ phase: picture?.phase ?? null, mode: picture?.mode ?? null, resting: state.resting }), held: pages.opened !== null || document.body.classList.contains("morning-on") }, now);
   achievements = step.state;
+  const r9 = byId("g9-sk");
+  const drawer = gamingDrawer(picture);
   if (step.started !== null) {
+    if (drawer !== null) {
+      drawer.drawSpark(byId("g9-sk-body"), sparkR9View(step.started, { guestNow: picture?.mode === "guest" }));
+      box.hidden = true;
+      box.classList.remove("sk-go");
+      r9.hidden = false;
+      r9.classList.remove("g9-go");
+      void r9.offsetWidth;
+      r9.classList.add("g9-go");
+      burst();
+      return;
+    }
+    r9.hidden = true;
+    r9.classList.remove("g9-go");
     const view = sparkView(step.started, { guestNow: picture?.mode === "guest" });
     box.dataset.platform = view.tone;
     setText(byId("sk-kicker"), view.kicker);
@@ -3509,6 +3544,47 @@ function showSpark(picture, now) {
     box.hidden = true;
     box.classList.remove("sk-go");
   }
+  if (achievements.showing === null && !r9.hidden) {
+    r9.hidden = true;
+    r9.classList.remove("g9-go");
+    const loaded = preactPages.loaded("wall-gaming-view");
+    if (isGamingDrawer(loaded)) loaded.forgetSpark(byId("g9-sk-body"));
+  }
+}
+
+/**
+ * @param {WallPicture | null} picture
+ * @returns {import("./wall-preact.js").GamingDrawer | null}
+ */
+function gamingDrawer(picture) {
+  if (!gamesR9On(picture)) return null;
+  const views = preactPages.viewsFor(picture, "wall-gaming-view");
+  return isGamingDrawer(views) ? views : null;
+}
+
+/**
+ * @param {import("./wall-preact.js").GamingDrawer | null} drawer
+ * @param {import("./wall-game.js").WallGame | null} game
+ * @param {WallPicture | null} picture
+ * @param {number} now
+ */
+function showGaming(drawer, game, picture, now) {
+  const layer = byId("g9");
+  if (drawer === null || game === null) {
+    if (layer.dataset.shown !== undefined) {
+      delete layer.dataset.shown;
+      const loaded = preactPages.loaded("wall-gaming-view");
+      if (isGamingDrawer(loaded)) loaded.forgetGaming(layer);
+    }
+    layer.hidden = true;
+    return;
+  }
+  layer.hidden = false;
+  const view = gamingView(game, picture?.playing ?? null, picture?.friends, { now, still: stillNow(stillMotion.matches, picture) });
+  const key = `preact ${JSON.stringify(view)}`;
+  if (layer.dataset.shown === key) return;
+  layer.dataset.shown = key;
+  drawer.drawGaming(layer, view);
 }
 
 /**
@@ -3520,9 +3596,12 @@ function showGame(picture, now, lookingUp) {
   const box = byId("gc");
   const game = isWallGame(picture?.game) ? picture.game : null;
   const on = gameCardShown({ game, mode: picture?.mode ?? null, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", morningOn: document.body.classList.contains("morning-on"), lookingUp, bigTimer: bigTimer.on });
+  const drawer = on ? gamingDrawer(picture) : null;
   document.body.classList.toggle("game-on", on);
-  box.hidden = !on;
-  if (!on || game === null) return;
+  document.body.classList.toggle("g9-on", drawer !== null);
+  showGaming(drawer, game, picture, now);
+  box.hidden = !on || drawer !== null;
+  if (!on || game === null || drawer !== null) return;
   const view = gameCardView(game, picture?.playing ?? null, now);
   box.dataset.platform = view.tone;
   setText(byId("gc-platform"), view.platform);

@@ -189,7 +189,7 @@ test("the wall draws the leave page only with Preact loaded, hides what it cover
   assert.match(body, /document\.body\.classList\.toggle\("ln-on", on\);/);
   assert.ok(body.indexOf("loaded.forgetLeave(into)") > 0);
   assert.match(wall, /leaving\.on = showLeave\(picture, now, lookUpOn\);\n  bigTimer\.on = !leaving\.on && bigTimerShown\(/);
-  assert.match(wall, /!document\.body\.classList\.contains\("ln-on"\) && !fullPages/, "the pointer skips what the leave page hides");
+  assert.match(wall, /!document\.body\.classList\.contains\("ln-on"\) && (?:!document\.body\.classList\.contains\("[a-z0-9-]+"\) && )*!fullPages/, "the pointer skips what the leave page hides");
   assert.match(wall, /fullPages\.push\("tn-shown"\);/);
   assert.match(wall, /const id = pages\.opened\?\.page\.id \?\? \(leaving\.wanted \|\| /, "the train details are read while the leave page wants them");
   assert.match(wall, /if \(leaving\.on\) return leaveSpot;/);

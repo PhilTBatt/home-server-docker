@@ -16,9 +16,9 @@ function asking(reply: () => Response | Promise<Response>, budget = createBudget
   return { ask, calls, paused: () => paused, budget };
 }
 
-test("only the four read-only addresses are on the list, each a fixed shape with ids of digits", () => {
-  assert.deepEqual(Object.keys(xboxPaths), ["account", "presence", "titleHistory", "achievements"]);
-  for (const good of ["/account", "/2533274800000000/presence", "/player/titleHistory", "/achievements/player/2533274800000000/1234567890"]) assert.ok(listedPath(good), good);
+test("only the five read-only addresses are on the list, each a fixed shape with ids of digits (the friends list since patch 120)", () => {
+  assert.deepEqual(Object.keys(xboxPaths), ["account", "presence", "titleHistory", "achievements", "friends"]);
+  for (const good of ["/account", "/2533274800000000/presence", "/player/titleHistory", "/achievements/player/2533274800000000/1234567890", "/friends"]) assert.ok(listedPath(good), good);
   assert.equal(xboxUrl("/account"), "https://xbl.io/api/v2/account");
   assert.equal(xboxUrl("/account", "https://api.xbl.io/v2"), "https://api.xbl.io/v2/account");
 });
@@ -38,7 +38,10 @@ test("anything else is refused before it's asked: other OpenXBL addresses, the o
     "/generate/gamertag",
     "/player/stats",
     "/presence",
-    "/friends",
+    "/friends/",
+    "/friends?xuid=2533274800000000",
+    "/friends/search/someone",
+    "/2533274800000000/friends",
     "/account/2533274800000000",
     "/account?x=1",
     "/account#x",

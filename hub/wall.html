@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="wall-morning.css">
     <link rel="stylesheet" href="wall-train.css">
     <link rel="stylesheet" href="wall-devices.css">
+    <link rel="stylesheet" href="wall-gaming.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -77,6 +78,10 @@
         <span id="sk-name" class="sk-name"></span>
         <span id="sk-game" class="sk-game"></span>
       </section>
+
+      <section id="g9-sk" class="g9-burst" aria-live="polite" hidden><div id="g9-sk-body" class="g9-body"></div></section>
+
+      <div id="g9" class="g9-layer" hidden></div>
 
       <section id="gc" class="gc-card" aria-label="Playing now" hidden>
         <div class="gc-head"><span class="gc-kicker">Playing now</span><span id="gc-platform" class="gc-platform"></span></div>
@@ -441,6 +446,11 @@
         <section class="pt-weeks" aria-label="Eight weeks"><span class="pt-kicker">Eight weeks, Monday to Sunday</span><div id="pt-bars" class="pt-bars"></div></section>
         <p id="pt-note" class="pt-note"></p>
         <span class="pt-time" aria-hidden="true"><span id="pt-left" class="pt-left"></span></span>
+      </section>
+
+      <section id="g9-pt" class="g9-page" aria-label="Play time" hidden>
+        <div id="g9-pt-body" class="g9-body"></div>
+        <span class="g9-time" aria-hidden="true"><span id="g9-pt-left" class="g9-left"></span></span>
       </section>
 
       <section id="projects" class="pj-page" aria-label="Your projects" hidden>

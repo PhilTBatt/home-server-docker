@@ -391,6 +391,11 @@ test("play time adds nothing to his live facts, so with PLAY_TIME off his instru
   assert.ok(!liveFacts(all).includes("get_play_time"));
 });
 
+test("friends online adds nothing to his live facts, so with GAMES_FRIENDS off his instructions are as they were; he answers who's online only when asked, through the hub's get_friends_online tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("friends"));
+  assert.ok(!liveFacts(all).includes("get_friends_online"));
+});
+
 test("the calendar adds nothing to his live facts, so with GOOGLE_CALENDAR off his instructions are as they were; he answers what's on today through the hub's get_calendar tool", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("calendar"));
   assert.ok(!liveFacts(all).includes("get_calendar"));

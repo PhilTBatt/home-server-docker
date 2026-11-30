@@ -106,6 +106,7 @@ export type WallSettings = {
   sky?: SkySettings;
   surfaces?: true;
   gameCard?: true;
+  gamesR9?: true;
 };
 
 export type CatchUpSettings = {
@@ -171,6 +172,7 @@ export type Config = {
   xbox?: XboxSettings;
   playTime?: { on: true };
   achievements?: { on: true };
+  gamesFriends?: { on: true };
   projectsBrain?: { on: true };
   google?: GoogleSettings;
   hubHostname?: string;
@@ -424,6 +426,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.musicBars === true && !(features.wall && wall.music)) notAllowed.push("MUSIC_BARS (on needs WALL=on and WALL_MUSIC=on too)");
   if (readChoice("WALL_SURFACES", ["off", "on"] as const, false) === "on") wall.surfaces = true;
   if (readChoice("WALL_GAME_CARD", ["off", "on"] as const, false) === "on") wall.gameCard = true;
+  if (readChoice("WALL_GAMES_R9", ["off", "on"] as const, false) === "on") wall.gamesR9 = true;
   const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on" };
   const projectorHost = read("PROJECTOR_HOST", features.projector);
   if (projectorHost !== "" && !privateIPv4(projectorHost)) notAllowed.push("PROJECTOR_HOST (the projector's own address on your home network, like 192.168.1.23: an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x)");
@@ -547,6 +550,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (read("PLAY_TIME", false) === "on" && !wall.privatePages.includes("playtime")) wall.privatePages.push("playtime");
   const playTimeOn = readChoice("PLAY_TIME", ["off", "on"] as const, false) === "on";
   const achievementsOn = readChoice("ACHIEVEMENTS", ["off", "on"] as const, false) === "on";
+  const gamesFriendsOn = readChoice("GAMES_FRIENDS", ["off", "on"] as const, false) === "on";
   const projectRepos = readProjects(read("PROJECTS", false));
   if (projectRepos === null) notAllowed.push("PROJECTS (up to 6 GitHub repos as owner/repo, each once, with commas and no spaces between, like alpha/one,beta/two)");
   const projectsToken = (projectRepos ?? []).length > 0 ? read("PROJECTS_GITHUB_TOKEN", true) : "";
@@ -611,5 +615,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(gamesFriendsOn ? { gamesFriends: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest } } : {}), features };
 }

@@ -12,6 +12,7 @@ export const xboxPaths = {
   presence: /^\/\d{1,20}\/presence$/,
   titleHistory: /^\/player\/titleHistory$/,
   achievements: /^\/achievements\/player\/\d{1,20}\/\d{1,12}$/,
+  friends: /^\/friends$/,
 } as const;
 
 export const xboxWhys = {

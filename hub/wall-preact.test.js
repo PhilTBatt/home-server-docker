@@ -122,3 +122,16 @@ test("the devices and explorer pages ask for their Preact views only with device
   assert.equal(pages.viewsFor({ devicesR9: true }, "wall-devices-view"), null, "WALL_PREACT off");
   assert.deepEqual(one.asked, []);
 });
+
+test("the round 9 games views need all six draw and forget functions", async () => {
+  const { isGamingDrawer, gamingDrawerParts } = await import("./wall-preact.js");
+  const all = Object.fromEntries(gamingDrawerParts.map((name) => [name, () => {}]));
+  assert.equal(isGamingDrawer(all), true);
+  for (const name of gamingDrawerParts) {
+    const { [name]: _gone, ...rest } = all;
+    assert.equal(isGamingDrawer(rest), false, name);
+    assert.equal(isGamingDrawer({ ...rest, [name]: "x" }), false, name);
+  }
+  assert.equal(isGamingDrawer(null), false);
+  assert.equal(isGamingDrawer(drawer), false);
+});
