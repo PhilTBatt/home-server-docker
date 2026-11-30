@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Google sign-in</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="google.js"></script>
+  </head>
+  <body>
+    <h1>Google sign-in</h1>
+    <p id="google-message">Loading...</p>
+    <p><a href="/">Back to the hub</a></p>
+
+    <section id="google-controls" hidden>
+      <ul id="google-accounts" class="reminders"></ul>
+      <form id="google-start">
+        <label for="google-account">Account</label>
+        <select id="google-account">
+          <option value="a">First account</option>
+          <option value="b">Second account</option>
+        </select>
+        <label for="google-label">Name it (optional, like Home or Work)</label>
+        <input id="google-label" type="text" maxlength="20" autocomplete="off" spellcheck="false">
+        <button type="submit">Sign in with Google</button>
+      </form>
+      <p class="small">Google sends the browser to <span id="google-redirect"></span>, which won't load: that's expected. Copy the whole address from the address bar and paste it here.</p>
+      <form id="google-paste">
+        <label for="google-address">The address the browser ended on</label>
+        <input id="google-address" type="text" autocomplete="off" spellcheck="false">
+        <button type="submit">Finish signing in</button>
+      </form>
+    </section>
+  </body>
+</html>

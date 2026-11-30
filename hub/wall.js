@@ -39,6 +39,7 @@ import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
+import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -69,7 +70,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
@@ -256,6 +257,23 @@ function showHomeDay(home) {
       return one;
     }),
   );
+  const calendar = home.calendar;
+  byId("morning-home-calendar").hidden = calendar === null;
+  if (calendar === null) return;
+  byId("morning-home-events").replaceChildren(
+    ...calendar.lines.map((line) => {
+      const one = document.createElement("li");
+      one.className = `morning-home-reminder${line.now ? " morning-home-now" : ""}${line.tentative ? " morning-home-maybe" : ""}`;
+      const at = document.createElement("span");
+      at.className = "morning-home-at";
+      at.textContent = line.when;
+      const what = document.createElement("span");
+      what.textContent = line.title;
+      one.append(at, what);
+      return one;
+    }),
+  );
+  setText(byId("morning-home-calendar-note"), [calendar.problem, calendar.empty, calendar.more, calendar.tomorrow].filter((part) => part !== "").join(" \u00b7 "));
 }
 
 /**
@@ -628,7 +646,8 @@ function showCard(now) {
   const skyShown = showSky(open, now);
   const playtimeShown = showPlaytime(open, now);
   const projectsShown = showProjects(open, now);
-  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || rememberShown) {
+  const calendarShown = showCalendar(open, now);
+  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2318,6 +2337,55 @@ function showProjects(open, now) {
 }
 
 /**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showCalendar(open, now) {
+  const box = byId("calendar");
+  const page = open?.page.id === "calendar" ? readCalendarPage(detailsShown(detail, "calendar", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("cal-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) return false;
+  setText(byId("cal-by"), byLine(open.page.by) || "On the wall");
+  byId("cal-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = calendarView(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  byId("cal-accounts").replaceChildren(
+    ...(view.two ? view.accounts : []).map((one) => {
+      const item = made("span", `cal-account cal-acc-${one.id}${one.state === "ok" ? "" : " cal-acc-off"}`);
+      item.append(made("span", "cal-dot"), line("cal-account-name", one.name));
+      return item;
+    }),
+  );
+  byId("cal-days").replaceChildren(
+    ...view.days.map((day) => {
+      const column = made("section", `cal-day${day.today ? " cal-today" : ""}`);
+      column.setAttribute("aria-label", day.name);
+      const head = made("div", "cal-day-head");
+      head.append(line("cal-day-name", day.name), line("cal-day-sub", day.sub));
+      column.append(head);
+      if (day.empty) column.append(line("cal-empty", "Nothing planned"));
+      for (const event of day.events) {
+        const item = made("div", `cal-event cal-acc-${event.account}${event.allDay ? " cal-all-day" : ""}${event.tentative ? " cal-maybe" : ""}`);
+        item.append(line("cal-when", event.when), line("cal-what", event.title));
+        column.append(item);
+      }
+      if (day.more !== "") column.append(line("cal-more", day.more));
+      return column;
+    }),
+  );
+  setText(byId("cal-problem"), view.problem);
+  byId("cal-problem").hidden = view.problem === "";
+  setText(byId("cal-guest"), view.guest);
+  setText(byId("cal-note"), view.note);
+  return true;
+}
+
+/**
  * @param {import("./wall-remember.js").FlyView} fly
  * @returns {HTMLElement}
  */
@@ -3174,7 +3242,7 @@ function showSpark(picture, now) {
   const step = sparkStep(achievements, { blocked: sparksBlocked({ phase: picture?.phase ?? null, mode: picture?.mode ?? null, resting: state.resting }), held: pages.opened !== null || document.body.classList.contains("morning-on") }, now);
   achievements = step.state;
   if (step.started !== null) {
-    const view = sparkView(step.started);
+    const view = sparkView(step.started, { guestNow: picture?.mode === "guest" });
     box.dataset.platform = view.tone;
     setText(byId("sk-kicker"), view.kicker);
     setText(byId("sk-name"), view.name);

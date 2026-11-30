@@ -15,11 +15,15 @@ export function gameCardOf(mode: Mode | null, game: (() => GameNow | null) | und
   return now === null ? null : { platform: now.platform, name: now.name, since: now.since };
 }
 
-export function sparksOf(sparks: (() => WallSpark[]) | undefined): WallSpark[] {
+export const guestSparkName = "Achievement unlocked";
+
+export function sparksOf(mode: Mode | null, sparks: (() => WallSpark[]) | undefined): WallSpark[] {
   if (sparks === undefined) return [];
+  let all: WallSpark[];
   try {
-    return sparks();
+    all = sparks();
   } catch {
     return [];
   }
+  return mode === "guest" ? all.map((one) => ({ seq: one.seq, platform: one.platform, game: "", name: guestSparkName })) : all;
 }

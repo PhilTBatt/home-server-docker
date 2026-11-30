@@ -83,6 +83,7 @@ const leaveNudge = leaveSettings === undefined
   : createLeaveNudge(leaveSettings, {
       days: config.trainAlerts.days,
       officeDay: (now) => office?.officeToday(now) ?? true,
+      mode: () => modes?.view().mode ?? null,
       send: trainAlertSender(config.ntfyTopic),
       board: config.trains.journey === undefined ? async () => trainsOfBoard(await boardForAlerts(config.trains)()) : async () => trainsOfJourneys(await journeysForAlerts(config.trains)()),
       warn: (message) => app.log.warn(message),

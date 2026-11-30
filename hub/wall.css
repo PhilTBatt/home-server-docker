@@ -2161,6 +2161,14 @@ body.morning-on .caption {
   color: var(--muted);
 }
 
+.morning-home-now .morning-home-at {
+  color: var(--mint);
+}
+
+.morning-home-maybe {
+  opacity: 0.7;
+}
+
 .map {
   position: absolute;
   inset: 0;
@@ -13090,5 +13098,225 @@ body.resting .sf-clock {
 
   .pj-left {
     transition: none;
+  }
+}
+
+.cal-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --cal-a: var(--accent);
+  --cal-b: var(--mint);
+  --cal-line: #1a2333;
+  --cal-ground: #03060a;
+  --cal-dim: #8a96a8;
+}
+
+.cal-page[hidden] {
+  display: none;
+}
+
+.stage.cal-shown > .system,
+.stage.cal-shown > .jarvis,
+.stage.cal-shown > .top,
+.stage.cal-shown > .clock,
+.stage.cal-shown > .middle,
+.stage.cal-shown > .morning,
+.stage.cal-shown > .quiet {
+  opacity: 0;
+}
+
+.cal-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cal-by {
+  font-size: 13px;
+  color: var(--yellow);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.cal-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.cal-accounts {
+  position: absolute;
+  right: 32px;
+  top: 34px;
+  display: flex;
+  gap: 18px;
+}
+
+.cal-account {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.cal-acc-off {
+  opacity: 0.45;
+}
+
+.cal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cal-a);
+}
+
+.cal-acc-b .cal-dot {
+  background: var(--cal-b);
+}
+
+.cal-days {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 92px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cal-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--cal-line);
+}
+
+.cal-day-name {
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cal-today .cal-day-name {
+  color: var(--yellow);
+}
+
+.cal-day-sub {
+  font-size: 13px;
+  color: var(--cal-dim);
+}
+
+.cal-event {
+  padding: 10px 12px 10px 14px;
+  border-radius: 11px;
+  border: 1.5px solid var(--cal-line);
+  border-left: 3px solid var(--cal-a);
+  background: var(--cal-ground);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cal-event.cal-acc-b {
+  border-left-color: var(--cal-b);
+}
+
+.cal-all-day {
+  background: #0a1220;
+}
+
+.cal-maybe {
+  border-style: dashed;
+}
+
+.cal-when {
+  font-size: 13px;
+  color: var(--cal-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-what {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cal-empty,
+.cal-more {
+  font-size: 14px;
+  color: var(--cal-dim);
+}
+
+.cal-problem {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 56px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--warm);
+}
+
+.cal-guest {
+  position: absolute;
+  right: 32px;
+  bottom: 24px;
+  font-size: 14px;
+  color: var(--yellow);
+}
+
+.cal-note {
+  position: absolute;
+  left: 32px;
+  right: 200px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.cal-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cal-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-page {
+    animation: none;
   }
 }

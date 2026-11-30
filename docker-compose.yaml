@@ -218,6 +218,11 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./google
+        target: /google
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./projector
         target: /projector
         bind:

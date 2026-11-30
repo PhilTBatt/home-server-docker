@@ -55,6 +55,13 @@ test("a spark that arrives in bedtime, away or standby never bursts once that's 
   assert.deepEqual([after.started, after.state.queue], [null, []]);
 });
 
+test("in guest mode the burst is neutral: the platform and \"Achievement unlocked\", never the achievement's or the game's name, even one queued before guest mode began", () => {
+  assert.deepEqual(sparkView(fromTheApi[0], { guestNow: true }), { kicker: "Xbox achievement", name: "Achievement unlocked", game: "", tone: "xbox" });
+  assert.deepEqual(sparkView(fromTheApi[0], { guestNow: false }), sparkView(fromTheApi[0]));
+  const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(js, /sparkView\(step\.started, \{ guestNow: picture\?\.mode === "guest" \}\)/);
+});
+
 test("the burst says the platform, the achievement and the game, with no sound, and its classes are new sk- ones that sit still with reduced motion", () => {
   assert.deepEqual(sparkView(fromTheApi[0]), { kicker: "Xbox achievement", name: "First lap", game: "Test Racer", tone: "xbox" });
   assert.equal(sparkView({ seq: 1, platform: "steam", game: "G", name: "N" }).kicker, "Steam achievement");

@@ -21,6 +21,7 @@ import type { SteamSettings } from "./modules/steam/types.js";
 import { validXboxKey, type XboxSettings } from "./modules/xbox/settings.js";
 import { readProjects } from "./modules/projects/settings.js";
 import type { ProjectsSettings } from "./modules/projects/types.js";
+import { googleScopesFor, validGoogleClientId, validGoogleClientSecret, type GoogleSettings } from "./modules/google/settings.js";
 import { defaultXboxBase, xboxBases } from "./modules/xbox/ask.js";
 import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
 import { defaultKumaUrl, kumaSlug, readKumaUrl, type KumaSettings } from "./modules/kuma/settings.js";
@@ -161,6 +162,7 @@ export type Config = {
   playTime?: { on: true };
   achievements?: { on: true };
   projectsBrain?: { on: true };
+  google?: GoogleSettings;
   features: Features;
 };
 
@@ -523,6 +525,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (projectsToken !== "" && !validToken(projectsToken)) notAllowed.push("PROJECTS_GITHUB_TOKEN (a fine-grained, read-only GitHub token for the project repos, starting github_pat_)");
   const projects: ProjectsSettings = { repos: projectsToken === "" ? [] : (projectRepos ?? []), token: projectsToken };
   const projectsBrainOn = readChoice("PROJECTS_BRAIN", ["off", "on"] as const, false) === "on" && projects.repos.length > 0;
+  const googleCalendar = readChoice("GOOGLE_CALENDAR", ["off", "on"] as const, false) === "on";
+  const googleClientId = googleCalendar ? read("GOOGLE_CLIENT_ID", true) : "";
+  if (googleClientId !== "" && !validGoogleClientId(googleClientId)) notAllowed.push("GOOGLE_CLIENT_ID (the Desktop app client's ID from your Google Cloud project, ending .apps.googleusercontent.com)");
+  const googleClientSecret = googleCalendar ? read("GOOGLE_CLIENT_SECRET", true) : "";
+  if (googleClientSecret !== "" && !validGoogleClientSecret(googleClientSecret)) notAllowed.push("GOOGLE_CLIENT_SECRET (the Desktop app client's secret: 10 to 100 letters, digits, dashes or underscores, usually starting GOCSPX-)");
   const batchOn = readChoice("NOTIFY_BATCH", ["off", "on"] as const, false) === "on";
   const batchText = batchOn ? read("NOTIFY_BATCH_MINUTES", false) : "";
   const batchMinutes = readBatchMinutes(batchText);
@@ -569,5 +576,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleCalendar ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar), calendar: googleCalendar } } : {}), features };
 }

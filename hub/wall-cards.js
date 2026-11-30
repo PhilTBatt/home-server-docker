@@ -251,7 +251,7 @@ export function framesASecond(frames, now) {
   return frames.filter((at) => now - at < 1000).length;
 }
 
-export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects"];
+export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar"];
 export const phoneEveryMs = 3_000;
 export const detailEveryMs = 30_000;
 export const trainRowsShown = 4;

@@ -5,6 +5,7 @@ import type { Board } from "./board.js";
 import type { OnBoard } from "./change-watch.js";
 import type { JourneyBoards } from "./journeys.js";
 import type { LeaveSettings } from "./leave-settings.js";
+import type { Mode } from "../modes/modes.js";
 
 export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean };
 export type LeaveState = "off today" | "waiting" | "sent" | "stopped" | "done";
@@ -22,7 +23,7 @@ export type LeaveNudge = {
 };
 export type LeaveKept = { day: string; sent: boolean; lastSent: boolean; stoppedBy: StoppedBy | null };
 export type LeaveStore = { load(): Promise<unknown>; save(kept: LeaveKept): Promise<void> };
-export type LeaveHooks = { days: string[]; officeDay?: (now: Date) => boolean; send: (notification: Notification) => Promise<void>; board?: () => Promise<LeaveTrain[]>; warn?: (message: string) => void; store?: LeaveStore };
+export type LeaveHooks = { days: string[]; officeDay?: (now: Date) => boolean; mode?: () => Mode | null; send: (notification: Notification) => Promise<void>; board?: () => Promise<LeaveTrain[]>; warn?: (message: string) => void; store?: LeaveStore };
 
 export const leaveTickMs = 30_000;
 export const liveForMs = 15 * 60_000;
@@ -143,7 +144,11 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
     }
     return time;
   };
-  const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && hooks.officeDay?.(now) !== false;
+  const quietMode = () => {
+    const mode = hooks.mode?.() ?? null;
+    return mode === "away" || mode === "guest";
+  };
+  const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && hooks.officeDay?.(now) !== false && !quietMode();
   const live = (now: Date) => seen !== null && now.getTime() - seen.at <= liveForMs && now.getTime() >= seen.at - 60_000;
   const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean } => {
     if (seen === null || !live(now)) return { train: held ?? planned, usualCancelled: false, live: false };

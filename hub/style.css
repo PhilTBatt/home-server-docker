@@ -453,6 +453,36 @@ details details {
   color: var(--mint);
 }
 
+.calendar-days {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calendar-day-name {
+  margin: 0 0 6px;
+  font-family: var(--heading);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.calendar-day-sub {
+  font-family: var(--body);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.calendar-past {
+  opacity: 0.5;
+}
+
+.calendar-problem {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--warm);
+}
+
 .devices {
   list-style: none;
   padding: 0;

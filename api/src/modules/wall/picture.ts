@@ -12,6 +12,8 @@ import { modeLooksOf, type ModeLooks } from "./modes-page.js";
 import { gameCardOf, sparksOf, type WallGame } from "./game-card.js";
 import type { GameNow } from "../games/now.js";
 import type { WallSpark } from "../achievements/watch.js";
+import type { CalendarRead } from "../google/calendar.js";
+import { calendarSlot, type CalendarSlot } from "./calendar.js";
 
 export const pictureKeptMs = 20_000;
 export const wallDoctorMs = 5 * 60_000;
@@ -46,6 +48,7 @@ export type WallSources = {
   weather?: () => string | null;
   game?: () => GameNow | null;
   sparks?: () => WallSpark[];
+  calendar?: () => Promise<CalendarRead>;
 };
 
 export type WallMusic = { progressMs: number | null; durationMs: number | null; device: string | null; next: { title: string; by: string }[] };
@@ -57,7 +60,7 @@ export function deviceWord(type: string | null): string | null {
   return deviceWords[type.toLowerCase()] ?? "a device";
 }
 
-export type HomeDay = { weather: string | null; reminders: { text: string; at: string }[] };
+export type HomeDay = { weather: string | null; reminders: { text: string; at: string }[]; calendar?: CalendarSlot };
 export const homeRemindersMost = 4;
 
 export function todaysReminders(reminders: Reminder[], now: Date): HomeDay["reminders"] {
@@ -211,28 +214,34 @@ export function reminderItem(timers: WallTimer[], now: Date): WallItem {
   return { key: "reminder", label: "Reminder", value, note: next.text, colour: "yellow", needs: false };
 }
 
+export function guestTimers(timers: WallTimer[], guest: boolean): WallTimer[] {
+  return guest ? timers.map((timer) => (timer.timer === true ? timer : { ...timer, text: "" })) : timers;
+}
+
 export async function buildPicture(sources: WallSources, settings: PictureSettings, now: Date): Promise<WallPicture> {
   const ms = settings.waitMs ?? sourceMs;
   const view = sources.mode?.() ?? null;
   const mode = view?.mode ?? null;
   const homeDay = sources.officeDay !== undefined && !sources.officeDay(now);
   const trainsRead = homeDay ? undefined : sources.trains;
-  const [doctor, problems, backup, trains, playing, notes] = await Promise.all([
+  const [doctor, problems, backup, trains, playing, notes, calendar] = await Promise.all([
     sources.doctor === undefined ? null : within(sources.doctor, ms).catch(() => "failed" as const),
     within(sources.problems, ms).catch(() => "failed" as const),
     within(sources.backup, ms).catch(() => "failed" as const),
     trainsRead === undefined ? null : within(trainsRead, ms).catch(() => "failed" as const),
     sources.playing === undefined ? null : within(sources.playing, ms).catch(() => null),
     sources.notes === undefined ? null : within(sources.notes, ms).catch(() => null),
+    !homeDay || sources.calendar === undefined ? null : within(sources.calendar, ms).catch(() => null),
   ]);
   const train = trains === null || trains === "failed" ? null : trainOf(trains, now);
-  const timers = sources.reminders === undefined ? [] : timersOf(sources.reminders(), now, settings.bigTimer === true);
+  const guest = mode === "guest";
+  const timers = sources.reminders === undefined ? [] : guestTimers(timersOf(sources.reminders(), now, settings.bigTimer === true), guest);
   const items: WallItem[] = [];
   if (doctor !== null) items.push(doctor === "failed" ? unknown("server", "Server") : serverItem(doctor));
   if (trains !== null) items.push(trains === "failed" ? unknown("train", "Next train") : trainItem(train));
   items.push(backup === "failed" ? unknown("backup", "Backup") : backupItem(backup, now));
   if (sources.deals !== undefined) items.push(dealsItem(sources.deals(now).alertsToday));
-  if (sources.reminders !== undefined) items.push(reminderItem(timers, now));
+  if (sources.reminders !== undefined) items.push(guest ? { ...reminderItem(timers, now), ...(timers.length > 0 ? { note: "" } : {}) } : reminderItem(timers, now));
   items.push(problems === "failed" ? unknown("alerts", "Alerts") : alertsItem(problems));
   const song = playing !== null && playing.playing && playing.item !== null ? { title: cut(playing.item.name, mostValueChars), by: cut(playing.item.by.join(", "), mostNoteChars) } : null;
   if (song !== null) items.push({ key: "music", label: "Now playing", value: song.title, note: song.by, colour: "accent", needs: false });
@@ -273,9 +282,9 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     ...(settings.musicBars === true ? { musicBars: true as const } : {}),
     ...(settings.sky === true ? { sky: true as const } : {}),
     ...(settings.surfaces === true ? { surfaces: true as const } : {}),
-    ...(homeDay ? { homeDay: { weather: weatherLine(sources.weather), reminders: sources.reminders === undefined ? [] : todaysReminders(sources.reminders(), now) } } : {}),
+    ...(homeDay ? { homeDay: { weather: weatherLine(sources.weather), reminders: sources.reminders === undefined || mode === "guest" ? [] : todaysReminders(sources.reminders(), now), ...(calendar === null ? {} : { calendar: calendarSlot(calendar, mode === "guest", now) }) } } : {}),
     ...(settings.gameCard === true ? { game: gameCardOf(mode, sources.game) } : {}),
-    ...(settings.sparks === true ? { sparks: sparksOf(sources.sparks) } : {}),
+    ...(settings.sparks === true ? { sparks: sparksOf(mode, sources.sparks) } : {}),
   };
 }
 

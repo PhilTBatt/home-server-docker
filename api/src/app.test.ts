@@ -23,6 +23,10 @@ import { createLoginSessions, sessionKey } from "./modules/auth/sessions.js";
 import type { Devices, DevicesPage } from "./modules/devices/devices.js";
 import type { Explorer, ExplorerPage } from "./modules/explorer/explorer.js";
 import { createNextStore } from "./modules/projects/next.js";
+import { createGoogleAuth } from "./modules/google/auth.js";
+import type { CalendarRead } from "./modules/google/calendar.js";
+import type { GoogleParts } from "./modules/google/setup.js";
+import { standInSettings } from "./modules/google/stand-in.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -2613,4 +2617,52 @@ test("with XBOX on, the hub's token reads GET /xbox from the last read, and the 
   assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, xboxShown, "no-store"]);
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/xbox", ...auth })).statusCode, 401);
   assert.deepEqual(asked, ["read"], "the route only reads what the timer kept");
+});
+
+test("with GOOGLE_CALENDAR on, the calendar page is listed with show my calendar, read only while open, titles hidden in guest mode, and /calendar and /google are the hub's alone", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const read: CalendarRead = { source: { state: "ok", why: null }, at: "2026-11-30T08:00:00.000Z", today: "2026-11-30", timeZone: "Europe/London", accounts: [{ id: "a", label: "Home", state: "ok", why: null, more: false }], days: [{ date: "2026-11-30", more: 0, events: [{ account: "a", title: "Dentist", start: "2026-11-30T14:00:00.000Z", end: "2026-11-30T14:30:00.000Z", allDay: false, kind: "event", tentative: false, location: "Somewhere" }] }] };
+  const asked: number[] = [];
+  const parts: GoogleParts = { auth: createGoogleAuth({ settings: standInSettings, dir: "/nowhere-b108", fetcher: async () => new Response("", { status: 500 }) }), calendar: { read: async (days = 7) => (asked.push(days), read) } };
+  const on = { ...config, google: standInSettings };
+  const app = await buildRealApp({ logger: false, config: on, modes, google: parts });
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+  assert.deepEqual(listed.find((page: { id: string }) => page.id === "calendar"), { id: "calendar", title: "Your calendar", say: ["show my calendar", "show me my calendar", "show me the calendar", "put my calendar on the wall"], private: false });
+  const closed = await app.inject({ method: "GET", url: "/wall/pages/calendar", cookies: { wall_token: wallToken } });
+  assert.equal(closed.statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "calendar", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/calendar", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.kind, page.guest, page.days[0].events[0].title, page.days[0].events[0].time], ["calendar", false, "Dentist", "14:00"]);
+  assert.ok(!JSON.stringify(page).includes("Somewhere"));
+  assert.equal(asked.at(-1), 4);
+  mode = "guest";
+  const guest = (await app.inject({ method: "GET", url: "/wall/pages/calendar", cookies: { wall_token: wallToken } })).json().details;
+  assert.ok(!JSON.stringify(guest).includes("Dentist") && !JSON.stringify(guest).includes("Home"), "a guest sees times, never titles or labels");
+  for (const url of ["/calendar", "/google/accounts"]) {
+    assert.equal((await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } })).statusCode, 401, `${url} isn't the wall's`);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/calendar", headers: goodHeader })).json().days[0].events[0].location, "Somewhere", "the hub's own token gets the whole read");
+  assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { wall_token: wallToken }, payload: { account: "a" } })).statusCode, 401);
+  const off = await buildRealApp({ logger: false, config, modes });
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "calendar"));
+  assert.equal((await off.inject({ method: "GET", url: "/calendar", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/google/accounts", headers: goodHeader })).statusCode, 404);
+});
+
+test("with Google on, a sign-in started by one login can't be finished by another, and guest mode refuses the sign-in and its callback", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-google-"));
+  const parts: GoogleParts = { auth: createGoogleAuth({ settings: standInSettings, dir, fetcher: async () => new Response(JSON.stringify({ access_token: "ya29.access-not-real", token_type: "Bearer", expires_in: 3599, refresh_token: "1//refresh-not-real", scope: standInSettings.scopes[0] }), { status: 200 }) }) };
+  const loginSessions = createLoginSessions({ file: join(dir, "sessions.json") });
+  const app = await buildRealApp({ logger: false, config: { ...config, google: standInSettings, login: { guard: false, sessions: true } }, modes, google: parts, loginSessions });
+  const login = async () => (await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } })).cookies.find((one) => one.name === "hub_session")?.value ?? "";
+  const [one, two] = [await login(), await login()];
+  const start = async () => new URL((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, payload: { account: "a" } })).json().url).searchParams.get("state");
+  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: two }, payload: { state: await start(), code: "4/code-not-real" } })).statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: one }, payload: { state: await start(), code: "4/code-not-real" } })).statusCode, 200);
+  mode = "guest";
+  assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, payload: { account: "a" } })).statusCode, 403);
+  assert.equal((await app.inject({ method: "POST", url: "/google/callback", headers: goodHeader, payload: { state: "abc", code: "4/x" } })).statusCode, 403);
 });

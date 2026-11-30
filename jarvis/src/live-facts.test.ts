@@ -376,3 +376,9 @@ test("play time adds nothing to his live facts, so with PLAY_TIME off his instru
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("play time"));
   assert.ok(!liveFacts(all).includes("get_play_time"));
 });
+
+test("the calendar adds nothing to his live facts, so with GOOGLE_CALENDAR off his instructions are as they were; he answers what's on today through the hub's get_calendar tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("calendar"));
+  assert.ok(!liveFacts(all).includes("get_calendar"));
+  assert.ok(!liveFacts(all).includes("Google"));
+});

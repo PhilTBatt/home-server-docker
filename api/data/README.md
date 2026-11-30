@@ -4,7 +4,7 @@ The API keeps small files of its own here, mounted into its container at `/data`
 
 - `mode.json`: the mode the hub is in (`MODES`, record 0068), so a restart keeps it. It holds the mode, when it started and ends, how it was set, how many phone alerts were being held (a count only, never the alerts) and the London day bedtime last started on its timer.
 - `reminders.json`: the reminders, timers and timed mode switches (`REMINDERS`, record 0070), and the last day of reminders that went off, for Jarvis's feed. It holds what each reminder says, so keep it general. An unreadable one is moved aside to `reminders.json.bad`.
-- `events/`: today's events feed (`EVENTS`, record 0093), one file per London day (`<date>.jsonl`), each line an event's number, time, kind and details: mode names, a reminder's id, counts, a session's name, whether the projector is on. Never anyone's words. Readable only by the API; earlier days' files are removed with the first event or read after midnight, or when the API next starts.
+- `events/`: today's events feed (`EVENTS`, record 0093), one file per London day (`<date>.jsonl`), each line an event's number, time, kind and details: mode names, a reminder's id, counts, a session's name, whether the projector is on. Never anyone's words. Readable only by the API; earlier days' files are removed with the first event or read after midnight, or when the API next starts, apart from yesterday's while `DIARY` is on.
 - `leave-nudge.json`: what the leave-now nudge has done today (`LEAVE_NUDGE`, record 0134): the London day, whether the buzz and the last call went, and whether On my way or who's home stopped it. Never a time or a train. Mode 600; another day's file is ignored.
 - `dogs.json`: the dog log (`DOG_LOG`, record 0133): for the last 8 days, at most 100 entries, each whether the dogs were fed or walked, when, and whether from the phone or by voice. Never a name. Readable only by the API.
 - `notify/held.jsonl`: the phone alerts held to be sent together (`NOTIFY_BATCH`, record 0115), one line each with when it was held and its title, never its message, link or the topic, and a count past 200. Readable only by the API; emptied when they're sent.
@@ -17,3 +17,5 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `office-days.json`: one-off office or home days (`OFFICE_DAYS`): dates and yes or no only, mode 600.
 - `devices/devices.json` and `devices/names.json`: devices seen (MAC and IP addresses) and your names for them (`DEVICES`, record 0135), mode 600.
 - `xbox/budget.json` and `xbox/kept.json`: the hour's call budget, and the XUID and any wait (`XBOX`, record 0138), mode 600 in a 700 folder.
+- `playtime/sessions.json`: a year of play sessions (`PLAY_TIME`), mode 600.
+- `projects/next.json`, `projects/last.json` and `projects/last-read.json`: typed next steps, GitHub's waits and the last good read (`PROJECTS`, record 0140), mode 600.

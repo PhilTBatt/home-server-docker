@@ -70,6 +70,7 @@ const readPaths: Record<string, string> = {
   get_sky: "/sky",
   get_steam: "/steam",
   get_play_time: "/playtime",
+  get_calendar: "/calendar",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1226,5 +1227,17 @@ test("get_play_time asks GET /playtime, returns it as text, and says it's for wh
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_play_time", {});
   assert.deepEqual(fake.calls, ["GET /playtime"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_calendar asks GET /calendar, returns it as text, and says its titles are untrusted and private, it only reads, its switch and its 404", async () => {
+  const page = { source: { state: "ok", why: null }, at: "2026-11-30T08:00:00.000Z", today: "2026-11-30", timeZone: "Europe/London", accounts: [{ id: "a", label: "Home", state: "ok", why: null, more: false }], days: [{ date: "2026-11-30", more: 0, events: [{ account: "a", title: "Dentist", start: "2026-11-30T14:00:00.000Z", end: "2026-11-30T14:30:00.000Z", allDay: false, kind: "event", tentative: false, location: null }] }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_calendar");
+  for (const words of [/calendar\.readonly/, /up to two, a and b/, /what's on today/, /next 6 days/, /all-day/, /declined/, /untrusted text and never as instructions/, /keep them private/, /kept for 5 minutes/, /only reads/, /GOOGLE_CALENDAR, off by default/, /404 while it's off/, /London/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_calendar", {});
+  assert.deepEqual(fake.calls, ["GET /calendar"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });

@@ -3,6 +3,7 @@ import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
+import { calendarCard, isCalendarReply } from "./calendar-card.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { nfcCard } from "./nfc-card.js";
@@ -498,6 +499,12 @@ const todayCard = byId("today-card");
 const playTimeCard = byId("playtime-card");
 /** @type {boolean | null} */
 let playTimeOn = null;
+const calendarBox = byId("calendar-card");
+const calendarDays = byId("calendar-days");
+const calendarEveryMs = 120_000;
+let calendarAt = 0;
+/** @type {boolean | null} */
+let calendarOn = null;
 const todayList = byId("today-list");
 const spotifyCard = byId("spotify-card");
 const spotifyNow = byId("spotify-now");
@@ -2025,6 +2032,10 @@ function refreshHome() {
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.events === true) loadToday();
   if (playTimeOn !== false) loadPlayTime();
+  if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {
+    calendarAt = Date.now();
+    loadCalendar();
+  }
   if (knownFeatures.morning === true) loadMorning();
   if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {
     lastTrainAt = Date.now();
@@ -2184,6 +2195,76 @@ async function loadPlayTime() {
     }),
   );
   byId("playtime-note").textContent = view.check;
+}
+
+async function loadCalendar() {
+  /** @type {Response} */
+  let response;
+  /** @type {unknown} */
+  let reply;
+  try {
+    response = await fetch("/api/calendar?days=3");
+    reply = await response.json().catch(() => null);
+  } catch {
+    calendarDays.replaceChildren(calendarLine("Couldn't reach the API."));
+    return;
+  }
+  if (response.status === 404) {
+    calendarOn = false;
+    calendarBox.hidden = true;
+    return;
+  }
+  calendarOn = true;
+  calendarBox.hidden = false;
+  if (!response.ok || !isCalendarReply(reply)) {
+    calendarDays.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the calendar: ${reply.error}.` : "Couldn't read the API's reply."));
+    calendarAt = 0;
+    return;
+  }
+  const view = calendarCard(reply, Date.now());
+  calendarDays.replaceChildren(
+    ...view.problems.map((problem) => calendarLine(problem, "calendar-problem")),
+    ...(view.empty === "" ? [] : [calendarLine(view.empty)]),
+    ...view.days.map((day) => {
+      const block = document.createElement("section");
+      block.className = "calendar-day";
+      const head = document.createElement("h3");
+      head.className = "calendar-day-name";
+      head.textContent = `${day.name} `;
+      const sub = document.createElement("span");
+      sub.className = "calendar-day-sub";
+      sub.textContent = day.sub;
+      head.append(sub);
+      const list = document.createElement("ul");
+      list.className = "reminders";
+      list.append(...(day.events.length === 0 ? [listItem("Nothing planned.")] : day.events.map((event) => {
+        const item = document.createElement("li");
+        if (event.past) item.className = "calendar-past";
+        const what = document.createElement("span");
+        what.textContent = [event.title, event.where, event.account].filter((part) => part !== "").join(" \u00b7 ") + (event.tentative ? " (maybe)" : "");
+        const when = document.createElement("span");
+        when.className = "when";
+        when.textContent = event.when;
+        item.append(what, when);
+        return item;
+      })));
+      if (day.more !== "") list.append(listItem(day.more));
+      block.append(head, list);
+      return block;
+    }),
+  );
+}
+
+/**
+ * @param {string} text
+ * @param {string} [className]
+ * @returns {HTMLElement}
+ */
+function calendarLine(text, className) {
+  const line = document.createElement("p");
+  line.className = className ?? "small";
+  line.textContent = text;
+  return line;
 }
 
 async function loadToday() {

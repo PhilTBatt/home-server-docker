@@ -66,8 +66,11 @@ export function sparksBlocked(wall) {
 
 /**
  * @param {WallSpark} spark
+ * @param {{ guestNow: boolean }} [opts]
  * @returns {{ kicker: string, name: string, game: string, tone: string }}
  */
-export function sparkView(spark) {
-  return { kicker: spark.platform === "xbox" ? "Xbox achievement" : "Steam achievement", name: spark.name, game: spark.game, tone: spark.platform };
+export function sparkView(spark, opts = { guestNow: false }) {
+  const kicker = spark.platform === "xbox" ? "Xbox achievement" : "Steam achievement";
+  if (opts.guestNow) return { kicker, name: "Achievement unlocked", game: "", tone: spark.platform };
+  return { kicker, name: spark.name, game: spark.game, tone: spark.platform };
 }

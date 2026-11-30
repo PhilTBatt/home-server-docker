@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { bigTimerShown, bigTimerView, clockOffset, finishShownMs, isTimerRun, isWallTimer, needsLine, offsetsAfter, rememberTimers, ticks, timerSoonSign, timersFrom } from "./wall-timer.js";
-import { countdownMostMs, timerMiddleMs } from "./wall-logic.js";
+import { countdownMostMs, countdownOf, middleFor, timerMiddleMs } from "./wall-logic.js";
 
 const fixture = JSON.parse('{"at":"2026-11-30T19:23:18.000Z","clock":"19:23","day":"Monday evening","phase":"daytime","mode":null,"modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[{"key":"backup","label":"Backup","value":"never","note":"not run yet","colour":"grey","needs":false},{"key":"reminder","label":"Reminder","value":"1m","note":"Tea","colour":"yellow","needs":false},{"key":"alerts","label":"Alerts","value":"0","note":"nothing waiting","colour":"grey","needs":false}],"train":null,"timers":[{"text":"Tea","due":"2026-11-30T19:24:06.000Z","from":"2026-11-30T19:20:06.000Z","timer":true},{"text":"Pasta","due":"2026-11-30T19:32:00.000Z","from":"2026-11-30T19:22:00.000Z","timer":true},{"text":"Laundry","due":"2026-11-30T19:57:28.000Z","from":"2026-11-30T19:10:00.000Z","timer":true}],"playing":null,"morning":null,"bigTimer":true}');
 const at = Date.parse(fixture.at);
@@ -109,6 +109,19 @@ test("no more than two others are on the side", () => {
   const list = ["A", "B", "C", "D"].map((text, i) => timer(text, `2026-11-30T19:${30 + i}:00Z`, `2026-11-30T19:0${i}:00Z`));
   const view = bigTimerView(list, Date.parse("2026-11-30T19:10:00Z"), { hidden: false });
   assert.deepEqual([view?.main.label, view?.others.map((one) => one.name)], ["D", ["A", "B"]]);
+});
+
+test("the API's real picture in guest mode, with no reminder words but the timer's, is taken as it is and still draws the big countdown and the small ring", () => {
+  const guest = JSON.parse('{"at":"2026-11-29T15:30:24.111Z","clock":"15:30","day":"Sunday afternoon","phase":"daytime","mode":"guest","modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[{"key":"backup","label":"Backup","value":"never","note":"not run yet","colour":"grey","needs":false},{"key":"reminder","label":"Reminder","value":"1m","note":"","colour":"yellow","needs":false},{"key":"alerts","label":"Alerts","value":"0","note":"nothing waiting","colour":"grey","needs":false}],"train":null,"timers":[{"text":"","due":"2026-11-29T15:31:12.111Z","from":"2026-11-29T15:27:24.111Z"},{"text":"Pasta","due":"2026-11-29T15:39:06.111Z","from":"2026-11-29T15:29:06.111Z","timer":true},{"text":"","due":"2026-11-29T16:04:24.111Z","from":"2026-11-29T15:17:24.111Z"}],"playing":null,"morning":null,"bigTimer":true}');
+  const timers = timersFrom(guest.timers);
+  assert.deepEqual(timers, guest.timers);
+  assert.deepEqual(timers.map((one) => one.text), ["", "Pasta", ""]);
+  const now = Date.parse(guest.at);
+  assert.equal(bigTimerView(timers, now, { hidden: false })?.main.label, "Pasta");
+  assert.deepEqual(rememberTimers([], guest).map((one) => one.text), ["Pasta"]);
+  const middle = middleFor({ items: guest.items, phase: guest.phase, train: null, timers, arrival: null, now });
+  assert.deepEqual(middle, { kind: "timer", timer: timers[0] });
+  assert.equal(countdownOf(timers, now)?.timer.due, guest.timers[0].due);
 });
 
 test("the timer's words are Phil's, shown as the wall already shows them, and just Timer while the reminder page is private in guest mode", () => {

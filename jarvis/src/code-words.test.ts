@@ -708,3 +708,10 @@ test("what's wrong with the server and its few phrasings are the explain code wo
   for (const said of ["What's wrong with the server's fan?", "What's wrong with you?", "Explain the problem.", "Explain this problem.", "Explain the problem with my code.", "How's the server?"]) assert.notDeepEqual(codeWordIn(said), { kind: "explain" }, said);
   assert.ok(explainWords.every((words) => !serverWords.includes(words)));
 });
+
+test("with the calendar page listed, show my calendar opens it, and what's on today stays Claude's to answer from get_calendar", () => {
+  const listed: WallPageWords[] = [{ id: "calendar", title: "Your calendar", say: ["show my calendar", "show me my calendar", "show me the calendar", "put my calendar on the wall"], private: false }];
+  for (const said of ["Show my calendar.", "Jarvis, show me my calendar", "Can you show me the calendar?", "Put my calendar on the wall, please.", "show my calendar on the wall"]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "calendar" }, said);
+  for (const said of ["What's on today?", "What's on my calendar tomorrow?", "Am I free on Friday?", "Show my calendar for next week"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
+  assert.equal(codeWordIn("Show my calendar"), null, "and without the pages it's Claude's, as before");
+});

@@ -297,3 +297,28 @@ test("with WALL_SURFACES the picture says so with surfaces true, and without it 
   assert.deepEqual(Object.keys(on.train), ["leaves", "expected", "platform", "to", "cancelled", "late", "inMinutes"], "and these from the train");
   for (const timer of on.timers) assert.deepEqual(Object.keys(timer), ["text", "due", "from"], "and these from each timer");
 });
+
+test("in guest mode the picture carries no reminder text: the orbit's reminder note is empty and only timers marked timer keep their label", async () => {
+  const list = [
+    reminder({ text: "Pasta", at: "2026-11-30T07:10:00Z", createdAt: "2026-11-30T07:00:00Z", timer: true }),
+    reminder({ text: "Call the bank", at: "2026-11-30T07:05:00Z" }),
+    reminder({ text: "Stretch", at: "2026-11-30T07:12:00Z" }),
+  ];
+  const guest = { ...everything, reminders: () => list, mode: () => ({ mode: "guest" as const, since: "2026-11-30T06:00:00Z", until: null, by: "phone" as const, held: 0 }) };
+  const on = await buildPicture(guest, { speaking: "wobble", bigTimer: true, trainAlerts: null }, morning);
+  assert.deepEqual(on.timers.map((timer) => [timer.text, timer.timer === true]), [["", false], ["Pasta", true], ["", false]]);
+  assert.deepEqual(on.timers.map((timer) => timer.due), ["2026-11-30T07:05:00Z", "2026-11-30T07:10:00Z", "2026-11-30T07:12:00Z"], "the times stay, for the countdown ring");
+  const item = on.items.find((one) => one.key === "reminder");
+  assert.equal(item?.note, "");
+  assert.equal(item?.value, "3m");
+  const off = await buildPicture(guest, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.deepEqual(off.timers.map((timer) => timer.text), ["", "", ""], "without the big countdown no label is shown to guests, so none is sent");
+  for (const picture of [on, off]) {
+    const words = JSON.stringify(picture);
+    assert.equal(words.includes("Call the bank"), false);
+    assert.equal(words.includes("Stretch"), false);
+  }
+  const normal = await buildPicture({ ...guest, mode: () => ({ ...guest.mode(), mode: "normal" as const }) }, { speaking: "wobble", bigTimer: true, trainAlerts: null }, morning);
+  assert.deepEqual(normal.timers.map((timer) => timer.text), ["Call the bank", "Pasta", "Stretch"]);
+  assert.equal(normal.items.find((one) => one.key === "reminder")?.note, "Call the bank");
+});

@@ -960,7 +960,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1550,4 +1550,21 @@ test("PROJECTS_BRAIN is off unless on, and only counts while PROJECTS lists repo
   assert.deepEqual(readConfig({ ...complete, ...withRepos, PROJECTS_BRAIN: "on" }).projectsBrain, { on: true });
   assert.equal(readConfig({ ...complete, PROJECTS_BRAIN: "on" }).projectsBrain, undefined, "no repos, no search");
   assert.throws(() => readConfig({ ...complete, ...withRepos, PROJECTS_BRAIN: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PROJECTS_BRAIN (off or on)" });
+});
+
+test("GOOGLE_CALENDAR is off unless on, then needs the Desktop client's id and secret, and a refusal never repeats them", () => {
+  assert.ok(!("google" in readConfig(complete)));
+  assert.ok(!("google" in readConfig({ ...complete, GOOGLE_CALENDAR: "off", GOOGLE_CLIENT_ID: "nonsense" })));
+  const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
+  const secret = "GOCSPX-madeUpSecretForTests01";
+  assert.deepEqual(readConfig({ ...complete, GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/calendar.readonly"], calendar: true });
+  assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
+  assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "maybe" }), /GOOGLE_CALENDAR \(off or on\)/);
+  for (const [name, value] of [["GOOGLE_CLIENT_ID", "abc-not-an-id"], ["GOOGLE_CLIENT_SECRET", "bad secret with spaces"]]) {
+    assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, [name]: value }), (error: Error) => {
+      assert.match(error.message, new RegExp(name));
+      assert.ok(!error.message.includes(value));
+      return true;
+    });
+  }
 });

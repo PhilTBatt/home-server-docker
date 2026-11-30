@@ -45,3 +45,10 @@ test("with ACHIEVEMENTS the picture carries sparks, each pinned to seq, platform
   for (const mode of ["bedtime", "away"] as const) assert.deepEqual((await buildPicture({ ...sources, mode: () => ({ ...gaming(), mode }), sparks }, { speaking: "wobble", trainAlerts: null, sparks: true }, at)).sparks, sparks(), mode);
   assert.deepEqual((await buildPicture({ ...sources, sparks: () => { throw new Error("broken"); } }, { speaking: "wobble", trainAlerts: null, sparks: true }, at)).sparks, []);
 });
+
+test("in guest mode the picture's sparks carry no achievement or game name, only a neutral one, so a guest's screen never gets them", async () => {
+  const sparks = () => [{ seq: 3, platform: "xbox" as const, game: "Test Racer", name: "First lap" }];
+  const guest = await buildPicture({ ...sources, mode: () => ({ ...gaming(), mode: "guest" as const }), sparks }, { speaking: "wobble", trainAlerts: null, sparks: true }, at);
+  assert.equal(JSON.stringify(guest.sparks), '[{"seq":3,"platform":"xbox","game":"","name":"Achievement unlocked"}]');
+  assert.ok(!JSON.stringify(guest).includes("First lap") && !JSON.stringify(guest).includes("Test Racer"));
+});

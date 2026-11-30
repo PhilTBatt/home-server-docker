@@ -46,6 +46,8 @@ chores/results/*
 host/hub-sessions.conf
 spotify/*
 !spotify/README.md
+google/*
+!google/README.md
 projector/*
 !projector/README.md
 host/digest.env

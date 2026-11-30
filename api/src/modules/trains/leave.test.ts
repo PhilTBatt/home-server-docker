@@ -7,14 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
 import type { LeaveSettings } from "./leave-settings.js";
+import type { Mode } from "../modes/modes.js";
 
 const settings: LeaveSettings = { nudge: true, train: "07:14", walk: 12, spare: 4, link: "https://hub.test/" };
 const on = (clock: string, day = "2026-12-01") => new Date(`${day}T${clock}:00Z`);
 const train = (due: string, more: Partial<LeaveTrain> = {}): LeaveTrain => ({ due, expected: "On time", platform: "2", cancelled: false, ...more });
 
-function nudgeWith(more: { board?: () => Promise<LeaveTrain[]>; officeDay?: (now: Date) => boolean; spare?: number } = {}) {
+function nudgeWith(more: { board?: () => Promise<LeaveTrain[]>; officeDay?: (now: Date) => boolean; spare?: number; mode?: () => Mode | null } = {}) {
   const sent: Notification[] = [];
-  const nudge = createLeaveNudge({ ...settings, spare: more.spare ?? settings.spare }, { days: ["tue", "thu"], officeDay: more.officeDay, send: async (notification) => void sent.push(notification), board: more.board });
+  const nudge = createLeaveNudge({ ...settings, spare: more.spare ?? settings.spare }, { days: ["tue", "thu"], officeDay: more.officeDay, send: async (notification) => void sent.push(notification), board: more.board, mode: more.mode });
   return { nudge, sent };
 }
 
@@ -262,5 +263,31 @@ test("the leave nudge's file is written mode 600 and a missing or broken file re
     assert.equal(await store.load(), null);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("in away or guest mode the nudge skips (no buzz, no last call, no countdown, off today), and it keeps going through bedtime, since the morning is when it's needed", async () => {
+  for (const quiet of ["away", "guest"] as const) {
+    const { nudge, sent } = nudgeWith({ mode: () => quiet });
+    nudge.see([train("07:14")], on("06:50"));
+    assert.equal(nudge.timer(on("06:50"), false), null, quiet);
+    assert.equal(await nudge.tick(on("06:58")), "off today", quiet);
+    assert.equal(await nudge.tick(on("07:02")), "off today", quiet);
+    assert.equal(nudge.view(on("07:02")).state, "off today", quiet);
+    assert.equal(sent.length, 0, quiet);
+  }
+  let mode: Mode | null = "guest";
+  const back = nudgeWith({ mode: () => mode });
+  back.nudge.see([train("07:14")], on("06:50"));
+  assert.equal(await back.nudge.tick(on("06:58")), "off today");
+  mode = "normal";
+  assert.equal(await back.nudge.tick(on("06:59")), "sent", "once the mode is back it buzzes if there's still time");
+  for (const awake of ["bedtime", "normal", "gaming", "coding", null] as const) {
+    const { nudge, sent } = nudgeWith({ mode: () => awake });
+    nudge.see([train("07:14")], on("06:50"));
+    assert.notEqual(nudge.timer(on("06:50"), false), null, String(awake));
+    assert.equal(await nudge.tick(on("06:58")), "sent", String(awake));
+    await nudge.tick(on("07:02"));
+    assert.deepEqual(sent.map((one) => one.title), ["Time to go", "Last call"], String(awake));
   }
 });

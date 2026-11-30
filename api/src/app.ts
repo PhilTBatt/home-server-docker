@@ -128,6 +128,9 @@ import type { NextStore, Projects } from "./modules/projects/types.js";
 import { projectsPage } from "./modules/wall/projects.js";
 import { createBrainSearch, type BrainSearch } from "./modules/projects/brain.js";
 import { projectBrain } from "./modules/projects/brain-routes.js";
+import { calendar as calendarRoutes, google as googleRoutes } from "./modules/google/routes.js";
+import { googleFor, type GoogleParts } from "./modules/google/setup.js";
+import { calendarPage, wallCalendarDays } from "./modules/wall/calendar.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -155,7 +158,7 @@ import type { OfficeDays } from "./modules/office/days.js";
 import { officeRoutes } from "./modules/office/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -330,6 +333,12 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(projectsRoutes, { prefix: "/projects", projects: projectsReader, next: projectsNext, guestNow: () => guestNow(), log: (facts) => app.log.info({ projectNext: facts }, "saved a project's next step") });
   const projectsBrain = projectsReader !== undefined && options.config.projectsBrain?.on === true ? (options.projectsBrain ?? createBrainSearch()) : undefined;
   app.register(projectBrain, { prefix: "/projects", projects: projectsReader, brain: projectsBrain, guestNow: () => guestNow(), log: (facts) => app.log.info({ projectBrain: facts }, "searched the brain for a project") });
+  const googleParts = options.config.google === undefined ? undefined : (options.google ?? googleFor(options.config.google, (line) => app.log.info(line)));
+  const googleSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? "token" : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
+  app.register(googleRoutes, { prefix: "/google", auth: googleParts?.auth, guest: guestNow, sessionOf: googleSession });
+  app.register(calendarRoutes, { prefix: "/calendar", calendar: googleParts?.calendar });
+  const calendarReader = googleParts?.calendar;
+  if (calendarReader !== undefined && officeDays !== undefined && shown.calendar === undefined) shown.calendar = () => calendarReader.read(2);
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const memoryRead = beszelRead === undefined || options.config.memoryWatch?.on !== true ? undefined : beszelRead;
   app.register(memoryWatch, { prefix: "/memory-watch", read: memoryRead });
@@ -388,6 +397,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     devices: devicesTracker === undefined ? undefined : async () => devicesTracker.page(guestNow(), devicesNetwork),
     explorer: explorerReader === undefined ? undefined : async () => explorerReader.page(guestNow()),
     projects: projectsReader === undefined || projectsNext === undefined ? undefined : async () => projectsPage(projectsReader.read(), await projectsNext.read(), guestNow()),
+    calendar: calendarReader === undefined ? undefined : async () => calendarPage(await calendarReader.read(wallCalendarDays), guestNow()),
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;

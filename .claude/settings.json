@@ -87,6 +87,7 @@
       "mcp__hub__get_forecast_compare",
       "mcp__hub__get_steam",
       "mcp__hub__get_play_time",
+      "mcp__hub__get_calendar",
       "WebSearch",
       "WebFetch(domain:www.dell.com)",
       "WebFetch(domain:dl.dell.com)",
@@ -138,7 +139,8 @@
       "WebFetch(domain:www.ebay.com)",
       "WebFetch(domain:m.ebay.com)",
       "Read(./projector/**)",
-      "Read(./spotify/**)"
+      "Read(./spotify/**)",
+      "Read(./google/**)"
     ]
   },
   "hooks": {
