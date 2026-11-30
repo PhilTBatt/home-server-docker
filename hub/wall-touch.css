@@ -1,0 +1,124 @@
+.tw-zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 0.12s linear;
+}
+
+html:has(body.tw-touch),
+body.tw-touch,
+body.tw-touch * {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tw-touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  font-family: var(--body);
+}
+
+.tw-touch[hidden] {
+  display: none;
+}
+
+.tw-back {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 212, 224, 0.35);
+  background: rgba(8, 12, 19, 0.78);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.tw-turn {
+  display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(320px, 80vw);
+  height: fit-content;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(8, 12, 19, 0.92);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+@media (orientation: portrait) {
+  .tw-turn {
+    display: block;
+  }
+}
+
+.tw-note {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 80vw;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 181, 71, 0.6);
+  background: rgba(8, 12, 19, 0.9);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+}
+
+.tw-note[hidden] {
+  display: none;
+}
+
+.tw-felt-box {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.tw-hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  opacity: 0.8;
+}
+
+.tw-hint {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(8, 12, 19, 0.72);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.tw-hint-word {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tw-felt {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: rgba(8, 12, 19, 0.9);
+  color: var(--text);
+  font-size: 14px;
+}

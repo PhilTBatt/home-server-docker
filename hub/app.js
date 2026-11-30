@@ -153,6 +153,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [dayMap]
  * @property {boolean} [wrapped]
  * @property {boolean} [wand]
+ * @property {boolean} [touch]
  */
 
 /**
@@ -2428,6 +2429,7 @@ function showHome(features) {
   nfcTags.show(features.nfc === true);
   talkButton.hidden = features.talk !== true;
   wandAsk.hidden = features.talk !== true;
+  byId("touch-wall").hidden = features.touch !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
   lastTrainAt = 0;
   if (wand.shown) loadWandState();

@@ -2,6 +2,9 @@ import { isPageId, wallPages } from "../wall/pages.js";
 import type { WallItem } from "../wall/picture.js";
 
 export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end"] as const;
+export const touchKinds = ["swipe", "pinch"] as const;
+export const swipeWays = ["next", "back"] as const;
+export const mostZoom = 3;
 export const pointingKinds = ["item", "card", "firefly", "none"] as const;
 export const activeMs = 3_000;
 export const gestureKeptMs = 10_000;
@@ -24,12 +27,13 @@ export const itemTitles: Record<WallItem["key"], string> = {
   music: "Now playing",
 };
 
-export type GestureKind = (typeof gestureKinds)[number];
+export type GestureKind = (typeof gestureKinds)[number] | (typeof touchKinds)[number];
+export type SwipeWay = (typeof swipeWays)[number];
 export type PointingKind = (typeof pointingKinds)[number];
 export type Move = { seq: number; x: number; y: number };
-export type Gesture = { seq: number; kind: GestureKind; page?: string; turns?: number };
+export type Gesture = { seq: number; kind: GestureKind; page?: string; turns?: number; way?: SwipeWay; zoom?: number; x?: number; y?: number };
 export type Pointing = { kind: Exclude<PointingKind, "none">; key: string } | null;
-export type ShownGesture = { seq: number; kind: GestureKind; page?: string; turns?: number };
+export type ShownGesture = { seq: number; kind: GestureKind; page?: string; turns?: number; way?: SwipeWay; zoom?: number; x?: number; y?: number };
 export type WandView = { seq: number; at: string | null; x: number; y: number; active: boolean; gestures: ShownGesture[] };
 export type Taken = { seq: number; kept: boolean };
 export type WandTally = { moves: number; stale: number; refused: number; gestures: Partial<Record<GestureKind, number>> };
@@ -38,6 +42,7 @@ export const moveWrong = "A move must be exactly { seq, x, y }: seq a whole numb
 export const gestureWrong = `A gesture must be { seq, kind } with kind ${gestureKinds.join(", ")}; page only with flick-up, turns only with twist`;
 export const flickNeedsPage = "A flick-up needs page, one of the wall's pages";
 export const twistNeedsTurns = "A twist needs turns, a number from -1 to 1 (of a whole turn)";
+export const touchWrong = `With WALL_TOUCH on, a gesture can also be { seq, kind: "swipe", way } with way ${swipeWays.join(" or ")}, or { seq, kind: "pinch", zoom, x, y } with zoom from 1 to ${mostZoom} and x and y from -1 to 1`;
 
 function objectOf(body: unknown): Record<string, unknown> | null {
   return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
@@ -59,8 +64,17 @@ export function readMove(body: unknown): Move | { refused: string } {
   return { seq: given.seq, x: given.x === 0 ? 0 : given.x, y: given.y === 0 ? 0 : given.y };
 }
 
-export function readGesture(body: unknown): Gesture | { refused: string } {
+function readTouch(given: Record<string, unknown>, seq: number): Gesture | { refused: string } {
+  const keys = Object.keys(given).sort().join(",");
+  if (given.kind === "swipe") return keys === "kind,seq,way" && (swipeWays as readonly unknown[]).includes(given.way) ? { seq, kind: "swipe", way: given.way as SwipeWay } : { refused: touchWrong };
+  const zoom = given.zoom;
+  if (keys !== "kind,seq,x,y,zoom" || typeof zoom !== "number" || !Number.isFinite(zoom) || zoom < 1 || zoom > mostZoom || !isUnit(given.x) || !isUnit(given.y)) return { refused: touchWrong };
+  return { seq, kind: "pinch", zoom, x: given.x === 0 ? 0 : given.x, y: given.y === 0 ? 0 : given.y };
+}
+
+export function readGesture(body: unknown, touch = false): Gesture | { refused: string } {
   const given = objectOf(body);
+  if (touch && given !== null && isSeq(given.seq) && (touchKinds as readonly unknown[]).includes(given.kind)) return readTouch(given, given.seq);
   if (given === null || !isSeq(given.seq) || typeof given.kind !== "string" || !(gestureKinds as readonly string[]).includes(given.kind)) return { refused: gestureWrong };
   const kind = given.kind as GestureKind;
   const allowed = new Set(["seq", "kind", ...(kind === "flick-up" ? ["page"] : []), ...(kind === "twist" ? ["turns"] : [])]);
@@ -88,6 +102,18 @@ export function titleOf(pointing: Exclude<Pointing, null>): string {
 
 export function pageOfPointing(pointing: Pointing): string | null {
   return pointing !== null && pointing.kind !== "firefly" && isPageId(pointing.key) ? pointing.key : null;
+}
+
+function extrasOf(given: Gesture): Omit<ShownGesture, "seq" | "kind"> {
+  return { ...(given.page === undefined ? {} : { page: given.page }), ...(given.turns === undefined ? {} : { turns: given.turns }), ...(given.way === undefined ? {} : { way: given.way }), ...(given.zoom === undefined ? {} : { zoom: given.zoom, x: given.x ?? 0, y: given.y ?? 0 }) };
+}
+
+export function nextPage(open: string | null, way: SwipeWay, shown: (id: string) => boolean): string | null {
+  const ids = wallPages.map((page) => page.id).filter(shown);
+  if (ids.length === 0) return null;
+  const at = open === null ? -1 : ids.indexOf(open);
+  if (at === -1) return way === "next" ? ids[0] : ids[ids.length - 1];
+  return ids[(at + (way === "next" ? 1 : -1) + ids.length) % ids.length];
 }
 
 export type Wand = {
@@ -161,7 +187,7 @@ export function createWand(options: { activeMs?: number } = {}): Wand {
       if (lastGesture !== null && given.seq <= lastGesture.phoneSeq && at - lastGesture.at < gestureKeptMs) return { seq, kept: false };
       lastGesture = { phoneSeq: given.seq, at };
       bump();
-      gestures.push({ seq, kind: given.kind, ...(given.page === undefined ? {} : { page: given.page }), ...(given.turns === undefined ? {} : { turns: given.turns }), phoneSeq: given.seq, at });
+      gestures.push({ seq, kind: given.kind, ...extrasOf(given), phoneSeq: given.seq, at });
       forgetGestures(at);
       counts.gestures[given.kind] = (counts.gestures[given.kind] ?? 0) + 1;
       return { seq, kept: true };
@@ -174,7 +200,7 @@ export function createWand(options: { activeMs?: number } = {}): Wand {
         x: last?.x ?? 0,
         y: last?.y ?? 0,
         active: last !== null && at - last.at < liveMs,
-        gestures: gestures.filter((one) => one.seq > after || after > seq).map(({ seq: id, kind, page, turns }) => ({ seq: id, kind, ...(page === undefined ? {} : { page }), ...(turns === undefined ? {} : { turns }) })),
+        gestures: gestures.filter((one) => one.seq > after || after > seq).map((one) => ({ seq: one.seq, kind: one.kind, ...extrasOf(one) })),
       };
     },
     seq: () => seq,

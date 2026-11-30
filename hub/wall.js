@@ -65,6 +65,8 @@ import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress
 import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
+import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
+import { startTouch } from "./wall-touch-show.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -156,6 +158,11 @@ const shown = new Map();
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
 const pages = { opened: null, seen: { opens: null, backs: null }, privateNow: [], point: { x: 640, y: 375 }, movedAt: -Infinity, points: [], boxes: [], reached: null, closeTimer: null, facts: "" };
 
+const touching = touchMode(window.location.search);
+/** @type {import("./wall-touch.js").PageZoom | null} */
+let zoomed = null;
+/** @type {{ show: () => void, resetZoom: () => void, refuse: () => void } | null} */
+let touchControl = null;
 /** @type {{ seq: number, seen: string[], first: boolean, failures: number, sent: string, asking: AbortController | null, spin: number, spinning: import("./wall-wand.js").Spinning | null, frame: number, orbitAway: string | null, orbitAccent: string, hold: { at: number, kind: string, key: string, box: import("./wall-cards.js").Box } | null, fling: import("./wall-wand.js").Fling | null, dropTimer: ReturnType<typeof setTimeout> | null, landTimer: ReturnType<typeof setTimeout> | null, trailTimer: ReturnType<typeof setTimeout> | null, idleTimer: ReturnType<typeof setTimeout> | null, holdTimer: ReturnType<typeof setTimeout> | null }} */
 const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: null, spin: 0, spinning: null, frame: 0, orbitAway: null, orbitAccent: "", hold: null, fling: null, dropTimer: null, landTimer: null, trailTimer: null, idleTimer: null, holdTimer: null };
 
@@ -481,6 +488,7 @@ function savedFit() {
  * @returns {import("./wall-fit.js").Corners}
  */
 function cornersNow() {
+  if (touching) return letterbox(window.innerWidth, window.innerHeight, width, height);
   return readFit(savedFit(), window.innerWidth, window.innerHeight) ?? readFit(unsaved, window.innerWidth, window.innerHeight) ?? letterbox(window.innerWidth, window.innerHeight, width, height);
 }
 
@@ -2552,7 +2560,7 @@ function drawPointer(now) {
   }
   showListening(list, now);
   const pointing = pointingOf(pages.reached);
-  if (wand.asking !== null && pointing !== wand.sent) wand.asking.abort();
+  if (!touching && wand.asking !== null && pointing !== wand.sent) wand.asking.abort();
 }
 
 /**
@@ -3381,6 +3389,30 @@ function aimWand(spot, now) {
   fadeLater();
 }
 
+function showZoom() {
+  const open = pages.opened?.page.id ?? null;
+  const kept = zoomFor(zoomed, open);
+  if (kept === null && zoomed !== null) {
+    zoomed = null;
+    touchControl?.resetZoom();
+  }
+  for (const [page, id] of [["network", "nw-zoom"], ["server", "map-zoom"]]) {
+    const layer = byId(id);
+    const want = kept?.page === page ? zoomTransform(kept) : "";
+    if (layer.style.transform !== want) layer.style.transform = want;
+  }
+}
+
+/**
+ * @returns {import("./wall-touch.js").Room}
+ */
+function touchRoom() {
+  const open = pages.opened?.page.id ?? null;
+  const full = fullPages.some((name) => stage.classList.contains(name));
+  const ringShown = pages.opened === null && !full && !document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !state.resting;
+  return { ring: ringShown ? orbit : null, count: pages.boxes.length, zoomable: open !== null && zoomPages.includes(open) && full };
+}
+
 function spinFrame() {
   wand.frame = 0;
   const picture = state.picture;
@@ -3478,6 +3510,11 @@ function actOn(gesture, now) {
   const showing = pointerShown(pages.movedAt, now) && login.hidden && setup.hidden;
   if (gesture.kind === "tap" && showing) openReached(now);
   else if (gesture.kind === "twist") spinOrbit(gesture.turns, now);
+  else if (gesture.kind === "pinch") {
+    const open = pages.opened?.page.id ?? null;
+    zoomed = open !== null && zoomPages.includes(open) ? { page: open, zoom: gesture.zoom ?? 1, x: gesture.x ?? 0, y: gesture.y ?? 0 } : null;
+    showZoom();
+  }
   else if (gesture.kind === "flick-up" && gesture.page !== null) {
     wand.fling = { page: gesture.page, at: now };
     followFling(now);
@@ -3506,7 +3543,7 @@ function actOn(gesture, now) {
  * @returns {Promise<unknown>}
  */
 async function wandAnswer(after, pointing, signal) {
-  const response = await fetch(wandAddress(after, pointing), { cache: "no-store", signal });
+  const response = await fetch(touching ? mirrorAddress(after) : wandAddress(after, pointing), { cache: "no-store", signal });
   if (refused(response)) return "refused";
   if (response.status === 404) return "off";
   if (!response.ok) throw new Error(`the hub answered ${response.status}`);
@@ -3953,6 +3990,8 @@ export function render() {
   showCard(now);
   showSetShow(now);
   followFling(now);
+  showZoom();
+  touchControl?.show();
   drawPointer(now);
   if (state.jarvis?.activity === "speaking") state.speakingAt = now;
   const words = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
@@ -4262,7 +4301,8 @@ function showLookUp(lookUp) {
  */
 function refused(response) {
   if (response.status !== 401) return false;
-  if (login.hidden) showLogin();
+  if (touchControl !== null) touchControl.refuse();
+  else if (login.hidden) showLogin();
   return true;
 }
 
@@ -4661,8 +4701,8 @@ function start() {
   void followJarvis(running.signal);
   void followWand(running.signal);
   void followWeatherTop(running.signal);
-  void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
-  void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
+  if (!touching) void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
+  if (!touching) void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
   void followSkyBack(running.signal);
 }
 
@@ -4815,6 +4855,7 @@ function tryCorners(corners) {
 }
 
 function openSetup() {
+  if (touching) return;
   fitting.corners = cornersNow();
   fitting.before = fitting.corners;
   fitting.picked = null;
@@ -4841,7 +4882,7 @@ function closeSetup() {
 }
 
 function offerSetup() {
-  if (!setup.hidden || !login.hidden) return;
+  if (touching || !setup.hidden || !login.hidden) return;
   fitOpen.hidden = false;
   if (fitting.buttonTimer !== null) clearTimeout(fitting.buttonTimer);
   fitting.buttonTimer = setTimeout(() => (fitOpen.hidden = true), fitButtonMs);
@@ -4873,7 +4914,7 @@ handles.forEach((handle, i) => {
 const nudges = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 window.addEventListener("keydown", (event) => {
-  if (!login.hidden) return;
+  if (touching || !login.hidden) return;
   if (setup.hidden) {
     if (pointerKey(event)) return;
     if (event.key === "f" || event.key === "F") openSetup();
@@ -4930,6 +4971,10 @@ byId("fit-cancel").addEventListener("click", () => {
 });
 
 window.addEventListener("resize", fitStage);
+if (touching) {
+  document.body.classList.add("tw-touch");
+  touchControl = startTouch({ room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor(state.picture, "wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
+}
 buildRays();
 fitStage();
 render();

@@ -1,8 +1,8 @@
 // @ts-check
 
 /**
- * @typedef {"tap" | "flick-up" | "flick-down" | "twist" | "hold-start" | "hold-end"} GestureKind
- * @typedef {{ seq: number, kind: GestureKind, page: string | null, turns: number }} Gesture
+ * @typedef {"tap" | "flick-up" | "flick-down" | "twist" | "hold-start" | "hold-end" | "swipe" | "pinch"} GestureKind
+ * @typedef {{ seq: number, kind: GestureKind, page: string | null, turns: number, zoom?: number, x?: number, y?: number }} Gesture
  * @typedef {{ seq: number, at: string | null, x: number, y: number, active: boolean, gestures: Gesture[] }} WandView
  * @typedef {{ x: number, y: number }} Spot
  * @typedef {{ left: number, top: number, width: number, height: number }} Box
@@ -12,7 +12,8 @@
  * @typedef {{ page: string, at: number }} Fling
  */
 
-export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end"];
+export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end", "swipe", "pinch"];
+export const zoomMost = 3;
 export const pointingKinds = ["item", "card", "firefly"];
 export const stage = { width: 1280, height: 720 };
 export const wandLimitMs = 30_000;
@@ -88,6 +89,11 @@ export function readGesture(one) {
     if (!isPageId(one.page)) return null;
     return { seq, kind, page: one.page, turns: 0 };
   }
+  if (kind === "pinch") {
+    if (typeof one.zoom !== "number" || !Number.isFinite(one.zoom) || typeof one.x !== "number" || !Number.isFinite(one.x) || typeof one.y !== "number" || !Number.isFinite(one.y)) return null;
+    return { seq, kind, page: null, turns: 0, zoom: Math.min(zoomMost, Math.max(1, one.zoom)), x: unit(one.x), y: unit(one.y) };
+  }
+  if (kind === "swipe") return { seq, kind, page: isPageId(one.page) ? one.page : null, turns: 0 };
   return { seq, kind, page: null, turns: 0 };
 }
 

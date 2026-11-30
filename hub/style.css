@@ -3136,3 +3136,15 @@ dialog::backdrop {
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
+
+.touch-wall-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 24px;
+  background: var(--accent);
+  color: #04202a;
+  font-weight: 600;
+  text-decoration: none;
+}

@@ -27,10 +27,10 @@ const shownSources = {
   wrapped: (config: Config) => config.wrapped?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
-export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;
+export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;
 
 export function featuresShown(config: Config, loginSessions: boolean): ShownFeatures {
-  const shown: ShownFeatures = { ...config.features, ...(loginSessions ? { loginSessions: true as const } : {}), ...(config.updateWatch?.on === true ? { imageUpdates: true as const } : {}), ...(config.deck !== undefined ? { deck: true as const } : {}), ...(config.nfc?.on === true ? { nfc: true as const } : {}), ...(config.features.wall && config.wall.wand ? { wand: true as const } : {}), ...(config.explain?.on === true ? { explain: true as const } : {}) };
+  const shown: ShownFeatures = { ...config.features, ...(loginSessions ? { loginSessions: true as const } : {}), ...(config.updateWatch?.on === true ? { imageUpdates: true as const } : {}), ...(config.deck !== undefined ? { deck: true as const } : {}), ...(config.nfc?.on === true ? { nfc: true as const } : {}), ...(config.features.wall && config.wall.wand ? { wand: true as const } : {}), ...(config.features.wall && config.wall.wand && config.wall.touch === true ? { touch: true as const } : {}), ...(config.explain?.on === true ? { explain: true as const } : {}) };
   for (const [key, on] of Object.entries(shownSources)) if (on(config)) shown[key as keyof typeof shownSources] = true;
   return shown;
 }

@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="wall-window.css">
     <link rel="stylesheet" href="wall-football.css">
     <link rel="stylesheet" href="wall-dealwatch.css">
+    <link rel="stylesheet" href="wall-touch.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -135,12 +136,14 @@
       </section>
 
       <section id="map" class="map" aria-label="The server map" hidden>
-        <div id="map-halos" class="map-halos" aria-hidden="true"></div>
-        <div id="map-links" class="map-links" aria-hidden="true"></div>
-        <div class="map-host" aria-hidden="true"></div>
-        <div class="map-host-name"><span id="map-host-name" class="map-host-title"></span><span class="map-host-note">this server</span></div>
-        <div id="map-nodes" class="map-nodes"></div>
+        <div id="map-zoom" class="tw-zoom">
+          <div id="map-halos" class="map-halos" aria-hidden="true"></div>
+          <div id="map-links" class="map-links" aria-hidden="true"></div>
+          <div class="map-host" aria-hidden="true"></div>
+          <div class="map-host-name"><span id="map-host-name" class="map-host-title"></span><span class="map-host-note">this server</span></div>
+          <div id="map-nodes" class="map-nodes"></div>
         <div id="map-city" class="cy-box" hidden></div>
+        </div>
         <div class="map-top"><span id="map-by" class="map-by"></span><span class="map-title">The server</span></div>
         <div id="map-chips" class="map-chips"></div>
         <p id="map-watched" class="map-watched"></p>
@@ -302,9 +305,11 @@
           <div id="nw-totals" class="nw-totals"></div>
           <span id="nw-guest" class="nw-guest"></span>
         </div>
-        <svg id="nw-lines" class="nw-lines" width="1280" height="720" viewBox="0 0 1280 720" aria-hidden="true"></svg>
-        <div class="nw-core" role="img" aria-label="The server, with AdGuard"><span class="nw-core-name">The server</span><span id="nw-core-sub" class="nw-core-sub"></span></div>
-        <div id="nw-devices" class="nw-devices"></div>
+        <div id="nw-zoom" class="tw-zoom">
+          <svg id="nw-lines" class="nw-lines" width="1280" height="720" viewBox="0 0 1280 720" aria-hidden="true"></svg>
+          <div class="nw-core" role="img" aria-label="The server, with AdGuard"><span class="nw-core-name">The server</span><span id="nw-core-sub" class="nw-core-sub"></span></div>
+          <div id="nw-devices" class="nw-devices"></div>
+        </div>
         <p id="nw-empty" class="nw-empty"></p>
         <div id="nw-sources" class="nw-sources" aria-label="Where this comes from"></div>
         <div class="nw-legend" aria-label="Key"><span class="nw-key"><span class="nw-key-ring" aria-hidden="true"></span>uses AdGuard</span><span class="nw-key"><span class="nw-key-dash" aria-hidden="true"></span>on Tailscale</span><span class="nw-key"><span class="nw-key-on" aria-hidden="true"></span>online</span><span class="nw-key"><span class="nw-key-off" aria-hidden="true"></span>offline</span></div>
@@ -685,6 +690,13 @@
         </div>
       </section>
     </div>
+
+    <section id="tw-touch" class="tw-touch" aria-label="Touch the wall" hidden>
+      <a class="tw-back" href="/" aria-label="Back to the app">Back</a>
+      <p class="tw-turn">Turn your phone sideways to touch the wall.</p>
+      <p id="tw-note" class="tw-note" aria-live="polite" hidden></p>
+      <div id="tw-felt" class="tw-felt-box" aria-live="polite"></div>
+    </section>
 
     <section id="login" class="login" aria-labelledby="pair-heading" hidden>
       <h1 id="pair-heading">Jarvis on the wall</h1>

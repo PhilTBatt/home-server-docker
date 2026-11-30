@@ -122,6 +122,7 @@ export type WallSettings = {
   gameCard?: true;
   gamesR9?: true;
   library?: true;
+  touch?: true;
 };
 
 export type CatchUpSettings = {
@@ -465,6 +466,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL=on too)");
   if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;
   if (wall.games === true && !features.wall) notAllowed.push("WALL_GAMES (on needs WALL=on too)");
+  if (readChoice("WALL_TOUCH", ["off", "on"] as const, false) === "on") wall.touch = true;
+  if (wall.touch === true && !(features.wall && wall.wand)) notAllowed.push("WALL_TOUCH (on needs WALL=on and WAND=on too)");
   if (readChoice("MUSIC_BARS", ["off", "on"] as const, false) === "on") wall.musicBars = true;
   if (wall.musicBars === true && !(features.wall && wall.music)) notAllowed.push("MUSIC_BARS (on needs WALL=on and WALL_MUSIC=on too)");
   if (readChoice("WALL_SURFACES", ["off", "on"] as const, false) === "on") wall.surfaces = true;

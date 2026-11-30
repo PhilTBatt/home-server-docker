@@ -21,6 +21,7 @@ export const preactFolder = "./dist/";
  * @typedef {import("./wall-connections.js").ConnectionsView} ConnectionsView
  * @typedef {{ drawConnections: (box: HTMLElement, view: ConnectionsView) => void, forgetConnections: (box: HTMLElement) => void }} ConnectionsDrawer
  * @typedef {{ drawHouseMap: (box: HTMLElement, view: import("./wall-house.js").HouseView) => void, forgetHouseMap: (box: HTMLElement) => void }} HouseMapDrawer
+ * @typedef {{ drawTouch: (box: HTMLElement, view: import("./wall-touch.js").TouchView) => void, forgetTouch: (box: HTMLElement) => void }} TouchDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -239,4 +240,12 @@ export function isConnectionsDrawer(views) {
  */
 export function isHouseMapDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawHouseMap?: unknown }} */ (views).drawHouseMap) === "function" && typeof (/** @type {{ forgetHouseMap?: unknown }} */ (views).forgetHouseMap) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is TouchDrawer}
+ */
+export function isTouchDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawTouch?: unknown }} */ (views).drawTouch) === "function" && typeof (/** @type {{ forgetTouch?: unknown }} */ (views).forgetTouch) === "function";
 }

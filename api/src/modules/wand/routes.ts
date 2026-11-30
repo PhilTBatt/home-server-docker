@@ -1,8 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
-import { hiddenNow, pageShownMs, shownMsOf, wallPages } from "../wall/pages.js";
+import { hiddenNow, openOnlyPages, pageShownMs, shownMsOf, wallPages } from "../wall/pages.js";
 import { privateInGuest, readPageDetails } from "../wall/routes.js";
-import { createWand, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
+import { createWand, nextPage, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
 export const wandOff = { error: "The wand is switched off" };
 export const tooManyMoves = { error: "Too many moves: at most 60 a second" };
@@ -10,6 +10,8 @@ export const tooManyGestures = { error: "Too many gestures: at most 10 a second"
 export const afterWrong = { error: "after must be -1 or a whole number, the seq of the last answer" };
 export const screenWrong = { error: "screen must be 1 to 16 lower-case letters and digits" };
 export const nothingToTake = { error: "Nothing is pointed at or open on the wall to take" };
+export const noPageToSwipe = { error: "There's no page the wall can show just now" };
+export const notSwiped: readonly string[] = ["built"];
 export const nextWaitMs = 20_000;
 export const tallyMs = 60_000;
 export const moveBodyLimit = 256;
@@ -18,7 +20,7 @@ export const mostWaiting = 8;
 
 const quiet = { logLevel: "warn" as const };
 
-export type WandOptions = { on: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number };
+export type WandOptions = { on: boolean; touch?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number };
 
 export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   const kept = options.wand ?? createWand();
@@ -60,6 +62,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     const page = pageOfPointing(pointing);
     return page !== null && hidden(page) ? null : pointing;
   };
+  const swipeable = (id: string) => !notSwiped.includes(id) && !hidden(id) && !(openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined);
   const openNow = (at: number): string | null => {
     const page = options.desk.view(at).page;
     return page === null || page.ageMs >= shownMsOf(page) || hidden(page.id) ? null : page.id;
@@ -74,10 +77,12 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   });
 
   app.post("/wand/gesture", { ...quiet, bodyLimit: gestureBodyLimit }, async (request, reply) => {
-    const gesture = readGesture(request.body);
+    const gesture = readGesture(request.body, options.touch === true);
     if ("refused" in gesture) return reply.code(400).send({ error: gesture.refused });
     const at = now();
-    const taken = kept.gesture(gesture, at, (given) => given.page !== undefined && hidden(given.page));
+    const swiped = gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
+    if (swiped === null) return reply.code(409).send(noPageToSwipe);
+    const taken = kept.gesture(swiped === undefined ? gesture : { ...gesture, page: swiped }, at, (given) => given.page !== undefined && hidden(given.page));
     if (taken === "busy") return reply.code(429).send(tooManyGestures);
     if (taken === "shut") {
       privateShut++;
@@ -87,6 +92,11 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
       options.desk.openPage(gesture.page, "wand", at);
       opened++;
       return { ...taken, open: gesture.page, seconds: pageShownMs / 1000 };
+    }
+    if (taken.kept && swiped !== undefined) {
+      options.desk.openPage(swiped, "wand", at);
+      opened++;
+      return { ...taken, open: swiped, seconds: pageShownMs / 1000 };
     }
     return taken;
   });
