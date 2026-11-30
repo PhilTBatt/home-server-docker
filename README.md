@@ -135,7 +135,7 @@ While `TRAIN_ALERTS` is on, `GET /trains/changes` gives today's change lines too
 `OFFICE_DAYS` says which days you go into the office, from `mon`, `tue`, `wed`, `thu`, `fri`, `sat` and `sun` with commas between, like `tue,thu`. It's empty by default, and empty means nothing changes: no route, the trains everywhere as before. Your days live only in `api/.env`, never in this repo.
 
 On a home day (a day that isn't an office day):
-- the morning train alerts don't run (no "Morning trains", no "Train change");
+- the morning train alerts don't run (no "Morning trains", no "Train change"), and nor does the evening watch home (no "Evening trains", with `TRAINS_HOME` on);
 - the hub app's Next train card stays away;
 - the wall's Next train card and the morning board's train (its "Train in" chip and Your train card) stay away, the departure board isn't asked for them, and the wall's morning phase is daytime;
 - Jarvis's good morning leaves out your first train (with `JARVIS_OFFICE_DAYS=on`);
@@ -150,6 +150,23 @@ On a home day (a day that isn't an office day):
 The routes, behind the hub's token (never the wall's), and a 404 saying it's switched off while `OFFICE_DAYS` is empty:
 - `GET /office-days`: `days` (your usual days), `today` and `tomorrow` (each a London `day`, its `weekday`, `office` and `oneOff`) and `oneOffs` (the changed days still to come). Claude Code and Jarvis read it with `get_office_days`.
 - `POST /office-days/one-off` with `{"when": "today" or "tomorrow", "office": true or false}`, answering with `changed`, the `day` as it now is and the whole `view`.
+
+`TRAINS_CHANGE_WATCH` (`off` by default, or `on`, which needs `TRAIN_ALERTS=on` and `TRAINS_CHANGE_AT` with its settings) follows the train you're on through the change. What was already there, and still is: the morning check watches every journey in the window and sends a connection's platform move, a gap dropping under `TRAINS_CHANGE_MINUTES` and a lost connection with the next best. What it adds:
+- Knowing which train you're on. Without a tap, it's the first train in the window to have left (its expected time, or its time if on time, has passed and it isn't cancelled). `POST /trains/on-board` (the API's token; an empty body, or `{"leaves":"07:14"}`) says you're on your way: it picks the named train, or the next train in the window leaving at or after the tap, and moves the watch to it. A tap waits up to 30 minutes for a train it fits, so the morning and evening watches can share it. The leave-now nudge's "On my way" button is meant to send it.
+- Your train is then followed on its own, and the other journeys are still watched as before. With your train still on the arrival board, a gap under `TRAINS_CHANGE_MINUTES` sends "The 07:14 is now expected in at 07:31, leaving 2 minutes for the 07:33, under your 3 minutes. Next option: ..." at high priority and moves the watch to that next option; it doesn't move back if the gap recovers.
+- Once your train is in and off the arrival board, the connection is still read from the departure board: a platform move ("The 07:33 connection now leaves from platform 4, not 6."), or a cancelled or vanished connection, at high priority, with the next one leaving at least a minute from now ("Next option: the 07:48, platform 2, leaving in 15 minutes, in at 08:40."), or "No other connection on the board yet."
+- It stops following when the connection has left (its expected time has passed, or it leaves the board once due), and it keeps the day's check going past the window's end until then, up to the usual hour after the window. Nothing new is kept on disk and nothing is said about which train you picked beyond the lines above. The lines go to your phone and `GET /trains/changes` like the others. With it off, the journeys are watched as before and nothing is followed; `POST /trains/on-board` is then a 404, unless `LEAVE_NUDGE` is on, when it only stops the nudge.
+
+`TRAINS_HOME` (`off` by default, or `on`, which needs `TRAIN_ALERTS=on`) watches the way home too, on the same `TRAIN_ALERT_DAYS` (and, with `OFFICE_DAYS` set, only on office days, one-off days included, like the morning), with the same checks as the morning (and with `TRAINS_CHANGE_WATCH`, the same following). Its notifications are titled "Evening trains" instead of "Morning trains". While it's on, `api/.env` also needs:
+- `TRAINS_HOME_WINDOW`: the trains to watch, by when they leave, like `TRAIN_ALERT_WINDOW` (for example `17:00-18:30`), starting after `TRAIN_ALERT_WINDOW` ends.
+- `TRAINS_HOME_REMINDER`: when to send the evening reminder, with the same rules as `TRAIN_ALERT_REMINDER` against its own window, and after `TRAIN_ALERT_WINDOW` ends.
+
+And can have, each defaulting to the morning journey backwards:
+- `TRAINS_HOME_FROM` and `TRAINS_HOME_TO`: three-letter codes (default `TRAINS_TO` and `TRAINS_FROM`). Station codes only ever go in `api/.env`.
+- `TRAINS_HOME_CHANGE_AT`: the change on the way home (default `TRAINS_CHANGE_AT`), or `none` for a direct train. A change needs `TRAINS_CHANGE_AT` set, as it uses the same boards and keys.
+- `TRAINS_HOME_CHANGE_MINUTES`: the change's minutes, 1 to 30 (default `TRAINS_CHANGE_MINUTES`).
+
+The evening uses the same keys, so each check is two more board calls (one without a change) every 2 minutes, only inside its own window.
 
 ### Expiry alerts
 `EXPIRY_ALERTS` switches on reminders for things that run out on a date, like the server's Tailscale key, a GitHub token or a yearly subscription, sent to your phone through `NTFY_TOPIC`, so `api/.env` needs that topic while it's on (record 0057).

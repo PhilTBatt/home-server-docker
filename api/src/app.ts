@@ -15,6 +15,8 @@ import { phonePage } from "./modules/wall/phone-page.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
 import type { ChangeFeed } from "./modules/trains/changes.js";
+import type { OnBoard } from "./modules/trains/change-watch.js";
+import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { expiry } from "./modules/expiry/routes.js";
 import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
@@ -127,7 +129,7 @@ import type { OfficeDays } from "./modules/office/days.js";
 import { officeRoutes } from "./modules/office/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -219,6 +221,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const phoneWatch = createPhoneWatch();
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
   app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined });
+  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && options.config.trainWatch?.change === true ? options.onBoard : undefined });
   app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
   app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching });
   app.register(modes, { prefix: "/mode", features: options.config.features, modes: options.config.features.modes ? options.modes : undefined });

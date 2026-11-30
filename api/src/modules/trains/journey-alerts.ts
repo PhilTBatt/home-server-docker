@@ -41,13 +41,13 @@ export function describeJourney(journey: Journey, walk: number): string {
   return parts.join(" ");
 }
 
-export function journeyReminder(seen: Journeys, settings: Pick<AlertSettings, "start" | "end">, now: number): Notification {
+export function journeyReminder(seen: Journeys, settings: Pick<AlertSettings, "start" | "end" | "title">, now: number): Notification {
   const inside = seen.journeys.filter((journey) => inWindow(firstOf(journey), settings));
   const lines = inside.length === 0 ? [`No trains due between ${clockText(settings.start)} and ${clockText(settings.end)} on the board.`] : inside.map((journey) => describeJourney(journey, seen.walk));
   const reach = boardReach(seen.journeys.map(firstOf), now);
   if (reach !== null && reach < settings.end) lines.push(`The board only reaches ${clockText(reach)} so far, so later trains in the window will only be sent if something's wrong with them.`);
   lines.push(...seen.messages);
-  return { title: "Morning trains", message: lines.join("\n"), tags: "train2" };
+  return { title: settings.title ?? "Morning trains", message: lines.join("\n"), tags: "train2" };
 }
 
 function linkOf(journey: Journey, tights: string[] = []): Link {

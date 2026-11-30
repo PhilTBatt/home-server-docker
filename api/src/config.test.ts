@@ -1447,3 +1447,11 @@ test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the
     assert.throws(() => readConfig({ ...complete, OFFICE_DAYS: days }), { message: "Settings in api/.env with a value that isn't allowed: OFFICE_DAYS (empty, or days from mon, tue, wed, thu, fri, sat and sun, with commas between, like tue,thu)" }, days);
   }
 });
+
+test("the change watch and the way home are carried only when on, and refused without what they need", () => {
+  assert.equal("trainWatch" in readConfig(complete), false);
+  assert.equal("trainWatch" in readConfig({ ...complete, TRAINS_CHANGE_WATCH: "off", TRAINS_HOME: "off" }), false);
+  assert.deepEqual(readConfig({ ...complete, TRAINS_HOME: "on", TRAINS_HOME_WINDOW: "17:00-18:30", TRAINS_HOME_REMINDER: "16:45" }).trainWatch, { change: false, home: { trains: { key: "test-rail-key", from: "BBB", to: "AAA", boardUrl: "https://api1.raildata.org.uk/test-board" }, alerts: { days: ["mon", "wed"], start: 17 * 60, end: 18 * 60 + 30, reminder: 16 * 60 + 45, title: "Evening trains" } } });
+  assert.throws(() => readConfig({ ...complete, TRAINS_CHANGE_WATCH: "on" }), /TRAINS_CHANGE_WATCH \(on needs TRAINS_CHANGE_AT and the journey's settings too\)/);
+  assert.throws(() => readConfig({ ...complete, TRAINS_HOME: "on" }), /Missing settings in api\/\.env: TRAINS_HOME_WINDOW, TRAINS_HOME_REMINDER/);
+});

@@ -12,6 +12,7 @@ import { dealWatcherFor } from "./modules/deals/setup.js";
 import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
+import { chooseWatch, createChangeWatch, createOnBoard } from "./modules/trains/change-watch.js";
 import { expiryCheckerFor } from "./modules/expiry/setup.js";
 import { expiringLine } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
@@ -66,6 +67,7 @@ const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDes
 const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events) : undefined;
 
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
+const onBoard = config.features.trainAlerts && config.trainWatch?.change === true ? createOnBoard() : undefined;
 
 const expiryChecker = config.features.expiryAlerts
   ? expiryCheckerFor(config, {
@@ -163,7 +165,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk, office });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk, office });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -336,10 +338,20 @@ if (config.features.trainAlerts) {
     info: (message) => app.log.info(message),
   };
   const journey = config.trains.journey;
-  const checkTrains = journey === undefined ? createTrainAlerts({ ...hooks, board: boardForAlerts(config.trains) }) : createJourneyAlerts({ ...hooks, boards: journeysForAlerts(config.trains), walk: journey.walk });
+  const change = config.trainWatch?.change === true;
+  const walk = journey?.walk ?? 0;
+  const checkTrains = chooseWatch({ journey: journey !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...hooks, board: boardForAlerts(config.trains) }), change: (tap) => createChangeWatch({ ...hooks, boards: journeysForAlerts(config.trains), walk, onBoard: tap }), journeys: () => createJourneyAlerts({ ...hooks, boards: journeysForAlerts(config.trains), walk }) });
+  const home = config.trainWatch?.home ?? null;
+  const homeJourney = home?.trains.journey;
+  const homeHooks: AlertHooks = { ...hooks, settings: home?.alerts ?? config.trainAlerts };
+  const homeWalk = homeJourney?.walk ?? 0;
+  const checkHome = home === null ? null : chooseWatch({ journey: homeJourney !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...homeHooks, board: boardForAlerts(home.trains) }), change: (tap) => createChangeWatch({ ...homeHooks, boards: journeysForAlerts(home.trains), walk: homeWalk, onBoard: tap }), journeys: () => createJourneyAlerts({ ...homeHooks, boards: journeysForAlerts(home.trains), walk: homeWalk }) });
   const runTrainCheck = () => {
     checkTrains(new Date()).catch((error: unknown) => {
       app.log.error(error, "train check failed");
+    });
+    checkHome?.(new Date()).catch((error: unknown) => {
+      app.log.error(error, "evening train check failed");
     });
   };
   runTrainCheck();

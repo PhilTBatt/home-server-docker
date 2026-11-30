@@ -5,7 +5,7 @@ export function trainAlertSender(topic: string, send: (topic: string, notificati
   return (notification) => send(topic, { ...notification, unbatched: true });
 }
 
-export type AlertSettings = { days: string[]; start: number; end: number; reminder: number };
+export type AlertSettings = { days: string[]; start: number; end: number; reminder: number; title?: string };
 
 export type Told = { cancelled: boolean; late: number | null; platform: string | null };
 
@@ -125,14 +125,14 @@ export function describe(departure: Departure): string {
   return withReason(`${departure.due} expected ${departure.expected}, ${late} minute${late === 1 ? "" : "s"} late${platformPart(departure)}.`, departure.reason);
 }
 
-export function reminderFor(board: Board, settings: Pick<AlertSettings, "start" | "end">, nowMinutes: number): Notification {
+export function reminderFor(board: Board, settings: Pick<AlertSettings, "start" | "end" | "title">, nowMinutes: number): Notification {
   const trains = board.departures.filter((departure) => inWindow(departure, settings));
   const lines = trains.length === 0 ? [`No trains due between ${clockText(settings.start)} and ${clockText(settings.end)} on the board.`] : trains.map(describe);
   const reach = boardReach(board.departures, nowMinutes);
   if (reach !== null && reach < settings.end) lines.push(`The board only reaches ${clockText(reach)} so far, so later trains in the window will only be sent if something's wrong with them.`);
   if (board.buses > 0) lines.push(`The board also lists ${board.buses} bus${board.buses === 1 ? "" : "es"}.`);
   lines.push(...board.messages);
-  return { title: "Morning trains", message: lines.join("\n"), tags: "train2" };
+  return { title: settings.title ?? "Morning trains", message: lines.join("\n"), tags: "train2" };
 }
 
 export function toldFrom(trains: Departure[]): Map<string, Told> {
@@ -251,7 +251,7 @@ export function createAlerts<Seen, Kept>(options: AlertHooks & { watch: Watch<Se
     if (time.minutes < settings.reminder) return "too early";
     if (finished) return "finished";
     if (time.minutes > settings.end + afterWindowMinutes) {
-      if (failureSent) await options.send({ title: "Morning trains", message: "Stopped checking your trains for today, as the departure board still isn't answering.", tags: "warning" });
+      if (failureSent) await options.send({ title: settings.title ?? "Morning trains", message: "Stopped checking your trains for today, as the departure board still isn't answering.", tags: "warning" });
       finished = true;
       return "finished";
     }
@@ -267,13 +267,13 @@ export function createAlerts<Seen, Kept>(options: AlertHooks & { watch: Watch<Se
       if (!failureSent && now.getTime() - failingSince >= failingForMs) {
         const since = clockText(londonNow(new Date(failingSince)).minutes);
         const until = clockText(settings.end + afterWindowMinutes);
-        await options.send({ title: "Morning trains", message: `${reminded ? "Couldn't check your trains" : "Couldn't get your morning trains"} since ${since}: ${why}. Still trying, until ${until} at the latest.`, tags: "warning" });
+        await options.send({ title: settings.title ?? "Morning trains", message: `${reminded ? "Couldn't check your trains" : `Couldn't get your ${(settings.title ?? "Morning trains").toLowerCase()}`} since ${since}: ${why}. Still trying, until ${until} at the latest.`, tags: "warning" });
         failureSent = true;
       }
       return "failed";
     }
     if (failingSince !== null) {
-      if (failureSent && (reminded || time.minutes > settings.end)) await options.send({ title: "Morning trains", message: "The departure board is answering again, so your trains are being checked again.", tags: "white_check_mark" });
+      if (failureSent && (reminded || time.minutes > settings.end)) await options.send({ title: settings.title ?? "Morning trains", message: "The departure board is answering again, so your trains are being checked again.", tags: "white_check_mark" });
       options.info?.("the train check can reach the departure board again");
       failureSent = false;
       failingSince = null;

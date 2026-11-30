@@ -608,3 +608,14 @@ test("with office days, the check runs only when today is an office day as well 
   office.today = true;
   assert.equal(await check(at("2026-11-24T06:50:00Z")), "not today", "an office day that isn't one of TRAIN_ALERT_DAYS gets no alerts: both are needed");
 });
+
+test("the evening watch's reminder and outage notices are titled Evening trains, from TRAINS_HOME's title", async () => {
+  const evening = { ...settings, title: "Evening trains" };
+  assert.equal(reminderFor(board([train("07:14")]), evening, 405).title, "Evening trains");
+  const sent: Notification[] = [];
+  const check = createTrainAlerts({ settings: evening, board: async () => Promise.reject(new Error("the board couldn't be reached (no connection)")), send: async (notification) => {
+    sent.push(notification);
+  } });
+  for (const clock of ["06:45", "06:47", "06:49", "06:51"]) await check(monday(clock));
+  assert.deepEqual(sent.map((one) => [one.title, one.message.slice(0, 33)]), [["Evening trains", "Couldn't get your evening trains "]]);
+});

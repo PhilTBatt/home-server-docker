@@ -164,3 +164,8 @@ test("the alerts ask both boards for ten rows", async () => {
   await journeysForAlerts(trains, fetcher)();
   assert.deepEqual(asked.map((url) => /numRows=(\d+)/.exec(url)?.[1]), ["10", "10"]);
 });
+
+test("the evening journey's reminder is titled Evening trains", () => {
+  const seen = journeysFrom(boards([first("08:13", "08:22")]), 3, 7 * 60 + 45, 10);
+  assert.equal(journeyReminder(seen, { ...settings, title: "Evening trains" }, 7 * 60 + 45).title, "Evening trains");
+});
