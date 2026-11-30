@@ -13,6 +13,8 @@ import { phone } from "./modules/phone/routes.js";
 import { createPhoneWatch } from "./modules/phone/watch.js";
 import { phonePage } from "./modules/wall/phone-page.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
+import type { GuideBook } from "./modules/deals/guides.js";
+import { dealPage, dealWallPage } from "./modules/deals/page.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
 import type { ChangeFeed } from "./modules/trains/changes.js";
 import type { OnBoard } from "./modules/trains/change-watch.js";
@@ -186,11 +188,12 @@ import type { Lockdown } from "./modules/lockdown/lockdown.js";
 import { lockedWallReads, wallLockedOut, withLockdown } from "./modules/lockdown/gate.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
   const dealWatcher = options.config.features.deals ? options.dealWatcher : undefined;
+  const dealsPage = dealWatcher !== undefined && options.config.deals.page === true;
   const expiryChecker = options.config.features.expiryAlerts ? options.expiryChecker : undefined;
   const watching = options.watchers;
 
@@ -476,6 +479,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     calendar: calendarReader === undefined ? undefined : async () => calendarPage(await calendarReader.read(wallCalendarDays), guestNow()),
     mail: mailReader === undefined ? undefined : async () => mailPage(await mailReader.read(), guestNow()),
     library: libraryWall && libraryReader !== undefined ? async () => libraryWallPage(libraryReader, guestNow()) : undefined,
+    dealwatch: !dealsPage || dealWatcher === undefined || options.config.wall.preact !== true ? undefined : async () => (guestNow() ? dealWallPage(null, true) : dealWallPage(dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()), false)),
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;
@@ -537,6 +541,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     seen: options.config.deals.seen,
     environment: options.config.deals.ebayEnvironment,
     ai: options.config.deals.ai,
+    page: dealsPage,
+    guides: options.dealGuides,
   });
   return app;
 }

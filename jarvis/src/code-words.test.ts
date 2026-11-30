@@ -751,3 +751,10 @@ test("the hub's project pages (patch 121) are read and opened by their words lik
   assert.equal(codeWordIn("show me the house app project", false, false, false, pages), null);
   assert.equal(codeWordIn("show me small net", false, false, false, pages), null, "a project with no words can't be opened by voice");
 });
+
+test("with the deal watcher's page listed, show me the deal watcher opens it, and is anything worth buying stays Claude's to answer from get_deal_page", () => {
+  const listed: WallPageWords[] = [{ id: "dealwatch", title: "The deal watcher", say: ["show me the deal watcher", "show me my deals", "show me the deals page", "put the deal watcher on the wall"], private: false }];
+  for (const said of ["Show me the deal watcher.", "Jarvis, show me my deals", "Can you show me the deals page?", "Put the deal watcher on the wall, please."]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "dealwatch" }, said);
+  for (const said of ["Is anything worth buying?", "Any good deals today?", "What's the cheapest RAM right now?", "What's my normal price for the SSD?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
+  assert.equal(codeWordIn("Show me the deal watcher"), null, "and without the pages it's Claude's, as before");
+});

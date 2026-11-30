@@ -208,3 +208,16 @@ export function isLibraryDrawer(views) {
 export function isFootballDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawFootball?: unknown }} */ (views).drawFootball) === "function" && typeof (/** @type {{ forgetFootball?: unknown }} */ (views).forgetFootball) === "function";
 }
+
+/**
+ * @typedef {import("./wall-dealwatch.js").DealWatchView} DealWatchView
+ * @typedef {{ drawDealWatch: (box: HTMLElement, view: DealWatchView) => void, forgetDealWatch: (box: HTMLElement) => void }} DealWatchDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is DealWatchDrawer}
+ */
+export function isDealWatchDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawDealWatch?: unknown }} */ (views).drawDealWatch) === "function" && typeof (/** @type {{ forgetDealWatch?: unknown }} */ (views).forgetDealWatch) === "function";
+}

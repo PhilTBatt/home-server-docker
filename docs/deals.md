@@ -63,6 +63,7 @@ Once it's on, most days need nothing from you: alerts come to the phone and the 
 | `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` | the keyset's App ID and Cert ID | while `DEALS=on` |
 | `NTFY_TOPIC` | the topic the alerts already use | while `DEALS=on` |
 | `DEALS_AI` | `on` or `off`: whether Claude's tools may read the listings | while `DEALS=on` |
+| `DEALS_PAGE` | `on` or `off` (off unless set): the deal watcher's page (below) | never; `on` needs `DEALS=on` |
 
 A missing switch, or a value that isn't one of those listed, stops the API starting and names the line.
 
@@ -142,6 +143,7 @@ A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly r
 - **In memory only:** the listings from each search's last check (and HotUKDeals' feed, kept for five minutes): title, prices, link, condition, the seller's rating and whether they're a business, the town and postcode district eBay shows, and eBay's short summary. They're gone on restart and never shown once they're more than six hours old. Up to three titles of the listings each rule hid, from the same check, also only in memory. A listing read in full (description, item specifics, returns) is kept for half an hour, also only in memory. With `readOptions`, the options eBay lists for a listing (their details, prices and stock) are kept for up to six hours, for at most 1,000 listings, also only in memory. What happened to each listing's alert (when it alerted, or when and why it was held or counted as seen without one) is kept for up to 2,000 listings per search (the ones with the latest news), as ids and times, also only in memory, so "Why didn't this alert?" can say.
 - **`deals/state.json`:** each search's fingerprint, when it started, was last checked and last had a match, today's counts (overall, and each search's alerts and calls), which searches are snoozed, and the day the digest last went. Nothing from eBay.
 - **With `DEALS_SEEN=disk` only:** the ids of the listings each search has seen (every match from its first check on, not only the ones alerted), with times, their price if the search uses `dropPercent`, and a mark once an auction's ending-soon alert has gone. Never titles, links or anything about the seller.
+- **`deals/guides.json`, with `DEALS_PAGE=on` only:** your own guide prices over time, up to 12 per search with the day each took effect. Nothing from eBay.
 - **Never, anywhere:** seller names or ids. The watcher reads a seller's feedback numbers for the `sellerMin…` checks and the alert, and nothing else about them.
 - **Claude Code's transcripts, while `DEALS_AI=on`:** Claude Code saves every tool reply in its session files under `~/.claude/projects/` and keeps them for `cleanupPeriodDays` (30 days unless set, 1 at least). So listings Claude read are on disk there, outside this repo, until those files are cleaned up. That sits uneasily with "not persisting eBay data". Setting `cleanupPeriodDays` to 1 in `~/.claude/settings.json` shortens it; switching `DEALS_AI` off stops it.
 
@@ -224,6 +226,29 @@ The Deals section shows, from the last six hours of checks:
 - **Why didn't this alert?:** paste a listing's link or item number from eBay's site or app and it shows what `/deals/explain` says for each search it could belong to.
 
 Sections you open stay open when the page reloads the deals (after Check now, Snooze or Wake), until the page itself is reloaded.
+
+## The watcher's page
+With `DEALS_PAGE=on` (record 0155) the watcher has a page of its own, in three places: the wall's "The deal watcher" (say "show me the deal watcher" or "show me my deals"; it needs `WALL_PREACT=on` and the Preact build too), the phone's "Worth it?" card under the Deals section, and `GET /deals/page` (Claude's and Jarvis's `get_deal_page`). Each switched-on search gets one row:
+- **Best now**: the cheapest current match whose price is known, with postage. An auction's bid and a listing whose option isn't known are never the best price; a search with only those says "Check options".
+- **Normal**: the search's `guidePrice`, your own number.
+- **Worth it?**: great (at least `greatPercent` under, 20% unless set), under (at or under normal), over, no normal price, or nothing now. It's the same comparison the alerts, Best now and the digest make (record 0021).
+- **History**: the guide prices you've set for it, each with the day it took effect: the search's `guideDate` when it's set and not in the future, otherwise the day the watcher first read the new price. Up to 12 per search, in `deals/guides.json`; a search taken out of your list is forgotten. The watcher notes them every time it reads the list (every 5 minutes), so a change shows within 5 minutes.
+
+The rows are sorted great deals first, then the furthest under, then the rest. The wall shows the first five and counts the rest; guests see nothing. The phone shows them all.
+
+Why the history is only of your own prices: eBay's agreement has clauses against using its data to suggest or model prices and against deriving average prices, and `DEALS_SEEN=memory` means nothing from eBay on disk (records 0017, 0019 and 0021). A record of your own guide prices uses none of eBay's data. Question 3 under "Questions for eBay" would settle whether a record of eBay's asking prices is allowed.
+
+For Claude and Jarvis, `get_deal_page` reads `GET /deals/ai/page`: while `DEALS_AI=off` it has the search names, counts, your guide prices and their history, and no price from eBay (`prices: false`), so eBay's prices reach an AI only under that switch, like listings.
+
+## Wider UK deals
+"Any good deal on the market" needs more than your own searches: a UK deals feed filtered by what you're interested in. It must be an official feed whose terms allow it, never scraping. What was checked on 30 November 2026 (not legal advice):
+- **HotUKDeals' RSS feed** (already a source for searches, record 0028): its terms (https://www.hotukdeals.com/page/terms-and-conditions) say nothing about feeds or automated access, and allow its content only for "contractual and intended use". Not clearly allowed.
+- **Latest Deals** (https://www.latestdeals.co.uk/terms-and-conditions): no feed or API is offered, and its terms say nothing about automated access.
+- **TechRadar's deals feeds**: Future plc's terms (https://futureplc.com/terms-and-conditions-us) forbid robots and other automatic devices and don't mention feeds.
+- **DealNews**: US deals.
+- **Affiliate product feeds** (Awin and the like): official, but they need a publisher account with a website.
+
+None clearly allows it, so the page has a slot that says so ("Wider UK deals: no UK deals feed has terms that clearly allow the hub to read it yet"), and nothing is read. In the meantime, a HotUKDeals search (see "HotUKDeals") with the words you care about does the filtering for the feed the watcher already reads. Adding a wider feed later needs its own record (the feed, its terms, its address) and its own switch, off by default.
 
 ## Snoozing a search
 Each switched-on search has a Snooze button on the hub page, and Wake while it's snoozed. A snoozed search isn't sent to eBay at all, even by Check now, so it costs no calls. The button snoozes for a day. For another length, or until woken:
@@ -355,6 +380,7 @@ All behind the API token, and all 404 with "The deal watcher is switched off" wh
 - `GET /deals/searches/<id>/cuts`: how many listings eBay has for the search, and with each of its filters dropped (see "What each filter cuts").
 - `GET /deals/searches/<id>/hidden`: up to three titles for each reason the search's last check hid listings, to see what its rules catch. Titles only, from the last six hours, for the hub page. `GET /deals/ai/searches/<id>/hidden` gives the same for the MCP tools, only while `DEALS_AI=on`.
 - `GET /deals/matches`: the current listings for each search, cheapest first, up to 50 each, or fewer with `most=<1 to 50>`.
+- `GET /deals/page` and `GET /deals/ai/page`: the watcher's page (see "The watcher's page"), only with `DEALS_PAGE=on`, otherwise 404 with "The deal watcher's page is switched off". The second leaves out eBay's prices while `DEALS_AI=off`.
 - `POST /deals/check`: check every switched-on search now, and say how many were checked, how many alerts went, and whether any couldn't be sent. Refused if asked twice within a minute.
 
 - `GET /deals/listing/<item number>`: one current match in full. 404 if it isn't a current match, 410 if eBay says it's gone.
@@ -367,7 +393,7 @@ All behind the API token, and all 404 with "The deal watcher is switched off" wh
 
 Nothing here changes `searches.json`, and there is still no route that buys, bids, makes an offer or messages anyone.
 
-The MCP server offers `get_deal_status` and `get_deal_searches`, which never include listings, and `get_deal_matches` and `get_deal_listing`, which do and only work while `DEALS_AI=on`. For tuning searches it also offers `get_deal_search_cuts` (what each filter cuts), `lookup_deal_categories` and `lookup_deal_details` (the lookups above), which give counts and categories, not listings. These three wait their turn with the other eBay lookups, so the MCP server gives them a minute to answer instead of ten seconds. Two more tools return seller text, so like `get_deal_matches` they only work while `DEALS_AI=on`: `get_deal_hidden` (a search's hidden titles, through `/deals/ai/searches/<id>/hidden`) and `explain_deal_listing` (why a listing did or didn't match, through `/deals/ai/explain`, also given a minute).
+The MCP server offers `get_deal_status`, `get_deal_searches` and `get_deal_page`, which never include listings (`get_deal_page` gives eBay's prices only while `DEALS_AI=on`), and `get_deal_matches` and `get_deal_listing`, which do and only work while `DEALS_AI=on`. For tuning searches it also offers `get_deal_search_cuts` (what each filter cuts), `lookup_deal_categories` and `lookup_deal_details` (the lookups above), which give counts and categories, not listings. These three wait their turn with the other eBay lookups, so the MCP server gives them a minute to answer instead of ten seconds. Two more tools return seller text, so like `get_deal_matches` they only work while `DEALS_AI=on`: `get_deal_hidden` (a search's hidden titles, through `/deals/ai/searches/<id>/hidden`) and `explain_deal_listing` (why a listing did or didn't match, through `/deals/ai/explain`, also given a minute).
 
 ## Staying inside eBay's terms
 Not legal advice, and the agreement changes, so read the live page: https://developer.ebay.com/join/api-license-agreement. What the watcher does about the parts that matter:
@@ -385,7 +411,8 @@ Not legal advice, and the agreement changes, so read the live page: https://deve
 A source is one file that turns a search into a list of listings (`api/src/modules/deals/source.ts` has the shape; `ebay.ts` is the first and `feed.ts`, for HotUKDeals, the second). To add one: write the adapter, add it to the `sources` list in `setup.ts`, and give searches `"source": "its-name"`. Only add a source that has an official API or feed. Each search belongs to one source, and the phone page groups by search, so listings from different places are never mixed in one list.
 
 ## Not built, and why
-- **Price history per search**: eBay's terms on price modelling, and it would mean keeping eBay's data.
+- **Price history per search, of eBay's prices**: eBay's terms on price modelling, and it would mean keeping eBay's data. The watcher's page keeps a history of your own guide prices instead (record 0155).
+- **A wider UK deals feed**: no official feed had terms that clearly allow it (see "Wider UK deals").
 - **Sold prices**: eBay's Marketplace Insights API isn't open to new developers.
 - **Ranking by price inside the watcher, beyond "cheapest of N" and "how far under my guide price"**: close to modelling prices, so it waits for eBay's answer. The hub page's Best now list and the digest order matches by how far under their search's guide price they are: that compares each listing with a number I set, works nothing out from other listings' prices, and keeps nothing. The `deal-check` skill compares current listings for my own buying decision when I ask, and nothing it works out is kept.
 - **A Snooze button on the notification itself**: it would put a link that changes something into a public ntfy topic and need a route with no token (record 0022).

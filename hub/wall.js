@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -21,6 +21,7 @@ import { growthView, isGrowthPage } from "./wall-growth.js";
 import { libraryView, readLibraryPage } from "./wall-library.js";
 import { isFootballPage } from "./football.js";
 import { footballPageView } from "./wall-football.js";
+import { dealWatchView, readDealWatchPage } from "./wall-dealwatch.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -92,6 +93,7 @@ fullPages.push("tn-shown");
 fullPages.push("cg-shown");
 fullPages.push("cw-shown");
 fullPages.push("lb-shown");
+fullPages.push("dw-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -726,7 +728,8 @@ function showCard(now) {
   const growthShown = showGrowth(open, now);
   const libraryShown = showLibrary(open, now);
   const footballShown = showFootball(open, now);
-  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const dealsShown = showDealWatch(open, now);
+  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2715,6 +2718,49 @@ function showLibrary(open, now) {
   byId("lb-problem").hidden = view.look !== "shelves" || view.problem === "";
   setText(byId("lb-note"), drawer === null ? "Opening the library\u2026" : view.note);
   if (drawer !== null) drawer.drawLibrary(byId("lb-box"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showDealWatch(open, now) {
+  const box = byId("dealwatch");
+  const page = open?.page.id === "dealwatch" ? readDealWatchPage(detailsShown(detail, "dealwatch", Date.now())) : null;
+  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-dealwatch-view");
+  const drawer = isDealWatchDrawer(views) ? views : null;
+  const shown = open !== null && page !== null && drawer !== null;
+  stage.classList.toggle("dw-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null || drawer === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      const loaded = preactPages.loaded("wall-dealwatch-view");
+      if (isDealWatchDrawer(loaded)) loaded.forgetDealWatch(byId("dw-rows"));
+    }
+    return false;
+  }
+  setText(byId("dw-by"), byLine(open.page.by) || "On the wall");
+  byId("dw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = dealWatchView(page);
+  const key = `preact ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("dw-count"), view.big.count);
+  setText(byId("dw-label"), view.big.label);
+  setText(byId("dw-sub"), view.big.sub);
+  setText(byId("dw-great"), view.big.great);
+  setText(byId("dw-wide-title"), view.wide.title);
+  setText(byId("dw-wide-text"), view.wide.text);
+  setText(byId("dw-more"), view.more);
+  setText(byId("dw-empty"), view.empty);
+  byId("dw-empty").hidden = view.empty === "";
+  setText(byId("dw-guest"), view.guest);
+  setText(byId("dw-note"), view.note);
+  box.classList.toggle("dw-private", view.guest !== "");
+  drawer.drawDealWatch(byId("dw-rows"), view);
   return true;
 }
 

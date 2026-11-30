@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -195,4 +195,14 @@ test("the library's views pass the guard only with both a draw and a forget func
   assert.equal(isLibraryDrawer({ drawLibrary: () => {}, forgetLibrary: () => {} }), true);
   for (const views of [null, {}, { drawLibrary: () => {} }, { forgetLibrary: () => {} }, { drawLibrary: "x", forgetLibrary: () => {} }, { drawPageMap: () => {}, forgetPageMap: () => {} }]) assert.equal(isLibraryDrawer(views), false);
   assert.equal(isViewsName("wall-library-view"), true);
+});
+
+test("the deal watcher's page is drawn only by a file with both of its drawing functions, and only by Preact", () => {
+  assert.equal(isDealWatchDrawer({ drawDealWatch: () => {}, forgetDealWatch: () => {} }), true);
+  for (const views of [null, {}, { drawDealWatch: () => {} }, { forgetDealWatch: () => {} }, { drawPageMap: () => {}, forgetPageMap: () => {} }]) assert.equal(isDealWatchDrawer(views), false);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const shown = wall.slice(wall.indexOf("function showDealWatch("), wall.indexOf("function showMail("));
+  assert.match(shown, /preactPages\.viewsFor\(state\.picture, "wall-dealwatch-view"\)/);
+  assert.match(shown, /const shown = open !== null && page !== null && drawer !== null;/, "with no Preact drawing it stays hidden and the card says it's being read");
+  assert.match(shown, /loaded\.forgetDealWatch\(byId\("dw-rows"\)\)/);
 });

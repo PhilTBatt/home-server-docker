@@ -18,7 +18,7 @@ import { createDailySummary } from "./modules/notify/daily.js";
 import { readConfig } from "./config.js";
 import { countWaiting } from "./modules/memory/routes.js";
 import { readBackupState } from "./modules/system/backup.js";
-import { dealWatcherFor } from "./modules/deals/setup.js";
+import { dealGuidesFor, dealWatcherFor } from "./modules/deals/setup.js";
 import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createTrams } from "./modules/trams/board.js";
@@ -101,7 +101,8 @@ const lights = config.wled === undefined
     });
 const lit = lightsSink(events, lights, (id) => reminders?.list().some((one) => one.id === id && one.timer === true) === true);
 const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDesk(), lights);
-const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events) : undefined;
+const dealGuides = dealGuidesFor(config, undefined, (facts, line) => app.log.warn({ dealGuides: facts }, line));
+const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events, dealGuides) : undefined;
 
 const trams = config.trams === undefined ? undefined : createTrams(config.trams);
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
@@ -227,7 +228,7 @@ const patterns = config.patterns?.on === true && events !== undefined
 const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams });
+const app = await buildApp({ logger: true, config, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams });
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);

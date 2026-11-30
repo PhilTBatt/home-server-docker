@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { after, afterEach, mock, test } from "node:test";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "../../config.js";
-import { dealWatcherFor } from "./setup.js";
+import { dealGuidesFor, dealWatcherFor } from "./setup.js";
 
 const made: string[] = [];
 
@@ -224,4 +224,30 @@ test("refused keys show up as a problem without the keys in it", async () => {
   const text = JSON.stringify([watcher.problems(), watcher.status(), watcher.searches()]);
   assert.ok(text.includes("eBay refused the keys"));
   assert.ok(!text.includes(clientId) && !text.includes(clientSecret));
+});
+test("with DEALS_PAGE on, each check notes my own guide prices in guides.json (mode 600), and nothing from eBay goes in it", async () => {
+  const dir = await folder([{ ...optiplex, guidePrice: 120, guideDate: "2026-11-10" }]);
+  let found = [item(1), item(2)];
+  fakeInternet(() => found);
+  const config = { features: { deals: true }, ...settings() } as Pick<Config, "features" | "deals" | "ntfyTopic">;
+  assert.equal(dealGuidesFor({ ...config, deals: settings().deals }, dir), undefined, "off unless DEALS_PAGE is on");
+  const guides = dealGuidesFor({ ...config, deals: { ...settings().deals, page: true } }, dir);
+  assert.ok(guides !== undefined);
+  const watcher = dealWatcherFor(settings(), dir, undefined, guides);
+  await watcher.run(noon);
+  found = [item(1), item(2), item(3)];
+  await watcher.run(later);
+  assert.deepEqual((await readdir(dir)).sort(), ["guides.json", "searches.json", "state.json"]);
+  const text = await readFile(join(dir, "guides.json"), "utf8");
+  assert.deepEqual(JSON.parse(text), { version: 1, searches: { optiplex: [{ pence: 12000, from: "2026-11-10" }] } });
+  for (const fragment of ["1100000000", "Dell", "seller", "ebay", "9100", "9200", "9300"]) assert.ok(!text.includes(fragment), fragment);
+  assert.equal((await stat(join(dir, "guides.json"))).mode & 0o777, 0o600);
+  assert.deepEqual(await guides.read(), { optiplex: [{ pence: 12000, from: "2026-11-10" }] });
+});
+
+test("with DEALS_PAGE off, the folder holds no guides.json", async () => {
+  const dir = await folder([{ ...optiplex, guidePrice: 120 }]);
+  fakeInternet(() => [item(1)]);
+  await dealWatcherFor(settings(), dir).run(noon);
+  assert.deepEqual((await readdir(dir)).sort(), ["searches.json", "state.json"]);
 });

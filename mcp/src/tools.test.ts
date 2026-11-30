@@ -65,6 +65,7 @@ const readPaths: Record<string, string> = {
   get_projects: "/projects",
   get_deal_status: "/deals/status",
   get_deal_searches: "/deals/searches",
+  get_deal_page: "/deals/ai/page",
   get_forecast: "/forecast",
   get_forecast_compare: "/forecast/compare",
   get_image_updates: "/image-updates",
@@ -330,7 +331,7 @@ test("listings reach Claude only through the routes behind the DEALS_AI switch, 
   const { listTools, callTool } = await connect(api);
   const tools = await listTools();
   const dealTools = tools.filter((t) => t.name.includes("deal"));
-  assert.deepEqual(dealTools.map((t) => t.name), ["get_deal_status", "get_deal_searches", "get_deal_matches", listingTool, ...tuningTools]);
+  assert.deepEqual(dealTools.map((t) => t.name), ["get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", listingTool, ...tuningTools]);
   const inputs: Record<string, Record<string, unknown>> = {
     [listingTool]: { id: "110000000001" },
     get_deal_search_cuts: { search: "rtx-3060-12gb" },
@@ -343,6 +344,7 @@ test("listings reach Claude only through the routes behind the DEALS_AI switch, 
   assert.deepEqual(api.calls, [
     "GET /deals/status",
     "GET /deals/searches",
+    "GET /deals/ai/page",
     "GET /deals/ai/matches",
     "GET /deals/ai/listing/110000000001",
     "GET /deals/searches/rtx-3060-12gb/cuts",
@@ -1444,4 +1446,15 @@ test("get_football asks GET /football and says scores stay hidden until he's wat
   const reply = await callTool("get_football", {});
   assert.deepEqual(fake.calls, ["GET /football"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_deal_page asks GET /deals/ai/page, so eBay's prices reach Claude and Jarvis only while DEALS_AI is on, and says it holds no listing, its switch and its 404", async () => {
+  const api = fakeApi();
+  const { listTools, callTool } = await connect(api);
+  const tool = (await listTools()).find((one) => one.name === "get_deal_page");
+  assert.ok(tool !== undefined);
+  assert.deepEqual(Object.keys((tool.inputSchema as { properties?: object }).properties ?? {}), []);
+  await callTool("get_deal_page", {});
+  assert.deepEqual(api.calls, ["GET /deals/ai/page"]);
+  for (const words of [/DEALS_PAGE, off by default/, /404/, /never includes a listing/, /DEALS_AI/, /his own numbers, never eBay's/]) assert.match(tool.description ?? "", words);
 });

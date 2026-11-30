@@ -699,6 +699,15 @@ test("with the deal watcher off, DEALS_AI=on changes nothing that's switched on"
   assert.deepEqual(switchedOff(config.features), ["deal watcher"]);
 });
 
+test("DEALS_PAGE is off unless it says on, needs DEALS=on, and changes nothing else in the deal settings", () => {
+  assert.equal(readConfig(complete).deals.page, undefined);
+  assert.equal(readConfig({ ...complete, DEALS_PAGE: "off" }).deals.page, undefined);
+  assert.equal(readConfig({ ...complete, DEALS_PAGE: "on" }).deals.page, true);
+  assert.deepEqual(Object.keys(readConfig(complete).deals), ["seen", "ebayEnvironment", "ebayClientId", "ebayClientSecret", "ai"]);
+  assert.throws(() => readConfig({ ...dealsOff, DEALS_PAGE: "on" }), { message: "Settings in api/.env with a value that isn't allowed: DEALS_PAGE (on needs DEALS=on too)" });
+  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, DEALS_PAGE: value }), { message: "Settings in api/.env with a value that isn't allowed: DEALS_PAGE (off or on)" });
+});
+
 test("train times need the rail key, both stations and the board's address while they're on, and not while they're off", () => {
   assert.throws(() => readConfig({ ...complete, RAIL_DATA_KEY: undefined, TRAINS_FROM: undefined, TRAINS_TO: "", TRAINS_BOARD_URL: undefined }), {
     message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_FROM, TRAINS_TO, TRAINS_BOARD_URL",
@@ -960,7 +969,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {

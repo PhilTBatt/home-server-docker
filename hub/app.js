@@ -5,6 +5,7 @@ import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
 import { isMailReply, mailCard } from "./mail-card.js";
+import { isDealPageReply, worthCard } from "./deals-worth.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard } from "./lockdown-card.js";
@@ -136,6 +137,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [libraryYoutube]
  * @property {boolean} [libraryWall]
  * @property {boolean} [football]
+ * @property {boolean} [dealsPage]
  * @property {boolean} [wand]
  */
 
@@ -485,6 +487,12 @@ const dealsBest = byId("deals-best");
 const dealsList = byId("deals-list");
 const dealsSearches = byId("deals-searches");
 const checkDealsButton = /** @type {HTMLButtonElement} */ (byId("check-deals"));
+let worthOn = false;
+const worthBox = byId("deals-worth");
+const worthSummary = byId("deals-worth-summary");
+const worthList = byId("deals-worth-list");
+const worthSteps = byId("deals-worth-steps");
+const worthWide = byId("deals-worth-wide");
 const explainForm = /** @type {HTMLFormElement} */ (byId("explain-form"));
 const explainInput = /** @type {HTMLInputElement} */ (byId("explain-item"));
 const explainButton = /** @type {HTMLButtonElement} */ (byId("explain-button"));
@@ -1710,6 +1718,54 @@ async function setMode(mode) {
 function showDeals(features) {
   dealsSection.hidden = !features.deals;
   if (features.deals) loadDeals();
+  worthOn = features.dealsPage === true;
+  worthBox.hidden = !worthOn;
+  if (worthOn) void loadWorth();
+}
+
+async function loadWorth() {
+  if (!worthOn) return;
+  /** @type {unknown} */
+  let reply;
+  try {
+    const response = await fetch("/api/deals/page");
+    reply = response.ok ? await response.json() : null;
+  } catch {
+    reply = null;
+  }
+  if (!isDealPageReply(reply)) {
+    worthSummary.textContent = "Couldn't load the deal watcher's page.";
+    worthList.replaceChildren();
+    worthSteps.replaceChildren();
+    worthWide.textContent = "";
+    return;
+  }
+  const view = worthCard(reply);
+  worthSummary.textContent = view.summary;
+  worthList.replaceChildren(
+    ...view.lines.map((one) => {
+      const item = document.createElement("li");
+      item.className = `worth-line worth-${one.tone}`;
+      const name = document.createElement("strong");
+      name.textContent = one.name;
+      const verdict = document.createElement("span");
+      verdict.className = "worth-verdict";
+      verdict.textContent = one.verdict;
+      const words = document.createElement("span");
+      words.className = "worth-words";
+      words.textContent = one.history === "" ? one.line : `${one.line} \u00b7 ${one.history}`;
+      item.append(name, verdict, words);
+      return item;
+    }),
+  );
+  worthSteps.replaceChildren(
+    ...view.steps.map((one) => {
+      const item = document.createElement("li");
+      item.textContent = `${one.name}: ${one.text}`;
+      return item;
+    }),
+  );
+  worthWide.textContent = view.wide;
 }
 
 /**
@@ -2152,6 +2208,7 @@ checkDealsButton.addEventListener("click", async () => {
       /** @type {DealCheck} */
       const result = await response.json();
       await loadDeals();
+      void loadWorth();
       const failed = result.failed === 0 ? "" : `, ${result.failed} failed`;
       const unsent = result.unsent ? " Some alerts couldn't be sent and will be tried again." : "";
       dealsStatus.textContent = `Checked ${result.checked} search${result.checked === 1 ? "" : "es"}${failed}, ${result.alerts} alert${result.alerts === 1 ? "" : "s"} sent.${unsent} ${dealsStatus.textContent}`;

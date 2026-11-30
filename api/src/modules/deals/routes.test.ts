@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
+import { createGuideBook, type GuideBook } from "./guides.js";
 import { aiNote, deals, fitted, itemNumberFrom } from "./routes.js";
 import type { Categories, CategoryDetails, Listing } from "./source.js";
 import type { DealWatcher, Explained, ExplainReply, FullReply, LookupReply, MatchGroup, MatchedListing, NamesReply, RunSummary, SearchCuts, SearchStatus, WatcherStatus } from "./watcher.js";
@@ -194,7 +195,7 @@ function fakeWatcher(summary: RunSummary = { ran: true, checked: 2, alerts: 1, f
   return { watcher, seen };
 }
 
-function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false) {
+function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false, page: { page?: boolean; guides?: GuideBook } = {}) {
   const clock = { time: start };
   const waits: number[] = [];
   const app = Fastify();
@@ -205,6 +206,7 @@ function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false
     seen: "memory",
     environment: "production",
     ai,
+    ...page,
     now: () => new Date(clock.time),
     wait: async (ms) => {
       waits.push(ms);
@@ -231,6 +233,8 @@ const routes = [
   ["GET", "/deals/ai/searches/optiplex/hidden"],
   ["POST", "/deals/searches/optiplex/snooze"],
   ["POST", "/deals/searches/optiplex/wake"],
+  ["GET", "/deals/page"],
+  ["GET", "/deals/ai/page"],
 ] as const;
 
 test("status gives the watcher's numbers and problems, plus where seen listings are kept and which eBay", async () => {
@@ -1061,4 +1065,31 @@ test("the AI's route for a search's hidden titles only answers while listings fo
   const odd = await app.inject({ method: "GET", url: "/deals/ai/searches/Bad%20Id/hidden" });
   assert.deepEqual([odd.statusCode, odd.json()], [400, { error: "That isn't a search id" }]);
   assert.deepEqual(seen.hiddenAsked.map(([id]) => id), ["optiplex", "ram"]);
+});
+
+test("the watcher's page is off unless DEALS_PAGE is on, and then gives one row per search with my own guide history and no listing", async () => {
+  const off = buildApp(fakeWatcher().watcher);
+  for (const url of ["/deals/page", "/deals/ai/page"]) {
+    const response = await off.app.inject({ method: "GET", url });
+    assert.deepEqual([response.statusCode, response.json()], [404, { error: "The deal watcher's page is switched off" }], url);
+  }
+  const guides = createGuideBook(null);
+  await guides.note([{ id: "optiplex", guidePrice: 12000, guideDate: "2026-11-10" } as never], new Date(start));
+  const { app } = buildApp(fakeWatcher().watcher, allOn, false, { page: true, guides });
+  const response = await app.inject({ method: "GET", url: "/deals/page" });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["cache-control"], "no-store");
+  const page = response.json();
+  assert.deepEqual([page.kind, page.watching, page.worth, page.great, page.prices], ["dealwatch", 1, 1, 0, true]);
+  assert.deepEqual(page.rows, [{ id: "optiplex", name: "OptiPlex", group: "whole pc", source: "ebay", snoozed: false, problem: false, matches: 2, best: 10199, under: 15, verdict: "under", guide: 12000, history: [{ pence: 12000, from: "2026-11-10" }] }]);
+  for (const words of ["Dell", "ebay.co.uk", "Sometown", "110000000001", "Core i5"]) assert.ok(!response.body.includes(words), words);
+});
+
+test("for the MCP tool the page drops eBay's prices while DEALS_AI is off, and keeps them while it's on", async () => {
+  const off = await buildApp(fakeWatcher().watcher, allOn, false, { page: true }).app.inject({ method: "GET", url: "/deals/ai/page" });
+  assert.equal(off.statusCode, 200);
+  assert.deepEqual([off.json().prices, off.json().rows[0].best, off.json().rows[0].under, off.json().rows[0].verdict, off.json().rows[0].guide], [false, null, null, "hidden", 12000]);
+  assert.ok(!off.body.includes("10199"));
+  const on = await buildApp(fakeWatcher().watcher, allOn, true, { page: true }).app.inject({ method: "GET", url: "/deals/ai/page" });
+  assert.deepEqual([on.json().prices, on.json().rows[0].best, on.json().rows[0].verdict], [true, 10199, "under"]);
 });

@@ -1,0 +1,40 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { isDealPageReply, worthCard } from "./deals-worth.js";
+
+const row = { id: "ram", name: "DDR4 RAM", group: "ram", source: "ebay", snoozed: false, problem: false, matches: 2, best: 7900, under: 21, verdict: "great", guide: 10000, history: [{ pence: 12000, from: "2026-10-01" }, { pence: 10000, from: "2026-11-20" }] };
+const reply = { kind: "dealwatch", at: "2026-11-30T11:55:00.000Z", watching: 3, worth: 1, great: 1, prices: true, wide: { state: "none", why: "No UK deals feed has terms that clearly allow the hub to read it yet" }, rows: [row, { ...row, id: "ssd", name: "NVMe SSD", best: 6000, under: -20, verdict: "over", guide: 5000, history: [], snoozed: true }, { ...row, id: "gpu", name: "Graphics card", matches: null, best: null, under: null, verdict: "empty", history: [] }] };
+
+test("the phone's Worth it? card lists every search with its price now, my normal price and the verdict, and my normal price history", () => {
+  assert.ok(isDealPageReply(reply));
+  const view = worthCard(/** @type {import("./deals-worth.js").DealPageReply} */ (reply));
+  assert.equal(view.summary, "1 of 3 worth a look now, 1 great.");
+  assert.deepEqual(
+    view.lines.map((one) => [one.name, one.verdict, one.tone, one.line, one.history]),
+    [
+      ["DDR4 RAM", "Great deal (21% under)", "great", "£79 now · normal £100 · 2 matches", "Normal since 20 Nov, was £120"],
+      ["NVMe SSD", "Over normal (20% over)", "over", "£60 now · normal £50 · 2 matches · snoozed", ""],
+      ["Graphics card", "Nothing now", "empty", "no price now · normal £100 · not checked in the last six hours", ""],
+    ],
+  );
+  assert.deepEqual(view.steps, [{ name: "DDR4 RAM", text: "£120 from 1 Oct, then £100 from 20 Nov" }]);
+  assert.match(view.wide, /^Wider UK deals: No UK deals feed/);
+});
+
+test("more rows than the wall shows are checked too, and anything else is refused", () => {
+  const many = { ...reply, rows: Array.from({ length: 40 }, (_, i) => ({ ...row, id: `s${i}` })) };
+  assert.ok(isDealPageReply(many));
+  assert.equal(isDealPageReply({ ...many, rows: [...many.rows, { ...row, verdict: "buy" }] }), false);
+  for (const bad of [null, [], { ...reply, prices: "yes" }, { ...reply, kind: "deals" }, { ...reply, rows: [{ ...row, name: "" }] }]) assert.equal(isDealPageReply(bad), false);
+});
+
+test("the phone asks for GET /deals/page only when the features list says dealsPage, and the card sits on the Deals tab", () => {
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(app, /  worthOn = features\.dealsPage === true;\n/);
+  assert.match(app, /async function loadWorth\(\) \{\n  if \(!worthOn\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[dealsPage\]/);
+  assert.match(index, /<div id="tab-deals" class="tab" hidden>[^]*?<section id="deals-worth" class="card" hidden>[^]*?<\/section>[^]*?<div id="tab-server"/);
+});

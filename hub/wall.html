@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="wall-growth.css">
     <link rel="stylesheet" href="wall-window.css">
     <link rel="stylesheet" href="wall-football.css">
+    <link rel="stylesheet" href="wall-dealwatch.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -523,6 +524,26 @@
         <div id="cg-stage" class="cg-stage"></div>
         <p id="cg-note" class="cg-note"></p>
         <span class="cg-time" aria-hidden="true"><span id="cg-bar" class="cg-bar"></span></span>
+      </section>
+
+      <section id="dealwatch" class="dw-page" aria-label="The deal watcher" hidden>
+        <div class="dw-head"><span id="dw-by" class="dw-by"></span><span class="dw-title">The deal watcher</span></div>
+        <div class="dw-big">
+          <span id="dw-count" class="dw-count"></span>
+          <span id="dw-label" class="dw-label"></span>
+          <span id="dw-sub" class="dw-sub"></span>
+          <span id="dw-great" class="dw-great"></span>
+        </div>
+        <section class="dw-wide" aria-label="Wider UK deals">
+          <span id="dw-wide-title" class="dw-wide-title"></span>
+          <span id="dw-wide-text" class="dw-wide-text"></span>
+        </section>
+        <ul id="dw-rows" class="dw-rows"></ul>
+        <p id="dw-more" class="dw-more"></p>
+        <p id="dw-empty" class="dw-empty" hidden></p>
+        <p id="dw-guest" class="dw-guest"></p>
+        <p id="dw-note" class="dw-note"></p>
+        <span class="dw-time" aria-hidden="true"><span id="dw-left" class="dw-left"></span></span>
       </section>
 
       <section id="modes" class="mo-page" aria-label="The modes" hidden>

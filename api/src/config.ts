@@ -71,6 +71,7 @@ export type DealSettings = {
   ebayClientId: string;
   ebayClientSecret: string;
   ai: boolean;
+  page?: true;
 };
 
 export type PhoneSettings = {
@@ -325,6 +326,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     ebayClientSecret: read("EBAY_CLIENT_SECRET", features.deals),
     ai: readSwitch("DEALS_AI", features.deals),
   };
+  if (readChoice("DEALS_PAGE", ["off", "on"] as const, false) === "on") {
+    if (features.deals) deals.page = true;
+    else notAllowed.push("DEALS_PAGE (on needs DEALS=on too)");
+  }
   const readStation = (name: string): string => {
     const value = read(name, features.trains);
     if (value !== "" && !/^[A-Z]{3}$/.test(value)) notAllowed.push(`${name} (a station's three-letter code in capitals, like KGX)`);

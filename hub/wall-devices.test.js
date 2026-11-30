@@ -88,7 +88,7 @@ const hubFolder = existsSync("hub/wall.js") ? "hub" : ".";
 
 test("the page is wired into the wall: details read, around the house on the map of maps, its own stage word, dv- classes only, no motion when asked for less", () => {
   assert.ok(detailPages.includes("devices"));
-  assert.deepEqual(pageGroups.find((group) => group.name === "Around the house")?.ids, ["phone", "network", "devices", "explorer", "media", "library", "football", "deals", "wifi"]);
+  assert.deepEqual(pageGroups.find((group) => group.name === "Around the house")?.ids, ["phone", "network", "devices", "explorer", "media", "library", "football", "deals", "dealwatch", "wifi"]);
   const js = readFileSync(`${hubFolder}/wall.js`, "utf8");
   const css = readFileSync(`${hubFolder}/wall.css`, "utf8");
   const html = readFileSync(`${hubFolder}/wall.html`, "utf8");

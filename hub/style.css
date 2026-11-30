@@ -2405,3 +2405,70 @@ dialog::backdrop {
   cursor: pointer;
   font-size: 0.85rem;
 }
+
+.worth-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.worth-line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--line);
+  background: var(--raised);
+  border-radius: 6px;
+}
+
+.worth-words {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.worth-verdict {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.worth-great {
+  border-left-color: var(--mint);
+}
+
+.worth-great .worth-verdict {
+  color: var(--mint);
+}
+
+.worth-under {
+  border-left-color: var(--blue);
+}
+
+.worth-under .worth-verdict {
+  color: var(--blue);
+}
+
+.worth-over {
+  border-left-color: var(--warm);
+}
+
+.worth-over .worth-verdict {
+  color: var(--warm);
+}
+
+.worth-history summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.worth-wide {
+  color: var(--muted);
+  font-size: 0.9rem;
+}

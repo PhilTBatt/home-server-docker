@@ -81,6 +81,7 @@
       "mcp__hub__get_projects",
       "mcp__hub__get_deal_status",
       "mcp__hub__get_deal_searches",
+      "mcp__hub__get_deal_page",
       "mcp__hub__get_deal_matches",
       "mcp__hub__get_deal_listing",
       "mcp__hub__get_deal_search_cuts",

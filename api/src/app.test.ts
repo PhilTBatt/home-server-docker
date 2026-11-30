@@ -2772,3 +2772,29 @@ test("with WALL_PREACT and WALL_LEAVE_R9 both on, the wall's picture gets the le
   assert.equal(page.walk, 4);
   assert.deepEqual([page.rows[0].fallback, page.rows[0].platformWas, page.rows[0].changeWas, page.rows[0].change.platformWas], [null, null, null, null]);
 });
+
+test("with DEALS_PAGE on, the deal watcher's page is listed, gives one row per search only while open, nothing in guest mode, and /deals/page is the hub's alone", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const { watcher } = fakeDealWatcher();
+  const searched: DealWatcher = { ...watcher, searches: () => [{ id: "ram", name: "DDR4 RAM", group: "ram", on: true, source: "ebay", query: "ddr4", everyMinutes: 30, lastChecked: null, watchingSince: null, matches: 0, total: 0, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: 4000, hidden: null, options: null, notes: [], callsToday: 0, health: [] }] };
+  const on = { ...config, deals: { ...config.deals, page: true as const }, wall: { ...config.wall, preact: true as const } };
+  const app = await buildRealApp({ logger: false, config: on, modes, dealWatcher: searched });
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+  assert.deepEqual(listed.find((page: { id: string }) => page.id === "dealwatch"), { id: "dealwatch", title: "The deal watcher", say: ["show me the deal watcher", "show me my deals", "show me the deals page", "put the deal watcher on the wall"], private: false });
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/dealwatch", cookies: { wall_token: wallToken } })).statusCode, 404, "not while it's closed");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "dealwatch", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/dealwatch", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.kind, page.guest, page.watching, page.rows.map((row: { id: string; verdict: string; guide: number }) => [row.id, row.verdict, row.guide])], ["dealwatch", false, 1, [["ram", "empty", 4000]]]);
+  mode = "guest";
+  const guest = (await app.inject({ method: "GET", url: "/wall/pages/dealwatch", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([guest.guest, guest.rows, guest.watching], [true, [], 0], "even off the private list, a guest gets no rows");
+  for (const url of ["/deals/page", "/deals/ai/page"]) assert.equal((await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } })).statusCode, 401, `${url} isn't the wall's`);
+  assert.equal((await app.inject({ method: "GET", url: "/deals/page", headers: goodHeader })).json().rows[0].guide, 4000);
+  const plain = await buildRealApp({ logger: false, config: { ...on, wall: config.wall }, modes, dealWatcher: searched });
+  assert.ok(!(await plain.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "dealwatch"), "the page is drawn by Preact only, so it needs WALL_PREACT too");
+  assert.equal((await plain.inject({ method: "GET", url: "/deals/page", headers: goodHeader })).statusCode, 200, "the phone's card doesn't");
+  const off = await buildRealApp({ logger: false, config, modes, dealWatcher: searched });
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "dealwatch"));
+  assert.equal((await off.inject({ method: "GET", url: "/deals/page", headers: goodHeader })).statusCode, 404);
+});

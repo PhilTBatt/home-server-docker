@@ -4,6 +4,7 @@ import type { EventSink } from "../events/feed.js";
 import { sendToNtfy } from "../notify/notifier.js";
 import { createEbaySource } from "./ebay.js";
 import { createFeedSource } from "./feed.js";
+import { createGuideBook, type GuideBook, type GuideLog } from "./guides.js";
 import { loadSearches } from "./searches.js";
 import type { Source } from "./source.js";
 import { createStore } from "./store.js";
@@ -11,7 +12,11 @@ import { createDealWatcher, type DealWatcher } from "./watcher.js";
 
 const dealsDir = "/deals";
 
-export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir = dealsDir, events?: EventSink): DealWatcher {
+export function dealGuidesFor(config: Pick<Config, "features" | "deals">, dir = dealsDir, log?: GuideLog): GuideBook | undefined {
+  return config.features.deals && config.deals.page === true ? createGuideBook(join(dir, "guides.json"), log) : undefined;
+}
+
+export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir = dealsDir, events?: EventSink, guides?: GuideBook): DealWatcher {
   const sources: Record<string, Source> = {
     ebay: createEbaySource({
       clientId: config.deals.ebayClientId,
@@ -21,7 +26,11 @@ export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir 
     hotukdeals: createFeedSource(),
   };
   return createDealWatcher({
-    loadSearches: () => loadSearches(join(dir, "searches.json"), Object.keys(sources)),
+    loadSearches: async () => {
+      const list = await loadSearches(join(dir, "searches.json"), Object.keys(sources));
+      if (guides !== undefined) await guides.note(list.searches, new Date()).catch(() => undefined);
+      return list;
+    },
     sources,
     store: createStore(join(dir, "state.json"), config.deals.seen === "disk"),
     notify: (notification) => sendToNtfy(config.ntfyTopic, notification),

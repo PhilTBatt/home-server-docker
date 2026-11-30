@@ -89,3 +89,9 @@ test("with FOOTBALL on the features list says football, so the phone asks for GE
   assert.equal("football" in featuresShown(config, false), false);
   assert.equal(featuresShown({ ...config, football: { on: true, key: "0123456789abcdef0123456789abcdef", team: 1001, competition: "PL", motd: [{ day: "sat", minutes: 1350 }], unlockMinutes: 90 } }, false).football, true);
 });
+
+test("with DEALS_PAGE on the features list says dealsPage, so the phone asks for GET /deals/page only then", () => {
+  assert.equal("dealsPage" in featuresShown(config, false), false);
+  assert.equal(featuresShown({ ...config, features: { ...config.features, deals: true }, deals: { ...config.deals, page: true } }, false).dealsPage, true);
+  assert.equal("dealsPage" in featuresShown({ ...config, features: { ...config.features, deals: false }, deals: { ...config.deals, page: true } }, false), false);
+});

@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
+import type { GuideBook } from "./guides.js";
 import { hasPhrase, totalPrice } from "./match.js";
+import { aiDealPage, dealPage } from "./page.js";
 import { groups } from "./searches.js";
 import type { Listing } from "./source.js";
 import type { DealWatcher, FullReply, MatchGroup, MatchedListing } from "./watcher.js";
@@ -10,6 +12,8 @@ type DealOptions = Pick<Config, "features"> & {
   seen?: string;
   environment?: string;
   ai?: boolean;
+  page?: boolean;
+  guides?: GuideBook;
   now?: () => Date;
   wait?: (ms: number) => Promise<void>;
 };
@@ -20,6 +24,7 @@ const lookupQueueMs = 30 * 1000;
 const hourMs = 60 * 60 * 1000;
 const switchedOff = { error: "The deal watcher is switched off" };
 const aiOff = { error: "Listings for AI are switched off" };
+const pageOff = { error: "The deal watcher's page is switched off" };
 const usedUp = { error: "Today's eBay calls, or today's listings read in full, are used up" };
 const waiting = { error: "eBay asked the watcher to wait, so nothing is being read for now" };
 const lookupWait = { error: "Too many eBay lookups are already waiting their turn, so try again in a minute" };
@@ -178,6 +183,18 @@ export const deals: FastifyPluginAsync<DealOptions> = async (app, options) => {
   app.get("/searches", async (_request, reply) => {
     if (watcher === undefined) return reply.code(404).send(switchedOff);
     return watcher.searches(now());
+  });
+
+  app.get("/page", async (_request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    if (options.page !== true) return reply.code(404).send(pageOff);
+    return reply.header("cache-control", "no-store").send(dealPage(watcher, (await options.guides?.read()) ?? {}, now()));
+  });
+
+  app.get("/ai/page", async (_request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    if (options.page !== true) return reply.code(404).send(pageOff);
+    return aiDealPage(dealPage(watcher, (await options.guides?.read()) ?? {}, now()), options.ai === true);
   });
 
   app.get("/searches/:id/hidden", async (request, reply) => {
