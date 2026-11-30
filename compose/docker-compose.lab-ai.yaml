@@ -1,0 +1,61 @@
+services:
+  jarvis:
+    image: node:26-alpine
+    user: node
+    working_dir: /app
+    command: ["npm", "run", "--silent", "lab-trial"]
+    env_file:
+      - path: ../lab/jarvis.env
+        required: true
+      - path: ../lab/token.env
+        required: true
+      - path: ../lab/anthropic.env
+        required: true
+    environment:
+      TZ: Europe/London
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=64m
+      - /home/node:uid=1000,gid=1000,mode=0700,size=64m
+      - /app/dist:uid=1000,gid=1000,mode=0700,size=64m
+      - /app/data:uid=1000,gid=1000,mode=0700,size=8m
+    volumes:
+      - type: bind
+        source: ../jarvis
+        target: /app
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../mcp
+        target: /mcp
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../lab/brain
+        target: /brain
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../lab/jarvis-tasks.json
+        target: /lab/jarvis-tasks.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - lab
+      - lab-ai
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  lab-ai: {}

@@ -9,7 +9,8 @@
     "chat": "tsc && node dist/jarvis.js",
     "compare": "tsc && node dist/compare.js",
     "engine-check": "tsc && node dist/check-engine.js",
-    "sound-test": "tsc && node dist/test-sound.js"
+    "sound-test": "tsc && node dist/test-sound.js",
+    "lab-trial": "tsc && node dist/lab-trial.js"
   },
   "keywords": [],
   "author": "",

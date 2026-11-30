@@ -56,3 +56,5 @@ caddy/root.crt
 hub/node_modules/
 hub/dist/
 lab/token.env
+lab/anthropic.env
+lab/reports/

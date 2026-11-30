@@ -57,7 +57,7 @@ check "and only one service does, however its network_mode is written" "1" "$wri
 overlays=0
 for file in "${others[@]}" "${addons[@]}"; do overlays=$((overlays + $(grep -cE '^[[:space:]]*ports:' "$file"))); done
 check "the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "0" "$overlays"
-check "the add-on compose files are the five in compose/, and none is left beside the main one" "docker-compose.lab.yaml docker-compose.mic.yaml docker-compose.sound.yaml docker-compose.talk.yaml docker-compose.voice.yaml|" "$(cd "$repo/compose" && ls *.yaml *.yml 2> /dev/null | paste -sd ' ')|$(cd "$repo" && ls docker-compose.*.yaml docker-compose.*.yml compose.yaml compose.yml 2> /dev/null | paste -sd ' ')"
+check "the add-on compose files are the six in compose/, and none is left beside the main one" "docker-compose.lab-ai.yaml docker-compose.lab.yaml docker-compose.mic.yaml docker-compose.sound.yaml docker-compose.talk.yaml docker-compose.voice.yaml|" "$(cd "$repo/compose" && ls *.yaml *.yml 2> /dev/null | paste -sd ' ')|$(cd "$repo" && ls docker-compose.*.yaml docker-compose.*.yml compose.yaml compose.yml 2> /dev/null | paste -sd ' ')"
 
 mounts() {
   awk -v want="$1" '
@@ -147,7 +147,7 @@ if [ -z "${PORTS_TEST_COPY:-}" ]; then
   out=$(PORTS_TEST_COPY=1 bash "$copy/host/ports.test.sh")
   rm -rf "$copy"
   seen=0
-  for want in "FAIL: the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "FAIL: the add-on compose files are the five in compose/, and none is left beside the main one" "FAIL: only the Beszel agent uses the server's own network" "FAIL: its privileged services are the compose files'" "FAIL: no compose file adds Linux capabilities, which the page's risky settings don't show"; do
+  for want in "FAIL: the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "FAIL: the add-on compose files are the six in compose/, and none is left beside the main one" "FAIL: only the Beszel agent uses the server's own network" "FAIL: its privileged services are the compose files'" "FAIL: no compose file adds Linux capabilities, which the page's risky settings don't show"; do
     grep -qxF "$want" <<< "$out" && seen=$((seen + 1))
   done
   check "a .yml add-on in compose/ and a compose.yml beside the main file are read too" "5" "$seen"

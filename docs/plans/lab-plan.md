@@ -5,7 +5,7 @@ Written on 30 Nov 2026 for patch 130 (ideas doc items 130 to 133). Patch 130 bui
 The lab is for four things (Phil, 30 Nov: "a simulation lab for testing... a safe environment"):
 - **130, now:** the whole hub in lab mode.
 - **131:** trying a batch of patches on real hardware before the server gets them (step 8, `host/lab-try.sh`).
-- **132:** the skill test kits, Jarvis against the fake hub and fake brain, and experiments with a switch each way (5 runs each, Phil's answer).
+- **132:** the skill test kits, Jarvis against the fake hub and fake brain, and experiments with a switch each way (5 runs each, Phil's answer; step 9, `host/lab-ai.sh`).
 - **133:** unattended Claude Code, locked down, so the worst case breaks the lab and never the server.
 
 Phil's answer on keeping it apart (answers.md item 17): **Docker networks with no outside access, a firewall on the lab, and the lab's own Tailscale tag** with rules so it can't reach the real server or his phone. The docker group on the lab is acceptable, because the lab holds nothing real.
@@ -22,7 +22,7 @@ The API reaches the stand-in as `lab-standin.invalid`, a name only the lab's net
 - **With made-up answers, read by the real readers (tested):** the trains board (`raildata.org.uk`), Open-Meteo, Steam (summary, recent games, achievements), GitHub's commits for catch-up, eBay's token and search, ntfy (every phone alert), Healthchecks, and the device scout's file.
 - **Answered "not in the lab yet" (a 404), so the module shows its can't-read state:** Spotify, OpenXBL (the Xbox), Google (calendar and Gmail), the Met Office, Tailscale's API, the deals feed, Docker Hub and ghcr.io (the update watch), the GitHub page and projects (their other paths), and the home network's AdGuard, Beszel, Kuma, Jellyfin, qBittorrent, Sonarr, Radarr, Seerr and WLED. None of them is ever reached. Each can get fixtures in a later patch (`api/src/modules/lab/fixtures.ts`).
 - **Not covered yet: the projector.** Its remote uses its own connection (the Android TV remote package), not the API's requests, so the stand-in can't take it. Lab mode keeps `PROJECTOR=off`; if it were on, the internal network would drop the connection.
-- **Not in lab mode yet:** Jarvis, ears and the MCP server. Jarvis needs Anthropic's API, so he comes with 132, on a network of his own that the firewall below limits.
+- **Not in lab mode yet:** ears and the MCP server as a service of their own. Jarvis comes with 132 ("Step 9: the AI tests", below), with the MCP server inside his container, on a network of his own that the firewall below limits.
 
 The stand-in's `GET /_lab/counts` gives how many requests it answered and how many it couldn't, per address, so a test can check nothing went anywhere else.
 
@@ -180,7 +180,8 @@ Tailscale's docs (read 30 Nov 2026, using today's syntax: grants are what Tailsc
 ## Step 5: which outside sites the lab may reach
 - **The lab's running containers: nothing.** Their network is internal.
 - **The laptop itself and the image builds:** the internet, for Ubuntu's updates (Ubuntu's archive and security servers), Docker images (Docker Hub, and ghcr.io if a later image comes from there), npm's registry (`registry.npmjs.org`, for `npm ci` in the API's build) and Tailscale's own servers.
-- **132 and 133, later:** `api.anthropic.com`, for the AI tests and Claude Code, and the GitHub repo to clone (read-only, no write token on the lab).
+- **132:** `api.anthropic.com`, for Jarvis's container (its own `lab-ai` network, the only way out in lab mode) and for Claude Code on the laptop itself, which runs the skill kits. Claude Code also reaches its own sign-in and update servers.
+- **133, later:** Claude Code for the overnight builds, and the GitHub repo to clone (read-only, no write token on the lab).
 
 The firewall keeps the lab off the home network; it can't limit the internet by name, because nftables sees addresses, not names. Limiting the internet to exactly that list would need a proxy with an allow-list, a new container: that's a question for 133, not built here.
 
@@ -220,6 +221,28 @@ A batch is a folder, for example `~/batches/example`: `batch.env` with `base=` a
 
 - **Chrome for the page rehearsals isn't installed by any patch.** Without it the report says `no-chrome` and everything else still runs. Installing Google Chrome or Chromium on the lab is a new package and needs your yes.
 - **What it reaches:** the clone (GitHub, or nothing with `from=bundle`), Docker Hub for `node:26-alpine` and npm's registry for the installs. Every suite and the rehearsal run with no network. The host tests run on the lab itself as you, with the docker group: that's code from the patches, which is what the lab is for.
+
+## Step 9: the AI tests (patch 132)
+`bash host/lab-ai.sh` runs three kinds of test, on the lab only (the AI-tests record in `docs/decisions/`):
+- `kits [kit ...]`: the skill test kits in `lab/kits/` (`lab/kits/README.md` says how one is laid out), each run a fresh `claude -p` with only the skill and the case's made-up files.
+- `jarvis`: Jarvis, as `lab/jarvis.env` has him, asked the tasks in `lab/jarvis-tasks.json` once, against the lab's hub and brain.
+- `experiment <switch> <value> <value>`: the same tasks with one of Jarvis's switches each way, 5 runs each (Phil's answer), the two sides taking turns, then compared. The switches it may change are listed in `host/lab-ai.sh`; the web look-ups, hub actions, voice, ears and the phone aren't among them.
+
+Each one first says how many runs and roughly how much they'll use, then asks: type `yes` to go on. Reports go in `lab/reports/` (git-ignored).
+
+**Security-sensitive:** this puts the lab's first two real credentials on it. Keep them separate from the server's:
+- **Its own Anthropic key, for Jarvis.** In the Anthropic Console, make a workspace just for the lab with a low monthly spend limit, and a key in it. Never copy the server's `jarvis/.env`.
+- **A Claude Code login, for the kits.** It uses your plan. Sign in on the lab only for the kits, and sign out (`/logout` in `claude`) when the lab is wiped.
+
+The docker group is root on the lab, so anything running as you there can read both. That's acceptable only while the lab holds nothing else real and can't reach the server or your phone.
+
+Once, on the lab, from the repo's folder:
+- The lab's marker, `/etc/home-hub-lab/marker`, made once as patch 131's step 8 ("the lab's marker") says: the same file `host/lab-try.sh` and `host/overnight.sh` read. `host/lab-ai.sh` refuses unless it's a plain file, root's, that only root can change, saying `home-hub-lab`. It also refuses in a folder with `api/.env` or `jarvis/.env`, on a machine with `~/hub-memory` or a container called `api` or `caddy`, which only the real server has, or with `DOCKER_HOST` or `DOCKER_CONTEXT` set, since docker might then be another machine's.
+- Claude Code, installed the same way as on the server, then `claude` once to sign in.
+- `( umask 077 && read -rsp 'Lab key: ' key && printf 'ANTHROPIC_API_KEY=%s\n' "$key" > lab/anthropic.env ); echo`: the lab's own key, typed in without showing it.
+- `docker run --rm -u node -v "$PWD/mcp:/app" -w /app node:26-alpine sh -c 'npm ci && npx tsc -p .'` and `docker run --rm -u node -v "$PWD/jarvis:/app" -w /app node:26-alpine npm ci`: the MCP server built and Jarvis's packages, which his lab container reads read-only.
+
+Jarvis's container is `compose/docker-compose.lab-ai.yaml`, used only after the lab file: `docker compose -p home-hub-lab -f compose/docker-compose.lab.yaml -f compose/docker-compose.lab-ai.yaml ...`. `host/lab-ai.sh` does that itself. It's on the lab's internal network, where `api` is the lab's API, and on `lab-ai`, its own way out for Anthropic. `lab-ai` can reach the whole internet, not only Anthropic: the firewall keeps it off the home network, and an allow-list by name would need a proxy (a question for 133).
 
 ## The safe check now, on the real server
 `docker compose -p home-hub-lab -f compose/docker-compose.lab.yaml config --quiet` reads the lab file and checks it, and starts nothing. It reads no `.env` of the real stack and prints nothing when it's right. `bash host/lab.test.sh` checks the file's rules: no ports, no container names, an internal network, only the lab's own folders, every bind read-only, long-form volumes and settings files, read-only filesystems and dropped capabilities, and that `COMPOSE_PROJECT_NAME` isn't set, since it would put the lab under another name. With Docker there, it also checks the file as Compose reads it.
