@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="wall-touch.css">
     <link rel="stylesheet" href="wall-mum.css">
     <link rel="stylesheet" href="wall-diagnostics.css">
+    <link rel="stylesheet" href="wall-mission.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -636,6 +637,16 @@
         <p id="dg-guest" class="dg-guest"></p>
         <p id="dg-note" class="dg-note"></p>
         <span class="dg-time" aria-hidden="true"><span id="dg-left" class="dg-left"></span></span>
+      </section>
+
+      <section id="mission" class="msn-page" aria-label="Mission control" hidden>
+        <div class="msn-head"><span id="msn-by" class="msn-by"></span><span class="msn-title">Mission control</span><span id="msn-window" class="msn-window"></span></div>
+        <div id="msn-empty" class="msn-empty" hidden><span id="msn-empty-title" class="msn-empty-title"></span><span id="msn-empty-sub" class="msn-empty-sub"></span></div>
+        <div id="msn-tiles" class="msn-tiles"></div>
+        <section id="msn-needs-box" class="msn-needs-box" aria-label="What needs you"><span class="msn-kicker">What needs you</span><div id="msn-needs" class="msn-needs"></div></section>
+        <div id="msn-cards" class="msn-cards"></div>
+        <p id="msn-note" class="msn-note"></p>
+        <span class="msn-time" aria-hidden="true"><span id="msn-left" class="msn-left"></span></span>
       </section>
 
       <section id="modes" class="mo-page" aria-label="The modes" hidden>

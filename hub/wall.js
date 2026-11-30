@@ -55,6 +55,7 @@ import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
+import { isMissionPage, missionView } from "./wall-mission.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
 import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
@@ -107,6 +108,7 @@ fullPages.push("lb-shown");
 fullPages.push("dw-shown");
 fullPages.push("hm-shown");
 fullPages.push("sm-shown");
+fullPages.push("msn-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -769,7 +771,8 @@ function showCard(now) {
   const dayMapShown = showDayMap(open, now);
   const wrappedShownNow = showWrapped(open, now);
   const diagnosticsShown = showDiagnostics(open, now);
-  if (setsShown || trainsShown || memoryShown || dayMapShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const missionShown = showMission(open, now);
+  if (setsShown || trainsShown || memoryShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -4259,6 +4262,78 @@ function showPlaytime(open, now) {
     }),
   );
   setText(byId("pt-note"), view.check);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showMission(open, now) {
+  const box = byId("mission");
+  const got = open?.page.id === "mission" ? detailsShown(detail, "mission", Date.now()) : null;
+  const page = isMissionPage(got) ? got : null;
+  const on = open !== null && page !== null;
+  stage.classList.toggle("msn-shown", on);
+  box.hidden = !on;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      byId("msn-tiles").replaceChildren();
+      byId("msn-needs").replaceChildren();
+      byId("msn-cards").replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("msn-by"), byLine(open.page.by) || "On the wall");
+  byId("msn-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = missionView(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("msn-window"), view.window);
+  byId("msn-empty").hidden = view.empty === "";
+  setText(byId("msn-empty-title"), view.empty);
+  setText(byId("msn-empty-sub"), view.emptySub);
+  byId("msn-needs-box").hidden = view.empty !== "" && view.needs.length === 0;
+  byId("msn-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const one = made("div", `msn-tile msn-${tile.tone}`);
+      one.append(line("msn-tile-label", tile.label), line("msn-tile-value", tile.value), line("msn-tile-sub", tile.sub));
+      return one;
+    }),
+  );
+  byId("msn-needs").replaceChildren(
+    ...view.needs.map((need) => {
+      const one = made("div", `msn-need msn-${need.tone}`);
+      one.append(line("msn-need-words", need.words));
+      return one;
+    }),
+    ...(view.more === "" ? [] : [line("msn-more", view.more)]),
+    ...(view.calm === "" ? [] : [line("msn-calm-line", view.calm)]),
+  );
+  byId("msn-cards").replaceChildren(
+    ...[view.latest, view.night].flatMap((card, at) => {
+      if (view.empty !== "") return [];
+      const one = made("div", `msn-card msn-${card?.tone ?? "calm"}`);
+      if (card === null) {
+        one.append(line("msn-card-title", at === 0 ? "Lab try" : "Overnight"), line("msn-card-none", at === 0 ? "No lab try yet." : "No overnight build yet."));
+        return [one];
+      }
+      const chips = made("div", "msn-chips");
+      chips.append(
+        ...card.chips.map((chip) => {
+          const pill = made("span", `msn-chip msn-${chip.tone}`);
+          pill.append(line("msn-chip-name", chip.name), line("msn-chip-value", chip.value));
+          return pill;
+        }),
+      );
+      one.append(line("msn-card-title", card.title), line("msn-card-line", card.line), chips);
+      return [one];
+    }),
+  );
+  setText(byId("msn-note"), view.note);
   return true;
 }
 

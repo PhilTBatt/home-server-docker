@@ -1,0 +1,40 @@
+[Unit]
+Description=Copy the lab's reports for mission control, as %i
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+ExecStart=/bin/bash -c 'cd docker && exec /usr/local/bin/home-hub-mission-pull'
+Nice=10
+TimeoutStartSec=3min
+MemoryMax=64M
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=-/home/%i/docker/api/.env -/home/%i/docker/host/mission.env -/home/%i/.ssh/home-hub-mission -/home/%i/.ssh/home-hub-mission.known_hosts
+ReadWritePaths=-/var/lib/home-hub/mission
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+ProtectProc=invisible
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost 100.64.0.0/10 fd7a:115c:a1e0::/48
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

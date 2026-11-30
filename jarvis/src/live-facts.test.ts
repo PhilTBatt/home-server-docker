@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeWordIn } from "./code-words.js";
 import { factsWiring, factsLead, liveFacts, withLiveFacts, type FactsConfig, type FactsInput } from "./live-facts.js";
+import { hubReadTools } from "./hub-tools.js";
 
 const typed: FactsInput = { voice: "off", ears: "off", followUp: null, hubTools: false, hubActions: false, codeWordsReachHub: false, trainAlerts: false, brainQuestions: false, clock: false, web: "off" };
 const all: FactsInput = { voice: "kokoro", ears: "wake", followUp: 6, hubTools: true, hubActions: true, codeWordsReachHub: true, trainAlerts: true, brainQuestions: true, clock: false, web: "off" };
@@ -381,6 +382,12 @@ test("the restore drill adds nothing to his live facts, so with it off his instr
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("drill"));
   assert.ok(!liveFacts(all).includes("get_backup_drill"));
   assert.ok(!liveFacts(all).includes("drill"));
+});
+
+test("mission control adds nothing to his live facts, so his instructions are as they were; he finds what the lab did through the hub's get_mission tool, behind the hub's MISSION switch", () => {
+  assert.ok(!liveFacts(all).includes("get_mission"));
+  assert.ok(!liveFacts(all).includes("mission"));
+  assert.ok(hubReadTools.includes("get_mission"));
 });
 
 test("every device adds nothing to his live facts, so with DEVICES off his instructions are as they were; he finds it through the hub's get_devices tool", () => {

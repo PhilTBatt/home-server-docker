@@ -51,6 +51,7 @@ google/*
 projector/*
 !projector/README.md
 host/digest.env
+host/mission.env
 hub/caddy-root.crt
 caddy/root.crt
 hub/node_modules/

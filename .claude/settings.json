@@ -62,6 +62,7 @@
       "mcp__hub__get_monitors",
       "mcp__hub__get_updates",
       "mcp__hub__get_backup_drill",
+      "mcp__hub__get_mission",
       "mcp__hub__get_image_updates",
       "mcp__hub__get_spend",
       "mcp__hub__get_timings",

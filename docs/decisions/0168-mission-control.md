@@ -1,0 +1,37 @@
+# 0168. Mission control: the lab's reports copied to the server and shown, numbers only
+
+- Date: 2026-11-30
+- Status: accepted
+
+## Context
+Phil wants to see what the lab and the overnight builds did while he slept: patches tested, suites passed, and what needs him (ideas doc item 151). The lab (records 0158, 0159 and 0161) writes its reports on the old laptop: `~/lab-reports/<time>/report.json` from trying a batch, and `~/overnight/reports/<London date>.json` from each night's unattended builds. Those reports were made on a machine where unattended Claude Code has a shell and Docker, so they're untrusted. The lab is kept off the server on purpose: its Tailscale tag is never a source and its firewall drops the home network. Getting the reports onto the server is a new connection between the two machines, so this is security-sensitive.
+
+## Options considered
+Nothing in `answers.md` covers 151 directly; Phil's item 17 decisions (the lab's Docker networks, firewall and tag; the docker group on the lab) stand and nothing here changes them. Claude's picks, each easy to change:
+
+- **The server copies from the lab, never the other way.** `host/mission-pull.sh`, installed as `/usr/local/bin/home-hub-mission-pull` and run every hour at about :17 as Phil's user by `home-hub-mission-pull@<user>.timer`, connects to the lab over SSH on the tailnet. The lab's tag stays never a source, so the lab still can't reach the server. Other ways:
+  - The lab pushing to the server: needs the lab to reach the server, which record 0158's rules forbid. Ruled out.
+  - Phil copying by hand (`scp` from his laptop): no new connection, but nothing appears unless he remembers, which defeats "while you slept". The pull script is off unless set up, so this is still what happens until he does.
+  - The hub's API asking the lab itself: the API container would need a key and a route to the lab. A host timer keeps the key out of every container.
+- **A key that can only ask for the reports.** A new ed25519 key made on the server for this only (`~/.ssh/home-hub-mission`), whose public half goes in the lab's `~/.ssh/authorized_keys` with `restrict,from="<the server's tailnet address>",command="/usr/local/bin/home-hub-mission-export"`. `restrict` turns off forwarding of every kind, a terminal and `~/.ssh/rc`; `from=` takes the key only from the server's own tailnet address, so a copied key is no use from anywhere else; `command=` makes the lab run the export whatever the server asks (OpenSSH's `sshd(8)` manual, "AUTHORIZED_KEYS FILE FORMAT": <https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT>, read 30 Nov 2026). The lab keeps no private key (133's refusal checks for one), and the server's key opens nothing but that export. The case against: the server now holds a key to the lab. If the server were taken, the lab would be read too; it holds nothing real, so that's acceptable.
+- **The export refuses unless the lab's marker says it's the lab**, like 131 and 133, and sends only the newest 20 tries and 14 nights, each a single line of at most 64 KB of plain printable ASCII, in a fixed form (`mission-export 1`, then `lab-try <time> <json>` or `night <date> <json>`, then `end <count>`).
+- **The server trusts nothing the lab sends.** The pull uses no SSH settings of Phil's (`-F /dev/null`), no agent, no forwarding, `BatchMode`, a known-hosts file of its own with `StrictHostKeyChecking=yes`, 60 seconds, and at most 2 MB. It refuses the whole export for any line that isn't in the fixed form, a name that isn't a time or a date, a duplicate, or a count that doesn't match, and keeps the last good copy. Files are written only under `/var/lib/home-hub/mission/` (mode 700, Phil's user, which the API already has mounted read-only), named by the hub from the time or date it checked, never by a path from the lab. The service is sandboxed: no capabilities, the home folder hidden but for the key, its known hosts, `api/.env` and `host/mission.env`, read-only everywhere but the copy's folder, and only tailnet and local addresses allowed (`IPAddressAllow=localhost 100.64.0.0/10 fd7a:115c:a1e0::/48`). Its result is `pulled.json`: the time, ok, and a fixed reason word.
+- **The API reads the copies strictly again** (`api/src/modules/mission/`): each file at most 64 KB, opened without following links, every field checked against 131's and 133's formats (`kind: "lab-try"`, `version: 1`; 133's fixed result words), anything else skipped and only counted. It keeps numbers, short commit hashes, patch and suite names, task numbers and fixed words, and leaves behind the page paths, the laptop's numbers, the session ids and Claude's exit codes. What needs him is worded by the hub from those, never by the lab. Nothing is written by the API.
+- **Mission control on the wall**: a full page, `mission` ("show me mission control", "show me what happened while I slept"), open-only, private in guest mode (added to `WALL_PRIVATE_PAGES` while `MISSION` is on, and the page empties itself in guest mode too), in plain JS like the other pages, because this patch's base (130) doesn't have patch 112's Preact. `GET /mission` with the hub's token only, `get_mission` for Jarvis and Claude Code.
+- **"While you slept" is from 18:00 London the evening before** (or 18:00 today once it's past). The case against: it doesn't follow his real bedtime. The modes' bedtime would, but `MODES` may be off and bedtime isn't always set; a fixed evening needs nothing else.
+
+## Decision
+With `MISSION=on`, the server copies the lab's reports every hour through an SSH key that can only run the lab's export, keeps them in `/var/lib/home-hub/mission/`, and the hub shows them as mission control on the wall, `GET /mission` and `get_mission`. With it off, the timer's script does nothing, the route is a 404 and the page isn't listed. With no lab, the page says "Nothing from the lab yet".
+
+## Confidence and the case against
+Medium-high for the API and the page: tested with reports shaped exactly as 131's and 133's scripts write them, and rehearsed in headless Chrome behind the Caddyfile's policy. Medium for the pull and the export: tested with a stand-in `ssh` that runs the real export, but no real SSH, Tailscale or systemd sandbox has run here. The sandbox lines are the scout's, which runs on the server.
+
+The case against:
+- **It's a new connection between the server and the lab**, which the lab plan kept apart. It only goes one way (server to lab), on port 22, with a key that can do one thing, but it needs a Tailscale grant from the server to the lab if the server is tagged.
+- **The reports are made where unattended Claude Code has root through Docker.** A run could write a report that lies (say every suite passed). The hub checks the form, not the truth: a green mission control isn't proof. Phil still reviews each patch, and the server never applies anything from the lab by itself.
+- **The SSH client on the server talks to a machine that may be hostile.** The client is sandboxed and its output capped and parsed strictly, but a bug in OpenSSH's client would run as Phil's user in that sandbox.
+
+## Consequences
+- The morning has one place to look: what the lab tried, what passed, and what's waiting for review.
+- Changing 131's or 133's report fields needs this reader changed too (131's `version` raised).
+- Letting the lab reach the server, giving the export more than the reports (logs, answers, patches themselves), letting the API reach the lab, or applying anything from the lab automatically each needs its own decision.

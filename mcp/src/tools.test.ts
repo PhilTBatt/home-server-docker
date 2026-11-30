@@ -48,6 +48,7 @@ const readPaths: Record<string, string> = {
   get_monitors: "/monitors",
   get_updates: "/updates",
   get_backup_drill: "/backup-drill",
+  get_mission: "/mission",
   get_spend: "/spend",
   get_explanation: "/explain/latest",
   get_timings: "/timings",
@@ -1154,6 +1155,18 @@ test("get_backup_drill asks GET /backup-drill, returns it as text, and says when
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_backup_drill", {});
   assert.deepEqual(fake.calls, ["GET /backup-drill"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_mission asks GET /mission, returns it as text, and says where the reports come from, what each part holds, that it's numbers, ids and fixed words only, that it only reads, its switch and its 404", async () => {
+  const page = { source: { state: "empty", why: null }, pulled: null, tries: [], nights: [], skipped: 0, needsYou: [], slept: { from: "2026-11-30T18:00:00.000Z", to: "2026-12-01T07:30:00.000Z", tries: 0, patchesTested: 0, patchesApplied: 0, suites: 0, suitesPassed: 0, nights: 0, tasks: 0, patchesMade: 0, needsYou: 0 }, at: "2026-12-01T07:30:00.000Z" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_mission");
+  for (const words of [/home-hub-mission-pull\.timer/, /host\/lab-try\.sh/, /host\/overnight\.sh/, /never push/, /empty \(nothing copied from the lab yet/, /stoppedAt/, /needsYou is up to 12/, /since 18:00 London/, /never a log, a commit message, Claude's answer or a task's words/, /untrusted until Phil reviews it/, /Kept for 60 seconds/, /only reads/, /MISSION, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_mission", {});
+  assert.deepEqual(fake.calls, ["GET /mission"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

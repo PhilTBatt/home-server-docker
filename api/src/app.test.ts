@@ -2457,6 +2457,29 @@ test("with MEMORY_WATCH on, the hub's token reads GET /memory-watch, the wall's 
   assert.deepEqual([page.kind, page.memoryPct, page.top.length, page.containersMB], ["memory", 80, 1, 900]);
 });
 
+test("with MISSION off, GET /mission is a 404 saying how to switch it on, the lab's reports are never read and mission control isn't a page", async () => {
+  let asked = 0;
+  const app = await buildRealApp({ logger: false, config, mission: { read: async () => (asked++, Promise.reject(new Error("never read"))) } });
+  const reply = await app.inject({ method: "GET", url: "/mission", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Mission control is switched off: set MISSION to on in api/.env" }]);
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "mission"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mission", by: "words" } })).statusCode, 404);
+  assert.equal(asked, 0);
+});
+
+test("with MISSION on, the hub's token reads GET /mission, the wall's can't, and the wall reads mission control only while it's open", async () => {
+  const empty = { source: { state: "empty" as const, why: null }, pulled: null, tries: [], nights: [], skipped: 0, needsYou: [], slept: { from: "2026-11-30T18:00:00.000Z", to: "2026-12-01T07:30:00.000Z", tries: 0, patchesTested: 0, patchesApplied: 0, suites: 0, suitesPassed: 0, nights: 0, tasks: 0, patchesMade: 0, needsYou: 0 }, at: "2026-12-01T07:30:00.000Z" };
+  const app = await buildRealApp({ logger: false, config: { ...config, mission: { on: true } }, mission: { read: async () => empty } });
+  const reply = await app.inject({ method: "GET", url: "/mission", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, empty, "no-store"]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/mission", ...auth })).statusCode, 401);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "mission" && page.title === "Mission control"));
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/mission", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mission", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/mission", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.kind, page.guest, page.source.state, page.latest, page.night], ["mission", false, "empty", null, null]);
+});
+
 test("with DECK off, GET /deck and POST /deck/press are 404s saying how to switch it on", async () => {
   const app = await buildRealApp({ logger: false, config });
   for (const [method, url] of [["GET", "/deck"], ["POST", "/deck/press"]] as const) {

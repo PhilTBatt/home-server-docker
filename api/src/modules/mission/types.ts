@@ -1,0 +1,19 @@
+export const taskResults = ["patch", "patch-commits", "no-commit", "timed-out", "claude-failed", "no-base", "too-long", "clone-failed"] as const;
+export type TaskResult = (typeof taskResults)[number];
+export const needKinds = ["pull-failed", "lab-try-failed", "patch-not-applied", "invisible", "suite-failed", "host-test-failed", "page-errors", "patch-to-review", "loose-files", "task-failed", "night-refused", "tasks-waiting"] as const;
+export type NeedKind = (typeof needKinds)[number];
+
+export type MissionSource = { state: "ok" | "empty" | "failed"; why: string | null };
+export type TryPatch = { name: string; applied: boolean; files: number; invisible: number };
+export type TrySuite = { name: string; kind: string; ok: boolean; tests: number; pass: number; fail: number; cancelled: number; skipped: number; seconds: number };
+export type TryHostTest = { name: string; ok: boolean; passed: number; failed: number; seconds: number };
+export type TryPages = { ran: boolean; why: string | null; pages: number; shots: number; cspErrors: number; scriptErrors: number };
+export type LabTry = { id: string; startedAt: string; finishedAt: string; seconds: number; ok: boolean; base: string; head: string; stoppedAt: string | null; patches: TryPatch[]; suites: TrySuite[]; hostTests: TryHostTest[]; pages: TryPages };
+export type NightTask = { task: string; result: TaskResult; base: string; commits: number; files: number; loose: number; invisible: number | null; minutes: number; turns: number | null; costUsd: number | null };
+export type Night = { night: string; startedAt: string; endedAt: string | null; result: "ran" | "refused"; why: string | null; waiting: number; tasks: NightTask[] };
+export type Pulled = { at: string; ok: boolean; why: string | null; tries: number; nights: number };
+export type MissionNeed = { kind: NeedKind; ref: string; words: string };
+export type MissionSlept = { from: string; to: string; tries: number; patchesTested: number; patchesApplied: number; suites: number; suitesPassed: number; nights: number; tasks: number; patchesMade: number; needsYou: number };
+export type MissionFiles = { source: MissionSource; pulled: Pulled | null; tries: LabTry[]; nights: Night[]; skipped: number };
+export type MissionRead = MissionFiles & { needsYou: MissionNeed[]; slept: MissionSlept; at: string };
+export type Mission = { read(): Promise<MissionRead> };
