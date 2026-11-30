@@ -4,7 +4,7 @@ export const wakingMs = 2500;
 const idle = ["waiting", "done"];
 
 /**
- * @typedef {{ jarvisSeq: number | null, activity: string | null, opened: string | null, movedAt: number, mode: string | null, playing: string | null, morningOn: boolean, timerSoon: boolean, fitting: boolean }} Signs
+ * @typedef {{ jarvisSeq: number | null, activity: string | null, opened: string | null, movedAt: number, mode: string | null, playing: string | null, morningOn: boolean, timerSoon: boolean, fitting: boolean, arrived?: number | null }} Signs
  * @typedef {{ minutes: number | null, lastSignAt: number, now: number, signs: Signs }} RestAsk
  */
 
@@ -13,7 +13,7 @@ const idle = ["waiting", "done"];
  * @returns {string}
  */
 export function signKey(signs) {
-  return JSON.stringify([signs.jarvisSeq, signs.activity, signs.opened, signs.movedAt, signs.mode, signs.playing, signs.morningOn, signs.fitting, signs.timerSoon]);
+  return JSON.stringify([signs.jarvisSeq, signs.activity, signs.opened, signs.movedAt, signs.mode, signs.playing, signs.morningOn, signs.fitting, signs.timerSoon, signs.arrived ?? null]);
 }
 
 /**

@@ -13,6 +13,7 @@ import type { GithubSettings } from "./modules/github/types.js";
 import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
 import { defaultKumaUrl, kumaSlug, readKumaUrl, type KumaSettings } from "./modules/kuma/settings.js";
 import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUser, validTailscaleCredential, type NetworkSettings } from "./modules/network/settings.js";
+import { readWhoHome, type WhoHomeSettings } from "./modules/whohome/settings.js";
 import { defaultBatchMinutes, leastBatchMinutes, mostBatchMinutes, readBatchMinutes, type BatchSettings } from "./modules/notify/batch.js";
 import { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./modules/chores/nightly-settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
@@ -122,6 +123,7 @@ export type Config = {
   timings?: { on: true };
   teach?: { repo: string };
   patterns?: { on: true };
+  whoHome?: WhoHomeSettings;
   features: Features;
 };
 
@@ -364,6 +366,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const tailscaleClientSecret = read("TAILSCALE_CLIENT_SECRET", tailscaleOn);
   if (tailscaleClientSecret !== "" && !validTailscaleCredential(tailscaleClientSecret)) notAllowed.push("TAILSCALE_CLIENT_SECRET (the trust credential's secret: up to 200 printable characters with no spaces)");
   const network: NetworkSettings = { adguard: adguardOn, adguardUrl: adguardUrl ?? defaultAdguardUrl, adguardUser, adguardPassword, tailscale: tailscaleOn, tailscaleClientId, tailscaleClientSecret };
+  const whoHome = readWhoHome(env, adguardOn || tailscaleOn);
+  missing.push(...whoHome.missing);
+  notAllowed.push(...whoHome.notAllowed);
   const mediaSwitch = (name: string) => readChoice(name, ["off", "on"] as const, false) === "on";
   const mediaUrl = (on: boolean, name: string, fallback: string, what: string): string => {
     const text = on ? read(name, false) : "";
@@ -458,5 +463,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), features };
 }

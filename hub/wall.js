@@ -17,6 +17,7 @@ import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { mediaView, readMediaPage } from "./wall-media.js";
 import { githubView, readGithubPage } from "./wall-github.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
+import { arrivedOf } from "./wall-home.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
@@ -2749,7 +2750,7 @@ export function render() {
   showMorning(picture, clockNow);
   const soonest = picture === null ? null : countdownOf(picture.timers, now);
   const bigView = picture?.bigTimer === true ? bigTimerView(bigTimer.known, now + clockOffset(bigTimer.offsets), { hidden: pages.privateNow.includes("reminder") }) : null;
-  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: timerSoonSign(soonest, bigTimer.on), fitting: document.body.classList.contains("fitting") };
+  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: timerSoonSign(soonest, bigTimer.on), fitting: document.body.classList.contains("fitting"), arrived: arrivedOf(picture) };
   const key = signKey(signs);
   if (key !== state.signKey || busy(signs.activity)) {
     state.signKey = key;

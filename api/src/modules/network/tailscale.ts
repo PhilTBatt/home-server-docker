@@ -3,7 +3,7 @@ import { addressOf } from "./adguard.js";
 
 export type TailscaleDevice = { name: string; addresses: string[]; os: string | null; connected: boolean | null; lastSeen: string | null };
 export type TailscaleAsk = Ask & { clientId: string; clientSecret: string; base?: string; now?: () => number };
-export type Tailscale = { devices: () => Promise<TailscaleDevice[]> };
+export type Tailscale<T = TailscaleDevice[]> = { devices: () => Promise<T> };
 
 export const tailscaleBase = "https://api.tailscale.com";
 export const tokenPath = "/api/v2/oauth/token";
@@ -48,7 +48,7 @@ export function readDevices(body: unknown): TailscaleDevice[] {
   });
 }
 
-export function createTailscale(ask: TailscaleAsk): Tailscale {
+export function createTailscale<T = TailscaleDevice[]>(ask: TailscaleAsk, read: (body: unknown) => T = readDevices as (body: unknown) => T, path = devicesPath): Tailscale<T> {
   const base = ask.base ?? tailscaleBase;
   const now = ask.now ?? Date.now;
   let token: { value: string; until: number } | null = null;
@@ -75,9 +75,9 @@ export function createTailscale(ask: TailscaleAsk): Tailscale {
     return asking;
   };
 
-  const readWith = async (value: string): Promise<TailscaleDevice[]> => {
+  const readWith = async (value: string): Promise<T> => {
     try {
-      return readDevices(await askJson(`${base}${devicesPath}`, { headers: { authorization: `Bearer ${value}`, accept: "application/json" } }, "Tailscale", devicesRefused, ask));
+      return read(await askJson(`${base}${path}`, { headers: { authorization: `Bearer ${value}`, accept: "application/json" } }, "Tailscale", devicesRefused, ask));
     } catch (error) {
       if (error instanceof SourceFailed && error.status === 401 && token?.value === value) token = null;
       throw error;
