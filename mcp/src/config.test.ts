@@ -5,11 +5,11 @@ import { readConfig } from "./config.js";
 const token = "test-token";
 
 test("reads the token and actions on", () => {
-  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on" }), { apiToken: token, actions: true, wallPages: false, builtPages: false });
+  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on" }), { apiToken: token, actions: true, wallPages: false, builtPages: false, pageSets: false });
 });
 
 test("actions off means read-only", () => {
-  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off" }), { apiToken: token, actions: false, wallPages: false, builtPages: false });
+  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off" }), { apiToken: token, actions: false, wallPages: false, builtPages: false, pageSets: false });
 });
 
 test("refuses a missing API_TOKEN and names it", () => {
@@ -44,7 +44,7 @@ test("the error never includes the token or the bad value", () => {
 });
 
 test("ignores other settings", () => {
-  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", QBIT_API_KEY: "other" }), { apiToken: token, actions: false, wallPages: false, builtPages: false });
+  assert.deepEqual(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", QBIT_API_KEY: "other" }), { apiToken: token, actions: false, wallPages: false, builtPages: false, pageSets: false });
 });
 
 test("MCP_BUILT_PAGES is off unless it's on with MCP_WALL_PAGES on too, and anything else stops start-up", () => {
@@ -52,6 +52,9 @@ test("MCP_BUILT_PAGES is off unless it's on with MCP_WALL_PAGES on too, and anyt
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }).builtPages, false);
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "off" }).builtPages, false);
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_BUILT_PAGES: "on" }).builtPages, false);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_PAGE_SETS: "on" }).pageSets, true);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_PAGE_SETS: "on" }).pageSets, false, "page sets by Jarvis need his wall pages too");
+  assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_PAGE_SETS: "yes" }), /MCP_PAGE_SETS must be on or off/);
   assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "yes" }), { message: "MCP_BUILT_PAGES must be on or off" });
 });
 

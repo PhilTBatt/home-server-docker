@@ -12,7 +12,8 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isPageMapDrawer } from "./wall-preact.js";
+import { createPreactPages, isPageMapDrawer, isSetsDrawer } from "./wall-preact.js";
+import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -74,6 +75,7 @@ export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
 export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "gm-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
+fullPages.push("ps-shown", "ps-on");
 export const keepOutMs = 1_000;
 
 /**
@@ -518,6 +520,7 @@ function jarvisSpot() {
   const picture = state.picture;
   if (picture?.phase === "bedtime" || state.resting) return bedtimeSpot;
   if (bigTimer.on) return bigTimerSpot;
+  if (stage.classList.contains("ps-shown")) return centre;
   return pages.opened === null && currentMiddle() === null ? centre : aside;
 }
 
@@ -651,7 +654,8 @@ function showCard(now) {
   const projectsShown = showProjects(open, now);
   const calendarShown = showCalendar(open, now);
   const mailShown = showMail(open, now);
-  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || rememberShown) {
+  const setsShown = showSets(open, now);
+  if (setsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1475,6 +1479,67 @@ function showPhone(open, now) {
 }
 
 const preactPages = createPreactPages((url) => import(url));
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showSets(open, now) {
+  const box = byId("sets");
+  const details = open?.page.id === "sets" ? detailsShown(detail, "sets", Date.now()) : null;
+  const views = open?.page.id === "sets" ? preactPages.viewsFor(state.picture, "wall-sets-view") : null;
+  const drawer = isSetsDrawer(views) ? views : null;
+  const shown = open !== null && drawer !== null && isSetsPage(details);
+  stage.classList.toggle("ps-shown", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || drawer === null || !isSetsPage(details)) {
+    const loaded = preactPages.loaded("wall-sets-view");
+    if (isSetsDrawer(loaded) && box.dataset.shown !== undefined) {
+      loaded.forgetSetChooser(byId("ps-cards"));
+      delete box.dataset.shown;
+    }
+    return false;
+  }
+  setText(byId("ps-by"), byLine(open.page.by) || "On the wall");
+  byId("ps-time-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const key = JSON.stringify(details);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = setChooserView(details);
+  setText(byId("ps-summary"), view.summary);
+  setText(byId("ps-chooser-hint"), view.hint);
+  drawer.drawSetChooser(byId("ps-cards"), view);
+  return true;
+}
+
+/**
+ * @param {number} now
+ */
+function showSetShow(now) {
+  const box = byId("ps-show");
+  const show = showOf(state.jarvis);
+  const views = show === null ? null : preactPages.viewsFor(state.picture, "wall-sets-view");
+  const drawer = isSetsDrawer(views) ? views : null;
+  const on = show !== null && show.held !== "stay" && drawer !== null && pages.opened !== null && pages.opened.page.id === show.page.id;
+  stage.classList.toggle("ps-on", on);
+  box.hidden = !on;
+  if (!on || show === null || drawer === null) {
+    const loaded = preactPages.loaded("wall-sets-view");
+    if (isSetsDrawer(loaded) && box.dataset.shown !== undefined) {
+      loaded.forgetSetShow(byId("ps-show-box"));
+      delete box.dataset.shown;
+    }
+    return;
+  }
+  const since = Math.max(0, now - state.jarvisAt);
+  setText(byId("ps-when"), placeOf(show, since));
+  byId("ps-left").style.transform = `scaleX(${leftShare(show, since)})`;
+  const key = `${stillsKey(show, now)}|${show.page.id}|${show.held ?? ""}`;
+  if (box.dataset.shown === key) return;
+  box.dataset.shown = key;
+  drawer.drawSetShow(byId("ps-show-box"), setShowView(show, state.picture));
+}
 
 /**
  * @param {import("./wall-cards.js").Opened | null} open
@@ -3210,6 +3275,7 @@ export function render() {
   showExtraSurfaces(picture, look, now, clockNow);
   followDetails(now);
   showCard(now);
+  showSetShow(now);
   followFling(now);
   drawPointer(now);
   if (state.jarvis?.activity === "speaking") state.speakingAt = now;

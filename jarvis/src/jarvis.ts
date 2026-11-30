@@ -21,6 +21,7 @@ import { createBrainTools, noBrainTools } from "./brain-tools.js";
 import { chimeFor } from "./chime.js";
 import { openPointed } from "./wand.js";
 import { forgetBuiltPage, keepBuiltPage } from "./built-words.js";
+import { controlSlideshow, startSlideshow } from "./show-words.js";
 import { builtListed, projectorCodeWords, findPhone, keepPageWords, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList } from "./code-words.js";
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
@@ -123,7 +124,7 @@ try {
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
   await pageWords?.first(AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)]));
   const builtOn = builtListed(pageWords?.current());
-  const hub = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn };
+  const hub = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}) };
   const hubNotes: string[] = [];
   hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hub, (note) => hubNotes.push(note)) : undefined;
   const notes = config.sessionNotes ? await readSessionNotes() : null;
@@ -294,7 +295,7 @@ try {
     chime: wake === undefined || speaking === null ? undefined : chimeFor(speaking),
     followUp: wake === undefined || follow === undefined || followSeconds === null ? undefined : { seconds: followSeconds, ask: () => follow.ask(followSeconds * 1000) },
     codeWords: { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(config.dogLog === true, config.hubToken) },
-    wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepBuiltPage(config.hubToken, signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), himself: config.wallPages === "on" },
+    wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepBuiltPage(config.hubToken, signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: config.wallPages === "on" },
     projectorWords: projectorWiring.projectorWords,
     dogWords: config.dogLog === true,
     pageWords: pageWords === undefined ? undefined : () => pageWords.current(),

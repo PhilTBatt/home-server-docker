@@ -103,7 +103,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -155,7 +155,7 @@ function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: bo
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0 } }),
     codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), { say: "Good, I've stopped it ringing." }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
-    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), himself: options.himself === true } }),
+    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), himself: options.himself === true } }),
     trains: {
       events: trainEvents.items,
       take() {
@@ -1053,5 +1053,37 @@ test("with JARVIS_OFFICE_DAYS on, saying I'm going in tomorrow or I'm working fr
   await off.say("I'm going in tomorrow.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("I'm going in tomorrow."), "with it off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with page sets on, a set by name starts a slideshow, the controls steer it, back goes to the page before while one runs and closes the page when none does, and the other controls go to Claude when no show runs", { timeout: 5_000 }, async () => {
+  const sets = { running: true };
+  const chat = modeChat({ modes: true, pages: true, sets });
+  await chat.say("Hey Jarvis, display some of the cool visual pages for me with about 20 seconds between each one.");
+  await chat.say("Show me network stuff.");
+  await chat.say("Next.");
+  await chat.say("Stay on this one.");
+  await chat.say("Back.");
+  await chat.say("Stop the show.");
+  assert.deepEqual(chat.phone, ["show visual 20", "show network usual", "control next", "control stay", "control back", "control stop"]);
+  assert.deepEqual(chat.asked, [], "none reaches Claude");
+  assert.equal(chat.spoken.at(-1), "Show stop.");
+  sets.running = false;
+  await chat.say("Back.");
+  assert.deepEqual(chat.phone.slice(-2), ["control back", "back"], "no show, so back takes the page down as before");
+  await chat.say("Pause.");
+  assert.deepEqual(chat.phone.slice(-1), ["control pause"]);
+  assert.ok(String(chat.asked.at(-1)).endsWith("Pause."), "with no show running, pause is Claude's");
+  await chat.type("show me network stuff");
+  assert.equal(chat.phone.filter((one) => one === "show network usual").length, 1, "typed words are never code words");
+  await chat.type("/guest");
+  await chat.say("Show me the numbers.");
+  assert.equal(chat.phone.at(-1), "show data usual", "a guest chat can start one: the hub skips private pages");
+  await chat.end();
+  const off = modeChat({ modes: true, pages: true });
+  await off.say("Show me network stuff.");
+  await off.say("Next.");
+  assert.deepEqual(off.phone, []);
+  assert.equal(off.asked.length, 2, "with page sets off the words go to Claude as before");
   await off.end();
 });

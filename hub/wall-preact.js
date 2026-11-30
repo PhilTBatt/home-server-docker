@@ -59,3 +59,17 @@ export function createPreactPages(load) {
 export function isPageMapDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawPageMap?: unknown }} */ (views).drawPageMap) === "function" && typeof (/** @type {{ forgetPageMap?: unknown }} */ (views).forgetPageMap) === "function";
 }
+
+/**
+ * @typedef {{ drawSetChooser: (box: HTMLElement, view: import("./wall-sets.js").SetChooserView) => void, forgetSetChooser: (box: HTMLElement) => void, drawSetShow: (box: HTMLElement, view: import("./wall-sets.js").SetShowView) => void, forgetSetShow: (box: HTMLElement) => void }} SetsDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is SetsDrawer}
+ */
+export function isSetsDrawer(views) {
+  if (typeof views !== "object" || views === null) return false;
+  const one = /** @type {Record<string, unknown>} */ (views);
+  return ["drawSetChooser", "forgetSetChooser", "drawSetShow", "forgetSetShow"].every((name) => typeof one[name] === "function");
+}

@@ -10,6 +10,7 @@ import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
 import type { WeatherTop } from "./weather.js";
 import { keptAsPages, keptIds, type BuiltPages } from "./built.js";
+import { gapSecondsUsually, leastGapSeconds, mostGapSeconds, mostShowMinutes, mostShowPages, notShowable, readShowAsk, readShowControl, setsView, showBys, showControls, type SlideShow } from "./sets.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
@@ -32,6 +33,9 @@ export const privateInGuest = { error: "That page is private, so it isn't shown 
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pageDetailsFailed = { error: "The hub couldn't read that page's details just now" };
+export const setsOff = { error: "Page sets are switched off: set WALL_PAGE_SETS=on, with WALL_PREACT=on, in api/.env" };
+export const noShowRunning = { error: "No slideshow is running" };
+export const showControlWrong = { error: `do must be ${showControls.join(", ")}, and by ${showBys.join(", ")}` };
 export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST on, in api/.env" };
 
 export type PageDetailsAsk = { hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
@@ -54,7 +58,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; show?: SlideShow }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -62,14 +66,21 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
   const hidden = (id: string) => hiddenNow(options.settings.privatePages, options.mode?.() ?? null)(id);
+  const show = options.show;
+  const deskNow = () => {
+    show?.tick(hidden, now());
+    return desk.view(now());
+  };
+  const withShow = <T extends object>(view: T) => (show === undefined ? view : { ...view, show: show.view(hidden, now()) });
   const shownView = () => {
-    const view = desk.view(now());
+    const view = deskNow();
     const privateNow = options.settings.privatePages.filter(hidden);
-    if (view.page === null || hidden(view.page.id)) return { ...view, page: null, privateNow };
+    if (view.page === null || hidden(view.page.id)) return withShow({ ...view, page: null, privateNow });
     const id = view.page.id;
-    return { ...view, page: { ...view.page, title: wallPages.find((one) => one.id === id)?.title ?? id }, privateNow };
+    return withShow({ ...view, page: { ...view.page, title: wallPages.find((one) => one.id === id)?.title ?? id }, privateNow });
   };
   const switchedOffPage = (id: string) => openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined;
+  const notForShow = (id: string) => notShowable(id, options.pageDetails);
   const privateKey = () => options.settings.privatePages.filter(hidden).join(",");
   const closing = new AbortController();
   app.addHook("onClose", async () => closing.abort());
@@ -198,7 +209,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const signal = AbortSignal.any([gone.signal, closing.signal]);
     const privateBefore = held === undefined ? privateKey() : options.settings.privatePages.filter((id) => held.split(",").includes(id)).join(",");
     const started = Date.now();
-    while (!signal.aborted && desk.view(now()).seq === Number(after) && privateKey() === privateBefore && Date.now() - started < waitMs) {
+    while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
     return reply.header("cache-control", "no-store").send(shownView());
@@ -235,6 +246,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
       return reply.code(403).send(privateInGuest);
     }
     if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return reply.code(400).send(noSuchPage);
+    show?.takenOver(now());
     desk.openPage(page, body.by, now());
     app.log.info({ page: { id: keptId ?? page, by: body.by } }, "a page was opened on the wall");
     return { open: keptId ?? page, seconds: pageShownMs / 1000 };
@@ -243,8 +255,36 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.post("/page/back", { bodyLimit }, async (request, reply) => {
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
+    show?.takenOver(now());
     const was = desk.closePage(now());
     app.log.info({ page: { by: body.by, wasOpen: was } }, "the wall was sent back to its main page");
     return { back: was };
+  });
+
+  app.get("/sets", quiet, async (_request, reply) => {
+    if (show === undefined) return reply.code(404).send(setsOff);
+    const at = now();
+    return reply.header("cache-control", "no-store").send({ sets: setsView((id) => notForShow(id) || hidden(id), options.settings.privatePages), show: show.view(hidden, at), lastEnd: show.lastEnd(), gapSeconds: { least: leastGapSeconds, most: mostGapSeconds, usually: gapSecondsUsually }, most: { pages: mostShowPages, minutes: mostShowMinutes } });
+  });
+
+  app.post("/show", { bodyLimit }, async (request, reply) => {
+    if (show === undefined) return reply.code(404).send(setsOff);
+    const ask = readShowAsk(request.body);
+    if ("refused" in ask) return reply.code(400).send({ error: ask.refused });
+    const started = show.start(ask, (id) => !notForShow(id) && !hidden(id), now());
+    if ("refused" in started) {
+      app.log.info({ show: { refused: "nothing to show", by: ask.by } }, "a slideshow had nothing it could show");
+      return reply.code(409).send({ error: started.refused });
+    }
+    return { show: started.started };
+  });
+
+  app.post("/show/control", { bodyLimit }, async (request, reply) => {
+    if (show === undefined) return reply.code(404).send(setsOff);
+    const what = readShowControl(request.body);
+    if (what === null) return reply.code(400).send(showControlWrong);
+    const done = show.control(what, hidden, now());
+    if (done === null) return reply.code(409).send(noShowRunning);
+    return done === "ended" ? { ended: true } : { show: done };
   });
 };

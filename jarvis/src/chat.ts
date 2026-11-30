@@ -5,6 +5,7 @@ import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, q
 import { explaining, type ExplainAction } from "./explain.js";
 import type { DogThing } from "./dog-words.js";
 import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import type { ShowControl } from "./show-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
 import { capped, lookingUp, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp, type Watching } from "./look-up.js";
@@ -232,7 +233,7 @@ export type ChatDeps = {
 
 export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; explain?: ExplainAction; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply>; dogs?(what: DogThing, asked: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
-export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
+export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; himself?: boolean };
 
 export const neverMindNote = "left there, so nothing was asked";
 
@@ -907,7 +908,7 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.officeDays(officeWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
-  const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true);
+  const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
   if (deps.teach !== undefined && word === null && teachIn(sent.heard.text)) {
     state.turn++;
@@ -1067,6 +1068,29 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     await onLookUp(deps, state, word.text, spoken);
     return;
   }
+  if ((word.kind === "slideshow" || word.kind === "show control") && !heldForGuest(state)) {
+    const signal = deps.closing ?? new AbortController().signal;
+    const actions = deps.wallWords;
+    if (word.kind === "slideshow") {
+      await sayLine(deps, state, (await actions?.show?.(word, signal)) ?? { say: "I couldn't start the slideshow.", note: hubOffNote });
+      return;
+    }
+    const told = (await actions?.control?.(word.what, signal)) ?? "no show";
+    if (told !== "no show") {
+      await sayLine(deps, state, told);
+      return;
+    }
+    if (word.what !== "back") return "wand off";
+    await sayLine(deps, state, (await actions?.back(signal)) ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    return;
+  }
+  if (word.kind === "back" && deps.wallWords?.control !== undefined && !heldForGuest(state)) {
+    const told = await deps.wallWords.control("back", deps.closing ?? new AbortController().signal);
+    if (told !== "no show") {
+      await sayLine(deps, state, told);
+      return;
+    }
+  }
   if ((word.kind === "page" || word.kind === "back" || word.kind === "pointed") && !heldForGuest(state)) {
     if (word.kind === "page" && state.guest && deps.pageWords?.()?.find((page) => page.id === word.id)?.private !== false) {
       await sayLine(deps, state, { say: pagePrivateSay });
@@ -1100,7 +1124,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     return;
   }
   const signal = deps.closing ?? new AbortController().signal;
-  const failed = { note: "I couldn't save that note.", phone: "I couldn't reach your phone.", trains: "I couldn't get the train times.", server: "I couldn't check the server.", projector: "I couldn't reach the projector.", page: "I couldn't put that on the wall.", back: "I couldn't reach the wall.", pointed: "I couldn't ask the wand what it's pointing at." } as const;
+  const failed = { note: "I couldn't save that note.", phone: "I couldn't reach your phone.", trains: "I couldn't get the train times.", server: "I couldn't check the server.", projector: "I couldn't reach the projector.", page: "I couldn't put that on the wall.", back: "I couldn't reach the wall.", pointed: "I couldn't ask the wand what it's pointing at.", slideshow: "I couldn't start the slideshow.", "show control": "I couldn't reach the slideshow." } as const;
   if (word.kind === "phone") state.rangAt = (deps.clock?.() ?? new Date()).getTime();
   const reply: CodeWordReply = deps.codeWords === undefined ? { say: failed[word.kind], note: hubOffNote } : word.kind === "note" ? await deps.codeWords.note(word.text, signal) : word.kind === "phone" ? await deps.codeWords.phone(signal) : word.kind === "trains" ? await deps.codeWords.trains(signal) : word.kind === "projector" ? ((await deps.codeWords.projector?.(word.on, signal)) ?? { say: failed.projector, note: hubOffNote }) : ((await deps.codeWords.server?.(signal)) ?? { say: failed.server, note: hubOffNote });
   const opening = word.kind === "phone" && reply.rang === true && deps.wallWords?.himself === true ? deps.wallWords.page("phone", signal) : null;

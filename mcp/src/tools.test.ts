@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
 import { buildServer } from "./tools.js";
@@ -72,6 +73,7 @@ const readPaths: Record<string, string> = {
   get_play_time: "/playtime",
   get_calendar: "/calendar",
   get_mail: "/mail/subjects",
+  get_page_sets: "/wall/sets",
 };
 
 const catchUpTool = "get_catch_up";
@@ -114,14 +116,14 @@ function fakeApi(data: unknown = { ok: true, problems: [] }) {
   return { get, post, remove, calls };
 }
 
-async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false) {
+async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -158,7 +160,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -1263,4 +1265,44 @@ test("get_mail asks GET /mail/subjects, so senders never reach Jarvis or Claude 
   const reply = await callTool("get_mail", {});
   assert.deepEqual(fake.calls, ["GET /mail/subjects"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("the slideshow tools are Claude Code's actions, which ask in .claude/settings.json, and Jarvis's only with MCP_WALL_PAGES and MCP_PAGE_SETS on; they post the set or pages, gap, count, minutes and order with who asked", async () => {
+  const reading = await connect(fakeApi(), false);
+  const readNames = (await reading.listTools()).map((tool) => tool.name);
+  assert.ok(readNames.includes("get_page_sets") && !readNames.includes("start_slideshow") && !readNames.includes("control_slideshow"), "read-only only reads");
+  const wallOnly = await connect(fakeApi(), false, true);
+  assert.ok(!(await wallOnly.listTools()).some((tool) => tool.name === "start_slideshow"), "Jarvis's wall pages alone don't bring them");
+  const claude = fakeApi({ show: {} });
+  const forClaude = await connect(claude, true);
+  await forClaude.callTool("start_slideshow", { sets: ["network", "data"], gapSeconds: 30, count: 6, minutes: 10, shuffle: true });
+  await forClaude.callTool("control_slideshow", { do: "go on" });
+  assert.deepEqual(claude.calls, ['POST /wall/show {"sets":["network","data"],"gapSeconds":30,"count":6,"minutes":10,"order":"shuffled","by":"claude"}', 'POST /wall/show/control {"do":"go on","by":"claude"}']);
+  for (const actions of [false, true]) {
+    const jarvis = fakeApi({ show: {} });
+    const forJarvis = await connect(jarvis, actions, true, false, true);
+    const names = (await forJarvis.listTools()).map((tool) => tool.name);
+    assert.equal(names.filter((name) => name === "start_slideshow").length, 1, `once, with actions ${actions}`);
+    await forJarvis.callTool("start_slideshow", { pages: ["sky", "brain"] });
+    assert.deepEqual(jarvis.calls, ['POST /wall/show {"pages":["sky","brain"],"by":"jarvis"}']);
+    const tool = (await forJarvis.listTools()).find((one) => one.name === "start_slideshow");
+    for (const words of [/guests included/, /5 seconds and 10 minutes/, /60 minutes/, /at most 30/, /WALL_PAGE_SETS/, /private while guests are here/]) assert.match(tool?.description ?? "", words);
+  }
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { ask: string[]; allow: string[] } };
+  for (const name of ["start_slideshow", "control_slideshow"]) assert.ok(settings.permissions.ask.includes(`mcp__hub__${name}`) && !settings.permissions.allow.includes(`mcp__hub__${name}`), name);
+  assert.ok(settings.permissions.allow.includes("mcp__hub__get_page_sets"));
+});
+
+test("start_slideshow refuses sets and pages together or neither, unknown sets, bad page names and a bad control without calling the API", async () => {
+  const api = fakeApi();
+  const on = await connect(api, true);
+  for (const args of [{}, { sets: ["network"], pages: ["sky"] }, { sets: ["stars"] }, { pages: ["Sky"] }, { pages: ["../wall"] }, { sets: [] }, { pages: ["sky"], gapSeconds: 1.5 }, { pages: ["sky"], shuffle: "yes" }]) {
+    const reply = await on.callTool("start_slideshow", args);
+    assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, JSON.stringify(args));
+  }
+  for (const what of ["skip", "", "STOP"]) {
+    const reply = await on.callTool("control_slideshow", { do: what });
+    assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, what);
+  }
+  assert.deepEqual(api.calls, []);
 });

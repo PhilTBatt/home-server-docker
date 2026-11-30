@@ -31,6 +31,7 @@ export type FactsInput = {
   wallPages?: "off" | "words" | "on";
   wallPageIds?: readonly string[] | null;
   showCards?: boolean;
+  pageSets?: "words" | "on";
 };
 
 const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper" };
@@ -56,6 +57,8 @@ export function liveFacts(input: FactsInput): string {
   if (input.wallPages !== undefined && input.wallPages !== "off" && input.ears !== "off") facts.push("Your own code also puts one of the wall's pages on the screen in the room for two minutes when he says show me and its name, such as show me the server or show me my train, and takes it down when he says back. You never see those.");
   const listedIds = (input.wallPageIds ?? []).filter((id) => !/^kept[a-l]$/.test(id));
   if (input.wallPages === "on" && input.hubTools) facts.push(`You can put one of the wall's pages up yourself with open_wall_page${listedIds.length === 0 ? "" : `, by its short name: ${listedIds.join(", ")}`}. It shows for two minutes, for anyone in the room to see, then the main page comes back. Use it when seeing a page would help with what he's asking, not to fill the screen, and say you've put it up.`);
+  if (input.pageSets !== undefined && input.wallPages !== undefined && input.wallPages !== "off" && input.ears !== "off") facts.push("Your own code also runs a slideshow of the wall's pages when he asks for one of the five page sets by name, such as show me network stuff, or display some data pages every 30 seconds: visual, data, network, projects, and people and plans. While one runs it obeys next, back, pause, stay on this one, carry on and stop, and back goes to the page before. You never see those.");
+  if (input.pageSets === "on" && input.wallPages === "on" && input.hubTools) facts.push("You can start a slideshow yourself with start_slideshow: a set or up to 30 pages, a gap from 5 seconds to 10 minutes (20 if he doesn't say), how many to show, in order or shuffled; the hub ends it after 30 pages or 60 minutes. Steer one with control_slideshow, and read the sets and the show with get_page_sets. Anyone in the room sees it, so use it when he asks for several pages, and say you've started it.");
   if (input.wallPages === "on" && input.hubTools && input.showCards === true && listedIds.includes("built")) facts.push(`When he asks for something none of those pages answers, such as get me ready for tomorrow, you can make a page with show_cards: a short title and 2 to 6 of the wall's cards by name, which the hub lays out and fills in from its own reads. You choose only the title and the cards, never what they say. It shows for two minutes like a page. ${input.ears === "off" ? "Only his spoken words keep one, and he can't speak to you in this chat, so you can't keep it for him." : "Your own code keeps it on the map of maps when he says keep this page out loud, and forgets one when he says forget the page by its title; you can't keep or forget one yourself, so tell him the words if he asks."}`);
   if (input.trainAlerts) facts.push(`When the hub finds a change to his morning trains, your own code ${input.voice === "off" ? "shows it on screen" : "says it aloud"} once you're quiet. You don't see what it says, so if he asks about it, tell him to ${input.ears === "off" ? "check his phone, where the hub sends it too" : "say train times, or check his phone"}.`);
   if (input.brainQuestions) facts.push(`When he types /questions${input.ears === "off" ? "" : " or says brain questions or any questions for me"}, your own code asks you to find up to two gaps or suspected mistakes in his brain, in a fixed format, then asks him them one at a time and files his answers in his brain's inbox itself. You never write to his brain, and you never raise brain questions unless he asks that way.`);
@@ -81,7 +84,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
   return facts === null ? system : `${system}\n\n${facts}`;
 }
 
-export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays">;
+export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays" | "pageSets">;
 
 export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
@@ -113,6 +116,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     wallPageIds: chat.wallPageIds ?? null,
     showCards: chat.showCards === true,
     ...(!guest && config.officeDays === true ? { officeDays: true } : {}),
+    ...(config.pageSets === undefined || atHub?.wall === false ? {} : { pageSets: config.pageSets }),
   };
   const relevant = relevantFeatures({ guest, reminders: config.reminders, hubActions: hubOn && config.hubActions, musicChanges: config.musicYes === "changes", phone: config.phone, wall: config.wall || config.wallPages !== "off", modes: config.modes, trainAlerts: config.trainAlerts, projector: config.projector });
   return { input, relevant };

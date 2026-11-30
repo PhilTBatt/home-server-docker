@@ -9,11 +9,12 @@ export const hubToolPrefix = `mcp__${hubServerName}__`;
 export const hubMusicReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const hubMusicControls = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"];
 export const hubMusicChanges = ["spotify_playlist_add", "spotify_save"];
-export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_calendar", "get_mail", ...hubMusicReadTools];
+export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_calendar", "get_mail", "get_page_sets", ...hubMusicReadTools];
 export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", ...hubMusicControls, ...hubMusicChanges];
 export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern"];
 export const hubWallTools = ["open_wall_page"];
 export const hubBuiltTools = ["show_cards"];
+export const hubSlideshowTools = ["start_slideshow", "control_slideshow"];
 export const defaultMusicYes: MusicYes = "changes";
 export const notDoneNote = "Phil didn't say yes, so it wasn't done";
 export const hubApiUrl = "http://api:3000";
@@ -22,22 +23,22 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
 }
 
 export function actionsEnv(server: HubServer): Record<string, string> {
-  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}) } : {}) };
+  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}) } : {}) };
 }
 
 export function hubServerEnv(server: HubServer): Record<string, string> {
   return { API_TOKEN: server.token, ...actionsEnv(server) };
 }
 
-export function hubWallToolsFor(server: Pick<HubServer, "wallPages" | "builtPages">): string[] {
-  return server.wallPages === true ? [...hubWallTools, ...(server.builtPages === true ? hubBuiltTools : [])] : [];
+export function hubWallToolsFor(server: Pick<HubServer, "wallPages" | "builtPages" | "pageSets">): string[] {
+  return server.wallPages === true ? [...hubWallTools, ...(server.builtPages === true ? hubBuiltTools : []), ...(server.pageSets === true ? hubSlideshowTools : [])] : [];
 }
 
 export function allowedHubTools(server: HubServer): string[] {

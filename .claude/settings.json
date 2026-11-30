@@ -29,10 +29,13 @@
       "mcp__hub__spotify_transfer",
       "mcp__hub__spotify_playlist_add",
       "mcp__hub__spotify_save",
-      "mcp__hub__request_media"
+      "mcp__hub__request_media",
+      "mcp__hub__start_slideshow",
+      "mcp__hub__control_slideshow"
     ],
     "allow": [
       "mcp__hub__get_status",
+      "mcp__hub__get_page_sets",
       "mcp__hub__get_alerts",
       "mcp__hub__get_features",
       "mcp__hub__get_downloads",

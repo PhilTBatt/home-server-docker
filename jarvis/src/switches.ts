@@ -41,6 +41,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_WALL: onOff(config.wall),
     JARVIS_PROJECTOR: onOff(config.projector),
     JARVIS_WALL_PAGES: config.wallPages,
+    JARVIS_PAGE_SETS: config.pageSets ?? "off",
     JARVIS_WALL_BRAIN: onOff(config.wallBrain),
     JARVIS_MUSIC_BARS: onOff(config.musicBars === true),
     JARVIS_WEB: config.web,

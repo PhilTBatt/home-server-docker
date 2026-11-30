@@ -133,6 +133,7 @@ import { googleFor, type GoogleParts } from "./modules/google/setup.js";
 import { calendarPage, wallCalendarDays } from "./modules/wall/calendar.js";
 import { mail as mailRoutes } from "./modules/google/mail-routes.js";
 import { mailPage } from "./modules/wall/mail.js";
+import { createSlideShow, setsPage } from "./modules/wall/sets.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -365,6 +366,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(skyRoutes, { prefix: "/sky", sky: skyReader });
   app.register(skyWall, { prefix: "/wall/sky", sky: skyReader });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
+    sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
@@ -425,7 +427,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     },
   };
   const desk = options.jarvisDesk ?? createJarvisDesk();
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(desk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, show: slideShow, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(wand, { on: features.wall && options.config.wall.wand, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
