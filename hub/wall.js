@@ -1,7 +1,7 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
-import { leaveChip, morningTrainCard, morningView } from "./wall-morning.js";
+import { leaveChip, morningPage, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
 import { isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isPageMapDrawer, isSetsDrawer } from "./wall-preact.js";
+import { createPreactPages, isMorningDrawer, isPageMapDrawer, isSetsDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
@@ -182,6 +182,12 @@ function showMorning(picture, clockNow) {
   const view = picture === null ? null : morningView(picture.morning ?? null, Number(hours) * 60 + Number(minutes) + new Date().getSeconds() / 60, snoozed === null ? "" : londonClock(new Date(snoozed)), picture.train, leaveChip(picture.timers, Date.now()));
   document.body.classList.toggle("morning-on", view !== null);
   box.hidden = view === null;
+  const page = view === null || picture === null ? null : showMorningR9(picture, hours ?? "", minutes ?? "", snoozed === null ? "" : londonClock(new Date(snoozed)));
+  const r9 = page !== null;
+  document.body.classList.toggle("morning-r9", r9);
+  box.classList.toggle("mr-on", r9);
+  box.classList.toggle("mr-home", page !== null && !page.office);
+  if (!r9) forgetMorningR9();
   if (view === null || picture === null) return;
   setText(byId("morning-wake"), view.wake);
   setText(byId("morning-hours"), hours ?? "");
@@ -189,7 +195,11 @@ function showMorning(picture, clockNow) {
   const glow = byId("morning-glow");
   glow.style.opacity = String(view.glow);
   glow.style.transform = `translateY(${Math.round((1 - view.glow) * 130)}px)`;
-  const key = JSON.stringify([view.chips, view.steps]);
+  if (r9) {
+    box.dataset.shown = "preact";
+    return;
+  }
+  const key = JSON.stringify(["plain", view.chips, view.steps]);
   if (box.dataset.shown !== key) {
     box.dataset.shown = key;
     byId("morning-chips").replaceChildren(
@@ -235,6 +245,37 @@ function showMorning(picture, clockNow) {
   trainBox.classList.toggle("warm", trainCard.tone === "warm");
   setText(byId("morning-train-main"), trainCard.main);
   setText(byId("morning-train-sub"), trainCard.sub);
+}
+
+/**
+ * @param {WallPicture} picture
+ * @param {string} hours
+ * @param {string} minutes
+ * @param {string} snoozedClock
+ * @returns {import("./wall-morning.js").MorningPageView | null}
+ */
+function showMorningR9(picture, hours, minutes, snoozedClock) {
+  if (picture.morningDay === undefined) return null;
+  const views = preactPages.viewsFor(picture, "wall-morning-view");
+  if (!isMorningDrawer(views)) return null;
+  const shownDetails = detailsShown(detail, "train", Date.now());
+  const page = morningPage({ morning: picture.morning ?? null, day: picture.morningDay, picturedDay: picture.day, mode: picture.mode, timers: picture.timers, train: picture.train, details: isTrainDetails(shownDetails) ? shownDetails : null, hours, minutes, snoozedClock, now: Date.now() });
+  if (page === null) return null;
+  const into = byId("mr-box");
+  const key = JSON.stringify(page);
+  if (into.dataset.shown !== key) {
+    into.dataset.shown = key;
+    views.drawMorning(into, page);
+  }
+  return page;
+}
+
+function forgetMorningR9() {
+  const into = byId("mr-box");
+  if (into.dataset.shown === undefined) return;
+  delete into.dataset.shown;
+  const loaded = preactPages.loaded("wall-morning-view");
+  if (isMorningDrawer(loaded)) loaded.forgetMorning(into);
 }
 
 /**

@@ -302,7 +302,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.wallSources,
   };
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
-  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, preact: options.config.wall.preact === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true, backupStaleDays: options.config.backupExpected?.staleDays }, new Date()), whoHome), leaveNudge), teaching));
+  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, preact: options.config.wall.preact === true, morningR9: features.morning && options.config.wall.morningR9 === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true, backupStaleDays: options.config.backupExpected?.staleDays }, new Date()), whoHome), leaveNudge), teaching));
   const wallPicture = lockdownStore === undefined ? picture : withLockdown(picture, () => lockdownStore.locked());
   const phoneLogin = async (request: FastifyRequest): Promise<string | null> => {
     if (request.headers.authorization !== undefined || loginSessions === undefined) return null;
@@ -362,7 +362,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(googleRoutes, { prefix: "/google", auth: googleParts?.auth, guest: guestNow, sessionOf: googleSession });
   app.register(calendarRoutes, { prefix: "/calendar", calendar: googleParts?.calendar });
   const calendarReader = googleParts?.calendar;
-  if (calendarReader !== undefined && officeDays !== undefined && shown.calendar === undefined) shown.calendar = () => calendarReader.read(2);
+  const morningR9 = features.morning && options.config.wall.preact === true && options.config.wall.morningR9 === true;
+  if (calendarReader !== undefined && (officeDays !== undefined || morningR9) && shown.calendar === undefined) shown.calendar = () => calendarReader.read(2);
   app.register(mailRoutes, { prefix: "/mail", mail: googleParts?.mail });
   const mailReader = googleParts?.mail;
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
@@ -383,6 +384,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   };
   const forecastReader = options.config.forecast.on ? (options.forecast ?? createForecast(options.config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") })) : undefined;
   app.register(forecastRoutes, { prefix: "/forecast", forecast: forecastReader, compare: options.config.forecast.source === "both" });
+  if (forecastReader !== undefined && morningR9 && shown.forecast === undefined) shown.forecast = () => forecastReader.read();
   app.register(skyRoutes, { prefix: "/sky", sky: skyReader });
   app.register(skyWall, { prefix: "/wall/sky", sky: skyReader });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {

@@ -5,6 +5,7 @@ export const preactFolder = "./dist/";
 /**
  * @typedef {import("./wall-pages.js").PageMapView} PageMapView
  * @typedef {{ drawPageMap: (box: HTMLElement, view: PageMapView) => void, forgetPageMap: (box: HTMLElement) => void }} PageMapDrawer
+ * @typedef {{ drawMorning: (box: HTMLElement, view: import("./wall-morning.js").MorningPageView) => void, forgetMorning: (box: HTMLElement) => void }} MorningDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  */
 
@@ -72,4 +73,12 @@ export function isSetsDrawer(views) {
   if (typeof views !== "object" || views === null) return false;
   const one = /** @type {Record<string, unknown>} */ (views);
   return ["drawSetChooser", "forgetSetChooser", "drawSetShow", "forgetSetShow"].every((name) => typeof one[name] === "function");
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is MorningDrawer}
+ */
+export function isMorningDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawMorning?: unknown }} */ (views).drawMorning) === "function" && typeof (/** @type {{ forgetMorning?: unknown }} */ (views).forgetMorning) === "function";
 }

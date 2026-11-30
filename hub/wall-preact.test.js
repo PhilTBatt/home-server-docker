@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isPageMapDrawer, isPreactWall, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isMorningDrawer, isPageMapDrawer, isPreactWall, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -84,6 +84,11 @@ test("a name that isn't a views file is never loaded, even with the switch on", 
 test("only a file with both drawing functions is used", () => {
   assert.equal(isPageMapDrawer(drawer), true);
   for (const views of [null, {}, { drawPageMap: () => {} }, { forgetPageMap: () => {} }, { drawPageMap: "x", forgetPageMap: () => {} }]) assert.equal(isPageMapDrawer(views), false);
+});
+
+test("only a morning views file with both its drawing functions is used, and the map of maps' file isn't taken for it", () => {
+  assert.equal(isMorningDrawer({ drawMorning: () => {}, forgetMorning: () => {} }), true);
+  for (const views of [null, {}, drawer, { drawMorning: () => {} }, { forgetMorning: () => {} }, { drawMorning: () => {}, forgetMorning: 1 }]) assert.equal(isMorningDrawer(views), false);
 });
 
 test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {

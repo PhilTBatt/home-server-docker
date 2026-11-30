@@ -16,7 +16,7 @@ export const tiles = { top: 470, height: 168, nowLeft: 40, nowWidth: 340, dayLef
 const wetSkies = ["drizzle", "rain", "heavy-rain", "showers", "sleet", "hail", "snow", "thunder"];
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const skyWords = { clear: "Clear", partly: "Partly cloudy", cloudy: "Cloudy", fog: "Fog", drizzle: "Drizzle", rain: "Rain", "heavy-rain": "Heavy rain", showers: "Showers", sleet: "Sleet", hail: "Hail", snow: "Snow", thunder: "Thunder", unknown: "Not known" };
+export const skyWords = { clear: "Clear", partly: "Partly cloudy", cloudy: "Cloudy", fog: "Fog", drizzle: "Drizzle", rain: "Rain", "heavy-rain": "Heavy rain", showers: "Showers", sleet: "Sleet", hail: "Hail", snow: "Snow", thunder: "Thunder", unknown: "Not known" };
 
 /**
  * @typedef {"clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "heavy-rain" | "showers" | "sleet" | "hail" | "snow" | "thunder" | "unknown"} Sky
