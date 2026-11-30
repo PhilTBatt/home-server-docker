@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -63,6 +63,7 @@ import { mailView, readMailPage } from "./wall-mail.js";
 import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
 import { anchorOf, bandsView, labelSides, clockText, dayLine, doingAt, endOf, hoursView, introAt, introMs, positionAt, readDayMap, smoothPath, splitTrail, statsOf, ticksView, xOf } from "./wall-daymap.js";
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
+import { diagnosticsView, readDiagnosticsPage } from "./wall-diagnostics.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -96,7 +97,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "dg-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -767,7 +768,8 @@ function showCard(now) {
   const commuteOn = showCommute(open, now);
   const dayMapShown = showDayMap(open, now);
   const wrappedShownNow = showWrapped(open, now);
-  if (setsShown || trainsShown || memoryShown || dayMapShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const diagnosticsShown = showDiagnostics(open, now);
+  if (setsShown || trainsShown || memoryShown || dayMapShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3100,6 +3102,42 @@ function showConnections(open, now) {
   setText(byId("cn-note"), view.note);
   byId("cn-tiles").classList.toggle("cn-many", view.tiles.length > connectionsFitFive);
   if (drawer !== null) drawer.drawConnections(byId("cn-tiles"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showDiagnostics(open, now) {
+  const box = byId("diagnostics");
+  const page = open?.page.id === "diagnostics" ? readDiagnosticsPage(detailsShown(detail, "diagnostics", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("dg-shown", shown);
+  box.hidden = !shown;
+  const loaded = preactPages.loaded("wall-diagnostics-view");
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      if (isDiagnosticsDrawer(loaded)) loaded.forgetDiagnostics(byId("dg-body"));
+      byId("dg-body").replaceChildren();
+      for (const id of ["dg-guest", "dg-note"]) setText(byId(id), "");
+    }
+    return false;
+  }
+  setText(byId("dg-by"), byLine(open.page.by) || "On the wall");
+  byId("dg-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-diagnostics-view");
+  const drawer = isDiagnosticsDrawer(views) ? views : null;
+  const view = diagnosticsView(page);
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("dg-live", view.running);
+  setText(byId("dg-guest"), view.guest);
+  setText(byId("dg-note"), view.note);
+  if (drawer !== null) drawer.drawDiagnostics(byId("dg-body"), view);
   return true;
 }
 

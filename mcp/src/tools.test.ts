@@ -87,6 +87,7 @@ const readPaths: Record<string, string> = {
   get_connections: "/connections",
   get_personal_data: "/privacy",
   get_commute: "/commute",
+  get_diagnostics: "/diagnostics",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1639,4 +1640,16 @@ test("get_wrapped is always offered and asks GET /wrapped, with places only whil
   const placed = fakeApi({});
   await (await connect(placed, false, false, false, false, false, true)).callTool("get_wrapped", {});
   assert.deepEqual(placed.calls, ["GET /wrapped?places=on"]);
+});
+
+test("get_diagnostics asks GET /diagnostics and says the five checks, that they really run, that it never starts the suites, when to use it, its switch and its 404", async () => {
+  const run = { running: false, state: "ok", summary: "All done: 5 of 5 checks passed. Nothing needs you.", needs: [], offer: null, steps: [] };
+  const fake = fakeApi(run);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_diagnostics");
+  for (const words of [/Runs the hub's diagnostics for real/, /the server doctor \(as get_doctor\)/, /the outside connections \(as get_connections/, /the last backup \(as get_backup\)/, /the security checks/, /the test suites/, /a run from the last minute is given again/, /needCount counts what needs Phil and needs lists it, problems first, at most twelve/, /failed: it couldn't be run or didn't finish in 10 seconds/, /the suites are never started by this tool/, /run_chore with run-tests always needs his yes/, /It only reads/, /run diagnostics/, /DIAGNOSTICS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_diagnostics", {});
+  assert.deepEqual(fake.calls, ["GET /diagnostics"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(run));
 });

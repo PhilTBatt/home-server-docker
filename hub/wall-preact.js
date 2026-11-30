@@ -26,6 +26,8 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawRingTag: (box: HTMLElement, view: RingTagView) => void, forgetRingTag: (box: HTMLElement) => void }} RingTagDrawer
  * @typedef {import("./wall-mum.js").MumView} MumView
  * @typedef {{ drawMum: (box: HTMLElement, view: MumView) => void, forgetMum: (box: HTMLElement) => void }} MumDrawer
+ * @typedef {import("./wall-diagnostics.js").DiagnosticsView} DiagnosticsView
+ * @typedef {{ drawDiagnostics: (box: HTMLElement, view: DiagnosticsView) => void, forgetDiagnostics: (box: HTMLElement) => void }} DiagnosticsDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -268,4 +270,12 @@ export function isRingTagDrawer(views) {
  */
 export function isMumDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawMum?: unknown }} */ (views).drawMum) === "function" && typeof (/** @type {{ forgetMum?: unknown }} */ (views).forgetMum) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is DiagnosticsDrawer}
+ */
+export function isDiagnosticsDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawDiagnostics?: unknown }} */ (views).drawDiagnostics) === "function" && typeof (/** @type {{ forgetDiagnostics?: unknown }} */ (views).forgetDiagnostics) === "function";
 }

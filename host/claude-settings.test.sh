@@ -34,6 +34,7 @@ check "nothing that forgets is allowed ahead" "0" "$(count 'forget')"
 check "set_deckbuilder_card is asked, never allowed ahead" "1" "$(count '"mcp__hub__set_deckbuilder_card"')"
 check "set_deckbuilder_card sits in the ask list" "1" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -F '"mcp__hub__set_deckbuilder_card"')"
 check "the deckbuilder's read tools are allowed" "2" "$(grep -c -E '"mcp__hub__get_deckbuilder(_run)?"' <<< "$settings")"
+check "get_diagnostics is allowed, since it only reads and never starts a chore" "1" "$(count '"mcp__hub__get_diagnostics"')"
 check "Claude Code is still told not to read the Google tokens" "1" "$(count '"Read(./google/**)"')"
 
 check "get_places isn't allowed ahead, so Claude Code asks before reading where Phil has been" "0" "$(count '"mcp__hub__get_places"')"

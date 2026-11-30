@@ -119,3 +119,8 @@ test("with COMMUTE_STATS on (it needs TRAIN_ALERTS) the features list says commu
   assert.equal("commute" in featuresShown({ ...config, features: { ...config.features, trainAlerts: true } }, false), false);
   assert.equal(featuresShown({ ...config, commute: { on: true }, features: { ...config.features, trainAlerts: true } }, false).commute, true);
 });
+
+test("with DIAGNOSTICS on the features list says diagnostics, so the wall and phone know the page is there", () => {
+  assert.equal("diagnostics" in featuresShown(config, false), false);
+  assert.equal(featuresShown({ ...config, diagnostics: { on: true } }, false).diagnostics, true);
+});

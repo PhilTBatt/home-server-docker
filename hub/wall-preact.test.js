@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -257,4 +257,9 @@ test("the wall asks for the ring's tag only while the orbit is shaped, draws it 
   assert.ok(body.indexOf("drawer.drawRingTag(") < body.indexOf("loaded.forgetRingTag(box)"));
   assert.doesNotMatch(body, /replaceChildren|textContent|innerHTML/, "it has no plain drawing: without Preact there's no tag");
   assert.match(wall, /showRingTag\(ring === null \? null : ring\.set\);/);
+});
+
+test("the diagnostics page uses a views file only when it has both of its drawing functions", () => {
+  assert.equal(isDiagnosticsDrawer({ drawDiagnostics: () => {}, forgetDiagnostics: () => {} }), true);
+  for (const views of [null, {}, { drawConnections: () => {}, forgetConnections: () => {} }, { drawDiagnostics: () => {} }, { forgetDiagnostics: () => {} }, { drawDiagnostics: "x", forgetDiagnostics: () => {} }]) assert.equal(isDiagnosticsDrawer(views), false);
 });

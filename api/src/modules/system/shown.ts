@@ -25,6 +25,7 @@ const shownSources = {
   dayMap: (config: Config) => config.dayMap?.on === true,
   recap: (config: Config) => config.recap?.on === true,
   wrapped: (config: Config) => config.wrapped?.on === true,
+  diagnostics: (config: Config) => config.diagnostics?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;
