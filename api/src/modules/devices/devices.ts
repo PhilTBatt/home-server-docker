@@ -39,7 +39,10 @@ export type Devices = {
   page(guest: boolean, network?: () => Promise<NetworkPage>): Promise<DevicesPage>;
   name(id: string, name: unknown, kind: unknown): Promise<NameResult>;
   consoleOn?(): { name: string; since: string | null } | null;
+  history?(): Promise<DeviceHistory>;
+  forgetHistory?(): Promise<void>;
 };
+export type DeviceHistory = { devices: number; days: number; oldest: string | null };
 export type DevicesOptions = {
   scoutPath?: string;
   file?: string;
@@ -218,6 +221,22 @@ export function createDevices(options: DevicesOptions = {}): Devices {
       if (held === null || own === null || scoutView(latest, now()).state !== "ok") return null;
       const since = held.devices.filter((device) => own[device.id]?.kind === "console" && onSince.has(device.mac)).map((device) => onSince.get(device.mac) ?? "").sort()[0];
       return since === undefined ? null : { name: "", since: since === "" ? null : since };
+    },
+    history() {
+      return serial(async () => {
+        const held = (await loaded()).state;
+        const dates = held.devices.flatMap((device) => Object.keys(device.days));
+        return { devices: held.devices.filter((device) => Object.keys(device.days).length > 0).length, days: dates.length, oldest: dates.length === 0 ? null : (dates.sort()[0] as string) };
+      });
+    },
+    forgetHistory() {
+      return serial(async () => {
+        const held = (await loaded()).state;
+        const next: TrackState = { ...held, devices: held.devices.map((device) => ({ ...device, days: {} })) };
+        await save(file, `${JSON.stringify(next)}\n`);
+        state = next;
+        log({ event: "forgot history", known: next.devices.length }, "the devices' hours online were forgotten");
+      });
     },
     name(id, name, kind) {
       return serial(async () => {

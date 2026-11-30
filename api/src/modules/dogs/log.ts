@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { londonNow } from "../trains/alerts.js";
@@ -12,7 +12,8 @@ export type DogLast = { last: string | null; by: DogBy | null; today: number };
 export type DogView = { day: string; fed: DogLast; walked: DogLast; recent: DogEntry[] };
 export type DogLogged = { logged: boolean; entry: DogEntry };
 export type DogLogNote = (facts: Record<string, string | number>, line: string) => void;
-export type DogLog = { log(what: DogThing, by: DogBy, at: Date): Promise<DogLogged>; view(at: Date): Promise<DogView> };
+export type DogKept = { entries: number; oldest: string | null };
+export type DogLog = { log(what: DogThing, by: DogBy, at: Date): Promise<DogLogged>; view(at: Date): Promise<DogView>; kept?(at: Date): Promise<DogKept>; forget?(): Promise<void> };
 
 export const dogLogFile = "/data/dogs.json";
 export const keptDays = 8;
@@ -135,6 +136,19 @@ export function createDogLog(options: { file?: string; note?: DogLogNote; save?:
     },
     view(at) {
       return inTurn(async () => dogView(await loaded(at), at));
+    },
+    kept(at) {
+      return inTurn(async () => {
+        const all = keptEntries(await loaded(at), at);
+        return { entries: all.length, oldest: all[0]?.at ?? null };
+      });
+    },
+    forget() {
+      return inTurn(async () => {
+        await rm(file, { force: true });
+        entries = [];
+        bad = false;
+      });
     },
   };
 }

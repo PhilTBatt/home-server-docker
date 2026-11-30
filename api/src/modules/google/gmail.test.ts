@@ -196,3 +196,16 @@ test("GET /mail gives senders and subjects, GET /mail/subjects leaves the sender
   failing.register(mail, { prefix: "/mail", mail: { read: async () => Promise.reject(new GoogleProblem(409, "not signed in")) } });
   assert.deepEqual((await failing.inject({ method: "GET", url: "/mail" })).statusCode, 409);
 });
+
+test("the senders and subjects held in memory are counted, and forgetting them drops them so the next read asks Gmail again", async () => {
+  const google = standInGoogle(inbox({ "ya29.token-a": { unread: 2, messages: [message("m1", "A <a@example.org>", "One", start), message("m2", "B <b@example.org>", "Two", start)] } }));
+  const mailbox = createMail({ auth: fakeAuth(() => [account("a")]).auth, fetcher: google.fetcher, now: () => start });
+  assert.equal(mailbox.held?.(), null);
+  await mailbox.read();
+  assert.deepEqual(mailbox.held?.(), { messages: 2, at: "2026-11-30T08:00:00.000Z" });
+  const asked = google.seen.length;
+  mailbox.forget?.();
+  assert.equal(mailbox.held?.(), null);
+  await mailbox.read();
+  assert.equal(google.seen.length, asked * 2);
+});

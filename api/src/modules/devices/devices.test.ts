@@ -302,3 +302,25 @@ test("consoleOn says Xbox on while a device Phil named as a console is online, s
   clock.now = Date.parse("2026-11-29T13:15:30.000Z");
   assert.equal(tracker.consoleOn?.(), null, "a stale scout says nothing");
 });
+
+test("forgetting the device history clears every device's hours online but keeps the devices, their ids and your names, so nothing buzzes as new", async () => {
+  const start = Date.parse("2026-11-29T12:00:30.000Z");
+  const { dir, clock, sent, scoutPath, tracker } = await setUp(start);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box]));
+  await tracker.check();
+  const id = (await tracker.page(false)).devices[0]?.id ?? "";
+  assert.equal(await tracker.name(id, "Made-up phone", "phone"), "ok");
+  assert.deepEqual(await tracker.history?.(), { devices: 2, days: 2, oldest: "2026-11-29" });
+  await tracker.forgetHistory?.();
+  assert.deepEqual(await tracker.history?.(), { devices: 0, days: 0, oldest: null });
+  const saved = JSON.parse(await readFile(join(dir, "data", "devices.json"), "utf8"));
+  assert.deepEqual(saved.devices.map((device: { days: object }) => device.days), [{}, {}]);
+  const page = await tracker.page(false);
+  assert.equal(page.counts.known, 2);
+  assert.equal(page.devices.find((device) => device.id === id)?.name, "Made-up phone");
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:05:00Z", [phone, box]));
+  clock.now = Date.parse("2026-11-29T12:05:30.000Z");
+  await tracker.check();
+  assert.deepEqual(sent, []);
+  assert.equal((await tracker.history?.())?.days, 2, "hours are noted again from now");
+});

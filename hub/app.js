@@ -19,6 +19,7 @@ import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
+import { showPrivacy } from "./privacy-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
 import { readDevicesPage } from "./wall-devices.js";
 import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
@@ -127,6 +128,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
  * @property {boolean} [playTime]
+ * @property {boolean} [privacy]
  * @property {boolean} [projects]
  * @property {boolean} [projectsR9]
  * @property {boolean} [calendar]
@@ -873,6 +875,7 @@ async function loadSwitches() {
   showHome(features);
   showDevices(features);
   showImageUpdates(byId("image-updates"), features.imageUpdates === true);
+  void showPrivacy(byId("privacy"), features.privacy === true);
   loadHomeDevices();
   loadHomeExplorer();
   pairSection.hidden = features.wall !== true;

@@ -2472,3 +2472,36 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+.privacy-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.privacy-row {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.privacy-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.privacy-row p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.privacy-why {
+  color: var(--muted);
+}
+
+.privacy-forget {
+  margin-top: 8px;
+}

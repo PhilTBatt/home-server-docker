@@ -189,3 +189,22 @@ test("the view's keys and types are the ones hub/dogs-card.test.js pastes as its
   for (const done of [view.fed, view.walked]) assert.deepEqual(Object.keys(done), ["last", "by", "today"]);
   for (const entry of view.recent) assert.deepEqual(Object.keys(entry), ["what", "at", "by"]);
 });
+
+test("forgetting the dog log removes its file, empties it, and logging works again after; a bad file is forgotten too", async () => {
+  const dir = await folder();
+  const file = join(dir, "dogs.json");
+  const log = createDogLog({ file });
+  await log.log("fed", "phone", at);
+  await log.log("walked", "voice", later(5 * 60_000));
+  assert.deepEqual(await log.kept?.(later(6 * 60_000)), { entries: 2, oldest: at.toISOString() });
+  await log.forget?.();
+  await assert.rejects(stat(file), /ENOENT/);
+  assert.deepEqual(await log.kept?.(later(7 * 60_000)), { entries: 0, oldest: null });
+  assert.deepEqual((await log.view(later(7 * 60_000))).recent, []);
+  assert.equal((await log.log("fed", "phone", later(8 * 60_000))).logged, true);
+  await writeFile(file, "not json");
+  const broken = createDogLog({ file });
+  await assert.rejects(broken.log("fed", "phone", at), DogFileBad);
+  await broken.forget?.();
+  assert.equal((await broken.log("fed", "phone", at)).logged, true);
+});

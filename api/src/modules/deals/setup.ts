@@ -10,7 +10,7 @@ import type { Source } from "./source.js";
 import { createStore } from "./store.js";
 import { createDealWatcher, type DealWatcher } from "./watcher.js";
 
-const dealsDir = "/deals";
+export const dealsDir = "/deals";
 
 export function dealGuidesFor(config: Pick<Config, "features" | "deals">, dir = dealsDir, log?: GuideLog): GuideBook | undefined {
   return config.features.deals && config.deals.page === true ? createGuideBook(join(dir, "guides.json"), log) : undefined;

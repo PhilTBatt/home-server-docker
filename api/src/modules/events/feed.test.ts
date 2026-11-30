@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -517,4 +517,28 @@ test("after midnight the feed still has the day before's events for previous, pa
   assert.deepEqual(feed.previous(0, "home"), [first]);
   clock = at("2026-11-30T00:00:10.000Z");
   assert.deepEqual(feed.previous(0, "owner"), [], "only the one day before");
+});
+
+test("forgetting the feed empties today and yesterday in memory and removes every day's file but nothing else, keeps the sequence going, and wakes the long polls", async () => {
+  const folder = join(await mkdtemp(join(tmpdir(), "events-")), "events");
+  const clock = { at: at("2026-11-28T11:00:00.000Z") };
+  const feed = createEventFeed({ store: createEventStore(folder, { keepYesterday: true }), now: () => clock.at });
+  await feed.load();
+  feed.post("screen.paired");
+  feed.post("dogs.fed");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "notes.txt"), "keep me");
+  await writeFile(join(folder, "2026-11-27.jsonl"), "");
+  assert.deepEqual(feed.kept?.(), { events: 2, oldest: "2026-11-28T11:00:00.000Z" });
+  const seq = feed.answer(-1, "owner").seq;
+  const waiting = feed.waitForChange(seq, 60_000, new AbortController().signal);
+  await feed.forget?.();
+  await waiting;
+  assert.deepEqual(feed.kept?.(), { events: 0, oldest: null });
+  assert.deepEqual(feed.answer(-1, "owner").events, []);
+  assert.deepEqual((await readdir(folder)).sort(), ["notes.txt"]);
+  const next = feed.post("dogs.walked");
+  assert.equal(next?.seq, seq + 1, "no sequence number is used twice in a day");
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal((await readdir(folder)).filter((name) => name.endsWith(".jsonl")).length, 1, "later events are saved again");
 });

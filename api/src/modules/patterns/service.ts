@@ -18,6 +18,8 @@ export type Patterns = {
   view(now: Date): PatternView;
   offer(key: string, now: Date): Promise<OfferResult>;
   accept(key: string, now: Date): Promise<AcceptResult>;
+  kept?(): { days: number; offers: number; since: string };
+  forget?(now: Date): Promise<void>;
 };
 
 export const syncMs = 60_000;
@@ -62,6 +64,17 @@ export function createPatterns(options: { store: PatternStore; feed: Pick<EventF
       prune(kept, now);
       if (counted > 0 || JSON.stringify(kept) !== unpruned) await save();
       return counted;
+    },
+    kept() {
+      return { days: Object.keys(kept.days).length, offers: kept.offers.length, since: kept.since };
+    },
+    async forget(now) {
+      kept = { ...emptyKept(now), seq: kept.seq };
+      const snapshot: Kept = JSON.parse(JSON.stringify(kept)) as Kept;
+      const writing = saving.then(() => options.store.save(snapshot));
+      saving = writing.catch(() => undefined);
+      await writing;
+      log?.info?.({ seq: kept.seq }, "the patterns were forgotten");
     },
     view(now) {
       const blocked = blockedBy(kept, now, options.mode());

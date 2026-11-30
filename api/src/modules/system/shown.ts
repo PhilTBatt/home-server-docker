@@ -17,6 +17,7 @@ const shownSources = {
   libraryWall: (config: Config) => config.library !== undefined && config.features.wall && config.wall.preact === true && config.wall.library === true,
   dealsPage: (config: Config) => config.features.deals && config.deals.page === true,
   connections: (config: Config) => config.connections?.on === true,
+  privacy: (config: Config) => config.privacy?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

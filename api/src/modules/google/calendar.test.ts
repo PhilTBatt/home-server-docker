@@ -188,3 +188,14 @@ test("what's kept is for the accounts signed in when it was read: a sign-out, a 
   await calendar.read();
   assert.equal(google.seen.length, 5, "the same accounts read from what's kept");
 });
+
+test("what the calendar holds in memory is counted, and forgetting it drops it so the next read asks Google again", async () => {
+  const { google, calendar } = await setUp(() => ({ status: 200, body: { items: [timed("Dentist", "2026-11-30T09:30:00Z", "2026-11-30T10:00:00Z")] } }));
+  assert.equal(calendar.held?.(), null);
+  await calendar.read();
+  assert.deepEqual(calendar.held?.(), { events: 2, at: "2026-11-30T08:00:00.000Z" });
+  calendar.forget?.();
+  assert.equal(calendar.held?.(), null);
+  await calendar.read();
+  assert.equal(google.seen.length, 4);
+});

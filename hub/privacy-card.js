@@ -1,0 +1,213 @@
+// @ts-check
+
+/**
+ * @typedef {object} StoreRow
+ * @property {string} id
+ * @property {string} title
+ * @property {string} holds
+ * @property {string} kept
+ * @property {"disk" | "memory" | "brain" | "jarvis"} place
+ * @property {"ok" | "failed"} read
+ * @property {number | null} items
+ * @property {string} unit
+ * @property {number | null} bytes
+ * @property {string | null} oldest
+ * @property {"yes" | "no" | "waiting"} forget
+ * @property {string | null} why
+ */
+
+/**
+ * @typedef {object} PrivacyList
+ * @property {boolean} forget
+ * @property {StoreRow[]} stores
+ */
+
+export const places = { disk: "On the server's disk", memory: "In memory only", brain: "In the brain", jarvis: "In Jarvis's folder" };
+const idPattern = /^[a-z][a-z0-9-]{1,30}$/;
+const plainPattern = /^[\x20-\x7E]{1,240}$/;
+const instantPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isPlain = (value) => typeof value === "string" && plainPattern.test(value);
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isCountOrNull = (value) => value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+
+/**
+ * @param {unknown} row
+ * @returns {row is StoreRow}
+ */
+function isRow(row) {
+  if (!isObject(row)) return false;
+  if (typeof row.id !== "string" || !idPattern.test(row.id) || !isPlain(row.title) || !isPlain(row.holds) || !isPlain(row.kept)) return false;
+  if (typeof row.place !== "string" || !Object.keys(places).includes(row.place)) return false;
+  if (row.read !== "ok" && row.read !== "failed") return false;
+  if (!isCountOrNull(row.items) || !isCountOrNull(row.bytes)) return false;
+  if (typeof row.unit !== "string" || !/^[a-z-]{0,20}$/.test(row.unit)) return false;
+  if (row.oldest !== null && (typeof row.oldest !== "string" || !instantPattern.test(row.oldest))) return false;
+  if (row.forget !== "yes" && row.forget !== "no" && row.forget !== "waiting") return false;
+  return row.why === null || isPlain(row.why);
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {PrivacyList | null}
+ */
+export function privacyFrom(reply) {
+  if (!isObject(reply) || typeof reply.forget !== "boolean" || !Array.isArray(reply.stores) || reply.stores.length > 40 || !reply.stores.every(isRow)) return null;
+  const ids = reply.stores.map((row) => row.id);
+  if (new Set(ids).size !== ids.length) return null;
+  return /** @type {PrivacyList} */ (reply);
+}
+
+/**
+ * @param {number} bytes
+ * @returns {string}
+ */
+export function sizeWords(bytes) {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * @param {StoreRow} row
+ * @param {(at: string) => string} dayOf
+ * @returns {string}
+ */
+export function howMuch(row, dayOf) {
+  if (row.read === "failed") return "Couldn't count it just now.";
+  if (row.items === null) return row.place === "jarvis" ? "Jarvis hasn't said how big it is yet." : "Not counted here.";
+  const parts = [`${row.items} ${row.items === 1 ? row.unit.replace(/ies$/, "y").replace(/s$/, "") : row.unit}`];
+  if (row.bytes !== null) parts.push(sizeWords(row.bytes));
+  if (row.oldest !== null) parts.push(`since ${dayOf(row.oldest)}`);
+  return `${parts.join(", ")}.`;
+}
+
+/**
+ * @param {PrivacyList} list
+ * @returns {string}
+ */
+export function privacySummary(list) {
+  const count = list.stores.length === 1 ? "1 store" : `${list.stores.length} stores`;
+  if (list.stores.length === 0) return "Nothing that holds personal data is switched on.";
+  return list.forget ? `${count} of personal data. Forget one below: the phone asks first.` : `${count} of personal data. Forgetting is switched off (PRIVACY_FORGET).`;
+}
+
+/**
+ * @param {StoreRow} row
+ * @returns {string}
+ */
+export function forgetQuestion(row) {
+  if (row.place === "jarvis") return `Forget ${row.title}? Jarvis empties it at his next report, within 5 minutes. It can't be undone.`;
+  return `Forget ${row.title} now? Everything in it is deleted: ${row.holds}. It can't be undone.`;
+}
+
+/**
+ * @param {number} status
+ * @param {unknown} body
+ * @returns {string}
+ */
+export function forgetAnswer(status, body) {
+  if (status === 200 && isObject(body) && body.done === "asked") return "Asked Jarvis: he forgets it at his next report.";
+  if (status === 200 && isObject(body) && body.done === "forgot") return "Forgotten.";
+  const error = isObject(body) && isPlain(body.error) ? body.error : `the API replied ${status}`;
+  return `Couldn't forget it: ${error}.`;
+}
+
+/**
+ * @param {HTMLElement} section
+ * @param {boolean} on
+ * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string }} [given]
+ * @returns {Promise<void>}
+ */
+export async function showPrivacy(section, on, given = {}) {
+  if (!on) {
+    section.hidden = true;
+    return;
+  }
+  const ask = given.fetch ?? ((input, init) => fetch(input, init));
+  const confirmIt = given.confirm ?? ((text) => window.confirm(text));
+  const dayOf = given.dayOf ?? ((at) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  const summary = section.querySelector(".privacy-summary");
+  const list = section.querySelector(".privacy-list");
+  const status = section.querySelector(".privacy-status");
+  if (summary === null || list === null || status === null) return;
+  /** @type {Response} */
+  let response;
+  try {
+    response = await ask("/api/privacy", { cache: "no-store" });
+  } catch {
+    return;
+  }
+  if (response.status === 404) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  if (response.status === 409) {
+    summary.textContent = "Hidden in guest mode.";
+    list.replaceChildren();
+    return;
+  }
+  const shown = response.ok ? privacyFrom(await response.json().catch(() => null)) : null;
+  if (shown === null) {
+    summary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load what the hub knows: the API replied ${response.status}.`;
+    list.replaceChildren();
+    return;
+  }
+  summary.textContent = privacySummary(shown);
+  list.replaceChildren(
+    ...shown.stores.map((row) => {
+      const item = document.createElement("li");
+      item.className = "privacy-row";
+      const title = document.createElement("strong");
+      title.textContent = row.title;
+      const holds = document.createElement("p");
+      holds.className = "small";
+      holds.textContent = row.holds;
+      const facts = document.createElement("p");
+      facts.className = "small";
+      facts.textContent = `${howMuch(row, dayOf)} ${places[row.place]}. Kept: ${row.kept}.`;
+      item.append(title, holds, facts);
+      if (row.why !== null && row.forget !== "yes") {
+        const why = document.createElement("p");
+        why.className = "small privacy-why";
+        why.textContent = row.why;
+        item.append(why);
+      }
+      if (row.forget === "yes") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "privacy-forget";
+        button.textContent = "Forget";
+        button.addEventListener("click", async () => {
+          if (!confirmIt(forgetQuestion(row))) return;
+          button.disabled = true;
+          status.textContent = "";
+          try {
+            const reply = await ask(`/api/privacy/${encodeURIComponent(row.id)}/forget`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ yes: row.id }) });
+            status.textContent = forgetAnswer(reply.status, await reply.json().catch(() => null));
+          } catch {
+            status.textContent = "Couldn't reach the API.";
+          }
+          await showPrivacy(section, true, given);
+        });
+        item.append(button);
+      }
+      return item;
+    }),
+  );
+}

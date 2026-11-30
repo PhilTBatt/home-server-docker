@@ -46,6 +46,7 @@ export type EventStore = {
   load(day: string): Promise<string[] | "missing">;
   append(day: string, line: string): Promise<void>;
   prune(keep: string): Promise<number>;
+  forget?(): Promise<number>;
 };
 export type EventFeed = EventSink & {
   load(): Promise<void>;
@@ -53,6 +54,8 @@ export type EventFeed = EventSink & {
   previous(after: number, reach: Audience): HubEvent[];
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   waiters(): number;
+  kept?(): { events: number; oldest: string | null };
+  forget?(): Promise<void>;
 };
 
 export const mostPerDay = 5000;
@@ -217,7 +220,9 @@ export function dayBefore(day: string): string {
   return new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
-export function createEventStore(folder = "/data/events", options: { keepYesterday?: boolean } = {}): EventStore {
+export const eventsFolder = "/data/events";
+
+export function createEventStore(folder = eventsFolder, options: { keepYesterday?: boolean } = {}): EventStore {
   const file = (day: string) => join(folder, `${day}.jsonl`);
   return {
     async load(day) {
@@ -245,6 +250,18 @@ export function createEventStore(folder = "/data/events", options: { keepYesterd
       const old = names.filter((name) => dayFile.test(name) && !kept.includes(name));
       for (const name of old) await rm(join(folder, name), { force: true });
       return old.length;
+    },
+    async forget() {
+      let names: string[];
+      try {
+        names = await readdir(folder);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+        throw error;
+      }
+      const days = names.filter((name) => dayFile.test(name));
+      for (const name of days) await rm(join(folder, name), { force: true });
+      return days.length;
     },
   };
 }
@@ -379,6 +396,24 @@ export function createEventFeed(options: { store: EventStore; log?: EventLog; no
       return earlier.events.filter((event) => event.seq > after && canSee(event.audience, reach));
     },
     waiters: () => waiting.size,
+    kept() {
+      roll(now());
+      const all = [...(earlier.day === dayBefore(day) ? earlier.events : []), ...events];
+      return { events: all.length, oldest: all[0]?.at ?? null };
+    },
+    async forget() {
+      roll(now());
+      events = [];
+      earlier = { day: "", events: [] };
+      refused = 0;
+      const removing = saving.then(async () => {
+        await store.forget?.();
+      });
+      saving = removing.catch(() => undefined);
+      await removing;
+      log?.info?.({ events: { day, seq } }, "the events feed was forgotten");
+      wake();
+    },
     waitForChange(after, ms, signal) {
       roll(now());
       if (after !== seq || signal.aborted) return Promise.resolve();

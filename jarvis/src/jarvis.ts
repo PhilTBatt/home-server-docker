@@ -61,6 +61,7 @@ import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
+import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 import { askHubForPatterns, offerHubPattern, watchPatterns, withPatternLine, type PatternWatch } from "./patterns.js";
 
@@ -77,6 +78,7 @@ let switchTeller: SwitchesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
 let timingsWatch: TimingsWatch | undefined;
+let privacyWatch: PrivacyWatch | undefined;
 let patternWatch: PatternWatch | undefined;
 let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
@@ -118,6 +120,7 @@ try {
   const timingsBook = config.timings === true && config.hubToken !== null ? createTimingsBook() : undefined;
   if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
   timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
+  privacyWatch = config.privacy === true && config.hubToken !== null ? watchPrivacy({ files: { answers: answerLogFile, "look-ups": lookUpLogFile }, send: privacyToHub(config.hubToken), note: noteLine }) : undefined;
   patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
@@ -344,6 +347,7 @@ try {
   brainTeller?.close();
   spendWatch?.close();
   timingsWatch?.close();
+  privacyWatch?.close();
   patternWatch?.close();
   lockdownWatch?.close();
   barsRelay?.close();

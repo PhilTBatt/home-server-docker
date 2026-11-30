@@ -239,3 +239,20 @@ test("events posted in the last minute before midnight, after the last count, ar
   assert.deepEqual(saves.at(-1)?.days["2026-11-30"]?.snoozes, { "0000000a": 1 });
   assert.equal(await patterns.sync(clock), 0, "nothing is counted twice");
 });
+
+test("forgetting the patterns starts the tally again from today, saves that at once, and never counts the feed's old events again", async () => {
+  const clock = at("2026-11-29T12:00:00.000Z");
+  const feed = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 }, now: () => clock });
+  await feed.load();
+  const saves: Kept[] = [];
+  const patterns = createPatterns({ store: { load: async () => "missing", save: async (kept) => void saves.push(kept) }, feed, context: () => quiet, mode: () => "normal" });
+  await patterns.load(clock);
+  feed.post("reminder.snoozed", { id: "0000000a" }, clock);
+  assert.equal(await patterns.sync(clock), 1);
+  assert.equal(patterns.kept?.().days, 1);
+  const seq = saves.at(-1)?.seq ?? 0;
+  await patterns.forget?.(at("2026-11-30T09:00:00.000Z"));
+  assert.deepEqual(saves.at(-1), { since: "2026-11-30", seq, days: {}, offers: [] });
+  assert.deepEqual(patterns.kept?.(), { days: 0, offers: 0, since: "2026-11-30" });
+  assert.equal(await patterns.sync(clock), 0, "nothing old is counted again");
+});

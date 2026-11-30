@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
-import { buildServer } from "./tools.js";
+import { buildServer, readTools } from "./tools.js";
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
 
 type Reply = {
@@ -83,6 +83,7 @@ const readPaths: Record<string, string> = {
   get_youtube: "/library/youtube",
   get_football: "/football",
   get_connections: "/connections",
+  get_personal_data: "/privacy",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1470,4 +1471,27 @@ test("get_connections asks GET /connections and says what it covers, that it's s
   const reply = await callTool("get_connections", {});
   assert.deepEqual(fake.calls, ["GET /connections"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_personal_data asks GET /privacy, says it only reads and that only Phil forgets, from the app after a yes, its switch, its 404 and its 409", async () => {
+  const page = { forget: true, stores: [{ id: "dogs", title: "The dog log", holds: "When the dogs were fed and walked", kept: "8 days", place: "disk", read: "ok", items: 2, unit: "entries", bytes: 120, oldest: "2026-11-29T08:00:00.000Z", forget: "yes", why: null }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_personal_data");
+  for (const words of [/every store of personal data/, /how long it's kept/, /It only reads/, /neither Claude Code nor Jarvis can/, /only Phil can, from the hub app's page after a yes there/, /PRIVACY, off by default/, /404 while it's off/, /409 in guest mode/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_personal_data", {});
+  assert.deepEqual(fake.calls, ["GET /privacy"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("no tool, read or action, with actions on or off, reaches a forget on the hub or Jarvis's report", async () => {
+  for (const actionsOn of [false, true]) {
+    const fake = fakeApi({ ok: true });
+    const { listTools } = await connect(fake, actionsOn);
+    const tools = await listTools();
+    assert.ok(!tools.some((one) => /forget/i.test(one.name)), "no tool is named for forgetting");
+    assert.ok(!JSON.stringify(readTools).includes("/privacy/"), "only GET /privacy itself");
+  }
+  assert.ok(!Object.values(actions).some((one) => one.call.includes("/privacy")));
 });

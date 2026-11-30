@@ -24,7 +24,7 @@ export type MailMessage = { from: string | null; subject: string | null; at: str
 export type MailAccount = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; unread: number | null; messages: MailMessage[]; more: number };
 export type MailRead = { source: SourceState; at: string | null; accounts: MailAccount[] };
 export type SubjectsRead = { source: SourceState; at: string | null; accounts: (Omit<MailAccount, "messages"> & { messages: Omit<MailMessage, "from">[] })[] };
-export type Mail = { read(): Promise<MailRead> };
+export type Mail = { read(): Promise<MailRead>; held?(): { messages: number; at: string | null } | null; forget?(): void };
 
 const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
 const encodedWord = /=\?([A-Za-z0-9_-]{1,40})\?([BbQq])\?([^?\s]{0,1000})\?=/g;
@@ -204,6 +204,13 @@ export function createMail(options: MailOptions): Mail {
         kept = { read, until: now() + (failed ? mailFailedKeepMs : mailKeepMs), who };
       }
       return kept.read;
+    },
+    held() {
+      if (kept === null || kept.until <= now()) return null;
+      return { messages: kept.read.accounts.reduce((sum, one) => sum + one.messages.length, 0), at: kept.read.at };
+    },
+    forget() {
+      kept = null;
     },
   };
 }

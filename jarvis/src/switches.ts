@@ -52,6 +52,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_TIMINGS: onOff(config.timings === true),
     JARVIS_PATTERNS: onOff(config.patterns === true),
     JARVIS_DOG_LOG: onOff(config.dogLog === true),
+    JARVIS_PRIVACY: onOff(config.privacy === true),
     JARVIS_OFFICE_DAYS: onOff(config.officeDays === true),
     JARVIS_VOICE_MORE: onOff(config.voiceMore === true),
     JARVIS_LOCKDOWN: onOff(config.lockdown === true),

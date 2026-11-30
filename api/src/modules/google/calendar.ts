@@ -21,7 +21,7 @@ export type CalendarEvent = { account: GoogleAccountId; title: string | null; st
 export type CalendarDay = { date: string; events: CalendarEvent[]; more: number };
 export type AccountState = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; more: boolean };
 export type CalendarRead = { source: SourceState; at: string | null; today: string; timeZone: typeof londonZone; accounts: AccountState[]; days: CalendarDay[] };
-export type Calendar = { read(days?: number): Promise<CalendarRead> };
+export type Calendar = { read(days?: number): Promise<CalendarRead>; held?(): { events: number; at: string | null } | null; forget?(): void };
 
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -205,6 +205,13 @@ export function createCalendar(options: CalendarOptions): Calendar {
       }
       const { events, ...rest } = kept.read;
       return { ...rest, days: byDay(events, rest.today, count) };
+    },
+    held() {
+      if (kept === null || kept.until <= now()) return null;
+      return { events: kept.read.events.length, at: kept.read.at };
+    },
+    forget() {
+      kept = null;
     },
   };
 }

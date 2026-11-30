@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, stat } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { gameNow, playingNow, steamTwoWeeks, type GameReaders } from "../games/now.js";
@@ -9,7 +9,7 @@ export const sessionsFile = "sessions.json";
 export const mostFileBytes = 4 * 1024 * 1024;
 
 export type PlayTimeFacts = Record<string, number | string>;
-export type PlayTime = { load(): Promise<void>; tick(): Promise<void>; view(): PlayTimeView; start(): void; stop(): void };
+export type PlayTime = { load(): Promise<void>; tick(): Promise<void>; view(): PlayTimeView; start(): void; stop(): void; forget?(): Promise<void> };
 export type PlayTimeOptions = { readers: GameReaders; folder?: string | null; now?: () => number; everyMs?: number; log?: (facts: PlayTimeFacts) => void; save?: (file: string, text: string) => Promise<void> };
 
 export function createPlayTime(options: PlayTimeOptions): PlayTime {
@@ -90,9 +90,21 @@ export function createPlayTime(options: PlayTimeOptions): PlayTime {
     }
   };
 
+  const forgetAll = async () => {
+    await load();
+    if (folder !== null) await rm(join(folder, sessionsFile), { force: true });
+    sessions = [];
+    unreadable = false;
+  };
+
   return {
     load,
     tick,
+    forget() {
+      const done = running.then(forgetAll, forgetAll);
+      running = done.catch(() => undefined);
+      return done;
+    },
     view: () => playTimeView(sessions, now(), { playing: gameNow(options.readers), steam: steamTwoWeeks(steamRead()) }),
     start() {
       if (timer !== null) return;

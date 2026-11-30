@@ -68,3 +68,22 @@ test("after a kept file that's there but can't be read (broken, not a log, or to
   await createPlayTime({ readers, folder: fresh, now: clock, save: async (file) => void saves.push(file) }).tick();
   assert.equal(saves.length, 1, "no file yet is fine");
 });
+
+test("forgetting play time removes its file and every session, and the next tick starts a fresh log", async () => {
+  const folder = join(await mkdtemp(join(tmpdir(), "pt129-")), "playtime");
+  let clock = Date.parse("2026-12-02T19:00:00.000Z");
+  const readers = { steam: () => steamOf({ appid: 440, name: "Made-up Game", since: "2026-12-02T18:55:00.000Z" }), xbox: () => xboxOf(null) };
+  const watcher = createPlayTime({ readers, folder, now: () => clock });
+  await watcher.tick();
+  assert.equal(watcher.view().kept.sessions, 1);
+  await watcher.forget?.();
+  await assert.rejects(stat(join(folder, sessionsFile)), /ENOENT/);
+  assert.deepEqual(watcher.view().kept, { sessions: 0, from: null });
+  const again = createPlayTime({ readers, folder, now: () => clock });
+  await again.load();
+  assert.equal(again.view().kept.sessions, 0, "a restart doesn't bring it back");
+  clock += 5 * 60_000;
+  await watcher.tick();
+  assert.equal(watcher.view().kept.sessions, 1, "a game still being played is noted again, from when Steam says it started");
+  assert.equal(watcher.view().kept.from, "2026-12-02T18:55:00.000Z");
+});
