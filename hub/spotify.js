@@ -58,6 +58,19 @@ function statusText(status) {
 }
 
 async function loadStatus() {
+  const features = await fetch("/api/system/features");
+  if (!features.ok) {
+    message.textContent = `Couldn't check Spotify: ${await reasonOf(features)}.`;
+    controls.hidden = true;
+    return;
+  }
+  /** @type {{ spotify?: boolean } | null} */
+  const on = await features.json().catch(() => null);
+  if (on?.spotify !== true) {
+    message.textContent = "Couldn't check Spotify: Spotify is switched off (SPOTIFY in api/.env).";
+    controls.hidden = true;
+    return;
+  }
   const response = await fetch("/api/spotify/status");
   if (!response.ok) {
     message.textContent = `Couldn't check Spotify: ${await reasonOf(response)}.`;

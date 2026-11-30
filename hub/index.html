@@ -107,7 +107,14 @@
         <section id="calendar-card" class="card" aria-labelledby="calendar-heading" hidden>
           <h2 id="calendar-heading" class="card-label">Calendar</h2>
           <div id="calendar-days" class="calendar-days" aria-live="polite"></div>
-          <p class="small"><a href="google.html">Google sign-in</a></p>
+          <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a></p>
+        </section>
+
+        <section id="mail-card" class="card" aria-labelledby="mail-heading" hidden>
+          <h2 id="mail-heading" class="card-label">Email</h2>
+          <div id="mail-tabs" class="mail-tabs" role="group" aria-label="Which Google account"></div>
+          <div id="mail-list" class="mail-list" aria-live="polite"></div>
+          <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a> &middot; unread in the inbox, read-only</p>
         </section>
 
         <section id="today-card" class="card" aria-labelledby="today-heading" hidden>

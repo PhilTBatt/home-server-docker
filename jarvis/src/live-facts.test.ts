@@ -382,3 +382,9 @@ test("the calendar adds nothing to his live facts, so with GOOGLE_CALENDAR off h
   assert.ok(!liveFacts(all).includes("get_calendar"));
   assert.ok(!liveFacts(all).includes("Google"));
 });
+
+test("Gmail adds nothing to his live facts, so with GMAIL off his instructions are as they were; he reads subjects only when asked, through the hub's get_mail tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("mail"));
+  assert.ok(!liveFacts(all).includes("get_mail"));
+  assert.ok(!liveFacts(all).includes("Gmail"));
+});

@@ -360,3 +360,13 @@ test("a sign-in whose save fails leaves the sign-in that was there before", asyn
   await assert.rejects(auth.finishSignIn({ code: "4/z", state: stateOf(auth.startSignIn("b", null).url) }), problem(500, /couldn't be saved/));
   assert.deepEqual((await auth.accounts()).map((one) => one.id), ["a"]);
 });
+
+test("after a restart, calls together all wait for the saved sign-ins, so none sees no accounts", async () => {
+  const { auth, make } = await setUp(() => grantReply("ya29.access-a", refreshA));
+  await auth.finishSignIn({ code: "4/one", state: stateOf(auth.startSignIn("a", "Home").url) });
+  const restarted = make();
+  const [accounts, status, token] = await Promise.all([restarted.accounts(), restarted.status(), restarted.accessToken("a")]);
+  assert.deepEqual(accounts.map((one) => one.id), ["a"]);
+  assert.equal(status.accounts[0].signedIn, true);
+  assert.equal(token, "ya29.access-a");
+});

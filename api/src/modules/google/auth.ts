@@ -218,7 +218,7 @@ export function createGoogleAuth(options: AuthOptions): GoogleAuth {
   const wanted = options.settings.scopes;
   let pending: { state: string; verifier: string; id: GoogleAccountId; label: string | null; expiresAt: number; who: string } | null = null;
   let saved: SavedAccount[] = [];
-  let loaded = false;
+  let loading: Promise<void> | null = null;
   let fileProblem: string | null = null;
   const problems = new Map<GoogleAccountId, string>();
   const access = new Map<GoogleAccountId, { token: string; expiresAt: number }>();
@@ -230,9 +230,12 @@ export function createGoogleAuth(options: AuthOptions): GoogleAuth {
     refreshing.delete(id);
   };
 
-  async function load(): Promise<void> {
-    if (loaded) return;
-    loaded = true;
+  function load(): Promise<void> {
+    loading ??= readSavedFile();
+    return loading;
+  }
+
+  async function readSavedFile(): Promise<void> {
     let text: string;
     try {
       text = await readFile(file, "utf8");

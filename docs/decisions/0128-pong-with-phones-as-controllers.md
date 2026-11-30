@@ -33,4 +33,4 @@ The case against:
 ## Consequences
 - Another game is another kind in `api/src/modules/games/` with its own routes in `gameOpenRoutes`. A seat that can do more than play, or a game that reads anything of Phil's, needs its own decision.
 - The wall's token reads one more route, `GET /wall/pong`, which shows only a game's state and, while it waits, its code.
-- With `WALL_GAMES=off` every game route is a 404, the wall asks once a minute and shows nothing, and nothing else changes.
+- With `WALL_GAMES=off` every game route is a 404, the wall's picture has no `games` key, so the wall never asks for the game, and nothing else changes.

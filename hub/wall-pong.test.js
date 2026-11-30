@@ -115,3 +115,55 @@ test("the layer's classes carry the pg- prefix and none of them is already used 
   }
   assert.equal(/animation:|transition|filter|box-shadow|will-change/.test(ours), false, "nothing costly in its CSS: only the canvas moves, and only while a ball is in play");
 });
+
+test("the wall follows the game only while the picture says games are on, and asks nothing with WALL_GAMES off", async () => {
+  const { followPong, gamesOn, notOnGapMs } = await import("./wall-pong.js");
+  assert.equal(gamesOn({ games: true }), true);
+  for (const off of [{}, { games: false }, { games: "true" }, null, undefined]) assert.equal(gamesOn(off), false, JSON.stringify(off));
+  const saved = { fetch: globalThis.fetch, document: globalThis.document };
+  let asked = 0;
+  globalThis.fetch = /** @type {typeof fetch} */ (async () => {
+    asked++;
+    return new Response(JSON.stringify(waitingFromTheApi), { status: 200 });
+  });
+  const toggles = /** @type {[string, boolean][]} */ ([]);
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ hidden: true, addEventListener() {}, removeEventListener() {}, body: { classList: { toggle: (/** @type {string} */ name, /** @type {boolean} */ on) => toggles.push([name, on]) } } }));
+  try {
+    const running = new AbortController();
+    let on = false;
+    const gaps = /** @type {number[]} */ ([]);
+    const pause = async (/** @type {number} */ ms) => {
+      gaps.push(ms);
+      if (gaps.length >= 3) running.abort();
+    };
+    await followPong(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ classList: { contains: () => false } })), running.signal, { refused: () => false, pause, on: () => on });
+    assert.equal(asked, 0, "off, nothing is asked");
+    assert.deepEqual(gaps, [notOnGapMs, notOnGapMs, notOnGapMs], "it only looks at the picture it already has");
+    on = true;
+    const again = new AbortController();
+    await followPong(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ classList: { contains: () => false } })), again.signal, { refused: () => { again.abort(); return true; }, pause, on: () => on });
+    assert.equal(asked, 1, "on, it asks");
+  } finally {
+    globalThis.fetch = saved.fetch;
+    globalThis.document = saved.document;
+  }
+  const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(js, /followPong\(byId\("stage"\), running\.signal, \{ refused, pause, on: \(\) => gamesOn\(state\.picture\) \}\);/);
+});
+
+test("a page opened while the join code is up shows over it, and the code comes back when the page closes; a game being played stays up", async () => {
+  const { pongCovers } = await import("./wall-pong.js");
+  const waiting = /** @type {import("./wall-pong.js").PongView} */ (readPong(waitingFromTheApi));
+  const playing = /** @type {import("./wall-pong.js").PongView} */ (readPong(playingFromTheApi));
+  assert.equal(pongCovers(waiting, false), true);
+  assert.equal(pongCovers(waiting, true), false, "the page wins while it's open");
+  assert.equal(pongCovers(playing, true), true);
+  assert.equal(pongCovers({ ...playing, state: "over" }, true), true);
+  assert.equal(pongCovers(null, false), false);
+  const source = readFileSync(new URL("./wall-pong.js", import.meta.url), "utf8");
+  assert.match(source, /document\.body\.classList\.toggle\("pg-on", covers\)/, "the rest of the wall is hidden only while the code covers it");
+  assert.match(source, /parts\.layer\.hidden = !covers/);
+  assert.match(source, /pongCovers\(view, stageElement\.classList\.contains\("opened"\)\)/, "it reads the stage's opened class");
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /stage\.classList\.toggle\("opened", open !== null\)/, "the wall marks the stage while a page is open");
+});

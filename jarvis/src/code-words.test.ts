@@ -715,3 +715,10 @@ test("with the calendar page listed, show my calendar opens it, and what's on to
   for (const said of ["What's on today?", "What's on my calendar tomorrow?", "Am I free on Friday?", "Show my calendar for next week"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("Show my calendar"), null, "and without the pages it's Claude's, as before");
 });
+
+test("with the mail page listed, show me my email opens it, and any new email or check my other email stay Claude's to answer from get_mail", () => {
+  const listed: WallPageWords[] = [{ id: "mail", title: "Your email", say: ["show me my email", "show my email", "show me my inbox", "put my email on the wall"], private: true }];
+  for (const said of ["Show me my email.", "Jarvis, show my email", "Can you show me my inbox?", "Put my email on the wall, please."]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "mail" }, said);
+  for (const said of ["Any new email?", "Check my other email", "Have I got any email?", "Read me my emails"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
+  assert.equal(codeWordIn("Show me my email"), null, "and without the pages it's Claude's, as before");
+});

@@ -134,7 +134,7 @@ test("the page is wired in: listed for details, grouped on the map of maps, draw
   const js = readFileSync(`${hubFolder}/wall.js`, "utf8");
   assert.match(js, /stage\.classList\.toggle\("pj-shown", shown\)/);
   assert.match(js, /export const fullPages = \[[^\]]*"pj-shown"/);
-  const drawn = js.slice(js.indexOf("function projectCard"), js.indexOf("function showCalendar"));
+  const drawn = js.slice(js.indexOf("function projectCard"), js.indexOf("\nfunction ", js.indexOf("function showProjects")));
   const classes = [...drawn.matchAll(/(?:made\("[a-z]+", |line\()[`"]([^`"$]*)/g)].flatMap((one) => one[1].split(" ").filter((word) => word !== ""));
   assert.ok(classes.length > 15);
   for (const one of classes) assert.match(one, /^pj-/, one);

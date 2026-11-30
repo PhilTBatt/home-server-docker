@@ -40,8 +40,9 @@ import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
+import { mailView, readMailPage } from "./wall-mail.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
-import { followPong } from "./wall-pong.js";
+import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
@@ -70,7 +71,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "gm-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
@@ -647,7 +648,8 @@ function showCard(now) {
   const playtimeShown = showPlaytime(open, now);
   const projectsShown = showProjects(open, now);
   const calendarShown = showCalendar(open, now);
-  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || rememberShown) {
+  const mailShown = showMail(open, now);
+  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2341,6 +2343,47 @@ function showProjects(open, now) {
  * @param {number} now
  * @returns {boolean}
  */
+function showMail(open, now) {
+  const box = byId("mail");
+  const page = open?.page.id === "mail" ? readMailPage(detailsShown(detail, "mail", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("gm-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      byId("gm-tiles").replaceChildren();
+      for (const id of ["gm-total", "gm-problem", "gm-guest", "gm-note"]) setText(byId(id), "");
+    }
+    return false;
+  }
+  setText(byId("gm-by"), byLine(open.page.by) || "On the wall");
+  byId("gm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = mailView(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  byId("gm-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const item = made("section", `gm-tile gm-acc-${tile.id}${tile.state === "ok" ? "" : " gm-off"}`);
+      item.setAttribute("aria-label", tile.name);
+      item.append(line("gm-name", tile.name), line("gm-count", tile.count), line("gm-words", tile.words));
+      return item;
+    }),
+  );
+  setText(byId("gm-total"), view.total);
+  setText(byId("gm-problem"), view.problem);
+  byId("gm-problem").hidden = view.problem === "";
+  setText(byId("gm-guest"), view.guest);
+  setText(byId("gm-note"), view.note);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
 function showCalendar(open, now) {
   const box = byId("calendar");
   const page = open?.page.id === "calendar" ? readCalendarPage(detailsShown(detail, "calendar", Date.now())) : null;
@@ -3720,7 +3763,7 @@ function start() {
   void followWand(running.signal);
   void followWeatherTop(running.signal);
   void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
-  void followPong(byId("stage"), running.signal, { refused, pause });
+  void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
   void followSkyBack(running.signal);
 }
 

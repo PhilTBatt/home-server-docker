@@ -26,3 +26,27 @@ test("the phone asks for GET /projects only when the features list says projects
   assert.match(app, /if \(name === "projects" && knownFeatures\?\.projects === true\) projectsTab\.shown\(\);/);
   assert.match(app, /@property \{boolean\} \[projects\]/);
 });
+
+test("the phone asks for GET /calendar only when the features list says calendar", () => {
+  assert.match(app, /async function loadCalendar\(\) \{\n  if \(knownFeatures\?\.calendar !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[calendar\]/);
+});
+
+test("the Calendar card's sign-in link and the sign-in page's controls are 44px targets on a padded page", () => {
+  const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const google = readFileSync(new URL("./google.html", import.meta.url), "utf8");
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(index, /<section id="calendar-card"[^]*?<a class="sign-in-link" href="google.html">Google sign-in<\/a>[^]*?<\/section>/);
+  assert.match(style, /\.sign-in-link \{[^}]*display: inline-flex;[^}]*min-height: 44px;/);
+  assert.match(google, /<body class="google-page">/);
+  assert.match(style, /\.google-page \{[^}]*padding: /);
+  assert.match(style, /\.google-page label \{[^}]*display: block;/);
+  assert.match(style, /\.google-page select,\n\.google-page input,\n\.google-page button,\n\.google-page a \{[^}]*min-height: 44px;/);
+});
+
+test("the phone asks for GET /mail only when the features list says mail, and the Email card's sign-in link is a 44px target", () => {
+  assert.match(app, /async function loadMail\(\) \{\n  if \(knownFeatures\?\.mail !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[mail\]/);
+  const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(index, /<section id="mail-card"[^]*?<a class="sign-in-link" href="google.html">Google sign-in<\/a>[^]*?<\/section>/);
+});

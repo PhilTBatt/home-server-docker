@@ -2666,3 +2666,32 @@ test("with Google on, a sign-in started by one login can't be finished by anothe
   assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, payload: { account: "a" } })).statusCode, 403);
   assert.equal((await app.inject({ method: "POST", url: "/google/callback", headers: goodHeader, payload: { state: "abc", code: "4/x" } })).statusCode, 403);
 });
+
+test("with GMAIL on, the mail page is listed with show me my email, gives unread counts only while open, nothing in guest mode, and /mail is the hub's alone", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const read = { source: { state: "ok" as const, why: null }, at: "2026-11-30T08:00:00.000Z", accounts: [{ id: "a" as const, label: "Home", state: "ok" as const, why: null, unread: 2, more: 1, messages: [{ from: "Corner Shop", subject: "Your order", at: "2026-11-30T07:59:00.000Z" }] }] };
+  const parts: GoogleParts = { auth: createGoogleAuth({ settings: { ...standInSettings, gmail: true }, dir: "/nowhere-b109", fetcher: async () => new Response("", { status: 500 }) }), mail: { read: async () => read } };
+  for (const privatePages of [["mail"], []]) {
+    mode = "normal";
+    const on = { ...config, google: { ...standInSettings, gmail: true }, wall: { ...config.wall, privatePages } };
+    const app = await buildRealApp({ logger: false, config: on, modes, google: parts });
+    const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+    assert.deepEqual(listed.find((page: { id: string }) => page.id === "mail"), { id: "mail", title: "Your email", say: ["show me my email", "show my email", "show me my inbox", "put my email on the wall"], private: privatePages.length > 0 });
+    assert.equal((await app.inject({ method: "GET", url: "/wall/pages/mail", cookies: { wall_token: wallToken } })).statusCode, 404, "not while it's closed");
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mail", by: "words" } })).statusCode, 200);
+    const page = (await app.inject({ method: "GET", url: "/wall/pages/mail", cookies: { wall_token: wallToken } })).json().details;
+    assert.deepEqual(page, { kind: "mail", source: { state: "ok", why: null }, at: "2026-11-30T08:00:00.000Z", guest: false, accounts: [{ id: "a", label: "Home", state: "ok", unread: 2 }] });
+    mode = "guest";
+    const guest = await app.inject({ method: "GET", url: "/wall/pages/mail", cookies: { wall_token: wallToken } });
+    if (privatePages.length > 0) assert.equal(guest.statusCode, 403);
+    else assert.deepEqual(guest.json().details.accounts, [], "even off the private list, a guest gets no counts");
+    for (const url of ["/mail", "/mail/subjects"]) assert.equal((await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } })).statusCode, 401, `${url} isn't the wall's`);
+    assert.equal((await app.inject({ method: "GET", url: "/mail", headers: goodHeader })).json().accounts[0].messages[0].from, "Corner Shop");
+    assert.ok(!JSON.stringify((await app.inject({ method: "GET", url: "/mail/subjects", headers: goodHeader })).json()).includes("Corner"));
+    assert.equal((await app.inject({ method: "GET", url: "/calendar", headers: goodHeader })).statusCode, 404, "Gmail alone doesn't switch the calendar on");
+  }
+  const off = await buildRealApp({ logger: false, config, modes });
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "mail"));
+  assert.equal((await off.inject({ method: "GET", url: "/mail", headers: goodHeader })).statusCode, 404);
+});

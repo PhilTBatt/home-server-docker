@@ -64,3 +64,23 @@ test("with PROJECTS set the features list says projects, so the phone asks for G
   assert.equal("projects" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ projects: { repos: ["alpha/one"], token: "github_pat_not_real" } })).projects, true);
 });
+
+test("with GOOGLE_CALENDAR on the features list says calendar, so the phone asks for GET /calendar only then", () => {
+  const google = { on: true as const, clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-not-real-secret", scopes: [], calendar: false, gmail: false };
+  assert.equal("calendar" in featuresShown(config, false), false);
+  assert.equal("calendar" in featuresShown({ ...config, google }, false), false);
+  assert.equal(featuresShown({ ...config, google: { ...google, calendar: true } }, false).calendar, true);
+});
+
+test("with GMAIL on the features list says mail, so the phone asks for GET /mail only then", () => {
+  const google = { on: true as const, clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-not-real-secret", scopes: [], calendar: true, gmail: false };
+  assert.equal("mail" in featuresShown({ ...config, google }, false), false);
+  assert.equal(featuresShown({ ...config, google: { ...google, gmail: true } }, false).mail, true);
+});
+
+test("with WAND on (it needs WALL) the features list says wand, so the phone asks for GET /wand/state only then", async () => {
+  assert.equal("wand" in (await featuresOf({})), false);
+  assert.equal("wand" in featuresShown({ ...config, wall: { ...config.wall, wand: true } }, false), false);
+  assert.equal("wand" in featuresShown({ ...config, features: { ...config.features, wall: true } }, false), false);
+  assert.equal((await featuresOf({ features: { ...config.features, wall: true }, wall: { ...config.wall, wand: true } })).wand, true);
+});

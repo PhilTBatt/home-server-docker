@@ -131,6 +131,8 @@ import { projectBrain } from "./modules/projects/brain-routes.js";
 import { calendar as calendarRoutes, google as googleRoutes } from "./modules/google/routes.js";
 import { googleFor, type GoogleParts } from "./modules/google/setup.js";
 import { calendarPage, wallCalendarDays } from "./modules/wall/calendar.js";
+import { mail as mailRoutes } from "./modules/google/mail-routes.js";
+import { mailPage } from "./modules/wall/mail.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -285,7 +287,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.wallSources,
   };
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
-  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true }, new Date()), whoHome), leaveNudge), teaching));
+  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, games: features.wall && options.config.wall.games === true, gameCard: features.modes && options.config.wall.gameCard === true, sparks: options.config.achievements?.on === true }, new Date()), whoHome), leaveNudge), teaching));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const remindersShown = shown.reminders;
@@ -339,6 +341,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(calendarRoutes, { prefix: "/calendar", calendar: googleParts?.calendar });
   const calendarReader = googleParts?.calendar;
   if (calendarReader !== undefined && officeDays !== undefined && shown.calendar === undefined) shown.calendar = () => calendarReader.read(2);
+  app.register(mailRoutes, { prefix: "/mail", mail: googleParts?.mail });
+  const mailReader = googleParts?.mail;
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const memoryRead = beszelRead === undefined || options.config.memoryWatch?.on !== true ? undefined : beszelRead;
   app.register(memoryWatch, { prefix: "/memory-watch", read: memoryRead });
@@ -398,6 +402,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     explorer: explorerReader === undefined ? undefined : async () => explorerReader.page(guestNow()),
     projects: projectsReader === undefined || projectsNext === undefined ? undefined : async () => projectsPage(projectsReader.read(), await projectsNext.read(), guestNow()),
     calendar: calendarReader === undefined ? undefined : async () => calendarPage(await calendarReader.read(wallCalendarDays), guestNow()),
+    mail: mailReader === undefined ? undefined : async () => mailPage(await mailReader.read(), guestNow()),
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;

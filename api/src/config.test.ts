@@ -960,7 +960,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1557,7 +1557,7 @@ test("GOOGLE_CALENDAR is off unless on, then needs the Desktop client's id and s
   assert.ok(!("google" in readConfig({ ...complete, GOOGLE_CALENDAR: "off", GOOGLE_CLIENT_ID: "nonsense" })));
   const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
   const secret = "GOCSPX-madeUpSecretForTests01";
-  assert.deepEqual(readConfig({ ...complete, GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/calendar.readonly"], calendar: true });
+  assert.deepEqual(readConfig({ ...complete, GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/calendar.readonly"], calendar: true, gmail: false });
   assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
   assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "maybe" }), /GOOGLE_CALENDAR \(off or on\)/);
   for (const [name, value] of [["GOOGLE_CLIENT_ID", "abc-not-an-id"], ["GOOGLE_CLIENT_SECRET", "bad secret with spaces"]]) {
@@ -1567,4 +1567,17 @@ test("GOOGLE_CALENDAR is off unless on, then needs the Desktop client's id and s
       return true;
     });
   }
+});
+
+test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.metadata beside the calendar's scope, and makes the mail page private in guest mode", () => {
+  const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
+  const secret = "GOCSPX-madeUpSecretForTests01";
+  assert.ok(!readConfig(complete).wall.privatePages.includes("mail"));
+  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/gmail.metadata"], calendar: false, gmail: true });
+  const both = readConfig({ ...complete, GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
+  assert.deepEqual(both.google?.scopes, ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/gmail.metadata"]);
+  assert.deepEqual(both.wall.privatePages, ["mail"]);
+  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail"]);
+  assert.throws(() => readConfig({ ...complete, GMAIL: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
+  assert.throws(() => readConfig({ ...complete, GMAIL: "yes" }), /GMAIL \(off or on\)/);
 });

@@ -82,3 +82,14 @@ test("with WALL_GAMES off the routes are 404s, and the wall's read is too, never
   assert.equal((await app.inject({ method: "POST", url: "/games/pong", headers: { authorization: "Bearer test-token" } })).statusCode, 404);
   await app.close();
 });
+
+test("the wall's picture says games are on only with WALL_GAMES=on, so a wall with it off never asks for the game", async () => {
+  const gamesFor = async (extra: Record<string, string>) => {
+    const app = await buildApp({ logger: false, config: readConfig({ ...env, ...extra }) });
+    const picture = (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${wallToken}` } })).json();
+    await app.close();
+    return picture.games;
+  };
+  assert.equal(await gamesFor({ WALL_GAMES: "on" }), true);
+  assert.equal(await gamesFor({}), undefined, "off, the picture is as before");
+});

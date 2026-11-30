@@ -4,6 +4,7 @@ import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
+import { isMailReply, mailCard } from "./mail-card.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { nfcCard } from "./nfc-card.js";
@@ -120,6 +121,9 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [explorer]
  * @property {boolean} [playTime]
  * @property {boolean} [projects]
+ * @property {boolean} [calendar]
+ * @property {boolean} [mail]
+ * @property {boolean} [wand]
  */
 
 /**
@@ -505,6 +509,17 @@ const calendarEveryMs = 120_000;
 let calendarAt = 0;
 /** @type {boolean | null} */
 let calendarOn = null;
+const mailBox = byId("mail-card");
+const mailTabs = byId("mail-tabs");
+const mailList = byId("mail-list");
+const mailEveryMs = 120_000;
+let mailAt = 0;
+/** @type {boolean | null} */
+let mailOn = null;
+/** @type {"a" | "b" | null} */
+let mailChosen = null;
+/** @type {import("./mail-card.js").MailReply | null} */
+let mailReply = null;
 const todayList = byId("today-list");
 const spotifyCard = byId("spotify-card");
 const spotifyNow = byId("spotify-now");
@@ -2019,6 +2034,7 @@ function showHome(features) {
   wandAsk.hidden = features.talk !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
   lastTrainAt = 0;
+  if (wand.shown) loadWandState();
   refreshHome();
 }
 
@@ -2035,6 +2051,10 @@ function refreshHome() {
   if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {
     calendarAt = Date.now();
     loadCalendar();
+  }
+  if (mailOn !== false && Date.now() - mailAt >= mailEveryMs) {
+    mailAt = Date.now();
+    loadMail();
   }
   if (knownFeatures.morning === true) loadMorning();
   if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {
@@ -2198,6 +2218,7 @@ async function loadPlayTime() {
 }
 
 async function loadCalendar() {
+  if (knownFeatures?.calendar !== true) return;
   /** @type {Response} */
   let response;
   /** @type {unknown} */
@@ -2265,6 +2286,88 @@ function calendarLine(text, className) {
   line.className = className ?? "small";
   line.textContent = text;
   return line;
+}
+
+async function loadMail() {
+  if (knownFeatures?.mail !== true) return;
+  /** @type {Response} */
+  let response;
+  /** @type {unknown} */
+  let reply;
+  try {
+    response = await fetch("/api/mail");
+    reply = await response.json().catch(() => null);
+  } catch {
+    mailList.replaceChildren(calendarLine("Couldn't reach the API."));
+    return;
+  }
+  if (response.status === 404) {
+    mailOn = false;
+    mailBox.hidden = true;
+    return;
+  }
+  mailOn = true;
+  mailBox.hidden = false;
+  if (!response.ok || !isMailReply(reply)) {
+    mailTabs.replaceChildren();
+    mailList.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the email: ${reply.error}.` : "Couldn't read the API's reply."));
+    mailAt = 0;
+    return;
+  }
+  mailReply = reply;
+  drawMail();
+}
+
+function drawMail() {
+  if (mailReply === null) return;
+  const view = mailCard(mailReply, mailChosen, Date.now());
+  mailTabs.hidden = view.tabs.length < 2;
+  mailTabs.replaceChildren(
+    ...view.tabs.map((tab) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = tab.chosen ? "mail-tab mail-tab-on" : "mail-tab";
+      button.setAttribute("aria-pressed", String(tab.chosen));
+      const name = document.createElement("span");
+      name.textContent = tab.name;
+      const badge = document.createElement("span");
+      badge.className = "mail-badge";
+      badge.textContent = tab.badge;
+      button.append(name, badge);
+      button.addEventListener("click", () => {
+        mailChosen = tab.id;
+        drawMail();
+      });
+      return button;
+    }),
+  );
+  const list = document.createElement("ul");
+  list.className = "reminders";
+  list.append(
+    ...view.lines.map((one) => {
+      const item = document.createElement("li");
+      const what = document.createElement("span");
+      what.className = "mail-what";
+      const from = document.createElement("span");
+      from.className = "mail-from";
+      from.textContent = one.from;
+      const subject = document.createElement("span");
+      subject.className = "mail-subject";
+      subject.textContent = one.subject;
+      what.append(from, subject);
+      const when = document.createElement("span");
+      when.className = "when";
+      when.textContent = one.when;
+      item.append(what, when);
+      return item;
+    }),
+  );
+  if (view.more !== "") list.append(listItem(view.more));
+  mailList.replaceChildren(
+    ...(view.problem === "" ? [] : [calendarLine(view.addGmail ? "This account was signed in before Gmail was added: sign in again to add Gmail." : view.problem, "calendar-problem")]),
+    ...(view.empty === "" ? [] : [calendarLine(view.empty)]),
+    ...(view.lines.length === 0 && view.more === "" ? [] : [list]),
+  );
 }
 
 async function loadToday() {
@@ -3062,7 +3165,11 @@ function showWandOn(on) {
 async function loadWandState() {
   clearTimeout(wand.stateTimer);
   wand.stateTimer = undefined;
-  if (!wand.shown) return;
+  if (!wand.shown || knownFeatures === null) return;
+  if (knownFeatures.wand !== true) {
+    showWandOn(false);
+    return;
+  }
   /** @type {Response | null} */
   let response = null;
   try {

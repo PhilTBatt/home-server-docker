@@ -9,7 +9,7 @@
  * @typedef {{ seq: number, state: PongState, code: string | null, seats: [boolean, boolean], paddles: [number, number], ball: Ball | null, score: [number, number], winner: Seat | null, ended: Ended | null, startsInMs: number, court: Court }} PongView
  * @typedef {{ x: number, y: number, width: number, height: number }} Rect
  * @typedef {{ paddles: [Rect, Rect], ball: Rect | null, net: Rect[] }} PongPlan
- * @typedef {{ refused: (response: Response) => boolean, pause: (ms: number, signal: AbortSignal) => Promise<void> }} PongHooks
+ * @typedef {{ refused: (response: Response) => boolean, pause: (ms: number, signal: AbortSignal) => Promise<void>, on: () => boolean }} PongHooks
  */
 
 export const pongStates = ["none", "waiting", "playing", "over"];
@@ -17,6 +17,7 @@ export const endedKinds = ["won", "stopped", "left", "quiet", "unjoined", "long"
 export const stage = { width: 1280, height: 720 };
 export const pongLimitMs = 30_000;
 export const offGapMs = 60_000;
+export const notOnGapMs = 5_000;
 export const quietGapMs = 0;
 export const backoffFirstMs = 1_000;
 export const backoffMostMs = 30_000;
@@ -106,6 +107,14 @@ export function readPong(value) {
     startsInMs: value.startsInMs,
     court,
   };
+}
+
+/**
+ * @param {unknown} picture
+ * @returns {boolean}
+ */
+export function gamesOn(picture) {
+  return typeof picture === "object" && picture !== null && !Array.isArray(picture) && /** @type {{ games?: unknown }} */ (picture).games === true;
 }
 
 /**
@@ -232,6 +241,15 @@ export function pongLines(view, sinceMs) {
 }
 
 /**
+ * @param {PongView | null} view
+ * @param {boolean} pageOpen
+ * @returns {boolean}
+ */
+export function pongCovers(view, pageOpen) {
+  return view !== null && !(view.state === "waiting" && pageOpen);
+}
+
+/**
  * @param {PongView} view
  * @returns {boolean}
  */
@@ -300,6 +318,8 @@ export async function followPong(stageElement, signal, hooks) {
   let seq = -1;
   let failures = 0;
   let frame = 0;
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let watching = null;
 
   const stopFrames = () => {
     if (frame !== 0) cancelAnimationFrame(frame);
@@ -316,20 +336,30 @@ export async function followPong(stageElement, signal, hooks) {
     setText(parts.small, lines.small);
     if (!document.hidden && (moving(view) || lines.big !== "" && view.state === "playing")) frame = requestAnimationFrame(draw);
   };
+  const cover = () => {
+    const covers = pongCovers(view, stageElement.classList.contains("opened"));
+    document.body.classList.toggle("pg-on", covers);
+    if (parts !== null) parts.layer.hidden = !covers;
+    const waiting = view !== null && view.state === "waiting";
+    if (waiting && watching === null) watching = setInterval(cover, 1000);
+    if (!waiting && watching !== null) {
+      clearInterval(watching);
+      watching = null;
+    }
+  };
   /**
    * @param {PongView | null} next
    */
   const show = (next) => {
     view = next !== null && next.state !== "none" ? next : null;
     seenAt = performance.now();
-    document.body.classList.toggle("pg-on", view !== null);
+    cover();
     if (view === null) {
       stopFrames();
-      if (parts !== null) parts.layer.hidden = true;
       return;
     }
     if (parts === null) parts = buildLayer(stageElement);
-    parts.layer.hidden = false;
+    cover();
     parts.layer.dataset.state = view.state;
     setText(parts.scores[0], view.state === "waiting" ? "" : String(view.score[0]));
     setText(parts.scores[1], view.state === "waiting" ? "" : String(view.score[1]));
@@ -346,6 +376,12 @@ export async function followPong(stageElement, signal, hooks) {
   }, { once: true });
 
   while (!signal.aborted) {
+    if (!hooks.on()) {
+      show(null);
+      seq = -1;
+      await hooks.pause(notOnGapMs, signal);
+      continue;
+    }
     let gap = quietGapMs;
     const asking = new AbortController();
     const stop = () => asking.abort();
