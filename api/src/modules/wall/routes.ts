@@ -11,6 +11,7 @@ import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
 import type { WeatherTop } from "./weather.js";
 import { keptAsPages, keptIds, type BuiltPages } from "./built.js";
 import { gapSecondsUsually, leastGapSeconds, mostGapSeconds, mostShowMinutes, mostShowPages, notShowable, readShowAsk, readShowControl, setsView, showBys, showControls, type SlideShow } from "./sets.js";
+import { projectPageIds, type ProjectPages, type ProjectRef } from "./projects-r9.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
@@ -37,6 +38,7 @@ export const pageDetailsFailed = { error: "The hub couldn't read that page's det
 export const setsOff = { error: "Page sets are switched off: set WALL_PAGE_SETS=on, with WALL_PREACT=on, in api/.env" };
 export const noShowRunning = { error: "No slideshow is running" };
 export const showControlWrong = { error: `do must be ${showControls.join(", ")}, and by ${showBys.join(", ")}` };
+export const notAProject = { error: "That isn't one of the projects in PROJECTS, so it has no page" };
 export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST on, in api/.env" };
 
 export type PageDetailsAsk = { hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
@@ -59,7 +61,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; show?: SlideShow }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -223,7 +225,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
 
   app.get("/pages", quiet, async (_request, reply) => {
     const kept = options.built === undefined ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: options.settings.privatePages.includes("built") }));
-    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || hidden(id)).filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept], seconds: pageShownMs / 1000 });
+    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: options.settings.privatePages.includes("projects") }));
+    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || hidden(id)).filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept, ...projectsListed], seconds: pageShownMs / 1000 });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {
@@ -235,11 +238,12 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.post("/page", { bodyLimit }, async (request, reply) => {
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
     const keptId = options.built !== undefined && typeof body.page === "string" && (keptIds as readonly string[]).includes(body.page) ? body.page : null;
-    if (keptId === null && !isPageId(body.page)) return reply.code(400).send(noSuchPage);
+    const projectRef: ProjectRef | null = options.projectPages === undefined ? null : typeof body.page === "string" && (projectPageIds as readonly string[]).includes(body.page) ? { id: body.page } : body.page === "projects" && typeof body.project === "string" ? { name: body.project } : null;
+    if (keptId === null && projectRef === null && !isPageId(body.page)) return reply.code(400).send(noSuchPage);
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
     if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return reply.code(400).send(pageSecondsWrong);
     const seconds = body.seconds === undefined ? pageShownMs / 1000 : (body.seconds as number);
-    const page = keptId === null ? (body.page as string) : "built";
+    const page = keptId !== null ? "built" : projectRef !== null ? "projects" : (body.page as string);
     if (switchedOffPage(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
       return reply.code(404).send(pageSwitchedOff);
@@ -249,9 +253,14 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
       return reply.code(403).send(privateInGuest);
     }
     if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return reply.code(400).send(noSuchPage);
+    if (projectRef !== null && !(options.projectPages as ProjectPages).open(projectRef)) {
+      app.log.info({ page: { id: page, by: body.by, refused: "not a project" } }, "a project's page wasn't opened on the wall");
+      return reply.code(400).send(notAProject);
+    }
+    if (projectRef === null && page === "projects") options.projectPages?.shut();
     show?.takenOver(now());
     desk.openPage(page, body.by, now(), seconds * 1000);
-    app.log.info({ page: { id: keptId ?? page, by: body.by, ...(body.seconds === undefined ? {} : { seconds }) } }, "a page was opened on the wall");
+    app.log.info({ page: { id: keptId ?? page, by: body.by, ...(body.seconds === undefined ? {} : { seconds }), ...(projectRef === null ? {} : { project: true }) } }, "a page was opened on the wall");
     return { open: keptId ?? page, seconds };
   });
 

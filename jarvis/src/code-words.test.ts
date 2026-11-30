@@ -741,3 +741,13 @@ test("with the mail page listed, show me my email opens it, and any new email or
   for (const said of ["Any new email?", "Check my other email", "Have I got any email?", "Read me my emails"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("Show me my email"), null, "and without the pages it's Claude's, as before");
 });
+
+test("the hub's project pages (patch 121) are read and opened by their words like any page, and a name that isn't a project isn't", () => {
+  const pages = readWallPages({ pages: [{ id: "projects", title: "Your projects", say: ["show me my projects", "show me the projects"], private: false }, { id: "projecta", title: "card-game", say: ["show me card game", "show me the card game project", "show me my card game project", "show me project card game"], private: false }, { id: "projectb", title: "SmallNet", say: [], private: false }] });
+  assert.ok(pages !== null);
+  assert.deepEqual(codeWordIn("Show me the card game project.", false, false, false, pages), { kind: "page", id: "projecta" });
+  assert.deepEqual(codeWordIn("Jarvis, show me card game on the wall", false, false, false, pages), { kind: "page", id: "projecta" });
+  assert.deepEqual(codeWordIn("show me my projects", false, false, false, pages), { kind: "page", id: "projects" });
+  assert.equal(codeWordIn("show me the house app project", false, false, false, pages), null);
+  assert.equal(codeWordIn("show me small net", false, false, false, pages), null, "a project with no words can't be opened by voice");
+});

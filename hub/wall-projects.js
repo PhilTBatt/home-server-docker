@@ -8,6 +8,11 @@ export const testKeys = ["at", "state"];
 export const todoSources = ["file", "issues", "none"];
 export const testStates = ["passing", "failing", "running", "other"];
 export const most = { projects: 6, name: 100, message: 80, why: 200, todos: 3, todo: 100, next: 200, count: 1_000_000_000, days: 31, commits: 1_000_000 };
+export const r9Keys = ["open", "projects"];
+export const r9ProjectKeys = ["recent", "slot", "week", "weekMore"];
+export const r9OpenKeys = ["brain", "commits", "index", "run", "todos"];
+export const r9Most = { slots: 9, week: 30, recentDays: 28, commits: 10, message: 80, todos: 8, todo: 100, run: 60, notes: 2, note: 140, path: 80 };
+export const brainStates = ["off", "guest", "ok", "failed"];
 export const projectsNote = "Each project's last commit, the days with a commit this month, its open to-dos (its TODO.md, or else its open GitHub issues) and its tests when it runs GitHub Actions, read from GitHub every 30 minutes. The next step is the one you typed in the hub app.";
 export const guestNote = "Guest mode: private projects show counts only, and next steps stay hidden.";
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
@@ -18,7 +23,11 @@ const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", 
  * @typedef {{ from: "file" | "issues" | "none", count: number, more: boolean, items: string[] }} ProjectTodos
  * @typedef {{ state: "passing" | "failing" | "running" | "other", at: string | null }} ProjectTests
  * @typedef {{ name: string | null, private: boolean, state: "ok" | "failed", lastAt: string | null, lastMessage: string | null, days: number | null, monthCommits: number | null, todos: ProjectTodos | null, actions: boolean | null, tests: ProjectTests | null, next: string | null }} PageProject
- * @typedef {{ kind: "projects", source: ProjectsSource, at: string | null, guest: boolean, projects: PageProject[] }} ProjectsPage
+ * @typedef {{ slot: number, week: number, weekMore: boolean, recent: (number | null)[] }} R9Project
+ * @typedef {{ state: "off" | "guest" | "ok" | "failed", notes: { path: string, text: string }[] }} R9Brain
+ * @typedef {{ index: number, commits: { at: string, message: string | null }[], todos: string[], run: string | null, brain: R9Brain }} R9Open
+ * @typedef {{ projects: R9Project[], open: R9Open | null }} R9
+ * @typedef {{ kind: "projects", source: ProjectsSource, at: string | null, guest: boolean, projects: PageProject[], r9?: R9 }} ProjectsPage
  * @typedef {{ tone: "good" | "bad" | "busy" | "none", words: string }} TestsView
  * @typedef {{ name: string, locked: boolean, last: string, message: string, days: string, daysLabel: string, commits: string, tests: TestsView, todosHead: string, todos: string[], todosMore: string, next: string, nextEmpty: boolean, stale: boolean }} CardView
  * @typedef {{ cards: CardView[], wide: boolean, problem: string, note: string, empty: boolean }} ProjectsView
@@ -105,14 +114,53 @@ function isProject(value, guest) {
 
 /**
  * @param {unknown} value
+ * @returns {boolean}
+ */
+function isR9Project(value) {
+  return isObject(value) && hasKeys(value, r9ProjectKeys) && isCount(value.slot, r9Most.slots - 1) && isCount(value.week, r9Most.week) && typeof value.weekMore === "boolean" && Array.isArray(value.recent) && value.recent.length === r9Most.recentDays && value.recent.every((day) => day === null || isCount(day, r9Most.week));
+}
+
+/**
+ * @param {unknown} value
+ * @param {PageProject[]} projects
+ * @param {boolean} guest
+ * @returns {boolean}
+ */
+function isR9Open(value, projects, guest) {
+  if (value === null) return true;
+  if (!isObject(value) || !hasKeys(value, r9OpenKeys) || !isCount(value.index, projects.length - 1) || projects.length === 0) return false;
+  if (!Array.isArray(value.commits) || value.commits.length > r9Most.commits || !value.commits.every((one) => isObject(one) && hasKeys(one, ["at", "message"]) && isInstant(one.at) && (one.message === null || isWords(one.message, r9Most.message)))) return false;
+  if (!Array.isArray(value.todos) || value.todos.length > r9Most.todos || !value.todos.every((one) => isWords(one, r9Most.todo)) || !(value.run === null || isWords(value.run, r9Most.run))) return false;
+  const brain = value.brain;
+  if (!isObject(brain) || !hasKeys(brain, ["notes", "state"]) || typeof brain.state !== "string" || !brainStates.includes(brain.state) || !Array.isArray(brain.notes) || brain.notes.length > r9Most.notes) return false;
+  if (!brain.notes.every((one) => isObject(one) && hasKeys(one, ["path", "text"]) && isWords(one.path, r9Most.path) && isWords(one.text, r9Most.note)) || (brain.state !== "ok" && brain.notes.length > 0)) return false;
+  if (guest && (brain.state !== "guest" || (projects[value.index].private && (value.commits.length > 0 || value.todos.length > 0 || value.run !== null)))) return false;
+  return true;
+}
+
+/**
+ * @param {unknown} value
+ * @param {PageProject[]} projects
+ * @param {boolean} guest
+ * @returns {boolean}
+ */
+function isR9(value, projects, guest) {
+  if (!isObject(value) || !hasKeys(value, r9Keys) || !Array.isArray(value.projects) || value.projects.length !== projects.length || !value.projects.every(isR9Project)) return false;
+  const slots = value.projects.map((one) => one.slot);
+  return new Set(slots).size === slots.length && isR9Open(value.open, projects, guest);
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is ProjectsPage}
  */
 export function isProjectsPage(value) {
-  if (!isObject(value) || !hasKeys(value, pageKeys) || value.kind !== "projects" || typeof value.guest !== "boolean" || !(value.at === null || isInstant(value.at))) return false;
+  if (!isObject(value) || !(hasKeys(value, pageKeys) || hasKeys(value, [...pageKeys, "r9"].sort())) || value.kind !== "projects" || typeof value.guest !== "boolean" || !(value.at === null || isInstant(value.at))) return false;
   const source = value.source;
   if (!isObject(source) || !hasKeys(source, sourceKeys) || !["ok", "failed", "off"].includes(String(source.state)) || !(source.why === null || isWords(source.why, most.why))) return false;
   const guest = value.guest;
-  return Array.isArray(value.projects) && value.projects.length <= most.projects && value.projects.every((project) => isProject(project, guest));
+  if (!Array.isArray(value.projects) || value.projects.length > most.projects || !value.projects.every((project) => isProject(project, guest))) return false;
+  return !("r9" in value) || isR9(value.r9, /** @type {PageProject[]} */ (value.projects), guest);
 }
 
 /**

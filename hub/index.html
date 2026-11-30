@@ -312,6 +312,11 @@
       <div id="tab-projects" class="tab" hidden>
         <h1>Projects</h1>
         <p id="projects-status" class="small" aria-live="polite">Loading...</p>
+        <div id="projects-r9-head" class="projects-r9-head" hidden>
+          <p id="projects-summary" class="projects-summary"></p>
+          <button id="projects-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
+          <p id="projects-wall-status" class="small" aria-live="polite"></p>
+        </div>
         <div id="projects-list" class="projects-list"></div>
         <div id="project-page" class="project-page" hidden>
           <button id="project-back" class="project-back" type="button">All projects</button>
@@ -319,6 +324,8 @@
             <h2 id="project-name"></h2>
             <p id="project-facts" class="small"></p>
             <p id="project-stale" class="small project-stale" hidden></p>
+            <button id="project-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
+            <p id="project-wall-status" class="small" aria-live="polite"></p>
           </section>
           <section class="card" aria-labelledby="project-next-heading">
             <h2 id="project-next-heading">Next step</h2>
@@ -332,12 +339,12 @@
             </form>
             <p id="project-next-status" class="small" aria-live="polite"></p>
           </section>
-          <section class="card" aria-labelledby="project-todos-heading">
+          <section id="project-todos-card" class="card" aria-labelledby="project-todos-heading">
             <h2 id="project-todos-heading">To-dos</h2>
             <p id="project-todos-from" class="small"></p>
             <ul id="project-todos"></ul>
           </section>
-          <section class="card" aria-labelledby="project-commits-heading">
+          <section id="project-commits-card" class="card" aria-labelledby="project-commits-heading">
             <h2 id="project-commits-heading">Recent commits</h2>
             <ol id="project-timeline" class="project-timeline"></ol>
           </section>

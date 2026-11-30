@@ -17,6 +17,7 @@ const runStatuses = ["queued", "in_progress", "completed", "waiting", "requested
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
 const dayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short" });
+export const stripDays = 28;
 const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
@@ -314,4 +315,68 @@ export function nextToSend(text) {
   const tidy = text.replace(/\s+/g, " ").trim();
   if (tidy === "") return null;
   return [...tidy].length > most.next ? undefined : tidy;
+}
+
+/**
+ * @param {Commit[]} commits
+ * @param {number} now
+ * @returns {("on" | "off" | "unknown")[]}
+ */
+export function activityStrip(commits, now) {
+  const days = [];
+  for (let back = stripDays - 1; back >= 0; back--) days.push(dayKey.format(new Date(now - back * 86_400_000)));
+  const worked = new Set(commits.map((commit) => dayKey.format(new Date(commit.at))));
+  const oldest = commits.reduce((low, commit) => {
+    const key = dayKey.format(new Date(commit.at));
+    return low === "" || key < low ? key : low;
+  }, "");
+  const full = commits.length >= most.commits;
+  return days.map((day) => (full && day < oldest ? "unknown" : worked.has(day) ? "on" : "off"));
+}
+
+/**
+ * @param {Project} project
+ * @param {number} now
+ * @returns {string}
+ */
+export function stripLabel(project, now) {
+  const strip = activityStrip(project.commits, now);
+  const known = strip.filter((day) => day !== "unknown").length;
+  const on = strip.filter((day) => day === "on").length;
+  return known < strip.length ? `Commits on ${on} of the last ${known} days read` : `Commits on ${on} of the last ${strip.length} days`;
+}
+
+/**
+ * @param {Project} project
+ * @returns {{ value: string, label: string, tone: "good" | "bad" | "busy" | "none" }[]}
+ */
+export function cardCounts(project) {
+  const tests = testsView(project.tests, project.actions);
+  const todos = project.todos === null || project.todos.from === "none" ? "\u2013" : `${project.todos.count}${project.todos.more ? "+" : ""}`;
+  return [
+    { value: project.month === null ? "\u2013" : String(project.month.days), label: project.month?.days === 1 ? "day this month" : "days this month", tone: "none" },
+    { value: todos, label: project.todos?.from === "issues" ? "open issues" : "open to-dos", tone: "none" },
+    { value: tests.tone === "good" ? "Passing" : tests.tone === "bad" ? "Failing" : tests.tone === "busy" ? "Running" : "\u2013", label: tests.tone === "none" ? tests.words : "tests", tone: tests.tone },
+  ];
+}
+
+/**
+ * @param {Project[]} projects
+ * @param {number} now
+ * @returns {string}
+ */
+export function projectsSummary(projects, now) {
+  if (projects.length === 0) return "";
+  const latest = projects.reduce((best, one) => (one.lastCommit !== null && (best === null || Date.parse(one.lastCommit.at) > Date.parse(best)) ? one.lastCommit.at : best), /** @type {string | null} */ (null));
+  const busy = projects.filter((one) => one.commits.some((commit) => now - Date.parse(commit.at) < 7 * 86_400_000)).length;
+  const head = `${projects.length} project${projects.length === 1 ? "" : "s"} \u00b7 ${busy} busy this week`;
+  return latest === null ? head : `${head} \u00b7 last commit ${agoText(latest, now)}`;
+}
+
+/**
+ * @param {Project | null} project
+ * @returns {string}
+ */
+export function wallBody(project) {
+  return JSON.stringify(project === null ? { page: "projects", by: "wand" } : { page: "projects", project: `${project.owner}/${project.name}`, by: "wand" });
 }

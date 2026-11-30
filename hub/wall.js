@@ -12,9 +12,10 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isPageMapDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
+import { orbitView, projectView } from "./wall-projects-r9.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -2511,6 +2512,21 @@ function projectCard(view) {
 }
 
 /**
+ * @param {"plain" | "orbit" | "project"} path
+ */
+function projectsDrawn(path) {
+  byId("projects").classList.toggle("pjr-on", path !== "plain");
+  const orbitBox = byId("pjr-orbit");
+  const projectBox = byId("pjr-project");
+  orbitBox.hidden = path !== "orbit";
+  projectBox.hidden = path !== "project";
+  const orbitViews = preactPages.loaded("wall-projects-view");
+  if (path !== "orbit" && isProjectsDrawer(orbitViews)) orbitViews.forgetProjects(orbitBox);
+  const focusViews = preactPages.loaded("wall-project-view");
+  if (path !== "project" && isProjectDrawer(focusViews)) focusViews.forgetProject(projectBox);
+}
+
+/**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
  * @returns {boolean}
@@ -2526,15 +2542,32 @@ function showProjects(open, now) {
     if (box.dataset.shown !== undefined) {
       delete box.dataset.shown;
       byId("pj-cards").replaceChildren();
+      projectsDrawn("plain");
     }
     return false;
   }
   setText(byId("pj-by"), byLine(open.page.by) || "On the wall");
   byId("pj-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = projectsView(page, Date.now(), { guestNow: state.picture?.mode === "guest" });
-  const key = JSON.stringify(view);
+  const guestNow = state.picture?.mode === "guest";
+  const also = { guestNow, by: byLine(open.page.by) || "On the wall" };
+  const orbit = orbitView(page, Date.now(), also);
+  const focus = projectView(page, Date.now(), also);
+  const orbitViews = orbit === null ? null : preactPages.viewsFor(state.picture, "wall-projects-view");
+  const focusViews = focus === null ? null : preactPages.viewsFor(state.picture, "wall-project-view");
+  const path = focus !== null && isProjectDrawer(focusViews) ? "project" : orbit !== null && isProjectsDrawer(orbitViews) ? "orbit" : "plain";
+  const key = `${path} ${JSON.stringify(path === "project" ? focus : path === "orbit" ? orbit : view)}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
+  projectsDrawn(path);
+  if (path === "orbit" && orbit !== null && isProjectsDrawer(orbitViews)) {
+    orbitViews.drawProjects(byId("pjr-orbit"), orbit);
+    return true;
+  }
+  if (path === "project" && focus !== null && isProjectDrawer(focusViews)) {
+    focusViews.drawProject(byId("pjr-project"), focus);
+    return true;
+  }
   const cards = byId("pj-cards");
   cards.classList.toggle("pj-wide", view.wide);
   cards.replaceChildren(...(view.empty ? [line("pj-empty", "No projects listed: put repos in PROJECTS in api/.env")] : view.cards.map(projectCard)));

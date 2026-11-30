@@ -1998,3 +1998,102 @@ dialog::backdrop {
   min-height: 52px;
   border-radius: 26px;
 }
+
+.projects-r9-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+}
+
+.projects-r9-head[hidden],
+.projects-wall[hidden] {
+  display: none;
+}
+
+.projects-summary {
+  margin: 0;
+  margin-right: auto;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.projects-r9-head .small {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.projects-wall {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+
+.projects-strip {
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  gap: 3px;
+  height: 14px;
+}
+
+.projects-strip-day {
+  border-radius: 2px;
+  background: var(--raised);
+}
+
+.projects-strip-on {
+  background: var(--accent);
+}
+
+.projects-strip-unknown {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+
+.projects-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.projects-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.projects-stat:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.projects-stat-value {
+  font-family: var(--heading);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.projects-stat-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.projects-stat-good .projects-stat-value {
+  color: var(--mint);
+}
+
+.projects-stat-bad .projects-stat-value {
+  color: var(--warm);
+}
+
+.projects-stat-busy .projects-stat-value {
+  color: var(--yellow);
+}
+
+.project-r9 > #project-todos-card,
+.project-r9 > #project-brain-card,
+.project-r9 > #project-idea-card {
+  order: 1;
+}

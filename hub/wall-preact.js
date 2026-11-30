@@ -9,6 +9,10 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawLeave: (box: HTMLElement, view: import("./wall-train.js").LeavePageView) => void, forgetLeave: (box: HTMLElement) => void, drawTrains: (box: HTMLElement, view: import("./wall-train.js").TrainPageView, by: string) => void, forgetTrains: (box: HTMLElement) => void }} TrainDrawer
  * @typedef {{ drawDevicesMap: (box: HTMLElement, view: import("./wall-devices-map.js").DevicesMapView) => void, forgetDevicesMap: (box: HTMLElement) => void }} DevicesMapDrawer
  * @typedef {{ drawSweep: (box: HTMLElement, view: import("./wall-explorer-sweep.js").SweepView) => void, forgetSweep: (box: HTMLElement) => void }} SweepDrawer
+ * @typedef {import("./wall-projects-r9.js").OrbitView} OrbitView
+ * @typedef {import("./wall-projects-r9.js").ProjectView} ProjectView
+ * @typedef {{ drawProjects: (box: HTMLElement, view: OrbitView) => void, forgetProjects: (box: HTMLElement) => void }} ProjectsDrawer
+ * @typedef {{ drawProject: (box: HTMLElement, view: ProjectView) => void, forgetProject: (box: HTMLElement) => void }} ProjectDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -138,4 +142,20 @@ export function isGamingDrawer(views) {
   if (typeof views !== "object" || views === null) return false;
   const parts = /** @type {Record<string, unknown>} */ (views);
   return gamingDrawerParts.every((name) => typeof parts[name] === "function");
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is ProjectsDrawer}
+ */
+export function isProjectsDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawProjects?: unknown }} */ (views).drawProjects) === "function" && typeof (/** @type {{ forgetProjects?: unknown }} */ (views).forgetProjects) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is ProjectDrawer}
+ */
+export function isProjectDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawProject?: unknown }} */ (views).drawProject) === "function" && typeof (/** @type {{ forgetProject?: unknown }} */ (views).forgetProject) === "function";
 }

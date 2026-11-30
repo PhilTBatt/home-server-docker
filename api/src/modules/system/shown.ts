@@ -6,6 +6,7 @@ const shownSources = {
   devicesR9: (config: Config) => config.wall.devicesR9 === true && config.devices.on,
   playTime: (config: Config) => config.playTime?.on === true && (config.steam?.on === true || config.xbox?.on === true),
   projects: (config: Config) => config.projects.repos.length > 0,
+  projectsR9: (config: Config) => config.projects.repos.length > 0 && config.wall.projectsR9 === true,
   calendar: (config: Config) => config.google?.calendar === true,
   mail: (config: Config) => config.google?.gmail === true,
 } satisfies Record<string, (config: Config) => boolean>;

@@ -125,6 +125,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [devicesR9]
  * @property {boolean} [playTime]
  * @property {boolean} [projects]
+ * @property {boolean} [projectsR9]
  * @property {boolean} [calendar]
  * @property {boolean} [mail]
  * @property {boolean} [wand]
@@ -587,7 +588,7 @@ const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", w
 let lastTrainAt = 0;
 const trainEveryMs = 120_000;
 const tabNames = ["home", "media", "deals", "server", "wand", "deck", "projects"];
-const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true });
+const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();

@@ -140,7 +140,7 @@ test("the page is wired in: listed for details, grouped on the map of maps, draw
   for (const one of classes) assert.match(one, /^pj-/, one);
   assert.doesNotMatch(drawn, /innerHTML|srcdoc/);
   const section = html.slice(html.indexOf('<section id="projects"'), html.indexOf("</section>", html.indexOf('<section id="projects"')));
-  for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^pj-/, one);
+  for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^pjr?-/, one);
   const css = readFileSync(`${hubFolder}/wall.css`, "utf8");
   const first = css.indexOf(".pj-");
   assert.ok(first > 0);

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isPageMapDrawer, isPreactWall, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -89,6 +89,14 @@ test("only a file with both drawing functions is used", () => {
 test("only a morning views file with both its drawing functions is used, and the map of maps' file isn't taken for it", () => {
   assert.equal(isMorningDrawer({ drawMorning: () => {}, forgetMorning: () => {} }), true);
   for (const views of [null, {}, drawer, { drawMorning: () => {} }, { forgetMorning: () => {} }, { drawMorning: () => {}, forgetMorning: 1 }]) assert.equal(isMorningDrawer(views), false);
+});
+
+test("the projects page's two views are used only with both of their drawing functions", () => {
+  assert.equal(isProjectsDrawer({ drawProjects: () => {}, forgetProjects: () => {} }), true);
+  assert.equal(isProjectDrawer({ drawProject: () => {}, forgetProject: () => {} }), true);
+  for (const views of [null, {}, { drawProjects: () => {} }, { forgetProjects: () => {} }, { drawProjects: "x", forgetProjects: () => {} }, drawer]) assert.equal(isProjectsDrawer(views), false);
+  for (const views of [null, {}, { drawProject: () => {} }, { forgetProject: () => {} }, { drawProject: () => {}, forgetProject: 1 }, { drawProjects: () => {}, forgetProjects: () => {} }]) assert.equal(isProjectDrawer(views), false);
+  assert.equal(isViewsName("wall-projects-view") && isViewsName("wall-project-view"), true);
 });
 
 test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {

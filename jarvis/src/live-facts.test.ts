@@ -282,6 +282,19 @@ test("with voice more on he's told what his own code catches and about open_wall
   assert.ok(!facts(true, {}, true).includes(words) && !facts(true, {}, true).includes(tool));
 });
 
+test("with the hub's project pages listed, he's told the words open them and how to open one himself, never their short names in the list", () => {
+  const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "words" | "on" = "on") => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids }).input);
+  const words = "Each of his projects also has its own page on the wall";
+  const tool = "To put one project's own page up yourself, use open_wall_page with projecta";
+  const both = facts(["server", "projects", "projecta", "projectb"]);
+  assert.ok(both.includes(words) && both.includes(tool));
+  assert.ok(both.includes("by its short name: server, projects."), "the project pages' short names aren't in the list");
+  assert.ok(!facts(["server", "projects"]).includes(words) && !facts(["server", "projects"]).includes(tool), "not unless the hub lists them, as with WALL_PROJECTS_R9 off");
+  assert.ok(!facts(["projecta"], "off").includes(words) && facts(["projecta"], "off").includes(tool), "words need ears; the tool doesn't");
+  assert.ok(facts(["projecta"], "wake", "words").includes(words) && !facts(["projecta"], "wake", "words").includes(tool), "the tool needs JARVIS_WALL_PAGES=on");
+  assert.ok(!facts(null).includes(words));
+});
+
 test("the brain's summary is in the facts only with it on, outside a guest chat, and with the hub's wall on", () => {
   const config = { ...wiringConfig, wallBrain: true };
   assert.equal(factsWiring(config, { voice: "kokoro", guest: false, hubOn: true, atHub: null }).input.wallBrain, true);

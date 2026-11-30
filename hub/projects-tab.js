@@ -1,6 +1,6 @@
 // @ts-check
 
-import { answerFrom, brainFrom, cardView, ideaNote, nextToSend, projectFrom, projectKey, savedNextFrom, timeline, todoLine, todosText } from "./projects.js";
+import { activityStrip, answerFrom, brainFrom, cardCounts, cardView, ideaNote, nextToSend, projectFrom, projectKey, projectsSummary, savedNextFrom, stripLabel, timeline, todoLine, todosText, wallBody } from "./projects.js";
 
 /**
  * @param {string} id
@@ -37,7 +37,7 @@ async function reasonOf(response) {
 }
 
 /**
- * @param {{ ideas: () => boolean }} options
+ * @param {{ ideas: () => boolean, r9?: () => boolean, wall?: () => boolean }} options
  */
 export function createProjectsTab(options) {
   const button = /** @type {HTMLButtonElement} */ (byId("tab-button-projects"));
@@ -65,6 +65,14 @@ export function createProjectsTab(options) {
   const ideaText = /** @type {HTMLTextAreaElement} */ (byId("project-idea-text"));
   const ideaSend = /** @type {HTMLButtonElement} */ (byId("project-idea-send"));
   const ideaStatus = byId("project-idea-status");
+  const r9Head = byId("projects-r9-head");
+  const summary = byId("projects-summary");
+  const listWall = /** @type {HTMLButtonElement} */ (byId("projects-wall"));
+  const listWallStatus = byId("projects-wall-status");
+  const pageWall = /** @type {HTMLButtonElement} */ (byId("project-wall"));
+  const pageWallStatus = byId("project-wall-status");
+  const r9 = () => options.r9?.() === true;
+  const wallOn = () => r9() && options.wall?.() === true;
   /** @type {{ projects: import("./projects.js").Project[], open: import("./projects.js").Project | null, asked: number }} */
   const state = { projects: [], open: null, asked: 0 };
 
@@ -86,12 +94,27 @@ export function createProjectsTab(options) {
       const top = make("span", "projects-card-top");
       top.append(make("span", "projects-card-name", view.name));
       if (view.locked) top.append(make("span", "projects-tag", "Private"));
-      top.append(make("span", `projects-tests projects-tests-${view.tests.tone}`, view.tests.words));
+      if (!r9()) top.append(make("span", `projects-tests projects-tests-${view.tests.tone}`, view.tests.words));
       card.append(top, make("span", "projects-card-last", view.last));
       if (view.message !== "") card.append(make("span", "projects-card-message", view.message));
-      const counts = make("span", "projects-card-counts");
-      counts.append(make("span", "", view.days), make("span", "", view.todos));
-      card.append(counts, make("span", `projects-card-next${view.nextEmpty ? " projects-card-next-empty" : ""}`, view.next));
+      if (r9()) {
+        const strip = make("span", "projects-strip");
+        strip.setAttribute("role", "img");
+        strip.setAttribute("aria-label", stripLabel(project, now));
+        strip.append(...activityStrip(project.commits, now).map((day) => make("span", `projects-strip-day projects-strip-${day}`)));
+        const stats = make("span", "projects-stats");
+        stats.append(...cardCounts(project).map((count) => {
+          const one = make("span", `projects-stat projects-stat-${count.tone}`);
+          one.append(make("span", "projects-stat-value", count.value), make("span", "projects-stat-label", count.label));
+          return one;
+        }));
+        card.append(strip, stats);
+      } else {
+        const counts = make("span", "projects-card-counts");
+        counts.append(make("span", "", view.days), make("span", "", view.todos));
+        card.append(counts);
+      }
+      card.append(make("span", `projects-card-next${view.nextEmpty ? " projects-card-next-empty" : ""}`, view.next));
       if (view.stale !== "") card.append(make("span", "projects-card-why", view.stale));
       card.addEventListener("click", () => openProject(project));
       return card;
@@ -117,6 +140,9 @@ export function createProjectsTab(options) {
       const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub ${new Date(answer.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.`;
       const steps = answer.nextState === "ok" ? "" : " The next steps file can't be read just now.";
       status.textContent = answer.projects.length === 0 ? "No projects listed." : `${read}${steps}`;
+      r9Head.hidden = !r9() || answer.projects.length === 0;
+      summary.textContent = projectsSummary(answer.projects, Date.now());
+      listWall.hidden = !wallOn();
       showList(answer.projects);
       if (state.open !== null) {
         const key = projectKey(state.open);
@@ -157,6 +183,26 @@ export function createProjectsTab(options) {
       return item;
     })));
     ideaCard.hidden = !options.ideas();
+    page.classList.toggle("project-r9", r9());
+    pageWall.hidden = !wallOn();
+    pageWall.textContent = `Show ${project.name} on the wall`;
+  }
+
+  /**
+   * @param {import("./projects.js").Project | null} project
+   * @param {HTMLButtonElement} button
+   * @param {HTMLElement} said
+   */
+  async function showOnWall(project, button, said) {
+    button.disabled = true;
+    said.textContent = "Asking the wall...";
+    try {
+      const response = await fetch("/api/wall/page", { method: "POST", headers: { "Content-Type": "application/json" }, body: wallBody(project) });
+      said.textContent = response.ok ? "It's on the wall for two minutes." : `The wall said no: ${await reasonOf(response)}.`;
+    } catch {
+      said.textContent = "Couldn't reach the API.";
+    }
+    button.disabled = false;
   }
 
   /**
@@ -209,9 +255,11 @@ export function createProjectsTab(options) {
     nextStatus.textContent = "";
     ideaStatus.textContent = "";
     nextText.value = project.next?.text ?? "";
+    pageWallStatus.textContent = "";
     showProject(project);
     list.hidden = true;
     status.hidden = true;
+    r9Head.hidden = true;
     page.hidden = false;
     window.scrollTo(0, 0);
     loadBrain(project);
@@ -222,6 +270,7 @@ export function createProjectsTab(options) {
     page.hidden = true;
     list.hidden = false;
     status.hidden = false;
+    r9Head.hidden = !r9() || state.projects.length === 0;
     window.scrollTo(0, 0);
   }
 
@@ -271,6 +320,10 @@ export function createProjectsTab(options) {
   });
   nextClear.addEventListener("click", () => saveNext(null));
   back.addEventListener("click", closeProject);
+  listWall.addEventListener("click", () => showOnWall(null, listWall, listWallStatus));
+  pageWall.addEventListener("click", () => {
+    if (state.open !== null) showOnWall(state.open, pageWall, pageWallStatus);
+  });
 
   ideaForm.addEventListener("submit", async (event) => {
     event.preventDefault();

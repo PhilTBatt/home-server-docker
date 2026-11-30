@@ -134,6 +134,8 @@ import { createNextStore } from "./modules/projects/next.js";
 import { projects as projectsRoutes } from "./modules/projects/routes.js";
 import type { NextStore, Projects } from "./modules/projects/types.js";
 import { projectsPage } from "./modules/wall/projects.js";
+import { createProjectPages, projectsR9 } from "./modules/wall/projects-r9.js";
+import { projectKey } from "./modules/projects/settings.js";
 import { createBrainSearch, type BrainSearch } from "./modules/projects/brain.js";
 import { projectBrain } from "./modules/projects/brain-routes.js";
 import { calendar as calendarRoutes, google as googleRoutes } from "./modules/google/routes.js";
@@ -367,6 +369,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(projectsRoutes, { prefix: "/projects", projects: projectsReader, next: projectsNext, guestNow: () => guestNow(), log: (facts) => app.log.info({ projectNext: facts }, "saved a project's next step") });
   const projectsBrain = projectsReader !== undefined && options.config.projectsBrain?.on === true ? (options.projectsBrain ?? createBrainSearch()) : undefined;
   app.register(projectBrain, { prefix: "/projects", projects: projectsReader, brain: projectsBrain, guestNow: () => guestNow(), log: (facts) => app.log.info({ projectBrain: facts }, "searched the brain for a project") });
+  const projectPages = projectsReader !== undefined && options.config.wall.projectsR9 === true ? createProjectPages(() => projectsReader.read().projects, wallPages.flatMap((page) => page.say)) : undefined;
   const googleParts = options.config.google === undefined ? undefined : (options.google ?? googleFor(options.config.google, (line) => app.log.info(line)));
   const googleSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? "token" : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
   app.register(googleRoutes, { prefix: "/google", auth: googleParts?.auth, guest: guestNow, sessionOf: googleSession });
@@ -436,7 +439,15 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     memory: memoryRead === undefined ? undefined : async () => memoryPage(memoryUse(await memoryRead().catch(() => null))),
     devices: devicesTracker === undefined ? undefined : async () => devicesTracker.page(guestNow(), devicesNetwork),
     explorer: explorerReader === undefined ? undefined : async () => explorerReader.page(guestNow()),
-    projects: projectsReader === undefined || projectsNext === undefined ? undefined : async () => projectsPage(projectsReader.read(), await projectsNext.read(), guestNow()),
+    projects: projectsReader === undefined || projectsNext === undefined ? undefined : async () => {
+      const read = projectsReader.read();
+      const page = projectsPage(read, await projectsNext.read(), guestNow());
+      if (projectPages === undefined) return page;
+      const opened = projectPages.opened();
+      const project = opened === null ? undefined : read.projects.find((one) => projectKey(one.owner, one.name) === opened);
+      const brain = project === undefined || guestNow() || projectsBrain === undefined || options.config.wall.projectsBrain !== true ? ("off" as const) : await projectsBrain.find(project.name).catch(() => "failed" as const);
+      return { ...page, r9: projectsR9(read.projects, opened, guestNow(), brain, new Date()) };
+    },
     calendar: calendarReader === undefined ? undefined : async () => calendarPage(await calendarReader.read(wallCalendarDays), guestNow()),
     mail: mailReader === undefined ? undefined : async () => mailPage(await mailReader.read(), guestNow()),
     built: builtStore === undefined ? undefined : async () => {
@@ -461,7 +472,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   };
   const desk = options.jarvisDesk ?? createJarvisDesk();
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(desk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, show: slideShow, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(wand, { on: features.wall && options.config.wall.wand, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
