@@ -94,7 +94,7 @@ test("the page is wired into the wall: details read, around the house on the map
   const html = readFileSync(`${hubFolder}/wall.html`, "utf8");
   assert.match(js, /export const fullPages = \[[^\]]*"dv-shown"/);
   assert.match(js, /stage\.classList\.toggle\("dv-shown", shown\)/);
-  const section = html.slice(html.indexOf('<section id="devices-page"'), html.indexOf('<section id="modes"'));
+  const section = html.slice(html.indexOf('<section id="devices-page"'), html.indexOf('<section id="playtime"'));
   assert.ok(section.includes('id="dv-tiles"'));
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^dv-/, one);
   const shown = js.slice(js.indexOf("function showDevices"));

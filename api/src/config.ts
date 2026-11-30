@@ -155,6 +155,7 @@ export type Config = {
   leave?: LeaveSettings;
   steam?: SteamSettings;
   xbox?: XboxSettings;
+  playTime?: { on: true };
   features: Features;
 };
 
@@ -508,6 +509,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const xboxKey = xboxOn ? read("XBOX_API_KEY", true) : "";
   if (xboxKey !== "" && !validXboxKey(xboxKey)) notAllowed.push("XBOX_API_KEY (the OpenXBL key from xbl.io: 16 to 200 printable characters with no spaces)");
   const xboxBase = xboxOn ? readChoice("XBOX_API_BASE", xboxBases, false) : defaultXboxBase;
+  if (read("PLAY_TIME", false) === "on" && !wall.privatePages.includes("playtime")) wall.privatePages.push("playtime");
+  const playTimeOn = readChoice("PLAY_TIME", ["off", "on"] as const, false) === "on";
   const batchOn = readChoice("NOTIFY_BATCH", ["off", "on"] as const, false) === "on";
   const batchText = batchOn ? read("NOTIFY_BATCH_MINUTES", false) : "";
   const batchMinutes = readBatchMinutes(batchText);
@@ -554,5 +557,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), features };
 }

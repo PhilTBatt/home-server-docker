@@ -1173,3 +1173,57 @@ dialog::backdrop {
 .home-heard-services li {
   overflow-wrap: anywhere;
 }
+
+.playtime-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.playtime-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  --playtime-tone: var(--mint);
+}
+
+.playtime-row.playtime-steam {
+  --playtime-tone: var(--blue);
+}
+
+.playtime-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playtime-minutes {
+  color: var(--playtime-tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.playtime-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.playtime-bar-last,
+.playtime-bar-now {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--playtime-tone);
+}
+
+.playtime-bar-last {
+  opacity: 0.25;
+}

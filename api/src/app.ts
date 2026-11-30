@@ -116,6 +116,9 @@ import { createXbox } from "./modules/xbox/read.js";
 import { xbox } from "./modules/xbox/routes.js";
 import type { Xbox } from "./modules/xbox/types.js";
 import { gameNow, readersOf } from "./modules/games/now.js";
+import { createPlayTime, type PlayTime } from "./modules/playtime/watch.js";
+import { playTime } from "./modules/playtime/routes.js";
+import { playTimePage } from "./modules/wall/playtime.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -143,7 +146,7 @@ import type { OfficeDays } from "./modules/office/days.js";
 import { officeRoutes } from "./modules/office/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -308,6 +311,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const consoleOn = devicesTracker?.consoleOn === undefined ? undefined : () => devicesTracker.consoleOn?.() ?? null;
   const gameReaders = readersOf({ steam: steamReader, xbox: xboxReader, console: consoleOn });
   if (options.config.wall.gameCard === true && shown.game === undefined && (steamReader !== undefined || xboxReader !== undefined || consoleOn !== undefined)) shown.game = () => gameNow(gameReaders);
+  const playTimeReader = options.config.playTime?.on === true && (steamReader !== undefined || xboxReader !== undefined) ? (options.playTime ?? createPlayTime({ readers: readersOf({ steam: steamReader, xbox: xboxReader }), log: (facts) => app.log.info({ playTime: facts }, "note play time") })) : undefined;
+  app.register(playTime, { prefix: "/playtime", playTime: playTimeReader });
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const memoryRead = beszelRead === undefined || options.config.memoryWatch?.on !== true ? undefined : beszelRead;
   app.register(memoryWatch, { prefix: "/memory-watch", read: memoryRead });
@@ -371,6 +376,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       return builtPage(showing, builtShelf(), (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), weather);
     },
     modes: features.modes && options.modes !== undefined && options.config.wall.modeLooks === true ? async () => modesPage((options.modes as Modes).view()) : undefined,
+    playtime: playTimeReader === undefined ? undefined : async () => {
+      await playTimeReader.load();
+      return playTimePage(playTimeReader.view());
+    },
     remember: !options.config.wall.remember || remindersShown === undefined ? undefined : async () => rememberPage(remindersShown(), notesShown === undefined ? undefined : await notesShown().catch(() => "failed" as const), guestNow(), new Date()),
     wifi: options.config.guestWifi === undefined || !features.modes || options.modes === undefined ? undefined : async () => wifiPage(options.config.guestWifi as GuestWifiSettings, guestNow()),
     sky: skyReader === undefined ? undefined : async () => skyReader.page(),

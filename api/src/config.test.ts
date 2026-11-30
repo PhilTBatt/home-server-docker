@@ -958,7 +958,13 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime\)/);
+});
+
+test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
+  assert.ok(!readConfig(complete).wall.privatePages.includes("playtime"));
+  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on" }).wall.privatePages, ["playtime"]);
+  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on", WALL_PRIVATE_PAGES: "deals,playtime" }).wall.privatePages, ["deals", "playtime"]);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {

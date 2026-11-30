@@ -36,6 +36,7 @@ import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
+import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -66,7 +67,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
@@ -623,7 +624,8 @@ function showCard(now) {
   const memoryShown = showMemory(open, now);
   const wifiShown = showWifi(open, now);
   const skyShown = showSky(open, now);
-  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
+  const playtimeShown = showPlaytime(open, now);
+  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3026,6 +3028,67 @@ export function render() {
     caption.style.setProperty("--voice", words.colour);
   }
   topTick();
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showPlaytime(open, now) {
+  const box = byId("playtime");
+  const got = open?.page.id === "playtime" ? detailsShown(detail, "playtime", Date.now()) : null;
+  const page = isPlayTimePage(got) ? got : null;
+  const on = open !== null && page !== null;
+  stage.classList.toggle("pt-shown", on);
+  box.hidden = !on;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      byId("pt-rows").replaceChildren();
+      byId("pt-playing").textContent = "";
+    }
+    return false;
+  }
+  setText(byId("pt-by"), byLine(open.page.by) || "On the wall");
+  byId("pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = playTimeShown(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("pt-total"), view.total);
+  setText(byId("pt-last-total"), view.lastTotal);
+  setText(byId("pt-playing"), view.playing);
+  byId("pt-rows").replaceChildren(
+    ...(view.empty ? [line("pt-empty", "Nothing played this week or last.")] : []),
+    ...view.rows.map((row) => {
+      const one = made("div", `pt-row pt-${row.tone}`);
+      const head = made("div", "pt-row-head");
+      head.append(line("pt-name", row.name), line("pt-platform", row.platform), line(row.nowPct === 0 ? "pt-now pt-zero" : "pt-now", row.now));
+      const track = made("div", "pt-track");
+      const last = made("span", "pt-bar-last");
+      last.style.width = `${row.lastPct}%`;
+      const now = made("span", "pt-bar-now");
+      now.style.width = `${row.nowPct}%`;
+      track.append(last, now);
+      one.append(head, track, line("pt-last", row.last));
+      return one;
+    }),
+    ...(view.more === "" ? [] : [line("pt-more", view.more)]),
+  );
+  byId("pt-bars").replaceChildren(
+    ...view.bars.map((bar) => {
+      const one = made("div", `pt-week${bar.now ? " pt-week-now" : ""}`);
+      const column = made("span", "pt-column");
+      const fill = made("span", "pt-fill");
+      fill.style.height = `${Math.max(bar.pct, bar.minutes === "" ? 0 : 4)}%`;
+      column.append(fill);
+      one.append(line("pt-week-minutes", bar.minutes), column, line("pt-week-label", bar.label));
+      return one;
+    }),
+  );
+  setText(byId("pt-note"), view.check);
+  return true;
 }
 
 /**

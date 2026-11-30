@@ -34,10 +34,11 @@ export const wallPages: readonly WallPage[] = [
   { id: "sky", title: "The night sky", say: ["show me the sky", "show me the night sky", "show me the stars"] },
   { id: "devices", title: "Every device", say: ["show me every device", "show me all my devices", "what's on the wifi"] },
   { id: "explorer", title: "What's out there?", say: ["show me what's out there", "show me the explorer", "show me what you found"] },
+  { id: "playtime", title: "Play time", say: ["show me my play time", "show me play time", "show me how long i've played"] },
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer"];
+export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };
 
 export function wordsNow(pages: readonly WallPage[], off: (id: string) => boolean): WallPage[] {

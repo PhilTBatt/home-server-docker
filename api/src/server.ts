@@ -5,6 +5,8 @@ import { createDevices } from "./modules/devices/devices.js";
 import { checkEveryMs as devicesEveryMs } from "./modules/devices/settings.js";
 import { createSteam } from "./modules/steam/read.js";
 import { createXbox } from "./modules/xbox/read.js";
+import { readersOf } from "./modules/games/now.js";
+import { createPlayTime } from "./modules/playtime/watch.js";
 import { batchWith, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
 import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./modules/notify/batch.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
@@ -165,6 +167,7 @@ const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "
 const steam = config.steam?.on === true ? createSteam(config.steam, { log: (facts) => app.log.info({ steam: facts }, "read steam") }) : undefined;
 
 const xbox = config.xbox?.on === true ? createXbox(config.xbox, { log: (facts) => app.log.info({ xbox: facts }, "read xbox") }) : undefined;
+const playTime = config.playTime?.on === true && (steam !== undefined || xbox !== undefined) ? createPlayTime({ readers: readersOf({ steam, xbox }), log: (facts) => app.log.info({ playTime: facts }, "note play time") }) : undefined;
 
 const batcher = config.notifyBatch?.on === true
   ? createBatcher({
@@ -187,7 +190,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, playTime });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -256,6 +259,7 @@ github?.start();
 if (devices !== undefined) setInterval(() => void devices.check().catch(() => undefined), devicesEveryMs);
 steam?.start();
 xbox?.start();
+playTime?.start();
 
 if (events !== undefined) {
   startWatching({

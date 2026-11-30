@@ -85,6 +85,7 @@
       "mcp__hub__get_forecast",
       "mcp__hub__get_forecast_compare",
       "mcp__hub__get_steam",
+      "mcp__hub__get_play_time",
       "WebSearch",
       "WebFetch(domain:www.dell.com)",
       "WebFetch(domain:dl.dell.com)",

@@ -51,3 +51,11 @@ test("with EXPLORER on the features list says explorer, so the phone asks for GE
   assert.equal("explorer" in (await featuresOf({ devices: { on: true, ping: false } })), false);
   assert.equal((await featuresOf({ devices: { on: true, ping: false }, explorer: { on: true } })).explorer, true);
 });
+
+test("with PLAY_TIME on and Steam or Xbox on the features list says playTime, so the phone asks for GET /playtime only then", () => {
+  const steam = { on: true as const, key: "0123456789ABCDEF0123456789ABCDEF", id: "76561190000000000" };
+  assert.equal("playTime" in featuresShown(config, false), false);
+  assert.equal("playTime" in featuresShown({ ...config, playTime: { on: true } }, false), false);
+  assert.equal("playTime" in featuresShown({ ...config, steam }, false), false);
+  assert.equal(featuresShown({ ...config, steam, playTime: { on: true } }, false).playTime, true);
+});

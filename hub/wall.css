@@ -12346,3 +12346,273 @@ body.resting .sf-clock {
   font-size: 14px;
   color: var(--soft);
 }
+
+.pt-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --pt-steam: var(--blue);
+  --pt-xbox: var(--mint);
+  --pt-line: #1a2333;
+  --pt-edge: #2a3a52;
+  --pt-said: #b794f6;
+}
+
+.pt-page[hidden] {
+  display: none;
+}
+
+.stage.pt-shown > .system,
+.stage.pt-shown > .jarvis,
+.stage.pt-shown > .top,
+.stage.pt-shown > .clock,
+.stage.pt-shown > .middle,
+.stage.pt-shown > .morning,
+.stage.pt-shown > .quiet {
+  opacity: 0;
+}
+
+.pt-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pt-by,
+.pt-kicker {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.pt-by {
+  color: var(--pt-said);
+}
+
+.pt-kicker {
+  color: var(--muted);
+}
+
+.pt-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.pt-totals {
+  position: absolute;
+  left: 32px;
+  top: 96px;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pt-total {
+  font-family: var(--heading);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-last-total {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.pt-playing {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--pt-xbox);
+}
+
+.pt-rows {
+  position: absolute;
+  left: 404px;
+  right: 32px;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pt-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  --pt-tone: var(--pt-xbox);
+}
+
+.pt-row.pt-steam {
+  --pt-tone: var(--pt-steam);
+}
+
+.pt-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.pt-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pt-platform {
+  font-size: 13px;
+  color: var(--pt-tone);
+}
+
+.pt-now {
+  margin-left: auto;
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--pt-tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-track {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--pt-line);
+}
+
+.pt-bar-last,
+.pt-bar-now {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+}
+
+.pt-bar-last {
+  background: var(--pt-tone);
+  opacity: 0.22;
+}
+
+.pt-bar-now {
+  background: var(--pt-tone);
+}
+
+.pt-last,
+.pt-more,
+.pt-empty {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.pt-empty {
+  font-size: 15px;
+}
+
+.pt-weeks {
+  position: absolute;
+  left: 32px;
+  top: 360px;
+  width: 348px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pt-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 190px;
+}
+
+.pt-week {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.pt-column {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--pt-line);
+}
+
+.pt-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.pt-week-now .pt-fill {
+  opacity: 1;
+}
+
+.pt-week-minutes,
+.pt-week-label {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  min-height: 12px;
+}
+
+.pt-week-label {
+  width: min-content;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.pt-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pt-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pt-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+.pt-now.pt-zero {
+  color: var(--muted);
+  font-weight: 500;
+}

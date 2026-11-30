@@ -371,3 +371,8 @@ test("Steam adds nothing to his live facts, so with STEAM off his instructions a
   assert.ok(!liveFacts(all).includes("get_steam"));
   assert.ok(!liveFacts(all).includes("Steam"));
 });
+
+test("play time adds nothing to his live facts, so with PLAY_TIME off his instructions are as they were; he answers how long Phil played only when asked, through the hub's get_play_time tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("play time"));
+  assert.ok(!liveFacts(all).includes("get_play_time"));
+});

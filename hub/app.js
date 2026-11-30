@@ -10,6 +10,7 @@ import { loadDogs, showDogs } from "./dogs-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
+import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
@@ -115,6 +116,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [dogLog]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
+ * @property {boolean} [playTime]
  */
 
 /**
@@ -491,6 +493,9 @@ const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
 const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
 const todayCard = byId("today-card");
+const playTimeCard = byId("playtime-card");
+/** @type {boolean | null} */
+let playTimeOn = null;
 const todayList = byId("today-list");
 const spotifyCard = byId("spotify-card");
 const spotifyNow = byId("spotify-now");
@@ -1994,6 +1999,7 @@ function showHome(features) {
   projectorCard.hidden = features.projector !== true;
   showDogs(features.dogLog === true);
   todayCard.hidden = features.events !== true;
+  playTimeOn = null;
   if (features.morning !== true) morningCard.hidden = true;
   nfcTags.show(features.nfc === true);
   talkButton.hidden = features.talk !== true;
@@ -2012,6 +2018,7 @@ function refreshHome() {
   if (knownFeatures.projector === true) loadProjector();
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.events === true) loadToday();
+  if (playTimeOn !== false) loadPlayTime();
   if (knownFeatures.morning === true) loadMorning();
   if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {
     lastTrainAt = Date.now();
@@ -2122,6 +2129,55 @@ function isReminderItem(reminder) {
 function reminderTime(when) {
   const today = when.toDateString() === new Date().toDateString();
   return today ? when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : when.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+async function loadPlayTime() {
+  if (knownFeatures?.playTime !== true) return;
+  /** @type {Response} */
+  let response;
+  try {
+    response = await fetch("/api/playtime", { cache: "no-store" });
+  } catch {
+    return;
+  }
+  if (response.status === 404) {
+    playTimeOn = false;
+    playTimeCard.hidden = true;
+    return;
+  }
+  const reply = response.ok ? await response.json().catch(() => null) : null;
+  const page = isObject(reply) ? { kind: "playtime", ...reply } : null;
+  if (!isPlayTimePage(page)) return;
+  playTimeOn = true;
+  playTimeCard.hidden = false;
+  const view = playTimeShown(page);
+  byId("playtime-total").textContent = view.total;
+  byId("playtime-last").textContent = [view.lastTotal, view.playing].filter((part) => part !== "").join(" \u00b7 ");
+  byId("playtime-list").replaceChildren(
+    ...(view.empty ? [listItem("Nothing played this week or last.")] : []),
+    ...view.rows.map((row) => {
+      const item = document.createElement("li");
+      item.className = `playtime-row playtime-${row.tone}`;
+      const name = document.createElement("span");
+      name.className = "playtime-name";
+      name.textContent = row.name;
+      const minutes = document.createElement("span");
+      minutes.className = "playtime-minutes";
+      minutes.textContent = row.now;
+      const track = document.createElement("span");
+      track.className = "playtime-track";
+      const last = document.createElement("span");
+      last.className = "playtime-bar-last";
+      last.style.width = `${row.lastPct}%`;
+      const now = document.createElement("span");
+      now.className = "playtime-bar-now";
+      now.style.width = `${row.nowPct}%`;
+      track.append(last, now);
+      item.append(name, minutes, track);
+      return item;
+    }),
+  );
+  byId("playtime-note").textContent = view.check;
 }
 
 async function loadToday() {

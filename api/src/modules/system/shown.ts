@@ -3,6 +3,7 @@ import type { Config, Features } from "../../config.js";
 const shownSources = {
   devices: (config: Config) => config.devices.on,
   explorer: (config: Config) => config.explorer.on && config.devices.on,
+  playTime: (config: Config) => config.playTime?.on === true && (config.steam?.on === true || config.xbox?.on === true),
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

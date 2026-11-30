@@ -1,7 +1,7 @@
 // @ts-check
 
 export const pageGroups = [
-  { name: "Your day", tone: "yellow", ids: ["train", "weather", "sky", "reminder", "remember", "music"] },
+  { name: "Your day", tone: "yellow", ids: ["train", "weather", "sky", "reminder", "remember", "music", "playtime"] },
   { name: "The server", tone: "mint", ids: ["server", "health", "switches", "security", "code", "github", "memory", "backup", "alerts"] },
   { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "modes", "pages"] },
   { name: "Around the house", tone: "purple", ids: ["phone", "network", "devices", "explorer", "media", "deals", "wifi"] },

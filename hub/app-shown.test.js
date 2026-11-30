@@ -14,3 +14,8 @@ test("the phone asks for GET /explorer only when the features list says explorer
   assert.match(app, /async function loadHomeExplorer\(\) \{\n  if \(knownFeatures\?\.explorer !== true\) return;\n/);
   assert.match(app, /@property \{boolean\} \[explorer\]/);
 });
+
+test("the phone asks for GET /playtime only when the features list says playTime", () => {
+  assert.match(app, /async function loadPlayTime\(\) \{\n  if \(knownFeatures\?\.playTime !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[playTime\]/);
+});
