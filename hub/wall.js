@@ -35,6 +35,7 @@ import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
+import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -2991,6 +2992,7 @@ export function render() {
   musicBars.set(barsLive({ on: picture?.musicBars === true, musicOn, muted: state.jarvis?.muted ?? null, still: stillNow(stillMotion.matches, picture), hidden: document.hidden }));
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
+  showGame(picture, now, lookUpOn);
   const spot = jarvisSpot();
   const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : 1;
   jarvisBox.style.transform = `translate(${spot.x - 120}px, ${spot.y - 120}px) scale(${scale})`;
@@ -3024,6 +3026,33 @@ export function render() {
     caption.style.setProperty("--voice", words.colour);
   }
   topTick();
+}
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {number} now
+ * @param {boolean} lookingUp
+ */
+function showGame(picture, now, lookingUp) {
+  const box = byId("gc");
+  const game = isWallGame(picture?.game) ? picture.game : null;
+  const on = gameCardShown({ game, mode: picture?.mode ?? null, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", morningOn: document.body.classList.contains("morning-on"), lookingUp, bigTimer: bigTimer.on });
+  document.body.classList.toggle("game-on", on);
+  box.hidden = !on;
+  if (!on || game === null) return;
+  const view = gameCardView(game, picture?.playing ?? null, now);
+  box.dataset.platform = view.tone;
+  setText(byId("gc-platform"), view.platform);
+  setText(byId("gc-name"), view.name);
+  setText(byId("gc-length"), view.length);
+  setText(byId("gc-started"), view.started);
+  setText(byId("gc-song"), view.song === null ? "Nothing playing" : `${view.song.title} \u00b7 ${view.song.by}`);
+  const says = byId("gc-says");
+  const key = JSON.stringify(view.says);
+  if (says.dataset.said !== key) {
+    says.dataset.said = key;
+    says.replaceChildren(...view.says.map((words) => line("gc-say", words)));
+  }
 }
 
 /**

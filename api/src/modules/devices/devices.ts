@@ -38,6 +38,7 @@ export type Devices = {
   check(): Promise<void>;
   page(guest: boolean, network?: () => Promise<NetworkPage>): Promise<DevicesPage>;
   name(id: string, name: unknown, kind: unknown): Promise<NameResult>;
+  consoleOn?(): { name: string; since: string | null } | null;
 };
 export type DevicesOptions = {
   scoutPath?: string;
@@ -152,6 +153,7 @@ export function createDevices(options: DevicesOptions = {}): Devices {
   let state: TrackState | null = null;
   let names: Names | null = null;
   let latest: ScoutRead | null = null;
+  const onSince = new Map<string, string>();
   let queue: Promise<unknown> = Promise.resolve();
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
@@ -184,6 +186,9 @@ export function createDevices(options: DevicesOptions = {}): Devices {
       const before = (await loaded()).state;
       const read = await readScout(scoutPath, now());
       latest = read;
+      const online = read.state === "ok" && now() - Date.parse(read.at) <= scoutFreshMs ? new Set(seenNow(read).map((entry) => entry.mac)) : new Set<string>();
+      for (const mac of [...onSince.keys()]) if (!online.has(mac)) onSince.delete(mac);
+      if (read.state === "ok") for (const mac of online) if (!onSince.has(mac)) onSince.set(mac, read.at);
       if (read.state !== "ok" || read.at === before.scoutAt || read.neigh === null || !read.neigh.ok) return;
       if (now() - Date.parse(read.at) > scoutFreshMs) return;
       const merged = mergeSeen(before, seenNow(read), read.at, makeId);
@@ -206,6 +211,13 @@ export function createDevices(options: DevicesOptions = {}): Devices {
       const held = await loaded();
       const read = network === undefined ? null : await network().catch(() => null);
       return devicesPage(held.state, held.names, latest, hintsOf(read), guest, now());
+    },
+    consoleOn() {
+      const held = state;
+      const own = names;
+      if (held === null || own === null || scoutView(latest, now()).state !== "ok") return null;
+      const since = held.devices.filter((device) => own[device.id]?.kind === "console" && onSince.has(device.mac)).map((device) => onSince.get(device.mac) ?? "").sort()[0];
+      return since === undefined ? null : { name: "", since: since === "" ? null : since };
     },
     name(id, name, kind) {
       return serial(async () => {

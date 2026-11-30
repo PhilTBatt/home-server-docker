@@ -115,6 +115,7 @@ import type { Steam } from "./modules/steam/types.js";
 import { createXbox } from "./modules/xbox/read.js";
 import { xbox } from "./modules/xbox/routes.js";
 import type { Xbox } from "./modules/xbox/types.js";
+import { gameNow, readersOf } from "./modules/games/now.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -269,7 +270,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     ...options.wallSources,
   };
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
-  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true }, new Date()), whoHome), leaveNudge), teaching));
+  const picture = keptPicture(withTeachCard(() => withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, gameCard: features.modes && options.config.wall.gameCard === true }, new Date()), whoHome), leaveNudge), teaching));
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const remindersShown = shown.reminders;
@@ -304,6 +305,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(steam, { prefix: "/steam", steam: steamReader });
   const xboxReader = options.config.xbox?.on === true ? (options.xbox ?? createXbox(options.config.xbox, { log: (facts) => app.log.info({ xbox: facts }, "read xbox") })) : undefined;
   app.register(xbox, { prefix: "/xbox", xbox: xboxReader });
+  const consoleOn = devicesTracker?.consoleOn === undefined ? undefined : () => devicesTracker.consoleOn?.() ?? null;
+  const gameReaders = readersOf({ steam: steamReader, xbox: xboxReader, console: consoleOn });
+  if (options.config.wall.gameCard === true && shown.game === undefined && (steamReader !== undefined || xboxReader !== undefined || consoleOn !== undefined)) shown.game = () => gameNow(gameReaders);
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const memoryRead = beszelRead === undefined || options.config.memoryWatch?.on !== true ? undefined : beszelRead;
   app.register(memoryWatch, { prefix: "/memory-watch", read: memoryRead });

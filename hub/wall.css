@@ -12239,3 +12239,110 @@ body.resting .sf-clock {
     transition: none;
   }
 }
+
+.gc-card {
+  position: absolute;
+  right: 56px;
+  top: 120px;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  border: 1px solid #1f2c40;
+  background: rgba(13, 21, 34, 0.86);
+  --gc-tone: var(--mint);
+}
+
+.gc-card[hidden] {
+  display: none;
+}
+
+.gc-card[data-platform="steam"] {
+  --gc-tone: var(--blue);
+}
+
+.gc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gc-kicker,
+.gc-music-kicker {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.gc-platform {
+  padding: 3px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--gc-tone);
+  color: var(--gc-tone);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gc-name {
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.gc-time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gc-length {
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 600;
+  color: var(--gc-tone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gc-started {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.gc-music {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 10px;
+  border-top: 1px solid #1f2c40;
+}
+
+.gc-song {
+  font-size: 14px;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gc-says {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gc-say {
+  padding: 5px 11px;
+  border-radius: 12px;
+  border: 1px solid #2a3a52;
+  font-size: 14px;
+  color: var(--soft);
+}

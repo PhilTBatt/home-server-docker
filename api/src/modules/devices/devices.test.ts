@@ -276,3 +276,29 @@ test("every devices page has exactly the keys and types of the fixture in hub/wa
 });
 
 const pastedFixture: DevicesPage = {"kind":"devices","guest":false,"scout":{"state":"ok","why":null,"at":"2026-11-29T12:00:00.000Z","ping":"ok","pingWhy":null,"answered":1,"others":[]},"counts":{"known":3,"online":2,"newToday":3,"named":1},"devices":[{"id":"aaaaaaaaaaa2","name":"Xbox","named":true,"kind":"console","online":true,"firstSeen":"2026-11-29T08:00:00.000Z","lastSeen":"2026-11-29T12:00:00.000Z","today":"000000001000100000000000","days":[{"date":"2026-11-23","hours":"000000000000000000000000"},{"date":"2026-11-24","hours":"000000000000000000000000"},{"date":"2026-11-25","hours":"000000000000000000000000"},{"date":"2026-11-26","hours":"000000000000000000000000"},{"date":"2026-11-27","hours":"000000000000000000000000"},{"date":"2026-11-28","hours":"000000000000000000000000"},{"date":"2026-11-29","hours":"000000001000100000000000"}],"ip":"192.168.50.40","mac":"00:1a:2b:00:11:33","random":false},{"id":"aaaaaaaaaaa3","name":"living-room-tv","named":false,"kind":"tv","online":true,"firstSeen":"2026-11-29T12:00:00.000Z","lastSeen":"2026-11-29T12:00:00.000Z","today":"000000000000100000000000","days":[{"date":"2026-11-23","hours":"000000000000000000000000"},{"date":"2026-11-24","hours":"000000000000000000000000"},{"date":"2026-11-25","hours":"000000000000000000000000"},{"date":"2026-11-26","hours":"000000000000000000000000"},{"date":"2026-11-27","hours":"000000000000000000000000"},{"date":"2026-11-28","hours":"000000000000000000000000"},{"date":"2026-11-29","hours":"000000000000100000000000"}],"ip":"192.168.50.52","mac":"00:1a:2b:00:11:55","random":false},{"id":"aaaaaaaaaaa1","name":"Unnamed device","named":false,"kind":"other","online":false,"firstSeen":"2026-11-29T08:00:00.000Z","lastSeen":"2026-11-29T08:00:00.000Z","today":"000000001000000000000000","days":[{"date":"2026-11-23","hours":"000000000000000000000000"},{"date":"2026-11-24","hours":"000000000000000000000000"},{"date":"2026-11-25","hours":"000000000000000000000000"},{"date":"2026-11-26","hours":"000000000000000000000000"},{"date":"2026-11-27","hours":"000000000000000000000000"},{"date":"2026-11-28","hours":"000000000000000000000000"},{"date":"2026-11-29","hours":"000000001000000000000000"}],"ip":"192.168.50.31","mac":"da:a1:19:00:11:22","random":true}]};
+
+test("consoleOn says Xbox on while a device Phil named as a console is online, since the scout first saw it there, and nothing once it's gone or the scout is stale", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { clock, scoutPath, tracker } = await setUp(at);
+  assert.equal(tracker.consoleOn?.(), null, "nothing read yet");
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box]));
+  await tracker.check();
+  assert.equal(tracker.consoleOn?.(), null, "online, but not named as a console");
+  const ids = Object.fromEntries((await tracker.page(false)).devices.map((device) => [device.ip, device.id]));
+  assert.equal(await tracker.name(ids["192.168.50.40"], "Box", "console"), "ok");
+  assert.deepEqual(tracker.consoleOn?.(), { name: "", since: "2026-11-29T12:00:00.000Z" });
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:05:00Z", [phone, box]));
+  clock.now = Date.parse("2026-11-29T12:05:30.000Z");
+  await tracker.check();
+  assert.deepEqual(tracker.consoleOn?.(), { name: "", since: "2026-11-29T12:00:00.000Z" }, "still the first time it was seen on");
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:10:00Z", [phone, { ...box, state: "stale" }]));
+  clock.now = Date.parse("2026-11-29T12:10:30.000Z");
+  await tracker.check();
+  assert.equal(tracker.consoleOn?.(), null, "off the network");
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:15:00Z", [phone, box]));
+  clock.now = Date.parse("2026-11-29T12:15:30.000Z");
+  await tracker.check();
+  assert.deepEqual(tracker.consoleOn?.(), { name: "", since: "2026-11-29T12:15:00.000Z" }, "a new session");
+  clock.now = Date.parse("2026-11-29T13:15:30.000Z");
+  assert.equal(tracker.consoleOn?.(), null, "a stale scout says nothing");
+});
