@@ -13905,6 +13905,528 @@ body.resting .sf-clock {
   color: var(--soft);
 }
 
+.lb-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --lb-panel: #0a111c;
+  --lb-line: #1a2333;
+}
+
+.lb-page[hidden] {
+  display: none;
+}
+
+.stage.lb-shown > .system,
+.stage.lb-shown > .jarvis,
+.stage.lb-shown > .top,
+.stage.lb-shown > .clock,
+.stage.lb-shown > .middle,
+.stage.lb-shown > .morning,
+.stage.lb-shown > .quiet {
+  opacity: 0;
+}
+
+.lb-top {
+  position: absolute;
+  left: 40px;
+  top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lb-by {
+  font-size: 14px;
+  color: var(--warm);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.lb-name {
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.lb-counts {
+  position: absolute;
+  right: 40px;
+  top: 34px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.lb-box {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  top: 88px;
+  bottom: 92px;
+  overflow: hidden;
+}
+
+.lb-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  height: 24px;
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lb-label {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.lb-aside {
+  font-size: 14px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-poster {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--lb-tone, var(--accent)) 45%, #0b1220), #05080d);
+  border: 1px solid var(--lb-line);
+}
+
+.lb-small {
+  width: 60px;
+  height: 90px;
+}
+
+.lb-tile .lb-poster {
+  width: 84px;
+  height: 120px;
+}
+
+.lb-big {
+  width: 196px;
+  height: 294px;
+  border-radius: 12px;
+}
+
+.lb-letters {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.lb-big .lb-letters {
+  font-size: 54px;
+}
+
+.lb-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lb-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lb-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.lb-card {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  height: 92px;
+  padding: 0 14px 0 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--lb-panel);
+  border: 1px solid var(--lb-line);
+}
+
+.lb-card .lb-poster {
+  border-radius: 12px 0 0 12px;
+  border: none;
+  height: 92px;
+  width: 62px;
+}
+
+.lb-card-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lb-card-title {
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lb-card-sub {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-bar {
+  position: absolute;
+  left: 62px;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lb-fill {
+  display: block;
+  height: 100%;
+  background: var(--warm);
+}
+
+.lb-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 32px;
+  row-gap: 16px;
+}
+
+.lb-continue {
+  flex-shrink: 0;
+}
+
+.lb-wide {
+  grid-column: 1 / -1;
+}
+
+.lb-half {
+  grid-column: auto;
+}
+
+.lb-row {
+  min-width: 0;
+}
+
+.lb-tiles {
+  display: flex;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.lb-tile {
+  display: flex;
+  flex-direction: column;
+  width: 84px;
+  flex-shrink: 0;
+}
+
+.lb-tile-title {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-tile-sub {
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-played .lb-poster::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+.lb-empty {
+  margin: 40px 0 0;
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.lb-title-page {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  gap: 28px;
+  height: 100%;
+}
+
+.lb-hero {
+  display: flex;
+  gap: 28px;
+  padding: 28px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 85% 20%, rgba(95, 212, 244, 0.12), transparent 55%), var(--lb-panel);
+  border: 1px solid var(--lb-line);
+  overflow: hidden;
+}
+
+.lb-hero-words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lb-kicker {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--warm);
+}
+
+.lb-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.08;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lb-meta {
+  font-size: 18px;
+  color: var(--soft);
+}
+
+.lb-overview {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lb-next-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--text);
+  color: #05080d;
+}
+
+.lb-next-line .lb-label {
+  color: #05080d;
+}
+
+.lb-next-words {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-apps,
+.lb-episodes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--lb-line);
+  background: var(--lb-panel);
+  white-space: nowrap;
+}
+
+.lb-app-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--grey);
+  flex-shrink: 0;
+}
+
+.lb-ready .lb-app-dot {
+  background: var(--mint);
+}
+
+.lb-app-name {
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-app-word {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.lb-no-apps {
+  margin: 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.lb-season {
+  margin-top: 6px;
+}
+
+.lb-episode {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  height: 24px;
+  font-size: 15px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.lb-episode-n {
+  width: 22px;
+  text-align: right;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.lb-episode-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-episode-meta {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.lb-episode.lb-played .lb-episode-title {
+  color: var(--muted);
+}
+
+.lb-episode.lb-next {
+  color: var(--warm);
+  font-weight: 600;
+}
+
+.lb-problem {
+  position: absolute;
+  left: 40px;
+  bottom: 62px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--warm);
+}
+
+.lb-note {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 26px;
+  margin: 0;
+  font-size: 18px;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.4s ease;
+}
+
+body.captioned .lb-note,
+body.captioned .lb-problem {
+  opacity: 0;
+}
+
+.lb-half,
+.lb-season {
+  transition: opacity 0.4s ease;
+}
+
+body.captioned .lb-half,
+body.captioned .lb-season {
+  opacity: 0.2;
+}
+
+.lb-time {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.lb-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
 .ld-title,
 .ld-hint {
   display: none;

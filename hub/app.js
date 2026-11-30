@@ -23,6 +23,7 @@ import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } fro
 import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { createProjectsTab } from "./projects-tab.js";
+import { createLibraryCard } from "./library-card.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -128,6 +129,11 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [projectsR9]
  * @property {boolean} [calendar]
  * @property {boolean} [mail]
+ * @property {boolean} [library]
+ * @property {boolean} [libraryPlay]
+ * @property {boolean} [libraryPhone]
+ * @property {boolean} [libraryYoutube]
+ * @property {boolean} [libraryWall]
  * @property {boolean} [wand]
  */
 
@@ -589,6 +595,7 @@ let lastTrainAt = 0;
 const trainEveryMs = 120_000;
 const tabNames = ["home", "media", "deals", "server", "wand", "deck", "projects"];
 const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
+const libraryCard = createLibraryCard({ features: () => knownFeatures });
 const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
@@ -621,6 +628,7 @@ function showView(loggedIn) {
     loadAlerts();
     loadDoctor();
     loadSwitches().catch(() => undefined).then(() => (knownFeatures?.projects === true ? projectsTab.probe() : false)).then((on) => {
+      if (!byId("tab-media").hidden) libraryCard.refresh();
       if (!byId("tab-projects").hidden) showTab(on ? "projects" : "home");
     });
 
@@ -2269,6 +2277,7 @@ function showTab(name) {
   wandTab(name === "wand");
   deckTab(name === "deck");
   if (name === "projects" && knownFeatures?.projects === true) projectsTab.shown();
+  if (name === "media") libraryCard.refresh();
   if (name === "home") refreshHome();
 }
 

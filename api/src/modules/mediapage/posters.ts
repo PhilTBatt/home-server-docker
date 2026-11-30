@@ -21,7 +21,7 @@ export function fitPicture(value: unknown): Picture | null {
   return { type: plain, body };
 }
 
-export function createPosterCache(fetchPoster: (address: PosterAddress) => Promise<unknown> | null, now: () => number = Date.now): PosterCache {
+export function createPosterCache<Address = PosterAddress>(fetchPoster: (address: Address) => Promise<unknown> | null, now: () => number = Date.now, addressOf: (id: string) => Address | null = posterAddress as unknown as (id: string) => Address | null): PosterCache {
   const kept = new Map<string, { at: number; picture: Picture }>();
   const misses = new Map<string, number>();
   const asking = new Map<string, Promise<Picture | null>>();
@@ -73,7 +73,7 @@ export function createPosterCache(fetchPoster: (address: PosterAddress) => Promi
   return {
     size: () => ({ entries: kept.size, bytes }),
     get: async (id) => {
-      const address = posterAddress(id);
+      const address = addressOf(id);
       if (address === null) return null;
       const at = now();
       const one = kept.get(id);

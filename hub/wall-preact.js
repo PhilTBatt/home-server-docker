@@ -16,6 +16,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawGrowth: (box: HTMLElement, view: import("./wall-growth.js").GrowthView) => void, forgetGrowth: (box: HTMLElement) => void }} GrowthDrawer
  * @typedef {import("./wall-window.js").WindowView} WindowView
  * @typedef {{ drawWindow: (box: HTMLElement, view: WindowView) => void, forgetWindow: (box: HTMLElement) => void }} WindowDrawer
+ * @typedef {{ drawLibrary: (box: HTMLElement, view: import("./wall-library.js").LibraryView) => void, forgetLibrary: (box: HTMLElement) => void }} LibraryDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -189,4 +190,12 @@ export function isGrowthDrawer(views) {
  */
 export function isWindowDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawWindow?: unknown }} */ (views).drawWindow) === "function" && typeof (/** @type {{ forgetWindow?: unknown }} */ (views).forgetWindow) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is LibraryDrawer}
+ */
+export function isLibraryDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawLibrary?: unknown }} */ (views).drawLibrary) === "function" && typeof (/** @type {{ forgetLibrary?: unknown }} */ (views).forgetLibrary) === "function";
 }

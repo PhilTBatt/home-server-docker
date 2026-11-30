@@ -90,6 +90,9 @@ import { createMedia, type Media } from "./modules/mediapage/page.js";
 import { mediaPageRoutes, type LookUp } from "./modules/mediapage/routes.js";
 import { lookUpSeerr } from "./modules/mediapage/seerr-request.js";
 import { mediaOn } from "./modules/mediapage/settings.js";
+import { createLibrary, type Library } from "./modules/library/library.js";
+import { libraryWallPage } from "./modules/library/page.js";
+import { libraryRoutes } from "./modules/library/routes.js";
 import { createBeszel } from "./modules/beszel/read.js";
 import { containers } from "./modules/beszel/routes.js";
 import type { Beszel } from "./modules/beszel/types.js";
@@ -177,7 +180,7 @@ import type { Lockdown } from "./modules/lockdown/lockdown.js";
 import { lockedWallReads, wallLockedOut, withLockdown } from "./modules/lockdown/gate.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView> }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -341,6 +344,14 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const mediaSettings = options.config.media;
   const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));
   app.register(mediaPageRoutes, { prefix: "/media", media: mediaReader, requests: options.config.media.requests, lookUp: mediaLookUp });
+  const librarySettings = options.config.library;
+  const libraryReader = librarySettings === undefined ? undefined : (options.library ?? createLibrary(librarySettings, { log: (facts, line) => app.log.info({ library: facts }, line) }));
+  const libraryWall = libraryReader !== undefined && options.config.features.wall && options.config.wall.preact === true && options.config.wall.library === true;
+  app.register(libraryRoutes, { prefix: "/library", library: libraryReader, play: librarySettings?.play === true, phone: librarySettings?.phone === true, youtube: librarySettings?.youtube !== null && librarySettings?.youtube !== undefined, openWall: libraryWall ? (by) => {
+    if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("library")) return "private";
+    desk.openPage("library", by, Date.now());
+    return "opened";
+  } : undefined });
   const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: options.config.memoryWatch?.on === true })) : undefined;
   app.register(containers, { prefix: "/containers", beszel: beszelReader });
   const githubReader = options.config.github.on ? (options.github ?? createGithub(options.config.github, { log: (facts) => app.log.info({ github: facts }, "read github") })) : undefined;
@@ -455,6 +466,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     },
     calendar: calendarReader === undefined ? undefined : async () => calendarPage(await calendarReader.read(wallCalendarDays), guestNow()),
     mail: mailReader === undefined ? undefined : async () => mailPage(await mailReader.read(), guestNow()),
+    library: libraryWall && libraryReader !== undefined ? async () => libraryWallPage(libraryReader, guestNow()) : undefined,
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;

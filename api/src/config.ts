@@ -35,6 +35,7 @@ import { validSsid, validWifiPassword, type GuestWifiSettings } from "./modules/
 import { readDeckKeys, type DeckSettings } from "./modules/deck/deck.js";
 import { readHubHostname } from "./modules/network/hostname.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
+import { defaultLibraryUrl, readChannels, readGenres, validJellyfinToken, validJellyfinUser, validYoutubeKey, type LibrarySettings } from "./modules/library/settings.js";
 
 export type Features = {
   alerts: boolean;
@@ -113,6 +114,7 @@ export type WallSettings = {
   surfaces?: true;
   gameCard?: true;
   gamesR9?: true;
+  library?: true;
 };
 
 export type CatchUpSettings = {
@@ -181,6 +183,7 @@ export type Config = {
   gamesFriends?: { on: true };
   projectsBrain?: { on: true };
   google?: GoogleSettings;
+  library?: LibrarySettings;
   hubHostname?: string;
   lockdown?: { on: true; suggest: boolean };
   features: Features;
@@ -628,6 +631,31 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const lockdownSuggest = readChoice("LOCKDOWN_SUGGEST", ["off", "on"] as const, false) === "on";
   if (lockdownSuggest && !lockdownOn) notAllowed.push("LOCKDOWN_SUGGEST (on needs LOCKDOWN=on too)");
   if (lockdownSuggest && ntfyTopic === "" && !missing.includes("NTFY_TOPIC")) missing.push("NTFY_TOPIC");
+  const libraryOn = readChoice("LIBRARY", ["off", "on"] as const, false) === "on";
+  const libraryUrlText = libraryOn ? read("LIBRARY_JELLYFIN_URL", false) : "";
+  const libraryUrl = libraryUrlText === "" ? defaultLibraryUrl : readMediaUrl(libraryUrlText);
+  if (libraryUrl === null) notAllowed.push("LIBRARY_JELLYFIN_URL (Jellyfin's own address, http or https, with no user, password, ?, # or spaces, like http://jellyfin:8096)");
+  const libraryUser = libraryOn ? read("LIBRARY_JELLYFIN_USER", true) : "";
+  if (libraryUser !== "" && !validJellyfinUser(libraryUser)) notAllowed.push("LIBRARY_JELLYFIN_USER (the hub's own Jellyfin user's id: 32 characters, 0 to 9 and a to f, as host/jellyfin-user.sh saves it)");
+  const libraryToken = libraryOn ? read("LIBRARY_JELLYFIN_TOKEN", true) : "";
+  if (libraryToken !== "" && !validJellyfinToken(libraryToken)) notAllowed.push("LIBRARY_JELLYFIN_TOKEN (the hub's own Jellyfin user's token: 16 to 64 letters and digits, as host/jellyfin-user.sh saves it)");
+  const libraryGenres = readGenres(libraryOn ? read("LIBRARY_GENRES", false) : "");
+  if (libraryGenres === null) notAllowed.push("LIBRARY_GENRES (up to 4 of Jellyfin's genre names for shelves of their own, each 2 to 30 letters, spaces, & or -, with commas between, like Fantasy,Anime)");
+  const libraryPlay = readChoice("LIBRARY_PLAY", ["off", "on"] as const, false) === "on";
+  const libraryPhone = readChoice("LIBRARY_PHONE", ["off", "on"] as const, false) === "on";
+  const youtubeOn = readChoice("LIBRARY_YOUTUBE", ["off", "on"] as const, false) === "on";
+  if (libraryPlay && !libraryOn) notAllowed.push("LIBRARY_PLAY (on needs LIBRARY=on too)");
+  if (libraryPhone && !libraryOn) notAllowed.push("LIBRARY_PHONE (on needs LIBRARY=on too)");
+  if (youtubeOn && !libraryOn) notAllowed.push("LIBRARY_YOUTUBE (on needs LIBRARY=on too)");
+  const youtubeKey = youtubeOn ? read("YOUTUBE_API_KEY", true) : "";
+  if (youtubeKey !== "" && !validYoutubeKey(youtubeKey)) notAllowed.push("YOUTUBE_API_KEY (the YouTube Data API key from your Google Cloud project: 39 characters starting AIza)");
+  const youtubeChannelsText = youtubeOn ? read("LIBRARY_YOUTUBE_CHANNELS", true) : "";
+  const youtubeChannels = youtubeChannelsText === "" ? [] : readChannels(youtubeChannelsText);
+  if (youtubeChannels === null) notAllowed.push("LIBRARY_YOUTUBE_CHANNELS (1 to 10 YouTube channel ids, each 24 characters starting UC, with commas between)");
+  if (readChoice("WALL_LIBRARY", ["off", "on"] as const, false) === "on") {
+    if (!(features.wall && wall.preact === true && libraryOn)) notAllowed.push("WALL_LIBRARY (on needs WALL=on, WALL_PREACT=on and LIBRARY=on too)");
+    wall.library = true;
+  }
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -635,5 +663,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(gamesFriendsOn ? { gamesFriends: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(gamesFriendsOn ? { gamesFriends: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(libraryOn ? { library: { on: true as const, url: libraryUrl ?? defaultLibraryUrl, user: libraryUser, token: libraryToken, genres: libraryGenres ?? [], play: libraryPlay, phone: libraryPhone, youtube: youtubeOn ? { key: youtubeKey, channels: youtubeChannels ?? [] } : null } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest } } : {}), features };
 }

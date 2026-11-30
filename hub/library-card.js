@@ -1,0 +1,552 @@
+// @ts-check
+
+import { continueSub, minutesWords, posterUrl, readLibraryPage, tileSub } from "./wall-library.js";
+import { episodeTag } from "./wall-media.js";
+
+export const libraryEveryMs = 60_000;
+export const queryMost = 100;
+const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
+
+/**
+ * @typedef {import("./wall-library.js").ShelfItem} ShelfItem
+ * @typedef {import("./wall-library.js").Session} Session
+ * @typedef {import("./wall-library.js").Shelves} Shelves
+ * @typedef {import("./wall-library.js").Title} Title
+ * @typedef {{ key: string, id: string, title: string, sub: string, url: string | null, youtube: boolean }} CardTile
+ * @typedef {{ key: string, name: string, tiles: CardTile[] }} CardShelf
+ * @typedef {{ id: string, name: string, word: string, ready: boolean }} CardApp
+ * @typedef {{ id: string, label: string, played: boolean, chosen: boolean }} CardEpisode
+ * @typedef {{ title: string, meta: string, overview: string, url: string | null, playing: { id: string, label: string, fromMinutes: number } | null, apps: CardApp[], seasons: { name: string, episodes: CardEpisode[] }[] }} TitleSheet
+ * @typedef {{ id: string, title: string, channel: string, url: string, poster: string | null }} CardVideo
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {Shelves | null}
+ */
+export function readShelves(value) {
+  if (!isObject(value) || value.kind !== "library") return null;
+  const page = readLibraryPage({ kind: "library", look: "shelves", shelves: value });
+  return page !== null && page.look === "shelves" ? page.shelves : null;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {Title | null}
+ */
+export function readTitle(value) {
+  const page = readLibraryPage({ kind: "library", look: "title", title: value, counts: null });
+  return page !== null && page.look === "title" ? page.title : null;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {ShelfItem[]}
+ */
+export function readItems(value) {
+  const shelves = readShelves({ kind: "library", source: { state: "ok", why: null }, counts: null, shelves: [{ id: "found", name: "Found", kind: "genre", total: null, items: isObject(value) ? value.items : [] }], sessions: [], youtube: { state: "off", why: null } });
+  return shelves?.shelves[0]?.items ?? [];
+}
+
+/**
+ * @param {Shelves} shelves
+ * @returns {CardShelf[]}
+ */
+export function cardShelves(shelves) {
+  return shelves.shelves.filter((shelf) => shelf.items.length > 0).map((shelf) => ({
+    key: shelf.id,
+    name: shelf.name,
+    tiles: shelf.items.map((item) => ({ key: `${shelf.id}-${item.id}`, id: item.id, title: shelf.kind === "continue" && item.kind === "episode" && item.series !== null ? item.series : item.title, sub: shelf.kind === "continue" ? continueSub(item) : tileSub(item, shelf.kind), url: posterUrl(item.poster), youtube: shelf.kind === "youtube" })),
+  }));
+}
+
+/**
+ * @param {Session[]} sessions
+ * @returns {CardApp[]}
+ */
+export function cardApps(sessions) {
+  return sessions.map((session) => ({
+    id: session.id,
+    name: session.device ?? session.client ?? "A Jellyfin app",
+    word: !session.obeys ? "Doesn't take remote play" : session.ignoredLately ? "Didn't start last time: try again or check the app" : session.playing === null ? "Open and ready" : `Playing ${session.playing}`,
+    ready: session.obeys,
+  }));
+}
+
+/**
+ * @param {Title} title
+ * @param {string | null} chosen
+ * @returns {TitleSheet}
+ */
+export function titleSheet(title, chosen) {
+  const episodes = title.seasons.flatMap((season) => season.episodes);
+  const picked = chosen === null ? null : (episodes.find((one) => one.id === chosen) ?? null);
+  const next = title.next;
+  const playing = picked !== null ? { id: picked.id, label: `${episodeTag(picked.season, picked.episode) || picked.title}: ${picked.title}`, fromMinutes: 0 } : next === null ? null : { id: next.id, label: title.type === "series" ? `${episodeTag(next.season, next.episode) || next.title}: ${next.title}` : next.title, fromMinutes: next.fromMinutes };
+  const length = title.type === "series" ? `${title.seasons.length} ${title.seasons.length === 1 ? "season" : "seasons"}` : title.minutes === null ? "" : minutesWords(title.minutes);
+  return {
+    title: title.title,
+    meta: [title.year === null ? "" : String(title.year), length, title.genres.slice(0, 3).join(", ")].filter((part) => part !== "").join(" · "),
+    overview: title.overview ?? "",
+    url: posterUrl(title.poster),
+    playing,
+    apps: cardApps(title.sessions),
+    seasons: title.seasons.map((season) => ({ name: season.name, episodes: season.episodes.map((one) => ({ id: one.id, label: `${one.episode === null ? "" : `${one.episode}. `}${one.title}${one.minutes === null ? "" : ` · ${minutesWords(one.minutes)}`}`, played: one.played, chosen: playing !== null && one.id === playing.id })) })),
+  };
+}
+
+/**
+ * @param {{ fromMinutes: number }} playing
+ * @param {boolean} fromStart
+ * @returns {string}
+ */
+export function fromWords(playing, fromStart) {
+  return fromStart || playing.fromMinutes === 0 ? "from the start" : `from ${minutesWords(playing.fromMinutes)} in`;
+}
+
+/**
+ * @param {unknown} reply
+ * @param {string} name
+ * @returns {string}
+ */
+export function playAnswer(reply, name) {
+  if (!isObject(reply) || typeof reply.state !== "string") return "Couldn't read the hub's answer.";
+  if (reply.ok === true && reply.state === "playing") return `Playing on ${name}.`;
+  const why = typeof reply.why === "string" && reply.why.length <= 120 && !hidden.test(reply.why) ? reply.why : "";
+  if (reply.state === "no answer") return `${name} was asked but didn't start: its Jellyfin app may not take remote play.`;
+  if (reply.state === "refused") return `${name} doesn't take remote play.`;
+  if (reply.state === "not ready") return `${name} isn't open any more.`;
+  return why === "" ? `Couldn't play on ${name}.` : `Couldn't play on ${name}: ${why}.`;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {CardVideo[]}
+ */
+export function readVideos(value) {
+  const list = isObject(value) && Array.isArray(value.channels) ? value.channels.flatMap((channel) => (isObject(channel) && Array.isArray(channel.videos) ? channel.videos : [])) : isObject(value) && Array.isArray(value.videos) ? value.videos : [];
+  return list.slice(0, 80).flatMap((one) => {
+    if (!isObject(one) || typeof one.id !== "string" || !/^[0-9A-Za-z_-]{11}$/.test(one.id) || typeof one.title !== "string" || one.title.length === 0 || one.title.length > 100 || hidden.test(one.title)) return [];
+    const channel = typeof one.channel === "string" && one.channel.length <= 40 && !hidden.test(one.channel) ? one.channel : "";
+    return [{ id: one.id, title: one.title, channel, url: `https://www.youtube.com/watch?v=${one.id}`, poster: posterUrl(`youtube-video-${one.id}`) }];
+  });
+}
+
+/**
+ * @param {string} text
+ * @returns {string | null}
+ */
+export function queryOf(text) {
+  const query = text.replace(/\s+/g, " ").trim();
+  return query.length >= 1 && query.length <= queryMost && !hidden.test(query) ? query : null;
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+function byId(id) {
+  const element = document.getElementById(id);
+  if (element === null) throw new Error(`Missing #${id}`);
+  return element;
+}
+
+/**
+ * @param {string} tag
+ * @param {string} className
+ * @param {string} [text]
+ * @returns {HTMLElement}
+ */
+function make(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className !== "") element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+/**
+ * @param {Response} response
+ * @returns {Promise<unknown>}
+ */
+async function bodyOf(response) {
+  return response.json().catch(() => null);
+}
+
+/**
+ * @param {unknown} body
+ * @param {number} status
+ * @returns {string}
+ */
+function reasonOf(body, status) {
+  return isObject(body) && typeof body.error === "string" && body.error.length <= 200 ? body.error : `the API replied ${status}`;
+}
+
+/**
+ * @param {string | null} url
+ * @returns {HTMLElement}
+ */
+function poster(url) {
+  const box = make("span", "lib-poster");
+  box.setAttribute("aria-hidden", "true");
+  if (url !== null) {
+    const image = /** @type {HTMLImageElement} */ (make("img", "lib-image"));
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.referrerPolicy = "no-referrer";
+    image.src = url;
+    image.addEventListener("error", () => image.remove(), { once: true });
+    box.append(image);
+  }
+  return box;
+}
+
+/**
+ * @param {{ features: () => { library?: boolean, libraryPlay?: boolean, libraryPhone?: boolean, libraryYoutube?: boolean, libraryWall?: boolean } | null }} options
+ */
+export function createLibraryCard(options) {
+  const card = byId("lib-card");
+  const status = byId("lib-status");
+  const shelvesBox = byId("lib-shelves");
+  const searchForm = /** @type {HTMLFormElement} */ (byId("lib-search-form"));
+  const searchText = /** @type {HTMLInputElement} */ (byId("lib-search-text"));
+  const sheet = byId("lib-sheet");
+  const back = /** @type {HTMLButtonElement} */ (byId("lib-back"));
+  const sheetPoster = byId("lib-sheet-poster");
+  const sheetTitle = byId("lib-sheet-title");
+  const sheetMeta = byId("lib-sheet-meta");
+  const sheetOverview = byId("lib-sheet-overview");
+  const sheetNext = byId("lib-sheet-next");
+  const fromStart = /** @type {HTMLInputElement} */ (byId("lib-from-start"));
+  const apps = byId("lib-apps");
+  const wallButton = /** @type {HTMLButtonElement} */ (byId("lib-show-wall"));
+  const phoneButton = /** @type {HTMLButtonElement} */ (byId("lib-play-phone"));
+  const video = /** @type {HTMLVideoElement} */ (byId("lib-video"));
+  const answer = byId("lib-answer");
+  const episodes = byId("lib-episodes");
+  const youtubeBox = byId("lib-youtube");
+  const youtubeForm = /** @type {HTMLFormElement} */ (byId("lib-youtube-form"));
+  const youtubeText = /** @type {HTMLInputElement} */ (byId("lib-youtube-text"));
+  const youtubeList = byId("lib-youtube-list");
+  const youtubeStatus = byId("lib-youtube-status");
+  /** @type {{ at: number, title: Title | null, chosen: string | null, asked: number, searching: boolean }} */
+  const state = { at: 0, title: null, chosen: null, asked: 0, searching: false };
+
+  const features = () => options.features() ?? {};
+
+  /**
+   * @param {CardShelf[]} shelves
+   */
+  function drawShelves(shelves) {
+    shelvesBox.replaceChildren(
+      ...shelves.map((shelf) => {
+        const box = make("section", "lib-shelf");
+        box.setAttribute("aria-label", shelf.name);
+        box.append(make("h3", "lib-shelf-name", shelf.name));
+        const row = make("div", "lib-row");
+        row.append(
+          ...shelf.tiles.map((tile) => {
+            if (tile.youtube) {
+              const link = /** @type {HTMLAnchorElement} */ (make("a", "lib-tile lib-youtube-tile"));
+              link.href = `https://www.youtube.com/watch?v=${tile.id}`;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.append(poster(tile.url), make("span", "lib-tile-title", tile.title), make("span", "lib-tile-sub", tile.sub));
+              return link;
+            }
+            const button = /** @type {HTMLButtonElement} */ (make("button", "lib-tile"));
+            button.type = "button";
+            button.setAttribute("aria-label", tile.title);
+            button.append(poster(tile.url), make("span", "lib-tile-title", tile.title), make("span", "lib-tile-sub", tile.sub));
+            button.addEventListener("click", () => void openTitle(tile.id));
+            return button;
+          }),
+        );
+        box.append(row);
+        return box;
+      }),
+    );
+  }
+
+  async function loadShelves() {
+    if (features().library !== true) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    state.at = Date.now();
+    try {
+      const response = await fetch("/api/library", { cache: "no-store" });
+      const body = await bodyOf(response);
+      const shelves = response.ok ? readShelves(body) : null;
+      if (shelves === null) {
+        status.textContent = `Couldn't load the library: ${reasonOf(body, response.status)}.`;
+        state.at = 0;
+        return;
+      }
+      status.textContent = shelves.source.state === "ok" ? [shelves.counts.films === null ? "" : `${shelves.counts.films} films`, shelves.counts.shows === null ? "" : `${shelves.counts.shows} shows`].filter((part) => part !== "").join(" · ") : `Jellyfin couldn't be read: ${shelves.source.why ?? "couldn't check"}.`;
+      drawShelves(cardShelves(shelves));
+    } catch {
+      status.textContent = "Couldn't reach the API.";
+      state.at = 0;
+    }
+  }
+
+  /**
+   * @param {string} id
+   */
+  async function openTitle(id) {
+    const asked = ++state.asked;
+    sheet.hidden = false;
+    shelvesBox.hidden = true;
+    searchForm.hidden = true;
+    sheetTitle.textContent = "Loading...";
+    for (const box of [sheetMeta, sheetOverview, sheetNext, answer]) box.textContent = "";
+    apps.replaceChildren();
+    episodes.replaceChildren();
+    sheetPoster.replaceChildren();
+    stopVideo();
+    state.chosen = null;
+    try {
+      const response = await fetch(`/api/library/titles/${encodeURIComponent(id)}`, { cache: "no-store" });
+      const body = await bodyOf(response);
+      if (asked !== state.asked) return;
+      const title = response.ok ? readTitle(body) : null;
+      if (title === null) {
+        sheetTitle.textContent = `Couldn't open it: ${reasonOf(body, response.status)}.`;
+        return;
+      }
+      state.title = title;
+      drawSheet();
+    } catch {
+      if (asked === state.asked) sheetTitle.textContent = "Couldn't reach the API.";
+    }
+  }
+
+  function drawSheet() {
+    const title = state.title;
+    if (title === null) return;
+    const view = titleSheet(title, state.chosen);
+    const on = features();
+    sheetPoster.replaceChildren(poster(view.url));
+    sheetTitle.textContent = view.title;
+    sheetMeta.textContent = view.meta;
+    sheetOverview.textContent = view.overview;
+    sheetNext.textContent = view.playing === null ? "Nothing in this to play yet." : `${view.playing.label}, ${fromWords(view.playing, fromStart.checked)}`;
+    apps.replaceChildren(
+      ...(on.libraryPlay === true
+        ? view.apps.length === 0
+          ? [make("li", "lib-app-none", "No Jellyfin app is open. Open Jellyfin on the projector or another device, then try again.")]
+          : view.apps.map((app) => {
+              const line = make("li", `lib-app${app.ready ? "" : " lib-app-off"}`);
+              const button = /** @type {HTMLButtonElement} */ (make("button", "lib-play", `Play on ${app.name}`));
+              button.type = "button";
+              button.disabled = !app.ready || view.playing === null;
+              button.addEventListener("click", () => void play(app));
+              line.append(button, make("span", "lib-app-word", app.word));
+              return line;
+            })
+        : []),
+    );
+    wallButton.hidden = on.libraryWall !== true;
+    phoneButton.hidden = on.libraryPhone !== true || view.playing === null;
+    episodes.replaceChildren(
+      ...view.seasons.map((season) => {
+        const box = make("details", "lib-season");
+        if (season.episodes.some((one) => one.chosen)) box.setAttribute("open", "");
+        box.append(make("summary", "lib-season-name", season.name));
+        const list = make("ol", "lib-episode-list");
+        list.append(
+          ...season.episodes.map((one) => {
+            const item = make("li", `lib-episode${one.played ? " lib-watched" : ""}${one.chosen ? " lib-chosen" : ""}`);
+            const pick = /** @type {HTMLButtonElement} */ (make("button", "lib-episode-pick", one.label));
+            pick.type = "button";
+            pick.addEventListener("click", () => {
+              state.chosen = one.id;
+              drawSheet();
+            });
+            item.append(pick);
+            return item;
+          }),
+        );
+        box.append(list);
+        return box;
+      }),
+    );
+  }
+
+  /**
+   * @param {CardApp} app
+   */
+  async function play(app) {
+    const title = state.title;
+    if (title === null) return;
+    const view = titleSheet(title, state.chosen);
+    if (view.playing === null) return;
+    answer.textContent = `Asking ${app.name}...`;
+    for (const button of apps.querySelectorAll("button")) /** @type {HTMLButtonElement} */ (button).disabled = true;
+    try {
+      const response = await fetch("/api/library/play", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: view.playing.id, sessionId: app.id, ...(fromStart.checked ? { fromStart: true } : {}) }) });
+      answer.textContent = playAnswer(await bodyOf(response), app.name);
+    } catch {
+      answer.textContent = "Couldn't reach the API.";
+    }
+    const reread = await fetch(`/api/library/titles/${encodeURIComponent(title.id)}`, { cache: "no-store" }).then(bodyOf).catch(() => null);
+    const fresh = readTitle(reread);
+    if (fresh !== null && state.title?.id === fresh.id) {
+      state.title = fresh;
+      const said = answer.textContent;
+      drawSheet();
+      answer.textContent = said;
+    }
+  }
+
+  function stopVideo() {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    video.hidden = true;
+  }
+
+  function closeSheet() {
+    state.asked += 1;
+    state.title = null;
+    stopVideo();
+    sheet.hidden = true;
+    shelvesBox.hidden = false;
+    searchForm.hidden = false;
+  }
+
+  back.addEventListener("click", closeSheet);
+  fromStart.addEventListener("change", drawSheet);
+
+  wallButton.addEventListener("click", async () => {
+    const title = state.title;
+    if (title === null) return;
+    answer.textContent = "Putting it on the wall...";
+    try {
+      const response = await fetch("/api/library/show", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: title.id }) });
+      const body = await bodyOf(response);
+      answer.textContent = response.ok ? "On the wall for two minutes." : `Couldn't put it on the wall: ${reasonOf(body, response.status)}.`;
+    } catch {
+      answer.textContent = "Couldn't reach the API.";
+    }
+  });
+
+  phoneButton.addEventListener("click", () => {
+    const title = state.title;
+    if (title === null) return;
+    const view = titleSheet(title, state.chosen);
+    if (view.playing === null) return;
+    video.hidden = false;
+    video.src = `/api/library/stream/${encodeURIComponent(view.playing.id)}`;
+    const start = fromStart.checked ? 0 : view.playing.fromMinutes * 60;
+    if (start > 0) video.addEventListener("loadedmetadata", () => { if (video.seekable.length > 0 && video.seekable.end(0) > start) video.currentTime = start; }, { once: true });
+    void video.play().catch(() => undefined);
+    answer.textContent = "Playing on this phone. Files Jellyfin has to convert can't be skipped through.";
+  });
+
+  video.addEventListener("error", () => {
+    if (!video.hidden) answer.textContent = "This phone couldn't play it.";
+  });
+
+  searchForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const query = queryOf(searchText.value);
+    if (query === null || state.searching) return;
+    state.searching = true;
+    status.textContent = "Searching...";
+    try {
+      const response = await fetch(`/api/library/search?${new URLSearchParams({ q: query }).toString()}`, { cache: "no-store" });
+      const body = await bodyOf(response);
+      if (!response.ok) {
+        status.textContent = `Couldn't search: ${reasonOf(body, response.status)}.`;
+        return;
+      }
+      const items = readItems(body);
+      status.textContent = items.length === 0 ? "Nothing in the library matches that." : `${items.length} found`;
+      drawShelves(cardShelves({ kind: "library", source: { state: "ok", why: null }, counts: { films: null, shows: null }, shelves: [{ id: "found", name: `Found for “${query}”`, kind: "genre", total: null, items }], sessions: [], youtube: { state: "off", why: null } }));
+      state.at = Date.now();
+    } catch {
+      status.textContent = "Couldn't reach the API.";
+    } finally {
+      state.searching = false;
+    }
+  });
+
+  /**
+   * @param {CardVideo[]} videos
+   */
+  function drawVideos(videos) {
+    youtubeList.replaceChildren(
+      ...videos.map((one) => {
+        const item = make("li", "lib-video-line");
+        const link = /** @type {HTMLAnchorElement} */ (make("a", "lib-video-link"));
+        link.href = one.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.append(poster(one.poster), make("span", "lib-video-title", one.title), make("span", "lib-video-channel", one.channel));
+        item.append(link);
+        return item;
+      }),
+    );
+  }
+
+  async function loadYoutube() {
+    youtubeBox.hidden = features().libraryYoutube !== true;
+    if (youtubeBox.hidden) return;
+    try {
+      const response = await fetch("/api/library/youtube", { cache: "no-store" });
+      const body = await bodyOf(response);
+      if (!response.ok) {
+        youtubeStatus.textContent = `Couldn't load YouTube: ${reasonOf(body, response.status)}.`;
+        return;
+      }
+      const source = isObject(body) && isObject(body.source) ? body.source : {};
+      youtubeStatus.textContent = source.state === "failed" ? `YouTube couldn't be read: ${typeof source.why === "string" ? source.why : "couldn't check"}.` : "Newest from your channels. Videos open in YouTube.";
+      drawVideos(readVideos(body));
+    } catch {
+      youtubeStatus.textContent = "Couldn't reach the API.";
+    }
+  }
+
+  youtubeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const query = queryOf(youtubeText.value);
+    if (query === null) return;
+    youtubeStatus.textContent = "Searching YouTube...";
+    try {
+      const response = await fetch(`/api/library/youtube/search?${new URLSearchParams({ q: query }).toString()}`, { cache: "no-store" });
+      const body = await bodyOf(response);
+      if (!response.ok) {
+        youtubeStatus.textContent = `Couldn't search YouTube: ${reasonOf(body, response.status)}.`;
+        return;
+      }
+      const left = isObject(body) && typeof body.searchesLeft === "number" ? body.searchesLeft : null;
+      youtubeStatus.textContent = left === null ? "From YouTube." : `From YouTube · ${left} searches left today.`;
+      drawVideos(readVideos(body));
+    } catch {
+      youtubeStatus.textContent = "Couldn't reach the API.";
+    }
+  });
+
+  return {
+    refresh() {
+      if (features().library !== true) {
+        card.hidden = true;
+        return;
+      }
+      if (!sheet.hidden || Date.now() - state.at < libraryEveryMs) return;
+      void loadShelves();
+      void loadYoutube();
+    },
+  };
+}

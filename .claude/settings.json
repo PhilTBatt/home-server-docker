@@ -31,7 +31,9 @@
       "mcp__hub__spotify_save",
       "mcp__hub__request_media",
       "mcp__hub__start_slideshow",
-      "mcp__hub__control_slideshow"
+      "mcp__hub__control_slideshow",
+      "mcp__hub__play_library",
+      "mcp__hub__search_youtube"
     ],
     "allow": [
       "mcp__hub__get_status",
@@ -93,6 +95,10 @@
       "mcp__hub__get_play_time",
       "mcp__hub__get_calendar",
       "mcp__hub__get_lockdown",
+      "mcp__hub__get_library_shelves",
+      "mcp__hub__search_library",
+      "mcp__hub__get_library_title",
+      "mcp__hub__get_youtube",
       "WebSearch",
       "WebFetch(domain:www.dell.com)",
       "WebFetch(domain:dl.dell.com)",

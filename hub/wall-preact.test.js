@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -189,4 +189,10 @@ test("the growth page uses only a file with both of its drawing functions, and t
   assert.match(body, /if \(!shown \|\| open === null \|\| drawer === null \|\| !isGrowthPage\(details\)\) return false;/);
   assert.ok(body.indexOf("const shown =") < body.indexOf('stage.classList.toggle("cg-shown", shown);') && body.indexOf("return false;") < body.indexOf("drawer.drawGrowth("));
   assert.equal(isViewsName("wall-growth-view"), true);
+});
+
+test("the library's views pass the guard only with both a draw and a forget function", () => {
+  assert.equal(isLibraryDrawer({ drawLibrary: () => {}, forgetLibrary: () => {} }), true);
+  for (const views of [null, {}, { drawLibrary: () => {} }, { forgetLibrary: () => {} }, { drawLibrary: "x", forgetLibrary: () => {} }, { drawPageMap: () => {}, forgetPageMap: () => {} }]) assert.equal(isLibraryDrawer(views), false);
+  assert.equal(isViewsName("wall-library-view"), true);
 });

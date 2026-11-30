@@ -171,6 +171,47 @@
             <li>Loading...</li>
           </ul>
         </section>
+        <section id="lib-card" class="card lib-card" aria-labelledby="lib-heading" hidden>
+          <h2 id="lib-heading">Your library</h2>
+          <p id="lib-status" class="small" aria-live="polite">Loading...</p>
+          <form id="lib-search-form" class="lib-search" role="search">
+            <label for="lib-search-text" class="lib-hidden-label">Search the library</label>
+            <input id="lib-search-text" type="search" maxlength="100" placeholder="Search films and shows" autocomplete="off">
+            <button type="submit">Search</button>
+          </form>
+          <div id="lib-shelves" class="lib-shelves"></div>
+          <div id="lib-sheet" class="lib-sheet" hidden>
+            <button id="lib-back" type="button" class="lib-back">Back to the library</button>
+            <div class="lib-sheet-top">
+              <div id="lib-sheet-poster" class="lib-sheet-poster"></div>
+              <div class="lib-sheet-words">
+                <h3 id="lib-sheet-title" class="lib-sheet-title"></h3>
+                <p id="lib-sheet-meta" class="small"></p>
+              </div>
+            </div>
+            <p id="lib-sheet-overview" class="lib-overview"></p>
+            <p id="lib-sheet-next" class="lib-next"></p>
+            <label class="lib-check"><input id="lib-from-start" type="checkbox"> Start from the beginning</label>
+            <ul id="lib-apps" class="lib-apps"></ul>
+            <div class="lib-more-buttons">
+              <button id="lib-show-wall" type="button" hidden>Show on the wall</button>
+              <button id="lib-play-phone" type="button" hidden>Play on this phone</button>
+            </div>
+            <video id="lib-video" class="lib-video" controls playsinline preload="metadata" hidden></video>
+            <p id="lib-answer" class="small" aria-live="polite"></p>
+            <div id="lib-episodes" class="lib-episodes"></div>
+          </div>
+          <div id="lib-youtube" class="lib-youtube" hidden>
+            <h3>YouTube</h3>
+            <form id="lib-youtube-form" class="lib-search" role="search">
+              <label for="lib-youtube-text" class="lib-hidden-label">Search YouTube</label>
+              <input id="lib-youtube-text" type="search" maxlength="100" placeholder="Search YouTube" autocomplete="off">
+              <button type="submit">Search</button>
+            </form>
+            <p id="lib-youtube-status" class="small" aria-live="polite"></p>
+            <ul id="lib-youtube-list" class="lib-youtube-list"></ul>
+          </div>
+        </section>
         <section class="card">
           <h2>Library</h2>
           <p id="library">Loading...</p>

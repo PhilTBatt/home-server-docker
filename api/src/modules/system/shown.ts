@@ -9,6 +9,11 @@ const shownSources = {
   projectsR9: (config: Config) => config.projects.repos.length > 0 && config.wall.projectsR9 === true,
   calendar: (config: Config) => config.google?.calendar === true,
   mail: (config: Config) => config.google?.gmail === true,
+  library: (config: Config) => config.library !== undefined,
+  libraryPlay: (config: Config) => config.library?.play === true,
+  libraryPhone: (config: Config) => config.library?.phone === true,
+  libraryYoutube: (config: Config) => config.library !== undefined && config.library.youtube !== null,
+  libraryWall: (config: Config) => config.library !== undefined && config.features.wall && config.wall.preact === true && config.wall.library === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

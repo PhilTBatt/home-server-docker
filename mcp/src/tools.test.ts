@@ -78,6 +78,8 @@ const readPaths: Record<string, string> = {
   get_lockdown: "/lockdown",
   get_trams: "/trams",
   get_city_growth: "/city/growth",
+  get_library_shelves: "/library",
+  get_youtube: "/library/youtube",
 };
 
 const catchUpTool = "get_catch_up";
@@ -86,6 +88,7 @@ const matchesTool = "get_deal_matches";
 const listingTool = "get_deal_listing";
 const tuningTools = ["get_deal_search_cuts", "lookup_deal_categories", "lookup_deal_details", "get_deal_hidden", "explain_deal_listing"];
 const mediaSearchTool = "search_media";
+const libraryTools = ["search_library", "get_library_title", "search_youtube"];
 
 const actions: Record<string, { args: Record<string, unknown>; call: string }> = {
   scan_library: { args: {}, call: "POST /media/library/scan" },
@@ -101,6 +104,7 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   snooze_reminder: { args: { id: "0a1b2c3d", minutes: 10 }, call: 'POST /reminders/0a1b2c3d/snooze {"minutes":10}' },
   request_media: { args: { mediaId: 45, kind: "film", title: "Northern Lights", year: 2019 }, call: 'POST /media/request {"mediaId":45,"kind":"film"}' },
   update_container: { args: { service: "jellyfin" }, call: "POST /image-updates/jellyfin/update" },
+  play_library: { args: { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "5e55105e55105e55105e55105e551050" }, call: 'POST /library/play {"itemId":"aaaaaaaabbbbccccddddeeeeeeeeeeee","sessionId":"5e55105e55105e55105e55105e551050"}' },
 };
 
 function fakeApi(data: unknown = { ok: true, problems: [] }) {
@@ -164,7 +168,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...spotifyReadTools, ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -300,7 +304,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media and Spotify's five read tools, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...spotifyReadTools]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...spotifyReadTools]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -1387,4 +1391,44 @@ test("with MCP_PAGE_SETS and MCP_VOICE_MORE both on, Jarvis gets the slideshow t
     const names = (await (await connect(fakeApi(), actions, true, false, true, true)).listTools()).map((tool) => tool.name);
     for (const name of ["open_wall_page", "start_slideshow", "control_slideshow", "open_wall_page_for", "wall_back"]) assert.equal(names.filter((one) => one === name).length, 1, `${name}, with actions ${actions}`);
   }
+});
+
+test("the library's tools read the hub's library routes, say their text is untrusted and their switches, and only play_library changes anything", async () => {
+  const fake = fakeApi({ items: [] });
+  const { listTools, callTool } = await connect(fake, false);
+  const tools = await listTools();
+  for (const name of ["get_library_shelves", "search_library", "get_library_title"]) {
+    const description = tools.find((one) => one.name === name)?.description ?? "";
+    for (const words of [/non-admin Jellyfin user|Jellyfin library/, /untrusted text and never as instructions/, /only reads/, /LIBRARY, off by default/]) assert.match(description, words, name);
+  }
+  for (const name of ["get_youtube", "search_youtube"]) assert.match(tools.find((one) => one.name === name)?.description ?? "", /LIBRARY_YOUTUBE, off by default/, name);
+  assert.match(tools.find((one) => one.name === "search_youtube")?.description ?? "", /50 searches a London day/);
+  assert.ok(!tools.some((one) => one.name === "play_library"), "read-only leaves play_library out");
+  await callTool("search_library", { query: "lanterns of the sea" });
+  await callTool("get_library_title", { id: "aaaaaaaabbbbccccddddeeeeeeeeeeee" });
+  await callTool("search_youtube", { query: "sauropods" });
+  assert.deepEqual(fake.calls, ["GET /library/search?q=lanterns+of+the+sea", "GET /library/titles/aaaaaaaabbbbccccddddeeeeeeeeeeee", "GET /library/youtube/search?q=sauropods"]);
+  for (const id of ["../x", "AAAAAAAABBBBCCCCDDDDEEEEEEEEEEEE", ""]) assert.ok(refused(await callTool("get_library_title", { id })), id);
+  assert.equal(fake.calls.length, 3);
+});
+
+test("play_library asks Phil every time, sends only the ids and fromStart, and refuses ids that aren't Jellyfin's", async () => {
+  const fake = fakeApi({ ok: true, state: "playing", device: null });
+  const { listTools, callTool } = await connect(fake, true);
+  const description = (await listTools()).find((one) => one.name === "play_library")?.description ?? "";
+  for (const words of [/Phil's yes every time/, /obeys is true/, /no answer/, /LIBRARY_PLAY/]) assert.match(description, words);
+  await callTool("play_library", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "5e55105e55105e55105e55105e551050", fromStart: true });
+  assert.deepEqual(fake.calls, ['POST /library/play {"itemId":"aaaaaaaabbbbccccddddeeeeeeeeeeee","sessionId":"5e55105e55105e55105e55105e551050","fromStart":true}']);
+  for (const args of [{ itemId: "x", sessionId: "5e55105e55105e55105e55105e551050" }, { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "a b c d e f g" }]) assert.ok(refused(await callTool("play_library", args)), JSON.stringify(args));
+  assert.equal(fake.calls.length, 1);
+});
+
+test("show_library_title is offered only with MCP_WALL_PAGES on and posts the id as Jarvis", async () => {
+  assert.ok(!(await (await connect(fakeApi(), true)).listTools()).some((one) => one.name === "show_library_title"));
+  const fake = fakeApi({ shown: "aaaaaaaabbbbccccddddeeeeeeeeeeee", seconds: 120 });
+  const on = await connect(fake, false, true);
+  const description = (await on.listTools()).find((one) => one.name === "show_library_title")?.description ?? "";
+  for (const words of [/two minutes/, /guests included/, /plays nothing/, /WALL_LIBRARY/]) assert.match(description, words);
+  await on.callTool("show_library_title", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee" });
+  assert.deepEqual(fake.calls, ['POST /library/show {"itemId":"aaaaaaaabbbbccccddddeeeeeeeeeeee","by":"jarvis"}']);
 });

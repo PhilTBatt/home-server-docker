@@ -12,12 +12,13 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
 import { cityView, isCityMap } from "./wall-city.js";
 import { growthView, isGrowthPage } from "./wall-growth.js";
+import { libraryView, readLibraryPage } from "./wall-library.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -88,6 +89,7 @@ fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
 fullPages.push("cw-shown");
+fullPages.push("lb-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -720,7 +722,8 @@ function showCard(now) {
   const mailShown = showMail(open, now);
   const setsShown = showSets(open, now);
   const growthShown = showGrowth(open, now);
-  if (setsShown || trainsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const libraryShown = showLibrary(open, now);
+  if (setsShown || trainsShown || memoryShown || libraryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2640,6 +2643,42 @@ function showProjects(open, now) {
   setText(byId("pj-problem"), view.problem);
   byId("pj-problem").hidden = view.problem === "";
   setText(byId("pj-note"), view.note);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showLibrary(open, now) {
+  const box = byId("library");
+  const page = open?.page.id === "library" ? readLibraryPage(detailsShown(detail, "library", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("lb-shown", shown);
+  box.hidden = !shown;
+  const views = shown ? preactPages.viewsFor(state.picture, "wall-library-view") : preactPages.loaded("wall-library-view");
+  const drawer = isLibraryDrawer(views) ? views : null;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      if (drawer !== null) drawer.forgetLibrary(byId("lb-box"));
+      for (const id of ["lb-counts", "lb-problem", "lb-note"]) setText(byId(id), "");
+    }
+    return false;
+  }
+  setText(byId("lb-by"), byLine(open.page.by) || "On the wall");
+  byId("lb-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = libraryView(page);
+  const key = `${drawer === null ? "waiting" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("lb-on-title", view.look === "title");
+  setText(byId("lb-counts"), view.counts);
+  setText(byId("lb-problem"), view.look === "shelves" ? view.problem : "");
+  byId("lb-problem").hidden = view.look !== "shelves" || view.problem === "";
+  setText(byId("lb-note"), drawer === null ? "Opening the library\u2026" : view.note);
+  if (drawer !== null) drawer.drawLibrary(byId("lb-box"), view);
   return true;
 }
 
