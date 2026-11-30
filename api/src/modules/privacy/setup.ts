@@ -17,6 +17,7 @@ import { dataDir } from "../modes/setup.js";
 import type { DayTally } from "../daymap/tally.js";
 import { dayMapFolder, tallyDays, tallyFile } from "../daymap/tally.js";
 import type { Location } from "../location/location.js";
+import { mostEntries as notebookMost, notebookFolder, type Notebook } from "../notebook/book.js";
 import { mostDays as locationSummaryDays } from "../location/location.js";
 import { locationFolder } from "../location/store.js";
 import { keptDays as patternDays } from "../patterns/patterns.js";
@@ -42,11 +43,13 @@ export type StoreParts = {
   location?: { reader: Location; keepDays: number };
   deckbuilder?: Deckbuilder;
   dayTally?: DayTally;
-  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string; dayTally?: string };
+  notebook?: Notebook;
+  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string; dayTally?: string; notebook?: string };
 };
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
 export const guidesNoForget = "They're your own guide prices from searches.json: change or remove a search there and its history goes";
+export const notebookNoForget = "It's your own record of boards, prints and experiments: delete an entry from the Lab tab, and copies sent to the brain stay there";
 export const diaryNoForget = "The diary's notes are in the brain's inbox, and the hub never deletes a note there: file or delete them in the brain yourself";
 
 function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
@@ -73,7 +76,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally, notebook } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -317,6 +320,21 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
         await dayTally.forget();
         return "forgot";
       },
+    });
+  }
+  if (notebook !== undefined) {
+    stores.push({
+      id: "notebook",
+      title: "The lab notebook",
+      holds: "Each entry you logged: its kind, title, notes, time and up to 6 photos, with their Exif stripped",
+      kept: `Until you delete it, at most ${notebookMost} entries`,
+      place: "disk",
+      async count() {
+        const held = await notebook.list().catch(() => null);
+        const oldest = held === null || held.length === 0 ? null : held.map((entry) => entry.at).sort()[0];
+        return { items: held?.length ?? null, unit: "entries", bytes: await bytesOn([files.notebook ?? notebookFolder]), oldest };
+      },
+      noForget: notebookNoForget,
     });
   }
   if (jarvis !== undefined) stores.push(jarvisStore(jarvis, "answers"), jarvisStore(jarvis, "look-ups"));

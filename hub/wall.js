@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -60,6 +60,7 @@ import { isMissionPage, missionView } from "./wall-mission.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
 import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
+import { isNotebookPage, notebookView } from "./wall-notebook.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
 import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
@@ -99,7 +100,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "dg-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "nbw-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "dg-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -776,7 +777,8 @@ function showCard(now) {
   const wrappedShownNow = showWrapped(open, now);
   const diagnosticsShown = showDiagnostics(open, now);
   const missionShown = showMission(open, now);
-  if (setsShown || trainsShown || memoryShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const notebookShown = showNotebook(open, now);
+  if (setsShown || trainsShown || memoryShown || notebookShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3145,6 +3147,46 @@ function showDiagnostics(open, now) {
   setText(byId("dg-guest"), view.guest);
   setText(byId("dg-note"), view.note);
   if (drawer !== null) drawer.drawDiagnostics(byId("dg-body"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showNotebook(open, now) {
+  const box = byId("notebook");
+  const got = open?.page.id === "notebook" ? detailsShown(detail, "notebook", Date.now()) : null;
+  const page = isNotebookPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("nbw-shown", shown);
+  box.hidden = !shown;
+  const cards = byId("nbw-cards");
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      const loaded = preactPages.loaded("wall-notebook-view");
+      if (isNotebookDrawer(loaded)) loaded.forgetNotebook(cards);
+      cards.replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("nbw-by"), byLine(open.page.by) || "On the wall");
+  byId("nbw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-notebook-view");
+  const drawer = isNotebookDrawer(views) ? views : null;
+  const view = notebookView(page, Date.now());
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("nbw-counts"), view.counts);
+  setText(byId("nbw-note"), view.note);
+  if (drawer !== null) {
+    drawer.drawNotebook(cards, view);
+    return true;
+  }
+  cards.replaceChildren(line("nbw-empty", "Loading the lab notebook's page. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
   return true;
 }
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -276,4 +276,9 @@ test("the room in 3D is drawn only by its Preact file, with both its functions, 
   assert.match(body, /if \(drawer !== null\) drawer\.drawRoomTwin\(byId\("rt-body"\), view\);/);
   assert.match(body, /if \(box\.dataset\.shown !== undefined && isRoomDrawer\(loaded\)\) loaded\.forgetRoomTwin\(byId\("rt-body"\)\);\n    delete box\.dataset\.shown;\n    return false;/, "the 3D view is let go as soon as the page shuts, freeing the screen's graphics memory");
   assert.match(wall, /fullPages\.push\("rt-shown"\);/);
+});
+
+test("the notebook's views file is used only with both of its drawing functions", () => {
+  assert.equal(isNotebookDrawer({ drawNotebook: () => {}, forgetNotebook: () => {} }), true);
+  for (const views of [null, {}, { drawNotebook: () => {} }, { forgetNotebook: () => {} }, { drawNotebook: "x", forgetNotebook: () => {} }, { drawPageMap: () => {}, forgetPageMap: () => {} }]) assert.equal(isNotebookDrawer(views), false);
 });

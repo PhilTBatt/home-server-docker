@@ -2560,6 +2560,67 @@ test("with DOG_LOG on, the features list says so, and the wall's token can neith
   assert.equal((await app.inject({ method: "POST", url: "/dogs", headers: goodHeader, payload: { what: "bathed", by: "phone" } })).statusCode, 400);
 });
 
+test("with LAB_NOTEBOOK off, every /notebook route is a 404 saying how to switch it on, the features list is as it was and the wall has no notebook page", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, preact: true } } });
+  for (const [method, url] of [["GET", "/notebook"], ["POST", "/notebook"], ["POST", "/notebook/search"], ["GET", "/notebook/photos/0123456789abcdef"], ["POST", "/notebook/0123456789ab/brain"], ["DELETE", "/notebook/0123456789ab"]] as const) {
+    const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? {} : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The lab notebook is switched off: set LAB_NOTEBOOK to on in api/.env" }], `${method} ${url}`);
+  }
+  assert.equal("labNotebook" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "notebook"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 404);
+});
+
+test("with LAB_NOTEBOOK on, the hub's token logs and reads, the wall's token only reads photos (never in guest mode) and the page's details, and the page needs WALL_PREACT too", async () => {
+  const { mkdtemp, readdir, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createNotebook } = await import("./modules/notebook/book.js");
+  const { madeJpeg } = await import("./modules/notebook/stand-in.js");
+  const dir = await mkdtemp(join(tmpdir(), "app-notebook-"));
+  const inbox = await mkdtemp(join(tmpdir(), "app-notebook-inbox-"));
+  try {
+    let mode = "normal";
+    const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+    const notebook = createNotebook({ folder: dir });
+    const app = await buildRealApp({ logger: false, config: { ...config, labNotebook: { on: true }, wall: { ...config.wall, preact: true } }, modes, notebook, notebookInbox: inbox });
+    assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().labNotebook, true);
+    const entry = (await app.inject({ method: "POST", url: "/notebook", headers: goodHeader, payload: { kind: "board", title: "Blink board", notes: "Dim" } })).json().entry;
+    const photo = (await app.inject({ method: "POST", url: `/notebook/${entry.id}/photos`, headers: { ...goodHeader, "content-type": "image/jpeg" }, payload: madeJpeg() })).json().photo;
+    assert.equal((await app.inject({ method: "POST", url: `/notebook/${entry.id}/brain`, headers: goodHeader })).statusCode, 201);
+    assert.equal((await readdir(inbox)).length, 1);
+    for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+      assert.equal((await app.inject({ method: "GET", url: "/notebook", ...auth })).statusCode, 401);
+      assert.equal((await app.inject({ method: "POST", url: "/notebook/search", payload: { query: "blink" }, ...auth })).statusCode, 401);
+      assert.equal((await app.inject({ method: "POST", url: "/notebook", payload: { kind: "board", title: "x", notes: "" }, ...auth })).statusCode, 401);
+      assert.equal((await app.inject({ method: "DELETE", url: `/notebook/${entry.id}`, ...auth })).statusCode, 401);
+      assert.equal((await app.inject({ method: "POST", url: `/notebook/${entry.id}/brain`, ...auth })).statusCode, 401);
+    }
+    assert.equal((await app.inject({ method: "GET", url: `/notebook/photos/${photo}`, cookies: { wall_token: wallToken } })).statusCode, 200);
+    assert.equal((await app.inject({ method: "GET", url: `/notebook/photos/${photo}` })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 200);
+    const details = (await app.inject({ method: "GET", url: "/wall/pages/notebook", cookies: { wall_token: wallToken } })).json().details;
+    assert.deepEqual([details.kind, details.count, details.entries[0].title, details.entries[0].photo], ["notebook", 1, "Blink board", photo]);
+    mode = "guest";
+    const guest = (await app.inject({ method: "GET", url: "/wall/pages/notebook", cookies: { wall_token: wallToken } })).json().details;
+    assert.deepEqual([guest.guest, guest.entries], [true, []]);
+    assert.equal((await app.inject({ method: "GET", url: `/notebook/photos/${photo}`, cookies: { wall_token: wallToken } })).statusCode, 403);
+    assert.equal((await app.inject({ method: "GET", url: "/notebook", headers: goodHeader })).statusCode, 403, "in guest mode the list isn't read");
+    assert.equal((await app.inject({ method: "POST", url: "/notebook/search", headers: goodHeader, payload: { query: "blink" } })).statusCode, 403, "in guest mode the notebook isn't searched");
+    mode = "normal";
+    const plain = await buildRealApp({ logger: false, config: { ...config, labNotebook: { on: true } }, modes, notebook });
+    assert.equal((await plain.inject({ method: "GET", url: "/notebook", headers: goodHeader })).statusCode, 200, "the notebook itself doesn't need the wall");
+    assert.equal((await plain.inject({ method: "GET", url: `/notebook/photos/${photo}`, headers: goodHeader })).statusCode, 200, "the hub's token reads photos without WALL_PREACT");
+    for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }]) assert.equal((await plain.inject({ method: "GET", url: `/notebook/photos/${photo}`, ...auth })).statusCode, 401, "without WALL_PREACT the wall's token reads no photo");
+    assert.equal((await plain.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 404, "the page is Preact only, so it needs WALL_PREACT=on");
+    const noUpload = await buildRealApp({ logger: false, config: { ...config, labNotebook: { on: true }, features: { ...config.features, memoryUpload: false } }, modes, notebook, notebookInbox: inbox });
+    assert.deepEqual((await noUpload.inject({ method: "POST", url: "/notebook/ffffffffffff/brain", headers: goodHeader })).json(), { error: "Sending to the brain's inbox is switched off: set MEMORY_UPLOAD to on in api/.env" });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(inbox, { recursive: true, force: true });
+  }
+});
+
 test("with OFFICE_DAYS empty, /office-days is a 404 even when office days are passed in; set, the hub's token reads and changes it and the wall's token can't", async () => {
   const { createOfficeDays } = await import("./modules/office/days.js");
   const office = createOfficeDays({ settings: { days: ["tue"] }, store: { load: async () => "missing", save: async () => {} } });

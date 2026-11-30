@@ -29,6 +29,7 @@ export const preactFolder = "./dist/";
  * @typedef {import("./wall-diagnostics.js").DiagnosticsView} DiagnosticsView
  * @typedef {{ drawDiagnostics: (box: HTMLElement, view: DiagnosticsView) => void, forgetDiagnostics: (box: HTMLElement) => void }} DiagnosticsDrawer
  * @typedef {{ drawRoomTwin: (box: HTMLElement, view: import("./room-twin.js").RoomWallView) => void, forgetRoomTwin: (box: HTMLElement) => void }} RoomDrawer
+ * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -287,4 +288,12 @@ export function isDiagnosticsDrawer(views) {
  */
 export function isRoomDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawRoomTwin?: unknown }} */ (views).drawRoomTwin) === "function" && typeof (/** @type {{ forgetRoomTwin?: unknown }} */ (views).forgetRoomTwin) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is NotebookDrawer}
+ */
+export function isNotebookDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawNotebook?: unknown }} */ (views).drawNotebook) === "function" && typeof (/** @type {{ forgetNotebook?: unknown }} */ (views).forgetNotebook) === "function";
 }

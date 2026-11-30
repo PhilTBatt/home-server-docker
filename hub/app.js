@@ -34,6 +34,7 @@ import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { createProjectsTab } from "./projects-tab.js";
 import { createLibraryCard } from "./library-card.js";
+import { createNotebookTab } from "./notebook-tab.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -154,6 +155,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [forecastHere]
  * @property {boolean} [dayMap]
  * @property {boolean} [wrapped]
+ * @property {boolean} [labNotebook]
  * @property {boolean} [wand]
  * @property {boolean} [touch]
  * @property {boolean} [cast]
@@ -639,9 +641,10 @@ const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", w
 /** @type {number | undefined} */ let phoneRingingTimer;
 let lastTrainAt = 0;
 const trainEveryMs = 120_000;
-const tabNames = ["home", "media", "deals", "server", "wand", "deck", "projects"];
+const tabNames = ["home", "media", "deals", "server", "wand", "deck", "projects", "notebook"];
 const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures });
+const notebookTab = createNotebookTab();
 const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
@@ -2441,6 +2444,7 @@ function showTab(name) {
   deckTab(name === "deck");
   if (name === "projects" && knownFeatures?.projects === true) projectsTab.shown();
   if (name === "media") libraryCard.refresh();
+  if (name === "notebook") notebookTab.shown();
   if (name === "home") refreshHome();
 }
 
@@ -2489,6 +2493,9 @@ function showHome(features) {
   showDogs(features.dogLog === true);
   showFootball(features.football === true);
   showDeckbuilder(features.deckbuilder === true);
+  notebookTab.show(features.labNotebook === true);
+  if (features.labNotebook !== true && !byId("tab-notebook").hidden) showTab("home");
+  else if (features.labNotebook === true && !byId("tab-notebook").hidden) notebookTab.shown();
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   commuteCard.hidden = features.commute !== true;

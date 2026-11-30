@@ -15846,6 +15846,269 @@ body.big-timer .so-tag {
   }
 }
 
+.nbw-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --nbw-said: #b794f6;
+  --nbw-line: #1a2333;
+  --nbw-ground: #03060a;
+  --nbw-dim: #8a96a8;
+  --nbw-tone: var(--accent);
+}
+
+.nbw-page[hidden] {
+  display: none;
+}
+
+.stage.nbw-shown > .system,
+.stage.nbw-shown > .jarvis,
+.stage.nbw-shown > .top,
+.stage.nbw-shown > .clock,
+.stage.nbw-shown > .middle,
+.stage.nbw-shown > .morning,
+.stage.nbw-shown > .quiet {
+  opacity: 0;
+}
+
+.nbw-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nbw-by {
+  font-size: 14px;
+  color: var(--nbw-said);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.nbw-heading {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.nbw-counts {
+  position: absolute;
+  right: 32px;
+  top: 44px;
+  max-width: 700px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--nbw-dim);
+  text-align: right;
+}
+
+.nbw-cards {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 104px;
+  bottom: 70px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 26px 14px;
+}
+
+.nbw-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 14px;
+  border: 1.5px solid var(--nbw-line);
+  background: var(--nbw-ground);
+}
+
+.nbw-card::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: -16px;
+  top: -14px;
+  height: 2px;
+  background: var(--nbw-line);
+}
+
+.nbw-card:nth-child(4n)::before {
+  right: 6px;
+}
+
+.nbw-card::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: -18px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--nbw-tone);
+}
+
+.nbw-board {
+  --nbw-tone: #5ee3b0;
+}
+
+.nbw-print {
+  --nbw-tone: #ff9f5a;
+}
+
+.nbw-simulation {
+  --nbw-tone: #8fa8ff;
+}
+
+.nbw-experiment {
+  --nbw-tone: #f5d547;
+}
+
+.nbw-photo {
+  position: relative;
+  flex: 0 0 46%;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  background: #0a111c;
+}
+
+.nbw-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.nbw-no-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nbw-glyph {
+  font-family: var(--heading);
+  font-size: 44px;
+  font-weight: 600;
+  color: var(--nbw-tone);
+  opacity: 0.5;
+}
+
+.nbw-more {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(3, 6, 10, 0.8);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.nbw-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 9px 14px 10px;
+}
+
+.nbw-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nbw-kind {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nbw-tone);
+}
+
+.nbw-when {
+  font-size: 14px;
+  color: var(--nbw-dim);
+  white-space: nowrap;
+}
+
+.nbw-title {
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.nbw-notes {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.nbw-empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  font-size: 16px;
+  color: var(--nbw-dim);
+}
+
+.nbw-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.nbw-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.nbw-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nbw-page {
+    animation: none;
+  }
+
+  .nbw-left {
+    transition: none;
+  }
+}
+
 .ld-title,
 .ld-hint {
   display: none;

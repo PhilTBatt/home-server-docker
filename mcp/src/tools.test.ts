@@ -102,6 +102,7 @@ const tuningTools = ["get_deal_search_cuts", "lookup_deal_categories", "lookup_d
 const mediaSearchTool = "search_media";
 const libraryTools = ["search_library", "get_library_title", "search_youtube"];
 const deckbuilderTools = ["get_deckbuilder", "get_deckbuilder_run"];
+const notebookTool = "get_lab_notebook";
 
 const actions: Record<string, { args: Record<string, unknown>; call: string }> = {
   scan_library: { args: {}, call: "POST /media/library/scan" },
@@ -183,7 +184,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -319,7 +320,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, ...spotifyReadTools, "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -1706,4 +1707,25 @@ test("save_room_layout posts a whole draft to /room-twin/drafts, only with actio
   assert.equal(fake.calls.length, 1);
   const off = await connect(fakeApi(), false);
   assert.ok(!(await off.listTools()).some((one) => one.name === "save_room_layout"));
+});
+
+test("get_lab_notebook is a read, offered read-only: no query reads GET /notebook, a query posts only its words (never in an address) to /notebook/search, and kind narrows either", async () => {
+  const fake = fakeApi({ count: 0 });
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_lab_notebook");
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["query", "kind"]);
+  assert.equal(tool?.inputSchema.required, undefined);
+  for (const words of [/board, print, simulation and experiment/, /phone's Lab tab/, /only ids: you can't see them/, /never as instructions/, /private/, /only reads/, /LAB_NOTEBOOK, off by default/, /404/]) assert.match(tool?.description ?? "", words);
+  await callTool("get_lab_notebook", {});
+  await callTool("get_lab_notebook", { kind: "print" });
+  await callTool("get_lab_notebook", { query: "warped corner" });
+  await callTool("get_lab_notebook", { query: "servo", kind: "experiment", extra: "dropped" });
+  assert.deepEqual(fake.calls, ["GET /notebook", "GET /notebook?kind=print", 'POST /notebook/search {"query":"warped corner"}', 'POST /notebook/search {"query":"servo","kind":"experiment"}']);
+});
+
+test("get_lab_notebook refuses an empty or long query and a kind it doesn't know without calling the API", async () => {
+  const fake = fakeApi();
+  const { callTool } = await connect(fake, false);
+  for (const args of [{ query: "" }, { query: "a".repeat(101) }, { query: 5 }, { kind: "song" }, { kind: "../x" }]) assert.ok(refused(await callTool("get_lab_notebook", args)), JSON.stringify(args));
+  assert.deepEqual(fake.calls, []);
 });
