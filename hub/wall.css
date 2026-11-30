@@ -1533,6 +1533,11 @@ body {
   display: none;
 }
 
+.train-tram {
+  font-size: 14px;
+  color: var(--soft);
+}
+
 .card-time {
   display: block;
   height: 2px;

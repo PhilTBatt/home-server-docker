@@ -325,9 +325,10 @@ export function detailsShown(held, id, now) {
 
 /**
  * @typedef {{ arrives: string | null, leaves: string, expected: string, platform: string | null, minutes: number | null, bus: boolean }} TrainChange
- * @typedef {{ leaves: string, expected: string, late: boolean, cancelled: boolean, bus: boolean, platform: string | null, destination: string | null, arrives: string | null, arrivesExpected: string | null, change: TrainChange | null, tight: boolean }} TrainRow
+ * @typedef {{ leaves: string, platform: string | null, minutes: number, tight: boolean }} TrainTram
+ * @typedef {{ leaves: string, expected: string, late: boolean, cancelled: boolean, bus: boolean, platform: string | null, destination: string | null, arrives: string | null, arrivesExpected: string | null, change: TrainChange | null, tight: boolean, tram?: TrainTram | null }} TrainRow
  * @typedef {{ kind: "trains", from: string, via: string | null, to: string, rows: TrainRow[], updates: number }} TrainDetails
- * @typedef {{ leaves: string, leavesWas: string | null, arrives: string, arrivesWas: string | null, platform: string, status: string, tone: "good" | "warm" | "muted", second: string }} TrainRowView
+ * @typedef {{ leaves: string, leavesWas: string | null, arrives: string, arrivesWas: string | null, platform: string, status: string, tone: "good" | "warm" | "muted", second: string, tram?: string }} TrainRowView
  */
 
 /**
@@ -340,6 +341,23 @@ function isTextOrNull(value) {
 
 /**
  * @param {unknown} value
+ * @returns {value is TrainTram | null}
+ */
+export function isTrainTram(value) {
+  return value === null || (isObject(value) && typeof value.leaves === "string" && isTextOrNull(value.platform) && typeof value.minutes === "number" && typeof value.tight === "boolean");
+}
+
+/**
+ * @param {TrainTram | null} tram
+ * @returns {string}
+ */
+export function tramText(tram) {
+  if (tram === null) return "Tram: none on the board yet";
+  return `Tram ${tram.leaves}${tram.platform === null ? "" : `, platform ${tram.platform}`} (${tram.minutes} min${tram.tight ? ", tight" : ""})`;
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is TrainDetails}
  */
 export function isTrainDetails(value) {
@@ -347,6 +365,7 @@ export function isTrainDetails(value) {
   return value.rows.every((row) => {
     if (!isObject(row) || typeof row.leaves !== "string" || typeof row.expected !== "string" || typeof row.late !== "boolean" || typeof row.cancelled !== "boolean" || !isTextOrNull(row.platform) || !isTextOrNull(row.destination) || !isTextOrNull(row.arrives) || !isTextOrNull(row.arrivesExpected)) return false;
     const change = row.change;
+    if (row.tram !== undefined && !isTrainTram(row.tram)) return false;
     return change === null || (isObject(change) && typeof change.leaves === "string" && typeof change.expected === "string" && isTextOrNull(change.arrives) && isTextOrNull(change.platform) && (change.minutes === null || typeof change.minutes === "number"));
   });
 }
@@ -407,7 +426,7 @@ export function trainRowView(row, via) {
     const parts = [`Change at ${via}: ${change.arrives === null ? "" : `${change.arrives} to `}${out}`, change.platform === null ? "" : `, platform ${change.platform}`, change.minutes === null ? "" : ` (${change.minutes} min)`, change.bus ? ", by bus" : "", row.tight ? ". An earlier one if you run" : ""];
     second = parts.join("");
   } else if (via !== null) second = row.cancelled ? "" : "No connection on the board yet";
-  return { leaves: leaves.shown, leavesWas: leaves.was, arrives: arrives.shown, arrivesWas: arrives.was, platform: row.platform ?? "", status, tone, second };
+  return { leaves: leaves.shown, leavesWas: leaves.was, arrives: arrives.shown, arrivesWas: arrives.was, platform: row.platform ?? "", status, tone, second, ...(row.tram === undefined || row.cancelled ? {} : { tram: tramText(row.tram) }) };
 }
 
 /**

@@ -314,6 +314,12 @@ function trainRowElement(view) {
   second.className = "train-change";
   second.textContent = view.second;
   line.append(main, second);
+  if (view.tram !== undefined) {
+    const tram = document.createElement("span");
+    tram.className = "train-tram";
+    tram.textContent = view.tram;
+    line.append(tram);
+  }
   return line;
 }
 

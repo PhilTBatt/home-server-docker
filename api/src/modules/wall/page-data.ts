@@ -2,7 +2,8 @@ export const mostTrainRows = 6;
 export const mostNameChars = 40;
 
 export type TrainChange = { arrives: string | null; leaves: string; expected: string; platform: string | null; minutes: number | null; bus: boolean };
-export type TrainRow = { leaves: string; expected: string; late: boolean; cancelled: boolean; bus: boolean; platform: string | null; destination: string | null; arrives: string | null; arrivesExpected: string | null; change: TrainChange | null; tight: boolean };
+export type TrainTram = { leaves: string; platform: string | null; minutes: number; tight: boolean };
+export type TrainRow = { leaves: string; expected: string; late: boolean; cancelled: boolean; bus: boolean; platform: string | null; destination: string | null; arrives: string | null; arrivesExpected: string | null; change: TrainChange | null; tight: boolean; tram?: TrainTram | null };
 export type TrainPage = { kind: "trains"; from: string; via: string | null; to: string; rows: TrainRow[]; updates: number };
 
 function fieldsOf(value: unknown): Record<string, unknown> | null {
@@ -45,6 +46,14 @@ function changeOf(value: unknown, arrives: string | null): TrainChange | null {
   return { arrives, leaves, expected: expectedOf(connection.expected), platform: platformOf(connection.platform), minutes: minutesOf(connection.change), bus: connection.bus === true };
 }
 
+export function tramOf(value: unknown): TrainTram | null {
+  const tram = fieldsOf(value);
+  const leaves = clock(tram?.leaves);
+  const minutes = minutesOf(tram?.catch);
+  if (tram === null || leaves === null || minutes === null) return null;
+  return { leaves, platform: platformOf(tram.platform), minutes, tight: tram.tight === true };
+}
+
 function journeyRow(value: unknown): TrainRow | null {
   const journey = fieldsOf(value);
   const leaves = clock(journey?.leaves);
@@ -64,6 +73,7 @@ function journeyRow(value: unknown): TrainRow | null {
     arrivesExpected: best === null ? null : clock(best.arrivesExpected) ?? (typeof best.arrivesExpected === "string" ? expectedOf(best.arrivesExpected) : null),
     change,
     tight: fieldsOf(journey.tight) !== null,
+    ...("tram" in journey ? { tram: tramOf(journey.tram) } : {}),
   };
 }
 

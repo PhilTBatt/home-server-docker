@@ -3,6 +3,7 @@ import { safeBoardUrl, type TrainSettings } from "./modules/trains/board.js";
 import { detailedBoardUrl } from "./modules/trains/journeys.js";
 import { readTrainWatch, type TrainWatchSettings } from "./modules/trains/watch-settings.js";
 import { readLeave, type LeaveSettings } from "./modules/trains/leave-settings.js";
+import { readTrams, type TramSettings } from "./modules/trams/settings.js";
 import { mostRepos, readRepos, validToken } from "./modules/catchup/github.js";
 import { latestBedtimeFrom, latestBedtimeUntil, type ModeSettings } from "./modules/modes/modes.js";
 import { readRedirectUri, validClientId, type SpotifySettings } from "./modules/spotify/auth.js";
@@ -162,6 +163,7 @@ export type Config = {
   officeDays?: { days: string[] };
   trainWatch?: TrainWatchSettings;
   leave?: LeaveSettings;
+  trams?: TramSettings;
   steam?: SteamSettings;
   xbox?: XboxSettings;
   playTime?: { on: true };
@@ -359,6 +361,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   missing.push(...leave.missing);
   notOnOrOff.push(...leave.notOnOrOff);
   notAllowed.push(...leave.notAllowed);
+  const tramsRead = readTrams(env);
+  missing.push(...tramsRead.missing);
+  notOnOrOff.push(...tramsRead.notOnOrOff);
+  notAllowed.push(...tramsRead.notAllowed);
   const reposText = read("CATCH_UP_REPOS", false);
   const repos = reposText === "" ? [] : readRepos(reposText);
   if (repos === null) notAllowed.push(`CATCH_UP_REPOS (up to ${mostRepos} GitHub repos as owner/repo, each once, with commas and no spaces between, like alpha/one,beta/two)`);
@@ -598,5 +604,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest } } : {}), features };
 }

@@ -402,3 +402,8 @@ test("Gmail adds nothing to his live facts, so with GMAIL off his instructions a
   assert.ok(!liveFacts(all).includes("get_mail"));
   assert.ok(!liveFacts(all).includes("Gmail"));
 });
+
+test("trams add nothing to his live facts, so with TRAMS off his instructions are as they were; he finds the tram through the hub's get_trams tool and the train times he already reads", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("tram"));
+  assert.ok(!liveFacts(all).includes("get_trams"));
+});

@@ -208,6 +208,18 @@ test("each train row shows its times, how late, and the change at the station be
   assert.deepEqual([trainRowView(row({ change: { arrives: null, leaves: "07:33", expected: "On time", platform: null, minutes: null, bus: true } }), "Midtown").second], ["Change at Midtown: 07:33, by bus"]);
 });
 
+test("with trams on, a row gets the tram after the train on a line of its own, tight ones say so, none yet says so, a cancelled train gets none, and with trams off there's no tram part", () => {
+  assert.equal(trainRowView(row({ tram: { leaves: "08:31", platform: null, minutes: 10, tight: false } }), "Midtown").tram, "Tram 08:31 (10 min)");
+  assert.equal(trainRowView(row({ tram: { leaves: "08:25", platform: "B", minutes: 4, tight: true } }), "Midtown").tram, "Tram 08:25, platform B (4 min, tight)");
+  assert.equal(trainRowView(row({ tram: null }), "Midtown").tram, "Tram: none on the board yet");
+  assert.equal("tram" in trainRowView(row({ cancelled: true, tram: null }), "Midtown"), false);
+  assert.equal("tram" in trainRowView(row(), "Midtown"), false);
+  const details = { kind: "trains", from: "Northgate", via: "Midtown", to: "Southend", rows: [row({ tram: { leaves: "08:31", platform: null, minutes: 10, tight: false } })], updates: 0 };
+  assert.ok(isTrainDetails(details));
+  assert.ok(isTrainDetails({ ...details, rows: [row({ tram: null })] }));
+  for (const tram of [{ leaves: "08:31" }, { leaves: "08:31", platform: null, minutes: "10", tight: false }, "08:31"]) assert.equal(isTrainDetails({ ...details, rows: [{ ...row(), tram }] }), false);
+});
+
 test("a cancelled, delayed, bus or unknown train says so, and a plain board's row says where it's going", () => {
   const cancelled = trainRowView(row({ expected: "Cancelled", cancelled: true, change: null, arrives: null, arrivesExpected: null }), "Midtown");
   assert.deepEqual([cancelled.status, cancelled.tone, cancelled.second, cancelled.arrives], ["Cancelled", "warm", "", ""]);

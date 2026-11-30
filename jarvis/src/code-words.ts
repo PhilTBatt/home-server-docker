@@ -361,11 +361,21 @@ function boardOf(fields: Record<string, unknown>): TrainBoard | null {
 
 export type TrainConnection = { leaves: string; expected: string; platform: string | null; arrives: string; arrivesExpected: string; change: number; bus: boolean };
 
-export type TrainJourney = { leaves: string; expected: string; cancelled: boolean; bus: boolean; reason: string | null; arrives: string; arrivesExpected: string; tight: TrainConnection | null; best: TrainConnection | null; fallback: TrainConnection | null };
+export type TrainTram = { leaves: string; platform: string | null; catch: number; tight: boolean };
+
+export type TrainJourney = { leaves: string; expected: string; cancelled: boolean; bus: boolean; reason: string | null; arrives: string; arrivesExpected: string; tight: TrainConnection | null; best: TrainConnection | null; fallback: TrainConnection | null; tram?: TrainTram | null };
 
 export type TrainJourneys = { from: string; via: string; to: string; walk: number; journeys: TrainJourney[]; messages: string[] };
 
 const isOnTime = (value: string) => /^on ?time$/i.test(value.trim());
+
+function tramOf(value: unknown): TrainTram | null {
+  if (typeof value !== "object" || value === null) return null;
+  const tram = value as Record<string, unknown>;
+  const leaves = plain(tram.leaves, 10);
+  if (leaves === null || !/^\d\d:\d\d$/.test(leaves) || typeof tram.catch !== "number" || !Number.isInteger(tram.catch) || tram.catch < 0 || tram.catch > 600) return null;
+  return { leaves, platform: plain(tram.platform, 10), catch: tram.catch, tight: tram.tight === true };
+}
 
 function connectionOf(value: unknown): TrainConnection | null {
   if (typeof value !== "object" || value === null) return null;
@@ -391,7 +401,7 @@ function journeysOf(fields: Record<string, unknown>): TrainJourneys | null {
     const arrives = plain(train.arrives, 10);
     const arrivesExpected = plain(train.arrivesExpected, 20);
     if (leaves === null || expected === null || arrives === null || arrivesExpected === null) return [];
-    return [{ leaves, expected, cancelled: train.cancelled === true, bus: train.bus === true, reason: plain(train.reason, 200), arrives, arrivesExpected, tight: connectionOf(train.tight), best: connectionOf(train.best), fallback: connectionOf(train.fallback) }];
+    return [{ leaves, expected, cancelled: train.cancelled === true, bus: train.bus === true, reason: plain(train.reason, 200), arrives, arrivesExpected, tight: connectionOf(train.tight), best: connectionOf(train.best), fallback: connectionOf(train.fallback), ...("tram" in train ? { tram: tramOf(train.tram) } : {}) }];
   });
   return { from, via, to, walk: fields.walk, journeys, messages: fields.messages.flatMap((message: unknown) => (plain(message, 300) === null ? [] : [plain(message, 300) as string])) };
 }
@@ -413,7 +423,8 @@ function journeyLine(journey: TrainJourney, seen: TrainJourneys): string {
   const known = /^\d{1,2}:\d{2}$/.test(journey.arrivesExpected) || isOnTime(journey.arrivesExpected);
   const change = journey.tight !== null ? `, with only ${minutesSaid(journey.tight.change)} at ${seen.via} for the ${journey.tight.leaves}${journey.best === null ? "" : `, else ${said(journey.best, "")}`}` : journey.best !== null ? `, with ${said(journey.best, ` at ${seen.via}`)}` : known ? ", with no connection on the board yet" : "";
   const fallback = journey.fallback === null ? "" : `, then the ${journey.fallback.leaves}, in at ${arrivalSaid(journey.fallback)}`;
-  return `${start}${change}${fallback}`;
+  const tram = journey.tram === undefined || journey.tram === null ? "" : `, then the ${journey.tram.leaves} tram${journey.tram.platform === null ? "" : `, platform ${journey.tram.platform}`}, ${journey.tram.tight ? "only " : ""}${minutesSaid(journey.tram.catch)} to change`;
+  return `${start}${change}${fallback}${tram}`;
 }
 
 export function spokenJourneys(seen: TrainJourneys, most = spokenTrainsMost): CodeWordReply {

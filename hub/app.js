@@ -13,6 +13,7 @@ import { loadDogs, showDogs } from "./dogs-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
+import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
@@ -504,6 +505,7 @@ const trainCard = byId("train-card");
 const trainTime = byId("train-time");
 const trainTo = byId("train-to");
 const trainState = byId("train-state");
+const trainTram = byId("train-tram");
 const leaveText = byId("leave-line");
 const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
 const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
@@ -2111,6 +2113,7 @@ async function loadTrain() {
   if (trainCard.hidden) return;
   loadLeave();
   const got = await fetchReply("/api/trains", "Couldn't load the trains");
+  trainTram.hidden = true;
   if ("text" in got) {
     trainTime.textContent = "-";
     trainTo.textContent = got.text;
@@ -2136,11 +2139,14 @@ async function loadTrain() {
   trainTo.textContent = leg.platform === null ? `To ${read.to}` : `To ${read.to}, platform ${leg.platform}`;
   trainState.textContent = state.text;
   trainState.classList.toggle("late", state.late);
+  const tram = tramLine(leg);
+  trainTram.textContent = tram ?? "";
+  trainTram.hidden = tram === null;
 }
 
 async function loadLeave() {
   const got = await fetch("/api/trains/leave", { cache: "no-store" }).then(async (response) => (response.ok ? /** @type {unknown} */ (await response.json().catch(() => null)) : null)).catch(() => null);
-  const line = isLeaveView(got) ? leaveLine(got) : null;
+  const line = isLeaveView(got) ? leaveWithTram(leaveLine(got), got) : null;
   leaveText.textContent = line ?? "";
   leaveText.hidden = line === null;
   leaveGo.hidden = !isLeaveView(got) || !onMyWayShown(got);

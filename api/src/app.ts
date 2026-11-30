@@ -19,6 +19,9 @@ import type { OnBoard } from "./modules/trains/change-watch.js";
 import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
 import { leaveRoute } from "./modules/trains/leave-routes.js";
+import { createTrams, type TramsView } from "./modules/trams/board.js";
+import { tramOfTrain, withTrams } from "./modules/trams/legs.js";
+import { tramsRoute } from "./modules/trams/routes.js";
 import { expiry } from "./modules/expiry/routes.js";
 import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
@@ -164,7 +167,7 @@ import type { Lockdown } from "./modules/lockdown/lockdown.js";
 import { lockedWallReads, wallLockedOut, withLockdown } from "./modules/lockdown/gate.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements; lockdown?: Lockdown }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; playTime?: PlayTime; achievements?: Achievements; lockdown?: Lockdown; trams?: () => Promise<TramsView> }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -221,13 +224,16 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
       jellyfinApiKey: options.config.jellyfinApiKey,
     });
   app.register(auth, { prefix: "/auth", apiToken: options.config.apiToken, guard: options.config.login.guard, tally, sessions: loginSessions });
+  const tramSettings = options.config.trams;
+  const tramsRead = tramSettings === undefined ? undefined : (options.trams ?? createTrams(tramSettings));
+  const trainBoard = tramsRead === undefined ? boardFor(options.config.trains) : withTrams(boardFor(options.config.trains), tramsRead);
   const asked: DoctorSources = {
     heartbeat: options.tries?.heartbeat,
     alerts: options.tries?.alerts,
     downloads: (signal) => downloading(options.config.qbitApiKey, signal),
     library: (signal) => libraryCounts(options.config.jellyfinApiKey, signal),
     inbox: () => countWaiting(),
-    trains: boardFor(options.config.trains),
+    trains: trainBoard,
     expiries: expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now),
     watchers: watching === undefined ? undefined : () => watching.list(),
     backupExpected: options.config.backupExpected?.staleDays,
@@ -259,10 +265,11 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const feed = options.config.features.events ? options.events : undefined;
   const phoneWatch = createPhoneWatch();
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
-  app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined });
+  app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined, ...(tramsRead === undefined ? {} : { board: trainBoard }) });
   app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? options.onBoard : undefined });
   const leaveNudge = options.config.features.trainAlerts && options.config.leave?.nudge === true ? options.leave : undefined;
-  app.register(leaveRoute, { prefix: "/trains/leave", nudge: leaveNudge });
+  app.register(leaveRoute, { prefix: "/trains/leave", nudge: leaveNudge, ...(tramsRead === undefined || !options.config.features.trains ? {} : { tram: async (train: string | null) => tramOfTrain(await doctor.trains?.(), train) }) });
+  app.register(tramsRoute, { prefix: "/trams", trams: tramsRead });
   app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
   app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching });
   app.register(modes, { prefix: "/mode", features: options.config.features, modes: options.config.features.modes ? options.modes : undefined });

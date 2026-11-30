@@ -276,6 +276,16 @@ test("journeys are said as the next three, each with its connection, any tight o
   assert.deepEqual(spokenJourneys({ ...journeys, messages: [], journeys: [] }), { say: "There are no trains from Alpha to Gamma on the board right now." });
 });
 
+test("with trams on, each journey says its tram after the train, a tight one says only, and a journey with no tram yet says nothing more", async () => {
+  const first = { ...journeys.journeys[0], tram: { leaves: "09:44", inMinutes: 70, destination: "Example Quay", platform: null, catch: 8, tight: false } };
+  const tight = { ...journeys.journeys[0], leaves: "09:30", tram: { leaves: "09:40", platform: "B", catch: 4, tight: true } };
+  const none = { ...journeys.journeys[0], leaves: "09:45", tram: null };
+  const hub = await standInHub(() => ({ status: 200, body: { ...journeys, messages: [], journeys: [first, tight, none] } }));
+  assert.equal((await trainTimes(token, signal, hub.url)).say, "From Alpha: the 08:33 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36, then the 09:00, in at 09:52, then the 09:44 tram, 8 minutes to change; the 09:30 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36, then the 09:00, in at 09:52, then the 09:40 tram, platform B, only 4 minutes to change; the 09:45 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36, then the 09:00, in at 09:52.");
+  const odd = await standInHub(() => ({ status: 200, body: { ...journeys, messages: [], journeys: [{ ...first, tram: { ...first.tram, catch: "8" } }] } }));
+  assert.equal((await trainTimes(token, signal, odd.url)).say.includes("tram"), false);
+});
+
 test("a hub following a journey is read as journeys, and Ontime on a plain board is on time", async () => {
   const hub = await standInHub(() => ({ status: 200, body: journeys }));
   assert.equal((await trainTimes(token, signal, hub.url)).say.slice(0, 40), "From Alpha: the 08:33 is on time, with 3");
