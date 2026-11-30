@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { canSee, checkFacts, createEventFeed, createEventStore, eventKinds, firstSeq, mostPerDay, mostShown, narrower, readEvent, savedLine, titleFor, type EventKind, type EventStore, type Facts } from "./feed.js";
+import { canSee, checkFacts, createEventFeed, createEventStore, dayBefore, eventKinds, firstSeq, mostPerDay, mostShown, narrower, readEvent, savedLine, titleFor, type EventKind, type EventStore, type Facts } from "./feed.js";
 
 function memoryStore(lines: Record<string, string[]> = {}) {
   const pruned: string[] = [];
@@ -482,4 +482,15 @@ test("a feed that's never loaded keeps nothing, and holds at most a day's worth,
   await feed.load();
   assert.equal(feed.answer(-1, "owner", 500).events.length + feed.answer(-1, "owner", 500).more, mostPerDay);
   assert.deepEqual(logs.find((line) => line.message === "more events were posted before the feed had loaded than it holds, so the rest weren't kept")?.fields, { events: { dropped: 3, most: mostPerDay } });
+});
+
+test("with keepYesterday the file store keeps the day before too, for the diary, and still removes older days", async () => {
+  const folder = join(await mkdtemp(join(tmpdir(), "events-")), "events");
+  const store = createEventStore(folder, { keepYesterday: true });
+  for (const day of ["2026-03-29", "2026-03-30", "2026-03-31"]) await store.append(day, "one");
+  assert.equal(await store.prune("2026-03-31"), 1);
+  assert.deepEqual((await readdir(folder)).sort(), ["2026-03-30.jsonl", "2026-03-31.jsonl"]);
+  assert.equal(dayBefore("2026-03-01"), "2026-02-28");
+  assert.equal(dayBefore("2026-10-26"), "2026-10-25");
+  assert.equal(dayBefore("2027-01-01"), "2026-12-31");
 });

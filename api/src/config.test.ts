@@ -1334,3 +1334,12 @@ test("BACKUP_DRILL is off by default, needs nothing more when on, is refused in 
   for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...complete, BACKUP_DRILL: value }), { message: "Settings in api/.env with a value that isn't allowed: BACKUP_DRILL (off or on)" });
   assert.deepEqual(Object.keys(readConfig({ ...complete, BACKUP_DRILL: "on" }).features), Object.keys(readConfig(complete).features));
 });
+
+test("DIARY is left out unless set to on, needs EVENTS=on, and is refused in the usual words otherwise", () => {
+  assert.ok(!("diary" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("diary" in readConfig({ ...complete, DIARY: "off" })));
+  assert.deepEqual(readConfig({ ...complete, EVENTS: "on", DIARY: "on" }).diary, { on: true });
+  assert.equal(Object.keys(readConfig({ ...complete, EVENTS: "on", DIARY: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
+  assert.throws(() => readConfig({ ...complete, EVENTS: "off", DIARY: "on" }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (on needs EVENTS=on too)" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, EVENTS: "on", DIARY: value }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (off or on)" }, value);
+});

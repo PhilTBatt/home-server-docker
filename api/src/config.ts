@@ -115,6 +115,7 @@ export type Config = {
   forecast: ForecastSettings;
   github: GithubSettings;
   spend: { on: boolean };
+  diary?: { on: true };
   notifyBatch?: BatchSettings;
   nightly?: NightlySettings;
   explain?: { on: boolean };
@@ -242,6 +243,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   };
   const spend = { on: readChoice("SPEND", ["off", "on"] as const, false) === "on" };
   const nightlyOn = readChoice("NIGHTLY_TESTS", ["off", "on"] as const, false) === "on";
+  const diaryOn = readChoice("DIARY", ["off", "on"] as const, false) === "on";
+  if (diaryOn && !features.events) notAllowed.push("DIARY (on needs EVENTS=on too)");
   const ntfyTopic = read("NTFY_TOPIC", nightlyOn || spend.on || features.alerts || features.dailySummary || features.deals || features.findPhone || features.trainAlerts || features.expiryAlerts || features.watchers || features.reminders);
   const healthcheckUrl = read("HEALTHCHECK_URL", features.heartbeat);
   const deals: DealSettings = {
@@ -452,5 +455,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), features };
 }

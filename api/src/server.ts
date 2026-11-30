@@ -33,11 +33,12 @@ import { createKuma } from "./modules/kuma/read.js";
 import { createDrill } from "./modules/drill/read.js";
 import { startWatching } from "./modules/events/watch.js";
 import { createForecast } from "./modules/forecast/forecast.js";
+import { createDiary, diaryTickMs } from "./modules/diary/diary.js";
 
 const config = readConfig(process.env);
 const events = config.features.events
   ? createEventFeed({
-      store: createEventStore(),
+      store: createEventStore(undefined, { keepYesterday: config.diary?.on === true }),
       log: {
         info: (fields, message) => app.log.info(fields, message),
         warn: (fields, message) => app.log.warn(fields, message),
@@ -196,6 +197,23 @@ if (events !== undefined) {
     countNotes: config.features.memoryInbox ? () => countWaiting() : undefined,
     log: (level, fields, message) => app.log[level]({ watch: fields }, message),
   });
+}
+
+if (config.diary?.on === true) {
+  const diary = createDiary({
+    events: createEventStore(),
+    log: {
+      info: (fields, message) => app.log.info({ diary: fields }, message),
+      warn: (fields, message) => app.log.warn({ diary: fields }, message),
+    },
+  });
+  const runDiary = () => {
+    diary.tick(new Date()).catch((error: unknown) => {
+      app.log.error(error, "diary check failed");
+    });
+  };
+  runDiary();
+  setInterval(runDiary, diaryTickMs);
 }
 
 

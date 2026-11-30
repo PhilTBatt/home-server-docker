@@ -66,7 +66,8 @@ export async function saveNote(dir: string, note: Note, now: Date): Promise<stri
       await writeFile(join(dir, name), note.text, { flag: "wx" });
       return name;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw new Error("Couldn't save the note");
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST") throw Object.assign(new Error("Couldn't save the note"), typeof code === "string" ? { code } : {});
     }
   }
   throw new Error("Couldn't find a free name for the note");

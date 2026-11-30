@@ -196,7 +196,11 @@ export function savedLine(event: HubEvent): string {
 
 const dayFile = /^\d{4}-\d\d-\d\d\.jsonl$/;
 
-export function createEventStore(folder = "/data/events"): EventStore {
+export function dayBefore(day: string): string {
+  return new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
+export function createEventStore(folder = "/data/events", options: { keepYesterday?: boolean } = {}): EventStore {
   const file = (day: string) => join(folder, `${day}.jsonl`);
   return {
     async load(day) {
@@ -220,7 +224,8 @@ export function createEventStore(folder = "/data/events"): EventStore {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
         throw error;
       }
-      const old = names.filter((name) => dayFile.test(name) && name !== `${keep}.jsonl`);
+      const kept = options.keepYesterday === true ? [`${keep}.jsonl`, `${dayBefore(keep)}.jsonl`] : [`${keep}.jsonl`];
+      const old = names.filter((name) => dayFile.test(name) && !kept.includes(name));
       for (const name of old) await rm(join(folder, name), { force: true });
       return old.length;
     },
