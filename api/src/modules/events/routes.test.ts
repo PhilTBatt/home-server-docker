@@ -39,6 +39,7 @@ const config: Config = {
   github: { on: false, token: "" },
   devices: { on: false, ping: false },
   explorer: { on: false },
+  projects: { repos: [], token: "" },
   spend: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: false, chores: false, sessions: false, spotify: false, talk: false, wall: true, projector: false, events: true, morning: true, switches: true },
 };

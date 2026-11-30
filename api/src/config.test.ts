@@ -83,6 +83,7 @@ test("reads every setting into its own field", () => {
     github: { on: false, token: "" },
     devices: { on: false, ping: false },
     explorer: { on: false },
+    projects: { repos: [], token: "" },
     spend: { on: false },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
@@ -117,6 +118,7 @@ test("ignores anything else in the environment", () => {
     "github",
     "devices",
     "explorer",
+    "projects",
     "spend",
     "features",
   ]);
@@ -958,7 +960,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1522,4 +1524,21 @@ test("WALL_GAME_CARD is left out unless set to on, and anything else is refused"
   assert.equal(readConfig({ ...complete, WALL_GAME_CARD: "off" }).wall.gameCard, undefined);
   assert.equal(readConfig({ ...complete, WALL_GAME_CARD: "on" }).wall.gameCard, true);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_GAME_CARD: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GAME_CARD (off or on)" }, value);
+});
+
+test("PROJECTS is empty by default, takes up to 6 repos as owner/repo, and reads with its own PROJECTS_GITHUB_TOKEN, not GITHUB's", () => {
+  const projectsToken = "github_pat_test_projects_0123456789ab";
+  const withToken = { PROJECTS_GITHUB_TOKEN: projectsToken };
+  assert.deepEqual(readConfig(complete).projects, { repos: [], token: "" });
+  assert.deepEqual(readConfig({ ...complete, PROJECTS_GITHUB_TOKEN: "not a token" }).projects, { repos: [], token: "" }, "the token isn't read while PROJECTS is empty");
+  assert.deepEqual(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one,beta/two" }).projects, { repos: ["alpha/one", "beta/two"], token: projectsToken }, "GITHUB stays off");
+  const both = readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one", GITHUB: "on", GITHUB_TOKEN: "github_pat_test_0123456789abcdefghij" });
+  assert.deepEqual([both.projects.token, both.github.token], [projectsToken, "github_pat_test_0123456789abcdefghij"], "the two tokens stay separate");
+  assert.throws(() => readConfig({ ...complete, PROJECTS: "alpha/one" }), { message: "Missing settings in api/.env: PROJECTS_GITHUB_TOKEN" });
+  for (const bad of ["ghp_0123456789abcdefghij0123456789", "github_pat_short", `${projectsToken} `]) {
+    assert.throws(() => readConfig({ ...complete, PROJECTS: "alpha/one", PROJECTS_GITHUB_TOKEN: bad }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: PROJECTS_GITHUB_TOKEN (a fine-grained, read-only GitHub token for the project repos, starting github_pat_)" && !error.message.includes(bad.trim()));
+  }
+  const message = "Settings in api/.env with a value that isn't allowed: PROJECTS (up to 6 GitHub repos as owner/repo, each once, with commas and no spaces between, like alpha/one,beta/two)";
+  for (const bad of ["alpha", "alpha/one,alpha/one", "alpha/one, beta/two", "a/1,a/2,a/3,a/4,a/5,a/6,a/7", "https://github.com/alpha/one"]) assert.throws(() => readConfig({ ...complete, ...withToken, PROJECTS: bad }), { message }, bad);
+  assert.equal(Object.keys(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one" }).features).length, 23);
 });

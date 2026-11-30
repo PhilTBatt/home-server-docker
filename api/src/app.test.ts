@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { createLoginSessions, sessionKey } from "./modules/auth/sessions.js";
 import type { Devices, DevicesPage } from "./modules/devices/devices.js";
 import type { Explorer, ExplorerPage } from "./modules/explorer/explorer.js";
+import { createNextStore } from "./modules/projects/next.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -50,6 +51,7 @@ const config: Config = {
   github: { on: false, token: "" },
   devices: { on: false, ping: false },
   explorer: { on: false },
+  projects: { repos: [], token: "" },
   spend: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
@@ -1947,6 +1949,59 @@ test("in guest mode the wall's GitHub page keeps private repos nameless, and WAL
   for (const hidden of ["alpha", "A private description", "A private title", "private-run", "example-user"]) assert.ok(!JSON.stringify(page).includes(hidden), hidden);
   const hiding = await buildRealApp({ logger: false, config: { ...githubOn, features: { ...githubOn.features, modes: true }, wall: { ...githubOn.wall, privatePages: ["github"] } }, modes, github });
   assert.equal((await hiding.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } })).statusCode, 403);
+});
+
+const projectsShown = {
+  source: { state: "ok" as const, why: null },
+  at: "2026-11-29T12:00:00.000Z",
+  projects: [{ owner: "example-user", name: "alpha", source: { state: "ok" as const, why: null }, at: "2026-11-29T12:00:00.000Z", private: true, pushedAt: null, defaultBranch: "main", lastCommit: { sha: "abcdef1", at: "2026-11-29T11:00:00.000Z", message: "A private message" }, commits: [], month: { month: "2026-11", days: 3, commits: 5, more: false }, todos: { from: "file" as const, count: 1, more: false, items: [{ text: "A private todo", number: null }] }, actions: false, tests: null }],
+};
+
+async function standProjects() {
+  const asked: string[] = [];
+  const projects = { read: () => (asked.push("read"), projectsShown), refresh: async () => (asked.push("refresh"), projectsShown), start: () => asked.push("start"), stop: () => asked.push("stop") };
+  const projectsNext = createNextStore({ file: join(await mkdtemp(join(tmpdir(), "projects106-app-")), "next.json") });
+  return { projects: projects as never, projectsNext, asked };
+}
+
+const projectsOn = { ...config, projects: { repos: ["example-user/alpha"], token: "github_pat_test_projects_0123456789ab" } };
+
+test("with PROJECTS empty, GET /projects is a 404 and the page isn't listed or read", async () => {
+  const { projects, projectsNext, asked } = await standProjects();
+  const app = await buildRealApp({ logger: false, config: githubOn, projects, projectsNext });
+  const reply = await app.inject({ method: "GET", url: "/projects", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The projects page is switched off: list repos in PROJECTS, with PROJECTS_GITHUB_TOKEN, in api/.env" }]);
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "projects"));
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.deepEqual(asked, []);
+});
+
+test("with PROJECTS set, the hub's token reads and writes the projects, the wall's token can do neither, and the wall reads its page only while it's open, without the private words in guest mode", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const { projects, projectsNext, asked } = await standProjects();
+  const on = { ...projectsOn, features: { ...projectsOn.features, modes: true } };
+  const app = await buildRealApp({ logger: false, config: on, modes, projects, projectsNext });
+  assert.equal((await app.inject({ method: "GET", url: "/projects", headers: goodHeader })).json().projects[0].name, "alpha");
+  const set = await app.inject({ method: "PUT", url: "/projects/example-user/alpha/next", headers: goodHeader, payload: { text: "Ship the page" } });
+  assert.equal(set.json().next.text, "Ship the page");
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/projects", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "PUT", url: "/projects/example-user/alpha/next", payload: { text: "x" }, ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).statusCode, 404, "only while it's open");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "projects", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.kind, page.projects[0].name, page.projects[0].next, page.projects[0].todos.items], ["projects", "alpha", "Ship the page", ["A private todo"]]);
+  mode = "guest";
+  const guest = JSON.stringify((await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details);
+  for (const hidden of ["alpha", "Ship the page", "A private todo", "A private message"]) assert.ok(!guest.includes(hidden), hidden);
+  const phone = JSON.stringify((await app.inject({ method: "GET", url: "/projects", headers: goodHeader })).json());
+  for (const hidden of ["alpha", "Ship the page", "A private todo", "A private message"]) assert.ok(!phone.includes(hidden), `phone: ${hidden}`);
+  assert.equal((await app.inject({ method: "GET", url: "/projects/example-user/alpha", headers: goodHeader })).statusCode, 403);
+  const hiding = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["projects"] } }, modes, projects, projectsNext });
+  assert.equal((await hiding.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).statusCode, 403);
+  assert.ok(!asked.includes("refresh") && !asked.includes("start"), "routes only read what the timer kept");
 });
 
 test("GET /github never asks GitHub itself: before the server's timer runs a round it says GitHub is being read for the first time", async () => {

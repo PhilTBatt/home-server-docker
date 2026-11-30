@@ -38,6 +38,7 @@ import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
+import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -68,7 +69,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
@@ -626,7 +627,8 @@ function showCard(now) {
   const wifiShown = showWifi(open, now);
   const skyShown = showSky(open, now);
   const playtimeShown = showPlaytime(open, now);
-  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
+  const projectsShown = showProjects(open, now);
+  if (memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2245,6 +2247,73 @@ function showWifi(open, now) {
   byId("wf-path").setAttribute("d", view.path);
   setText(byId("wf-network"), view.network);
   setText(byId("wf-note"), view.note);
+  return true;
+}
+
+/**
+ * @param {import("./wall-projects.js").CardView} view
+ * @returns {HTMLElement}
+ */
+function projectCard(view) {
+  const one = made("section", `pj-card${view.stale ? " pj-stale" : ""}`);
+  one.setAttribute("aria-label", view.name);
+  const head = made("div", "pj-card-head");
+  head.append(line("pj-name", view.name));
+  if (view.locked) head.append(line("pj-lock", "Private"));
+  const last = made("div", "pj-last");
+  last.append(line("pj-last-when", view.last));
+  if (view.message !== "") last.append(line("pj-last-message", view.message));
+  const stats = made("div", "pj-stats");
+  const days = made("div", "pj-days");
+  days.append(line("pj-days-count", view.days), line("pj-days-label", view.daysLabel));
+  const side = made("div", "pj-side");
+  side.append(line(`pj-tests pj-tests-${view.tests.tone}`, view.tests.words));
+  if (view.commits !== "") side.append(line("pj-commits", view.commits));
+  stats.append(days, side);
+  const todos = made("div", "pj-todos");
+  todos.append(line("pj-todos-head", view.todosHead));
+  for (const todo of view.todos) todos.append(line("pj-todo", todo));
+  if (view.todosMore !== "") todos.append(line("pj-todo-more", view.todosMore));
+  one.append(head, last, stats, todos);
+  if (view.next !== "") {
+    const next = made("div", `pj-next${view.nextEmpty ? " pj-next-empty" : ""}`);
+    next.append(line("pj-next-label", "Next step"), line("pj-next-text", view.next));
+    one.append(next);
+  }
+  return one;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showProjects(open, now) {
+  const box = byId("projects");
+  const got = open?.page.id === "projects" ? detailsShown(detail, "projects", Date.now()) : null;
+  const page = isProjectsPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("pj-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      byId("pj-cards").replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("pj-by"), byLine(open.page.by) || "On the wall");
+  byId("pj-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = projectsView(page, Date.now(), { guestNow: state.picture?.mode === "guest" });
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const cards = byId("pj-cards");
+  cards.classList.toggle("pj-wide", view.wide);
+  cards.replaceChildren(...(view.empty ? [line("pj-empty", "No projects listed: put repos in PROJECTS in api/.env")] : view.cards.map(projectCard)));
+  setText(byId("pj-problem"), view.problem);
+  byId("pj-problem").hidden = view.problem === "";
+  setText(byId("pj-note"), view.note);
   return true;
 }
 

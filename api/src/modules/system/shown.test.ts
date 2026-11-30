@@ -59,3 +59,8 @@ test("with PLAY_TIME on and Steam or Xbox on the features list says playTime, so
   assert.equal("playTime" in featuresShown({ ...config, steam }, false), false);
   assert.equal(featuresShown({ ...config, steam, playTime: { on: true } }, false).playTime, true);
 });
+
+test("with PROJECTS set the features list says projects, so the phone asks for GET /projects only then", async () => {
+  assert.equal("projects" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ projects: { repos: ["alpha/one"], token: "github_pat_not_real" } })).projects, true);
+});
