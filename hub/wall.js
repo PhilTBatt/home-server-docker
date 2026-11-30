@@ -1062,6 +1062,11 @@ function howSpot(spot, kind) {
   note.textContent = spot.note;
   text.append(name, note);
   one.append(text);
+  if (spot.secs !== undefined) {
+    const secs = made("span", "hw-secs");
+    secs.textContent = spot.secs;
+    one.append(secs);
+  }
   return one;
 }
 

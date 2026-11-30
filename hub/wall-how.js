@@ -9,6 +9,10 @@ export const partStates = ["on", "off", "blocked", "untold"];
 export const choiceWords = ["wake", "push", "on", "off", "sdk", "api", "kokoro", "piper", "ask", "auto", "wall", "both"];
 export const lineY = 384;
 export const howCentre = { x: 720, y: 384 };
+export const timingIds = ["wake", "recording", "whisper", "claude", "sentence", "kokoro", "playback"];
+export const timingSteps = { wake: "wake", recording: "stop", whisper: "whisper", claude: "claude", sentence: "sentences", kokoro: "voice", playback: "speakers" };
+export const mostTimedAnswers = 20;
+export const mostTimingMs = 600_000;
 
 const stepSpots = { mic: [80, 13, "soft"], wake: [208, 14, "mint"], stop: [336, 14, "mint"], whisper: [464, 18, "mint"], words: [592, 14, "yellow"], claude: [720, 43, "accent"], sentences: [864, 14, "soft"], voice: [992, 21, "accent"], speakers: [1136, 13, "soft"] };
 const satSpots = { tools: [560, 200, "yellow"], brain: [720, 160, "purple"], notes: [872, 200, "purple"], lookups: [1032, 168, "blue"], wall: [576, 576, "accent"], phone: [720, 608, "accent"], modes: [864, 576, "blue"], unasked: [1060, 576, "warm"] };
@@ -20,8 +24,10 @@ const guestless = ["tools", "brain", "notes", "phone"];
 /**
  * @typedef {"on" | "off" | "blocked" | "untold"} PartState
  * @typedef {{ id: string, state: PartState, value: string | null, blockedBy: string[] }} Part
- * @typedef {{ kind: "how", told: boolean, ageMs: number | null, steps: Part[], reach: Part[], words: Part[] }} HowPage
- * @typedef {{ id: string, name: string, note: string, x: number, y: number, size: number, tone: string, state: PartState, lit: boolean, muted: boolean }} SpotView
+ * @typedef {{ id: string, ms: number | null, count: number }} StageAverage
+ * @typedef {{ averages: { answers: number, stages: StageAverage[], wait: { ms: number | null, count: number } }, ageMs: number, stale: boolean }} Timings
+ * @typedef {{ kind: "how", told: boolean, ageMs: number | null, steps: Part[], reach: Part[], words: Part[], timings?: Timings | null }} HowPage
+ * @typedef {{ id: string, name: string, note: string, x: number, y: number, size: number, tone: string, state: PartState, lit: boolean, muted: boolean, secs?: string }} SpotView
  * @typedef {{ steps: SpotView[], sats: SpotView[], flow: string, pills: { text: string, tone: string }[], note: string }} HowView
  */
 
@@ -57,11 +63,42 @@ function isParts(parts, ids) {
 
 /**
  * @param {unknown} value
+ * @param {number} most
+ * @returns {boolean}
+ */
+function isCount(value, most) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= most;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isAverage(value) {
+  return isObject(value) && (value.ms === null || isCount(value.ms, mostTimingMs * 5)) && isCount(value.count, mostTimedAnswers);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Timings | null | undefined}
+ */
+export function isTimings(value) {
+  if (value === undefined || value === null) return true;
+  if (!isObject(value) || typeof value.stale !== "boolean" || typeof value.ageMs !== "number" || !Number.isFinite(value.ageMs) || value.ageMs < 0) return false;
+  const averages = value.averages;
+  if (!isObject(averages) || !isCount(averages.answers, mostTimedAnswers) || !isAverage(averages.wait)) return false;
+  const stages = averages.stages;
+  return Array.isArray(stages) && stages.length === timingIds.length && stages.every((stage, i) => isAverage(stage) && isObject(stage) && stage.id === timingIds[i] && (stage.ms === null || /** @type {number} */ (stage.ms) <= mostTimingMs));
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is HowPage}
  */
 export function isHowPage(value) {
   return (
     isObject(value) &&
+    isTimings(value.timings) &&
     value.kind === "how" &&
     typeof value.told === "boolean" &&
     (value.ageMs === null || (typeof value.ageMs === "number" && Number.isFinite(value.ageMs) && value.ageMs >= 0)) &&
@@ -181,6 +218,32 @@ export function unaskedOf(parts) {
 }
 
 /**
+ * @param {number} ms
+ * @returns {string}
+ */
+export function secsOf(ms) {
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
+}
+
+/**
+ * @param {Timings | null | undefined} timings
+ * @returns {{ secs: Record<string, string>, pill: { text: string, tone: string } | null }}
+ */
+export function timingsOf(timings) {
+  if (timings === undefined) return { secs: {}, pill: null };
+  if (timings === null || timings.averages.answers === 0) return { secs: {}, pill: { text: "No answers timed yet", tone: "plain" } };
+  /** @type {Record<string, string>} */
+  const secs = {};
+  for (const stage of timings.averages.stages) if (stage.ms !== null && stage.count > 0) secs[timingSteps[/** @type {keyof typeof timingSteps} */ (stage.id)]] = secsOf(stage.ms);
+  const wait = timings.averages.wait;
+  const answers = timings.averages.answers;
+  const last = answers === 1 ? "his last answer" : `his last ${answers} answers`;
+  const over = `${wait.ms === null || wait.count === answers ? last : `${wait.count} of ${last}`}${timings.stale ? ", told a while ago" : ""}`;
+  const text = wait.ms === null ? `Seconds at each step: ${over}` : `You stop, he speaks: ${secsOf(wait.ms)}, ${over}`;
+  return { secs, pill: { text, tone: timings.stale ? "warn" : "plain" } };
+}
+
+/**
  * @param {string} pose
  * @returns {{ flow: string, lit: string[] }}
  */
@@ -206,12 +269,14 @@ export function howView(page, pose, mode) {
   const live = found.flow === "reply" && steps.voice.state === "off" ? { flow: "still", lit: [] } : found;
   const reach = Object.fromEntries(page.reach.map((part) => [part.id, part]));
   const guest = mode === "guest";
+  const timed = timingsOf(page.timings);
   /** @type {SpotView[]} */
   const stepViews = page.steps.map((part) => {
     const [x, size, tone] = stepSpots[/** @type {keyof typeof stepSpots} */ (part.id)];
     const words = stepWords(part, steps, page.words, guest);
     const muted = part.id === "mic" && pose === "muted";
-    return { id: part.id, ...words, note: muted ? "muted: ears isn't listening" : words.note, x: /** @type {number} */ (x), y: lineY, size: /** @type {number} */ (size), tone: /** @type {string} */ (tone), state: part.state, lit: live.lit.includes(part.id) && part.state !== "off", muted };
+    const secs = timed.secs[part.id];
+    return { id: part.id, ...words, note: muted ? "muted: ears isn't listening" : words.note, x: /** @type {number} */ (x), y: lineY, size: /** @type {number} */ (size), tone: /** @type {string} */ (tone), state: part.state, lit: live.lit.includes(part.id) && part.state !== "off", muted, ...(secs === undefined ? {} : { secs }) };
   });
   const unasked = guest ? { state: /** @type {PartState} */ ("off"), note: "nothing while a guest is here" } : unaskedOf([reach.reminders, reach.trains, reach.morning, reach.sessions, reach.opens]);
   /** @type {SpotView[]} */
@@ -226,6 +291,7 @@ export function howView(page, pose, mode) {
   const pills = [
     { text: label === "" ? "" : `Now: ${label}`, tone: live.flow === "demo" || live.flow === "still" ? "plain" : "good" },
     page.told ? { text: `His switches, told ${agoWords(page.ageMs)}`, tone: "plain" } : { text: "Jarvis hasn't told the hub his switches", tone: "warn" },
+    ...(timed.pill === null ? [] : [timed.pill]),
   ].filter((pill) => pill.text !== "");
   const ears = "He never touches the mic: ears owns it.";
   const note = page.told ? `Drawn from the switches Jarvis last told the hub, and what he's doing now. ${ears}` : `This is how he's built. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_WALL on. ${ears}`;

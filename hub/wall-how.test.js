@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agoWords, howView, isHowPage, liveOf, reachIds, stepIds, unaskedOf, wordIds } from "./wall-how.js";
+import { readFileSync } from "node:fs";
+import { agoWords, howView, isHowPage, isTimings, liveOf, reachIds, secsOf, stepIds, timingIds, timingsOf, timingSteps, unaskedOf, wordIds } from "./wall-how.js";
 
 /**
  * @typedef {import("./wall-how.js").Part} Part
@@ -238,4 +239,87 @@ test("every part has a place on the board, the line's parts along it left to rig
   assert.ok(view.steps.every((one, i) => one.y === 384 && (i === 0 || one.x > view.steps[i - 1].x)));
   assert.ok(view.sats.slice(0, 4).every((one) => one.y < 384) && view.sats.slice(4).every((one) => one.y > 384));
   assert.ok([...view.steps, ...view.sats].every((one) => one.x - 70 >= 0 && one.x + 70 <= 1280));
+});
+
+const timedFixture = JSON.parse('{"averages":{"answers":2,"stages":[{"id":"wake","ms":120,"count":1},{"id":"recording","ms":2400,"count":1},{"id":"whisper","ms":600,"count":1},{"id":"claude","ms":2000,"count":2},{"id":"sentence","ms":300,"count":1},{"id":"kokoro","ms":400,"count":1},{"id":"playback","ms":50,"count":1}],"wait":{"ms":2850,"count":1}},"ageMs":60000,"stale":false}');
+
+test("the API's real timings are accepted, and a page without them, or with them null, is too", () => {
+  assert.equal(isHowPage({ ...page(), timings: timedFixture }), true);
+  assert.equal(isHowPage({ ...page(), timings: null }), true);
+  assert.equal(isHowPage(page()), true);
+  assert.deepEqual(timingIds, ["wake", "recording", "whisper", "claude", "sentence", "kokoro", "playback"]);
+  assert.ok(Object.values(timingSteps).every((id) => stepIds.includes(id)), "every stage sits on a step of the line");
+});
+
+test("timings are refused when anything is off: a stage missing or out of order, words, fractions, negatives, huge numbers, more than 20 answers or a stale that isn't true or false", () => {
+  const stages = timedFixture.averages.stages;
+  /** @param {Record<string, unknown>} over */
+  const with_ = (over) => ({ ...timedFixture, averages: { ...timedFixture.averages, ...over } });
+  for (const bad of [
+    "timings",
+    [],
+    { ...timedFixture, stale: "no" },
+    { ...timedFixture, ageMs: -1 },
+    with_({ answers: 21 }),
+    with_({ answers: 1.5 }),
+    with_({ stages: stages.slice(1) }),
+    with_({ stages: [stages[1], stages[0], ...stages.slice(2)] }),
+    with_({ stages: stages.map((/** @type {{ id: string }} */ one) => (one.id === "claude" ? { ...one, ms: "2 s" } : one)) }),
+    with_({ stages: stages.map((/** @type {{ id: string }} */ one) => (one.id === "claude" ? { ...one, ms: 600_001 } : one)) }),
+    with_({ stages: stages.map((/** @type {{ id: string }} */ one) => (one.id === "claude" ? { ...one, count: -1 } : one)) }),
+    with_({ wait: { ms: -5, count: 1 } }),
+    with_({ wait: null }),
+  ]) {
+    assert.equal(isTimings(bad), false, JSON.stringify(bad));
+    assert.equal(isHowPage({ ...page(), timings: bad }), false);
+  }
+});
+
+test("each stage's average sits on its step as seconds, and a pill says how long from you stopping to him speaking, over how many answers", () => {
+  const view = howView({ ...page(), timings: timedFixture }, "waiting", "normal");
+  assert.deepEqual(Object.fromEntries(view.steps.filter((one) => one.secs !== undefined).map((one) => [one.id, one.secs])), { wake: "0.1 s", stop: "2.4 s", whisper: "0.6 s", claude: "2.0 s", sentences: "0.3 s", voice: "0.4 s", speakers: "0.1 s" });
+  assert.equal(spot(view, "mic").secs, undefined, "the mic and the code words have no stage of their own");
+  assert.equal(spot(view, "words").secs, undefined);
+  assert.deepEqual(view.pills.at(-1), { text: "You stop, he speaks: 2.9 s, 1 of his last 2 answers", tone: "plain" });
+  assert.equal(view.sats.every((one) => one.secs === undefined), true);
+});
+
+test("with no full spoken answer the pill says seconds at each step; told long ago it warns; with nothing told it says none yet; and off it adds nothing", () => {
+  const typed = { ...timedFixture, averages: { answers: 1, stages: timingIds.map((id) => ({ id, ms: id === "claude" ? 1800 : null, count: id === "claude" ? 1 : 0 })), wait: { ms: null, count: 0 } } };
+  assert.deepEqual(timingsOf(typed), { secs: { claude: "1.8 s" }, pill: { text: "Seconds at each step: his last answer", tone: "plain" } });
+  assert.deepEqual(timingsOf({ ...timedFixture, stale: true }).pill, { text: "You stop, he speaks: 2.9 s, 1 of his last 2 answers, told a while ago", tone: "warn" });
+  assert.deepEqual(timingsOf(null), { secs: {}, pill: { text: "No answers timed yet", tone: "plain" } });
+  assert.deepEqual(timingsOf({ ...timedFixture, averages: { answers: 0, stages: timingIds.map((id) => ({ id, ms: null, count: 0 })), wait: { ms: null, count: 0 } } }).pill?.text, "No answers timed yet");
+  assert.deepEqual(timingsOf(undefined), { secs: {}, pill: null });
+  const spoken = (/** @type {number} */ answers, /** @type {number} */ count) => timingsOf({ ...timedFixture, averages: { ...timedFixture.averages, answers, wait: { ms: 2850, count } } }).pill?.text;
+  assert.equal(spoken(20, 12), "You stop, he speaks: 2.9 s, 12 of his last 20 answers", "the wait is over the answers that had it, not all of them");
+  assert.equal(spoken(20, 20), "You stop, he speaks: 2.9 s, his last 20 answers");
+  assert.equal(spoken(1, 1), "You stop, he speaks: 2.9 s, his last answer");
+  const off = howView(page(), "waiting", "normal");
+  assert.deepEqual(off.pills.map((pill) => pill.text), howView({ ...page() }, "waiting", "normal").pills.map((pill) => pill.text));
+  assert.equal(off.pills.some((pill) => /stop|timed|Seconds/.test(pill.text)), false);
+  assert.equal(off.steps.every((one) => !("secs" in one)), true, "off, the steps are exactly as before");
+});
+
+test("seconds read with one decimal under ten, whole above", () => {
+  assert.deepEqual([secsOf(0), secsOf(49), secsOf(1250), secsOf(9_949), secsOf(12_400)], ["0.0 s", "0.0 s", "1.3 s", "9.9 s", "12 s"]);
+});
+
+/**
+ * @param {string} css
+ * @param {string} selector
+ * @returns {number}
+ */
+function fontSizeOf(css, selector) {
+  const at = css.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, selector);
+  const rule = css.slice(at, css.indexOf("}", at));
+  const size = /font-size:\s*([\d.]+)px/.exec(rule) ?? /font:[^;]*?([\d.]+)px/.exec(rule);
+  assert.ok(size !== null, `${selector} sets its size`);
+  return Number(size[1]);
+}
+
+test("the seconds on each step are at least 14px, to be read from across the room", () => {
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  for (const selector of [".hw-secs"]) assert.ok(fontSizeOf(css, selector) >= 14, `${selector} is at least 14px, to be read across a room`);
 });

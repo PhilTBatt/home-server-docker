@@ -8,7 +8,7 @@ export const retryMs = 2_000;
 export const holdEveryMs = 5_000;
 export const busyClaimMs = 1_000;
 
-export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
+export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
 
 export const mutedLine = `off while ears is muted, so ${unmuteHint}`;
 export const onLine = "on: say Hey Jarvis";
@@ -73,7 +73,7 @@ async function dropStrayFollow(call: EarsCall): Promise<void> {
   } catch {}
 }
 
-export type WatchDeps = { call: EarsCall; signal: AbortSignal; first?: string | null; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; busy?: () => boolean; busyClaimMs?: number; follow?: FollowAsk; judge?: TurnCheck; speaking?: () => boolean };
+export type WatchDeps = { call: EarsCall; signal: AbortSignal; first?: string | null; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; busy?: () => boolean; busyClaimMs?: number; follow?: FollowAsk; judge?: TurnCheck; speaking?: () => boolean; timed?: boolean };
 
 export function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -138,6 +138,7 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
       } finally {
         unhook();
       }
+      const answeredAt = now();
       for (const one of judgements.splice(0)) if (taken?.id === one.id) yield { kind: "turn", ...one };
       const line = answer.status === 0 ? `off: ${answer.error ?? "ears didn't answer"}` : wakeStatus(answer);
       if (line !== status) {
@@ -183,7 +184,7 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
         }
         if (claimed?.status === 200) {
           taken = { id, endedAt: null };
-          yield { kind: "wake", id, ...(button ? { button: true as const } : {}), ...(cut ? { cut: true as const } : {}) };
+          yield { kind: "wake", id, ...(button ? { button: true as const } : {}), ...(cut ? { cut: true as const } : {}), ...(deps.timed === true ? { wakeMs: Math.max(0, Math.round(now() - answeredAt)) } : {}) };
           answer = claimed;
         }
       }

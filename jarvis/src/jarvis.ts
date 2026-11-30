@@ -52,6 +52,7 @@ import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
+import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 
 const lines = createInterface({ input: process.stdin, output: process.stdout, prompt: "You: " });
@@ -66,6 +67,7 @@ let wall: Wall | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
+let timingsWatch: TimingsWatch | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -100,6 +102,9 @@ try {
   const spendBook = config.spend === null || config.hubToken === null ? undefined : createSpendBook();
   if (spendBook !== undefined) await rebuildFrom(answerLogFile, spendBook, new Date());
   spendWatch = spendBook === undefined || config.spend === null || config.hubToken === null ? undefined : watchSpend({ book: spendBook, limits: config.spend, send: spendToHub(config.hubToken), warned: warnedFile(), note: noteLine });
+  const timingsBook = config.timings === true && config.hubToken !== null ? createTimingsBook() : undefined;
+  if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
+  timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const hubBase = config.hubToken === null ? undefined : hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes);
@@ -175,6 +180,7 @@ try {
               await mkdir(dirname(answerLogFile), { recursive: true });
               await appendFile(answerLogFile, text);
               spendWatch?.saw(text);
+              timingsWatch?.saw(text);
             },
             now: () => new Date(),
             chat: randomUUID(),
@@ -235,7 +241,7 @@ try {
   const speeches = new Set<{ stop(): void }>();
   const cutIn = stopOnCutIn(speeches);
   const follow = config.followUp === null ? undefined : createFollowAsk();
-  const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: config.turnCheck ? turnCheck({ apiKey: config.apiKey, model: chatModel }) : undefined, speaking: () => hold?.active() ?? false }), (event) => {
+  const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: config.turnCheck ? turnCheck({ apiKey: config.apiKey, model: chatModel }) : undefined, speaking: () => hold?.active() ?? false, timed: config.timings === true }), (event) => {
     cutIn(event);
     if (event.kind === "status") shown?.muted(mutedFrom(event.line));
   });
@@ -316,6 +322,7 @@ try {
   switchTeller?.close();
   brainTeller?.close();
   spendWatch?.close();
+  timingsWatch?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

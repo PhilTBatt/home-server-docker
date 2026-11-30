@@ -4732,6 +4732,30 @@ body.morning-on .caption {
   color: #8a96a8;
 }
 
+.hw-secs {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  width: 72px;
+  margin-left: -36px;
+  padding: 2px 0;
+  border-radius: 9px;
+  border: 1px solid #2a3a52;
+  background: #0b111b;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--hw-c);
+}
+
+.hw-step.p-claude .hw-secs {
+  bottom: calc(100% + 18px);
+}
+
+.hw-step.p-whisper .hw-secs {
+  bottom: calc(100% + 16px);
+}
+
 .hw-step.s-off .hw-name,
 .hw-sat.s-off .hw-name {
   color: var(--grey);

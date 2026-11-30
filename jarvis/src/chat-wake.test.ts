@@ -1563,3 +1563,21 @@ test("with JARVIS_EXPLAIN off, what's wrong with the server goes to Claude as be
   chat.lines.close();
   await chat.running;
 });
+
+test("with the timings on, a wake's time to take the recording is logged with what was heard, and a wake that came without one logs none", { timeout: 5_000 }, async () => {
+  const chat = wakeChat({ "What's the time?": said("Ten past nine."), "And the date?": said("The 29th.") });
+  chat.wake.push({ kind: "wake", id: 4, wakeMs: 180 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 950 });
+  await settled();
+  chat.wake.push({ kind: "wake", id: 5 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: earsDone("And the date?"), textMs: 700 });
+  await settled();
+  assert.deepEqual(chat.recorded.map((outcome) => outcome.heard), [{ text: "What's the time?", recordedMs: 3400, textMs: 950, wake: true, wakeMs: 180 }, { text: "And the date?", recordedMs: 3400, textMs: 700, wake: true }]);
+  const context: LogContext = { engine: "sdk", thinking: null, model: "m", chats: "fresh", lengthHints: "note", hubTools: "off", hubActions: "off", sessionNotes: "off", voice: "off", kokoroSpeed: 1, speechStart: "sentence", speechStop: "now", speechBundle: "off", spokenStyle: "off", persona: "off", liveFacts: "off" };
+  const line = logLine(context, "c", 1, new Date("2026-11-29T12:00:00Z"), { answer: { text: "Ten past nine.", firstWordsMs: 400, totalMs: 900 }, heard: { recordedMs: 3400, textMs: 950, wake: true, wakeMs: 180.4 } });
+  assert.deepEqual(line.heard, { recordedMs: 3400, textMs: 950, wake: true, wakeMs: 180 });
+  chat.lines.close();
+  await chat.running;
+});

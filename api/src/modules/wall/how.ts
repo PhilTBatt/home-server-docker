@@ -1,9 +1,10 @@
 import { switchKeys, type Features } from "../../config.js";
 import type { JarvisSwitchesView } from "./switchboard.js";
+import type { TimingsSummary } from "../timings/timings.js";
 
 export type PartState = "on" | "off" | "blocked" | "untold";
 export type Part = { id: string; state: PartState; value: string | null; blockedBy: string[] };
-export type HowPage = { kind: "how"; told: boolean; ageMs: number | null; steps: Part[]; reach: Part[]; words: Part[] };
+export type HowPage = { kind: "how"; told: boolean; ageMs: number | null; steps: Part[]; reach: Part[]; words: Part[]; timings?: TimingsSummary | null };
 
 type Rule = { id: string; when?: [string, readonly string[]]; value?: [string, readonly string[]]; needs?: string[]; hub?: (keyof Features)[] };
 
@@ -69,8 +70,8 @@ function partOf(rule: Rule, switches: Map<string, string> | null, features: Feat
   return { id: rule.id, state: blockedBy.length > 0 ? "blocked" : "on", value, blockedBy };
 }
 
-export function howPage(features: Features, jarvis: JarvisSwitchesView | null): HowPage {
+export function howPage(features: Features, jarvis: JarvisSwitchesView | null, timings?: TimingsSummary | null): HowPage {
   const switches = jarvis === null ? null : new Map(jarvis.switches);
   const parts = (rules: readonly Rule[]) => rules.map((rule) => partOf(rule, switches, features));
-  return { kind: "how", told: jarvis !== null, ageMs: jarvis?.ageMs ?? null, steps: parts(stepRules), reach: parts(reachRules), words: parts(wordRules) };
+  return { kind: "how", told: jarvis !== null, ageMs: jarvis?.ageMs ?? null, steps: parts(stepRules), reach: parts(reachRules), words: parts(wordRules), ...(timings === undefined ? {} : { timings }) };
 }

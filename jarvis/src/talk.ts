@@ -4,7 +4,7 @@ export const talkWord = "/talk";
 export const unmuteHint = "unmute it on the server with bash host/ears.sh unmute";
 export const talkPollMs = 250;
 
-export type Heard = { text: string; recordedMs: number; textMs: number; wake?: true; follow?: true; button?: true; ender?: Ender; pauseMs?: number; voice?: EarsVoice };
+export type Heard = { text: string; recordedMs: number; textMs: number; wakeMs?: number; wake?: true; follow?: true; button?: true; ender?: Ender; pauseMs?: number; voice?: EarsVoice };
 export type HeardBy = boolean | "follow" | "button";
 export type Started = { ok: true; id?: number | null } | { ok: false; why: string };
 export type Sent = { ok: true; heard: Heard } | { ok: false; why: string };

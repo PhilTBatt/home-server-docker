@@ -48,6 +48,7 @@ const readPaths: Record<string, string> = {
   get_backup_drill: "/backup-drill",
   get_spend: "/spend",
   get_explanation: "/explain/latest",
+  get_timings: "/timings",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -968,6 +969,19 @@ test("get_backup_drill asks GET /backup-drill, returns it as text, and says when
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_backup_drill", {});
   assert.deepEqual(fake.calls, ["GET /backup-drill"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_timings asks GET /timings, returns it as text, and says what each stage is, what's left out, that it's numbers only, when it's stale, that it only reads, its switches and its 404", async () => {
+  const answer = { at: "2026-11-29T12:00:00.000Z", wake: 120, recording: 2400, whisper: 600, claude: 1500, sentence: 300, kokoro: 400, playback: 50 };
+  const page = { answers: [answer], averages: { answers: 1, stages: [{ id: "claude", ms: 1500, count: 1 }], wait: { ms: 2850, count: 1 } }, toldAt: "2026-11-29T12:00:00.000Z", stale: false };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_timings");
+  for (const words of [/last 20 answers/, /wake \(/, /recording \(/, /whisper \(/, /claude \(/, /sentence \(/, /kokoro \(/, /playback \(/, /typed question/, /Numbers only/, /never words/, /phone are left out/, /more than 15 minutes ago/, /only reads/, /TIMINGS on the hub and JARVIS_TIMINGS/, /404 while TIMINGS is off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_timings", {});
+  assert.deepEqual(fake.calls, ["GET /timings"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
