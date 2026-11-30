@@ -18,8 +18,9 @@ import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { mediaView, readMediaPage } from "./wall-media.js";
 import { githubView, readGithubPage } from "./wall-github.js";
 import { devicesNote, devicesView, readDevicesPage } from "./wall-devices.js";
+import { explorerNote, explorerView, readExplorerPage } from "./wall-explorer.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
-import { arrivedOf } from "./wall-home.js";
+import { arrivedNow, arrivedOf, wakeLook } from "./wall-home.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
 import { barShare, barsLimitMs, barsLive, createBars } from "./wall-bars.js";
@@ -64,7 +65,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
@@ -105,8 +106,8 @@ const wandListen = byId("wd-listen");
 const wandDrop = byId("wd-drop");
 const wandLand = byId("wd-land");
 
-/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string, lookUpKey: string }} */
-const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, flies: [], fliesKey: "", nextKey: "", lookUpKey: "" };
+/** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, arrivedSeen: number | null, arrivedAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string, lookUpKey: string }} */
+const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, arrivedSeen: null, arrivedAt: -Infinity, flies: [], fliesKey: "", nextKey: "", lookUpKey: "" };
 /** @typedef {{ box: HTMLElement, ring: HTMLElement, head: HTMLElement }} TimerParts */
 /** @type {{ known: import("./wall-logic.js").WallTimer[], on: boolean, gone: number, done: boolean, othersKey: string, mainKey: string, offsets: number[], parts: TimerParts | null }} */
 const bigTimer = { known: [], on: false, gone: -1, done: false, othersKey: "", mainKey: "", offsets: [], parts: null };
@@ -614,13 +615,14 @@ function showCard(now) {
   const weatherShown = showWeather(open, now);
   const githubShown = showGithub(open, now);
   const devicesShown = showDevices(open, now);
+  const explorerShown = showExplorer(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
   const memoryShown = showMemory(open, now);
   const wifiShown = showWifi(open, now);
   const skyShown = showSky(open, now);
-  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
+  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2954,10 +2956,13 @@ export function render() {
     state.signKey = key;
     state.signAt = now;
   }
+  if (arrivedNow(state.arrivedSeen, signs.arrived)) state.arrivedAt = now;
+  state.arrivedSeen = signs.arrived;
   const look = modeLook(picture);
   showLook(look, picture, now);
   showSkyBack(look);
-  const resting = restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, look), lastSignAt: state.signAt, now, signs }), look, document.body.classList.contains("captioned"));
+  const restLook = wakeLook(look, state.arrivedAt, now);
+  const resting = restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, restLook), lastSignAt: state.signAt, now, signs }), restLook, document.body.classList.contains("captioned"));
   if (state.resting && !resting) state.wokeAt = now;
   state.resting = resting;
   document.body.classList.toggle("resting", resting);
@@ -3731,6 +3736,50 @@ if (new URLSearchParams(window.location.search).get("debug") === "1") {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showExplorer(open, now) {
+  const box = byId("explorer-page");
+  const read = open?.page.id === "explorer" ? readExplorerPage(detailsShown(detail, "explorer", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("ex-shown", shown);
+  box.hidden = !shown;
+  if (open === null || read === null) return false;
+  setText(byId("ex-by"), byLine(open.page.by) || "On the wall");
+  byId("ex-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = explorerView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("ex-found"), view.found);
+  setText(byId("ex-found-label"), view.foundLabel);
+  setText(byId("ex-sub"), view.sub);
+  setText(byId("ex-empty"), view.empty);
+  byId("ex-empty").hidden = view.empty === "";
+  setText(byId("ex-more"), view.more);
+  const looked = byId("ex-looked");
+  setText(looked, view.looked);
+  looked.className = `ex-looked ex-s-${view.lookState}`;
+  setText(byId("ex-guest"), [view.guest, view.dropped].filter((one) => one !== "").join(" "));
+  setText(byId("ex-note"), explorerNote);
+  byId("ex-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const one = made("div", `ex-tile ex-u-${tile.uses[0].use}`);
+      const chips = made("span", "ex-chips");
+      chips.append(...tile.uses.map((chip) => line(`ex-chip ex-u-${chip.use}`, chip.word)));
+      one.append(chips, line("ex-name", tile.name), line("ex-use", tile.note));
+      for (const text of tile.lines) one.append(line("ex-line", text));
+      if (tile.more !== "") one.append(line("ex-line ex-dim", tile.more));
+      if (tile.address !== "") one.append(line("ex-addr", tile.address));
+      return one;
+    }),
+  );
+  return true;
 }
 
 /**

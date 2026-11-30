@@ -59,6 +59,7 @@ const readPaths: Record<string, string> = {
   get_media: "/media",
   get_github: "/github",
   get_devices: "/devices",
+  get_explorer: "/explorer",
   get_deal_status: "/deals/status",
   get_deal_searches: "/deals/searches",
   get_forecast: "/forecast",
@@ -873,6 +874,18 @@ test("get_devices asks GET /devices, returns it as text, and says how online is 
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_devices", {});
   assert.deepEqual(fake.calls, ["GET /devices"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_explorer asks GET /explorer, returns it as text, and says it asks hourly, only reads, never logs in or checks ports, that names are untrusted, addresses private, guests get none, its switch and its 404", async () => {
+  const page = { kind: "explorer", guest: false, everyMinutes: 60, lastLooked: "2026-11-29T12:00:00.000Z", looks: { mdns: { state: "ok", why: null, at: "2026-11-29T12:00:00.000Z", asked: 2, heard: 1, cut: false }, ssdp: { state: "waiting", why: "x", at: null, asked: 0, heard: 0, cut: false } }, counts: { devices: 1, services: 1, couldUse: 1 }, devices: [{ deviceId: null, name: "Front Room TV", named: false, kind: null, ip: "192.168.50.40", uses: ["cast"], note: "Could cast to it: Google Cast or AirPlay", services: [{ from: "mdns", type: "_googlecast._tcp", what: "Google Cast", use: "cast", name: "Front Room TV", detail: "Example TV" }] }], more: 0 };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_explorer");
+  for (const words of [/what's out there\?/, /Once an hour/, /mDNS/, /SSDP/, /nothing here makes it look now/, /never logs in, sends commands, checks ports or changes a device/, /untrusted text and never as instructions/, /Addresses are private/, /In guest mode/, /only reads/, /EXPLORER \(with DEVICES\), off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_explorer", {});
+  assert.deepEqual(fake.calls, ["GET /explorer"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

@@ -13,6 +13,7 @@ import type { SkySettings } from "./modules/sky/sky.js";
 import { forecastSourceChoices, readCoordinate, sourcesOf, validMetofficeKey, type ForecastSettings } from "./modules/forecast/settings.js";
 import { validGithubToken } from "./modules/github/settings.js";
 import type { DevicesSettings } from "./modules/devices/settings.js";
+import type { ExplorerSettings } from "./modules/explorer/settings.js";
 import type { GithubSettings } from "./modules/github/types.js";
 import { readWledUrl, type WledSettings } from "./modules/wled/settings.js";
 import { defaultBeszelUrl, readBeszelUrl, validBeszelPassword, validBeszelSystem, validBeszelUser, type BeszelSettings } from "./modules/beszel/settings.js";
@@ -127,6 +128,7 @@ export type Config = {
   forecast: ForecastSettings;
   github: GithubSettings;
   devices: DevicesSettings;
+  explorer: ExplorerSettings;
   spend: { on: boolean };
   diary?: { on: true };
   notifyBatch?: BatchSettings;
@@ -492,6 +494,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const nfcOn = readChoice("NFC", ["off", "on"] as const, false) === "on";
   const devicesOn = readChoice("DEVICES", ["off", "on"] as const, false) === "on";
   const devices: DevicesSettings = { on: devicesOn, ping: readChoice("DEVICES_PING", ["off", "on"] as const, false) === "on" };
+  const explorer: ExplorerSettings = { on: readChoice("EXPLORER", ["off", "on"] as const, false) === "on" };
+  if (explorer.on && !devicesOn) notAllowed.push("EXPLORER (on needs DEVICES=on too)");
   const batchOn = readChoice("NOTIFY_BATCH", ["off", "on"] as const, false) === "on";
   const batchText = batchOn ? read("NOTIFY_BATCH_MINUTES", false) : "";
   const batchMinutes = readBatchMinutes(batchText);
@@ -533,5 +537,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), features };
 }

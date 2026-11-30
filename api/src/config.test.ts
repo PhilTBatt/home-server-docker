@@ -82,6 +82,7 @@ test("reads every setting into its own field", () => {
     forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
     github: { on: false, token: "" },
     devices: { on: false, ping: false },
+    explorer: { on: false },
     spend: { on: false },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
@@ -115,6 +116,7 @@ test("ignores anything else in the environment", () => {
     "forecast",
     "github",
     "devices",
+    "explorer",
     "spend",
     "features",
   ]);
@@ -956,7 +958,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1474,4 +1476,12 @@ test("DEVICES and DEVICES_PING are off unless set, take only off or on, and need
   assert.deepEqual(readConfig({ ...complete, DEVICES: "on", DEVICES_PING: "on" }).devices, { on: true, ping: true });
   assert.throws(() => readConfig({ ...complete, DEVICES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: DEVICES (off or on)" });
   assert.throws(() => readConfig({ ...complete, DEVICES_PING: "sweep" }), { message: "Settings in api/.env with a value that isn't allowed: DEVICES_PING (off or on)" });
+});
+
+test("EXPLORER is off unless set, takes only off or on, and needs DEVICES on", () => {
+  assert.deepEqual(readConfig(complete).explorer, { on: false });
+  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", EXPLORER: "on" }).explorer, { on: true });
+  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", EXPLORER: "off" }).explorer, { on: false });
+  assert.throws(() => readConfig({ ...complete, DEVICES: "on", EXPLORER: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLORER (off or on)" });
+  assert.throws(() => readConfig({ ...complete, EXPLORER: "on" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLORER (on needs DEVICES=on too)" });
 });

@@ -58,6 +58,7 @@ destination() {
     host/jarvis-always.sh) echo /usr/local/bin/home-hub-jarvis ;;
     host/morning-mic.sh) echo /usr/local/bin/home-hub-morning-mic ;;
     host/devices-scout.sh) echo /usr/local/bin/home-hub-scout ;;
+    host/explorer.py) echo /usr/local/bin/home-hub-explorer ;;
     host/*.service | host/*.timer | host/*.path) echo "/etc/systemd/system/${1#host/}" ;;
   esac
 }

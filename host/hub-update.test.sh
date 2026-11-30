@@ -306,5 +306,13 @@ output=$(update)
 check_has "the device scout is offered for /usr/local/bin as home-hub-scout" "Skipped. To install it later: sudo install host/devices-scout.sh /usr/local/bin/home-hub-scout" "$output"
 check_has "and its timer for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-scout@.timer /etc/systemd/system/home-hub-scout@.timer" "$output"
 
+fresh_repos
+printf '#!/usr/bin/python3\n' > "$work/laptop/host/explorer.py"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m explorer
+git -C "$work/laptop" push -q 2>/dev/null
+output=$(update)
+check_has "the explorer's helper is offered for /usr/local/bin as home-hub-explorer" "Skipped. To install it later: sudo install host/explorer.py /usr/local/bin/home-hub-explorer" "$output"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

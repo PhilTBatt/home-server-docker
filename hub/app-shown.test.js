@@ -5,15 +5,12 @@ import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
-/**
- * @param {string} call
- * @returns {string[]}
- */
-function bareCalls(call) {
-  return app.split("\n").filter((line) => line.trim() === `${call};`);
-}
-
 test("the phone asks for GET /devices only when the features list says devices", () => {
   assert.match(app, /async function loadHomeDevices\(\) \{\n  if \(knownFeatures\?\.devices !== true\) return;\n/);
   assert.match(app, /@property \{boolean\} \[devices\]/);
+});
+
+test("the phone asks for GET /explorer only when the features list says explorer", () => {
+  assert.match(app, /async function loadHomeExplorer\(\) \{\n  if \(knownFeatures\?\.explorer !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[explorer\]/);
 });

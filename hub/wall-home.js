@@ -11,3 +11,25 @@ export function arrivedOf(picture) {
   const arrived = picture.arrived;
   return typeof arrived === "number" && Number.isSafeInteger(arrived) && arrived >= 0 && arrived <= mostArrivals ? arrived : null;
 }
+
+export const arrivalWakeMs = 60_000;
+
+/**
+ * @param {number | null} seen
+ * @param {number | null} arrived
+ * @returns {boolean}
+ */
+export function arrivedNow(seen, arrived) {
+  return seen !== null && arrived !== null && arrived > seen;
+}
+
+/**
+ * @template {{ rest: boolean }} L
+ * @param {L} look
+ * @param {number} arrivedAt
+ * @param {number} now
+ * @returns {L}
+ */
+export function wakeLook(look, arrivedAt, now) {
+  return look.rest && now - arrivedAt < arrivalWakeMs ? { ...look, rest: false } : look;
+}

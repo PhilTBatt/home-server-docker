@@ -46,3 +46,8 @@ test("with DEVICES on the features list says devices, so the phone asks for GET 
   assert.equal("devices" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ devices: { on: true, ping: false } })).devices, true);
 });
+
+test("with EXPLORER on the features list says explorer, so the phone asks for GET /explorer only then", async () => {
+  assert.equal("explorer" in (await featuresOf({ devices: { on: true, ping: false } })), false);
+  assert.equal((await featuresOf({ devices: { on: true, ping: false }, explorer: { on: true } })).explorer, true);
+});

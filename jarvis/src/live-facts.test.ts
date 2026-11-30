@@ -354,3 +354,8 @@ test("every device adds nothing to his live facts, so with DEVICES off his instr
   assert.ok(!liveFacts(all).includes("get_devices"));
   assert.ok(!liveFacts(all).includes("neighbour table"));
 });
+
+test("the explorer adds nothing to his live facts, so with EXPLORER off his instructions are as they were; he answers \"what's out there?\" with the hub's get_explorer tool", () => {
+  assert.ok(!liveFacts(all).includes("get_explorer"));
+  assert.ok(!liveFacts(all).includes("mDNS"));
+});

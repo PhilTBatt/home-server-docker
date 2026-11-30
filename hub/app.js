@@ -15,6 +15,7 @@ import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
 import { readDevicesPage } from "./wall-devices.js";
 import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
+import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -113,6 +114,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [loginSessions]
  * @property {boolean} [dogLog]
  * @property {boolean} [devices]
+ * @property {boolean} [explorer]
  */
 
 /**
@@ -411,6 +413,9 @@ const homeDevicesCard = byId("home-devices");
 const homeDevicesSummary = byId("home-devices-summary");
 const homeDevicesList = byId("home-devices-list");
 const homeDevicesStatus = byId("home-devices-status");
+const homeExplorerCard = byId("home-explorer");
+const homeExplorerSummary = byId("home-explorer-summary");
+const homeExplorerList = byId("home-explorer-list");
 const projectorCard = byId("projector-card");
 const morningCard = byId("morning-card");
 const morningLine = byId("morning-line");
@@ -800,6 +805,7 @@ async function loadSwitches() {
   showDevices(features);
   showImageUpdates(byId("image-updates"), features.imageUpdates === true);
   loadHomeDevices();
+  loadHomeExplorer();
   pairSection.hidden = features.wall !== true;
   showDeckSwitches(features, features.deck === true);
 }
@@ -968,6 +974,58 @@ async function saveDeviceName(id, name, kind, button) {
     homeDevicesStatus.textContent = "Couldn't reach the API.";
     button.disabled = false;
   }
+}
+
+async function loadHomeExplorer() {
+  if (knownFeatures?.explorer !== true) return;
+  /** @type {Response} */
+  let response;
+  /** @type {unknown} */
+  let reply;
+  try {
+    response = await fetch("/api/explorer");
+    reply = await response.json().catch(() => null);
+  } catch {
+    homeExplorerSummary.textContent = "Couldn't reach the API.";
+    return;
+  }
+  if (response.status === 404) {
+    homeExplorerCard.hidden = true;
+    return;
+  }
+  homeExplorerCard.hidden = false;
+  const read = response.ok ? readExplorerPage(reply) : null;
+  if (read === null) {
+    homeExplorerList.replaceChildren();
+    homeExplorerSummary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load what's out there: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+    return;
+  }
+  const page = read.page;
+  const found = `${page.counts.devices} ${page.counts.devices === 1 ? "device" : "devices"} answered, ${page.counts.couldUse} the hub could use.`;
+  homeExplorerSummary.textContent = `${found} ${lookedWords(page, Date.now())}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
+  homeExplorerList.replaceChildren(...(page.devices.length === 0 ? [listItem("Nothing heard yet.")] : page.devices.map(homeExplorerItem)));
+}
+
+/**
+ * @param {import("./wall-explorer.js").HeardDevice} device
+ * @returns {HTMLLIElement}
+ */
+function homeExplorerItem(device) {
+  const item = document.createElement("li");
+  item.className = device.uses[0] === "other" ? "home-heard" : "home-heard useful";
+  const name = document.createElement("strong");
+  name.textContent = device.name;
+  const uses = document.createElement("span");
+  uses.className = "small";
+  uses.textContent = ` ${device.uses.map((use) => useWords[use]).join(", ")}`;
+  const note = document.createElement("p");
+  note.className = "small";
+  note.textContent = device.ip === null ? device.note : `${device.note} \u00b7 ${device.ip}`;
+  const services = document.createElement("ul");
+  services.className = "home-heard-services small";
+  services.append(...device.services.map((service) => listItem(serviceLine(service))));
+  item.append(name, uses, note, services);
+  return item;
 }
 
 async function loadDevices() {

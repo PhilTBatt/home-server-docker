@@ -11975,3 +11975,267 @@ body.resting .sf-clock {
     transition: none;
   }
 }
+
+.ex-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+}
+
+.ex-page[hidden] {
+  display: none;
+}
+
+.stage.ex-shown > .system,
+.stage.ex-shown > .jarvis,
+.stage.ex-shown > .top,
+.stage.ex-shown > .clock,
+.stage.ex-shown > .middle,
+.stage.ex-shown > .morning,
+.stage.ex-shown > .quiet {
+  opacity: 0;
+}
+
+.ex-top {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ex-by {
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.ex-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.ex-head {
+  position: absolute;
+  right: 32px;
+  top: 24px;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 12px;
+  align-items: baseline;
+  text-align: right;
+}
+
+.ex-found {
+  grid-row: span 2;
+  font-family: var(--heading);
+  font-size: 44px;
+  font-weight: 500;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.ex-found-label {
+  font-size: 13px;
+  color: var(--soft);
+  text-align: left;
+}
+
+.ex-sub {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.ex-tiles {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 96px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 172px;
+  gap: 12px;
+}
+
+.ex-tile {
+  --ex-tone: var(--grey);
+  position: relative;
+  padding: 10px 14px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3px solid var(--ex-tone);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.ex-tile > * {
+  flex: none;
+}
+
+.ex-u-cast,
+.ex-u-tv {
+  --ex-tone: var(--accent);
+}
+
+.ex-u-speaker,
+.ex-u-spotify {
+  --ex-tone: var(--mint);
+}
+
+.ex-u-printer {
+  --ex-tone: var(--blue);
+}
+
+.ex-u-media {
+  --ex-tone: var(--yellow);
+}
+
+.ex-u-xbox {
+  --ex-tone: var(--warm);
+}
+
+.ex-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ex-chip {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ex-tone);
+  border: 1px solid var(--ex-tone);
+  border-radius: 999px;
+  padding: 0 7px;
+}
+
+.ex-name {
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-use {
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ex-line {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-line.ex-dim {
+  opacity: 0.7;
+}
+
+.ex-addr {
+  margin-top: auto;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.ex-empty {
+  position: absolute;
+  left: 32px;
+  top: 110px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--soft);
+}
+
+.ex-empty[hidden] {
+  display: none;
+}
+
+.ex-more {
+  position: absolute;
+  right: 32px;
+  bottom: 66px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.ex-looked {
+  position: absolute;
+  left: 32px;
+  right: 260px;
+  bottom: 66px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.ex-looked.ex-s-stale,
+.ex-looked.ex-s-failed {
+  color: var(--warm);
+}
+
+.ex-guest {
+  position: absolute;
+  left: 32px;
+  bottom: 44px;
+  font-size: 14px;
+  color: var(--yellow);
+}
+
+.ex-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 22px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.ex-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ex-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-page {
+    animation: none;
+  }
+
+  .ex-left {
+    transition: none;
+  }
+}

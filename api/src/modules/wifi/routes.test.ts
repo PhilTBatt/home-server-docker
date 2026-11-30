@@ -31,6 +31,7 @@ const config: Config = {
   forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   github: { on: false, token: "" },
   devices: { on: false, ping: false },
+  explorer: { on: false },
   spend: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };

@@ -167,3 +167,26 @@ export function seenNow(read: ScoutRead): ScoutEntry[] {
   const answered = new Set(read.ping !== null && read.ping.ok ? read.ping.answered : []);
   return read.neigh.seen.filter((entry) => entry.state === "reachable" || answered.has(entry.ip));
 }
+
+export type ScoutParts = { state: "failed"; why: string } | { state: "ok"; at: string; parts: Record<string, unknown> };
+
+export async function readScoutParts(path: string, now: number): Promise<ScoutParts> {
+  let text: string;
+  try {
+    text = await readSmall(path);
+  } catch (error) {
+    return { state: "failed", why: error instanceof ScoutFailed ? error.message : scoutWhys.unreadable };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { state: "failed", why: scoutWhys.notJson };
+  }
+  const body = record(parsed);
+  const at = body === null || body.scout !== 1 ? null : isoOf(body.at);
+  const parts = body === null ? null : record(body.parts);
+  if (at === null || parts === null) return { state: "failed", why: scoutWhys.odd };
+  if (Date.parse(at) - now > aheadAllowedMs) return { state: "failed", why: scoutWhys.ahead };
+  return { state: "ok", at, parts };
+}

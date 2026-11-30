@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLoginSessions, sessionKey } from "./modules/auth/sessions.js";
 import type { Devices, DevicesPage } from "./modules/devices/devices.js";
+import type { Explorer, ExplorerPage } from "./modules/explorer/explorer.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -48,6 +49,7 @@ const config: Config = {
   forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   github: { on: false, token: "" },
   devices: { on: false, ping: false },
+  explorer: { on: false },
   spend: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
@@ -2474,4 +2476,42 @@ test("in guest mode GET /devices and the wall's page carry no addresses, and WAL
   assert.deepEqual(asked, [["page", true], ["page", true]]);
   const hiding = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["devices"] } }, modes, devices: tracker });
   assert.equal((await hiding.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).statusCode, 403);
+});
+
+const explorerShown: ExplorerPage = { kind: "explorer", guest: false, everyMinutes: 60, lastLooked: "2026-11-29T12:00:00.000Z", looks: { mdns: { state: "ok", why: null, at: "2026-11-29T12:00:00.000Z", asked: 2, heard: 1, cut: false }, ssdp: { state: "ok", why: null, at: "2026-11-29T12:00:00.000Z", asked: 1, heard: 0, cut: false } }, counts: { devices: 1, services: 1, couldUse: 1 }, devices: [{ deviceId: null, name: "Front Room TV", named: false, kind: null, ip: "192.168.50.40", uses: ["cast"], note: "Could cast to it: Google Cast or AirPlay", services: [{ from: "mdns", type: "_googlecast._tcp", what: "Google Cast", use: "cast", name: "Front Room TV", detail: "Example TV" }] }], more: 0 };
+
+function standExplorer() {
+  const asked: boolean[] = [];
+  const reader: Explorer = { page: async (guest) => (asked.push(guest), guest ? { ...explorerShown, guest, devices: explorerShown.devices.map((device) => ({ ...device, ip: null })) } : explorerShown) };
+  return { reader, asked };
+}
+
+test("with EXPLORER off, or on without DEVICES, GET /explorer is a 404 and the explorer page isn't listed or opened", async () => {
+  const { reader, asked } = standExplorer();
+  for (const one of [config, { ...config, explorer: { on: true } }]) {
+    const app = await buildRealApp({ logger: false, config: one, explorer: reader });
+    assert.equal((await app.inject({ method: "GET", url: "/explorer", headers: goodHeader })).statusCode, 404);
+    assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "explorer"));
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "explorer", by: "words" } })).statusCode, 404);
+  }
+  assert.deepEqual(asked, []);
+});
+
+test("with EXPLORER on, the hub's token reads GET /explorer, the wall's can't, and the wall reads the page only while it's open, with no addresses in guest mode", async () => {
+  const { reader, asked } = standExplorer();
+  const { tracker } = standDevices();
+  const on = { ...devicesOn, explorer: { on: true } };
+  const app = await buildRealApp({ logger: false, config: on, devices: tracker, explorer: reader });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/explorer", headers: goodHeader })).json(), explorerShown);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/explorer", ...auth })).statusCode, 401);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "explorer" && page.title === "What's out there?"));
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/explorer", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "explorer", by: "words" } })).statusCode, 200);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/explorer", cookies: { wall_token: wallToken } })).json().details, explorerShown);
+  const modes = { view: () => ({ mode: "guest" }), set: () => ({}) } as unknown as Modes;
+  const guestApp = await buildRealApp({ logger: false, config: { ...on, features: { ...on.features, modes: true } }, modes, devices: tracker, explorer: reader });
+  assert.doesNotMatch(JSON.stringify((await guestApp.inject({ method: "GET", url: "/explorer", headers: goodHeader })).json()), /192\.168/);
+  assert.equal((await guestApp.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "explorer", by: "words" } })).statusCode, 200);
+  assert.doesNotMatch(JSON.stringify((await guestApp.inject({ method: "GET", url: "/wall/pages/explorer", cookies: { wall_token: wallToken } })).json()), /192\.168/);
+  assert.deepEqual(asked, [false, false, true, true]);
 });

@@ -26,7 +26,17 @@ for answer in $PING_ANSWERS; do
 done
 exit 1
 FAKE
-chmod +x "$work/bin/ip" "$work/bin/ping"
+cat > "$work/bin/python3" <<'FAKE'
+#!/bin/bash
+printf '%s\n' "$*" >> "$PY_ARGS"
+case "$3" in
+  mdns) if [ -n "${PY_MDNS_FILE:-}" ]; then cat "$PY_MDNS_FILE"; else printf '%s\n' "$PY_MDNS"; fi; exit "${PY_EXIT:-0}" ;;
+  ssdp) printf '%s\n' "$PY_SSDP"; exit "${PY_EXIT:-0}" ;;
+esac
+exit 2
+FAKE
+chmod +x "$work/bin/ip" "$work/bin/ping" "$work/bin/python3"
+touch "$work/explorer.py"
 
 passed=0
 failed=0
@@ -88,14 +98,19 @@ TABLE
   printf '0 2147483647\n' > "$work/case/range"
   : > "$work/case/ip-args"
   : > "$work/case/ping-args"
+  : > "$work/case/py-args"
 }
 
 run() {
   PATH="$work/bin:$PATH" HOME_HUB_SCOUT_OUT="$work/case/out" HOME_HUB_SCOUT_ENV="$work/case/env" HOME_HUB_SCOUT_PING_RANGE="$work/case/range" HOME_HUB_SCOUT_PACE=0 \
     IP_ARGS="$work/case/ip-args" IP_ROUTE="$work/case/route" IP_ADDR="$work/case/addr" IP_NEIGH="$work/case/neigh" PING_ARGS="$work/case/ping-args" PING_ANSWERS="${PING_ANSWERS:-}" PING_EXIT="${PING_EXIT:-}" \
+    HOME_HUB_SCOUT_EXPLORER="${EXPLORER_FILE:-$work/explorer.py}" PY_ARGS="$work/case/py-args" PY_MDNS="${PY_MDNS:-$mdns_said}" PY_SSDP="${PY_SSDP:-$ssdp_said}" PY_EXIT="${PY_EXIT:-0}" \
     bash "$here/devices-scout.sh" "$@" 2>&1
   echo "exit=$?"
 }
+
+mdns_said='"asked":3,"types":2,"packets":4,"dropped":0,"ignored":0,"cut":false,"heard":[{"ip":"192.168.50.40","services":[{"type":"_googlecast._tcp","name":"Front Room TV","port":8009,"txt":{"md":"Example TV"}}]}]'
+ssdp_said='"asked":1,"packets":2,"dropped":0,"ignored":0,"cut":false,"heard":[{"ip":"192.168.50.40","server":"Linux UPnP/1.0","types":["urn:dial-multiscreen-org:service:dial:1"]},{"ip":"192.168.50.41","server":"","types":["roku:ecp"]}]'
 
 fresh
 printf 'DEVICES=off\n' > "$work/case/env"
@@ -115,7 +130,7 @@ said=$(run)
 check "a run reads only the default route, the home address and the home interface's neighbours" "-4 route show default
 -4 -o addr show dev wlx0
 -4 neigh show dev wlx0" "$(cat "$work/case/ip-args")"
-check_has "a run says counts only" "Scout: 1 probes run, 4 neighbours seen." "$said"
+check_has "a run says counts only" "Scout: 1 probes run, 4 neighbours seen," "$said"
 check_has "a run exits 0" "exit=0" "$said"
 file=$(cat "$work/case/out/scout.json")
 check_has "the file names its own format" '{"scout":1,"at":"' "$file"
@@ -271,6 +286,86 @@ printf '2: eth0    inet 10.9.8.251/24 brd 10.9.8.255 scope global eth0\n' > "$wo
 printf '%s' "$lines" > "$work/case/neigh"
 said=$(run)
 check_has "at most 512 neighbours are kept" "512 neighbours seen" "$said"
+
+fresh
+said=$(run)
+check "with EXPLORER left out the explorer is never asked" "" "$(cat "$work/case/py-args")"
+check_lacks "and there's no mdns part" '"mdns"' "$(cat "$work/case/out/scout.json")"
+check_has "and the line says no answers were kept" "4 neighbours seen, 0 answers kept from the explorer." "$said"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+said=$(run)
+check "with EXPLORER on the explorer is asked for mDNS and SSDP once each, isolated, with the server's home address only" "-I $work/explorer.py mdns 192.168.50.20
+-I $work/explorer.py ssdp 192.168.50.20" "$(cat "$work/case/py-args")"
+file=$(cat "$work/case/out/scout.json")
+check_has "the mdns part is the explorer's answer with the time and ok" '"mdns":{"at":"' "$file"
+check_has "with what it heard" '"ok":true,"asked":3,"types":2' "$file"
+check_has "and the ssdp part" '"ssdp":{"at":"' "$file"
+check_has "the parts come after the neighbour table" '"neigh":{' "$file"
+check_has "three probes ran" "Scout: 3 probes run" "$said"
+check_has "the line counts the answers kept, never what they said" "3 answers kept from the explorer." "$said"
+check_lacks "and never a name" "Front Room" "$said"
+check "the explorer's parts are readable only by their owner" "600 600" "$(stat -c %a "$work/case/out/parts/mdns.json") $(stat -c %a "$work/case/out/parts/ssdp.json")"
+if command -v /usr/bin/python3 > /dev/null; then
+  check "the file with the explorer's parts is valid JSON" "ok" "$(/usr/bin/python3 -c 'import json,sys; json.load(open(sys.argv[1])); print("ok")' "$work/case/out/scout.json" 2>&1)"
+fi
+: > "$work/case/py-args"
+said=$(run)
+check "the explorer asks at most once an hour, so the next run leaves it alone" "" "$(cat "$work/case/py-args")"
+check_has "and its parts stay in the file" '"mdns":{"at":"' "$(cat "$work/case/out/scout.json")"
+check_has "one probe ran" "Scout: 1 probes run" "$said"
+touch -d '61 minutes ago' "$work/case/out/parts/mdns.json"
+: > "$work/case/py-args"
+run > /dev/null
+check "after an hour mDNS is asked again, and SSDP waits its own hour" "-I $work/explorer.py mdns 192.168.50.20" "$(cat "$work/case/py-args")"
+: > "$work/case/py-args"
+said=$(run --only ssdp)
+check "--only ssdp asks it now" "-I $work/explorer.py ssdp 192.168.50.20" "$(cat "$work/case/py-args")"
+check_has "and only it" "Scout: 1 probes run" "$said"
+printf 'DEVICES=on\nEXPLORER=off\n' > "$work/case/env"
+run > /dev/null
+check_lacks "turning EXPLORER off removes the explorer's parts from the file" '"mdns"' "$(cat "$work/case/out/scout.json")"
+check "and their files" "no no" "$([ -e "$work/case/out/parts/mdns.json" ] && echo yes || echo no) $([ -e "$work/case/out/parts/ssdp.json" ] && echo yes || echo no)"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+PY_MDNS="no-multicast" PY_SSDP="no-multicast" PY_EXIT=1 run > /dev/null
+check_has "an explorer that fails with a fixed word gives that why" '"mdns":{"at":"' "$(cat "$work/case/out/scout.json")"
+check_has "the why" '"ok":false,"why":"no-multicast"}' "$(cat "$work/case/out/scout.json")"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+PY_MDNS='Traceback (most recent call last): 192.168.50.40' PY_SSDP='x' PY_EXIT=1 run > /dev/null
+check_lacks "anything else it says on failing never reaches the file" "Traceback" "$(cat "$work/case/out/scout.json")"
+check_has "it's a fixed why instead" '"why":"explorer-failed"' "$(cat "$work/case/out/scout.json")"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+PY_MDNS='"heard":[],"bad":1}, "x":{' PY_SSDP='"asked":1,"heard":[]
+"asked":1' run > /dev/null
+check_lacks "an answer that doesn't start the way the explorer's do never reaches the file" '"bad"' "$(cat "$work/case/out/scout.json")"
+check_has "nor one over two lines" '"ssdp":{"at":"' "$(cat "$work/case/out/scout.json")"
+check "both are fixed whys" "2" "$(grep -o '"why":"explorer-failed"' "$(echo "$work/case/out/scout.json")" | wc -l)"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+EXPLORER_FILE="$work/not-there.py" run > /dev/null
+check_has "a missing explorer says so" '"why":"no-explorer"' "$(cat "$work/case/out/scout.json")"
+check "and nothing is run" "" "$(cat "$work/case/py-args")"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+: > "$work/case/route"
+run > /dev/null
+check_has "with no home network the explorer isn't asked" '"mdns":{"at":"' "$(cat "$work/case/out/scout.json")"
+check "and nothing is run" "" "$(cat "$work/case/py-args")"
+
+fresh
+printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
+printf '"asked":1,"heard":["%s"]\n' "$(head -c 140000 /dev/zero | tr '\0' a)" > "$work/case/big"
+PY_MDNS_FILE="$work/case/big" run > /dev/null
+check_has "an answer over 128 KB is refused" '"why":"explorer-failed"' "$(cat "$work/case/out/scout.json")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

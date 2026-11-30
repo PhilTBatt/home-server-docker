@@ -6,11 +6,13 @@ out=${HOME_HUB_SCOUT_OUT:-/var/lib/home-hub/scout}
 env_file=${HOME_HUB_SCOUT_ENV:-api/.env}
 group_range=${HOME_HUB_SCOUT_PING_RANGE:-/proc/sys/net/ipv4/ping_group_range}
 pace=${HOME_HUB_SCOUT_PACE:-1}
+explorer=${HOME_HUB_SCOUT_EXPLORER:-/usr/local/bin/home-hub-explorer}
+most_heard=131072
 batch=16
 most_neighbours=512
 
-probes=(ping neigh)
-declare -A every=([ping]=0 [neigh]=0)
+probes=(ping neigh mdns ssdp)
+declare -A every=([ping]=0 [neigh]=0 [mdns]=3600 [ssdp]=3600)
 
 setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$env_file" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
@@ -51,6 +53,14 @@ wanted_ping() {
 
 wanted_neigh() {
   true
+}
+
+wanted_mdns() {
+  [ "$(setting EXPLORER)" = on ]
+}
+
+wanted_ssdp() {
+  wanted_mdns
 }
 
 ping_allowed() {
@@ -125,6 +135,27 @@ probe_neigh() {
     END { print n " " out }
   ' <<< "$table")
   printf '"seen":[%s]' "${seen#* }"
+}
+
+ask_explorer() {
+  if [ -z "$home_ip" ]; then echo no-home-network; return 1; fi
+  if ! command -v python3 > /dev/null 2>&1; then echo no-python; return 1; fi
+  if [ ! -f "$explorer" ]; then echo no-explorer; return 1; fi
+  local said
+  if ! said=$(timeout --kill-after=2 20 python3 -I "$explorer" "$1" "$home_ip" 2> /dev/null | head -c "$most_heard"); then
+    [[ "$said" =~ ^[a-z-]{1,40}$ ]] && echo "$said" || echo explorer-failed
+    return 1
+  fi
+  if [[ "$said" != '"asked":'* || "$said" == *$'\n'* || ${#said} -ge $most_heard ]]; then echo explorer-failed; return 1; fi
+  printf '%s' "$said"
+}
+
+probe_mdns() {
+  ask_explorer mdns
+}
+
+probe_ssdp() {
+  ask_explorer ssdp
 }
 
 write_atomically() {
@@ -220,4 +251,8 @@ if ! assemble; then
 fi
 neighbours=0
 if [ -f "$out/parts/neigh.json" ]; then neighbours=$(grep -o '"mac":' "$out/parts/neigh.json" | wc -l); fi
-echo "Scout: $ran probes run, $neighbours neighbours seen."
+heard=0
+for name in mdns ssdp; do
+  if [ -f "$out/parts/$name.json" ]; then heard=$((heard + $(grep -o '"ip":' "$out/parts/$name.json" | wc -l))); fi
+done
+echo "Scout: $ran probes run, $neighbours neighbours seen, $heard answers kept from the explorer."

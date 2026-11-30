@@ -1,6 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { arrivedOf, mostArrivals } from "./wall-home.js";
 import { restingNow, signKey } from "./wall-standby.js";
 
@@ -34,4 +35,32 @@ test("a new arrival is a sign someone's there, so the resting wall wakes, and th
   const resting = { minutes: 20, lastSignAt: 0, now: 30 * 60_000, signs: signs(2) };
   assert.equal(restingNow(resting), true);
   assert.equal(restingNow({ ...resting, lastSignAt: resting.now }), false, "the arrival's sign resets the quiet minutes");
+});
+
+test("in away mode a new arrival wakes the wall for a short while, then it rests again, and the first count seen or a lower one doesn't", async () => {
+  const { arrivalWakeMs, arrivedNow, wakeLook } = await import("./wall-home.js");
+  const { modeLook, restMinutes, restsNow } = await import("./wall-modes.js");
+  const away = modeLook({ ...fixture, mode: "away", modeLooks: { held: 0, sessions: null } });
+  assert.equal(away.rest, true);
+  assert.equal(arrivedNow(null, 2), false, "the first picture's count is no arrival");
+  assert.equal(arrivedNow(2, 2), false);
+  assert.equal(arrivedNow(2, null), false);
+  assert.equal(arrivedNow(3, 0), false, "the API restarted");
+  assert.equal(arrivedNow(2, 3), true);
+  const arrivedAt = 100_000;
+  /** @param {number} now */
+  const rests = (now) => {
+    const look = wakeLook(away, arrivedAt, now);
+    return restsNow(restingNow({ minutes: restMinutes(20, look), lastSignAt: arrivedAt, now, signs: signs(3) }), look, false);
+  };
+  assert.equal(rests(arrivedAt), false, "awake as he comes in");
+  assert.equal(rests(arrivedAt + arrivalWakeMs - 1), false);
+  assert.equal(rests(arrivedAt + arrivalWakeMs), true, "away rests again after the short wake");
+  assert.equal(wakeLook(away, -Infinity, arrivedAt), away, "no arrival, no change");
+  const normal = modeLook({ ...fixture, mode: "normal", modeLooks: { held: 0, sessions: null } });
+  assert.equal(wakeLook(normal, arrivedAt, arrivedAt), normal, "other modes rest by the quiet minutes as before");
+  const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(js, /if \(arrivedNow\(state\.arrivedSeen, signs\.arrived\)\) state\.arrivedAt = now;/);
+  assert.match(js, /const restLook = wakeLook\(look, state\.arrivedAt, now\);/);
+  assert.match(js, /restsNow\(restingNow\(\{ minutes: restMinutes\(picture\?\.standby \?\? null, restLook\), lastSignAt: state\.signAt, now, signs \}\), restLook, /);
 });
