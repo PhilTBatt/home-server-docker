@@ -37,7 +37,7 @@ export const foundWords = ["found it", "i found it", "i've found it", "i have fo
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
 export const projectorOffWords = ["projector off", "turn the projector off", "turn off the projector", "switch the projector off", "switch off the projector", "put the projector to sleep", "projector to sleep"];
 export const pointedWords = ["open that", "open this", "open that one", "open this one", "open that page", "open this page"];
-export const backWords = ["back", "go back", "back to the main page", "go back to the main page", "close the page", "close that page"];
+export const backWords = ["back", "go back", "back to the main page", "go back to the main page", "close the page", "close that page", "stop the tour", "end the tour"];
 export type WallPageWords = { id: string; title: string; say: string[]; private: boolean };
 export const keepWords = ["keep this page", "keep that page", "keep the page", "keep this one", "save this page", "save that page"];
 export const keptPagePattern = /^kept[a-l]$/;
@@ -237,6 +237,7 @@ export async function wallPageList(token: string, signal: AbortSignal, url = hub
 }
 
 export const pageShownSay = "It's on the wall.";
+export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello! I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour." };
 export const pagePrivateSay = "That page is private while guests are here.";
 export const backSay = "Back to the main page.";
 const pageFailed = "I couldn't put that on the wall.";
@@ -247,7 +248,7 @@ export async function openWallPage(token: string | null, id: string, signal: Abo
   if (token === null) return { say: pageFailed, note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
-    if (status === 200) return { say: pageShownSay };
+    if (status === 200) return { say: by === "words" ? (pageHellos[id] ?? pageShownSay) : pageShownSay };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: pageFailed, note: wallOffNote };
     return { say: pageFailed, note: `the hub said: ${errorOf(fields, status)}` };

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -111,6 +111,15 @@ test("the window over the city has no plain twin: it shows only once its Preact 
   assert.match(body, /const drawer = isWindowDrawer\(views\) \? views : null;/);
   assert.match(body, /const shown = open !== null && page !== null && drawer !== null;/);
   assert.match(body, /drawer\.drawWindow\(byId\("cw-scene"\), windowView\(page\)\);/);
+});
+
+test("the tour is drawn only by a file with both of its drawing functions, and has no plain twin", () => {
+  assert.equal(isMumDrawer({ drawMum: () => {}, forgetMum: () => {} }), true);
+  for (const views of [null, {}, { drawPageMap: () => {}, forgetPageMap: () => {} }, { drawMum: () => {} }, { forgetMum: () => {} }, { drawMum: () => {}, forgetMum: "x" }]) assert.equal(isMumDrawer(views), false);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showMum("), wall.indexOf("function showLook("));
+  assert.match(body, /const drawer = isMumDrawer\(views\) \? views : null;/);
+  assert.match(body, /if \(box\.dataset\.shown !== undefined && isMumDrawer\(loaded\)\) loaded\.forgetMum\(byId\("sm-scene"\)\);/);
 });
 
 test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {

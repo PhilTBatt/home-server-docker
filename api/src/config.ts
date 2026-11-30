@@ -42,6 +42,7 @@ import { readLocation, type LocationSettings } from "./modules/location/settings
 import { readDayMap, type DayMapSettings } from "./modules/daymap/settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 import { defaultLibraryUrl, readChannels, readGenres, validJellyfinToken, validJellyfinUser, validYoutubeKey, type LibrarySettings } from "./modules/library/settings.js";
+import { defaultStops, readStops, tourStops, type TourStop } from "./modules/wall/show-mum.js";
 
 export type Features = {
   alerts: boolean;
@@ -119,6 +120,7 @@ export type WallSettings = {
   musicBars?: true;
   sky?: SkySettings;
   cityWindow?: true;
+  showMum?: { stops: TourStop[] };
   surfaces?: true;
   gameCard?: true;
   gamesR9?: true;
@@ -585,6 +587,12 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (readChoice("WALL_CITY_WINDOW", ["off", "on"] as const, false) === "on") {
     if (!features.wall || wall.sky === undefined || wall.preact !== true) notAllowed.push("WALL_CITY_WINDOW (on needs WALL=on, WALL_SKY=on and WALL_PREACT=on too)");
     wall.cityWindow = true;
+  }
+  if (readChoice("WALL_SHOW_MUM", ["off", "on"] as const, false) === "on") {
+    if (!features.wall || wall.preact !== true) notAllowed.push("WALL_SHOW_MUM (on needs WALL=on and WALL_PREACT=on too)");
+    const stops = readStops(read("SHOW_MUM_STOPS", false));
+    if (stops === null) notAllowed.push(`SHOW_MUM_STOPS (the tour's stops in order, with commas between: ${tourStops.join(", ")})`);
+    wall.showMum = { stops: stops ?? [...defaultStops] };
   }
   const githubOn = readChoice("GITHUB", ["off", "on"] as const, false) === "on";
   const pageToken = githubOn ? read("GITHUB_TOKEN", true) : "";

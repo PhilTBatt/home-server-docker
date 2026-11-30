@@ -1,0 +1,487 @@
+.sm-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  background: #000;
+}
+
+.stage.sm-shown > .system,
+.stage.sm-shown > .jarvis,
+.stage.sm-shown > .top,
+.stage.sm-shown > .clock,
+.stage.sm-shown > .middle,
+.stage.sm-shown > .morning,
+.stage.sm-shown > .quiet,
+.stage.sm-shown > .ns-back {
+  opacity: 0;
+}
+
+.sm-scene-box,
+.sm-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.sm-by {
+  position: absolute;
+  left: 32px;
+  top: 18px;
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.sm-said {
+  position: absolute;
+  left: 32px;
+  top: 40px;
+  font-family: var(--heading);
+  font-size: 24px;
+  font-weight: 500;
+  color: #e4ecf5;
+}
+
+.sm-badge {
+  position: absolute;
+  right: 32px;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 18px;
+  border: 1.5px solid #b794f6;
+  background: rgba(183, 148, 246, 0.08);
+}
+
+.sm-shield {
+  fill: none;
+  stroke: #b794f6;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sm-badge-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sm-badge-title {
+  font-family: var(--heading);
+  font-size: 18px;
+  font-weight: 600;
+  color: #e4ecf5;
+}
+
+.sm-badge-sub {
+  font-size: 14px;
+  color: #c9d4e0;
+}
+
+.sm-panel {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 92px;
+  height: 270px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 200, 116, 0.3);
+  background: radial-gradient(ellipse 520px 240px at 300px 130px, rgba(255, 159, 90, 0.1), rgba(0, 0, 0, 0) 70%), #050407;
+  overflow: hidden;
+}
+
+.sm-pic {
+  position: absolute;
+  left: 40px;
+  top: 40px;
+  width: 260px;
+  height: 180px;
+}
+
+.sm-core {
+  position: absolute;
+  left: 90px;
+  top: 50px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fff3d6, #ffc874 45%, #ff9f5a 80%);
+  box-shadow: 0 0 30px rgba(255, 200, 116, 0.45), 0 0 80px rgba(255, 159, 90, 0.18);
+}
+
+.sm-halo {
+  position: absolute;
+  left: 30px;
+  top: 10px;
+  width: 200px;
+  height: 160px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 200, 116, 0.35);
+}
+
+.sm-ring {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  width: 220px;
+  height: 140px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(94, 227, 176, 0.4);
+}
+
+.sm-sun,
+.sm-home {
+  position: absolute;
+  left: 105px;
+  top: 65px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #e9fff6, #5ee3b0 55%, #2a8f6c);
+  box-shadow: 0 0 24px rgba(94, 227, 176, 0.45);
+}
+
+.sm-home {
+  border-radius: 10px;
+  background: radial-gradient(circle at 40% 38%, #f3ecff, #b794f6 60%, #6d4fb0);
+  box-shadow: 0 0 24px rgba(183, 148, 246, 0.45);
+}
+
+.sm-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #ffc874;
+  box-shadow: 0 0 10px #ffc874;
+}
+
+.sm-dot:nth-of-type(3n) {
+  background: #8fa8ff;
+  box-shadow: 0 0 10px #8fa8ff;
+}
+
+.sm-dot:nth-of-type(3n + 1) {
+  background: #ff8fa3;
+  box-shadow: 0 0 10px #ff8fa3;
+}
+
+.sm-pic-count {
+  position: absolute;
+  left: 105px;
+  top: 76px;
+  width: 50px;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 700;
+  color: #07060a;
+}
+
+.sm-record {
+  position: absolute;
+  left: 50px;
+  top: 10px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #141218 0, #141218 5px, #1f1c26 6px, #141218 8px);
+  box-shadow: 0 0 30px rgba(255, 143, 163, 0.25);
+}
+
+.sm-label {
+  position: absolute;
+  left: 55px;
+  top: 55px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff8fa3, #ffc874);
+}
+
+.sm-moon {
+  position: absolute;
+  left: 10px;
+  top: 30px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffaf0, #e8e2d2 55%, #a59f90);
+  box-shadow: 0 0 40px rgba(255, 250, 240, 0.25);
+}
+
+.sm-big {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 84px;
+  font-weight: 600;
+  color: #ffc874;
+  line-height: 1;
+}
+
+.sm-pic-sky .sm-big {
+  left: 140px;
+  top: 60px;
+  text-align: left;
+  font-size: 56px;
+}
+
+.sm-pic-fact .sm-big {
+  font-size: 64px;
+  top: 52px;
+}
+
+.sm-words {
+  position: absolute;
+  left: 340px;
+  right: 40px;
+  top: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sm-kicker,
+.sm-say-kicker {
+  font-size: 14px;
+  color: #ffc874;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.sm-line {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #f4f0ea;
+}
+
+.sm-pic-small {
+  position: absolute;
+  left: -20px;
+  right: -20px;
+  top: 186px;
+  text-align: center;
+  font-size: 16px;
+  color: #c9d4e0;
+}
+
+.sm-chips {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 380px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 10px;
+}
+
+.sm-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #2a2a33;
+  background: #07060a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sm-chip.sm-now {
+  border-color: #ffc874;
+  background: rgba(255, 200, 116, 0.08);
+  animation: sm-glow 3s ease-in-out infinite;
+}
+
+.sm-chip.sm-past {
+  opacity: 0.55;
+}
+
+.sm-when {
+  font-size: 14px;
+  color: #8a94a3;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-chip-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e4ecf5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sm-say {
+  position: absolute;
+  left: 32px;
+  top: 486px;
+  width: 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sm-say-one {
+  font-family: var(--heading);
+  font-size: 18px;
+  color: #e4ecf5;
+}
+
+.sm-say-back {
+  font-family: inherit;
+  font-size: 15px;
+  color: #c9d4e0;
+}
+
+.sm-done .sm-say {
+  left: 372px;
+  top: 236px;
+  width: 760px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 18px;
+}
+
+.sm-done .sm-say-kicker {
+  width: 100%;
+}
+
+.sm-foot {
+  position: absolute;
+  right: 32px;
+  top: 486px;
+  width: 330px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: right;
+}
+
+.sm-total {
+  font-size: 15px;
+  color: #c9d4e0;
+}
+
+.sm-credit {
+  font-size: 14px;
+  color: #8a94a3;
+}
+
+.sm-run-track {
+  position: absolute;
+  left: 52px;
+  right: 52px;
+  top: 352px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 200, 116, 0.12);
+  overflow: hidden;
+}
+
+.sm-run {
+  display: block;
+  height: 100%;
+  background: #ffc874;
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+.sm-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sm-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+.sm-breathe {
+  animation: sm-breathe 4s ease-in-out infinite;
+}
+
+.sm-spin {
+  animation: sm-spin 6s linear infinite;
+}
+
+.sm-spin-slow {
+  animation: sm-spin 40s linear infinite;
+}
+
+.sm-twinkle {
+  animation: sm-twinkle 3s ease-in-out infinite;
+}
+
+@keyframes sm-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(255, 200, 116, 0);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(255, 200, 116, 0.35);
+  }
+}
+
+@keyframes sm-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes sm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sm-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-page,
+  .sm-page * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

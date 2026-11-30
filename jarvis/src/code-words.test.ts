@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { pointedWords, backSay, backWords, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
+import { pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
 
 const stillOpen = new Set<() => unknown>();
 
@@ -586,6 +586,20 @@ test("back and its other words close the page, only with the pages on, and never
   assert.equal(codeWordIn("back"), null);
   for (const said of ["Back?", "I'll be back", "go back to sleep", "close the door"]) assert.equal(codeWordIn(said, false, false, false, pages), null, said);
   assert.deepEqual(codeWordIn("back", false, false, false, []), { kind: "back" }, "an empty list still takes back");
+});
+
+test("show mum opens the tour as a page word, Jarvis says hello instead of it's on the wall, and stop the tour closes it", async () => {
+  const tour: WallPageWords[] = [...pages, { id: "mum", title: "Show mum", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"], private: false }];
+  for (const said of ["Show mum.", "Jarvis, show mum what you can do", "Show my mum what you can do, please", "Give us the tour"]) assert.deepEqual(codeWordIn(said, false, false, false, tour), { kind: "page", id: "mum" }, said);
+  for (const said of ["Stop the tour.", "end the tour"]) assert.deepEqual(codeWordIn(said, false, false, false, tour), { kind: "back" }, said);
+  assert.equal(codeWordIn("show mum"), null, "without the hub's page list it's nothing");
+  const hub = await standInHub(() => ({ status: 200, body: { open: "mum", seconds: 120 } }));
+  assert.deepEqual(await openWallPage(token, "mum", signal, hub.url), { say: pageHellos.mum });
+  assert.doesNotMatch(pageHellos.mum, /[A-Z][a-z]+ built/, "the hello names nobody");
+  assert.deepEqual(await openWallPage(token, "mum", signal, hub.url, "wand"), { say: pageShownSay }, "the wand opens it quietly");
+  assert.deepEqual(await openWallPage(token, "server", signal, hub.url), { say: pageShownSay }, "other pages are as before");
+  const guarded = await standInHub(() => ({ status: 403, body: { error: "That page is private, so it isn't shown while the hub is in guest mode" } }));
+  assert.deepEqual(await openWallPage(token, "mum", signal, guarded.url), { say: pagePrivateSay }, "no hello when the hub refuses");
 });
 
 test("the wall's page list is checked before Jarvis uses it", () => {

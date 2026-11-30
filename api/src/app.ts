@@ -77,6 +77,7 @@ import { mostToday, todayPage } from "./modules/wall/today.js";
 import { hiddenNow, openOnlyPages, wallPages, wordsNow } from "./modules/wall/pages.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
+import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
 import { wifiPage, type GuestWifiSettings } from "./modules/wifi/wifi.js";
 import { modesPage } from "./modules/wall/modes-page.js";
 import { createSky, type Sky } from "./modules/sky/sky.js";
@@ -574,6 +575,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     library: libraryWall && libraryReader !== undefined ? async () => libraryWallPage(libraryReader, guestNow()) : undefined,
     dealwatch: !dealsPage || dealWatcher === undefined || options.config.wall.preact !== true ? undefined : async () => (guestNow() ? dealWallPage(null, true) : dealWallPage(dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()), false)),
     daymap: dayMapReader === undefined || options.config.dayMap?.wall !== true || !features.wall ? undefined : async () => (guestNow() ? { kind: "daymap", guest: true, day: "today" } : dayMapReader.read("today")),
+    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !options.config.wall.privatePages.includes(id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) }) : undefined,
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;
