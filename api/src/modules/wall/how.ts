@@ -21,7 +21,7 @@ export const stepRules: readonly Rule[] = [
   { id: "claude", value: ["JARVIS_ENGINE", ["sdk", "api"]] },
   { id: "sentences", when: ["JARVIS_VOICE", voices], value: ["JARVIS_SPEECH_BUNDLE", onOff] },
   { id: "voice", when: ["JARVIS_VOICE", voices], value: ["JARVIS_VOICE", voices] },
-  { id: "speakers", when: ["JARVIS_VOICE", voices] },
+  { id: "speakers", when: ["JARVIS_VOICE", voices], value: ["JARVIS_SPEAKS_ON", ["wall", "both"]] },
 ];
 
 export const reachRules: readonly Rule[] = [

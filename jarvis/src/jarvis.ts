@@ -47,6 +47,7 @@ import { followOnCheck } from "./look-up-follow.js";
 import { voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wall.js";
+import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
@@ -222,7 +223,10 @@ try {
   hold?.during(() => starts.then(() => {}));
   const started = await starts;
   ({ mode: voice, speaker } = started);
-  const speaking = speaker;
+  let guestNow = false;
+  let morningLoud = false;
+  const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
+  if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
   const soundCard = started.card ?? null;
   shown?.voiced(speaking !== null);
   const talk = earsCall === null ? undefined : startTalk({ call: earsCall, wake: config.ears === "wake" });
@@ -285,12 +289,13 @@ try {
     },
     modes: modes === undefined ? undefined : { hub: modes, events: watchModes({ hub: modes, signal: closing.signal }) },
     guest: config.guest ? { open: async () => ({ ...open(guestSetup, true), notes: [] }) } : undefined,
+    guestChanged: (on) => (guestNow = on),
     when: config.modes ? whenCheck({ apiKey: config.apiKey, model: chatModel }) : undefined,
     voices: config.voices ? { other: config.otherVoices } : undefined,
     earsGuests: guestDoor(config.ears, earsCall),
     sessions: config.sessions && config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
-    morning: config.morning && config.hubToken !== null ? morningWiring({ token: config.hubToken, signal: closing.signal, speaker: speaking, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level) }) : undefined,
+    morning: config.morning && config.hubToken !== null ? morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }) : undefined,
     wall: shown?.chat,
     features: hubSwitches?.events,
     phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,

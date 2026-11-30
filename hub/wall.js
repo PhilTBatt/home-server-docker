@@ -28,6 +28,7 @@ import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
+import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -3167,6 +3168,7 @@ function start() {
   void followJarvis(running.signal);
   void followWand(running.signal);
   void followWeatherTop(running.signal);
+  void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
 }
 
 function showLogin() {

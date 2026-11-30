@@ -46,6 +46,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_SPEND: onOff(config.spend !== null),
     JARVIS_LOG: onOff(config.log),
     JARVIS_ENGINE: config.engine,
+    ...(config.speaksOn === undefined ? {} : { JARVIS_SPEAKS_ON: config.speaksOn }),
   };
 }
 

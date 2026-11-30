@@ -81,6 +81,14 @@ test("with his voice off there are no sentences, voice or speakers, whichever vo
   assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: "piper" })).steps).voice.value, "piper");
 });
 
+test("the speakers say where he speaks: JARVIS_SPEAKS_ON's wall or both, and nothing for the server, which he doesn't tell", () => {
+  assert.equal(byId(howPage(allOn, told(everything)).steps).speakers.value, null);
+  assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_SPEAKS_ON: "wall" })).steps).speakers.value, "wall");
+  assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_SPEAKS_ON: "both" })).steps).speakers.value, "both");
+  assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_SPEAKS_ON: "projector" })).steps).speakers.value, null);
+  assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: "off", JARVIS_SPEAKS_ON: "wall" })).steps).speakers.state, "off");
+});
+
 test("a part Jarvis has on but whose hub switch is off is blocked, naming the hub's switch", () => {
   const hubOff = { ...allOn, wall: false, talk: false, modes: false, trainAlerts: false, reminders: false, morning: false, projector: false, sessions: false, memoryUpload: false, findPhone: false, trains: false };
   const page = howPage(hubOff, told(everything));

@@ -1296,3 +1296,11 @@ test("NOTIFY_BATCH and NOTIFY_BATCH_MINUTES are refused in the usual words when 
     assert.throws(() => readConfig({ ...complete, NOTIFY_BATCH: "on", NOTIFY_BATCH_MINUTES: value }), { message: "Settings in api/.env with a value that isn't allowed: NOTIFY_BATCH_MINUTES (how many minutes the phone alerts that aren't urgent are held for before they're sent together, a whole number from 5 to 240, like 30)" }, value);
   }
 });
+
+test("WALL_VOICE is left out unless set to on, needs WALL=on, and anything else is refused", () => {
+  assert.equal(readConfig(complete).wall.voice, undefined);
+  assert.equal(readConfig({ ...complete, WALL_VOICE: "off" }).wall.voice, undefined);
+  assert.equal(readConfig({ ...complete, WALL_VOICE: "on" }).wall.voice, true);
+  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_VOICE: "on" }), /WALL_VOICE \(on needs WALL=on too\)/);
+  for (const value of ["yes", "On", "wall"]) assert.throws(() => readConfig({ ...complete, WALL_VOICE: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_VOICE (off or on)" }, value);
+});

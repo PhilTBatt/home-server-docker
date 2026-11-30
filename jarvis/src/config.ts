@@ -105,6 +105,7 @@ export type Config = {
   webLog: boolean;
   log: boolean;
   spend: SpendLimits | null;
+  speaksOn?: "wall" | "both";
 };
 
 export const followUpSeconds = { least: 2, most: 15 };
@@ -308,5 +309,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     return usd;
   };
   const spend = spendSwitch === "on" ? { day: spendLimit("JARVIS_SPEND_DAY"), month: spendLimit("JARVIS_SPEND_MONTH") } : null;
-  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, speechBundle: speechBundle === "on", spokenStyle: spokenStyle === "on", persona: persona === "off" ? null : persona, liveFacts: liveFacts === "on", filler: filler === "on", ears, earsToken: ears === "off" ? null : earsToken, followUp, turnCheck: turnCheck === "on", trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", clock: clock === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", intro: intro === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, webToken: needsToken ? webToken : null, webLog: webLog === "on", log: log === "on", spend };
+  const speaksOn = env.JARVIS_SPEAKS_ON?.trim() || "server";
+  if (speaksOn !== "server" && speaksOn !== "wall" && speaksOn !== "both") throw new Error(`JARVIS_SPEAKS_ON must be server, wall or both, not "${speaksOn}"`);
+  if (speaksOn !== "server" && voice === "off") throw new Error(`JARVIS_SPEAKS_ON is ${speaksOn}, but his voice is off, so there's nothing for the wall to play. Set JARVIS_VOICE=kokoro or piper, or set JARVIS_SPEAKS_ON=server`);
+  if (speaksOn !== "server" && hubTools !== "on") throw new Error(`JARVIS_SPEAKS_ON is ${speaksOn}, but his voice reaches the wall through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_SPEAKS_ON=server`);
+  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, speechBundle: speechBundle === "on", spokenStyle: spokenStyle === "on", persona: persona === "off" ? null : persona, liveFacts: liveFacts === "on", filler: filler === "on", ears, earsToken: ears === "off" ? null : earsToken, followUp, turnCheck: turnCheck === "on", trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", clock: clock === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", intro: intro === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, webToken: needsToken ? webToken : null, webLog: webLog === "on", log: log === "on", spend, ...(speaksOn === "server" ? {} : { speaksOn }) };
 }

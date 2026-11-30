@@ -118,6 +118,14 @@ test("with everything on, each part says what it is and how it's set, and the co
   assert.equal(spot(howView(page({ tools: { value: "off" } }), "waiting", null), "tools").note, "read only, bar opening pages", "opening pages himself is an action that doesn't ask");
 });
 
+test("the speakers say where JARVIS_SPEAKS_ON sends his voice, and that the laptop takes over when the wall can't", () => {
+  assert.equal(spot(howView(page({ speakers: { value: "wall" } }), "waiting", null), "speakers").note, "the wall, else the laptop");
+  assert.equal(spot(howView(page({ speakers: { value: "both" } }), "waiting", null), "speakers").note, "the laptop and the wall");
+  assert.equal(spot(howView(page(), "waiting", null), "speakers").note, "aplay, through the laptop");
+  assert.equal(isHowPage(page({ speakers: { value: "wall" } })), true);
+  assert.equal(isHowPage(page({ speakers: { value: "both" } })), true);
+});
+
 test("parts that are off say so plainly, and a wake word that's off says the talk button is used instead when it is", () => {
   const off = page({ mic: { state: "off" }, wake: { state: "off" }, stop: { state: "off" }, whisper: { state: "off" }, words: { state: "off" }, sentences: { state: "off" }, voice: { state: "off" }, speakers: { state: "off" }, tools: { state: "off" }, notes: { state: "off" }, lookups: { state: "off" } });
   const view = howView(off, "waiting", null);

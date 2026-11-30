@@ -6,7 +6,7 @@ export const stepIds = ["mic", "wake", "stop", "whisper", "words", "claude", "se
 export const reachIds = ["tools", "brain", "notes", "lookups", "wall", "phone", "modes", "trains", "reminders", "morning", "sessions", "opens"];
 export const wordIds = ["notes", "phone", "trains", "server", "clock", "lookup", "projector", "pages", "modes", "guest"];
 export const partStates = ["on", "off", "blocked", "untold"];
-export const choiceWords = ["wake", "push", "on", "off", "sdk", "api", "kokoro", "piper", "ask", "auto"];
+export const choiceWords = ["wake", "push", "on", "off", "sdk", "api", "kokoro", "piper", "ask", "auto", "wall", "both"];
 export const lineY = 384;
 export const howCentre = { x: 720, y: 384 };
 
@@ -132,7 +132,7 @@ function stepWords(part, steps, words, guest) {
     case "voice":
       return { name: part.value === "kokoro" ? "Kokoro" : part.value === "piper" ? "Piper" : "His voice", note: off ? "off" : untold ? "Kokoro or Piper" : "his voice" };
     default:
-      return { name: "Speakers", note: off ? "quiet" : "aplay, through the laptop" };
+      return { name: "Speakers", note: off ? "quiet" : part.value === "wall" ? "the wall, else the laptop" : part.value === "both" ? "the laptop and the wall" : "aplay, through the laptop" };
   }
 }
 

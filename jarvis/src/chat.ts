@@ -210,6 +210,7 @@ export type ChatDeps = {
   questions?: BrainQuestions;
   modes?: { hub: ModeHub; events: AsyncIterable<ModeEvent>; retryMs?: number };
   guest?: { open(): Promise<NewChat> };
+  guestChanged?: (on: boolean) => void;
   when?: WhenCheck;
   reminders?: { news: ReminderNews; hub: ReminderHub };
   morning?: MorningDeps;
@@ -1171,6 +1172,7 @@ async function applySwitch(base: ChatDeps, current: ChatDeps, state: ChatState):
   const { notes, ...chat } = next;
   for (const note of notes) current.write(`${note}\n`);
   state.guest = to === "guest";
+  base.guestChanged?.(state.guest);
   if (!state.guest && state.mode === "guest") state.mode = "normal";
   if (!state.guest) {
     state.guestUntold = null;

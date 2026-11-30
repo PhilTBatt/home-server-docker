@@ -2059,3 +2059,35 @@ test("with NOTIFY_BATCH on, the hub's token reads GET /notify/held and the wall'
   assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, shown, "no-store"]);
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/notify/held", ...auth })).statusCode, 401);
 });
+
+test("WALL_VOICE: the wall's token hears of and takes the newest clip of his voice but can't post one, the picture says voice only while on, and off the routes are gone", async () => {
+  const wav = Buffer.alloc(44 + 4800);
+  wav.write("RIFF", 0, "latin1");
+  wav.writeUInt32LE(36 + 4800, 4);
+  wav.write("WAVEfmt ", 8, "latin1");
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(24_000, 24);
+  wav.writeUInt32LE(48_000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36, "latin1");
+  wav.writeUInt32LE(4800, 40);
+  const on = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, voice: true } } });
+  const asWall = { cookies: { wall_token: wallToken } };
+  assert.equal((await on.inject({ method: "POST", url: "/wall/voice", ...asWall, headers: { "content-type": "audio/wav" }, payload: wav })).statusCode, 401, "the wall can't speak for him");
+  assert.equal((await on.inject({ method: "POST", url: "/wall/voice", headers: { ...goodHeader, "content-type": "audio/wav" }, payload: wav })).statusCode, 409, "no wall is listening yet");
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/voice/next?after=-1", ...asWall })).json(), { seq: 0, clip: null });
+  const posting = on.inject({ method: "POST", url: "/wall/voice", headers: { ...goodHeader, "content-type": "audio/wav" }, payload: wav });
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/voice/next?after=0", ...asWall })).json(), { seq: 1, clip: { ms: 100 } });
+  assert.equal((await on.inject({ method: "GET", url: "/wall/voice/clip?seq=1", ...asWall })).statusCode, 200);
+  assert.equal((await posting).json().seq, 1, "the post answers once the wall took the clip");
+  assert.equal((await on.inject({ method: "GET", url: "/wall", ...asWall })).json().voice, true);
+  assert.equal((await on.inject({ method: "POST", url: "/wall/voice/stop", ...asWall })).statusCode, 401, "the wall can't stop him either");
+  assert.deepEqual((await on.inject({ method: "POST", url: "/wall/voice/stop", headers: goodHeader })).json(), { seq: 2 });
+  const off = await buildRealApp({ logger: false, config });
+  assert.equal((await off.inject({ method: "GET", url: "/wall", ...asWall })).json().voice, undefined, "off, the picture is as before");
+  assert.equal((await off.inject({ method: "GET", url: "/wall/voice/next?after=0", ...asWall })).statusCode, 404);
+  assert.equal((await off.inject({ method: "POST", url: "/wall/voice", headers: { ...goodHeader, "content-type": "audio/wav" }, payload: wav })).statusCode, 404);
+});
