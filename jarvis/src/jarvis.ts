@@ -50,6 +50,7 @@ import { voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wall.js";
 import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
+import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
@@ -71,6 +72,7 @@ let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
 let timingsWatch: TimingsWatch | undefined;
 let patternWatch: PatternWatch | undefined;
+let barsRelay: BarsRelay | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -98,6 +100,7 @@ try {
   };
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
+  barsRelay = config.musicBars === true && config.hubToken !== null && config.earsToken !== null ? relayBars({ read: earsLevel(config.earsToken), send: levelToHub(config.hubToken) }) : undefined;
   const reporter = wall;
   let chatReady = false;
   brainTeller = config.wallBrain && reporter !== undefined && config.hubToken !== null ? tellBrain({ dir: brainDir, send: brainToHub(config.hubToken), quiet: () => chatReady && reporter.quiet(), note: noteLine }) : undefined;
@@ -329,6 +332,7 @@ try {
   spendWatch?.close();
   timingsWatch?.close();
   patternWatch?.close();
+  barsRelay?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

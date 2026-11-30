@@ -2271,3 +2271,28 @@ test("with DECK on, the hub's token counts presses and reads them with the deck'
   const view = (await app.inject({ method: "GET", url: "/deck", headers: goodHeader })).json();
   assert.deepEqual([view.keys, view.model, view.columns, view.rows, view.total, view.most], [32, "XL", 8, 4, 1, [{ button: "page-weather", presses: 1 }]]);
 });
+
+test("MUSIC_BARS: off, the loudness routes are a 404 and the picture is as before; on with WALL_MUSIC, Jarvis's token posts a level, the wall's token only reads it, and it's given only while he says ears is unmuted", async () => {
+  const off = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, music: true } } });
+  assert.equal((await off.inject({ method: "GET", url: "/wall/loudness", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await off.inject({ method: "POST", url: "/wall/loudness", headers: goodHeader, payload: { level: 5 } })).statusCode, 404);
+  assert.equal("musicBars" in (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json(), false);
+  const noMusic = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, music: false, musicBars: true } } });
+  assert.equal((await noMusic.inject({ method: "GET", url: "/wall/loudness", cookies: { wall_token: wallToken } })).statusCode, 404, "without WALL_MUSIC there are no bars to move");
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, music: true, musicBars: true } } });
+  assert.equal((await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().musicBars, true);
+  const report = (muted: boolean | null) => app.inject({ method: "POST", url: "/wall/jarvis", headers: goodHeader, payload: { activity: "waiting", muted, heard: null, said: null } });
+  const read = async () => (await app.inject({ method: "GET", url: "/wall/loudness", cookies: { wall_token: wallToken } })).json();
+  const post = (level: number | null, auth: Record<string, unknown> = { headers: goodHeader }) => app.inject({ method: "POST", url: "/wall/loudness", payload: { level }, ...auth });
+  assert.deepEqual((await post(40)).json(), { wanted: false }, "no screen has asked yet");
+  assert.deepEqual(await read(), { level: null }, "Jarvis hasn't said ears is unmuted, so it counts as muted");
+  await report(false);
+  assert.deepEqual((await post(40)).json(), { wanted: true });
+  assert.deepEqual(await read(), { level: 40 });
+  await report(true);
+  assert.deepEqual(await read(), { level: null }, "muted means muted");
+  await report(false);
+  assert.deepEqual(await read(), { level: null }, "the level from before the mute is gone");
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await post(9, auth)).statusCode, 401, "the wall's token never posts");
+  for (const payload of [{ level: 101 }, { level: -1 }, { level: 1.5 }, { level: "5" }, { level: 5, words: "x" }, {}, []]) assert.equal((await app.inject({ method: "POST", url: "/wall/loudness", headers: goodHeader, payload })).statusCode, 400, JSON.stringify(payload));
+});

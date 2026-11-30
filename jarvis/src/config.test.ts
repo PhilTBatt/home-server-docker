@@ -693,3 +693,11 @@ test("JARVIS_PROJECTOR is off by default, and needs the hub's tools, since the p
   assert.throws(() => readConfig({ ...base, JARVIS_PROJECTOR: "on" }), /JARVIS_PROJECTOR is on, but the projector is switched through the hub/);
   assert.throws(() => readConfig({ ...base, JARVIS_PROJECTOR: "yes" }), /JARVIS_PROJECTOR must be on or off, not "yes"/);
 });
+
+test("JARVIS_MUSIC_BARS is off unless set to on, left out while off, and needs the wall and the wake word", () => {
+  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_WALL: "on", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
+  for (const value of [undefined, "", "off", " off "]) assert.equal("musicBars" in readConfig({ ...ready, JARVIS_MUSIC_BARS: value }), false, JSON.stringify(value));
+  assert.equal(readConfig({ ...ready, JARVIS_MUSIC_BARS: " on " }).musicBars, true);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...ready, JARVIS_MUSIC_BARS: value }), { message: `JARVIS_MUSIC_BARS must be on or off, not "${value}"` });
+  for (const missing of [{ JARVIS_WALL: "off" }, { JARVIS_EARS: "push" }]) assert.throws(() => readConfig({ ...ready, ...missing, JARVIS_MUSIC_BARS: "on" }), /needs JARVIS_WALL=on and JARVIS_EARS=wake too/);
+});

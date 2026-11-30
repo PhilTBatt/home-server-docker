@@ -20,6 +20,7 @@ import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby
 import { arrivedOf } from "./wall-home.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
 import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-music.js";
+import { barShare, barsLimitMs, barsLive, createBars } from "./wall-bars.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
 import { teachShown, teachView } from "./wall-teach.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
@@ -2620,15 +2621,31 @@ async function followWand(signal) {
 }
 
 byId("visualiser").replaceChildren(
-  ...bars.map((bar) => {
+  ...bars.map((bar, index) => {
     const one = made("span", `bar t-${bar.tone}`);
     one.style.transform = `rotate(${bar.angle}deg) translateY(-${barRadius}px)`;
+    one.style.setProperty("--mb-share", String(barShare(index)));
     const beat = made("span", "beat");
     Object.assign(beat.style, { animationDuration: `${bar.seconds}s`, animationDelay: `${bar.delay}s` });
     one.append(beat);
     return one;
   }),
 );
+
+const musicBars = createBars({
+  read: async (signal) => {
+    const response = await fetch("/api/wall/loudness", { cache: "no-store", signal: limited(signal, barsLimitMs) });
+    if (response.status === 404) return "off";
+    if (!response.ok) throw new Error(`the hub answered ${response.status}`);
+    return response.json();
+  },
+  apply: (loud) => {
+    const box = byId("visualiser");
+    box.classList.toggle("mb-live", loud !== null);
+    if (loud !== null) box.style.setProperty("--mb-loud", String(loud));
+  },
+  pause,
+});
 
 /**
  * @param {import("./wall-modes.js").ModeLook} look
@@ -2885,6 +2902,7 @@ export function render() {
   const music = isWallMusic(picture?.music) ? picture.music : null;
   const musicOn = musicShown({ music, playing: picture?.playing ?? null, opened: pages.opened !== null, middle: chosen !== null || bigTimer.on, resting: state.resting, morningOn: document.body.classList.contains("morning-on"), bedtime: picture?.phase === "bedtime", lookingUp: lookUpOn });
   document.body.classList.toggle("music-on", musicOn);
+  musicBars.set(barsLive({ on: picture?.musicBars === true, musicOn, muted: state.jarvis?.muted ?? null, still: stillNow(stillMotion.matches, picture), hidden: document.hidden }));
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   const spot = jarvisSpot();

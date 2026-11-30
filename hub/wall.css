@@ -11519,3 +11519,9 @@ body.big-timer .jarvis .moons {
     transition: none;
   }
 }
+
+.visualiser.mb-live .beat {
+  animation: none;
+  transform: scaleY(calc(0.35 + 1.25 * var(--mb-loud, 0) * var(--mb-share, 1)));
+  transition: transform 0.25s linear;
+}

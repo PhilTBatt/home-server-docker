@@ -81,6 +81,7 @@ export type WallSettings = {
   lowPower?: true;
   voice?: true;
   games?: true;
+  musicBars?: true;
 };
 
 export type CatchUpSettings = {
@@ -350,6 +351,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL=on too)");
   if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;
   if (wall.games === true && !features.wall) notAllowed.push("WALL_GAMES (on needs WALL=on too)");
+  if (readChoice("MUSIC_BARS", ["off", "on"] as const, false) === "on") wall.musicBars = true;
+  if (wall.musicBars === true && !(features.wall && wall.music)) notAllowed.push("MUSIC_BARS (on needs WALL=on and WALL_MUSIC=on too)");
   const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on" };
   const projectorHost = read("PROJECTOR_HOST", features.projector);
   if (projectorHost !== "" && !privateIPv4(projectorHost)) notAllowed.push("PROJECTOR_HOST (the projector's own address on your home network, like 192.168.1.23: an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x)");

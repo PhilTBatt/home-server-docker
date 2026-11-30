@@ -484,3 +484,28 @@ test("POST /wake/guests?on=1 or 0 sets guests with ears's token and answers with
   assert.equal((await plain.call("POST", "/wake/guests?on=1")).status, 404);
   await closed(plain.server);
 });
+
+test("GET /loudness gives only the room's loudness number, and exists only when ears has a meter", async () => {
+  const { server, call } = await serveWake();
+  assert.equal((await call("GET", "/loudness")).status, 404);
+  await closed(server);
+  const ears = createEars({ microphone: "pretend", record: quickRecording, log: () => {} });
+  const wake = wakeApi(ears);
+  let level: number | null = 42;
+  const loud = await startEarsServer(ears, token, 0, "127.0.0.1", { ...wake.api, loudness: () => level });
+  stillOpen.add(() => closed(loud));
+  const base = `http://127.0.0.1:${(loud.address() as AddressInfo).port}`;
+  const ask = async (method: string, headers: Record<string, string> = { authorization: `Bearer ${token}` }) => {
+    const response = await fetch(`${base}/loudness`, { method, headers });
+    return { status: response.status, body: await response.json() };
+  };
+  assert.deepEqual(await ask("GET"), { status: 200, body: { level: 42 } });
+  level = null;
+  assert.deepEqual(await ask("GET"), { status: 200, body: { level: null } });
+  assert.equal((await ask("GET", {})).status, 401);
+  assert.equal((await ask("POST")).status, 405);
+  const { server: plain, call: plainCall } = await serve();
+  assert.equal((await plainCall("GET", "/loudness")).status, 404);
+  await closed(plain);
+  await closed(loud);
+});

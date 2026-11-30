@@ -1391,3 +1391,11 @@ test("DECK is left out unless set to on, DECK_KEYS is 15 unless set, a real Stre
   assert.throws(() => readConfig({ ...complete, DECK: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: DECK (off or on)" });
   for (const keys of ["12", "36", "15 "]) assert.throws(() => readConfig({ ...complete, DECK: "on", DECK_KEYS: keys }), { message: "Settings in api/.env with a value that isn't allowed: DECK_KEYS (how many keys the deck has, like a real Stream Deck: 6, 8, 15 or 32)" }, keys);
 });
+
+test("MUSIC_BARS is off unless set to on, left out of the settings while off, needs WALL and WALL_MUSIC, and anything else is refused", () => {
+  assert.equal("musicBars" in readConfig(complete).wall, false);
+  assert.equal("musicBars" in readConfig({ ...complete, MUSIC_BARS: "off" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_MUSIC: "on", MUSIC_BARS: "on" }).wall.musicBars, true);
+  assert.throws(() => readConfig({ ...complete, MUSIC_BARS: "on" }), /MUSIC_BARS \(on needs WALL=on and WALL_MUSIC=on too\)/);
+  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, WALL_MUSIC: "on", MUSIC_BARS: value }), /MUSIC_BARS \(off or on\)/, value);
+});

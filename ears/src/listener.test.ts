@@ -1391,3 +1391,21 @@ test("speech only interrupts when that's what interrupting is set to, and when e
   assert.deepEqual(started, [], "he spoke before ears had heard the room");
   await listener.close();
 });
+
+test("with a loudness meter, the room's levels go to it only while nobody holds the wake word, and stopping listening clears it", { timeout: 5_000 }, async () => {
+  const pushed: number[][] = [];
+  let clears = 0;
+  const { listener, connected, streams, sound } = setUp({ loudness: { push: (levels) => void pushed.push([...levels]), read: () => null, clear: () => void clears++ } });
+  listener.waiting();
+  await connected(1);
+  const before = clears;
+  streams[0].onSound(sound(1_000, 2));
+  assert.deepEqual(pushed, [[1_000, 1_000]]);
+  listener.hold("ab");
+  streams[0].onSound(sound(2_000));
+  assert.deepEqual(pushed, [[1_000, 1_000]]);
+  listener.release("ab");
+  await pause(80);
+  assert.ok(clears > before);
+  await listener.close();
+});

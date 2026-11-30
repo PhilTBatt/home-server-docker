@@ -81,5 +81,5 @@ test("the page is read while open, sits in a group on the map of maps, and its c
   const start = css.indexOf("\n.wf-page {");
   assert.ok(start > 0);
   assert.equal(css.slice(0, start).match(/\.wf-[a-z]/g), null, "no wf- class is used before the page's own block");
-  assert.ok(!/animation|box-shadow|backdrop|filter/.test(css.slice(start)), "nothing costly on the projector's chip");
+  assert.ok(!/animation|box-shadow|backdrop|filter/.test(css.slice(start, css.indexOf("}", css.lastIndexOf(".wf-")) + 1)), "nothing costly on the projector's chip");
 });

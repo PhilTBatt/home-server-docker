@@ -100,6 +100,7 @@ export type Config = {
   projector: boolean;
   wallPages: WallPages;
   wallBrain: boolean;
+  musicBars?: true;
   web: WebMode;
   webBy: WebBy;
   webToken: string | null;
@@ -291,6 +292,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const wallBrain = env.JARVIS_WALL_BRAIN?.trim() || "off";
   if (wallBrain !== "on" && wallBrain !== "off") throw new Error(`JARVIS_WALL_BRAIN must be on or off, not "${wallBrain}"`);
   if (wallBrain === "on" && wall !== "on") throw new Error("JARVIS_WALL_BRAIN is on, but the brain's summary goes to the hub with his other news for the wall, so it needs JARVIS_WALL=on too. Set that, or set JARVIS_WALL_BRAIN=off");
+  const musicBars = env.JARVIS_MUSIC_BARS?.trim() || "off";
+  if (musicBars !== "on" && musicBars !== "off") throw new Error(`JARVIS_MUSIC_BARS must be on or off, not "${musicBars}"`);
+  if (musicBars === "on" && (wall !== "on" || ears !== "wake")) throw new Error("JARVIS_MUSIC_BARS is on, but he passes the room's loudness from ears to the wall, so it needs JARVIS_WALL=on and JARVIS_EARS=wake too. Set those, or set JARVIS_MUSIC_BARS=off");
   const web = env.JARVIS_WEB?.trim() || "off";
   if (!isWebMode(web)) throw new Error(`JARVIS_WEB must be ${webModes.slice(0, -1).join(", ")} or ${webModes[webModes.length - 1]}, not "${web}"`);
   const webBy = env.JARVIS_WEB_BY?.trim() || "claude";
@@ -330,5 +334,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const patterns = env.JARVIS_PATTERNS?.trim() || "off";
   if (patterns !== "on" && patterns !== "off") throw new Error(`JARVIS_PATTERNS must be on or off, not "${patterns}"`);
   if (patterns === "on" && (hubTools !== "on" || hubActions !== "on")) throw new Error("JARVIS_PATTERNS is on, but he reads the patterns from the hub and offers them through its actions, so it needs JARVIS_HUB_TOOLS=on and JARVIS_HUB_ACTIONS=on too. Set those, or set JARVIS_PATTERNS=off");
-  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, speechBundle: speechBundle === "on", spokenStyle: spokenStyle === "on", persona: persona === "off" ? null : persona, liveFacts: liveFacts === "on", filler: filler === "on", ears, earsToken: ears === "off" ? null : earsToken, followUp, turnCheck: turnCheck === "on", trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", clock: clock === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", intro: intro === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, webToken: needsToken ? webToken : null, webLog: webLog === "on", log: log === "on", spend, ...(speaksOn === "server" ? {} : { speaksOn }), ...(explain === "on" ? { explain: true } : {}), ...(timings === "on" ? { timings: true as const } : {}), ...(teach === "on" ? { teach: true as const } : {}), ...(patterns === "on" ? { patterns: true as const } : {}) };
+  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, speechBundle: speechBundle === "on", spokenStyle: spokenStyle === "on", persona: persona === "off" ? null : persona, liveFacts: liveFacts === "on", filler: filler === "on", ears, earsToken: ears === "off" ? null : earsToken, followUp, turnCheck: turnCheck === "on", trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", clock: clock === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", intro: intro === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, webToken: needsToken ? webToken : null, webLog: webLog === "on", log: log === "on", spend, ...(speaksOn === "server" ? {} : { speaksOn }), ...(explain === "on" ? { explain: true } : {}), ...(timings === "on" ? { timings: true as const } : {}), ...(teach === "on" ? { teach: true as const } : {}), ...(patterns === "on" ? { patterns: true as const } : {}), ...(musicBars === "on" ? { musicBars: true as const } : {}) };
 }

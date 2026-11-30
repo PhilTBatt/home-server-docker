@@ -330,8 +330,8 @@ test("a screen paired from the phone posts an event, and a wrong code posts none
   assert.deepEqual(posted, [["screen.paired", undefined]]);
 });
 
-test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters, the weather along the top and the newest clip of his voice, and nothing else", () => {
-  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/voice/clip", "GET /wall/voice/next", "GET /wall/wand", "GET /wall/weather"]);
+test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters, the weather along the top and the newest clip of his voice and the music bars' loudness, and nothing else", () => {
+  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/loudness", "GET /wall/pages/:id", "GET /wall/voice/clip", "GET /wall/voice/next", "GET /wall/wand", "GET /wall/weather"]);
   for (const route of ["GET /media", "POST /media/search", "POST /media/request", "GET /media/downloads", "POST /media/library/scan"]) assert.ok(!wallReads.has(route), route);
 });
 

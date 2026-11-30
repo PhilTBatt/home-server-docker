@@ -272,3 +272,12 @@ test("with the big timer on, a reminder Jarvis set as a timer carries timer true
   assert.equal(on.timers[0]?.timer, true);
   assert.equal("timer" in (on.timers[1] ?? {}), false);
 });
+
+test("with MUSIC_BARS the picture says so with musicBars true, and without it the key isn't there at all", async () => {
+  const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.equal("musicBars" in off, false);
+  assert.equal("musicBars" in (await buildPicture(everything, { speaking: "wobble", musicBars: false, trainAlerts: null }, morning)), false);
+  const on = await buildPicture(everything, { speaking: "wobble", musicBars: true, trainAlerts: null }, morning);
+  assert.equal(on.musicBars, true);
+  assert.deepEqual({ ...on, musicBars: undefined }, { ...off, musicBars: undefined });
+});

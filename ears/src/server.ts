@@ -4,9 +4,9 @@ import { claimMs, type Ears, type EarsView, type Refused } from "./ears.js";
 
 export const earsPort = 8090;
 
-const routes: Record<string, string> = { "/state": "GET", "/recording/start": "POST", "/recording/stop": "POST", "/recording/cancel": "POST", "/wait": "GET", "/wake/claim": "POST", "/wake/hold": "POST", "/wake/release": "POST", "/wake/follow": "POST", "/wake/talk": "POST", "/wake/turn": "POST", "/wake/guests": "POST" };
+const routes: Record<string, string> = { "/state": "GET", "/recording/start": "POST", "/recording/stop": "POST", "/recording/cancel": "POST", "/wait": "GET", "/wake/claim": "POST", "/wake/hold": "POST", "/wake/release": "POST", "/wake/follow": "POST", "/wake/talk": "POST", "/wake/turn": "POST", "/wake/guests": "POST", "/loudness": "GET" };
 
-export type WakeApi = { full(): Record<string, unknown>; wait(after: number, run: string | null, signal: AbortSignal, judge?: boolean): Promise<Record<string, unknown>>; hold(by: string): boolean; release(by: string): boolean; follow(withinMs: number): { ok: true; view: EarsView; id: number } | Refused; press(): { ok: true; view: EarsView; id: number } | Refused; turn(id: number, n: number, verdict: "done" | "more"): boolean; guests(on: boolean): boolean };
+export type WakeApi = { full(): Record<string, unknown>; wait(after: number, run: string | null, signal: AbortSignal, judge?: boolean): Promise<Record<string, unknown>>; hold(by: string): boolean; release(by: string): boolean; follow(withinMs: number): { ok: true; view: EarsView; id: number } | Refused; press(): { ok: true; view: EarsView; id: number } | Refused; turn(id: number, n: number, verdict: "done" | "more"): boolean; guests(on: boolean): boolean; loudness?: () => number | null };
 
 export const followWithinMs = { least: 1_000, most: 20_000 };
 
@@ -56,8 +56,9 @@ export function earsHandler(ears: Ears, token: string, wake?: WakeApi, timing = 
     const path = at === -1 ? (request.url ?? "") : (request.url ?? "").slice(0, at);
     const query = new URLSearchParams(at === -1 ? "" : (request.url ?? "").slice(at + 1));
     const method = routes[path];
-    if (method === undefined || (wake === undefined && (path === "/wait" || path.startsWith("/wake/")))) return send(response, 404, { error: "No such route" });
+    if (method === undefined || (wake === undefined && (path === "/wait" || path.startsWith("/wake/"))) || (path === "/loudness" && wake?.loudness === undefined)) return send(response, 404, { error: "No such route" });
     if (request.method !== method) return send(response, 405, { error: `Use ${method} for ${path}` }, { allow: method });
+    if (path === "/loudness" && wake?.loudness !== undefined) return send(response, 200, { level: wake.loudness() });
     if (wake !== undefined && path === "/wait") {
       const after = whole(query.get("after") ?? "-1", -1);
       if (after === null) return send(response, 400, { error: "after must be a whole number from -1" });
