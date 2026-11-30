@@ -14,6 +14,7 @@ export function readAsked(body: unknown, now: Date): Asked | { refused: string }
   if (Object.keys(fields).some((key) => !allowed.includes(key))) return { refused: `Only ${allowed.join(", ")} are allowed` };
   const text = plainText(fields.text);
   if (text === null) return { refused: "text must be 1 to 200 characters of plain text" };
+  if (fields.kind === "office" || fields.kind === "home") return readWaiting(fields, fields.kind, text);
   if (typeof fields.at !== "string" || !isoTime.test(fields.at) || !Number.isFinite(Date.parse(fields.at))) return { refused: "at must be a time like 2026-01-31T07:00:00Z" };
   const at = new Date(Date.parse(fields.at));
   if (at.getTime() <= now.getTime()) return { refused: "at must be in the future" };
@@ -23,7 +24,7 @@ export function readAsked(body: unknown, now: Date): Asked | { refused: string }
   if (fields.urgent !== undefined && typeof fields.urgent !== "boolean") return { refused: "urgent must be true or false" };
   const kind = fields.kind === undefined ? "reminder" : kinds.find((one) => one === fields.kind);
   if (kind === undefined) return { refused: `kind must be one of ${kinds.join(", ")}` };
-  if (kind === "reminder" && fields.mode !== undefined) return { refused: "mode is only for kind mode" };
+  if (kind !== "mode" && fields.mode !== undefined) return { refused: "mode is only for kind mode" };
   const mode = kind === "mode" ? modeNames.find((one) => one === fields.mode) : null;
   if (mode === undefined) return { refused: `mode must be one of ${modeNames.join(", ")}` };
   if (kind === "mode" && fields.urgent === true) return { refused: "A timed mode switch can't be urgent" };
@@ -31,6 +32,14 @@ export function readAsked(body: unknown, now: Date): Asked | { refused: string }
   if (fields.timer === true && kind === "mode") return { refused: "A timed mode switch can't be a timer" };
   if (fields.timer === true && repeat !== null) return { refused: "A timer can't repeat" };
   return { text, at, repeat, urgent: fields.urgent === true, kind, mode, ...(fields.timer === true ? { timer: true as const } : {}) };
+}
+
+function readWaiting(fields: Record<string, unknown>, kind: "office" | "home", text: string): Asked | { refused: string } {
+  if (fields.at !== undefined && fields.at !== null) return { refused: "at isn't for kind office or home: they go off on your next office day or when you get home" };
+  if (fields.repeat !== undefined && fields.repeat !== null) return { refused: "A next-office-day or when-I'm-home reminder goes off once, so it can't repeat" };
+  if (fields.mode !== undefined) return { refused: "mode is only for kind mode" };
+  if (fields.urgent !== undefined && typeof fields.urgent !== "boolean") return { refused: "urgent must be true or false" };
+  return { text, at: null, repeat: null, urgent: fields.urgent === true, kind, mode: null };
 }
 
 export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Reminders; now?: () => Date }> = async (app, options) => {

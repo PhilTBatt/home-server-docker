@@ -315,6 +315,14 @@ test("batched phone alerts add nothing to his live facts, so with NOTIFY_BATCH o
   assert.ok(!liveFacts(all).includes("NOTIFY_BATCH"));
 });
 
+test("with the hub's actions, they say set_reminder takes wait for his next office day or for when he's home, and not without the hub's reminders", () => {
+  const line = "For remind me on my next office day, or remind me when I'm home, set_reminder takes wait (office or home) instead of a time; the hub refuses office while office days are off and home while who's home is off, so tell him which.";
+  assert.ok(liveFacts(all).includes(line));
+  assert.ok(!liveFacts({ ...all, remindersAtHub: false }).includes(line));
+  assert.ok(!liveFacts({ ...all, hubActions: false }).includes(line));
+  assert.ok(!liveFacts(typed).includes(line));
+});
+
 test("with reminders on, he's told set a timer is a timer and remind me in isn't, and never in a guest chat", () => {
   const facts = (guest: boolean) => liveFacts(factsWiring(wiringConfig, { voice: "kokoro", guest, hubOn: !guest, atHub: allAtHub }).input);
   const line = "When he says set a timer for some minutes, set it with timer true, which the wall shows as its big countdown if that's switched on there; for remind me in or remind me at, leave timer out.";

@@ -8,6 +8,7 @@ import { explainCard } from "./explain-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { trainCardShown } from "./office-day.js";
+import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
@@ -2073,7 +2074,8 @@ async function loadReminders() {
     .map((reminder) => ({ text: reminder.text, when: new Date(/** @type {string} */ (reminder.at)) }))
     .sort((a, b) => a.when.getTime() - b.when.getTime())
     .slice(0, 3);
-  if (coming.length === 0) {
+  const waiting = waitingReminders(reminders);
+  if (coming.length === 0 && waiting.length === 0) {
     remindersList.replaceChildren(listItem("Nothing coming up."));
     return;
   }
@@ -2086,6 +2088,17 @@ async function loadReminders() {
       when.className = reminder.when.getTime() - Date.now() < 60 * 60 * 1000 ? "when soon" : "when";
       when.textContent = reminderTime(reminder.when);
       item.append(text, when);
+      return item;
+    }),
+    ...waiting.map((reminder) => {
+      const item = document.createElement("li");
+      item.className = "reminder-waiting";
+      const text = document.createElement("span");
+      text.textContent = reminder.text;
+      const tag = document.createElement("span");
+      tag.className = `reminder-tag reminder-tag-${reminder.kind}`;
+      tag.textContent = reminder.tag;
+      item.append(text, tag);
       return item;
     }),
   );

@@ -283,3 +283,11 @@ test("with the actions on, the reminder tools are taken, and only cancelling one
   assert.deepEqual(withActions?.definitions.map((tool) => tool.name), ["get_reminders", "set_reminder", "cancel_reminder", "snooze_reminder", "scan_library"]);
   assert.deepEqual(["get_reminders", "set_reminder", "cancel_reminder", "snooze_reminder", "scan_library"].map((name) => withActions?.needsYes?.(name)), [false, false, true, false, true]);
 });
+
+test("set_reminder reaches Claude with the MCP server's own schema, wait (office or home) included, and still needs no yes", async () => {
+  const schema = { type: "object", properties: { text: { type: "string" }, at: { type: "string" }, wait: { type: "string", enum: ["office", "home"] } }, required: ["text"] };
+  const lister = fakeConnection({ listTools: async () => ({ tools: [{ name: "set_reminder", inputSchema: schema }] }) });
+  const tools = await startHubTools({ ...server, actions: true }, () => assert.fail("no note expected"), async () => lister.connection);
+  assert.deepEqual(tools?.definitions.find((tool) => tool.name === "set_reminder")?.input_schema, schema);
+  assert.equal(tools?.needsYes?.("set_reminder"), false);
+});

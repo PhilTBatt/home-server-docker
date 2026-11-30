@@ -77,6 +77,7 @@ import { createNetwork, type Network } from "./modules/network/network.js";
 import { network } from "./modules/network/routes.js";
 import { networkOn } from "./modules/network/settings.js";
 import { createWhoHome, homeSources, withArrivals, type WhoHome } from "./modules/whohome/home.js";
+import { reminderWatch } from "./modules/reminders/waits.js";
 import { createMedia, type Media } from "./modules/mediapage/page.js";
 import { mediaPageRoutes, type LookUp } from "./modules/mediapage/routes.js";
 import { lookUpSeerr } from "./modules/mediapage/seerr-request.js";
@@ -274,6 +275,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const whoHome = options.config.whoHome === undefined || networkReader === undefined ? undefined : (options.whoHome ?? createWhoHome(options.config.whoHome, homeSources(() => networkReader.page(false), options.config.network), { log: (facts) => app.log.info({ whoHome: facts }, "who's home"), mode: wallMode }));
   const homeLeaving = whoHome?.departures;
   if (leaveNudge !== undefined && homeLeaving !== undefined) leaveNudge.watchHome(homeLeaving);
+  if (features.reminders) options.reminders?.watch?.(reminderWatch({ office: officeDays, leave: leaveNudge, alerts: features.trainAlerts ? options.config.trainAlerts : undefined, arrivals: whoHome?.arrivals }));
   const mediaReader = mediaOn(options.config.media) ? (options.media ?? createMedia(options.config.media, { jellyfin: options.config.jellyfinApiKey, qbit: options.config.qbitApiKey }, { log: (facts) => app.log.info({ media: facts }, "read the media page") })) : undefined;
   const mediaSettings = options.config.media;
   const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));

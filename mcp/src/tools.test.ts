@@ -648,6 +648,18 @@ test("set_reminder sends only the fields it was given, as JSON, never a timed mo
   assert.equal(fake.calls.length, 2);
 });
 
+test("set_reminder can wait for the next office day or for Phil getting home instead of a time, sent as the hub's kind", async () => {
+  const fake = fakeApi();
+  const { callTool, listTools } = await connect(fake);
+  await callTool("set_reminder", { text: "Charger", wait: "office" });
+  await callTool("set_reminder", { text: "Bins", wait: "home", urgent: true });
+  assert.deepEqual(fake.calls, ['POST /reminders {"text":"Charger","kind":"office"}', 'POST /reminders {"text":"Bins","kind":"home","urgent":true}']);
+  assert.ok(refused(await callTool("set_reminder", { text: "a", wait: "work" })));
+  assert.equal(fake.calls.length, 2);
+  const description = (await listTools()).find((one) => one.name === "set_reminder")?.description ?? "";
+  for (const words of [/wait office goes off on Phil's next office day with his leave-now nudge/, /wait home goes to his phone only/, /WHO_HOME/, /OFFICE_DAYS/]) assert.match(description, words);
+});
+
 test("the reminder tools say what they do and when they fail, and get_reminders works read-only", async () => {
   const fake = fakeApi();
   const { listTools, callTool } = await connect(fake, false);

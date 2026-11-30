@@ -51,7 +51,7 @@ test("a body that isn't right is a 400 saying what's allowed, and nothing is set
     [{ ...body, at: "2027-11-29T12:00:00Z" }, "at can be at most a year ahead"],
     [{ ...body, repeat: "hourly" }, "repeat must be null or one of daily, weekdays, weekly"],
     [{ ...body, urgent: "yes" }, "urgent must be true or false"],
-    [{ ...body, kind: "alarm" }, "kind must be one of reminder, mode"],
+    [{ ...body, kind: "alarm" }, "kind must be one of reminder, mode, office, home"],
     [{ ...body, mode: "gaming" }, "mode is only for kind mode"],
     [{ ...body, kind: "mode" }, "mode must be one of normal, guest, bedtime, gaming, coding, away"],
     [{ ...body, kind: "mode", mode: "party" }, "mode must be one of normal, guest, bedtime, gaming, coding, away"],

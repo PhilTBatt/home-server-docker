@@ -747,6 +747,20 @@ test("reminders are a route of the hub's, behind the token, given only the remin
   assert.equal((await none.inject({ method: "GET", url: "/reminders/due", headers: goodHeader })).statusCode, 404);
 });
 
+test("next-office-day reminders need OFFICE_DAYS and when-I'm-home ones need WHO_HOME, with the hub handing the reminders both", async () => {
+  const { createOfficeDays } = await import("./modules/office/days.js");
+  const handed = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} });
+  await handed.load(new Date());
+  const none = await buildRealApp({ logger: false, config, reminders: handed });
+  for (const kind of ["office", "home"]) assert.equal((await none.inject({ method: "POST", url: "/reminders", headers: goodHeader, payload: { text: "Charger", kind } })).statusCode, 409, kind);
+  const office = createOfficeDays({ settings: { days: ["tue"] }, store: { load: async () => "missing", save: async () => {} } });
+  const whoHome = { arrivals: () => 0, departures: () => 0, settled: async () => {} };
+  const on = { ...config, officeDays: { days: ["tue"] }, whoHome: { on: true as const, phones: ["phone"] }, network: { ...config.network, adguard: true } };
+  const app = await buildRealApp({ logger: false, config: on, reminders: handed, office, whoHome });
+  for (const kind of ["office", "home"]) assert.equal((await app.inject({ method: "POST", url: "/reminders", headers: goodHeader, payload: { text: "Charger", kind } })).json().kind, kind);
+  assert.equal(handed.list().length, 2);
+});
+
 test("chores are a route of the hub's, behind the token, given only the chores it was handed and only with the switch on", async () => {
   const handed = createChores({ dir: "/no-such-folder" });
   const app = await buildRealApp({ logger: false, config, chores: handed });
