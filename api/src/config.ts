@@ -16,6 +16,7 @@ import { defaultAdguardUrl, readAdguardUrl, validAdguardPassword, validAdguardUs
 import { readWhoHome, type WhoHomeSettings } from "./modules/whohome/settings.js";
 import { defaultBatchMinutes, leastBatchMinutes, mostBatchMinutes, readBatchMinutes, type BatchSettings } from "./modules/notify/batch.js";
 import { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./modules/chores/nightly-settings.js";
+import { validSsid, validWifiPassword, type GuestWifiSettings } from "./modules/wifi/wifi.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
 export type Features = {
@@ -126,6 +127,7 @@ export type Config = {
   whoHome?: WhoHomeSettings;
   memoryWatch?: { on: true };
   updateWatch?: { on: true };
+  guestWifi?: GuestWifiSettings;
   features: Features;
 };
 
@@ -462,6 +464,12 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (memoryWatchOn && !beszelOn) notAllowed.push("MEMORY_WATCH (on needs SERVER_BESZEL=on too)");
   const updateWatchOn = readChoice("UPDATE_WATCH", ["off", "on"] as const, false) === "on";
   if (updateWatchOn && !features.chores) notAllowed.push("UPDATE_WATCH (on needs CHORES=on too)");
+  const guestWifiOn = readChoice("GUEST_WIFI", ["off", "on"] as const, false) === "on";
+  const wifiSsid = guestWifiOn ? read("WIFI_SSID", true) : "";
+  if (wifiSsid !== "" && !validSsid(wifiSsid)) notAllowed.push("WIFI_SSID (the main network's name as phones see it: 1 to 32 bytes, no control characters or spaces at either end)");
+  const wifiPassword = guestWifiOn ? read("WIFI_PASSWORD", true) : "";
+  if (wifiPassword !== "" && !validWifiPassword(wifiPassword)) notAllowed.push("WIFI_PASSWORD (the main network's WPA password: 8 to 63 printable characters)");
+  if (guestWifiOn && !(features.wall && features.modes)) notAllowed.push("GUEST_WIFI (on needs WALL=on and MODES=on too, since the code only shows in guest mode)");
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -469,5 +477,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), features };
 }

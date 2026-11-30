@@ -954,7 +954,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi\)/);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1367,4 +1367,18 @@ test("UPDATE_WATCH is off unless set, adds nothing to the settings while off, an
   assert.deepEqual(readConfig({ ...complete, UPDATE_WATCH: "on" }).updateWatch, { on: true });
   assert.throws(() => readConfig({ ...complete, CHORES: "off", UPDATE_WATCH: "on" }), /UPDATE_WATCH \(on needs CHORES=on too\)/);
   assert.throws(() => readConfig({ ...complete, UPDATE_WATCH: "yes" }), /UPDATE_WATCH/);
+});
+
+test("GUEST_WIFI is left out unless on, WIFI_SSID and WIFI_PASSWORD aren't read while it's off, and it isn't a switch chore", () => {
+  assert.ok(!("guestWifi" in readConfig(complete)));
+  assert.ok(!("guestWifi" in readConfig({ ...complete, GUEST_WIFI: "off", WIFI_SSID: " bad ", WIFI_PASSWORD: "short" })));
+  assert.deepEqual(readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass" }).guestWifi, { ssid: "Hub", password: "guest pass" });
+  assert.equal(Object.keys(readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass" }).features).length, 23);
+});
+
+test("GUEST_WIFI's settings are refused by name, never repeating the network's name or password", () => {
+  assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on" }), { message: "Missing settings in api/.env: WIFI_SSID, WIFI_PASSWORD" });
+  for (const value of ["yes", "On"]) assert.throws(() => readConfig({ ...complete, GUEST_WIFI: value }), { message: "Settings in api/.env with a value that isn't allowed: GUEST_WIFI (off or on)" }, value);
+  assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "x".repeat(33), WIFI_PASSWORD: "seven77" }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: WIFI_SSID (the main network's name as phones see it: 1 to 32 bytes, no control characters or spaces at either end), WIFI_PASSWORD (the main network's WPA password: 8 to 63 printable characters)" && !error.message.includes("seven77"));
+  assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass", MODES: "off" }), { message: "Settings in api/.env with a value that isn't allowed: GUEST_WIFI (on needs WALL=on and MODES=on too, since the code only shows in guest mode)" });
 });

@@ -62,6 +62,7 @@ import { mostToday, todayPage } from "./modules/wall/today.js";
 import { hiddenNow, openOnlyPages, wallPages, wordsNow } from "./modules/wall/pages.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
+import { wifiPage, type GuestWifiSettings } from "./modules/wifi/wifi.js";
 import { modesPage } from "./modules/wall/modes-page.js";
 import type { Status } from "./modules/system/alerts.js";
 import { createNetwork, type Network } from "./modules/network/network.js";
@@ -313,6 +314,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     },
     modes: features.modes && options.modes !== undefined && options.config.wall.modeLooks === true ? async () => modesPage((options.modes as Modes).view()) : undefined,
     remember: !options.config.wall.remember || remindersShown === undefined ? undefined : async () => rememberPage(remindersShown(), notesShown === undefined ? undefined : await notesShown().catch(() => "failed" as const), guestNow(), new Date()),
+    wifi: options.config.guestWifi === undefined || !features.modes || options.modes === undefined ? undefined : async () => wifiPage(options.config.guestWifi as GuestWifiSettings, guestNow()),
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);

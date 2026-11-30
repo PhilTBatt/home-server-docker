@@ -29,6 +29,7 @@ import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook,
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
+import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
@@ -574,7 +575,8 @@ function showCard(now) {
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
   const memoryShown = showMemory(open, now);
-  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || rememberShown) {
+  const wifiShown = showWifi(open, now);
+  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || wifiShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2152,6 +2154,48 @@ function drawPointer(now) {
   showListening(list, now);
   const pointing = pointingOf(pages.reached);
   if (wand.asking !== null && pointing !== wand.sent) wand.asking.abort();
+}
+
+/**
+ * @param {HTMLElement} box
+ */
+function clearWifi(box) {
+  delete box.dataset.shown;
+  byId("wf-path").setAttribute("d", "");
+  byId("wf-code").setAttribute("viewBox", "0 0 1 1");
+  box.classList.remove("wf-off");
+  for (const id of ["wf-network", "wf-note", "wf-by"]) setText(byId(id), "");
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showWifi(open, now) {
+  const box = byId("wifi");
+  if (forgetsCode(detail, open?.page.id ?? null)) Object.assign(detail, { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity });
+  const got = open?.page.id === "wifi" ? detailsShown(detail, "wifi", Date.now()) : null;
+  const page = isWifiPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("wf-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) clearWifi(box);
+    return false;
+  }
+  setText(byId("wf-by"), byLine(open.page.by) || "On the wall");
+  byId("wf-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = wifiView(page, state.picture?.mode ?? null);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("wf-off", !view.showing);
+  byId("wf-code").setAttribute("viewBox", view.showing ? `0 0 ${view.box} ${view.box}` : "0 0 1 1");
+  byId("wf-path").setAttribute("d", view.path);
+  setText(byId("wf-network"), view.network);
+  setText(byId("wf-note"), view.note);
+  return true;
 }
 
 /**

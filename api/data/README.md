@@ -10,3 +10,4 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `diary/written.json`: the last day the diary wrote (`DIARY`, record 0122), mode 600.
 - `patterns.json`: 14 days of counts, minutes and ids, and the last 8 days' offers (`PATTERNS`, record 0123), mode 600.
 - `memory-watch/sent.json`: the London day the swap warning last went (`MEMORY_WATCH`, record 0125).
+- `image-updates.json`: the last check's digests and what the phone was told (`UPDATE_WATCH`, record 0126), mode 600.

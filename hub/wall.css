@@ -11381,3 +11381,141 @@ body.big-timer .jarvis .moons {
     transition: none;
   }
 }
+
+.wf-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --wf-said: #8fa8ff;
+}
+
+.wf-page[hidden] {
+  display: none;
+}
+
+.stage.wf-shown > .system,
+.stage.wf-shown > .jarvis,
+.stage.wf-shown > .top,
+.stage.wf-shown > .clock,
+.stage.wf-shown > .middle,
+.stage.wf-shown > .morning,
+.stage.wf-shown > .quiet {
+  opacity: 0;
+}
+
+.wf-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wf-by {
+  font-size: 10px;
+  color: var(--wf-said);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.wf-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.wf-card {
+  position: absolute;
+  left: 180px;
+  top: 110px;
+  width: 470px;
+  height: 470px;
+  background: #ffffff;
+  border-radius: 14px;
+}
+
+.wf-code {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+.wf-dots {
+  fill: #000000;
+}
+
+.wf-side {
+  position: absolute;
+  left: 700px;
+  top: 250px;
+  width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wf-kicker {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.wf-network {
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wf-note {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.wf-off .wf-card,
+.wf-off .wf-kicker,
+.wf-off .wf-network {
+  display: none;
+}
+
+.wf-off .wf-side {
+  left: 32px;
+  top: 300px;
+  width: auto;
+  right: 32px;
+  align-items: center;
+}
+
+.wf-off .wf-note {
+  font-size: 20px;
+}
+
+.wf-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.wf-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-left {
+    transition: none;
+  }
+}
