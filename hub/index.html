@@ -254,6 +254,54 @@
           <ul id="deckbuilder-runs" class="reminders"></ul>
           <p id="deckbuilder-status" class="small" aria-live="polite"></p>
         </section>
+
+        <section id="parts-card" class="card" aria-labelledby="parts-heading" hidden>
+          <h2 id="parts-heading" class="card-label">Parts drawer</h2>
+          <p id="parts-summary" class="small">Loading...</p>
+          <div class="pair parts-actions">
+            <button id="parts-scan" type="button" hidden>Scan a barcode</button>
+            <button id="parts-stop" type="button" hidden>Stop scanning</button>
+            <button id="parts-new" type="button">Add by hand</button>
+          </div>
+          <video id="parts-camera" class="parts-camera" muted playsinline hidden></video>
+          <form id="parts-find" class="parts-find">
+            <label for="parts-code">Code on the part or its bag</label>
+            <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+            <button type="submit">Look up</button>
+          </form>
+          <form id="parts-form" class="parts-form" hidden>
+            <h3 id="parts-form-title" class="parts-form-title">New part</h3>
+            <label for="parts-name">Name</label>
+            <input id="parts-name" maxlength="40" autocomplete="off" required>
+            <label for="parts-form-code">Code (empty for none)</label>
+            <input id="parts-form-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="parts-pair">
+              <div>
+                <label for="parts-count">How many</label>
+                <input id="parts-count" type="number" min="0" max="99999" step="1" inputmode="numeric">
+              </div>
+              <div>
+                <label for="parts-want">Keep at least</label>
+                <input id="parts-want" type="number" min="1" max="99999" step="1" inputmode="numeric">
+              </div>
+            </div>
+            <label for="parts-place">Where it's kept</label>
+            <input id="parts-place" maxlength="20" autocomplete="off">
+            <label for="parts-words">Deal words while it's missing (empty for none)</label>
+            <input id="parts-words" maxlength="100" autocomplete="off" autocapitalize="off">
+            <label for="parts-most">Top price in pounds</label>
+            <input id="parts-most" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal">
+            <div class="projector-buttons">
+              <button id="parts-save" type="submit">Add to the drawer</button>
+              <button id="parts-cancel" type="button">Cancel</button>
+            </div>
+            <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
+          </form>
+          <label for="parts-filter">Find in the list</label>
+          <input id="parts-filter" type="search" autocomplete="off">
+          <ul id="parts-list" class="parts-list"></ul>
+          <p id="parts-status" class="small" aria-live="polite"></p>
+        </section>
       </div>
 
       <div id="tab-media" class="tab" hidden>

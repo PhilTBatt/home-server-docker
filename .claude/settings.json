@@ -73,6 +73,7 @@
       "mcp__hub__get_dog_log",
       "mcp__hub__get_deckbuilder",
       "mcp__hub__get_deckbuilder_run",
+      "mcp__hub__get_parts",
       "mcp__hub__get_office_days",
       "mcp__hub__get_leave_nudge",
       "mcp__hub__get_media",

@@ -1497,6 +1497,23 @@ Entries live in `api/data/notebook/entries.json` and photos in `api/data/noteboo
 
 Jarvis and Claude Code read and search it with `get_lab_notebook` ("Jarvis, when did I print the Pico case?", "what did I find about servo jitter?"); nothing but the phone writes to it.
 
+### The parts drawer
+A list of the electronics parts you own (record 0172), kept by the hub so a circuit can later be matched against what's in the drawers, and the deal watcher can look for what's missing. Two switches in `api/.env`, both `off` unless set and neither a switch chore; with them off nothing changes: every `/parts` route is a 404 that says so and the phone has no Parts drawer card.
+- `PARTS`: `on` gives the list, the card and `get_parts`.
+- `PARTS_DEALS`: `on` (needs `PARTS=on` and `DEALS=on`) hands missing parts to the deal watcher, below.
+
+On the phone, the Home tab gets a Parts drawer card. **Scan a barcode** opens the back camera, where the phone's browser can read barcodes (Chrome on Android can; Safari on iPhone can't, and the button doesn't show there), and stops it as soon as a code is read. Or type the code from the bag or label and tap **Look up**. A code it knows shows that part; a new one opens the form to name it. **Add by hand** is for loose parts. Each part has a name, how many you have, **Keep at least** (an aim: below it the part is marked missing), where it's kept (like `A3` or `Box 2`), and optional **deal words** and a top price in pounds for the deal watcher. The list has a find box, **-** and **+** for each part, and **Edit**, where **Take it off the list** removes it after a yes. The camera picture never leaves the phone: only the code it reads is sent to the hub.
+
+Codes are letters, digits and `. _ / : + -` only, up to 48: a QR code holding a link or a sentence is refused. Names follow the deal watcher's rules (40 at most, plain letters, digits, spaces and `. , : + & ( ) ' / _ -`), so any part can become a search. Two parts can't share a code (any case).
+
+The list lives in `api/data/parts.json` (git-ignored, mode 600), at most 500 parts. If it can't be read or isn't the right shape, the card shows it empty and every change is refused (a 409 that says so) rather than writing over it, until it's fixed or removed.
+
+**Deals for missing parts** (`PARTS_DEALS=on`): after every change, and when the API starts, the hub writes `deals/parts-wanted.json`: one search for each missing part that has deal words (at most 20), with your top price, every 6 hours, each switched off. The watcher reads it only once you add `{ "file": "parts-wanted.json", "switch": "on" }` to `more` in `deals/searches.json` ("The search list" in `docs/deals.md`): then every missing part is watched, and a part stops being watched when you have enough again. The file is checked with the watcher's own reader before it's written, so it can't stop the watcher. It holds your words only, never anything from eBay. Take the `more` line out before switching `PARTS_DEALS` off, or the last file written stays watched.
+
+Not built yet: naming a part from a photo by Claude. The hub's API has no Claude key, so it would need a new way to send photos out of the house: that needs its own decision.
+
+`GET /parts` (the hub's token, never the wall's) gives `parts` (each `id`, `name`, `code`, `count`, `want`, `place`, `deal`, `added`, `changed` and `missing`), `kinds`, `missing` and `most`. `POST /parts` adds (`name` needed; `code`, `count` (1 unless given), `want`, `place`, `deal` as `{ "words", "most" }`), `PATCH /parts/<id>` changes any of those (`null` clears one), `POST /parts/<id>/count` takes `{ "by": -100 to 100 }` and never goes below 0, `POST /parts/lookup` takes `{ "code" }` and answers `{ "part" }` or `{ "part": null }`, and `DELETE /parts/<id>` removes one. Jarvis and Claude Code read it with `get_parts`; nothing but the phone page changes it.
+
 ### Jarvis's settings
 Lines in `jarvis/.env`. Jarvis prints the `JARVIS_` ones in one line when he starts.
 - `ANTHROPIC_API_KEY`: required.

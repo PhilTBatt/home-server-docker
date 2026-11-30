@@ -2621,6 +2621,32 @@ test("with LAB_NOTEBOOK on, the hub's token logs and reads, the wall's token onl
   }
 });
 
+test("with PARTS off, /parts is a 404 saying how to switch it on and the features list is as it was", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  for (const [method, url] of [["GET", "/parts"], ["POST", "/parts"], ["POST", "/parts/lookup"]] as const) {
+    const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? { name: "LED" } : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The parts drawer is switched off: set PARTS to on in api/.env" }]);
+  }
+  assert.equal("parts" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+});
+
+test("with PARTS on, the features list says so, the hub's token reads the drawer, and the wall's token can neither read nor change it", async () => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createDrawer } = await import("./modules/parts/drawer.js");
+  const parts = createDrawer({ file: join(await mkdtemp(join(tmpdir(), "p156-app-")), "parts.json") });
+  const app = await buildRealApp({ logger: false, config: { ...config, parts: { deals: false } }, parts });
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().parts, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/parts", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/parts", payload: { name: "LED" }, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/parts/lookup", payload: { code: "1" }, ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "POST", url: "/parts", headers: goodHeader, payload: { name: "LED" } })).statusCode, 201);
+  assert.equal((await app.inject({ method: "GET", url: "/parts", headers: goodHeader })).json().kinds, 1);
+});
+
 test("with OFFICE_DAYS empty, /office-days is a 404 even when office days are passed in; set, the hub's token reads and changes it and the wall's token can't", async () => {
   const { createOfficeDays } = await import("./modules/office/days.js");
   const office = createOfficeDays({ settings: { days: ["tue"] }, store: { load: async () => "missing", save: async () => {} } });

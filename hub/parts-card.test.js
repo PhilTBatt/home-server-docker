@@ -1,0 +1,57 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { filtered, isPart, isPartsView, partBody, partDetail, pickCode, summaryText } from "./parts-card.js";
+
+const fixture = {"parts":[{"id":"00000002","name":"ESP32 board","code":null,"count":2,"want":null,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":false},{"id":"00000001","name":"LED red 5mm","code":"5012345678900","count":3,"want":10,"place":"A3","deal":{"words":"red led 5mm","most":2.5},"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}],"kinds":2,"missing":1,"most":500};
+
+test("the API's real answer to GET /parts is taken", () => {
+  assert.ok(isPartsView(fixture));
+  assert.ok(isPartsView({ parts: [], kinds: 0, missing: 0, most: 500 }));
+});
+
+test("the API's real answer to POST /parts/lookup is taken as a part", () => {
+  const lookup = {"part":{"id":"00000001","name":"LED red","code":"5012345678900","count":3,"want":10,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}};
+  assert.ok(isPart(lookup.part));
+});
+
+test("anything else is refused", () => {
+  const one = fixture.parts[1];
+  const bad = [null, [], {}, { ...fixture, parts: null }, { ...fixture, kinds: -1 }, { ...fixture, missing: 1.5 }, { ...fixture, parts: [{ ...one, id: "../x" }] }, { ...fixture, parts: [{ ...one, name: "" }] }, { ...fixture, parts: [{ ...one, count: -1 }] }, { ...fixture, parts: [{ ...one, want: 0 }] }, { ...fixture, parts: [{ ...one, deal: { words: "x", most: -2 } }] }, { ...fixture, parts: [{ ...one, missing: "yes" }] }, { ...fixture, parts: [{ ...one, code: "x".repeat(49) }] }];
+  for (const reply of bad) assert.equal(isPartsView(reply), false, JSON.stringify(reply));
+});
+
+test("the summary and each part's line say how many, the aim, the place and whether it's missing and watched", () => {
+  if (!isPartsView(fixture)) throw new Error("fixture");
+  assert.equal(summaryText(fixture), "2 kinds of part, 1 missing.");
+  assert.equal(summaryText({ parts: [], kinds: 0, missing: 0, most: 500 }), "Nothing in the drawer yet. Scan or type a part's code, or add one by hand.");
+  assert.equal(summaryText({ ...fixture, kinds: 1, missing: 0 }), "1 kind of part, none missing.");
+  assert.deepEqual(fixture.parts.map(partDetail), ["2", "3 of 10 · A3 · missing, watched for deals"]);
+  assert.equal(partDetail({ ...fixture.parts[1], deal: null }), "3 of 10 · A3 · missing");
+});
+
+test("the list filters on every word, in the name, code or place, whatever the case", () => {
+  if (!isPartsView(fixture)) throw new Error("fixture");
+  assert.deepEqual(filtered(fixture.parts, "").map((one) => one.id), ["00000002", "00000001"]);
+  assert.deepEqual(filtered(fixture.parts, " led  a3 ").map((one) => one.id), ["00000001"]);
+  assert.deepEqual(filtered(fixture.parts, "5012345").map((one) => one.id), ["00000001"]);
+  assert.deepEqual(filtered(fixture.parts, "esp32 a3"), []);
+});
+
+test("a scan gives the first barcode the hub would take, and never one with spaces, a link's ? or too long", () => {
+  assert.equal(pickCode([{ rawValue: "https://example.com/?q=1" }, { rawValue: " 5012345678900 " }]), "5012345678900");
+  assert.equal(pickCode([{ rawValue: "two words" }, { rawValue: "x".repeat(49) }, { rawValue: "" }]), null);
+  assert.equal(pickCode([]), null);
+});
+
+test("the form makes the body the API takes, and says plainly what's wrong otherwise", () => {
+  const base = { name: " LED  red ", code: "", count: "3", want: "", place: "", words: "", most: "" };
+  assert.deepEqual(partBody(base, true), { body: { name: "LED red", count: 3, want: null, place: null, deal: null } });
+  assert.deepEqual(partBody(base, false), { body: { name: "LED red", count: 3, want: null, place: null, deal: null, code: null } }, "editing with the code emptied clears it");
+  assert.deepEqual(partBody({ ...base, code: "ABC-1", want: "10", place: "A3", words: "red led", most: "2.50" }, true), { body: { name: "LED red", count: 3, want: 10, place: "A3", deal: { words: "red led", most: 2.5 }, code: "ABC-1" } });
+  assert.deepEqual(partBody({ ...base, count: "" }, true), { body: { name: "LED red", count: 0, want: null, place: null, deal: null } });
+  for (const [change, words] of [[{ name: "" }, /name/], [{ name: "<b>" }, /name/], [{ code: "a b" }, /code/], [{ count: "-1" }, /How many/], [{ count: "1.5" }, /How many/], [{ want: "0" }, /Keep at least/], [{ place: "x".repeat(21) }, /kept/], [{ words: "led*" }, /Deal words/], [{ words: "led", most: "1.234" }, /Top price/], [{ most: "2" }, /needs deal words/]]) {
+    const made = partBody({ ...base, ...change }, true);
+    assert.ok("problem" in made && words.test(made.problem), JSON.stringify(change));
+  }
+});

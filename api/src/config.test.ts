@@ -1548,6 +1548,16 @@ test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything e
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DOG_LOG: value }), { message: "Settings in api/.env with a value that isn't allowed: DOG_LOG (off or on)" }, value);
 });
 
+test("PARTS and PARTS_DEALS are left out unless set to on, aren't switch chores, and PARTS_DEALS needs PARTS and DEALS", () => {
+  assert.ok(!("parts" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("parts" in readConfig({ ...complete, PARTS: "off", PARTS_DEALS: "off" })));
+  assert.deepEqual(readConfig({ ...complete, PARTS: "on" }).parts, { deals: false });
+  assert.deepEqual(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).parts, { deals: true });
+  assert.equal(Object.keys(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).features).length, 23);
+  for (const env of [{ PARTS_DEALS: "on" }, { PARTS: "off", PARTS_DEALS: "on" }, { PARTS: "on", PARTS_DEALS: "on", DEALS: "off" }]) assert.throws(() => readConfig({ ...complete, ...env }), { message: "Settings in api/.env with a value that isn't allowed: PARTS_DEALS (on needs PARTS=on and DEALS=on too)" }, JSON.stringify(env));
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTS: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTS (off or on)" }, value);
+});
+
 test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the week's order, and lets TRAIN_ALERT_DAYS be left out", () => {
   assert.equal("officeDays" in readConfig(complete), false);
   assert.equal("officeDays" in readConfig({ ...complete, OFFICE_DAYS: "" }), false);
