@@ -553,10 +553,10 @@ test("a spoken question's voice goes in the log only as owner, known or unknown,
   const answer = { text: "Hi.", firstWordsMs: 1, totalMs: 2 };
   const heard = (voice?: { who: string | null; owner: boolean }) => logLine(context, "c", 1, new Date(0), { answer, heard: { recordedMs: 1, textMs: 1, ...(voice === undefined ? {} : { voice }) } }).heard;
   assert.equal(heard({ who: "me", owner: true })?.voice, "owner");
-  assert.equal(heard({ who: "alex", owner: false })?.voice, "known");
+  assert.equal(heard({ who: "guest", owner: false })?.voice, "known");
   assert.equal(heard({ who: null, owner: false })?.voice, "unknown");
   assert.equal(heard()?.voice, undefined);
-  assert.ok(!JSON.stringify(heard({ who: "alex", owner: false })).includes("alex"));
+  assert.ok(!JSON.stringify(heard({ who: "guest", owner: false })).includes("guest"));
 });
 
 test("a question from the phone is marked phone: true in its line, and any other question has no phone field", () => {

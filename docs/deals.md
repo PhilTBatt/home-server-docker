@@ -128,7 +128,7 @@ A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly r
 
 `limits` is optional: `callsPerDay` (default 1000, eBay's own default limit for this API is 5,000 a day), `alertsPerDay` (60) and `alertsPerCheck` (5).
 
-`postcode` is optional: your postcode for searches with `collectionMiles`. Its first half alone (`"LS1"`) is accepted too, but whether eBay works with only half wasn't tested, so check the first results. It's only ever sent to eBay inside those searches. Git ignores this file, so it stays on the server.
+`postcode` is optional: your postcode for searches with `collectionMiles`. Its first half alone (`"AB1"`) is accepted too, but whether eBay works with only half wasn't tested, so check the first results. It's only ever sent to eBay inside those searches. Git ignores this file, so it stays on the server.
 
 `more` is optional: up to 5 other files in the `deals` folder whose searches are read after this file's, like `"more": ["catalogue.json"]`. Each holds only a `searches` list; limits, quiet hours, the postcode and the digest come from `searches.json`. Ids can't repeat across files, and a problem in one names its file. Written as `{ "file": "catalogue.json", "switch": "on" }`, every search in that file is on whatever its own `switch` says (or all off, with `"off"`), so a fresh copy of the catalogue needs no editing. Each search still needs a valid `switch` of its own.
 

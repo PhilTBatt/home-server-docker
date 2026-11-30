@@ -27,7 +27,7 @@ test("a look-up is checked before it's drawn: its step, its searches and up to f
     { ...looking(), cards: [{ ...card, site: "<b>x</b>" }] },
     { ...looking(), cards: [{ ...card, site: `${"a".repeat(57)}.example` }] },
     { ...looking(), cards: [null] },
-    { ...looking(), cards: [{ ...card, site: "192.168.0.1" }] },
+    { ...looking(), cards: [{ ...card, site: "192.168.1.1" }] },
     { ...looking(), cards: [{ ...card, site: "localhost" }] },
   ])
     assert.equal(isWallLookUp(bad), false, JSON.stringify(bad));

@@ -22,13 +22,13 @@ test("parseReconnects returns nothing for an empty log", () => {
 });
 
 test("parseReconnects splits each line into a time and a message", () => {
-  const text = "2026-11-11T21:22:20+00:00 Hub 192.168.0.1 not answering, reconnecting wlp2s0\n";
+  const text = "2026-11-11T21:22:20+00:00 Hub 192.168.1.1 not answering, reconnecting wlp2s0\n";
   assert.deepEqual(parseReconnects(text), {
     total: 1,
     recent: [
       {
         time: "2026-11-11T21:22:20+00:00",
-        message: "Hub 192.168.0.1 not answering, reconnecting wlp2s0",
+        message: "Hub 192.168.1.1 not answering, reconnecting wlp2s0",
       },
     ],
   });

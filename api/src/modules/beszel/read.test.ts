@@ -30,7 +30,7 @@ function pbDate(at: number): string {
 }
 
 function system(more: Record<string, unknown> = {}) {
-  return { id: systemId, name: "home-server", status: "up", updated: pbDate(start - 20_000), info: { cpu: 12.5, mp: 54.1, dp: 61, dt: 48, la: [0.5, 0.4, 0.3], u: 86_400, v: "0.21.2", pu: [7, 2], t: 8 }, ...more };
+  return { id: systemId, name: "your-server", status: "up", updated: pbDate(start - 20_000), info: { cpu: 12.5, mp: 54.1, dp: 61, dt: 48, la: [0.5, 0.4, 0.3], u: 86_400, v: "0.21.2", pu: [7, 2], t: 8 }, ...more };
 }
 
 function container(name: string, more: Record<string, unknown> = {}) {
@@ -115,7 +115,7 @@ test("the hub signs in with the read-only user's email and password, then only G
   assert.deepEqual([latest.get("filter"), latest.get("perPage"), latest.get("sort")], [`(system='${systemId}' && type='1m')`, "1", "-created"]);
   assert.deepEqual(read, {
     source: { state: "ok", why: null },
-    host: { name: "home-server", status: "up", cpu: 12.5, memoryPct: 54.1, diskPct: 61, load: [0.5, 0.4, 0.3], hottest: { sensor: "cpu_thermal", celsius: 54.2 }, temperatures: [{ sensor: "cpu_thermal", celsius: 54.2 }, { sensor: "nvme", celsius: 41 }], uptimeSeconds: 86_400, updates: { total: 7, security: 2 }, agent: "0.21.2", seenAt: "2026-11-28T11:59:40.000Z" },
+    host: { name: "your-server", status: "up", cpu: 12.5, memoryPct: 54.1, diskPct: 61, load: [0.5, 0.4, 0.3], hottest: { sensor: "cpu_thermal", celsius: 54.2 }, temperatures: [{ sensor: "cpu_thermal", celsius: 54.2 }, { sensor: "nvme", celsius: 41 }], uptimeSeconds: 86_400, updates: { total: 7, security: 2 }, agent: "0.21.2", seenAt: "2026-11-28T11:59:40.000Z" },
     containers: [
       { name: "api", health: "none", status: "Up 3 hours", cpu: 3.2, memoryMB: 140.4, image: "example/image:1", seenAt: "2026-11-28T11:59:30.000Z" },
       { name: "caddy", health: "healthy", status: "Up 3 hours", cpu: 3.2, memoryMB: 140.4, image: "example/image:1", seenAt: "2026-11-28T11:59:30.000Z" },
@@ -218,10 +218,10 @@ test("without BESZEL_SYSTEM there must be exactly one system; with it, the one w
   const cases: [Partial<Fake>, string, string | null][] = [
     [{ systems: [] }, "", beszelWhys.noSystems],
     [{ systems: [system(), other] }, "", "Beszel shares 2 systems: set BESZEL_SYSTEM"],
-    [{ systems: [system(), other] }, "home-server", null],
-    [{ systems: [system(), other] }, "Home-Server", beszelWhys.noSuchSystem],
-    [{ systems: [other] }, "home-server", beszelWhys.noSuchSystem],
-    [{ systems: [system()] }, "home-server", null],
+    [{ systems: [system(), other] }, "your-server", null],
+    [{ systems: [system(), other] }, "Your-Server", beszelWhys.noSuchSystem],
+    [{ systems: [other] }, "your-server", beszelWhys.noSuchSystem],
+    [{ systems: [system()] }, "your-server", null],
   ];
   for (const [over, chosen, why] of cases) {
     const { asked, url } = await standIn(t, over);

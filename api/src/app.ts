@@ -298,9 +298,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const byHand = { dealsAi: options.config.deals.ai, loginGuard: options.config.login.guard, loginSessions: options.config.login.sessions === true };
   const guestNow = () => features.modes && options.modes !== undefined && options.modes.view().mode === "guest";
   const wallMode = features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined;
-  const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network") })) : undefined;
+  const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network"), server: options.config.hubHostname })) : undefined;
   app.register(network, { prefix: "/network", network: networkReader });
-  const whoHome = options.config.whoHome === undefined || networkReader === undefined ? undefined : (options.whoHome ?? createWhoHome(options.config.whoHome, homeSources(() => networkReader.page(false), options.config.network), { log: (facts) => app.log.info({ whoHome: facts }, "who's home"), mode: wallMode }));
+  const whoHome = options.config.whoHome === undefined || networkReader === undefined ? undefined : (options.whoHome ?? createWhoHome(options.config.whoHome, homeSources(() => networkReader.page(false), options.config.network), { log: (facts) => app.log.info({ whoHome: facts }, "who's home"), mode: wallMode, server: options.config.hubHostname }));
   const homeLeaving = whoHome?.departures;
   if (leaveNudge !== undefined && homeLeaving !== undefined) leaveNudge.watchHome(homeLeaving);
   if (features.reminders) options.reminders?.watch?.(reminderWatch({ office: officeDays, leave: leaveNudge, alerts: features.trainAlerts ? options.config.trainAlerts : undefined, arrivals: whoHome?.arrivals }));
@@ -365,7 +365,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(skyWall, { prefix: "/wall/sky", sky: skyReader });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     train: trainsShown === undefined ? undefined : async () => trainPage(await trainsShown()),
-    server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null)),
+    server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
     how: async () => howPage(features, jarvisSwitches.view(Date.now()), timingsStore?.summary(new Date())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),

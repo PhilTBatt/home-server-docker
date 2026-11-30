@@ -17,7 +17,7 @@ function page() {
       }),
       total: 30,
       more: false,
-      latest: [{ sha: "abcdef1", what: "Add the code page", at: "2026-11-30T10:00:00Z", repo: "home-server-docker" }],
+      latest: [{ sha: "abcdef1", what: "Add the code page", at: "2026-11-30T10:00:00Z", repo: "home-hub" }],
       repos: 2,
       failed: [],
     },
@@ -77,7 +77,7 @@ test("the commits grid puts each day under its weekday, a column a week, with to
   assert.ok(view.cells.every((cell, i) => i === 0 || cell.col * 7 + cell.row === view.cells[i - 1].col * 7 + view.cells[i - 1].row + 1), "one day after another");
   assert.equal(view.cols, 5, "four weeks that don't start on a Monday spread over five columns");
   assert.deepEqual([0, 1, 2, 3, 5, 6, 9, 10, 40].map(levelOf), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
-  assert.deepEqual(view.latest, [{ sha: "abcdef1", what: "Add the code page", where: "home-server-docker · today, 10:00" }]);
+  assert.deepEqual(view.latest, [{ sha: "abcdef1", what: "Add the code page", where: "home-hub · today, 10:00" }]);
   assert.deepEqual(view.pills[1], { text: "30 commits in four weeks", tone: "plain" });
 });
 

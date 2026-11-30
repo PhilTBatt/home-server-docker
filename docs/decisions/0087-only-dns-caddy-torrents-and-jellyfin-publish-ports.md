@@ -19,7 +19,7 @@ Claude's picks, not discussed:
 Only 53, 80, 443, 6881 and 8096 are published to the LAN, with Beszel's 8090 on the server itself. Every other page is reached through Caddy.
 
 ## Confidence and the case against
-Confident it closes the direct routes. The case against: anything that used `192.168.0.200:<port>` breaks, and some of it isn't in the repo: Uptime Kuma's monitors (kept in Kuma's own database), bookmarks, and the apps' own settings for their external address. Some apps check the Host header and may refuse a name they weren't told about (Homepage's `HOMEPAGE_ALLOWED_HOSTS`, qBittorrent's host header check), which would show only once the port has gone. The steps check each `.home` page before the ports close.
+Confident it closes the direct routes. The case against: anything that used the server's address with a port (`<your server's address>:<port>`) breaks, and some of it isn't in the repo: Uptime Kuma's monitors (kept in Kuma's own database), bookmarks, and the apps' own settings for their external address. Some apps check the Host header and may refuse a name they weren't told about (Homepage's `HOMEPAGE_ALLOWED_HOSTS`, qBittorrent's host header check), which would show only once the port has gone. The steps check each `.home` page before the ports close.
 
 ## Consequences
 A new web service needs a Caddy name, not a published port; publishing one needs its own decision. If Caddy is down, those pages can't be reached from another device until it's back.

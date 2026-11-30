@@ -47,5 +47,5 @@ test("the intro that comes with the repo fits, has no double quotes, and names n
   const text = await readIntro(shipped);
   assert.ok(text.length > 200 && text.length <= introCharLimit, String(text.length));
   assert.ok(!text.includes('"'));
-  for (const word of ["Leeds", "York", "192.168", "100.64", "@"]) assert.ok(!text.includes(word), word);
+  for (const word of ["station", "postcode", "192.168", "100.64", "@"]) assert.ok(!text.includes(word), word);
 });

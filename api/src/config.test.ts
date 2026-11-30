@@ -1080,7 +1080,7 @@ test("container states from Beszel are off by default, and nothing else of Besze
 test("SERVER_BESZEL=on needs the read-only user's email and password, and takes Beszel's address and the system's name if given", () => {
   assert.throws(() => readConfig({ ...complete, SERVER_BESZEL: "on" }), { message: "Missing settings in api/.env: BESZEL_USER, BESZEL_PASSWORD" });
   assert.deepEqual(readConfig({ ...complete, ...beszelOn }).beszel, { on: true, url: "http://beszel:8090", user: "hub@example.org", password: "fake-beszel-pass", system: "" });
-  assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_URL: "https://beszel.example:8443/", BESZEL_SYSTEM: "home-server" }).beszel, { on: true, url: "https://beszel.example:8443", user: "hub@example.org", password: "fake-beszel-pass", system: "home-server" });
+  assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_URL: "https://beszel.example:8443/", BESZEL_SYSTEM: "your-server" }).beszel, { on: true, url: "https://beszel.example:8443", user: "hub@example.org", password: "fake-beszel-pass", system: "your-server" });
 });
 
 test("Beszel's settings are refused in the usual words when they can't be right, never showing the value", () => {
@@ -1580,4 +1580,14 @@ test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.met
   assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail"]);
   assert.throws(() => readConfig({ ...complete, GMAIL: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
   assert.throws(() => readConfig({ ...complete, GMAIL: "yes" }), /GMAIL \(off or on\)/);
+});
+
+test("HUB_HOSTNAME is left out unless set, kept in lower case, and refused unless it's a hostname", () => {
+  assert.equal("hubHostname" in readConfig(complete), false);
+  assert.equal("hubHostname" in readConfig({ ...complete, HUB_HOSTNAME: "  " }), false);
+  assert.equal(readConfig({ ...complete, HUB_HOSTNAME: " My-Box-2 " }).hubHostname, "my-box-2");
+  assert.equal(readConfig({ ...complete, HUB_HOSTNAME: "a".repeat(63) }).hubHostname, "a".repeat(63));
+  for (const bad of ["-box", "box-", "my box", "box.example", "a".repeat(64), "böx", "box_1"]) {
+    assert.throws(() => readConfig({ ...complete, HUB_HOSTNAME: bad }), { message: /HUB_HOSTNAME \(your server's short hostname as `hostname -s` prints it, the short name before any dot/ }, bad);
+  }
 });

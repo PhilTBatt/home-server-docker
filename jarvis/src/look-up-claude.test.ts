@@ -21,9 +21,9 @@ test("a finished run is read into the answer, the numbers, and the sites found, 
     links("s1", ["https://www.nodejs.org/en/blog", "https://endoflife.date/nodejs", "https://nodejs.org/en/about"]),
     fetched("f1", "https://nodejs.org/en/blog/release/v26.0.0"),
     { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "f1", content: "Node 26 notes" }] } },
-    fetched("f2", "https://192.168.0.1/admin"),
+    fetched("f2", "https://192.168.1.1/admin"),
     { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "f2", is_error: true, content: "PreToolUse:WebFetch hook error" }] } },
-    result({ permission_denials: [{ tool_name: "WebFetch", tool_use_id: "f2", tool_input: { url: "https://192.168.0.1/admin" } }] }),
+    result({ permission_denials: [{ tool_name: "WebFetch", tool_use_id: "f2", tool_input: { url: "https://192.168.1.1/admin" } }] }),
   );
   assert.deepEqual(readRun(out, 0, ""), {
     answer: "The latest is 26.13.0.",
@@ -31,7 +31,7 @@ test("a finished run is read into the answer, the numbers, and the sites found, 
     numbers: { searches: 1, opened: 1, refused: 1, steps: 3, inputTokens: 14_484 + 6_709 + 4_441, outputTokens: 1_222, costEstimateUsd: 0.0130146, helperMs: 11_233, startMs: 1_585, credential: "none", version: "2.1.327" },
     found: ["nodejs.org", "endoflife.date"],
     opened: ["nodejs.org"],
-    refused: ["192.168.0.1"],
+    refused: ["192.168.1.1"],
   });
 });
 

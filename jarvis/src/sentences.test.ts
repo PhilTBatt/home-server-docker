@@ -34,7 +34,7 @@ test("a full stop at the end of what's arrived so far isn't trusted, since a num
 
 test("a title or a short form before a name doesn't end a sentence", () => {
   assert.deepEqual(whole("Ask Dr. Smith about it. Then Mr. Jones and Mrs. Jones. Or Ms. Patel."), ["Ask Dr. Smith about it.", "Then Mr. Jones and Mrs. Jones.", "Or Ms. Patel."]);
-  assert.deepEqual(whole("Prof. Green lives on St. Mary's Road. It was Leeds vs. Derby."), ["Prof. Green lives on St. Mary's Road.", "It was Leeds vs. Derby."]);
+  assert.deepEqual(whole("Prof. Green lives on St. Mary's Road. It was Reds vs. Blues."), ["Prof. Green lives on St. Mary's Road.", "It was Reds vs. Blues."]);
   assert.deepEqual(whole("Fruit, e.g. Apples, i.e. Round ones. Fine."), ["Fruit, e.g. Apples, i.e. Round ones.", "Fine."]);
   assert.deepEqual(whole("Use a tool, e.g. docker. Done."), ["Use a tool, e.g. docker.", "Done."]);
   assert.deepEqual(whole("E.g. Docker does this. I.e. It works. Vs. Podman it's close."), ["E.g. Docker does this.", "I.e. It works.", "Vs. Podman it's close."]);
@@ -89,7 +89,7 @@ test("a list's items are one piece each, and a number on its own waits for its i
 });
 
 test("what comes out is already cleaned for speaking, and a piece with nothing to say is left out", () => {
-  assert.deepEqual(whole("**Done.** I read `areas/home-server.md`. See https://example.com.\n---\n| a | b |\n|---|---|\n"), ["Done.", "I read.", "See.", "a, b"]);
+  assert.deepEqual(whole("**Done.** I read `areas/home-hub.md`. See https://example.com.\n---\n| a | b |\n|---|---|\n"), ["Done.", "I read.", "See.", "a, b"]);
   assert.deepEqual(whole("...\n\n   \n🎉\n"), []);
 });
 

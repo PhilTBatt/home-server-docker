@@ -7,7 +7,7 @@ import { isServerMap, mapView, stateWord } from "./wall-map.js";
 function map() {
   return {
     kind: "server",
-    host: "home-server",
+    host: "your-server",
     nodes: [
       { id: "caddy", group: "front", x: 512, y: 376, size: 11, fx: "gate", side: "left", note: "", state: "ok" },
       { id: "api", group: "front", x: 640, y: 264, size: 16, fx: "spokes", side: "right", note: "", state: "ok" },

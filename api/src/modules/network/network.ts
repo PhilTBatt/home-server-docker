@@ -1,5 +1,6 @@
 import { addressOf, blockedWindowMs, readAdguard, type AdguardRead } from "./adguard.js";
 import { whyOf, type Ask } from "./ask.js";
+import { hubHostnameDefault } from "./hostname.js";
 import type { NetworkSettings } from "./settings.js";
 import { createTailscale, type TailscaleDevice } from "./tailscale.js";
 
@@ -38,7 +39,7 @@ export const mostOsLength = 20;
 export const mostTopBlocked = 3;
 export const mostDomainLength = 64;
 export const onlineWithinMs = 5 * 60 * 1000;
-export const serverName = "home-server";
+export const serverName = hubHostnameDefault;
 export const tvSystems = ["tvos", "tizen", "webos", "roku", "android tv", "google tv", "fire os", "fireos"];
 
 const domainPattern = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
@@ -69,11 +70,11 @@ function words(text: string): string[] {
   return text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one !== "");
 }
 
-export function kindOf(name: string, os: string | null): DeviceKind {
+export function kindOf(name: string, os: string | null, server = serverName): DeviceKind {
   const named = words(name);
   const system = (os ?? "").toLowerCase().trim();
   const host = name.toLowerCase().trim();
-  if (host === serverName || host.startsWith(`${serverName}.`)) return "server";
+  if (host === server || host.startsWith(`${server}.`)) return "server";
   if (tvSystems.includes(system) || named.some((one) => one === "tv" || one === "tvos" || one === "firetv" || one === "appletv")) return "tv";
   if (system === "android" || system === "ios") return "phone";
   if (system === "windows" || system === "macos" || system === "linux") return "computer";
@@ -99,7 +100,7 @@ function stateOf(outcome: Outcome<unknown>): SourceState {
   return { state: "failed", why: outcome.why };
 }
 
-export function networkPage(reads: NetworkReads, guest: boolean, now: Date): NetworkPage {
+export function networkPage(reads: NetworkReads, guest: boolean, now: Date, server = serverName): NetworkPage {
   const building: Building[] = [];
   if (reads.tailscale.state === "ok") {
     for (const device of reads.tailscale.value) {
@@ -127,7 +128,7 @@ export function networkPage(reads: NetworkReads, guest: boolean, now: Date): Net
   const devices = building.map((device): NetworkDevice => {
     const name = tidyName(device.name) || device.addresses[0] || "Unknown device";
     const topBlocked = guest ? [] : device.domains.filter(([domain]) => validDomain(domain)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, mostTopBlocked).map(([domain]) => domain);
-    return { name, addresses: device.addresses.slice(0, mostAddresses), adguard: device.adguard, tailscale: device.tailscale, online: device.online, lastSeen: device.lastSeen, os: device.os, kind: kindOf(name, device.os), queries: device.queries, blocked: device.blocked, topBlocked };
+    return { name, addresses: device.addresses.slice(0, mostAddresses), adguard: device.adguard, tailscale: device.tailscale, online: device.online, lastSeen: device.lastSeen, os: device.os, kind: kindOf(name, device.os, server), queries: device.queries, blocked: device.blocked, topBlocked };
   });
   devices.sort((a, b) => Number(b.online === true) - Number(a.online === true) || (b.queries ?? -1) - (a.queries ?? -1) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
   const adguardRead = reads.adguard.state === "ok" ? reads.adguard.value : null;
@@ -153,7 +154,7 @@ export function blockedSince(now: Date): number {
   return now.getTime() - blockedWindowMs;
 }
 
-export function createNetwork(settings: NetworkSettings, options: Ask & { now?: () => Date; log?: (facts: NetworkFacts) => void; tailscaleBase?: string } = {}): Network {
+export function createNetwork(settings: NetworkSettings, options: Ask & { now?: () => Date; log?: (facts: NetworkFacts) => void; tailscaleBase?: string; server?: string } = {}): Network {
   const now = options.now ?? (() => new Date());
   const ask: Ask = { fetcher: options.fetcher, ms: options.ms };
   const tailscale = settings.tailscale ? createTailscale({ ...ask, clientId: settings.tailscaleClientId, clientSecret: settings.tailscaleClientSecret, base: options.tailscaleBase, now: () => now().getTime() }) : null;
@@ -166,7 +167,7 @@ export function createNetwork(settings: NetworkSettings, options: Ask & { now?: 
       outcome(tailscale === null ? null : () => tailscale.devices(), "Tailscale"),
     ]);
     const reads = { adguard, tailscale: devices };
-    options.log?.({ devices: networkPage(reads, false, at).devices.length, adguard: adguard.state, tailscale: devices.state });
+    options.log?.({ devices: networkPage(reads, false, at, options.server).devices.length, adguard: adguard.state, tailscale: devices.state });
     return reads;
   };
 
@@ -174,7 +175,7 @@ export function createNetwork(settings: NetworkSettings, options: Ask & { now?: 
     page: async (guest) => {
       const at = now().getTime();
       if (kept === null || at - kept.at >= keptMs || at < kept.at) kept = { at, reads: readBoth() };
-      return networkPage(await kept.reads, guest, now());
+      return networkPage(await kept.reads, guest, now(), options.server);
     },
   };
 }

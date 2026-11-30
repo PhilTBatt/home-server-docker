@@ -21,16 +21,16 @@ Each line is one backup, with its ID, time and the folders it holds. `latest` in
 ## Restore one folder or file (tested)
 Restore into a temporary folder first, never straight over the live copy:
 ```
-sudo restic restore latest --repo /srv/backup-test --password-file /etc/home-hub/restic-password --target /tmp/restore-test --include /home/phil/hub-memory --include /home/phil/docker/api/.env
+sudo restic restore latest --repo /srv/backup-test --password-file /etc/home-hub/restic-password --target /tmp/restore-test --include "$HOME/hub-memory" --include "$HOME/docker/api/.env"
 ```
-- Each file comes back under its full path inside the target, so `~/hub-memory` lands in `/tmp/restore-test/home/phil/hub-memory`.
+- Each file comes back under its full path inside the target, so `~/hub-memory` lands in `/tmp/restore-test/home/you/hub-memory` (`/home/you` being your home folder, which your shell fills in for `$HOME` before `sudo` runs).
 - Owners and permissions come back as they were: the restored notes belonged to uid 1000, like the originals.
 - On the test it printed `Restored 439 / 435 files/dirs (177.729 KiB / 177.729 KiB)` and took under a second.
 
 Check it against the original without showing any contents:
 ```
-sudo diff -rq ~/hub-memory /tmp/restore-test/home/phil/hub-memory
-sudo cmp ~/docker/api/.env /tmp/restore-test/home/phil/docker/api/.env
+sudo diff -rq ~/hub-memory "/tmp/restore-test$HOME/hub-memory"
+sudo cmp ~/docker/api/.env "/tmp/restore-test$HOME/docker/api/.env"
 ```
 Both print nothing when the files match. Copy back what you need, then delete the restored copy, because it can hold secrets: `sudo rm -rf /tmp/restore-test`.
 
@@ -38,7 +38,7 @@ A monthly drill does a one-file version of this by itself and checks it the same
 
 ## Restore an app's data (not tested yet)
 1. Stop the app: `docker compose stop jellyfin`.
-2. Restore its folder to `/tmp/restore-test` as above, with `--include /home/phil/docker/jellyfin/config`.
+2. Restore its folder to `/tmp/restore-test` as above, with `--include "$HOME/docker/jellyfin/config"`.
 3. Move the live folder aside, move the restored one into its place, and start the app: `docker compose start jellyfin`.
 4. Once it works, delete the old copy and `/tmp/restore-test`.
 
@@ -47,7 +47,7 @@ A monthly drill does a one-file version of this by itself and checks it the same
 2. Make `/etc/home-hub/` again: the folder, the password from the copy kept off the server, and `backup.env`.
 3. Restore everything to its original place, with nothing running yet: the same restore command with `--target /` and no `--include`.
 4. Reinstall the files that live outside Docker from `host/` (the Wi-Fi watchdog and the backup script and units), as CLAUDE.md describes.
-5. `docker compose up -d`, then sign Claude Code in again.
+5. `docker compose up -d`, run as yourself from `~/docker` (never with `sudo`), then sign Claude Code in again. It reads the media folders from `HUB_HOME` in `~/docker/.env`, which step 3 brought back: if compose says `set HUB_HOME in .env`, add it with `echo "HUB_HOME=$HOME" >> .env`.
 
 ## The first real backup (15 Nov 2026)
 - 8,807 files and 684 MiB read; 257 MiB stored after compression.

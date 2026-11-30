@@ -17,7 +17,7 @@ function page(devices: NetworkDevice[]): NetworkPage {
 }
 
 const phonePage = page([device("Phone", ["192.168.1.57", "100.64.0.2"]), device("Laptop", ["192.168.1.64"])]);
-const server: TailnetDevice = { name: "home-server", addresses: ["100.64.0.1"], connected: true, endpoints: ["203.0.113.9"] };
+const server: TailnetDevice = { name: "your-server", addresses: ["100.64.0.1"], connected: true, endpoints: ["203.0.113.9"] };
 
 test("only private IPv4 addresses are the home network's, and only an endpoint's public IPv4 address can be shared with the server", () => {
   assert.deepEqual(["192.168.1.57", "10.1.2.3", "172.16.0.1", "172.32.0.1", "100.64.0.2", "203.0.113.9", "fd7a:115c:a1e0::2", "192.168.1"].map(lanAddress), [true, true, true, false, false, false, false, false]);
@@ -26,8 +26,8 @@ test("only private IPv4 addresses are the home network's, and only an endpoint's
 });
 
 test("Tailscale's full device list gives each device's public endpoint addresses, and nothing else of its connectivity", () => {
-  const devices = readTailnet({ devices: [{ name: "Phone.example-tailnet.ts.net", hostname: "Phone", addresses: ["100.64.0.2"], connectedToControl: true, user: "hub@example.org", clientConnectivity: { endpoints: ["192.168.1.57:41641", "198.51.100.7:41641", "[2001:db8::1]:41641", 5], derp: "", mappingVariesByDestIP: false } }, { hostname: "home-server", addresses: [] }, "odd"] });
-  assert.deepEqual(devices, [{ name: "phone", addresses: ["100.64.0.2"], connected: true, endpoints: ["198.51.100.7"] }, { name: "home-server", addresses: [], connected: null, endpoints: [] }]);
+  const devices = readTailnet({ devices: [{ name: "Phone.example-tailnet.ts.net", hostname: "Phone", addresses: ["100.64.0.2"], connectedToControl: true, user: "hub@example.org", clientConnectivity: { endpoints: ["192.168.1.57:41641", "198.51.100.7:41641", "[2001:db8::1]:41641", 5], derp: "", mappingVariesByDestIP: false } }, { hostname: "your-server", addresses: [] }, "odd"] });
+  assert.deepEqual(devices, [{ name: "phone", addresses: ["100.64.0.2"], connected: true, endpoints: ["198.51.100.7"] }, { name: "your-server", addresses: [], connected: null, endpoints: [] }]);
   assert.throws(() => readTailnet({ nodes: [] }), /Tailscale's device list wasn't what the hub expected/);
 });
 
@@ -302,7 +302,7 @@ test("against stand-in AdGuard and Tailscale servers: strict query log searches 
   });
   const tailnet = await standIn(t, (asked, response) => {
     if (asked.path === "/api/v2/oauth/token") return json(response, { access_token: "test-access-token", expires_in: 3600 });
-    if (asked.path === fullDevicesPath) return json(response, { devices: [{ name: "home-server.example-tailnet.ts.net", addresses: ["100.64.0.1"], connectedToControl: true, clientConnectivity: { endpoints: ["203.0.113.9:41641"] } }] });
+    if (asked.path === fullDevicesPath) return json(response, { devices: [{ name: "your-server.example-tailnet.ts.net", addresses: ["100.64.0.1"], connectedToControl: true, clientConnectivity: { endpoints: ["203.0.113.9:41641"] } }] });
     json(response, {}, 404);
   });
   const settings: NetworkSettings = { adguard: true, adguardUrl: adguard.base, adguardUser: "hub-reader", adguardPassword: "test-password", tailscale: true, tailscaleClientId: "test-client-id", tailscaleClientSecret: "test-client-secret" };
@@ -311,7 +311,7 @@ test("against stand-in AdGuard and Tailscale servers: strict query log searches 
   const url = new URL(adguard.asked[0].path, adguard.base);
   assert.deepEqual([adguard.asked[0].method, url.pathname, url.searchParams.get("search"), url.searchParams.get("limit")], ["GET", "/control/querylog", "\"192.168.1.57\"", "20"]);
   assert.equal(adguard.asked[0].authorization, `Basic ${Buffer.from("hub-reader:test-password").toString("base64")}`);
-  assert.deepEqual(await sources.tailscale?.(), [{ name: "home-server", addresses: ["100.64.0.1"], connected: true, endpoints: ["203.0.113.9"] }]);
+  assert.deepEqual(await sources.tailscale?.(), [{ name: "your-server", addresses: ["100.64.0.1"], connected: true, endpoints: ["203.0.113.9"] }]);
   assert.deepEqual(tailnet.asked.map((one) => [one.method, one.path]), [["POST", "/api/v2/oauth/token"], ["GET", "/api/v2/tailnet/-/devices?fields=all"]]);
   const off = homeSources(async () => phonePage, { ...settings, adguard: false, tailscale: false });
   assert.deepEqual([off.adguard, off.tailscale], [null, null]);

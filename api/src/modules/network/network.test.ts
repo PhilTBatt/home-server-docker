@@ -81,7 +81,7 @@ test("a device's kind is guessed from its system, then its name", () => {
     ["phone", "android", "phone"], ["x", "iOS", "phone"], ["x", "windows", "computer"], ["x", "macOS", "computer"], ["x", "linux", "computer"],
     ["Apple TV", "tvOS", "tv"], ["living-room-tv", "android", "tv"], ["Fire TV Stick", null, "tv"], ["Lounge", "Tizen", "tv"], ["x", "webOS", "tv"], ["firetv", null, "tv"],
     ["firestick", "android", "phone"], ["samsungtv", null, "other"], ["mytv", null, "other"], ["tvheadend", "linux", "computer"], ["fire pit", null, "other"],
-    ["home-server", "linux", "server"], ["Home-Server", null, "server"], ["home-server.example.ts.net", null, "server"], ["server", null, "other"], ["mediaserver", "linux", "computer"], ["home-server-2", "linux", "computer"], ["game server", null, "other"],
+    ["your-server", "linux", "server"], ["Your-Server", null, "server"], ["your-server.example.ts.net", null, "server"], ["server", null, "other"], ["mediaserver", "linux", "computer"], ["your-server-2", "linux", "computer"], ["game server", null, "other"],
     ["my iPhone", null, "phone"], ["work-laptop", null, "computer"], ["firewall", null, "other"], ["printer", null, "other"],
   ];
   for (const [name, os, kind] of cases) assert.equal(kindOf(name, os), kind, `${name} ${os}`);

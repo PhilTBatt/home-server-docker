@@ -116,7 +116,7 @@ test("nothing can replace or delete a note: only GET and POST are offered", asyn
 });
 
 test("slugFor keeps letters and numbers, and joins everything else with single hyphens", () => {
-  assert.equal(slugFor("Leeds v Burnley: notes!"), "leeds-v-burnley-notes");
+  assert.equal(slugFor("Home v Away: notes!"), "home-v-away-notes");
   assert.equal(slugFor("  House plans -- April 2028  "), "house-plans-april-2028");
 });
 

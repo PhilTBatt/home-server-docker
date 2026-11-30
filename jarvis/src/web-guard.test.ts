@@ -20,7 +20,7 @@ test("a public page whose name leads to public addresses is let through", async 
 test("an address the rules refuse is refused without asking where it leads", async () => {
   let asked = 0;
   const deps = { resolve: async () => (asked++, ["1.1.1.1"]) };
-  assert.equal(await guardVerdict(fetchOf("https://192.168.0.1/admin"), deps), bareNumber);
+  assert.equal(await guardVerdict(fetchOf("https://192.168.1.1/admin"), deps), bareNumber);
   assert.equal(await guardVerdict(fetchOf("https://hub.home/api/status"), deps), privateName);
   assert.equal(asked, 0);
 });
@@ -90,7 +90,7 @@ function run(input: string, first: string[] = []): Promise<{ code: number | null
 }
 
 test("run as a program, it exits 2 with the reason and allows nothing for a refused address and for input it can't read", async () => {
-  assert.deepEqual(await run(fetchOf("https://192.168.0.1/admin")), { code: 2, out: "", err: bareNumber });
+  assert.deepEqual(await run(fetchOf("https://192.168.1.1/admin")), { code: 2, out: "", err: bareNumber });
   assert.deepEqual(await run(fetchOf("https://jellyfin.home/")), { code: 2, out: "", err: privateName });
   assert.deepEqual(await run("not json"), { code: 2, out: "", err: notChecked });
   assert.deepEqual(await run(""), { code: 2, out: "", err: notChecked });

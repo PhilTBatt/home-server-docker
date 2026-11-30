@@ -224,7 +224,7 @@ test("train times count on their own, in a few ways of asking", () => {
 
 test("train times count when asked politely or with tell me, check or what's", () => {
   for (const said of ["Can you tell me the train times?", "Could you check the trains, please?", "What are the train times?", "What's the next train?", "What time's my train?", "Is my train on time?", "Are the trains on time, Jarvis?", "Hey Jarvis, how are the trains looking?", "Check my trains.", "Give me the next trains.", "Show me the train times please", "Can you get the train times for me?", "What's my next train?", "Please, the train times."]) assert.deepEqual(codeWordIn(said), { kind: "trains" }, said);
-  for (const said of ["What are trains?", "What's a train?", "Can you tell me about trains?", "What's the train like to Leeds?", "Check the trains to York tomorrow.", "Is my train ticket valid?", "What time is it?", "Could you check the train times in Japan?"]) assert.equal(codeWordIn(said), null, said);
+  for (const said of ["What are trains?", "What's a train?", "Can you tell me about trains?", "What's the train like to town?", "Check the trains to the coast tomorrow.", "Is my train ticket valid?", "What time is it?", "Could you check the train times in Japan?"]) assert.equal(codeWordIn(said), null, said);
 });
 
 test("the board is said as the next three trains, each on time, expected later, delayed or cancelled, with reasons and the board's messages as a note", () => {

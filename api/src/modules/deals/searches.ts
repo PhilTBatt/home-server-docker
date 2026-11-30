@@ -364,7 +364,7 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
   if (has("collectionMiles")) {
     const miles = wholeNumber(raw.collectionMiles, 1, 100);
     if (miles === null) problems.push("collectionMiles must be a whole number of miles from 1 to 100");
-    else if (postcode === null) problems.push("collectionMiles needs your postcode at the top of searches.json, like \"postcode\": \"LS1 4AP\"");
+    else if (postcode === null) problems.push("collectionMiles needs your postcode at the top of searches.json, like \"postcode\": \"AB1 2CD\"");
     else if (freePostage) problems.push("collectionMiles and freePostage can't both be used, as collection has no postage");
     else if (postageShown) problems.push("collectionMiles and postageShown can't both be used, as collection-only listings show no postage");
     else collection = { postcode, miles };
@@ -482,7 +482,7 @@ function readPostcode(raw: unknown, problems: string[]): string | null {
   const given = typeof raw === "string" ? raw.trim().toUpperCase() : "";
   const match = postcodePattern.exec(given);
   if (match === null) {
-    problems.push("postcode must be a UK postcode, or just its first half, like LS1 4AP or LS1");
+    problems.push("postcode must be a UK postcode, or just its first half, like AB1 2CD or AB1");
     return null;
   }
   return match[2] === undefined ? match[1] : `${match[1]} ${match[2]}`;

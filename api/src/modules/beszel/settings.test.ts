@@ -16,6 +16,6 @@ test("Beszel's user is an email: 3 to 200 printable characters, no spaces, exact
 test("Beszel's password is 1 to 200 characters with no control characters, and the system's name 1 to 80", () => {
   for (const good of ["p", "pass word: \u00e9", "y".repeat(200)]) assert.ok(validBeszelPassword(good), good);
   for (const bad of ["", "line\nbreak", "bell\u0007", "del\u007f", "c1\u0085", "y".repeat(201)]) assert.ok(!validBeszelPassword(bad), JSON.stringify(bad));
-  for (const good of ["home-server", "Home Server \u00e9", "s".repeat(80)]) assert.ok(validBeszelSystem(good), good);
+  for (const good of ["your-server", "Home Server \u00e9", "s".repeat(80)]) assert.ok(validBeszelSystem(good), good);
   for (const bad of ["", "tab\tname", "s".repeat(81)]) assert.ok(!validBeszelSystem(bad), JSON.stringify(bad));
 });

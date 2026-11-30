@@ -1,5 +1,5 @@
 [Unit]
-Description=Reconnect the Wi-Fi if the Sky hub stops answering
+Description=Reconnect the Wi-Fi if the router stops answering
 
 [Service]
 Type=oneshot

@@ -2348,7 +2348,7 @@ test("with PATTERNS on, only the hub's token reads and posts /patterns: the wall
 });
 
 const memoryBeszel = { ...config.beszel, on: true, user: "hub@example.org", password: "fake-beszel-pass" };
-const memoryShown = { source: { state: "ok" as const, why: null }, host: { name: "home-server", status: "up" as const, cpu: 10, memoryPct: 80, diskPct: 40, load: null, hottest: null, temperatures: [], uptimeSeconds: 60, updates: null, agent: null, seenAt: "2026-11-28T11:59:40.000Z", swap: { totalMB: 2048, usedMB: 1900 } }, containers: [{ name: "jellyfin", health: "none" as const, status: "Up", cpu: 1, memoryMB: 900, image: "x", seenAt: "2026-11-28T11:59:40.000Z" }], dropped: 0, stale: 0 };
+const memoryShown = { source: { state: "ok" as const, why: null }, host: { name: "your-server", status: "up" as const, cpu: 10, memoryPct: 80, diskPct: 40, load: null, hottest: null, temperatures: [], uptimeSeconds: 60, updates: null, agent: null, seenAt: "2026-11-28T11:59:40.000Z", swap: { totalMB: 2048, usedMB: 1900 } }, containers: [{ name: "jellyfin", health: "none" as const, status: "Up", cpu: 1, memoryMB: 900, image: "x", seenAt: "2026-11-28T11:59:40.000Z" }], dropped: 0, stale: 0 };
 
 test("with MEMORY_WATCH off, GET /memory-watch is a 404 and the memory page isn't listed or opened, even with Beszel on", async () => {
   for (const on of [config, { ...config, beszel: memoryBeszel }]) {

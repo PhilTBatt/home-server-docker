@@ -67,7 +67,7 @@ test("when the server check can't be run, the map still comes, says so, and only
   assert.deepEqual(map.chips, [{ text: "Couldn't run the server check just now", tone: "warm" }]);
   assert.deepEqual(map.nodes.filter((node) => node.state !== "unchecked").map((node) => node.id), ["caddy", "api"]);
   assert.equal(map.kind, "server");
-  assert.equal(map.host, "home-server");
+  assert.equal(map.host, "your-server");
 });
 
 test("the server check's advice, with its commands and paths, never reaches the map", () => {
@@ -108,12 +108,12 @@ function serverMapBefore(report: DoctorReport | null): ServerMap {
       if (check !== undefined && check.state !== "off") chips.push({ text: chipTextBefore(`${name}: ${check.detail}`), tone: check.state === "ok" ? "plain" : toneOfBefore(check.state) });
     }
   }
-  return { kind: "server", host: "home-server", nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length };
+  return { kind: "server", host: "your-server", nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length };
 }
 
 const seenAt = "2026-11-30T07:00:00.000Z";
 const box = (name: string, extra: Partial<BeszelContainer> = {}): BeszelContainer => ({ name, health: "none", status: "Up 3 hours", cpu: 2, memoryMB: 100, image: "example/image:1", seenAt, ...extra });
-const host = (extra: Partial<BeszelHost> = {}): BeszelHost => ({ name: "home-server", status: "up", cpu: 12.4, memoryPct: 40, diskPct: 22, load: [0.5, 0.4, 0.3], hottest: { sensor: "coretemp", celsius: 54.2 }, temperatures: [{ sensor: "coretemp", celsius: 54.2 }], uptimeSeconds: 3600, updates: null, agent: "0.21.2", seenAt, ...extra });
+const host = (extra: Partial<BeszelHost> = {}): BeszelHost => ({ name: "your-server", status: "up", cpu: 12.4, memoryPct: 40, diskPct: 22, load: [0.5, 0.4, 0.3], hottest: { sensor: "coretemp", celsius: 54.2 }, temperatures: [{ sensor: "coretemp", celsius: 54.2 }], uptimeSeconds: 3600, updates: null, agent: "0.21.2", seenAt, ...extra });
 const read = (containers: BeszelContainer[], extra: Partial<BeszelRead> = {}): BeszelRead => ({ source: { state: "ok", why: null }, host: host(), containers, dropped: 0, stale: 0, ...extra });
 const everything = serverNodes.filter((node) => node.container !== undefined).map((node) => box(`docker-${node.id}-1`));
 const reports: (DoctorReport | null)[] = [

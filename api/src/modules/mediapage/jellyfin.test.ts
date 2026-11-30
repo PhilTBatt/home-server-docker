@@ -32,7 +32,7 @@ function json(response: ServerResponse, body: unknown, status = 200) {
 const film = { Name: "Northern Lights", Id: filmId, Type: "Movie", ProductionYear: 2024, DateCreated: "2026-11-27T20:15:00.0000000Z", ImageTags: { Primary: "tag1" } };
 const episode = { Name: "The Lantern Road", Id: episodeId, Type: "Episode", SeriesName: "Harbour Town", SeriesId: seriesId, SeriesPrimaryImageTag: "tag2", ParentIndexNumber: 2, IndexNumber: 5, ProductionYear: 2025, DateCreated: "2026-11-28T08:00:00Z", ImageTags: { Primary: "tag3" } };
 const playingFilm = { Id: "s1", UserName: "Sam", DeviceName: "Living Room TV", Client: "Jellyfin Android TV", PlayState: { PositionTicks: 18_000_000_000, IsPaused: false }, NowPlayingItem: { Name: "Northern Lights", Type: "Movie", Id: filmId, RunTimeTicks: 72_000_000_000, ImageTags: { Primary: "tag1" } } };
-const playingEpisode = { Id: "s2", UserName: "Alex", DeviceName: null, Client: "Jellyfin Web", PlayState: { PositionTicks: 6_000_000_000, IsPaused: true }, NowPlayingItem: { Name: "The Lantern Road", Type: "Episode", SeriesName: "Harbour Town", SeriesId: seriesId, SeriesPrimaryImageTag: "tag2", Id: episodeId, RunTimeTicks: 24_000_000_000 } };
+const playingEpisode = { Id: "s2", UserName: "Guest", DeviceName: null, Client: "Jellyfin Web", PlayState: { PositionTicks: 6_000_000_000, IsPaused: true }, NowPlayingItem: { Name: "The Lantern Road", Type: "Episode", SeriesName: "Harbour Town", SeriesId: seriesId, SeriesPrimaryImageTag: "tag2", Id: episodeId, RunTimeTicks: 24_000_000_000 } };
 const idle = { Id: "s3", UserName: "Sam", DeviceName: "Phone", PlayState: {} };
 
 function jellyfin(items: unknown = { Items: [episode, film], StartIndex: 0 }, sessions: unknown = [playingEpisode, idle, playingFilm]): Handler {
@@ -82,7 +82,7 @@ test("every field of a new item and a playing session is read, newest first, pla
   ]);
   assert.deepEqual(read.playing, [
     { title: "Northern Lights", series: null, who: "Sam", device: "Living Room TV", progress: 0.25, paused: false, poster: `jellyfin-item-${filmId}` },
-    { title: "The Lantern Road", series: "Harbour Town", who: "Alex", device: "Jellyfin Web", progress: 0.25, paused: true, poster: `jellyfin-item-${seriesId}` },
+    { title: "The Lantern Road", series: "Harbour Town", who: "Guest", device: "Jellyfin Web", progress: 0.25, paused: true, poster: `jellyfin-item-${seriesId}` },
   ]);
   for (const one of [...read.newest, ...read.playing]) if (one.poster !== null) assert.match(one.poster, /^(jellyfin-item-[0-9a-f]{32}|sonarr-series-\d{1,9}|radarr-movie-\d{1,9})$/);
 });

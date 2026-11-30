@@ -59,9 +59,44 @@ for file in "${others[@]}" "${addons[@]}"; do overlays=$((overlays + $(grep -cE 
 check "the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "0" "$overlays"
 check "the add-on compose files are the four in compose/, and none is left beside the main one" "docker-compose.mic.yaml docker-compose.sound.yaml docker-compose.talk.yaml docker-compose.voice.yaml|" "$(cd "$repo/compose" && ls *.yaml *.yml 2> /dev/null | paste -sd ' ')|$(cd "$repo" && ls docker-compose.*.yaml docker-compose.*.yml compose.yaml compose.yml 2> /dev/null | paste -sd ' ')"
 
-for port in 3000 3001 8080 8081 8090 9696 8989 7878 5055 8096; do
-  check "Homepage never links to port $port on the server's address" "0" "$(grep -c "href: http://192\.168\.0\.200:$port\$" "$services")"
-done
+mounts() {
+  awk -v want="$1" '
+    /^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1); invol = 0; next }
+    name == want && /^    volumes:$/ { invol = 1; next }
+    invol && /^      / { line = $0; sub(/^ +/, "", line); print line; next }
+    invol { invol = 0 }
+  ' "$compose" | paste -sd ' '
+}
+
+media='${HUB_HOME:?set HUB_HOME in .env}/media'
+fixed='bind: create_host_path: false'
+check "Jellyfin's media folder comes from HUB_HOME, and a wrong path fails instead of making an empty folder" "- ./jellyfin/config:/config - ./jellyfin/cache:/cache - type: bind source: $media/library target: /media $fixed" "$(mounts jellyfin)"
+check "so does qBittorrent's" "- ./media-stack/config/qbittorrent:/config - type: bind source: $media/downloads/torrents target: /data/downloads/torrents $fixed" "$(mounts qbittorrent)"
+check "and Sonarr's" "- ./media-stack/config/sonarr:/config - type: bind source: $media target: /data $fixed" "$(mounts sonarr)"
+check "and Radarr's" "- ./media-stack/config/radarr:/config - type: bind source: $media target: /data $fixed" "$(mounts radarr)"
+check "no compose file takes a folder from HOME, which sudo or a root job would make root's" "0" "$(cat "${everyfile[@]}" | grep -cE '\$\{?HOME([^A-Z_]|$)')"
+check "and HUB_HOME is only ever the media folders' one place" "4" "$(cat "${everyfile[@]}" | grep -c 'HUB_HOME')"
+
+if [ -z "${PORTS_TEST_COPY:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d)
+  cp -r "$compose" "$repo/compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  unset_out=$(cd "$try" && env -u HUB_HOME docker compose config --quiet 2>&1)
+  unset_rc=$?
+  check "compose refuses to start without HUB_HOME, naming the four services and where to set it" "failed|jellyfin qbittorrent radarr sonarr" "$( [ "$unset_rc" -ne 0 ] && echo failed)|$(grep -F 'set HUB_HOME in .env' <<< "$unset_out" | grep -oE 'services\.[a-z]+' | cut -d. -f2 | sort -u | paste -sd ' ')"
+  printf 'HUB_HOME=/srv/someone\n' > "$try/.env"
+  binds=$(cd "$try" && env -u HUB_HOME docker compose config --format json 2> /dev/null | python3 -I -c '
+import json, sys
+services = json.load(sys.stdin)["services"]
+for name in ["jellyfin", "qbittorrent", "sonarr", "radarr"]:
+    for v in services[name].get("volumes", []):
+        if v.get("type") == "bind" and v["source"].startswith("/srv/"):
+            print(name, v["source"], v.get("bind", {}).get("create_host_path"))' | paste -sd ' ')
+  check "with HUB_HOME in the top-level .env, the four mounts are its media folders and never create them" "jellyfin /srv/someone/media/library False qbittorrent /srv/someone/media/downloads/torrents False sonarr /srv/someone/media False radarr /srv/someone/media False" "$binds"
+  rm -rf "$try"
+fi
+
+check "Homepage never links to a numbered address, only to .home names" "0" "$(grep -cE 'href: *"?https?://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' "$services")"
 
 image() {
   awk -v want="$1" '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } name == want && /^    image: / { print $2; exit }' "$compose"

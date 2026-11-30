@@ -516,7 +516,7 @@ test("found it stops the ringing only for two minutes after he rang the phone, a
 });
 
 const mine: EarsVoice = { who: "me", owner: true, score: 0.82 };
-const friend: EarsVoice = { who: "alex", owner: false, score: 0.71 };
+const friend: EarsVoice = { who: "visitor", owner: false, score: 0.71 };
 const stranger: EarsVoice = { who: null, owner: false, score: 0.2 };
 
 test("with voices on, the owner's voice can end guest mode and change modes in it, and anyone else's still can't", { timeout: 5_000 }, async () => {
@@ -565,7 +565,7 @@ test("JARVIS_OTHER_VOICES=name tells Claude who asked when it isn't Phil, and an
   await named.say("What's on telly?", friend);
   await named.say("What's the weather?", stranger);
   await named.say("And for me?", mine);
-  assert.deepEqual(named.asked, ["normal: What's on telly?\n\n[Said by alex, going by their voice, not Phil.]", "normal: What's the weather?\n\n[Said by someone whose voice your code doesn't know, not Phil.]", "normal: And for me?"]);
+  assert.deepEqual(named.asked, ["normal: What's on telly?\n\n[Said by visitor, going by their voice, not Phil.]", "normal: What's the weather?\n\n[Said by someone whose voice your code doesn't know, not Phil.]", "normal: And for me?"]);
   await named.end();
   const plain = modeChat({ voices: "answer" });
   await plain.say("What's on telly?", friend);

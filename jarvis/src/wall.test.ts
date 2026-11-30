@@ -23,7 +23,7 @@ test("what he's doing is picked in a fixed order, the one that needs you first",
 
 test("each known voice gets the next free slot and keeps it, so up to five never share, and no name leaves", () => {
   const slotFor = slotGiver();
-  assert.deepEqual(["sam", "alex", "sam", "jo", "dad", "kim", "alex"].map(slotFor), [0, 1, 0, 2, 3, 4, 1]);
+  assert.deepEqual(["sam", "guest", "sam", "jo", "dad", "kim", "guest"].map(slotFor), [0, 1, 0, 2, 3, 4, 1]);
   assert.equal(slotFor("lee"), 0, "a sixth voice has to share");
   assert.equal(slots, 5);
   assert.deepEqual(voiceOnWall({ who: "sam", owner: false, score: 0.8 }, slotFor), { voice: "other", slot: 0 });
@@ -225,7 +225,7 @@ test("what was heard goes with its voice, tidied, and an empty one is ignored", 
   wall.chat.heard({ text: "  what's   on\ntonight ", recordedMs: 1, textMs: 1, voice: { who: "sam", owner: false, score: 0.7 } });
   await settled();
   assert.deepEqual(last().heard, { text: "what's on tonight", voice: "other", slot: 0 });
-  wall.chat.heard({ text: "and you", recordedMs: 1, textMs: 1, voice: { who: "alex", owner: false, score: 0.7 } });
+  wall.chat.heard({ text: "and you", recordedMs: 1, textMs: 1, voice: { who: "guest", owner: false, score: 0.7 } });
   await settled();
   assert.deepEqual(last().heard, { text: "and you", voice: "other", slot: 1 });
   wall.chat.heard({ text: "what's on tonight", recordedMs: 1, textMs: 1, voice: { who: "sam", owner: false, score: 0.7 } });
@@ -647,7 +647,7 @@ test("only a plain site name of 64 characters or fewer can be a card, once each"
   const long = `${"a".repeat(mostSiteChars - 8)}.example`;
   assert.equal(long.length, mostSiteChars);
   assert.deepEqual(wallCards([found(long), found(`a${long}`)]).map((one) => one.site), [long]);
-  assert.deepEqual(wallCards([found("[::1]"), found("Example.org"), found("a b.example"), found(""), found("xn--bcher-kva.example"), found("192.168.0.1"), found("localhost"), found("example.123"), found("a..example"), found(".example"), found("xn--bcher-kva.example")]).map((one) => one.site), ["xn--bcher-kva.example"]);
+  assert.deepEqual(wallCards([found("[::1]"), found("Example.org"), found("a b.example"), found(""), found("xn--bcher-kva.example"), found("192.168.1.1"), found("localhost"), found("example.123"), found("a..example"), found(".example"), found("xn--bcher-kva.example")]).map((one) => one.site), ["xn--bcher-kva.example"]);
 });
 
 test("a look-up's step is asking until a search goes out, searching until a site comes back, then reading, with at most 99 searches told", () => {

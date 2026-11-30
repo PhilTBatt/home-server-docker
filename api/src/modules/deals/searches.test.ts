@@ -819,17 +819,17 @@ test("a search without hideDetails keeps the fingerprint it had before, and hide
 test("a postcode at the top lets a search ask for local collection within so many miles", () => {
   const text = (postcode: unknown, extra: Record<string, unknown> = { collectionMiles: 20 }) =>
     JSON.stringify({ postcode, searches: [{ id: "ups", name: "UPS", switch: "on", query: "apc back-ups", ...extra }] });
-  for (const [given, kept] of [["ls1 4ap", "LS1 4AP"], [" LS14AP ", "LS1 4AP"], ["LS1", "LS1"], ["ec1a 1bb", "EC1A 1BB"], ["M1", "M1"]]) {
+  for (const [given, kept] of [["ab1 2cd", "AB1 2CD"], [" AB12CD ", "AB1 2CD"], ["AB1", "AB1"], ["cd1e 2fg", "CD1E 2FG"], ["A1", "A1"]]) {
     const list = readSearches(text(given), sources);
     assert.equal(list.postcode, kept, given);
     assert.deepEqual(list.searches[0].collection, { postcode: kept, miles: 20 });
   }
-  for (const odd of ["", "LS", "12345", "LS1 4AP X", "LS1-4AP", 7, null, "LS1 4A"]) assert.match(problemIn(text(odd)), /postcode must be a UK postcode/, String(odd));
+  for (const odd of ["", "AB", "12345", "AB1 2CD X", "AB1-2CD", 7, null, "AB1 2C"]) assert.match(problemIn(text(odd)), /postcode must be a UK postcode/, String(odd));
   assert.match(problemWith({ collectionMiles: 20 }), /collectionMiles needs your postcode at the top of searches.json/);
-  for (const odd of [0, 101, 2.5, "20", null]) assert.match(problemIn(text("LS1", { collectionMiles: odd })), /collectionMiles must be a whole number of miles from 1 to 100/, String(odd));
-  assert.match(problemIn(text("LS1", { collectionMiles: 20, freePostage: true })), /collectionMiles and freePostage can't both be used/);
-  assert.match(problemIn(text("LS1", { collectionMiles: 20, postageShown: true })), /collectionMiles and postageShown can't both be used/);
-  assert.equal(readSearches(text("LS1", {}), sources).searches[0].collection, null);
+  for (const odd of [0, 101, 2.5, "20", null]) assert.match(problemIn(text("AB1", { collectionMiles: odd })), /collectionMiles must be a whole number of miles from 1 to 100/, String(odd));
+  assert.match(problemIn(text("AB1", { collectionMiles: 20, freePostage: true })), /collectionMiles and freePostage can't both be used/);
+  assert.match(problemIn(text("AB1", { collectionMiles: 20, postageShown: true })), /collectionMiles and postageShown can't both be used/);
+  assert.equal(readSearches(text("AB1", {}), sources).searches[0].collection, null);
 });
 
 test("freePostage is true or false, and collection and free postage change the fingerprint", () => {
@@ -837,7 +837,7 @@ test("freePostage is true or false, and collection and free postage change the f
   assert.match(problemWith({ freePostage: "yes" }), /freePostage must be true or false/);
   const base = fingerprint(one());
   const local = (postcode: string, miles: number) => fingerprint(readSearches(JSON.stringify({ postcode, searches: [{ ...smallest, collectionMiles: miles }] }), sources).searches[0]);
-  const prints = [fingerprint(one({ freePostage: true })), local("LS1", 20), local("LS1", 30), local("LS2", 20)];
+  const prints = [fingerprint(one({ freePostage: true })), local("AB1", 20), local("AB1", 30), local("AB2", 20)];
   assert.equal(new Set([base, ...prints]).size, 5);
   assert.equal(fingerprint(one({ freePostage: false })), base);
 });
@@ -953,7 +953,7 @@ test("with hideVariations off, searches keep the fingerprints they had before it
   const before: [Record<string, unknown>, string, Record<string, unknown>][] = [
     [{}, "755b0f3ca7146201", {}],
     [{ freePostage: true }, "87fb95f178e59b3e", {}],
-    [{ collectionMiles: 10 }, "49541e1b3d9dbc55", { postcode: "LS15 8AA" }],
+    [{ collectionMiles: 10 }, "369aae0aab8dfd9e", { postcode: "AB15 8CD" }],
     [{ categoryId: 170083, hideDetails: { "Form Factor": ["SO-DIMM"] } }, "6045b6245cf078c7", {}],
   ];
   for (const [extra, was, top] of before) {

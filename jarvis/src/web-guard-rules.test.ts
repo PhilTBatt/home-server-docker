@@ -25,7 +25,7 @@ test("an address on an unusual port is refused, and the usual ports are fine", (
 });
 
 test("an address that is a number is refused however the number is written", () => {
-  for (const raw of ["https://192.168.0.1/admin", "http://127.0.0.1/", "https://8.8.8.8/", "http://2130706433/", "http://0x7f.0.0.1/", "http://017700000001/", "http://127.1/", "https://[::1]/", "https://[fe80::1]/", "https://[2606:4700:4700::1111]/", "http://[::ffff:192.168.0.1]/", "http://192.168.1.50./"]) assert.deepEqual(addressOf(raw), { refused: bareNumber }, raw);
+  for (const raw of ["https://192.168.1.1/admin", "http://127.0.0.1/", "https://8.8.8.8/", "http://2130706433/", "http://0x7f.0.0.1/", "http://017700000001/", "http://127.1/", "https://[::1]/", "https://[fe80::1]/", "https://[2606:4700:4700::1111]/", "http://[::ffff:192.168.1.1]/", "http://192.168.1.50./"]) assert.deepEqual(addressOf(raw), { refused: bareNumber }, raw);
 });
 
 test("a name without a dot, or one that belongs to a private network, is refused", () => {
@@ -45,7 +45,7 @@ test("public IPv4 addresses just outside those ranges don't count as private", (
 });
 
 test("private, local and reserved IPv6 addresses count as private, including ones that wrap a private IPv4 address", () => {
-  for (const address of ["::", "::1", "fc00::1", "fd12:3456:789a::1", "fe80::1", "fe80::1%eth0", "febf::1", "ff02::1", "2001:db8::1", "::ffff:192.168.0.1", "::ffff:c0a8:1", "::ffff:127.0.0.1", "::192.168.0.1", "::8.8.8.8", "::2", "0:0:0:0:0:1::", "64:ff9b::10.0.0.1", "64:ff9b::c0a8:1", "2002:c0a8:1::1", "2002:7f00:1::", "fec0::1", "fbff::1", "::ffff:0:192.168.0.1", "::ffff:0:8.8.8.8", "64:ff9b:1::8.8.8.8", "100::1", "2001::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "2001:2::1", "2001:10::1", "2001:1ff:ffff::1", "3fff::1", "3fff:fff:ffff::1", "1::1", "1fff::1", "4000::1", "5f00::1", "e000::1"]) assert.equal(privateAddress(address), true, address);
+  for (const address of ["::", "::1", "fc00::1", "fd12:3456:789a::1", "fe80::1", "fe80::1%eth0", "febf::1", "ff02::1", "2001:db8::1", "::ffff:192.168.1.1", "::ffff:c0a8:1", "::ffff:127.0.0.1", "::192.168.1.1", "::8.8.8.8", "::2", "0:0:0:0:0:1::", "64:ff9b::10.0.0.1", "64:ff9b::c0a8:1", "2002:c0a8:1::1", "2002:7f00:1::", "fec0::1", "fbff::1", "::ffff:0:192.168.1.1", "::ffff:0:8.8.8.8", "64:ff9b:1::8.8.8.8", "100::1", "2001::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "2001:2::1", "2001:10::1", "2001:1ff:ffff::1", "3fff::1", "3fff:fff:ffff::1", "1::1", "1fff::1", "4000::1", "5f00::1", "e000::1"]) assert.equal(privateAddress(address), true, address);
 });
 
 test("public IPv6 addresses don't count as private, including ones that wrap a public IPv4 address", () => {

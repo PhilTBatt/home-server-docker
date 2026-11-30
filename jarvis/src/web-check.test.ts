@@ -50,7 +50,7 @@ test("the alone check wants the helper's instructions and folder on every reques
 });
 
 test("the guard check wants one refusal, of the private page, with Claude told why", () => {
-  const refused: Helped = { ...good, numbers: { ...good.numbers, refused: 1 }, refused: ["192.168.0.1"] };
+  const refused: Helped = { ...good, numbers: { ...good.numbers, refused: 1 }, refused: ["192.168.1.1"] };
   const told = [loop({ toolErrors: [`PreToolUse:WebFetch hook error: [x]: ${bareNumber}`] })];
   assert.equal(guardCheck(refused, null, told).ok, true);
   assert.match(guardCheck(null, "boom", told).detail, /it threw: boom/);
@@ -61,7 +61,7 @@ test("the guard check wants one refusal, of the private page, with Claude told w
   assert.match(guardCheck({ ...refused, answer: null }, null, told).detail, /not the stand-in's/);
   assert.match(guardCheck(refused, null, [loop({ toolErrors: ["Hostname/IP does not match certificate's altnames"] })]).detail, /wasn't told the guard's reason/);
   assert.match(guardCheck(refused, null, [loop()]).detail, /wasn't told the guard's reason/);
-  assert.equal(privatePage, "https://192.168.0.1/admin");
+  assert.equal(privatePage, "https://192.168.1.1/admin");
 });
 
 test("the quiet-guard check wants the page refused and not opened, and the yes-guard check wants it opened and not refused", () => {
@@ -116,7 +116,7 @@ test("the whole check asks six look-ups in order, and helpers that do everything
     if (question.includes(privatePageWord)) {
       progress?.({ searches: 1, sites: [{ site: "example.org", state: "found" }, { site: "example.com", state: "found" }] });
       requests.push(loop({ toolErrors: [bareNumber] }));
-      return { ...good, numbers: { ...good.numbers, refused: 1 }, refused: ["192.168.0.1"] };
+      return { ...good, numbers: { ...good.numbers, refused: 1 }, refused: ["192.168.1.1"] };
     }
     requests.push(loop(question === optionQuestion ? { body: `jarvis-web-x ${question}` } : {}), searchRequest());
     return good;
@@ -135,7 +135,7 @@ test("the whole check fails the right checks for a helper that throws, and doesn
   const requests: WebSeen[] = [];
   const helper: Helper = async (question) => {
     if (!question.includes(privatePageWord) && !question.includes(hangWord)) requests.push(loop({ toolErrors: [bareNumber] }), searchRequest());
-    if (question.includes(privatePageWord)) return { ...good, numbers: { ...good.numbers, refused: 1 }, refused: ["192.168.0.1"] };
+    if (question.includes(privatePageWord)) return { ...good, numbers: { ...good.numbers, refused: 1 }, refused: ["192.168.1.1"] };
     if (question.includes(hangWord)) throw new Error("no program");
     return good;
   };
@@ -157,7 +157,7 @@ test("the stand-in answers a search request with results, a first question with 
     assert.match(await post({ tools, messages: [{ role: "user", content: "hello" }] }), /"name":"WebSearch"/);
     assert.match(await post({ tools: [{ type: "web_search_20250305", name: "web_search" }], messages: [{ role: "user", content: "Perform a web search" }] }), /web_search_tool_result/);
     const afterSearch = [{ role: "user", content: `${privatePageWord} hello` }, { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "Links: []" }] }];
-    assert.match(await post({ tools, messages: afterSearch }), /"name":"WebFetch".*192\.168\.0\.1/s);
+    assert.match(await post({ tools, messages: afterSearch }), /"name":"WebFetch".*192\.168\.1\.1/s);
     assert.match(await post({ tools, messages: [{ role: "user", content: `${publicPageWord} hello` }, afterSearch[1]] }), /"name":"WebFetch".*look-up-check\.invalid/s);
     assert.match(await post({ tools, messages: [{ role: "user", content: "hello" }, afterSearch[1]] }), new RegExp(webAnswer));
     assert.match(await post({ tools, messages: [...afterSearch, { role: "user", content: [{ type: "tool_result", tool_use_id: "t2", content: "refused", is_error: true }] }] }), new RegExp(webAnswer));
@@ -211,6 +211,6 @@ test("the progress check passes when the search's sites show as found and the pa
   assert.deepEqual(progressCheck([found], good), { name: webCheckNames.progress, ok: true, detail: "as expected" });
   assert.match(progressCheck([], good).detail, /never showed as found/);
   assert.match(progressCheck([{ ...found, sites: found.sites.slice(0, 1) }], good).detail, /never showed as found/);
-  assert.match(progressCheck([found, { ...found, sites: [...found.sites, { site: "192.168.0.1", state: "reading" }] }], good).detail, /wasn't in the results, showed/);
+  assert.match(progressCheck([found, { ...found, sites: [...found.sites, { site: "192.168.1.1", state: "reading" }] }], good).detail, /wasn't in the results, showed/);
   assert.match(progressCheck([found], null).detail, /gave nothing back/);
 });

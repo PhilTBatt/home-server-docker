@@ -31,6 +31,7 @@ import { defaultBatchMinutes, leastBatchMinutes, mostBatchMinutes, readBatchMinu
 import { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./modules/chores/nightly-settings.js";
 import { validSsid, validWifiPassword, type GuestWifiSettings } from "./modules/wifi/wifi.js";
 import { readDeckKeys, type DeckSettings } from "./modules/deck/deck.js";
+import { readHubHostname } from "./modules/network/hostname.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 
 export type Features = {
@@ -163,6 +164,7 @@ export type Config = {
   achievements?: { on: true };
   projectsBrain?: { on: true };
   google?: GoogleSettings;
+  hubHostname?: string;
   features: Features;
 };
 
@@ -423,6 +425,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const tailscaleClientSecret = read("TAILSCALE_CLIENT_SECRET", tailscaleOn);
   if (tailscaleClientSecret !== "" && !validTailscaleCredential(tailscaleClientSecret)) notAllowed.push("TAILSCALE_CLIENT_SECRET (the trust credential's secret: up to 200 printable characters with no spaces)");
   const network: NetworkSettings = { adguard: adguardOn, adguardUrl: adguardUrl ?? defaultAdguardUrl, adguardUser, adguardPassword, tailscale: tailscaleOn, tailscaleClientId, tailscaleClientSecret };
+  const hubHostname = readHubHostname(env.HUB_HOSTNAME);
+  if (hubHostname === "bad") notAllowed.push("HUB_HOSTNAME (your server's short hostname as `hostname -s` prints it, the short name before any dot: 1 to 63 of a to z, 0 to 9 and -, not starting or ending with -)");
   const whoHome = readWhoHome(env, adguardOn || tailscaleOn);
   missing.push(...whoHome.missing);
   notAllowed.push(...whoHome.notAllowed);
@@ -579,5 +583,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn), calendar: googleCalendar, gmail: gmailOn } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), features };
 }

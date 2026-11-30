@@ -228,7 +228,7 @@ test("a look-up that's the wrong shape is refused with why", () => {
 
 test("a card whose site isn't a plain site name of up to 64 characters, ending in a dot and a name, is dropped, not shown, and so is a second card for the same site", () => {
   const long = `${"a".repeat(mostSiteChars - 8)}.example`;
-  const cards = [long, `a${long}`, "Example.org", "[::1]", "a b.example", "", "a..example", "xn--bcher-kva.example", "192.168.0.1", "localhost", "example.org"].map((site) => ({ site, state: "found" }));
+  const cards = [long, `a${long}`, "Example.org", "[::1]", "a b.example", "", "a..example", "xn--bcher-kva.example", "192.168.1.1", "localhost", "example.org"].map((site) => ({ site, state: "found" }));
   const read = (sites: typeof cards) => (readReport({ ...quiet, lookUp: { ...looking, cards: sites } }) as JarvisReport).lookUp?.cards.map((one) => one.site);
   assert.deepEqual(read(cards.slice(0, 4)), [long]);
   assert.deepEqual(read(cards.slice(4, 8)), ["xn--bcher-kva.example"]);

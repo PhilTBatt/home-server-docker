@@ -1,4 +1,5 @@
 import type { BeszelRead } from "../beszel/types.js";
+import { hubHostnameDefault } from "../network/hostname.js";
 import type { DoctorReport } from "../system/doctor.js";
 import { containerTiles, joinState } from "./container-states.js";
 
@@ -85,7 +86,7 @@ function beszelChip(read: BeszelRead | null): MapChip | null {
   return parts.length === 0 ? null : { text: chipText(parts.join(" \u00b7 ")), tone: cpuTone(cpu, heat) };
 }
 
-export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead | null): ServerMap {
+export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead | null, host = hubHostnameDefault): ServerMap {
   const checks = new Map((report?.checks ?? []).map((check) => [check.name, check]));
   const tiles = containerTiles(beszel ?? null);
   const nodes = serverNodes.map((spec): MapNode => {
@@ -107,5 +108,5 @@ export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead |
       if (check !== undefined && check.state !== "off") chips.push({ text: chipText(`${name}: ${check.detail}`), tone: check.state === "ok" ? "plain" : toneOf(check.state) });
     }
   }
-  return { kind: "server", host: "home-server", nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length };
+  return { kind: "server", host, nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length };
 }

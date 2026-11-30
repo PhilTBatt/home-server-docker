@@ -1,12 +1,13 @@
 #!/bin/bash
 
-hub="192.168.0.1"
 wifi="wlp2s0"
 log="/var/log/wifi-watchdog/reconnects.log"
+hub=$(ip -4 route show default dev "$wifi" 2> /dev/null | awk '$1 == "default" && $2 == "via" && $3 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { print $3; exit }')
 
-if ping -c 3 -W 2 "$hub" > /dev/null 2>&1; then
+if [ -n "$hub" ] && ping -c 3 -W 2 "$hub" > /dev/null 2>&1; then
   exit 0
 fi
+hub="${hub:-(no default route)}"
 
 echo "Hub $hub not answering, reconnecting $wifi"
 echo "$(date -Iseconds) Hub $hub not answering, reconnecting $wifi" >> "$log"

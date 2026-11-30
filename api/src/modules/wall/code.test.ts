@@ -36,7 +36,7 @@ const repo = (name: string, commits: [string, string, string][], more = false): 
 
 test("commits are counted for each of the last four weeks' days, London's, across every repo, with the latest five", () => {
   const commits = commitsOf([
-    repo("alpha/home-server-docker", [["aaaaaaa1111", "2026-11-30T10:00:00Z", "Add the code page"], ["bbbbbbb2222", "2026-11-30T09:00:00Z", "Fix a test"], ["ccccccc3333", "2026-11-27T20:00:00Z", "Older one"], ["ddddddd4444", "2026-10-01T10:00:00Z", "Far too old"]]),
+    repo("alpha/home-hub", [["aaaaaaa1111", "2026-11-30T10:00:00Z", "Add the code page"], ["bbbbbbb2222", "2026-11-30T09:00:00Z", "Fix a test"], ["ccccccc3333", "2026-11-27T20:00:00Z", "Older one"], ["ddddddd4444", "2026-10-01T10:00:00Z", "Far too old"]]),
     repo("alpha/hub-memory", [["eeeeeee5555", "2026-11-30T11:00:00Z", "A note"], ["fffffff6666", "2026-11-29T08:00:00Z", "Another\nline two"], ["ggggggg7777", "2026-11-28T08:00:00Z", "Third"]], true),
   ], now);
   assert.ok("days" in commits);
@@ -50,7 +50,7 @@ test("commits are counted for each of the last four weeks' days, London's, acros
   assert.equal(commits.days[0].day, "2026-11-03");
   assert.equal(commits.total, 6, "a commit older than the four weeks isn't counted");
   assert.equal(commits.more, true, "a repo with more than GitHub gave says so");
-  assert.deepEqual(commits.latest.map((one) => [one.sha, one.repo, one.what]), [["eeeeeee", "hub-memory", "A note"], ["aaaaaaa", "home-server-docker", "Add the code page"], ["bbbbbbb", "home-server-docker", "Fix a test"], ["fffffff", "hub-memory", "Another line two"], ["ggggggg", "hub-memory", "Third"]]);
+  assert.deepEqual(commits.latest.map((one) => [one.sha, one.repo, one.what]), [["eeeeeee", "hub-memory", "A note"], ["aaaaaaa", "home-hub", "Add the code page"], ["bbbbbbb", "home-hub", "Fix a test"], ["fffffff", "hub-memory", "Another line two"], ["ggggggg", "hub-memory", "Third"]]);
   assert.equal(commits.latest.length, latestShown);
   assert.deepEqual([commits.repos, commits.failed], [2, []]);
 });

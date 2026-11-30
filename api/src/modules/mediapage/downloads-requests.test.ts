@@ -107,7 +107,7 @@ function request(id: number, over: Record<string, unknown> = {}, media: Record<s
   return {
     id, status: 2, type: "movie", is4k: false, createdAt: "2026-11-27T18:30:00.000Z", updatedAt: "2026-11-27T18:30:00.000Z",
     media: { id: id + 100, mediaType: "movie", tmdbId: 1000 + id, tvdbId: null, status: 3, status4k: 1, ...media },
-    requestedBy: { id: 1, email: "phil@example.org", username: "", plexUsername: null, jellyfinUsername: "phil", displayName: "phil", userType: 3 },
+    requestedBy: { id: 1, email: "you@example.org", username: "", plexUsername: null, jellyfinUsername: "you", displayName: "you", userType: 3 },
     ...over,
   };
 }
@@ -145,9 +145,9 @@ test("each request gives its title, kind, status, when it was asked and who aske
     request(4, { type: "tv", status: 3, requestedBy: { email: "guest@example.org", displayName: "guest@example.org", plexUsername: "Sam \u202eQ" } }, { mediaType: "tv" }),
   ]));
   assert.deepEqual(await readSeerrRequests({ url, key }), [
-    { title: "Northern Lights", kind: "film", status: "pending", requestedAt: "2026-11-27T18:30:00.000Z", by: "phil" },
-    { title: "Harbour Town", kind: "series", status: "partly available", requestedAt: "2026-11-26T09:00:00.000Z", by: "phil" },
-    { title: "Quiet Hills", kind: "film", status: "available", requestedAt: "2026-11-27T18:30:00.000Z", by: "phil" },
+    { title: "Northern Lights", kind: "film", status: "pending", requestedAt: "2026-11-27T18:30:00.000Z", by: "you" },
+    { title: "Harbour Town", kind: "series", status: "partly available", requestedAt: "2026-11-26T09:00:00.000Z", by: "you" },
+    { title: "Quiet Hills", kind: "film", status: "available", requestedAt: "2026-11-27T18:30:00.000Z", by: "you" },
     { title: "Glass River", kind: "series", status: "declined", requestedAt: "2026-11-27T18:30:00.000Z", by: "Sam Q" },
   ]);
 });
@@ -170,7 +170,7 @@ test("a 4K request reads the 4K availability, and the kind comes from the media 
 test("a bad request is dropped, odd fields are made null, and a title that can't be looked up gets fixed words", async (t) => {
   const { url } = await standIn(t, seerr([
     null, request(9, { media: null }), request(9, { type: "music" }, { mediaType: "music" }), request(9, {}, { tmdbId: "1009" }), request(9, {}, { tmdbId: 0 }), request(9, {}, { tmdbId: 1e10 }),
-    request(5, { createdAt: "not a date", requestedBy: "phil" }),
+    request(5, { createdAt: "not a date", requestedBy: "you" }),
     request(6, { type: "tv", createdAt: 5, requestedBy: { email: "only@example.org", displayName: "only@example.org" } }),
   ]));
   assert.deepEqual(await readSeerrRequests({ url, key }), [

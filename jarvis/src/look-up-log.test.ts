@@ -9,7 +9,7 @@ import { noGuard, noProgram, noResult, otherTools } from "./look-up-claude.js";
 import { isLookUpLine, lookUpReport, signIn } from "./look-up-report.js";
 
 const at = new Date("2026-11-26T19:00:00.000Z");
-const helped: Helped = { answer: "Node 26 is the latest, per [nodejs.org](https://nodejs.org).", error: null, numbers: { searches: 1, opened: 2, refused: 1, steps: 4, inputTokens: 25_634, outputTokens: 1_222, costEstimateUsd: 0.013, helperMs: 11_233, startMs: 1_585, credential: "none", version: "2.1.327" }, found: ["nodejs.org", "endoflife.date"], opened: ["nodejs.org"], refused: ["192.168.0.1"] };
+const helped: Helped = { answer: "Node 26 is the latest, per [nodejs.org](https://nodejs.org).", error: null, numbers: { searches: 1, opened: 2, refused: 1, steps: 4, inputTokens: 25_634, outputTokens: 1_222, costEstimateUsd: 0.013, helperMs: 11_233, startMs: 1_585, credential: "none", version: "2.1.327" }, found: ["nodejs.org", "endoflife.date"], opened: ["nodejs.org"], refused: ["192.168.1.1"] };
 const answered: LookedUp = { ended: "answered", say: "Node 26 is the latest, per nodejs.org.", question: "what is the latest Node version?", ms: 12_668, helped };
 const numbers = { mode: "ask", by: "claude", ended: "answered", ms: 12_668, questionChars: 32, answerChars: 38, searches: 1, opened: 2, refused: 1, steps: 4, inputTokens: 25_634, outputTokens: 1_222, costEstimateUsd: 0.013, helperMs: 11_233, startMs: 1_585, credential: "none", version: "2.1.327", error: null, followsOn: false, judgedMs: null } as const;
 const context: LogContext = { engine: "sdk", thinking: null, model: "claude-haiku-5-5", chats: "fresh", lengthHints: "note", hubTools: "off", hubActions: "off", sessionNotes: "off", voice: "kokoro", kokoroSpeed: 1, speechStart: "sentence", speechStop: "now", speechBundle: "off", spokenStyle: "off", persona: "off", liveFacts: "off" };
@@ -40,7 +40,7 @@ test("a line in the look-up log holds the numbers, the question and the sites, a
   await log("ask", "claude", answered);
   assert.equal(written.length, 1);
   assert.ok(written[0].endsWith("\n") && !written[0].slice(0, -1).includes("\n"));
-  assert.deepEqual(JSON.parse(written[0]), { v: lookUpLogVersion, at: "2026-11-26T19:00:00.000Z", ...numbers, question: "what is the latest Node version?", found: ["nodejs.org", "endoflife.date"], openedSites: ["nodejs.org"], refusedSites: ["192.168.0.1"], errorDetail: null });
+  assert.deepEqual(JSON.parse(written[0]), { v: lookUpLogVersion, at: "2026-11-26T19:00:00.000Z", ...numbers, question: "what is the latest Node version?", found: ["nodejs.org", "endoflife.date"], openedSites: ["nodejs.org"], refusedSites: ["192.168.1.1"], errorDetail: null });
   assert.ok(!written[0].includes("Node 26 is the latest"));
   assert.deepEqual(lookUpLine("ask", "claude", { ended: "stopped", say: null, question: "q", ms: 1, helped: null }, at).found, []);
 });

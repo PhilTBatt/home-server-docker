@@ -85,10 +85,10 @@ export function adguardSeenAt(queries: LanQuery[], phones: string[], addresses: 
   return times.length === 0 ? null : Math.max(...times);
 }
 
-export function tailscaleHome(devices: TailnetDevice[], phones: string[], addresses: string[]): boolean | null {
-  const server = devices.filter((device) => device.name === serverName).flatMap((device) => device.endpoints);
+export function tailscaleHome(devices: TailnetDevice[], phones: string[], addresses: string[], serverHost = serverName): boolean | null {
+  const server = devices.filter((device) => device.name === serverHost).flatMap((device) => device.endpoints);
   if (server.length === 0) return null;
-  const phone = devices.filter((device) => device.name !== serverName && (phones.includes(device.name) || device.addresses.some((address) => addresses.includes(address))));
+  const phone = devices.filter((device) => device.name !== serverHost && (phones.includes(device.name) || device.addresses.some((address) => addresses.includes(address))));
   return phone.some((device) => device.connected === true && device.endpoints.some((address) => server.includes(address)));
 }
 
@@ -100,7 +100,7 @@ export function homeVerdict(adguard: number | null | "off" | "failed", tailscale
   return false;
 }
 
-export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, options: { now?: () => number; log?: (facts: HomeFacts) => void; mode?: () => string | null } = {}): WhoHome {
+export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, options: { now?: () => number; log?: (facts: HomeFacts) => void; mode?: () => string | null; server?: string } = {}): WhoHome {
   const now = options.now ?? Date.now;
   let arrivals = 0;
   let departures = 0;
@@ -118,7 +118,7 @@ export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, o
     const searches = [...lan, ...names].slice(0, mostSearches);
     const adguard = sources.adguard;
     const seen = adguard === null ? "off" as const : await Promise.all(searches.map((one) => adguard(one))).then((lists) => adguardSeenAt(lists.flat(), names, lan), () => "failed" as const);
-    const tailnet = sources.tailscale === null ? "off" as const : await sources.tailscale().then((devices) => tailscaleHome(devices, names, addresses), () => "failed" as const);
+    const tailnet = sources.tailscale === null ? "off" as const : await sources.tailscale().then((devices) => tailscaleHome(devices, names, addresses, options.server), () => "failed" as const);
     return homeVerdict(seen, tailnet, now(), pageFailed);
   };
 

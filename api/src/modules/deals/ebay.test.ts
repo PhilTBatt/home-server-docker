@@ -1544,9 +1544,9 @@ test("in only mode, the hiding question keeps the search's own item details, so 
 });
 
 test("a collection search sends eBay's local pickup filters with the postcode, and free postage sends the zero postage filter", () => {
-  const local = readSearches(JSON.stringify({ postcode: "LS1 4AP", searches: [{ id: "ups", name: "UPS", switch: "on", query: "apc back-ups", collectionMiles: 25 }] }), ["ebay"]).searches[0];
+  const local = readSearches(JSON.stringify({ postcode: "AB1 2CD", searches: [{ id: "ups", name: "UPS", switch: "on", query: "apc back-ups", collectionMiles: 25 }] }), ["ebay"]).searches[0];
   const filter = filterOf(searchUrl(apiHost, local, 0)) ?? "";
-  assert.ok(filter.endsWith(",deliveryOptions:{SELLER_ARRANGED_LOCAL_PICKUP},pickupCountry:GB,pickupPostalCode:LS1 4AP,pickupRadius:25,pickupRadiusUnit:mi"), filter);
+  assert.ok(filter.endsWith(",deliveryOptions:{SELLER_ARRANGED_LOCAL_PICKUP},pickupCountry:GB,pickupPostalCode:AB1 2CD,pickupRadius:25,pickupRadiusUnit:mi"), filter);
   assert.ok((filterOf(searchUrl(apiHost, search({ freePostage: true }), 0)) ?? "").endsWith(",maxDeliveryCost:0"));
   const plain = filterOf(searchUrl(apiHost, search(), 0)) ?? "";
   assert.ok(!plain.includes("pickup") && !plain.includes("maxDeliveryCost"));

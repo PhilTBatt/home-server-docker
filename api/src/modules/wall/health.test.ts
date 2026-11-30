@@ -150,7 +150,7 @@ function healthBefore(report: DoctorReport | null, status: Status | null): Omit<
 
 const seenAt = "2026-11-30T07:00:00.000Z";
 const box = (name: string, extra: Partial<BeszelContainer> = {}): BeszelContainer => ({ name, health: "none", status: "Up 3 hours", cpu: 2, memoryMB: 100, image: "example/image:1", seenAt, ...extra });
-const host = (extra: Partial<BeszelHost> = {}): BeszelHost => ({ name: "home-server", status: "up", cpu: 12.4, memoryPct: 40, diskPct: 22, load: [0.5, 0.4, 0.3], hottest: { sensor: "coretemp", celsius: 54.2 }, temperatures: [{ sensor: "coretemp", celsius: 54.2 }], uptimeSeconds: 3600, updates: null, agent: "0.21.2", seenAt, ...extra });
+const host = (extra: Partial<BeszelHost> = {}): BeszelHost => ({ name: "your-server", status: "up", cpu: 12.4, memoryPct: 40, diskPct: 22, load: [0.5, 0.4, 0.3], hottest: { sensor: "coretemp", celsius: 54.2 }, temperatures: [{ sensor: "coretemp", celsius: 54.2 }], uptimeSeconds: 3600, updates: null, agent: "0.21.2", seenAt, ...extra });
 const read = (containers: BeszelContainer[], extra: Partial<BeszelRead> = {}): BeszelRead => ({ source: { state: "ok", why: null }, host: host(), containers, dropped: 0, stale: 0, ...extra });
 const everything = serverNodes.filter((node) => node.container !== undefined).map((node) => box(`docker-${node.id}-1`));
 const offFields = { beszel: "off", beszelWhy: null, cpu: null, heat: null, cpuState: "unchecked", heatState: "unchecked" };

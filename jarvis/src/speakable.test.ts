@@ -81,14 +81,14 @@ test("code marks are left out and short code is read as words, with underscores 
 
 test("file paths are left out, with the sentence's own punctuation kept", () => {
   all([
-    ["I read areas/home-server.md and found it.", "I read and found it."],
+    ["I read areas/home-hub.md and found it.", "I read and found it."],
     ["It's in `jarvis/.env`.", "It's in."],
     ["It runs from ~/docker on the server.", "It runs from on the server."],
     ["Look in /dev/snd, then ./run.sh.", "Look in, then."],
     ["(see /dev/snd/pcmC1D0p).", "(see)."],
     ["(/dev/snd) is where.", "is where."],
     ['It is in "jarvis/.env", I think.', "It is in, I think."],
-    ["C:\\Users\\phil\\file.txt is there.", "is there."],
+    ["C:\\Users\\you\\file.txt is there.", "is there."],
     ["The log is data/answers.jsonl today.", "The log is today."],
     ["See docs/decisions/ for more.", "See for more."],
     ["Ask http://kokoro:8880 for it.", "Ask for it."],

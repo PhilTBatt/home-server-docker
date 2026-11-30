@@ -208,7 +208,7 @@ check "no AF_UNIX: the scout only needs netlink for ip and inet for ping and the
 if command -v systemd-analyze > /dev/null 2>&1; then
   mkdir "$work/unit"
   cp "$unit" "$work/unit/home-hub-scout@.service"
-  check "systemd-analyze verify finds nothing wrong with the unit" "" "$(systemd-analyze verify "$work/unit/home-hub-scout@phil.service" 2>&1 | grep -v -E 'ExecStart=.*home-hub-scout|is not executable|No such file' )"
+  check "systemd-analyze verify finds nothing wrong with the unit" "" "$(systemd-analyze verify "$work/unit/home-hub-scout@you.service" 2>&1 | grep -v -E 'ExecStart=.*home-hub-scout|is not executable|No such file' )"
 fi
 
 fresh
