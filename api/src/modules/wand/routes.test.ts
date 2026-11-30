@@ -164,6 +164,16 @@ test("the phone's state says what's pointed at, with the hub's own title, and wh
   await app.close();
 });
 
+test("a page opened for longer than two minutes stays open to the phone for its own length", async () => {
+  const { app, desk, clock } = await buildApp();
+  desk.openPage("server", "words", clock.at, 300_000);
+  clock.at += 200_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wand/state" })).json().open, "server");
+  clock.at += 100_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wand/state" })).json().open, null);
+  await app.close();
+});
+
 test("in guest mode the state hides a private page, pointed at or open", async () => {
   const { app, desk, clock, mode } = await buildApp({ privatePages: ["deals"] });
   await app.inject({ method: "GET", url: "/wall/wand?after=-1&pointing=card:deals" });

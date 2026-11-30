@@ -502,7 +502,25 @@ function registerSlideshow(server: McpServer, post: ApiPost, by: "jarvis" | "cla
   server.registerTool(controlSlideshowTool.name, { description: controlSlideshowTool.description, inputSchema: controlShowInput }, async (input) => asText(await post("/wall/show/control", { do: input.do, by })));
 }
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false): McpServer {
+export const pageShortestSeconds = 10;
+export const pageLongestSeconds = 600;
+
+const wallPageForInput = z.object({
+  page: wallPageInput.shape.page,
+  seconds: z.number().int().min(pageShortestSeconds).max(pageLongestSeconds).describe(`How long it stays up, in whole seconds from ${pageShortestSeconds} to ${pageLongestSeconds}`),
+});
+
+export const openWallPageForTool = {
+  name: "open_wall_page_for",
+  description: `Like open_wall_page, but for as long as Phil asked, from ${pageShortestSeconds} seconds to ten minutes, for anyone in the room to see, guests included; then the wall goes back to its main page by itself, so "show me the weather for a minute, then go back" is one call. Ten minutes is the longest any page stays: for longer, say so rather than opening it again. It changes nothing else. Fails with a 400 for a name that isn't one of the wall's pages or seconds outside ${pageShortestSeconds} to ${pageLongestSeconds}, a 403 for a page that's private while the hub is in guest mode, and a 404 while the wall is switched off (WALL).`,
+};
+
+export const wallBackTool = {
+  name: "wall_back",
+  description: "Takes whatever page is open off the screen in Phil's room, so the wall goes back to its main page, as when Phil says back. Use it when he asks for the main page back, or as the last step of something he asked for. It changes nothing else; when no page is open it does nothing (back: false). Fails with a 404 while the wall is switched off (WALL).",
+};
+
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
@@ -595,6 +613,8 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   );
   registerSpotifyReads(server, get);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
+  if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
+  if (wallPages && voiceMore) server.registerTool(wallBackTool.name, { description: wallBackTool.description }, async () => asText(await post("/wall/page/back", { by: "jarvis" })));
   if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (wallPages && pageSets) registerSlideshow(server, post, "jarvis");
   if (!actions) return server;

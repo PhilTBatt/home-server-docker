@@ -24,7 +24,7 @@ export type SiteState = (typeof siteStates)[number];
 export type LookUpCard = { site: string; state: SiteState };
 export type LookUp = { step: LookUpStep; searches: number; cards: LookUpCard[] };
 export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null };
-export type OpenPage = { id: string; by: PageBy; ageMs: number };
+export type OpenPage = { id: string; by: PageBy; ageMs: number; shownMs?: number };
 export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number };
 
 const fields = ["activity", "muted", "heard", "said", "lookUp"];
@@ -102,7 +102,7 @@ export type JarvisDesk = {
   report(report: JarvisReport, at: number): number;
   view(at: number): JarvisView;
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
-  openPage(id: string, by: PageBy, at: number): number;
+  openPage(id: string, by: PageBy, at: number, forMs?: number): number;
   closePage(at: number): boolean;
 };
 
@@ -122,7 +122,7 @@ export function createJarvisDesk(): JarvisDesk {
   let lastAt: number | null = null;
   let wasRunning = false;
   let forgotten: Forgotten = { heard: null, said: null };
-  let page: { id: string; by: PageBy; at: number } | null = null;
+  let page: { id: string; by: PageBy; at: number; shownMs: number } | null = null;
   let opens = 0;
   let backs = 0;
   const waiters = new Set<() => void>();
@@ -142,7 +142,7 @@ export function createJarvisDesk(): JarvisDesk {
   const running = (at: number) => lastAt !== null && at - lastAt <= runningMs;
 
   const pageOver = (at: number) => {
-    if (page === null || at - page.at < pageShownMs) return;
+    if (page === null || at - page.at < page.shownMs) return;
     page = null;
     seq++;
     stir();
@@ -187,13 +187,13 @@ export function createJarvisDesk(): JarvisDesk {
         said: report.said,
         saidAgeMs: report.said === null || saidAt === null ? null : at - saidAt,
         lookUp: report.lookUp === null || lookUpAt === null || at - lookUpAt > lookUpKeptMs ? null : report.lookUp,
-        page: page === null ? null : { id: page.id, by: page.by, ageMs: Math.max(0, at - page.at) },
+        page: page === null ? null : { id: page.id, by: page.by, ageMs: Math.max(0, at - page.at), ...(page.shownMs === pageShownMs ? {} : { shownMs: page.shownMs }) },
         opens,
         backs,
       };
     },
-    openPage(id, by, at) {
-      page = { id, by, at };
+    openPage(id, by, at, forMs = pageShownMs) {
+      page = { id, by, at, shownMs: Math.max(0, forMs) };
       opens++;
       seq++;
       stir();

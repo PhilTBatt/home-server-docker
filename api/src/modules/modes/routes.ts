@@ -17,11 +17,11 @@ export function readAsked(body: unknown, now: Date): Asked | { refused: string }
   if (by === undefined) return { refused: `by must be one of ${askedBy.join(", ")}` };
   if (fields.until === undefined || fields.until === null) return { mode, until: null, by };
   const most = untilMostMs[mode];
-  if (most === undefined) return { refused: "Only away and bedtime can have until" };
+  if (most === undefined) return { refused: "Only away, bedtime, gaming and coding can have until" };
   if (typeof fields.until !== "string" || !isoTime.test(fields.until) || !Number.isFinite(Date.parse(fields.until))) return { refused: "until must be a time like 2026-01-31T07:00:00Z" };
   const until = new Date(Date.parse(fields.until));
   if (until.getTime() <= now.getTime()) return { refused: "until must be in the future" };
-  if (until.getTime() - now.getTime() > most) return { refused: mode === "away" ? "until can be at most 30 days ahead for away" : "until can be at most 24 hours ahead for bedtime" };
+  if (until.getTime() - now.getTime() > most) return { refused: mode === "away" ? "until can be at most 30 days ahead for away" : mode === "bedtime" ? "until can be at most 24 hours ahead for bedtime" : `until can be at most 12 hours ahead for ${mode}` };
   return { mode, until, by };
 }
 

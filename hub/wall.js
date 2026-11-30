@@ -1,6 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
 import { leaveChip, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
@@ -688,7 +688,7 @@ function showCard(now) {
   card.classList.toggle("empty", shownCard.empty);
   card.classList.toggle("warm", shownCard.colour === "warm");
   showDetails(open.page.id);
-  byId("card-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("card-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   if (!card.hidden && !card.classList.contains("shut")) return;
   if (pages.closeTimer !== null) clearTimeout(pages.closeTimer);
   pages.closeTimer = null;
@@ -751,7 +751,7 @@ function showMap(open, now) {
   box.hidden = !mapped;
   if (!mapped || open === null || !isServerMap(details)) return false;
   setText(byId("map-by"), byLine(open.page.by) || "On the wall");
-  byId("map-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("map-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -825,7 +825,7 @@ function showSwitches(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isSwitchboard(details)) return false;
   setText(byId("sw-by"), byLine(open.page.by) || "On the wall");
-  byId("sw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("sw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -888,7 +888,7 @@ function showSecurity(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isSecurityPage(details)) return false;
   setText(byId("sec-by"), byLine(open.page.by) || "On the wall");
-  byId("sec-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("sec-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -959,7 +959,7 @@ function showHealth(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isHealthPage(details)) return false;
   setText(byId("hl-by"), byLine(open.page.by) || "On the wall");
-  byId("hl-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("hl-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1064,7 +1064,7 @@ function showCode(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isCodePage(details)) return false;
   setText(byId("cd-by"), byLine(open.page.by) || "On the wall");
-  byId("cd-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("cd-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1168,7 +1168,7 @@ function showHow(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isHowPage(details)) return false;
   setText(byId("hw-by"), byLine(open.page.by) || "On the wall");
-  byId("hw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("hw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const connected = state.pictureFailures < failuresBeforeLost && state.jarvisFailures < failuresBeforeLost;
   const mode = state.picture?.mode ?? null;
   const pose = poseFor({ jarvis: state.jarvis, connected, mode, phase: state.picture?.phase ?? "daytime" });
@@ -1212,7 +1212,7 @@ function showBrain(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isBrainPage(details)) return false;
   setText(byId("br-by"), byLine(open.page.by) || "On the wall");
-  byId("br-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("br-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1302,7 +1302,7 @@ function showTimeline(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isTimelinePage(details)) return false;
   setText(byId("tl-by"), byLine(open.page.by) || "On the wall");
-  byId("tl-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("tl-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1365,7 +1365,7 @@ function showToday(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isTodayPage(details)) return false;
   setText(byId("td-by"), byLine(open.page.by) || "On the wall");
-  byId("td-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("td-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1450,7 +1450,7 @@ function showPhone(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isPhonePage(details)) return false;
   setText(byId("ph-by"), byLine(open.page.by) || "On the wall");
-  byId("ph-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("ph-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = phoneView(details, Date.now() - detail.goodAt);
   box.classList.toggle("ringing", view.ringing);
   setText(byId("ph-head"), view.title);
@@ -1502,7 +1502,7 @@ function showSets(open, now) {
     return false;
   }
   setText(byId("ps-by"), byLine(open.page.by) || "On the wall");
-  byId("ps-time-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("ps-time-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1554,7 +1554,7 @@ function showPageMap(open, now) {
   box.hidden = !shown;
   if (!shown || open === null || !isPageMap(details)) return false;
   setText(byId("pm-by"), byLine(open.page.by) || "On the wall");
-  byId("pm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("pm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const views = preactPages.viewsFor(state.picture, "wall-pages-view");
   const drawer = isPageMapDrawer(views) ? views : null;
   const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(details)}`;
@@ -1651,7 +1651,7 @@ function showNetwork(open, now) {
   const details = read.page;
   const guestNow = state.picture?.mode === "guest";
   setText(byId("nw-by"), byLine(open.page.by) || "On the wall");
-  byId("nw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("nw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify([read, guestNow]);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1755,7 +1755,7 @@ function showMemory(open, now) {
   box.hidden = !shown;
   if (open === null || !isMemoryPage(got)) return false;
   setText(byId("mem-by"), byLine(open.page.by) || "On the wall");
-  byId("mem-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("mem-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = memoryView(got);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -1809,7 +1809,7 @@ function showGithub(open, now) {
   box.hidden = !shown;
   if (open === null || read === null) return false;
   setText(byId("gh-by"), byLine(open.page.by) || "On the wall");
-  byId("gh-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("gh-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = githubView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -1977,7 +1977,7 @@ function showMedia(open, now) {
   box.hidden = !shown;
   if (open === null || read === null) return false;
   setText(byId("md-by"), byLine(open.page.by) || "On the wall");
-  byId("md-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("md-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = mediaView(read.page, { now: Date.now(), dropped: read.dropped });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2123,7 +2123,7 @@ function showBuilt(open, now) {
     delete box.dataset.layout;
     return false;
   }
-  byId("bp-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("bp-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = builtView(page, state.picture, pages.privateNow, Date.now() - state.pictureAt);
   const layout = JSON.stringify([open.seenAt, page.title, page.cards, view.shelf.map((row) => row.id)]);
   if (box.dataset.layout !== layout) {
@@ -2209,7 +2209,7 @@ function showWeather(open, now) {
   box.hidden = !shown;
   if (open === null || page === null) return false;
   setText(byId("wx-by"), byLine(open.page.by) || "On the wall");
-  byId("wx-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("wx-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = weatherView(page);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2335,7 +2335,7 @@ function showWifi(open, now) {
     return false;
   }
   setText(byId("wf-by"), byLine(open.page.by) || "On the wall");
-  byId("wf-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("wf-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = wifiView(page, state.picture?.mode ?? null);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2401,7 +2401,7 @@ function showProjects(open, now) {
     return false;
   }
   setText(byId("pj-by"), byLine(open.page.by) || "On the wall");
-  byId("pj-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("pj-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = projectsView(page, Date.now(), { guestNow: state.picture?.mode === "guest" });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2435,7 +2435,7 @@ function showMail(open, now) {
     return false;
   }
   setText(byId("gm-by"), byLine(open.page.by) || "On the wall");
-  byId("gm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("gm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = mailView(page);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2469,7 +2469,7 @@ function showCalendar(open, now) {
   box.hidden = !shown;
   if (open === null || page === null) return false;
   setText(byId("cal-by"), byLine(open.page.by) || "On the wall");
-  byId("cal-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("cal-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = calendarView(page);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2547,7 +2547,7 @@ function showRemember(open, now) {
     return false;
   }
   setText(byId("rem-by"), byLine(open.page.by) || "On the wall");
-  byId("rem-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("rem-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = rememberView(page, Date.now());
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -2966,7 +2966,7 @@ function showSky(open, now) {
   box.hidden = !shown;
   if (open === null || page === null) return false;
   setText(byId("ns-by"), byLine(open.page.by) || "On the wall");
-  byId("ns-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("ns-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   if (box.dataset.shown === page.at) return true;
   box.dataset.shown = page.at;
   const view = skyView(page);
@@ -3018,7 +3018,7 @@ function showModes(open, now) {
   box.hidden = !shown;
   if (open === null || page === null) return false;
   setText(byId("mo-by"), byLine(open.page.by) || "On the wall");
-  byId("mo-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("mo-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = modesView(page, now);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -3311,7 +3311,7 @@ function showPlaytime(open, now) {
     return false;
   }
   setText(byId("pt-by"), byLine(open.page.by) || "On the wall");
-  byId("pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = playTimeShown(page);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -4148,7 +4148,7 @@ function showExplorer(open, now) {
   box.hidden = !shown;
   if (open === null || read === null) return false;
   setText(byId("ex-by"), byLine(open.page.by) || "On the wall");
-  byId("ex-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("ex-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = explorerView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -4192,7 +4192,7 @@ function showDevices(open, now) {
   box.hidden = !shown;
   if (open === null || read === null) return false;
   setText(byId("dv-by"), byLine(open.page.by) || "On the wall");
-  byId("dv-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  byId("dv-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = devicesView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;

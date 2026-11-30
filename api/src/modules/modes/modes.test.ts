@@ -85,6 +85,20 @@ test("switching mode records when, how and until when, and saves it", async () =
   assert.ok(logs.some((line) => line.message === "mode switched" && line.fields.from === "normal" && line.fields.to === "away" && line.fields.by === "voice"));
 });
 
+test("gaming or coding for a while goes back to normal at its end, and a mode picked after it replaces that end", async () => {
+  const { modes } = setUp();
+  await modes.load(at("2026-11-27T12:00:00.000Z"));
+  await modes.set({ mode: "gaming", until: at("2026-11-27T14:00:00.000Z"), by: "voice" }, at("2026-11-27T12:00:00.000Z"));
+  await modes.tick(at("2026-11-27T13:59:59.000Z"));
+  assert.equal(modes.view().mode, "gaming");
+  await modes.tick(at("2026-11-27T14:00:00.000Z"));
+  assert.deepEqual([modes.view().mode, modes.view().until, modes.view().by], ["normal", null, "schedule"]);
+  await modes.set({ mode: "coding", until: at("2026-11-27T16:00:00.000Z"), by: "voice" }, at("2026-11-27T15:00:00.000Z"));
+  await modes.set({ mode: "bedtime", until: null, by: "voice" }, at("2026-11-27T15:30:00.000Z"));
+  await modes.tick(at("2026-11-27T16:00:30.000Z"));
+  assert.deepEqual([modes.view().mode, modes.view().until], ["bedtime", null], "bedtime picked later isn't ended by coding's end");
+});
+
 test("asking for the mode it's already in keeps its start and changes only its end and source", async () => {
   const { modes } = setUp();
   await modes.load(at("2026-11-27T12:00:00.000Z"));

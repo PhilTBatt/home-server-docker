@@ -4,6 +4,7 @@ export type Config = {
   wallPages: boolean;
   builtPages: boolean;
   pageSets: boolean;
+  voiceMore?: true;
 };
 
 export function readConfig(env: Record<string, string | undefined>): Config {
@@ -12,6 +13,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const wallPages = env.MCP_WALL_PAGES?.trim() || "off";
   const builtPages = env.MCP_BUILT_PAGES?.trim() || "off";
   const pageSets = env.MCP_PAGE_SETS?.trim() || "off";
+  const voiceMore = env.MCP_VOICE_MORE?.trim() || "off";
   const problems: string[] = [];
 
   if (apiToken === "") problems.push("Missing setting: API_TOKEN");
@@ -19,7 +21,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wallPages !== "on" && wallPages !== "off") problems.push("MCP_WALL_PAGES must be on or off");
   if (builtPages !== "on" && builtPages !== "off") problems.push("MCP_BUILT_PAGES must be on or off");
   if (pageSets !== "on" && pageSets !== "off") problems.push("MCP_PAGE_SETS must be on or off");
+  if (voiceMore !== "on" && voiceMore !== "off") problems.push("MCP_VOICE_MORE must be on or off");
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on" };
+  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}) };
 }

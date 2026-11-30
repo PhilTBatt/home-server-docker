@@ -36,6 +36,7 @@ import { introLine, readIntro } from "./intro.js";
 import { hubModes as modeHub, watchModes, whenCheck } from "./modes.js";
 import { askHubForDue, hubReminders, watchReminders } from "./reminders.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
+import { voiceMoreActions } from "./voice-more.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { setVolume } from "./sound-card.js";
@@ -124,7 +125,7 @@ try {
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
   await pageWords?.first(AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)]));
   const builtOn = builtListed(pageWords?.current());
-  const hub = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}) };
+  const hub = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), ...(config.voiceMore === true ? { voiceMore: true } : {}) };
   const hubNotes: string[] = [];
   hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hub, (note) => hubNotes.push(note)) : undefined;
   const notes = config.sessionNotes ? await readSessionNotes() : null;
@@ -298,6 +299,7 @@ try {
     wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepBuiltPage(config.hubToken, signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: config.wallPages === "on" },
     projectorWords: projectorWiring.projectorWords,
     dogWords: config.dogLog === true,
+    voiceMore: config.voiceMore === true && config.hubToken !== null ? { options: () => ({ pages: pageWords?.current() ?? null, music: config.hubActions && config.musicYes !== "all" }), actions: voiceMoreActions(config.hubToken, config.hubActions && config.musicYes !== "all") } : undefined,
     pageWords: pageWords === undefined ? undefined : () => pageWords.current(),
     questions: config.brainQuestions && config.hubToken !== null ? { exists: brainFileExists(), file: (text, signal) => fileBrainQuestions(text, config.hubToken, signal) } : undefined,
     teach: config.teach === true && config.hubToken !== null ? { latest: (signal) => latestPatch(config.hubToken, signal), file: (text, signal) => fileLesson(text, config.hubToken, signal) } : undefined,

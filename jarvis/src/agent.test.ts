@@ -1038,6 +1038,20 @@ test("with the wall's pages on, the engine may open a wall page by name with not
   assert.equal(builtAlone.length, 59, "built pages alone give nothing");
 });
 
+test("with voice more on too, the engine may also open a page for a while and send the wall back with nothing asked, and the hub's server is told to give them; voice more alone gives nothing", () => {
+  const more = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true, voiceMore: true } });
+  assert.deepEqual(more.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on" }, alwaysLoad: true } });
+  for (const tool of ["open_wall_page", "open_wall_page_for", "wall_back"]) assert.ok(more.allowedTools?.includes(`mcp__hub__${tool}`), tool);
+  assert.equal(more.allowedTools?.length, 59 + 3);
+  const withSets = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true, pageSets: true, voiceMore: true } });
+  assert.deepEqual(withSets.mcpServers?.hub, { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_PAGE_SETS: "on", MCP_VOICE_MORE: "on" }, alwaysLoad: true });
+  for (const tool of ["open_wall_page", "start_slideshow", "control_slideshow", "open_wall_page_for", "wall_back"]) assert.ok(withSets.allowedTools?.includes(`mcp__hub__${tool}`), tool);
+  assert.equal(withSets.allowedTools?.length, 59 + 5, "page sets and voice more together give both");
+  assert.equal("hooks" in more, false, "no yes is asked");
+  const alone = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, voiceMore: true } }).allowedTools ?? [];
+  assert.equal(alone.length, 59);
+});
+
 test("a guest chat is started with no hub, as jarvis.ts does, so it gets no MCP server, no hub tool by name and no yes hook, the media tools included", () => {
   const options = agentOptions({ model: "m", system: "s", cwd: "/guest", now: () => 0, env: { PATH: "/usr/bin", API_TOKEN: "hub-token" }, hub: undefined, brain: false });
   assert.equal(options.mcpServers?.hub, undefined);

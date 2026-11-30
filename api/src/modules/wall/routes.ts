@@ -4,7 +4,7 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageBys, pageIds, pageShownMs, wallPages, wordsNow } from "./pages.js";
+import { hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow } from "./pages.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
@@ -29,6 +29,7 @@ export const plainHttpPairing = { error: "Pair at https://hub.home: with LOGIN_G
 export const pairNeedsJson = { error: "Ask for a code with a JSON body, application/json" };
 export const noSuchPage = { error: `page must be one of the wall's pages: ${pageIds.join(", ")}` };
 export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
+export const pageSecondsWrong = { error: `seconds must be a whole number from ${pageShortestSeconds} to ${pageLongestSeconds}` };
 export const privateInGuest = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
@@ -45,7 +46,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   if (ask.hidden(id)) return { code: 403, body: privateInGuest };
   if (openOnlyPages.includes(id)) {
     const open = ask.desk.view(ask.now()).page;
-    if (open === null || open.id !== id || open.ageMs >= pageShownMs) return { code: 404, body: notOpenNow };
+    if (open === null || open.id !== id || open.ageMs >= shownMsOf(open)) return { code: 404, body: notOpenNow };
   }
   const read = ask.pageDetails?.[id];
   if (read === undefined) return { code: 404, body: noPageDetails };
@@ -236,6 +237,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const keptId = options.built !== undefined && typeof body.page === "string" && (keptIds as readonly string[]).includes(body.page) ? body.page : null;
     if (keptId === null && !isPageId(body.page)) return reply.code(400).send(noSuchPage);
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
+    if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return reply.code(400).send(pageSecondsWrong);
+    const seconds = body.seconds === undefined ? pageShownMs / 1000 : (body.seconds as number);
     const page = keptId === null ? (body.page as string) : "built";
     if (switchedOffPage(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
@@ -247,9 +250,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     }
     if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return reply.code(400).send(noSuchPage);
     show?.takenOver(now());
-    desk.openPage(page, body.by, now());
-    app.log.info({ page: { id: keptId ?? page, by: body.by } }, "a page was opened on the wall");
-    return { open: keptId ?? page, seconds: pageShownMs / 1000 };
+    desk.openPage(page, body.by, now(), seconds * 1000);
+    app.log.info({ page: { id: keptId ?? page, by: body.by, ...(body.seconds === undefined ? {} : { seconds }) } }, "a page was opened on the wall");
+    return { open: keptId ?? page, seconds };
   });
 
   app.post("/page/back", { bodyLimit }, async (request, reply) => {

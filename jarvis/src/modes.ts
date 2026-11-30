@@ -2,6 +2,7 @@ import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn } from "./code-wor
 import { messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { pause } from "./wake.js";
+import { spanIn, wholeNumbersIn } from "./voice-more.js";
 
 export const modes = ["normal", "guest", "bedtime", "gaming", "coding", "away"] as const;
 export type Mode = (typeof modes)[number];
@@ -21,7 +22,7 @@ export function speaksUnprompted(mode: Mode, notice: Notice, urgent = false): bo
   return false;
 }
 
-export type ModeWord = { kind: "set mode"; mode: Exclude<Mode, "away" | "guest"> } | { kind: "guest on" } | { kind: "guest off" } | { kind: "away"; until: string | null } | { kind: "bedtime at"; at: string };
+export type ModeWord = { kind: "set mode"; mode: Exclude<Mode, "away" | "guest"> } | { kind: "guest on" } | { kind: "guest off" } | { kind: "away"; until: string | null } | { kind: "bedtime at"; at: string } | { kind: "mode for"; mode: "bedtime" | "gaming" | "coding"; seconds: number };
 
 const guestOn = ["guest mode", "guest mode on", "turn on guest mode", "turn guest mode on", "switch to guest mode", "go into guest mode", "start guest mode", "put guest mode on"];
 const guestOff = ["guest mode off", "turn off guest mode", "turn guest mode off", "end guest mode", "stop guest mode", "leave guest mode", "exit guest mode", "switch off guest mode"];
@@ -36,8 +37,16 @@ const awayUntil = /^(?:i'm not here|im not here|i am not here|i won't be here|i'
 const bedtimeAt = /^(?:bedtime|bed time|bedtime mode|set bedtime|set bedtime for|set bedtime to|set bed time for|set bed time to) (?:at|from|for) (.+)$/;
 const bedtimeTo = /^(?:set bedtime|set bed time) (?:for|to) (.+)$/;
 
-function wordIn(said: string, current: Mode): ModeWord | null {
-  const request = requestIn(said);
+const timedModes: Readonly<Record<string, "bedtime" | "gaming" | "coding">> = { bedtime: "bedtime", "bed time": "bedtime", "bedtime mode": "bedtime", "bed mode": "bedtime", "gaming mode": "gaming", "game mode": "gaming", "go into gaming mode": "gaming", "coding mode": "coding", "code mode": "coding", "go into coding mode": "coding" };
+
+function timedIn(request: string): ModeWord | null {
+  const span = spanIn(request);
+  const mode = span === null || !Object.hasOwn(timedModes, span.rest) ? undefined : timedModes[span.rest];
+  return span === null || mode === undefined ? null : { kind: "mode for", mode, seconds: span.seconds };
+}
+
+function wordIn(said: string, current: Mode, more: boolean): ModeWord | null {
+  const request = requestIn(more ? wholeNumbersIn(said) : said);
   if (guestOn.includes(request)) return { kind: "guest on" };
   if (guestOff.includes(request)) return { kind: "guest off" };
   if (bedtime.includes(request)) return { kind: "set mode", mode: "bedtime" };
@@ -49,16 +58,18 @@ function wordIn(said: string, current: Mode): ModeWord | null {
   if (away.includes(request)) return { kind: "away", until: null };
   const until = awayUntil.exec(request);
   if (until !== null) return { kind: "away", until: until[1] };
+  const timed = more ? timedIn(request) : null;
+  if (timed !== null) return timed;
   const at = bedtimeAt.exec(request) ?? bedtimeTo.exec(request);
   if (at !== null) return { kind: "bedtime at", at: at[1] };
   return null;
 }
 
-export function modeWordIn(said: string, current: Mode): ModeWord | null {
-  const whole = wordIn(said, current);
+export function modeWordIn(said: string, current: Mode, more = false): ModeWord | null {
+  const whole = wordIn(said, current, more);
   if (whole !== null) return whole;
   const last = lastSentenceOf(said);
-  return last === null ? null : wordIn(last, current);
+  return last === null ? null : wordIn(last, current, more);
 }
 
 export function readModeState(fields: Record<string, unknown>): ModeState | null {

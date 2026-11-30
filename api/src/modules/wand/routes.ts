@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
-import { hiddenNow, pageShownMs, wallPages } from "../wall/pages.js";
+import { hiddenNow, pageShownMs, shownMsOf, wallPages } from "../wall/pages.js";
 import { privateInGuest, readPageDetails } from "../wall/routes.js";
 import { createWand, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
@@ -62,7 +62,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   };
   const openNow = (at: number): string | null => {
     const page = options.desk.view(at).page;
-    return page === null || page.ageMs >= pageShownMs || hidden(page.id) ? null : page.id;
+    return page === null || page.ageMs >= shownMsOf(page) || hidden(page.id) ? null : page.id;
   };
 
   app.post("/wand/move", { ...quiet, bodyLimit: moveBodyLimit }, async (request, reply) => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeWordIn } from "./code-words.js";
-import { factsWiring, factsLead, liveFacts, withLiveFacts, type FactsInput } from "./live-facts.js";
+import { factsWiring, factsLead, liveFacts, withLiveFacts, type FactsConfig, type FactsInput } from "./live-facts.js";
 
 const typed: FactsInput = { voice: "off", ears: "off", followUp: null, hubTools: false, hubActions: false, codeWordsReachHub: false, trainAlerts: false, brainQuestions: false, clock: false, web: "off" };
 const all: FactsInput = { voice: "kokoro", ears: "wake", followUp: 6, hubTools: true, hubActions: true, codeWordsReachHub: true, trainAlerts: true, brainQuestions: true, clock: false, web: "off" };
@@ -266,6 +266,20 @@ test("with the hub's built page listed, he's told about show_cards, that only Ph
   assert.ok(!facts(null).includes(tool));
   assert.ok(!facts(["server", "built"], "wake", "words").includes(tool), "only with JARVIS_WALL_PAGES=on");
   assert.ok(!facts(["server", "built"], "wake", "on", false).includes(tool), "not when his MCP server wasn't given the tool, because the page wasn't listed as he started");
+});
+
+test("with voice more on he's told what his own code catches and about open_wall_page_for and wall_back, each only with what it needs, and nothing in a guest chat", () => {
+  const facts = (more: boolean, extra: Partial<FactsConfig> = {}, guest = false, ears: "wake" | "off" = "wake") => liveFacts(factsWiring({ ...wiringConfig, wallPages: "on", ears, ...extra, ...(more ? { voiceMore: true as const } : {}) }, { voice: "kokoro", guest, hubOn: !guest, atHub: allAtHub }).input);
+  const words = "Your own code also catches a few more things said out loud";
+  const tool = "With open_wall_page_for you can put a page up";
+  assert.ok(facts(true).includes(words) && facts(true).includes(tool));
+  assert.ok(facts(true).includes("show me the weather for a minute") && facts(true).includes("gaming mode for two hours") && facts(true).includes("pause the music"));
+  assert.ok(!facts(true, { musicYes: "all" }).includes("pause the music"), "with every music control needing a yes, the music words are Claude's");
+  assert.ok(!facts(true, { modes: false }).includes("gaming mode for two hours"));
+  assert.ok(!facts(true, { wallPages: "words" }).includes(tool) && facts(true, { wallPages: "words" }).includes("show me the weather for a minute"), "the tools only with JARVIS_WALL_PAGES=on");
+  assert.ok(!facts(true, {}, false, "off").includes(words) && facts(true, {}, false, "off").includes(tool), "words need ears; the tools don't");
+  assert.ok(!facts(false).includes(words) && !facts(false).includes(tool));
+  assert.ok(!facts(true, {}, true).includes(words) && !facts(true, {}, true).includes(tool));
 });
 
 test("the brain's summary is in the facts only with it on, outside a guest chat, and with the hub's wall on", () => {

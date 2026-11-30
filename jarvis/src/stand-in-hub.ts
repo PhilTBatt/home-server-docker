@@ -17,7 +17,7 @@ function field(value: unknown, key: string): unknown {
 }
 
 export function hubToolNames(env: Record<string, string | undefined>): string[] {
-  const wall = hubWallToolsFor({ wallPages: env.MCP_WALL_PAGES === "on", builtPages: env.MCP_BUILT_PAGES === "on", pageSets: env.MCP_PAGE_SETS === "on" });
+  const wall = hubWallToolsFor({ wallPages: env.MCP_WALL_PAGES === "on", builtPages: env.MCP_BUILT_PAGES === "on", pageSets: env.MCP_PAGE_SETS === "on", voiceMore: env.MCP_VOICE_MORE === "on" });
   return env.MCP_ACTIONS === "on" ? [...hubReadToolNames, ...wall, ...hubActionToolNames] : [...hubReadToolNames, ...wall];
 }
 

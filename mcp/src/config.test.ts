@@ -58,6 +58,14 @@ test("MCP_BUILT_PAGES is off unless it's on with MCP_WALL_PAGES on too, and anyt
   assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "yes" }), { message: "MCP_BUILT_PAGES must be on or off" });
 });
 
+test("MCP_VOICE_MORE is left out unless it's on with MCP_WALL_PAGES on too, and anything else stops start-up", () => {
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on" }).voiceMore, true);
+  assert.equal("voiceMore" in readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }), false);
+  assert.equal("voiceMore" in readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "off" }), false);
+  assert.equal("voiceMore" in readConfig({ API_TOKEN: token, MCP_ACTIONS: "on", MCP_VOICE_MORE: "on" }), false);
+  assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "yes" }), { message: "MCP_VOICE_MORE must be on or off" });
+});
+
 test("MCP_WALL_PAGES is off unless it's on, and anything else stops start-up", () => {
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }).wallPages, true);
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_WALL_PAGES: "off" }).wallPages, false);

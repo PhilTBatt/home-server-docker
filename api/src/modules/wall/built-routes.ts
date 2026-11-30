@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import { keptIds, readBuild, type BuiltCard, type BuiltPages } from "./built.js";
 import type { JarvisDesk } from "./jarvis.js";
-import { isPageBy, pageShownMs } from "./pages.js";
+import { isPageBy, pageShownMs, shownMsOf } from "./pages.js";
 import { switchedOff } from "./routes.js";
 
 export const builtOff = { error: "Pages Jarvis builds are switched off: set WALL_BUILT_PAGES to on, with WALL on, in api/.env" };
@@ -50,7 +50,7 @@ export const builtRoutes: FastifyPluginAsync<{ features: Features; built?: Built
     if (!isPageBy(by)) return reply.code(400).send({ error: "by must be words, jarvis or wand" });
     if (options.hidden("built")) return reply.code(403).send(builtPrivate);
     const open = options.desk.view(now()).page;
-    if (open === null || open.id !== "built" || open.ageMs >= pageShownMs || built.showing() === null) return reply.code(409).send(nothingToKeep);
+    if (open === null || open.id !== "built" || open.ageMs >= shownMsOf(open) || built.showing() === null) return reply.code(409).send(nothingToKeep);
     const kept = await built.keep(new Date(now()));
     if ("refused" in kept) {
       if (kept.refused === "full") return reply.code(409).send(tooManyKept);

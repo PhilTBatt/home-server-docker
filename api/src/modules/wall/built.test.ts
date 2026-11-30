@@ -206,6 +206,14 @@ test("show_cards' route lays the page out for two minutes like a page, then the 
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null, "a refused layout opens nothing");
 });
 
+test("a built page opened for longer than two minutes can still be kept for its own length", async () => {
+  const { app, clock, desk } = await builtApp();
+  await app.inject({ method: "POST", url: "/wall/built", payload: tomorrow });
+  desk.openPage("built", "jarvis", clock.at, 300_000);
+  clock.at += 200_000;
+  assert.equal((await app.inject({ method: "POST", url: "/wall/built/keep", payload: { by: "words" } })).statusCode, 200);
+});
+
 test("keep this page keeps the one on the wall, lists it with its words, opens it by them, and forget takes it off", async () => {
   const { app, file } = await builtApp();
   await app.inject({ method: "POST", url: "/wall/built", payload: tomorrow });

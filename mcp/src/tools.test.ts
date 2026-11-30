@@ -116,14 +116,14 @@ function fakeApi(data: unknown = { ok: true, problems: [] }) {
   return { get, post, remove, calls };
 }
 
-async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false) {
+async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -947,6 +947,41 @@ test("open_wall_page takes one page name of lowercase letters and nothing else, 
   assert.deepEqual(api.calls, []);
 });
 
+test("open_wall_page_for and wall_back are offered only with MCP_WALL_PAGES and MCP_VOICE_MORE on, and post only the page, the seconds and by jarvis", async () => {
+  for (const actions of [false, true]) {
+    for (const [wallPages, voiceMore] of [[false, false], [true, false], [false, true]] as const) {
+      const listed = (await (await connect(fakeApi(), actions, wallPages, false, false, voiceMore)).listTools()).map((tool) => tool.name);
+      assert.ok(!listed.includes("open_wall_page_for") && !listed.includes("wall_back"), `wall pages ${wallPages}, voice more ${voiceMore}, actions ${actions}`);
+    }
+    const api = fakeApi({ open: "weather", seconds: 60 });
+    const on = await connect(api, actions, true, false, false, true);
+    const tools = await on.listTools();
+    const timed = tools.find((one) => one.name === "open_wall_page_for");
+    const back = tools.find((one) => one.name === "wall_back");
+    assert.ok(timed !== undefined && back !== undefined, `on, with actions ${actions}`);
+    for (const words of [/10 seconds to ten minutes/, /guests included/, /then go back/, /403/, /WALL\)/]) assert.match(timed.description ?? "", words);
+    for (const words of [/main page/, /changes nothing else/, /WALL\)/]) assert.match(back.description ?? "", words);
+    assert.deepEqual(back.inputSchema.properties ?? {}, {});
+    const reply = await on.callTool("open_wall_page_for", { page: "weather", seconds: 60 });
+    await on.callTool("wall_back", {});
+    assert.deepEqual(api.calls, ['POST /wall/page {"page":"weather","by":"jarvis","seconds":60}', 'POST /wall/page/back {"by":"jarvis"}']);
+    assert.equal((reply.result as { content: Array<{ text: string }> }).content[0].text, JSON.stringify({ open: "weather", seconds: 60 }));
+  }
+});
+
+test("open_wall_page_for refuses seconds outside 10 to 600, odd seconds and a page name that isn't lowercase letters, without calling the API", async () => {
+  const api = fakeApi();
+  const on = await connect(api, false, true, false, false, true);
+  const bad = [{ page: "weather", seconds: 9 }, { page: "weather", seconds: 601 }, { page: "weather", seconds: 3600 }, { page: "weather", seconds: 30.5 }, { page: "weather", seconds: "30" }, { page: "weather" }, { page: "Weather", seconds: 30 }, { page: "../wall", seconds: 30 }, { page: "", seconds: 30 }];
+  for (const input of bad) {
+    const reply = await on.callTool("open_wall_page_for", input);
+    assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, JSON.stringify(input));
+  }
+  assert.deepEqual(api.calls, []);
+  await on.callTool("open_wall_page_for", { page: "weather", seconds: 600 });
+  assert.deepEqual(api.calls, ['POST /wall/page {"page":"weather","by":"jarvis","seconds":600}'], "ten minutes is the longest, and allowed");
+});
+
 test("show_cards is offered only with MCP_WALL_PAGES and MCP_BUILT_PAGES on, and posts the title and card names as Jarvis, nothing else", async () => {
   for (const actions of [false, true]) {
     const off = await connect(fakeApi(), actions);
@@ -1305,4 +1340,11 @@ test("start_slideshow refuses sets and pages together or neither, unknown sets, 
     assert.ok((reply.result as { isError?: boolean } | undefined)?.isError === true || reply.error !== undefined, what);
   }
   assert.deepEqual(api.calls, []);
+});
+
+test("with MCP_PAGE_SETS and MCP_VOICE_MORE both on, Jarvis gets the slideshow tools and the timed page tools together, each once", async () => {
+  for (const actions of [false, true]) {
+    const names = (await (await connect(fakeApi(), actions, true, false, true, true)).listTools()).map((tool) => tool.name);
+    for (const name of ["open_wall_page", "start_slideshow", "control_slideshow", "open_wall_page_for", "wall_back"]) assert.equal(names.filter((one) => one === name).length, 1, `${name}, with actions ${actions}`);
+  }
 });

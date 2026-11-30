@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { detailEvery, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
+import { detailEvery, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageLengthMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
 
 /** @type {import("./wall-cards.js").OpenPage} */
 const page = { id: "server", title: "The server", by: "words", ageMs: 0 };
@@ -44,6 +44,18 @@ test("a page shows for two minutes from when it was opened, counting the time si
   const one = opened();
   assert.equal(stillOpen(one, 119_999), one);
   assert.equal(stillOpen(one, 120_000), null);
+});
+
+test("a page the hub opened for its own length lasts that long, and its bar is out of that length", () => {
+  assert.equal(pageLengthMs(opened({ shownMs: 30_000 })), 30_000);
+  assert.equal(pageLengthMs(opened()), pageShownMs);
+  assert.equal(pageLengthMs(null), pageShownMs);
+  assert.equal(pageLeftMs(opened({ shownMs: 600_000 }, 0), 300_000), 300_000);
+  assert.equal(pageLeftMs(opened({ shownMs: 30_000, ageMs: 10_000 }, 0), 5_000), 15_000);
+  assert.equal(stillOpen(opened({ shownMs: 600_000 }, 0), 300_000) !== null, true, "still open long after two minutes");
+  assert.equal(stillOpen(opened({ shownMs: 30_000 }, 0), 30_000), null);
+  assert.ok(isPageView(view({ page: { id: "server", title: "The server", by: "words", ageMs: 0, shownMs: 600_000 } })));
+  for (const shownMs of [0, -1, 600_001, Number.NaN, Number.POSITIVE_INFINITY, /** @type {never} */ ("30000")]) assert.equal(isPageView(view({ page: { id: "server", title: "The server", by: "words", ageMs: 0, shownMs } })), false, String(shownMs));
 });
 
 test("what the hub says is checked before it's used", () => {

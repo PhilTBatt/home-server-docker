@@ -43,7 +43,7 @@ export const mostHeld = 100;
 export const heldMostBytes = 3_500;
 export const latestBedtimeFrom = 5 * 60 + 59;
 export const latestBedtimeUntil = 11 * 60 + 59;
-export const untilMostMs: Partial<Record<Mode, number>> = { away: 30 * 24 * 60 * 60 * 1000, bedtime: 24 * 60 * 60 * 1000 };
+export const untilMostMs: Partial<Record<Mode, number>> = { away: 30 * 24 * 60 * 60 * 1000, bedtime: 24 * 60 * 60 * 1000, gaming: 12 * 60 * 60 * 1000, coding: 12 * 60 * 60 * 1000 };
 const dayMs = 24 * 60 * 60 * 1000;
 const fromSchedule: readonly Mode[] = ["normal", "gaming", "coding"];
 

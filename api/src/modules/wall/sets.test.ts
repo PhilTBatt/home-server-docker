@@ -316,6 +316,23 @@ test("opening a page or saying back ends the show", async () => {
   assert.equal(back.page, null);
 });
 
+test("a page opened for a while ends the show and stays up for its own seconds, and the show's own pages keep the usual length", async () => {
+  const { app, clock } = await showApp();
+  await app.inject({ method: "POST", url: "/wall/show", payload: { pages: ["sky", "brain"], gapSeconds: 600, by: "words" } });
+  const showing = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
+  assert.equal(showing.page.id, "sky");
+  assert.equal("shownMs" in showing.page, false, "a show's page has the usual two minutes, opened again each minute");
+  const opened = await app.inject({ method: "POST", url: "/wall/page", payload: { page: "weather", by: "jarvis", seconds: 300 } });
+  assert.deepEqual(opened.json(), { open: "weather", seconds: 300 });
+  const view = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
+  assert.equal(view.show, null);
+  assert.equal(view.page.shownMs, 300_000);
+  clock.at += 200_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.id, "weather", "past two minutes, still up: the show doesn't come back");
+  clock.at += 100_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
+});
+
 test("WALL_PAGE_SETS is off unless on, and on needs WALL and WALL_PREACT", () => {
   const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];

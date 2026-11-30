@@ -64,8 +64,10 @@ test("a body that isn't right is a 400 saying what's allowed, and changes nothin
     [{ mode: "away" }, "by must be one of voice, typed, phone, owner"],
     [{ mode: "away", by: "schedule" }, "by must be one of voice, typed, phone, owner"],
     [{ mode: "away", by: "start" }, "by must be one of voice, typed, phone, owner"],
-    [{ mode: "gaming", until: "2026-11-27T20:00:00Z", by: "voice" }, "Only away and bedtime can have until"],
-    [{ mode: "guest", until: "2026-11-27T20:00:00Z", by: "voice" }, "Only away and bedtime can have until"],
+    [{ mode: "normal", until: "2026-11-27T20:00:00Z", by: "voice" }, "Only away, bedtime, gaming and coding can have until"],
+    [{ mode: "guest", until: "2026-11-27T20:00:00Z", by: "voice" }, "Only away, bedtime, gaming and coding can have until"],
+    [{ mode: "gaming", until: "2026-11-28T01:00:01Z", by: "voice" }, "until can be at most 12 hours ahead for gaming"],
+    [{ mode: "coding", until: "2026-11-28T01:00:01Z", by: "voice" }, "until can be at most 12 hours ahead for coding"],
     [{ mode: "away", until: "tomorrow", by: "voice" }, "until must be a time like 2026-01-31T07:00:00Z"],
     [{ mode: "away", until: 1764300000000, by: "voice" }, "until must be a time like 2026-01-31T07:00:00Z"],
     [{ mode: "away", until: "2026-11-27T12:59:00Z", by: "voice" }, "until must be in the future"],
@@ -84,6 +86,8 @@ test("until can be at its furthest, and null counts as not given", async () => {
   assert.deepEqual(readAsked({ mode: "away", until: "2026-12-27T13:00:00Z", by: "voice" }, now), { mode: "away", until: new Date("2026-12-27T13:00:00Z"), by: "voice" });
   assert.deepEqual(readAsked({ mode: "bedtime", until: "2026-11-28T07:00:00+00:00", by: "typed" }, now), { mode: "bedtime", until: new Date("2026-11-28T07:00:00Z"), by: "typed" });
   assert.deepEqual(readAsked({ mode: "gaming", until: null, by: "typed" }, now), { mode: "gaming", until: null, by: "typed" });
+  assert.deepEqual(readAsked({ mode: "gaming", until: "2026-11-28T01:00:00Z", by: "voice" }, now), { mode: "gaming", until: new Date("2026-11-28T01:00:00Z"), by: "voice" });
+  assert.deepEqual(readAsked({ mode: "coding", until: "2026-11-27T13:01:00Z", by: "voice" }, now), { mode: "coding", until: new Date("2026-11-27T13:01:00Z"), by: "voice" });
 });
 
 test("a body over 1 KB is refused", async () => {

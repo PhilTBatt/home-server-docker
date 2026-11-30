@@ -4,10 +4,10 @@ import { leavesText, trainState } from "./wall-logic.js";
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
  * @typedef {import("./wall-logic.js").WallItem} WallItem
- * @typedef {{ id: string, title: string, by: "words" | "jarvis" | "wand" | "here", ageMs: number }} OpenPage
+ * @typedef {{ id: string, title: string, by: "words" | "jarvis" | "wand" | "here", ageMs: number, shownMs?: number }} OpenPage
  * @typedef {{ page: OpenPage, seenAt: number, here: boolean }} Opened
  * @typedef {{ opens: number | null, backs: number | null }} Seen
- * @typedef {{ page: { id: string, title: string, by: "words" | "jarvis" | "wand", ageMs: number } | null, opens: number, backs: number, privateNow: string[] }} PageView
+ * @typedef {{ page: { id: string, title: string, by: "words" | "jarvis" | "wand", ageMs: number, shownMs?: number } | null, opens: number, backs: number, privateNow: string[] }} PageView
  * @typedef {{ kind: string, title: string, facts: string[], colour: string, empty: boolean, by: string }} Card
  * @typedef {{ left: number, top: number, width: number, height: number }} Box
  * @typedef {{ x: number, y: number }} Spot
@@ -16,6 +16,7 @@ import { leavesText, trainState } from "./wall-logic.js";
  */
 
 export const pageShownMs = 120_000;
+export const pageLongestMs = 600_000;
 export const bubbleReach = 28;
 export const trailMs = 450;
 export const trailMost = 6;
@@ -59,7 +60,7 @@ export function isPageView(view) {
   if (!isObject(view) || typeof view.opens !== "number" || typeof view.backs !== "number" || !Array.isArray(view.privateNow) || !view.privateNow.every((id) => typeof id === "string")) return false;
   const page = view.page;
   if (page === null) return true;
-  return isObject(page) && typeof page.id === "string" && typeof page.title === "string" && (page.by === "words" || page.by === "jarvis" || page.by === "wand") && typeof page.ageMs === "number" && Number.isFinite(page.ageMs) && page.ageMs >= 0;
+  return isObject(page) && typeof page.id === "string" && typeof page.title === "string" && (page.by === "words" || page.by === "jarvis" || page.by === "wand") && typeof page.ageMs === "number" && Number.isFinite(page.ageMs) && page.ageMs >= 0 && (page.shownMs === undefined || (typeof page.shownMs === "number" && Number.isFinite(page.shownMs) && page.shownMs > 0 && page.shownMs <= pageLongestMs));
 }
 
 /**
@@ -69,7 +70,15 @@ export function isPageView(view) {
  */
 export function pageLeftMs(opened, now) {
   if (opened === null) return 0;
-  return Math.max(0, pageShownMs - opened.page.ageMs - Math.max(0, now - opened.seenAt));
+  return Math.max(0, pageLengthMs(opened) - opened.page.ageMs - Math.max(0, now - opened.seenAt));
+}
+
+/**
+ * @param {Opened | null} opened
+ * @returns {number}
+ */
+export function pageLengthMs(opened) {
+  return opened?.page.shownMs ?? pageShownMs;
 }
 
 /**

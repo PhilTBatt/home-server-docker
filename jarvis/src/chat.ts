@@ -30,6 +30,7 @@ import { achievementSay, guestAchievementsNote, type AchievementEvent, type Achi
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase } from "./morning.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
+import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
@@ -213,6 +214,7 @@ export type ChatDeps = {
   officeDays?: (word: OfficeWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
+  voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
   web?: WebDeps;
   trains?: TrainNews;
   questions?: BrainQuestions;
@@ -861,6 +863,49 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
     return "go";
   }
   state.awaitingBack = false;
+  const chain = chainOf(deps, state, sent.heard.text);
+  if (chain === null) return onHeard(deps, state, sent, voice, afterLookUp);
+  const followed = state.followed;
+  for (const [index, part] of chain.entries()) {
+    if (index > 0 && state.speech !== null) await spokenOf(state.speech)();
+    if ((await onHeard(deps, state, { ok: true, heard: { ...sent.heard, text: part } }, voice, null)) === "stop") return "stop";
+    if (index === 0) continue;
+    state.followed = sent.heard.follow === true ? followed + 1 : sent.heard.wake === true || sent.heard.button === true ? 0 : followed;
+  }
+  deps.write(`  (${chainNote(chain.length)})\n`);
+  return "go";
+}
+
+export function chainNote(parts: number): string {
+  return `${parts} short requests, each done in turn by its own rules`;
+}
+
+function moreOf(deps: ChatDeps, said: string): MoreWord | null {
+  return deps.voiceMore === undefined ? null : moreWordIn(said, deps.voiceMore.options());
+}
+
+function chainOf(deps: ChatDeps, state: ChatState, said: string): string[] | null {
+  if (deps.voiceMore === undefined || state.questions !== null || state.guest || heldForGuest(state)) return null;
+  const split = chainParts(said);
+  if (split === null) return null;
+  const parts = split.filter((part, index) => index === 0 || !isBackPart(part) || !pagePart(deps, split[index - 1]));
+  if (parts.length < 2) return null;
+  return parts.every((part) => chainable(deps, state, part)) ? parts : null;
+}
+
+function pagePart(deps: ChatDeps, part: string): boolean {
+  return codeWordIn(part, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true)?.kind === "page" || moreOf(deps, part)?.kind === "page for";
+}
+
+function chainable(deps: ChatDeps, state: ChatState, part: string): boolean {
+  const mode = spokenModeWord(deps, state, part);
+  if (mode !== null) return mode.kind === "set mode" || mode.kind === "bedtime at" || mode.kind === "mode for";
+  const word = codeWordIn(part, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true);
+  if (word !== null) return chainableKinds.includes(word.kind);
+  return moreOf(deps, part) !== null;
+}
+
+async function onHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>, voice: EarsVoice | undefined, afterLookUp: Earlier | null): Promise<"go" | "stop"> {
   const morningWord = state.questions === null ? answerToMorning(deps, state, sent.heard.text) : null;
   if (morningWord !== null) {
     const told = await tellMorning(deps, state, morningWord);
@@ -910,6 +955,12 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
+  const more = word === null ? moreOf(deps, sent.heard.text) : null;
+  if (more !== null) {
+    counted(sent.heard, state);
+    await onMoreWord(deps, state, more);
+    return "go";
+  }
   if (deps.teach !== undefined && word === null && teachIn(sent.heard.text)) {
     state.turn++;
     if (sent.heard.wake === true || sent.heard.button === true) state.followed = 0;
@@ -1133,6 +1184,16 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
   if (shown !== null && shown.say !== pageShownSay) deps.write(`  (${phonePageNote}${shown.note === undefined ? "" : `: ${printable(shown.note)}`})\n`);
 }
 
+async function onMoreWord(deps: ChatDeps, state: ChatState, word: MoreWord): Promise<void> {
+  state.turn++;
+  await hush(deps, state);
+  const more = deps.voiceMore;
+  if (more === undefined) return;
+  if (heldForGuest(state)) return sayLine(deps, state, { say: guestHeldSay });
+  if (state.guest && (word.kind === "music" || word.kind === "volume")) return sayLine(deps, state, { say: notInGuestSay });
+  await sayLine(deps, state, await moreReply(word, state.guest, deps.pageWords?.() ?? null, more.actions, deps.closing ?? new AbortController().signal));
+}
+
 export const notInGuestSay = "That isn't available in guest mode.";
 export const phonePageNote = "your phone is ringing, but its page couldn't go on the wall";
 export const guestTrainsNote = "a train change came in; it isn't said in guest mode";
@@ -1276,7 +1337,7 @@ async function tellHubGuest(deps: ChatDeps, state: ChatState): Promise<void> {
 }
 
 function spokenModeWord(deps: ChatDeps, state: ChatState, said: string): ModeWord | null {
-  const word = modeWordIn(said, policyMode(state));
+  const word = modeWordIn(said, policyMode(state), deps.voiceMore !== undefined);
   if (word === null) return null;
   if (word.kind === "guest on" || word.kind === "guest off") return deps.guest === undefined ? null : word;
   return deps.modes === undefined ? null : word;
@@ -1412,6 +1473,13 @@ async function onModeWord(deps: ChatDeps, state: ChatState, word: TypedModeWord,
   const now = deps.clock?.() ?? new Date();
   if (word.kind === "set mode") {
     if (await setMode(deps, state, word.mode, null, by)) await sayLine(deps, state, { say: modeSays[word.mode] });
+    return;
+  }
+  if (word.kind === "mode for") {
+    if (deps.modes === undefined) return sayLine(deps, state, { say: modesOffSay });
+    if (word.seconds < modeShortestSeconds || word.seconds > modeLongestSeconds) return sayLine(deps, state, { say: modeForBoundsSay });
+    const at = new Date(now.getTime() + word.seconds * 1000);
+    if (await setMode(deps, state, word.mode, at, by)) await sayLine(deps, state, { say: modeForSay(modeSays[word.mode], whenSaid(at, now)) });
     return;
   }
   if (word.kind === "bedtime at") {

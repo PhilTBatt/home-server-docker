@@ -14,6 +14,7 @@ import type { WakeEvent } from "./wake.js";
 import type { OtherVoices } from "./config.js";
 import type { SessionChange, SessionEvent } from "./session-news.js";
 import { pagePrivateSay } from "./code-words.js";
+import { everyBoundsSay, modeForBoundsSay, noSuchPageSay, pageForBoundsSay, secondsSaid, volumeBoundsSay, type PageSetPlug } from "./voice-more.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -103,7 +104,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -178,6 +179,7 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
     dogWords: options.dogs === true,
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
+    ...(options.more === undefined ? {} : { voiceMore: { options: () => ({ pages: deps.pageWords?.() ?? null, music: options.more?.music === true, ...(options.more?.sets === undefined ? {} : { sets: options.more.sets }) }), actions: { page: async (id: string, seconds: number) => (phone.push(`page ${id} for ${seconds}`), { say: `It's on the wall for ${secondsSaid(seconds)}.` }), ...(options.more.music === true ? { music: async (what: string) => (phone.push(`music ${what}`), { say: "Paused." }), volume: async (percent: number) => (phone.push(`volume ${percent}`), { say: `The music's at ${percent}%.` }) } : {}), ...(options.more.sets === undefined ? {} : { sets: options.more.sets }) } } }),
     ...(options.ears === false ? {} : { earsGuests: async (on: boolean) => void guestsThrough.push(on) }),
     ...(options.guest === false ? {} : { guest: { open: async () => chatFor("guest") } }),
     ...(options.modes === true ? { modes: { hub: hub.hub, events: modeEvents.items, ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }) }, when: async (said: string) => (whens.push(said), options.when === undefined ? new Date("2026-11-29T18:00:00Z") : options.when) } : {}),
@@ -1086,4 +1088,112 @@ test("with page sets on, a set by name starts a slideshow, the controls steer it
   assert.deepEqual(off.phone, []);
   assert.equal(off.asked.length, 2, "with page sets off the words go to Claude as before");
   await off.end();
+});
+
+test("with JARVIS_VOICE_MORE off, a page for a while, a chain, a timed mode and the music words all go to Claude as before", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: true, projector: true });
+  for (const said of ["Show me the server for a minute.", "Projector on and show me the server.", "Gaming mode for 2 hours.", "Pause the music."]) await chat.say(said);
+  assert.deepEqual(chat.phone, []);
+  assert.deepEqual(chat.hub.sets, []);
+  assert.equal(chat.asked.length, 4);
+  await chat.end();
+});
+
+test("with it on, a page goes up for as long as asked, 10 seconds to ten minutes, and back comes by itself; too long, or a page that isn't there, is refused and nothing opens", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: true, more: {} });
+  await chat.say("Show me the server for 30 seconds.");
+  await chat.say("Open the server for a minute, then go back.");
+  await chat.say("Show me the server then go back.");
+  assert.deepEqual(chat.phone, ["page server for 30", "page server for 60", "page server for 120"]);
+  assert.equal(chat.spoken.at(-2), "It's on the wall for a minute.");
+  await chat.say("Show me the server for 10 minutes.");
+  assert.equal(chat.phone.at(-1), "page server for 600");
+  await chat.say("Show me the server for 15 minutes.");
+  assert.equal(chat.spoken.at(-1), pageForBoundsSay);
+  await chat.say("Show me the server for 5 seconds.");
+  assert.equal(chat.spoken.at(-1), pageForBoundsSay);
+  await chat.say("Open the banana for a minute.");
+  assert.equal(chat.spoken.at(-1), noSuchPageSay);
+  assert.equal(chat.phone.length, 4);
+  assert.equal(chat.asked.length, 0);
+  await chat.end();
+});
+
+test("with it on, two or three code words joined with and or then are each done in turn by their own rules; one that isn't a code word sends the whole thing to Claude", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: true, projector: true, more: { music: true } });
+  await chat.say("Jarvis, projector on and show me the server for a minute.");
+  assert.deepEqual(chat.phone, ["projector on", "page server for 60"]);
+  assert.ok(chat.output().includes("2 short requests, each done in turn by its own rules"), chat.output());
+  await chat.say("Mute the music and set bedtime at 11.");
+  assert.deepEqual(chat.phone.slice(2), ["music pause"]);
+  assert.deepEqual(chat.whens, ["11"]);
+  assert.deepEqual(chat.hub.schedules.map((one) => one.mode), ["bedtime"]);
+  await chat.say("Show me the server, then go back to the main page.");
+  assert.deepEqual(chat.phone.slice(3), ["page server for 120"], "then go back after a page is the page's own end, not a back straight after");
+  await chat.say("Projector off and tell me a joke.");
+  assert.equal(chat.phone.length, 4, "nothing done when one part isn't a code word");
+  assert.ok(chat.asked.at(-1)?.endsWith("Projector off and tell me a joke."));
+  await chat.say("Note this: milk and show me the server.");
+  assert.equal(chat.phone.length, 4, "a note is never split");
+  await chat.end();
+});
+
+test("with it on, a mode for a while is set with its end, a minute to 12 hours, so a mode picked later replaces the end; a voice in guest mode can't", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, more: {} });
+  await chat.say("Gaming mode for 2 hours.");
+  assert.deepEqual(chat.hub.sets.map((one) => [one.mode, one.until]), [["gaming", new Date(now.getTime() + 7_200_000).toISOString()]]);
+  assert.deepEqual(chat.hub.schedules, [], "no timed switch is left behind to end a later mode");
+  assert.equal(chat.spoken.at(-1), "Gaming mode. I'll only speak when you ask. Back to normal today at 12:00.");
+  for (const said of ["Coding mode for 30 hours.", "Coding mode for 30 seconds."]) {
+    await chat.say(said);
+    assert.equal(chat.spoken.at(-1), modeForBoundsSay, said);
+  }
+  assert.equal(chat.hub.sets.length, 1);
+  await chat.say("Bedtime.");
+  assert.deepEqual(chat.hub.sets.at(-1), { mode: "bedtime", until: null, by: "voice" });
+  await chat.type("/guest");
+  await chat.say("Gaming mode for 2 hours.");
+  assert.equal(chat.spoken.at(-1), guestModeRefusedSay);
+  assert.equal(chat.hub.sets.filter((one) => one.mode === "gaming").length, 1);
+  await chat.end();
+});
+
+test("with it on, a mode for a while the hub refuses says the mode couldn't be changed", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, more: {}, fail: { coding: "the hub said: until can be at most 12 hours ahead for coding" } });
+  await chat.say("Coding mode for an hour.");
+  assert.equal(chat.spoken.at(-1), modeFailedSay);
+  assert.ok(chat.output().includes("until can be at most 12 hours ahead for coding"), chat.output());
+  await chat.end();
+});
+
+test("with it on, the music words and the volume work only with music on, the volume is 0 to 100, and in guest mode music, private pages and chains are refused", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: "private", projector: true, more: { music: true } });
+  await chat.say("Set the music volume to 30.");
+  await chat.say("Music volume to 150.");
+  assert.equal(chat.spoken.at(-1), volumeBoundsSay);
+  assert.deepEqual(chat.phone, ["volume 30"]);
+  await chat.type("/guest");
+  await chat.say("Pause the music.");
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.say("Show me the server for a minute.");
+  assert.equal(chat.spoken.at(-1), pagePrivateSay);
+  await chat.say("Projector on and show me the server.");
+  assert.deepEqual(chat.phone, ["volume 30"]);
+  assert.ok(chat.asked.at(-1)?.startsWith("guest: "), "a chain isn't split in a guest chat");
+  await chat.end();
+  const quiet = modeChat({ modes: true, more: {} });
+  await quiet.say("Pause the music.");
+  assert.equal(quiet.asked.length, 1, "without music on, music words are Claude's, who asks by his own rules");
+  await quiet.end();
+});
+
+test("with it on, a page set plugged in gets its every so many seconds, 5 to 600", { timeout: 5_000 }, async () => {
+  const shown: string[] = [];
+  const sets: PageSetPlug = { wordIn: (request) => (request === "show me the morning set" ? { id: "morning" } : null), show: async (id, every) => (shown.push(`${id} ${String(every)}`), { say: "Showing the morning set." }) };
+  const chat = modeChat({ pages: true, more: { sets } });
+  await chat.say("Show me the morning set every 20 seconds.");
+  await chat.say("Show me the morning set every 2 seconds.");
+  assert.equal(chat.spoken.at(-1), everyBoundsSay);
+  assert.deepEqual(shown, ["morning 20"]);
+  await chat.end();
 });

@@ -1,6 +1,16 @@
 export type WallPage = { id: string; title: string; say: readonly string[] };
 
 export const pageShownMs = 120_000;
+export const pageShortestSeconds = 10;
+export const pageLongestSeconds = 600;
+
+export function isPageSeconds(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= pageShortestSeconds && value <= pageLongestSeconds;
+}
+
+export function shownMsOf(page: { shownMs?: number }): number {
+  return page.shownMs ?? pageShownMs;
+}
 export const pageBys = ["words", "jarvis", "wand"] as const;
 export type PageBy = (typeof pageBys)[number];
 

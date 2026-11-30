@@ -6,7 +6,7 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, weatherTopOff } from "./routes.js";
+import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, weatherTopOff } from "./routes.js";
 import { openOnlyPages, pageIds, pageShownMs } from "./pages.js";
 import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
@@ -390,6 +390,46 @@ test("opening a page puts it on the screen's long poll, with who opened it, and 
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page/back", payload: { by: "jarvis" } })).json(), { back: false });
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().backs, 2, "each back is counted, open or not");
+});
+
+test("a page can be opened for its own length: the view says it only when it isn't two minutes, the page goes after it, and the log says the seconds only when asked", async () => {
+  const logs: string[] = [];
+  const { app, clock } = await pagesApp({ logs });
+  const opened = await app.inject({ method: "POST", url: "/wall/page", payload: { page: "backup", by: "words", seconds: 30 } });
+  assert.deepEqual([opened.statusCode, opened.json()], [200, { open: "backup", seconds: 30 }]);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, { id: "backup", by: "words", ageMs: 0, shownMs: 30_000, title: "The backup" });
+  clock.at += 29_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.id, "backup");
+  clock.at += 1_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null, "gone after its 30 seconds");
+  await app.inject({ method: "POST", url: "/wall/page", payload: { page: "backup", by: "words", seconds: 600 } });
+  clock.at += 599_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.shownMs, 600_000, "still up long after two minutes");
+  clock.at += 1_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null, "gone after its 10 minutes");
+  await app.inject({ method: "POST", url: "/wall/page", payload: { page: "backup", by: "words" } });
+  assert.equal("shownMs" in (await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, false, "a plain open is exactly as before");
+  const lines = logs.map((line) => JSON.parse(line) as { page?: Record<string, unknown> }).filter((line) => line.page !== undefined);
+  assert.deepEqual(lines.map((line) => line.page), [{ id: "backup", by: "words", seconds: 30 }, { id: "backup", by: "words", seconds: 600 }, { id: "backup", by: "words" }]);
+});
+
+test("an open-only page's details last as long as the page itself", async () => {
+  const { app, clock } = await pagesApp();
+  await app.inject({ method: "POST", url: "/wall/page", payload: { page: "brain", by: "words", seconds: 300 } });
+  clock.at += 200_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/brain" })).statusCode, 200, "past two minutes, but inside its five");
+  clock.at += 100_000;
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/brain" })).statusCode, 404);
+});
+
+test("seconds must be a whole number from 10 to 600, or the page isn't opened", async () => {
+  const { app } = await pagesApp();
+  for (const seconds of [9, 601, 0, -10, 30.5, "30", null, 3600]) {
+    const response = await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "jarvis", seconds } });
+    assert.deepEqual([response.statusCode, response.json()], [400, pageSecondsWrong], JSON.stringify(seconds));
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
+  for (const seconds of [10, 120, 600]) assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "jarvis", seconds } })).json(), { open: "server", seconds });
 });
 
 test("only a listed page, opened in a known way, is taken", async () => {

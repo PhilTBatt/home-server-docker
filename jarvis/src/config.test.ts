@@ -701,3 +701,11 @@ test("JARVIS_MUSIC_BARS is off unless set to on, left out while off, and needs t
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...ready, JARVIS_MUSIC_BARS: value }), { message: `JARVIS_MUSIC_BARS must be on or off, not "${value}"` });
   for (const missing of [{ JARVIS_WALL: "off" }, { JARVIS_EARS: "push" }]) assert.throws(() => readConfig({ ...ready, ...missing, JARVIS_MUSIC_BARS: "on" }), /needs JARVIS_WALL=on and JARVIS_EARS=wake too/);
 });
+
+test("JARVIS_VOICE_MORE is left out unless it's on, needs the hub's tools, and anything else stops him starting", () => {
+  assert.equal("voiceMore" in readConfig(base), false);
+  assert.equal("voiceMore" in readConfig({ ...base, JARVIS_VOICE_MORE: "off" }), false);
+  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t".repeat(40), JARVIS_VOICE_MORE: "on" }).voiceMore, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_VOICE_MORE: "on" }), /JARVIS_VOICE_MORE is on, but the extra voice commands go through the hub, so it needs JARVIS_HUB_TOOLS=on too/);
+  assert.throws(() => readConfig({ ...base, JARVIS_VOICE_MORE: "yes" }), /JARVIS_VOICE_MORE must be on or off, not "yes"/);
+});

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
   assert.equal(hubServerFile, "/mcp/dist/server.js");
@@ -425,6 +425,25 @@ test("with the wall's pages on, the hub's MCP server is told to give open_wall_p
   for (const tool of ["open_wall_page", "show_cards"]) {
     assert.equal(isHubAction(tool), false, tool);
     assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);
+  }
+});
+
+test("with voice more on, open_wall_page_for and wall_back come only with the wall's pages, the server is told only then, and neither needs a yes or is an action, whatever JARVIS_MUSIC_YES says", () => {
+  const paged = { ...hubServerFor("t"), wallPages: true };
+  const more = { ...paged, voiceMore: true };
+  assert.deepEqual(hubVoiceMoreTools, ["open_wall_page_for", "wall_back"]);
+  assert.deepEqual(actionsEnv(more), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on" });
+  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }, "off, the server isn't told");
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), voiceMore: true }), { MCP_ACTIONS: "off" }, "nothing without the wall's pages");
+  assert.deepEqual(allowedHubTools(more), [...hubReadTools, "open_wall_page", "open_wall_page_for", "wall_back"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t"), voiceMore: true }), hubReadTools);
+  assert.deepEqual(allowedHubTools(paged), [...hubReadTools, "open_wall_page"]);
+  assert.deepEqual(hubWallToolsFor({ wallPages: true, builtPages: true, voiceMore: true }), ["open_wall_page", "show_cards", "open_wall_page_for", "wall_back"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, voiceMore: true }), [...hubReadTools, "open_wall_page", "open_wall_page_for", "wall_back", ...hubNoYesTools, ...hubActionTools]);
+  for (const tool of hubVoiceMoreTools) {
+    assert.equal(isHubAction(tool), false, tool);
+    assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);
+    assert.ok(!hubActionTools.includes(tool) && !hubNoYesTools.includes(tool) && !hubReadTools.includes(tool), tool);
   }
 });
 

@@ -15,6 +15,7 @@ export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern"
 export const hubWallTools = ["open_wall_page"];
 export const hubBuiltTools = ["show_cards"];
 export const hubSlideshowTools = ["start_slideshow", "control_slideshow"];
+export const hubVoiceMoreTools = ["open_wall_page_for", "wall_back"];
 export const defaultMusicYes: MusicYes = "changes";
 export const notDoneNote = "Phil didn't say yes, so it wasn't done";
 export const hubApiUrl = "http://api:3000";
@@ -23,22 +24,22 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
 }
 
 export function actionsEnv(server: HubServer): Record<string, string> {
-  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}) } : {}) };
+  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}) } : {}) };
 }
 
 export function hubServerEnv(server: HubServer): Record<string, string> {
   return { API_TOKEN: server.token, ...actionsEnv(server) };
 }
 
-export function hubWallToolsFor(server: Pick<HubServer, "wallPages" | "builtPages" | "pageSets">): string[] {
-  return server.wallPages === true ? [...hubWallTools, ...(server.builtPages === true ? hubBuiltTools : []), ...(server.pageSets === true ? hubSlideshowTools : [])] : [];
+export function hubWallToolsFor(server: Pick<HubServer, "wallPages" | "builtPages" | "pageSets" | "voiceMore">): string[] {
+  return server.wallPages === true ? [...hubWallTools, ...(server.builtPages === true ? hubBuiltTools : []), ...(server.pageSets === true ? hubSlideshowTools : []), ...(server.voiceMore === true ? hubVoiceMoreTools : [])] : [];
 }
 
 export function allowedHubTools(server: HubServer): string[] {
