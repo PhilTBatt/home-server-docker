@@ -55,3 +55,8 @@ test("the phone asks for GET /forecast/here only when the features list says for
   assert.match(app, /async function loadHere\(\) \{\n  if \(knownFeatures\?\.forecastHere !== true\) return;\n/);
   assert.match(app, /@property \{boolean\} \[forecastHere\]/);
 });
+
+test("the phone asks for GET /commute only when the features list says commute", () => {
+  assert.match(app, /async function loadCommute\(\) \{\n  if \(knownFeatures\?\.commute !== true\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[commute\]/);
+});

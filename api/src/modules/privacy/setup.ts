@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { guideSearchesKept, guideStepsKept, type GuideBook } from "../deals/guides.js";
 import { dealsDir } from "../deals/setup.js";
+import type { Commute } from "../commute/log.js";
+import { commuteFile, keptDays as commuteDays, keptMost as commuteMost } from "../commute/log.js";
 import type { Deckbuilder } from "../deckbuilder/deckbuilder.js";
 import { deckbuilderDir, mostRuns as deckbuilderMost } from "../deckbuilder/deckbuilder.js";
 import type { Devices } from "../devices/devices.js";
@@ -34,9 +36,10 @@ export type StoreParts = {
   football?: WatchedStore;
   dealGuides?: GuideBook;
   jarvis?: JarvisLogDesk;
+  commute?: Commute;
   location?: { reader: Location; keepDays: number };
   deckbuilder?: Deckbuilder;
-  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string };
+  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string };
 };
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
@@ -67,7 +70,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -275,6 +278,23 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       },
       async forget() {
         await reader.forget();
+        return "forgot";
+      },
+    });
+  }
+  if (commute !== undefined) {
+    stores.push({
+      id: "commute",
+      title: "Commute stats",
+      holds: "Each office-day journey: the train planned and taken, minutes late, the change made or missed and minutes lost",
+      kept: `${commuteDays} days, at most ${commuteMost} journeys`,
+      place: "disk",
+      async count() {
+        const held = await commute.kept();
+        return { items: held.journeys, unit: "journeys", bytes: await bytesOn([files.commute ?? commuteFile]), oldest: held.oldest };
+      },
+      async forget() {
+        await commute.forget();
         return "forgot";
       },
     });

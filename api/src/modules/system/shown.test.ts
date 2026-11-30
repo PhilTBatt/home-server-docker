@@ -100,3 +100,9 @@ test("with CONNECTIONS on the features list says connections, so the wall and ph
   assert.equal("connections" in featuresShown(config, false), false);
   assert.equal(featuresShown({ ...config, connections: { on: true } }, false).connections, true);
 });
+
+test("with COMMUTE_STATS on (it needs TRAIN_ALERTS) the features list says commute, so the phone asks for GET /commute only then", () => {
+  assert.equal("commute" in featuresShown({ ...config, commute: { on: true } }, false), false);
+  assert.equal("commute" in featuresShown({ ...config, features: { ...config.features, trainAlerts: true } }, false), false);
+  assert.equal(featuresShown({ ...config, commute: { on: true }, features: { ...config.features, trainAlerts: true } }, false).commute, true);
+});

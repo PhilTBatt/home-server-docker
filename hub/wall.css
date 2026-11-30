@@ -14685,6 +14685,288 @@ body.captioned .lb-season {
   }
 }
 
+.cm-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --cm-ok: var(--mint);
+  --cm-late: var(--warm);
+  --cm-cancelled: #ff6b7a;
+  --cm-line: #1a2333;
+  --cm-said: #b794f6;
+}
+
+.cm-page[hidden] {
+  display: none;
+}
+
+.stage.cm-shown > .system,
+.stage.cm-shown > .jarvis,
+.stage.cm-shown > .top,
+.stage.cm-shown > .clock,
+.stage.cm-shown > .middle,
+.stage.cm-shown > .morning,
+.stage.cm-shown > .quiet {
+  opacity: 0;
+}
+
+.cm-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cm-by,
+.cm-kicker {
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.cm-by {
+  color: var(--cm-said);
+}
+
+.cm-kicker {
+  color: var(--muted);
+}
+
+.cm-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.cm-stats {
+  position: absolute;
+  left: 32px;
+  top: 96px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.cm-stat[hidden] {
+  display: none;
+}
+
+.cm-big {
+  font-family: var(--heading);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cm-big-late {
+  color: var(--cm-late);
+}
+
+.cm-of {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.cm-cancelled {
+  font-size: 15px;
+  color: var(--cm-cancelled);
+}
+
+.cm-rows {
+  position: absolute;
+  left: 404px;
+  right: 32px;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cm-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 12px;
+  border-left: 3px solid var(--cm-tone);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 4px;
+  --cm-tone: var(--cm-ok);
+}
+
+.cm-row.cm-late {
+  --cm-tone: var(--cm-late);
+}
+
+.cm-row.cm-cancelled {
+  --cm-tone: var(--cm-cancelled);
+}
+
+.cm-row.cm-unknown {
+  --cm-tone: var(--grey);
+}
+
+.cm-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cm-day {
+  width: 64px;
+  flex: none;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cm-way {
+  width: 72px;
+  flex: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.cm-trains {
+  font-size: 16px;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.cm-state {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cm-tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-extra {
+  padding-left: 148px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.cm-more,
+.cm-empty {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.cm-months {
+  position: absolute;
+  left: 32px;
+  top: 412px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 150px;
+}
+
+.cm-month-bar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.cm-column {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--cm-line);
+}
+
+.cm-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--cm-late);
+  opacity: 0.45;
+}
+
+.cm-month-now .cm-fill {
+  opacity: 1;
+}
+
+.cm-bar-lost,
+.cm-bar-label {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  min-height: 17px;
+}
+
+.cm-reliable {
+  position: absolute;
+  left: 404px;
+  right: 32px;
+  bottom: 52px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--cm-ok);
+}
+
+.cm-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.cm-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cm-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
 .ld-title,
 .ld-hint {
   display: none;

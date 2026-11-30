@@ -97,6 +97,7 @@
       "mcp__hub__get_steam",
       "mcp__hub__get_trams",
       "mcp__hub__get_play_time",
+      "mcp__hub__get_commute",
       "mcp__hub__get_personal_data",
       "mcp__hub__get_calendar",
       "mcp__hub__get_lockdown",

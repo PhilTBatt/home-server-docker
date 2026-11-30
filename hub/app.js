@@ -19,6 +19,7 @@ import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
+import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
@@ -131,6 +132,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
  * @property {boolean} [playTime]
+ * @property {boolean} [commute]
  * @property {boolean} [privacy]
  * @property {boolean} [projects]
  * @property {boolean} [projectsR9]
@@ -543,6 +545,7 @@ const todayCard = byId("today-card");
 const playTimeCard = byId("playtime-card");
 /** @type {boolean | null} */
 let playTimeOn = null;
+const commuteCard = byId("commute-card");
 const calendarBox = byId("calendar-card");
 const calendarDays = byId("calendar-days");
 const calendarEveryMs = 120_000;
@@ -2397,6 +2400,7 @@ function showHome(features) {
   showDeckbuilder(features.deckbuilder === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
+  commuteCard.hidden = features.commute !== true;
   if (features.morning !== true) morningCard.hidden = true;
   nfcTags.show(features.nfc === true);
   talkButton.hidden = features.talk !== true;
@@ -2419,6 +2423,7 @@ function refreshHome() {
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();
   if (knownFeatures.events === true) loadToday();
   if (playTimeOn !== false) loadPlayTime();
+  if (knownFeatures.commute === true) loadCommute();
   if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {
     calendarAt = Date.now();
     loadCalendar();
@@ -2545,6 +2550,47 @@ function isReminderItem(reminder) {
 function reminderTime(when) {
   const today = when.toDateString() === new Date().toDateString();
   return today ? when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : when.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+async function loadCommute() {
+  if (knownFeatures?.commute !== true) return;
+  /** @type {Response} */
+  let response;
+  try {
+    response = await fetch("/api/commute", { cache: "no-store" });
+  } catch {
+    return;
+  }
+  if (response.status === 404) {
+    commuteCard.hidden = true;
+    return;
+  }
+  const reply = response.ok ? await response.json().catch(() => null) : null;
+  const page = isObject(reply) ? { kind: "commute", ...reply } : null;
+  if (!isCommutePage(page)) return;
+  commuteCard.hidden = false;
+  const view = commuteShown(page);
+  byId("commute-late").textContent = `${view.late} late`;
+  byId("commute-summary").textContent = [view.lateOf.replace(/ were late$/, ""), `${view.lost} lost`, view.changes === "" ? "" : `${view.changes} ${view.changesOf}`, view.cancelled].filter((part) => part !== "").join(" \u00b7 ");
+  byId("commute-list").replaceChildren(
+    ...(view.empty ? [listItem("No journeys recorded this month yet.")] : []),
+    ...view.rows.slice(0, 5).map((row) => {
+      const item = document.createElement("li");
+      item.className = `commute-row commute-${row.tone}`;
+      const when = document.createElement("span");
+      when.className = "commute-when";
+      when.textContent = `${row.day}, ${row.way.toLowerCase()}`;
+      const state = document.createElement("span");
+      state.className = "commute-state";
+      state.textContent = row.late;
+      const what = document.createElement("span");
+      what.className = "commute-what";
+      what.textContent = [row.trains, row.change, row.lost].filter((part) => part !== "").join(" \u00b7 ");
+      item.append(when, state, what);
+      return item;
+    }),
+  );
+  byId("commute-note").textContent = `${view.reliable} ${view.note}`;
 }
 
 async function loadPlayTime() {

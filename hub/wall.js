@@ -51,6 +51,7 @@ import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
+import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
 import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
@@ -87,7 +88,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -731,7 +732,8 @@ function showCard(now) {
   const footballShown = showFootball(open, now);
   const dealsShown = showDealWatch(open, now);
   const connectionsShown = showConnections(open, now);
-  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || connectionsShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const commuteOn = showCommute(open, now);
+  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3712,6 +3714,69 @@ export function render() {
     caption.style.setProperty("--voice", words.colour);
   }
   topTick();
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showCommute(open, now) {
+  const box = byId("commute");
+  const got = open?.page.id === "commute" ? detailsShown(detail, "commute", Date.now()) : null;
+  const page = isCommutePage(got) ? got : null;
+  const on = open !== null && page !== null;
+  stage.classList.toggle("cm-shown", on);
+  box.hidden = !on;
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      byId("cm-rows").replaceChildren();
+      byId("cm-bars").replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("cm-by"), byLine(open.page.by) || "On the wall");
+  byId("cm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = commuteShown(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("cm-month"), view.month);
+  setText(byId("cm-late"), view.late);
+  setText(byId("cm-late-of"), view.lateOf);
+  setText(byId("cm-lost"), view.lost);
+  setText(byId("cm-changes"), view.changes);
+  setText(byId("cm-changes-of"), view.changesOf);
+  byId("cm-change-stat").hidden = view.changes === "";
+  setText(byId("cm-cancelled"), view.cancelled);
+  setText(byId("cm-reliable"), view.reliable);
+  byId("cm-rows").replaceChildren(
+    ...(view.empty ? [line("cm-empty", "No journeys recorded this month yet. One is kept after each office morning's train checks.")] : []),
+    ...view.rows.map((row) => {
+      const one = made("div", `cm-row cm-${row.tone}`);
+      const head = made("div", "cm-row-head");
+      head.append(line("cm-day", row.day), line("cm-way", row.way), line("cm-trains", row.trains), line("cm-state", row.late));
+      one.append(head);
+      const extra = [row.change, row.lost].filter((part) => part !== "").join(" \u00b7 ");
+      if (extra !== "") one.append(line("cm-extra", extra));
+      return one;
+    }),
+    ...(view.more === "" ? [] : [line("cm-more", view.more)]),
+  );
+  byId("cm-bars").replaceChildren(
+    ...view.bars.map((bar) => {
+      const one = made("div", `cm-month-bar${bar.now ? " cm-month-now" : ""}`);
+      const column = made("span", "cm-column");
+      const fill = made("span", "cm-fill");
+      fill.style.height = `${Math.max(bar.pct, bar.lost === "" ? 0 : 4)}%`;
+      column.append(fill);
+      one.append(line("cm-bar-lost", bar.lost), column, line("cm-bar-label", bar.label));
+      return one;
+    }),
+  );
+  setText(byId("cm-note"), view.note);
+  return true;
 }
 
 /**

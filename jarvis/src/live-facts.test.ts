@@ -431,3 +431,8 @@ test("football adds nothing to his live facts, so with FOOTBALL off his instruct
   assert.ok(!liveFacts(all).includes("get_football"));
   assert.ok(!liveFacts(all).includes("Football"));
 });
+
+test("commute stats add nothing to his live facts, so with COMMUTE_STATS off his instructions are as they were; he answers how late the trains were only when asked, through the hub's get_commute tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("commute"));
+  assert.ok(!liveFacts(all).includes("get_commute"));
+});

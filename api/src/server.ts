@@ -26,6 +26,9 @@ import { eveningTramLines, morningTramLines, tramLines } from "./modules/trams/l
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { chooseWatch, createChangeWatch, createOnBoard } from "./modules/trains/change-watch.js";
 import { createLeaveNudge, createLeaveStore, leaveTickMs, teeTrains, trainsOfBoard, trainsOfJourneys, withLeaveTap } from "./modules/trains/leave.js";
+import { commuteTickMs, createCommute, teeCommute, withCommuteTap } from "./modules/commute/log.js";
+import { sightingOfBoard, sightingOfJourneys } from "./modules/commute/record.js";
+import { commuteWaysFor } from "./modules/commute/settings.js";
 import { expiryCheckerFor } from "./modules/expiry/setup.js";
 import { expiringLine } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
@@ -126,7 +129,8 @@ const leaveNudge = leaveSettings === undefined
       warn: (message) => app.log.warn(message),
       store: createLeaveStore(join(dataDir, "leave-nudge.json")),
     });
-const onBoard = config.features.trainAlerts && (config.trainWatch?.change === true || leaveNudge !== undefined) ? withLeaveTap(createOnBoard(), leaveNudge) : undefined;
+const commute = config.features.trainAlerts && config.commute?.on === true ? createCommute(commuteWaysFor({ trains: config.trains, alerts: config.trainAlerts, leave: config.leave, home: config.trainWatch?.home ?? null }), { note: (facts, line) => app.log.warn({ commute: facts }, line) }) : undefined;
+const onBoard = config.features.trainAlerts && (config.trainWatch?.change === true || leaveNudge !== undefined) ? withLeaveTap(withCommuteTap(createOnBoard(), commute), leaveNudge) : undefined;
 
 const expiryChecker = config.features.expiryAlerts
   ? expiryCheckerFor(config, {
@@ -239,7 +243,7 @@ const suggester = lockdown !== undefined && tally !== undefined ? createSuggeste
 const location = config.location === undefined ? undefined : createLocation(config.location, { store: createLocationStore(), feed: events, mode: () => modes?.view().mode ?? null, log: (facts) => app.log.info({ location: facts }, "where you are") });
 
 const app = await buildApp({ logger: true, config, location, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
-if (inLab) app.log.warn({ lab: 1 }, "lab mode: every outside address goes to the stand-in");
+if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);
@@ -452,8 +456,8 @@ if (config.features.trainAlerts) {
     info: (message) => app.log.info(message),
   };
   const journey = config.trains.journey;
-  const morningBoard = teeTrains(boardForAlerts(config.trains), leaveNudge, trainsOfBoard);
-  const morningJourneys = teeTrains(journeysForAlerts(config.trains), leaveNudge, trainsOfJourneys);
+  const morningBoard = teeCommute(teeTrains(boardForAlerts(config.trains), leaveNudge, trainsOfBoard), commute, "morning", sightingOfBoard);
+  const morningJourneys = teeCommute(teeTrains(journeysForAlerts(config.trains), leaveNudge, trainsOfJourneys), commute, "morning", sightingOfJourneys);
   const change = config.trainWatch?.change === true;
   const walk = journey?.walk ?? 0;
   const morningHooks: AlertHooks = trams === undefined ? hooks : { ...hooks, more: tramLines(trams, (view, seen, now) => morningTramLines(seen, view, config.trainAlerts, walk, now)) };
@@ -462,7 +466,9 @@ if (config.features.trainAlerts) {
   const homeJourney = home?.trains.journey;
   const homeHooks: AlertHooks = { ...hooks, settings: home?.alerts ?? config.trainAlerts, ...(trams === undefined ? {} : { more: tramLines(trams, (view) => eveningTramLines(view)) }) };
   const homeWalk = homeJourney?.walk ?? 0;
-  const checkHome = home === null ? null : chooseWatch({ journey: homeJourney !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...homeHooks, board: boardForAlerts(home.trains) }), change: (tap) => createChangeWatch({ ...homeHooks, boards: journeysForAlerts(home.trains), walk: homeWalk, onBoard: tap }), journeys: () => createJourneyAlerts({ ...homeHooks, boards: journeysForAlerts(home.trains), walk: homeWalk }) });
+  const homeBoard = home === null ? null : teeCommute(boardForAlerts(home.trains), commute, "evening", sightingOfBoard);
+  const homeJourneys = home === null ? null : teeCommute(journeysForAlerts(home.trains), commute, "evening", sightingOfJourneys);
+  const checkHome = home === null || homeBoard === null || homeJourneys === null ? null : chooseWatch({ journey: homeJourney !== undefined, change, onBoard }, { board: () => createTrainAlerts({ ...homeHooks, board: homeBoard }), change: (tap) => createChangeWatch({ ...homeHooks, boards: homeJourneys, walk: homeWalk, onBoard: tap }), journeys: () => createJourneyAlerts({ ...homeHooks, boards: homeJourneys, walk: homeWalk }) });
   const runTrainCheck = () => {
     if (shut()) return;
     checkTrains(new Date()).catch((error: unknown) => {
@@ -483,6 +489,14 @@ if (config.features.trainAlerts) {
     };
     runLeave();
     setInterval(runLeave, leaveTickMs);
+  }
+  if (commute !== undefined) {
+    const runCommute = () => {
+      commute.tick(new Date()).catch((error: unknown) => {
+        app.log.error(error, "commute stats failed");
+      });
+    };
+    setInterval(runCommute, commuteTickMs);
   }
 }
 

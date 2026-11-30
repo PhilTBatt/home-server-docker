@@ -85,6 +85,7 @@ const readPaths: Record<string, string> = {
   get_football: "/football",
   get_connections: "/connections",
   get_personal_data: "/privacy",
+  get_commute: "/commute",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1560,5 +1561,17 @@ test("get_forecast_here asks GET /forecast/here, returns it as text, and says it
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_forecast_here", {});
   assert.deepEqual(fake.calls, ["GET /forecast/here"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_commute asks GET /commute, returns it as text, and says late is 5 minutes, it's for when he asks, trams aren't counted, it's no Delay Repay helper, its switch and its 404", async () => {
+  const page = { at: "2026-12-02T20:00:00.000Z", month: "2026-12", lateFrom: 5, stats: { month: "2026-12", journeys: 1, known: 1, trains: 1, late: 1, cancelled: 0, lost: 7, changes: null, reliable: null }, months: [], journeys: [], today: [], kept: { journeys: 1, from: "2026-12-02" }, trams: "not counted" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_commute");
+  for (const words of [/late at 5 minutes or more/, /only when he asks/, /tram \(always null/, /never a station's name/, /isn't a Delay Repay helper/, /It only reads/, /COMMUTE_STATS, off by default, needs TRAIN_ALERTS/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_commute", {});
+  assert.deepEqual(fake.calls, ["GET /commute"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
