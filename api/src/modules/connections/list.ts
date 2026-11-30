@@ -1,0 +1,31 @@
+import type { Config } from "../../config.js";
+import { sourcesOf } from "../forecast/settings.js";
+import { openXblLimitPerHour } from "../xbox/settings.js";
+
+export const limitPers = ["hour", "day"] as const;
+export type LimitPer = (typeof limitPers)[number];
+export type ConnectionLimit = { most: number; per: LimitPer };
+export type Connection = { id: string; name: string; hosts: readonly string[]; switches: readonly string[]; on: (config: Config) => boolean; limit?: ConnectionLimit; expiry?: readonly string[] };
+
+export const metOfficeLimitPerDay = 360;
+
+export const connectionList: readonly Connection[] = [
+  { id: "steam", name: "Steam", hosts: ["api.steampowered.com"], switches: ["STEAM"], on: (config) => config.steam?.on === true },
+  { id: "xbox", name: "Xbox (OpenXBL)", hosts: ["xbl.io"], switches: ["XBOX"], on: (config) => config.xbox?.on === true, limit: { most: openXblLimitPerHour, per: "hour" }, expiry: ["openxbl", "xbox"] },
+  { id: "google", name: "Google (and YouTube's API)", hosts: ["accounts.google.com", "googleapis.com"], switches: ["GOOGLE_CALENDAR", "GMAIL", "LIBRARY_YOUTUBE"], on: (config) => config.google?.on === true || (config.library?.youtube ?? null) !== null },
+  { id: "youtube", name: "YouTube pictures", hosts: ["ytimg.com", "youtube.com"], switches: ["LIBRARY_YOUTUBE"], on: (config) => (config.library?.youtube ?? null) !== null },
+  { id: "github", name: "GitHub", hosts: ["api.github.com"], switches: ["GITHUB", "CATCH_UP", "PROJECTS"], on: (config) => config.github.on || config.features.catchUp || config.projects.repos.length > 0 },
+  { id: "spotify", name: "Spotify", hosts: ["accounts.spotify.com", "api.spotify.com"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
+  { id: "tfgm", name: "Trams (TfGM)", hosts: ["tfgm.com"], switches: ["TRAMS"], on: (config) => config.trams !== undefined },
+  { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["TRAINS", "TRAIN_ALERTS"], on: (config) => config.features.trains || config.features.trainAlerts, expiry: ["rail data"] },
+  { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },
+  { id: "metoffice", name: "Met Office", hosts: ["metoffice.gov.uk"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("metoffice"), limit: { most: metOfficeLimitPerDay, per: "day" }, expiry: ["met office", "metoffice"] },
+  { id: "ebay", name: "eBay", hosts: ["ebay.com"], switches: ["DEALS"], on: (config) => config.features.deals },
+  { id: "hotukdeals", name: "HotUKDeals feed", hosts: ["hotukdeals.com"], switches: ["DEALS"], on: (config) => config.features.deals },
+  { id: "football", name: "Football (football-data.org)", hosts: ["football-data.org"], switches: ["FOOTBALL"], on: (config) => config.football?.on === true },
+  { id: "ntfy", name: "Phone alerts (ntfy)", hosts: ["ntfy.sh"], switches: ["ALERTS", "DAILY_SUMMARY"], on: (config) => config.ntfyTopic !== "" },
+  { id: "healthchecks", name: "Healthchecks", hosts: ["hc-ping.com", "healthchecks.io"], switches: ["HEARTBEAT"], on: (config) => config.features.heartbeat },
+  { id: "tailscale", name: "Tailscale", hosts: ["api.tailscale.com"], switches: ["NETWORK_TAILSCALE"], on: (config) => config.network.tailscale },
+  { id: "dockerhub", name: "Docker Hub", hosts: ["docker.io"], switches: ["UPDATE_WATCH"], on: (config) => config.updateWatch?.on === true, expiry: ["docker hub"] },
+  { id: "ghcr", name: "GitHub images", hosts: ["ghcr.io"], switches: ["UPDATE_WATCH"], on: (config) => config.updateWatch?.on === true, expiry: ["ghcr"] },
+];

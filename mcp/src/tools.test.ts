@@ -82,6 +82,7 @@ const readPaths: Record<string, string> = {
   get_library_shelves: "/library",
   get_youtube: "/library/youtube",
   get_football: "/football",
+  get_connections: "/connections",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1457,4 +1458,16 @@ test("get_deal_page asks GET /deals/ai/page, so eBay's prices reach Claude and J
   await callTool("get_deal_page", {});
   assert.deepEqual(api.calls, ["GET /deals/ai/page"]);
   for (const words of [/DEALS_PAGE, off by default/, /404/, /never includes a listing/, /DEALS_AI/, /his own numbers, never eBay's/]) assert.match(tool.description ?? "", words);
+});
+
+test("get_connections asks GET /connections and says what it covers, that it's since the API started, by host only, never keys, the limits, that it only reads, when to use it, its switch and its 404", async () => {
+  const page = { since: "2026-11-30T08:00:00.000Z", allWorking: true, summary: "All 2 connections that are on are working.", connections: [] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_connections");
+  for (const words of [/Steam, Xbox \(OpenXBL\), Google, GitHub, Spotify/, /by host only, in memory/, /since the API last started/, /not asked since the API started/, /fixed plain words/, /OpenXBL's 150 an hour and the Met Office's 360 a day/, /from the expiry list/, /Keys, tokens and addresses beyond the host are never kept or given/, /It only reads/, /are all my connections working\?/, /CONNECTIONS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_connections", {});
+  assert.deepEqual(fake.calls, ["GET /connections"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });

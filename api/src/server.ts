@@ -62,6 +62,7 @@ import { holdWaitingChores, pauseChoresWith } from "./modules/chores/chores.js";
 import { createSuggester, suggestTickMs } from "./modules/lockdown/suggest.js";
 import { lockWith } from "./modules/notify/notifier.js";
 import { createTally } from "./modules/wall/security.js";
+import { createConnectionStatus, watchFetches } from "./modules/connections/status.js";
 
 const config = readConfig(process.env);
 const lockdown = config.lockdown?.on === true
@@ -81,6 +82,8 @@ if (lockdown !== undefined) {
   lockWith(shut);
   pauseChoresWith(shut);
 }
+const connections = config.connections?.on === true ? createConnectionStatus() : undefined;
+if (connections !== undefined) watchFetches(connections);
 const events = config.features.events
   ? createEventFeed({
       store: createEventStore(undefined, { keepYesterday: config.diary?.on === true }),
@@ -228,7 +231,7 @@ const patterns = config.patterns?.on === true && events !== undefined
 const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams });
+const app = await buildApp({ logger: true, config, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);

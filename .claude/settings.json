@@ -101,6 +101,7 @@
       "mcp__hub__get_library_title",
       "mcp__hub__get_youtube",
       "mcp__hub__get_football",
+      "mcp__hub__get_connections",
       "WebSearch",
       "WebFetch(domain:www.dell.com)",
       "WebFetch(domain:dl.dell.com)",

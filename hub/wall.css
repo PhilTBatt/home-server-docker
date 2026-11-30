@@ -14427,6 +14427,264 @@ body.captioned .lb-season {
   transform-origin: left;
 }
 
+.cn-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --cn-line: #1a2333;
+  --cn-ground: #03060a;
+  --cn-dim: #8a96a8;
+}
+
+.cn-page[hidden] {
+  display: none;
+}
+
+.stage.cn-shown > .system,
+.stage.cn-shown > .jarvis,
+.stage.cn-shown > .top,
+.stage.cn-shown > .clock,
+.stage.cn-shown > .middle,
+.stage.cn-shown > .morning,
+.stage.cn-shown > .quiet {
+  opacity: 0;
+}
+
+.cn-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cn-by {
+  font-size: 14px;
+  color: var(--yellow);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.cn-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.cn-summary {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 84px;
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--soft);
+}
+
+.cn-summary.cn-tone-ok {
+  color: var(--mint);
+}
+
+.cn-summary.cn-tone-look {
+  color: var(--yellow);
+}
+
+.cn-summary.cn-tone-failing {
+  color: var(--warm);
+}
+
+.cn-tiles {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 148px;
+  bottom: 64px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(140px, auto);
+  align-content: start;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.cn-tiles.cn-many {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cn-tile {
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--cn-line);
+  border-top: 4px solid var(--grey);
+  background: var(--cn-ground);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--cn-dim);
+}
+
+.cn-tile.cn-ok {
+  border-top-color: var(--mint);
+}
+
+.cn-tile.cn-failing {
+  border-top-color: var(--warm);
+}
+
+.cn-tile.cn-look {
+  border-color: var(--yellow);
+}
+
+.cn-tile.cn-look.cn-failing {
+  border-color: var(--warm);
+}
+
+.cn-tile.cn-off {
+  opacity: 0.5;
+}
+
+.cn-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cn-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--grey);
+}
+
+.cn-dot-ok {
+  background: var(--mint);
+}
+
+.cn-dot-failing {
+  background: var(--warm);
+}
+
+.cn-dot-waiting {
+  background: var(--soft);
+}
+
+.cn-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cn-state {
+  font-family: var(--heading);
+  font-size: 18px;
+  color: var(--soft);
+}
+
+.cn-ok .cn-state {
+  color: var(--mint);
+}
+
+.cn-failing .cn-state,
+.cn-why {
+  color: var(--warm);
+}
+
+.cn-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cn-meter-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cn-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+}
+
+.cn-meter.cn-near .cn-meter-fill {
+  background: var(--yellow);
+}
+
+.cn-meter.cn-near .cn-meter-text,
+.cn-expiry.cn-near {
+  color: var(--yellow);
+}
+
+.cn-switches {
+  margin-top: auto;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.cn-guest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 330px;
+  margin: 0;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 22px;
+  color: var(--yellow);
+}
+
+.cn-note {
+  position: absolute;
+  left: 32px;
+  right: 200px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.cn-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cn-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-page {
+    animation: none;
+  }
+}
+
 .ld-title,
 .ld-hint {
   display: none;

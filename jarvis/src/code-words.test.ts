@@ -758,3 +758,10 @@ test("with the deal watcher's page listed, show me the deal watcher opens it, an
   for (const said of ["Is anything worth buying?", "Any good deals today?", "What's the cheapest RAM right now?", "What's my normal price for the SSD?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("Show me the deal watcher"), null, "and without the pages it's Claude's, as before");
 });
+
+test("with the connections page listed, show me my connections opens it, and are all my connections working stays Claude's to answer from get_connections", () => {
+  const listed: WallPageWords[] = [{ id: "connections", title: "Your connections", say: ["show me my connections", "show me the connections", "show me my accounts"], private: false }];
+  for (const said of ["Show me my connections.", "Jarvis, show me the connections", "Can you show me my accounts?"]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "connections" }, said);
+  for (const said of ["Are all my connections working?", "Is Steam working?", "Why isn't the forecast working?", "Which connections are failing?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
+  assert.equal(codeWordIn("Show me my connections"), null, "and without the pages it's Claude's, as before");
+});

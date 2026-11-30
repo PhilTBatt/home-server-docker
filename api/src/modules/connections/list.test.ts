@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { readConfig } from "../../config.js";
+import { openXblLimitPerHour } from "../xbox/settings.js";
+import { connectionList, limitPers, metOfficeLimitPerDay } from "./list.js";
+import { hostMatches, isOutside } from "./status.js";
+
+const sourceFolder = new URL("../../../src/", import.meta.url).pathname;
+const off = { API_TOKEN: "test-token", QBIT_API_KEY: "test-qbit-key", JELLYFIN_API_KEY: "test-jellyfin-key", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", LOGIN_GUARD: "off" };
+
+function sources(folder: string): string[] {
+  return readdirSync(folder).flatMap((name) => {
+    const path = join(folder, name);
+    if (statSync(path).isDirectory()) return sources(path);
+    return name.endsWith(".ts") && !name.endsWith(".test.ts") && !name.includes("stand-in") ? [path] : [];
+  });
+}
+
+test("each connection is one entry with a short id, a name, its hosts, the switches it's behind and its limit, and no two share an id or a host", () => {
+  const ids = connectionList.map((one) => one.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const one of connectionList) {
+    assert.match(one.id, /^[a-z][a-z0-9]{1,19}$/, one.id);
+    assert.ok(one.name.length > 0 && one.name.length <= 40, one.id);
+    assert.ok(one.hosts.length > 0, one.id);
+    for (const host of one.hosts) assert.match(host, /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, host);
+    assert.ok(one.switches.length > 0, one.id);
+    for (const name of one.switches) assert.match(name, /^[A-Z][A-Z0-9_]+$/, name);
+    if (one.limit !== undefined) assert.ok(Number.isInteger(one.limit.most) && one.limit.most > 0 && limitPers.includes(one.limit.per), one.id);
+    for (const word of one.expiry ?? []) assert.match(word, /^[a-z][a-z -]{2,19}$/, word);
+  }
+  for (const [i, one] of connectionList.entries()) for (const other of connectionList.slice(i + 1)) for (const host of one.hosts) for (const theirs of other.hosts) assert.ok(!hostMatches(host, theirs) && !hostMatches(theirs, host), `${one.id} and ${other.id} overlap`);
+});
+
+test("every switch a connection names is one api/.env reads", () => {
+  const config = [join(sourceFolder, "config.ts"), ...sources(join(sourceFolder, "modules")).filter((path) => path.endsWith("/settings.ts"))].map((path) => readFileSync(path, "utf8")).join("\n");
+  for (const one of connectionList) for (const name of one.switches) assert.ok(config.includes(`"${name}"`), `${one.id}: ${name}`);
+});
+
+test("the trams, football and YouTube each have their own line, and the YouTube API's calls count under Google's", () => {
+  assert.deepEqual(["tfgm", "football", "youtube"].map((id) => connectionList.find((one) => one.id === id)?.hosts), [["tfgm.com"], ["football-data.org"], ["ytimg.com", "youtube.com"]]);
+  assert.ok(connectionList.find((one) => one.id === "google")?.switches.includes("LIBRARY_YOUTUBE"));
+  assert.equal(connectionList.filter((one) => one.id === "hotukdeals").length, 1);
+});
+
+test("the limits are OpenXBL's 150 an hour and the Met Office's 360 a day", () => {
+  assert.deepEqual(connectionList.find((one) => one.id === "xbox")?.limit, { most: openXblLimitPerHour, per: "hour" });
+  assert.equal(openXblLimitPerHour, 150);
+  assert.deepEqual(connectionList.find((one) => one.id === "metoffice")?.limit, { most: metOfficeLimitPerDay, per: "day" });
+  assert.equal(metOfficeLimitPerDay, 360);
+});
+
+test("with every switch off, every connection says it's off; each one's own switch turns it on", () => {
+  const config = readConfig(off);
+  assert.deepEqual(connectionList.filter((one) => one.on(config)).map((one) => one.id), []);
+  const on = (more: Record<string, string>) => connectionList.filter((one) => one.on(readConfig({ ...off, ...more }))).map((one) => one.id);
+  assert.deepEqual(on({ HEARTBEAT: "on", HEALTHCHECK_URL: "https://hc-ping.com/not-a-real-check" }), ["healthchecks"]);
+  assert.deepEqual(on({ ALERTS: "on", NTFY_TOPIC: "made-up-topic" }), ["ntfy"]);
+  assert.deepEqual(on({ CATCH_UP: "on" }), ["github"]);
+  assert.deepEqual(on({ CHORES: "on", UPDATE_WATCH: "on" }), ["dockerhub", "ghcr"]);
+  assert.deepEqual(on({ FORECAST: "on", FORECAST_LATITUDE: "51.50", FORECAST_LONGITUDE: "-0.12" }), ["openmeteo"]);
+});
+
+test("every outside address written in the API's code belongs to a listed connection, so a new one can't be missed", () => {
+  const found = new Map<string, string>();
+  for (const path of sources(sourceFolder)) {
+    const text = readFileSync(path, "utf8");
+    for (const match of text.matchAll(/https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g)) found.set(match[1], path.slice(sourceFolder.length));
+  }
+  const missed = [...found.entries()].filter(([host]) => isOutside(host) && !/(?:^|\.)example\.(?:org|com|net)$|^(?:www\.)?w3\.org$/.test(host) && !connectionList.some((one) => one.hosts.some((listed) => hostMatches(host, listed))));
+  assert.deepEqual(missed.map(([host]) => host), ["github.com"], "github.com is only the release notes' links the image watcher shows, never asked; for anything else add a line to connectionList in api/src/modules/connections/list.ts");
+});

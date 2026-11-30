@@ -18,6 +18,8 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawWindow: (box: HTMLElement, view: WindowView) => void, forgetWindow: (box: HTMLElement) => void }} WindowDrawer
  * @typedef {{ drawLibrary: (box: HTMLElement, view: import("./wall-library.js").LibraryView) => void, forgetLibrary: (box: HTMLElement) => void }} LibraryDrawer
  * @typedef {{ drawFootball: (box: HTMLElement, view: import("./wall-football.js").FootballPageView) => void, forgetFootball: (box: HTMLElement) => void }} FootballDrawer
+ * @typedef {import("./wall-connections.js").ConnectionsView} ConnectionsView
+ * @typedef {{ drawConnections: (box: HTMLElement, view: ConnectionsView) => void, forgetConnections: (box: HTMLElement) => void }} ConnectionsDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -220,4 +222,12 @@ export function isFootballDrawer(views) {
  */
 export function isDealWatchDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawDealWatch?: unknown }} */ (views).drawDealWatch) === "function" && typeof (/** @type {{ forgetDealWatch?: unknown }} */ (views).forgetDealWatch) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is ConnectionsDrawer}
+ */
+export function isConnectionsDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawConnections?: unknown }} */ (views).drawConnections) === "function" && typeof (/** @type {{ forgetConnections?: unknown }} */ (views).forgetConnections) === "function";
 }

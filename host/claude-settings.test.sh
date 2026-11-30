@@ -28,6 +28,7 @@ check "play_library asks before a Jellyfin app is told to play" "1" "$(count '"m
 check "search_youtube asks, since each search spends one of the hub's 50 a day" "1" "$(count '"mcp__hub__search_youtube"')"
 check "the library's read tools are allowed ahead" "4" "$(grep -c -E '"mcp__hub__(get_library_shelves|search_library|get_library_title|get_youtube)"' <<< "$settings")"
 check "show_library_title isn't allowed ahead, so Claude Code asks before putting a title on the wall" "0" "$(count '"mcp__hub__show_library_title"')"
+check "get_connections is allowed, since it holds counts and times only" "1" "$(count '"mcp__hub__get_connections"')"
 check "Claude Code is still told not to read the Google tokens" "1" "$(count '"Read(./google/**)"')"
 
 echo "$passed passed, $failed failed"

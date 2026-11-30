@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -205,4 +205,19 @@ test("the deal watcher's page is drawn only by a file with both of its drawing f
   assert.match(shown, /preactPages\.viewsFor\(state\.picture, "wall-dealwatch-view"\)/);
   assert.match(shown, /const shown = open !== null && page !== null && drawer !== null;/, "with no Preact drawing it stays hidden and the card says it's being read");
   assert.match(shown, /loaded\.forgetDealWatch\(byId\("dw-rows"\)\)/);
+});
+
+test("the connections page uses a views file only when it has both of its drawing functions", () => {
+  assert.equal(isConnectionsDrawer({ drawConnections: () => {}, forgetConnections: () => {} }), true);
+  for (const views of [null, {}, drawer, { drawConnections: () => {} }, { forgetConnections: () => {} }, { drawConnections: "x", forgetConnections: () => {} }]) assert.equal(isConnectionsDrawer(views), false);
+});
+
+test("the wall draws the connections' tiles through Preact only, asks for them only for that page, and takes them down when it closes", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showConnections("), wall.indexOf("function showMail("));
+  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-connections-view"\);/);
+  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
+  assert.match(body, /if \(drawer !== null\) drawer\.drawConnections\(byId\("cn-tiles"\), view\);/);
+  assert.ok(body.indexOf("loaded.forgetConnections(") < body.indexOf('byId("cn-tiles").replaceChildren()'), "forgotten before the box is emptied");
+  assert.ok(body.indexOf("viewsFor(") > body.indexOf("return false;"), "not asked for while the page is shut");
 });

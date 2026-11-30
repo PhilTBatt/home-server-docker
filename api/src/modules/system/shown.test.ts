@@ -95,3 +95,8 @@ test("with DEALS_PAGE on the features list says dealsPage, so the phone asks for
   assert.equal(featuresShown({ ...config, features: { ...config.features, deals: true }, deals: { ...config.deals, page: true } }, false).dealsPage, true);
   assert.equal("dealsPage" in featuresShown({ ...config, features: { ...config.features, deals: false }, deals: { ...config.deals, page: true } }, false), false);
 });
+
+test("with CONNECTIONS on the features list says connections, so the wall and phone know the page is there", () => {
+  assert.equal("connections" in featuresShown(config, false), false);
+  assert.equal(featuresShown({ ...config, connections: { on: true } }, false).connections, true);
+});

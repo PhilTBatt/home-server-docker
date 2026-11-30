@@ -162,7 +162,7 @@ test("with it on, each project is listed with its words, opened by voice, by Jar
     { id: "projecta", title: "card-game", say: ["show me card game", "show me the card game project", "show me my card game project", "show me project card game"], private: false },
     { id: "projectb", title: "SmallNet", say: ["show me small net", "show me the small net project", "show me my small net project", "show me project small net"], private: false },
   ]);
-  assert.equal(pages.length, wallPages.filter((page) => !["network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch"].includes(page.id)).length + 2);
+  assert.equal(pages.length, wallPages.filter((page) => !["network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections"].includes(page.id)).length + 2);
   const map = await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projects", by: "words" } });
   assert.deepEqual([map.statusCode, map.json().open], [200, "projects"]);
   let details = (await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details;

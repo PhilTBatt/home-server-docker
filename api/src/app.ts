@@ -186,9 +186,13 @@ import { officeRoutes } from "./modules/office/routes.js";
 import { lockdownRoutes } from "./modules/lockdown/routes.js";
 import type { Lockdown } from "./modules/lockdown/lockdown.js";
 import { lockedWallReads, wallLockedOut, withLockdown } from "./modules/lockdown/gate.js";
+import { connections as connectionsRoutes } from "./modules/connections/routes.js";
+import { createConnectionStatus, type ConnectionStatus } from "./modules/connections/status.js";
+import { connectionsView, type ConnectionsView } from "./modules/connections/view.js";
+import { connectionsPage } from "./modules/wall/connections.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library; connections?: ConnectionStatus }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -429,6 +433,13 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const trainSeen = createTrainSeen();
   const growthRead = features.wall && options.config.wall.cityGrowth === true ? async () => growthPage(await (options.decisions ?? readRecords)().catch(() => null), new Date()) : undefined;
   app.register(growthRoutes, { prefix: "/city/growth", growth: growthRead });
+  const connectionStatus = options.config.connections?.on === true ? (options.connections ?? createConnectionStatus()) : undefined;
+  const connectionsRead = connectionStatus === undefined ? undefined : async (): Promise<ConnectionsView> => {
+    const now = new Date();
+    const expiries = expiryChecker === undefined ? null : await expiryChecker.list(now).catch(() => "failed" as const);
+    return connectionsView(connectionStatus, options.config, Array.isArray(expiries) ? expiries : null, expiries === null ? "off" : expiries === "failed" ? "failed" : "ok", now.getTime());
+  };
+  app.register(connectionsRoutes, { prefix: "/connections", read: connectionsRead });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
     train: trainsShown === undefined ? undefined : leaveR9 ? async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day) : async () => trainPage(await trainsShown()),
@@ -464,6 +475,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     media: mediaReader === undefined ? undefined : async () => mediaReader.page(),
     weather: forecastReader === undefined || !options.config.wall.weather ? undefined : async () => weatherPage(forecastReader.read()),
     github: githubReader === undefined ? undefined : async () => githubPage(githubReader.read(), guestNow()),
+    connections: connectionsRead === undefined || options.config.wall.preact !== true ? undefined : async () => connectionsPage(await connectionsRead(), guestNow()),
     memory: memoryRead === undefined ? undefined : async () => memoryPage(memoryUse(await memoryRead().catch(() => null))),
     devices: devicesTracker === undefined ? undefined : async () => devicesTracker.page(guestNow(), devicesNetwork),
     explorer: explorerReader === undefined ? undefined : async () => explorerReader.page(guestNow()),

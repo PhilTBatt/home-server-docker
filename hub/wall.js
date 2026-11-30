@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -56,6 +56,7 @@ import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gamin
 import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
+import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -86,7 +87,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "pj-shown", "cal-shown", "gm-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -729,7 +730,8 @@ function showCard(now) {
   const libraryShown = showLibrary(open, now);
   const footballShown = showFootball(open, now);
   const dealsShown = showDealWatch(open, now);
-  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const connectionsShown = showConnections(open, now);
+  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || connectionsShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2761,6 +2763,44 @@ function showDealWatch(open, now) {
   setText(byId("dw-note"), view.note);
   box.classList.toggle("dw-private", view.guest !== "");
   drawer.drawDealWatch(byId("dw-rows"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showConnections(open, now) {
+  const box = byId("connections");
+  const page = open?.page.id === "connections" ? readConnectionsPage(detailsShown(detail, "connections", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("cn-shown", shown);
+  box.hidden = !shown;
+  const loaded = preactPages.loaded("wall-connections-view");
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      if (isConnectionsDrawer(loaded)) loaded.forgetConnections(byId("cn-tiles"));
+      byId("cn-tiles").replaceChildren();
+      for (const id of ["cn-summary", "cn-guest", "cn-note"]) setText(byId(id), "");
+    }
+    return false;
+  }
+  setText(byId("cn-by"), byLine(open.page.by) || "On the wall");
+  byId("cn-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-connections-view");
+  const drawer = isConnectionsDrawer(views) ? views : null;
+  const view = connectionsView(page);
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("cn-summary"), view.summary);
+  byId("cn-summary").className = `cn-summary cn-tone-${view.tone}`;
+  setText(byId("cn-guest"), view.guest);
+  setText(byId("cn-note"), view.note);
+  byId("cn-tiles").classList.toggle("cn-many", view.tiles.length > connectionsFitFive);
+  if (drawer !== null) drawer.drawConnections(byId("cn-tiles"), view);
   return true;
 }
 
