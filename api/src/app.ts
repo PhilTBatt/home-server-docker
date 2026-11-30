@@ -109,6 +109,9 @@ import { createDevices, type Devices } from "./modules/devices/devices.js";
 import { devices as devicesRoutes } from "./modules/devices/routes.js";
 import { createExplorer, type Explorer } from "./modules/explorer/explorer.js";
 import { explorer as explorerRoutes } from "./modules/explorer/routes.js";
+import { createSteam } from "./modules/steam/read.js";
+import { steam } from "./modules/steam/routes.js";
+import type { Steam } from "./modules/steam/types.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -136,7 +139,7 @@ import type { OfficeDays } from "./modules/office/days.js";
 import { officeRoutes } from "./modules/office/routes.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -293,6 +296,9 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(devicesRoutes, { prefix: "/devices", devices: devicesTracker, guest: () => guestNow(), network: devicesNetwork });
   const explorerReader = options.config.explorer.on && devicesTracker !== undefined ? (options.explorer ?? createExplorer({ devices: devicesTracker })) : undefined;
   app.register(explorerRoutes, { prefix: "/explorer", explorer: explorerReader, guest: () => guestNow() });
+  const steamSettings = options.config.steam;
+  const steamReader = steamSettings?.on === true ? (options.steam ?? createSteam(steamSettings, { log: (facts) => app.log.info({ steam: facts }, "read steam") })) : undefined;
+  app.register(steam, { prefix: "/steam", steam: steamReader });
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
   const memoryRead = beszelRead === undefined || options.config.memoryWatch?.on !== true ? undefined : beszelRead;
   app.register(memoryWatch, { prefix: "/memory-watch", read: memoryRead });

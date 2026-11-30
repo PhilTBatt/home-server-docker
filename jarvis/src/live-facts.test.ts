@@ -359,3 +359,9 @@ test("the explorer adds nothing to his live facts, so with EXPLORER off his inst
   assert.ok(!liveFacts(all).includes("get_explorer"));
   assert.ok(!liveFacts(all).includes("mDNS"));
 });
+
+test("Steam adds nothing to his live facts, so with STEAM off his instructions are as they were; he finds what Phil's been playing through the hub's get_steam tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("Steam"));
+  assert.ok(!liveFacts(all).includes("get_steam"));
+  assert.ok(!liveFacts(all).includes("Steam"));
+});

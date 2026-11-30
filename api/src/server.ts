@@ -3,6 +3,7 @@ import { buildApp } from "./app.js";
 import { createGithub } from "./modules/github/read.js";
 import { createDevices } from "./modules/devices/devices.js";
 import { checkEveryMs as devicesEveryMs } from "./modules/devices/settings.js";
+import { createSteam } from "./modules/steam/read.js";
 import { batchWith, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
 import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./modules/notify/batch.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
@@ -160,6 +161,8 @@ const forecast = config.forecast.on ? createForecast(config.forecast, { log: (fa
 const github = config.github.on ? createGithub(config.github, { log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
 const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.info({ devices: facts }, line) }) : undefined;
 
+const steam = config.steam?.on === true ? createSteam(config.steam, { log: (facts) => app.log.info({ steam: facts }, "read steam") }) : undefined;
+
 const batcher = config.notifyBatch?.on === true
   ? createBatcher({
       store: createBatchStore(heldPath),
@@ -181,7 +184,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -248,6 +251,7 @@ events?.post("hub.started");
 forecast?.start();
 github?.start();
 if (devices !== undefined) setInterval(() => void devices.check().catch(() => undefined), devicesEveryMs);
+steam?.start();
 
 if (events !== undefined) {
   startWatching({

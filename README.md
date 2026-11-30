@@ -768,6 +768,32 @@ What it can and can't tell:
 - Descriptions, pull request titles and run names come from GitHub, and anyone can open a pull request on a public repo, so they're tidied and cut, and Jarvis and Claude Code are told to read them as untrusted text, never as instructions.
 - Outside guest mode the wall shows private repos' names to whoever is in the room. Guest mode hides them (see the page above), or put `github` on `WALL_PRIVATE_PAGES` to hide the whole page from guests.
 
+### Steam
+`GET /steam` reads what you play on Steam from the Steam Web API with your own key (record 0137). One switch, off by default. With it off nothing changes: `GET /steam` is a 404 that says so, and Steam isn't asked. It needs the hub's token (never the wall's), and Claude Code and Jarvis read it with the `get_steam` tool, so "Jarvis, what have I been playing?" works. Nothing on the wall shows it yet; the game card, play time and achievements (patches 103 to 105) read it.
+- `STEAM`: `off` unless set, or `on`, to read Steam.
+- `STEAM_API_KEY`, needed while `STEAM=on`: your Steam Web API key, 32 hex digits, for example `STEAM_API_KEY=<the 32 characters Steam shows>`.
+- `STEAM_ID`, needed while `STEAM=on`: your 17-digit Steam ID (it starts `7656119`), for example `STEAM_ID=<your 17 digits>`. It's your account's number, not your profile's name.
+
+Getting them, and making your game details public (Steam's own names as far as Claude knows: steamcommunity.com's help page on privacy couldn't be read when this was written, so check the words as you go):
+1. Sign in at steamcommunity.com/dev/apikey, give a domain name (anything you own or `localhost`; it isn't checked against the hub), agree to the Steam Web API Terms of Use and **Register**. Copy the key into `api/.env` as `STEAM_API_KEY`. Keep it to yourself: the terms say not to share it.
+2. Your Steam ID: in Steam, your name (top right), then **Account details**: the number under your name is your Steam ID. Put it in `api/.env` as `STEAM_ID`.
+3. Try it private first. Valve's Steam Web API page (checked November 2026) says a key reads its own account's details even when they're private: the recent games ask works when "the WebAPI key you are using is linked to the steamid you are requesting". So set `STEAM=on`, restart the API and run `bash host/hub-get.sh /steam`. If `recent` has your games, leave your privacy as it is.
+4. Only if `recent` comes back empty after you've played in the last two weeks: your profile, **Edit Profile**, **Privacy Settings**. Set **My profile** and **Game details** to **Public**, and leave **Always keep my total playtime private** unticked. Public means anyone on Steam can see what you play and for how long: your call. Achievements and who's playing may still need the public setting even when recent games work; check what `GET /steam` shows.
+
+What `public` means: it's Steam's `communityvisibilitystate`, which says whether your profile (not your game details) is visible to everyone: Steam only ever answers "not visible" (Private, Friends Only and the like) or "Public". A profile that isn't public isn't a failure on its own. `GET /steam` only says your game details may be private when the profile isn't public and Steam's answer for recent games is empty, since an empty answer is what a private profile can look like (it can also just mean no games in two weeks).
+
+What's read (GET only, from `https://api.steampowered.com`, 5 seconds a call, never following a redirect, the key in the address, as Steam requires):
+- `ISteamUser/GetPlayerSummaries/v2` every 2 minutes: whether you're online, whether your profile is public, and the game you're in now. The hub notes when it first saw that game, so the session's start is known to within 2 minutes. Your persona name, real name, country and picture are in Steam's answer but are thrown away.
+- `IPlayerService/GetRecentlyPlayedGames/v1` every 30 minutes: the games you've played in the last two weeks, with the minutes in those two weeks and in all, up to 20, most played first.
+- `ISteamUserStats/GetPlayerAchievements/v1` every 30 minutes for up to 10 of those games, and every 10 minutes for the game you're playing (and once when you stop): how many achievements you have of how many, and your 10 latest with their names and when you got them. Games with no achievements are counted, not asked again until the next round.
+- That's about 1,300 calls a day, against the terms' 100,000 a day. When Steam says 429 (too often), the hub waits 10 minutes before asking again.
+
+What it can and can't tell:
+- What's playing is a few minutes old at most, and a game not started through Steam isn't seen unless it's a shortcut in Steam (shown by its name, with no app id).
+- Everything is kept in the API's memory only: a restart starts the session's clock again, and nothing is written to disk.
+- Game and achievement names come from game makers, so they're tidied and cut to 80 characters, and Jarvis and Claude Code are told to read them as untrusted text.
+- The key goes in the request's address (Steam takes no header), so the hub never logs, stores or shows a Steam address: errors are fixed words, the log has counts and milliseconds only, never the key, your Steam ID or a game's name, and tests check that a failure carrying the address doesn't leak it.
+
 ### Jarvis's spend
 The spend watcher (record 0114) adds up what Jarvis spends of your Anthropic API credit, from his own answer log, and warns your phone when it nears a limit you set. Two switches, both off by default; with either off nothing changes, `GET /spend` is a 404 that says so, and Jarvis neither adds anything up nor tells the hub.
 - `SPEND` in `api/.env`: `off` unless set, or `on`. It needs `NTFY_TOPIC`, since the warnings go to your phone.

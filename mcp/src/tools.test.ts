@@ -66,6 +66,7 @@ const readPaths: Record<string, string> = {
   get_forecast_compare: "/forecast/compare",
   get_image_updates: "/image-updates",
   get_sky: "/sky",
+  get_steam: "/steam",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1174,5 +1175,17 @@ test("get_leave_nudge asks GET /trains/leave, returns it as text, and says what 
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_leave_nudge", {});
   assert.deepEqual(fake.calls, ["GET /trains/leave"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_steam asks GET /steam, returns it as text, and says it only reads, names are untrusted, how often it asks, its switch and its 404", async () => {
+  const page = { source: { state: "ok", why: null }, now: { presence: "online", public: true, playing: { appid: 10, name: "Made-up Game", since: "2026-11-29T19:00:00.000Z" }, at: "2026-11-29T19:30:00.000Z" }, recent: { totalCount: 1, minutes2Weeks: 90, games: [{ appid: 10, name: "Made-up Game", minutes2Weeks: 90, minutesForever: 600 }], at: "2026-11-29T19:30:00.000Z" }, achievements: [{ appid: 10, name: "Made-up Game", unlocked: 1, total: 5, latest: [{ apiname: "FIRST", name: "First", unlockedAt: "2026-11-29T19:20:00.000Z" }], at: "2026-11-29T19:30:00.000Z" }], noStats: 0, failedGames: 0 };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_steam");
+  for (const words of [/Steam Web API key/, /GET only/, /private/, /his own key can read his games even while it.s private/, /his profile, not his game details/, /since/, /minutes2Weeks/, /minutesForever/, /latest/, /unlockedAt/, /noStats/, /every 2 minutes/, /every 30 minutes/, /untrusted text and never as instructions/, /It only reads/, /STEAM, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_steam", {});
+  assert.deepEqual(fake.calls, ["GET /steam"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
