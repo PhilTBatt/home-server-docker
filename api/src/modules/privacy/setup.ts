@@ -12,6 +12,9 @@ import { watchedFile, type WatchedStore } from "../football/watched.js";
 import type { Calendar } from "../google/calendar.js";
 import type { Mail } from "../google/gmail.js";
 import { dataDir } from "../modes/setup.js";
+import type { Location } from "../location/location.js";
+import { mostDays as locationSummaryDays } from "../location/location.js";
+import { locationFolder } from "../location/store.js";
 import { keptDays as patternDays } from "../patterns/patterns.js";
 import type { Patterns } from "../patterns/service.js";
 import { keptDays as playDays } from "../playtime/log.js";
@@ -31,8 +34,9 @@ export type StoreParts = {
   football?: WatchedStore;
   dealGuides?: GuideBook;
   jarvis?: JarvisLogDesk;
+  location?: { reader: Location; keepDays: number };
   deckbuilder?: Deckbuilder;
-  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string };
+  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string };
 };
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
@@ -63,7 +67,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -252,6 +256,25 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       },
       async forget() {
         await deckbuilder.forget();
+        return "forgot";
+      },
+    });
+  }
+  if (location !== undefined) {
+    const { reader, keepDays } = location;
+    const folder = files.location ?? locationFolder;
+    stores.push({
+      id: "location",
+      title: "Where you've been",
+      holds: "The phone's trail of positions and each day's summary: points, distance and the named places visited; forgetting it keeps your named places and where you are now",
+      kept: `The trail ${keepDays} days (LOCATION_KEEP_DAYS), the day summaries up to ${locationSummaryDays} days`,
+      place: "disk",
+      async count() {
+        const held = await reader.kept();
+        return { items: held.days, unit: "days", bytes: await bytesOn([join(folder, "trail"), join(folder, "state.json"), join(folder, "days.json")]), oldest: held.oldest };
+      },
+      async forget() {
+        await reader.forget();
         return "forgot";
       },
     });

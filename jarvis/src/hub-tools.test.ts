@@ -563,3 +563,14 @@ test("telling a Jellyfin app to play always needs Phil's yes, whatever JARVIS_MU
   for (const input of [{ itemId: "Lanterns", sessionId: "5e55105e55105e55105e55105e551050" }, { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "a b" }, {}]) assert.equal(actionQuestion("play_library", input), "Jarvis wants to play something from your Jellyfin library with details the hub won't accept. Type yes to let him, or anything else to stop it", JSON.stringify(input));
   for (const tool of ["get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube"]) assert.equal(isHubAction(tool), false, tool);
 });
+
+test("with JARVIS_PLACES on, the hub's MCP server is told to give get_places, a read that needs no yes; off, the server isn't told and the tool isn't allowed", () => {
+  const placed = { ...hubServerFor("t"), places: true };
+  assert.deepEqual(actionsEnv(placed), { MCP_ACTIONS: "off", MCP_PLACES: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
+  assert.deepEqual(allowedHubTools(placed), [...hubReadTools, "get_places"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), places: true }), [...hubReadTools, "get_places", ...hubNoYesTools, ...hubActionTools]);
+  assert.ok(!hubReadTools.includes("get_places"), "never with the other reads, whose switch is only the hub's");
+  assert.equal(isHubAction("get_places"), false);
+  assert.equal(needsHubYes(placed, "get_places"), false);
+});

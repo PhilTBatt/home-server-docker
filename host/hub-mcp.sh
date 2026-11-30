@@ -22,4 +22,7 @@ if grep -q -E '^[[:space:]]*(export[[:space:]]+)?LOCKDOWN[[:space:]]*=[[:space:]
   lockdown=on
 fi
 
-API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN mcp
+places=off
+if grep -qx 'MCP_PLACES=on' api/.env; then places=on; fi
+
+API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES mcp

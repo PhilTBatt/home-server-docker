@@ -40,6 +40,16 @@ http://metrics.home {
 
 http://api.home, https://api.home {
 	tls internal
+	@positions_off_tailnet {
+		path /location/positions /location/positions/*
+		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	}
+	respond @positions_off_tailnet 403
+	@positions_plain {
+		path /location/positions /location/positions/*
+		protocol http
+	}
+	respond @positions_plain 403
 	reverse_proxy api:3000
 }
 
@@ -55,6 +65,14 @@ https://hub.home {
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
 	}
+	@positions_off_tailnet {
+		path /api/location/positions /api/location/positions/*
+		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	}
+	handle @positions_off_tailnet {
+		respond 403
+	}
+
 	handle_path /api/* {
 		reverse_proxy api:3000
 	}

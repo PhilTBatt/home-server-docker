@@ -1071,3 +1071,13 @@ test("the hub's media actions are asked about with what the model gave them, tit
   for (const tool of ["mcp__hub__get_media", "mcp__hub__search_media"]) assert.deepEqual(await hook(preToolUse(tool, { query: "x" }), "toolu_2", hookOptions), {}, tool);
   assert.deepEqual(asked, [{ tool: "request_media", input }]);
 });
+
+test("with JARVIS_PLACES on, the engine may read get_places with nothing asked and the hub's server is told to give it; off, it isn't there or allowed", () => {
+  const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, places: true } });
+  assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_PLACES: "on" }, alwaysLoad: true } });
+  assert.ok(options.allowedTools?.includes("mcp__hub__get_places"));
+  assert.equal(options.allowedTools?.length, 72 + 1);
+  const plain = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub });
+  assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__get_places"));
+  assert.deepEqual(plain.mcpServers?.hub?.type === "stdio" ? plain.mcpServers.hub.env : null, { MCP_ACTIONS: "off" });
+});

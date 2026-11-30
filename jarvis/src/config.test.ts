@@ -709,3 +709,12 @@ test("JARVIS_VOICE_MORE is left out unless it's on, needs the hub's tools, and a
   assert.throws(() => readConfig({ ...base, JARVIS_VOICE_MORE: "on" }), /JARVIS_VOICE_MORE is on, but the extra voice commands go through the hub, so it needs JARVIS_HUB_TOOLS=on too/);
   assert.throws(() => readConfig({ ...base, JARVIS_VOICE_MORE: "yes" }), /JARVIS_VOICE_MORE must be on or off, not "yes"/);
 });
+
+test("JARVIS_PLACES is left out unless on, needs the hub's tools, and anything else stops start-up", () => {
+  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
+  assert.equal(readConfig(base).places, undefined);
+  assert.equal(readConfig({ ...withTools, JARVIS_PLACES: "off" }).places, undefined);
+  assert.equal(readConfig({ ...withTools, JARVIS_PLACES: "on" }).places, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_PLACES: "on" }), { message: "JARVIS_PLACES is on, but your places come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PLACES=off" });
+  assert.throws(() => readConfig({ ...withTools, JARVIS_PLACES: "yes" }), { message: 'JARVIS_PLACES must be on or off, not "yes"' });
+});

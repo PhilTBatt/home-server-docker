@@ -131,7 +131,8 @@ try {
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
   await pageWords?.first(AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)]));
   const builtOn = builtListed(pageWords?.current());
-  const hub = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), ...(config.voiceMore === true ? { voiceMore: true } : {}) };
+  const paged = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), ...(config.voiceMore === true ? { voiceMore: true } : {}) };
+  const hub = paged === undefined || config.places !== true ? paged : { ...paged, places: true };
   const hubNotes: string[] = [];
   hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hub, (note) => hubNotes.push(note)) : undefined;
   const notes = config.sessionNotes ? await readSessionNotes() : null;

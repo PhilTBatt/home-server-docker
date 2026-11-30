@@ -130,14 +130,14 @@ function fakeApi(data: unknown = { ok: true, problems: [] }) {
   return { get, post, remove, calls };
 }
 
-async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false) {
+async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, places = false) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore, undefined, places).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -744,7 +744,7 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
 });
 
 test("get_events names every kind the hub's events feed can post", async () => {
-  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked", "game.achievement"];
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked", "game.achievement", "place.arrived", "place.left"];
   const fake = fakeApi();
   const { listTools } = await connect(fake, false);
   const description = (await listTools()).find((one) => one.name === "get_events")?.description ?? "";
@@ -1532,4 +1532,20 @@ test("set_deckbuilder_card says it needs a yes, sends by claude with only what w
   }
   assert.deepEqual(fake.calls.slice(0, 1), ['POST /deckbuilder/cards/ember {"by":"claude","name":"Big Ember","cost":2}']);
   assert.ok(fake.calls.every((call) => !call.includes('"by":"phone"')), "by is always claude, whatever is sent");
+});
+
+test("get_places is offered only with MCP_PLACES on, with or without the actions, asks GET /location/places, and says names and times only, private, only when asked, its two switches and its 404", async () => {
+  const page = { at: "2026-11-30T08:00:00.000Z", here: { name: "Example Place", since: "2026-11-30T07:30:00.000Z" }, lastSeen: "2026-11-30T07:59:00.000Z", today: [{ name: "Example Place", from: "2026-11-30T07:30:00.000Z", to: null }], yesterday: [] };
+  for (const actions of [false, true]) {
+    const off = await connect(fakeApi(page), actions);
+    assert.ok(!(await off.listTools()).some((tool) => tool.name === "get_places"), `off, with actions ${actions}`);
+  }
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false, false, false, false, false, true);
+  const tool = (await listTools()).find((one) => one.name === "get_places");
+  for (const words of [/names of his own places only, never coordinates/, /keep them private/, /only when Phil asks/, /LOCATION, off by default/, /404/, /MCP_PLACES/, /JARVIS_PLACES/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_places", {});
+  assert.deepEqual(fake.calls, ["GET /location/places"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });

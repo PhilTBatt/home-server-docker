@@ -65,6 +65,20 @@ check "no javascript: addresses" "0" "$(cat "$hub"/*.html "$hub"/*.js | grep -ci
 check "the hub's code never builds code from text" "0" "$(cat "$hub"/*.js | grep -cE '\beval\(|new Function\(|setTimeout\("|setInterval\("')"
 check "and never sets a style or handler attribute, which the policy would block" "0" "$(cat "$hub"/*.js | grep -ciE 'setAttribute\("(style|on[a-z]+)"')"
 
+api=$(site "http://api.home, https://api.home")
+tailnet="		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48"
+check "api.home refuses positions from anywhere but Tailscale's addresses, by the address Caddy itself sees" "1" "$(grep -A3 -x '	@positions_off_tailnet {' <<< "$api" | grep -cxF "$tailnet")"
+check "on both of the positions route's paths" "1" "$(grep -A1 -x '	@positions_off_tailnet {' <<< "$api" | grep -cx '		path /location/positions /location/positions/\*')"
+check "with a 403, before anything reaches the API" "1" "$(grep -cx '	respond @positions_off_tailnet 403' <<< "$api")"
+check "api.home refuses positions over plain http, so the token is never taken in the clear" "1" "$(grep -A3 -x '	@positions_plain {' <<< "$api" | grep -cx '		protocol http')"
+check "on both paths, with a 403" "1" "$(grep -A1 -x '	@positions_plain {' <<< "$api" | grep -cx '		path /location/positions /location/positions/\*')"
+check "answered before the API" "1" "$(grep -cx '	respond @positions_plain 403' <<< "$api")"
+check "the https hub refuses positions from anywhere but Tailscale's addresses too" "1" "$(grep -A3 -x '	@positions_off_tailnet {' <<< "$secure" | grep -cxF "$tailnet")"
+check "on the API's paths under /api/" "1" "$(grep -A1 -x '	@positions_off_tailnet {' <<< "$secure" | grep -cx '		path /api/location/positions /api/location/positions/\*')"
+check "in a handle of its own that answers 403" "1" "$(grep -A2 -x '	handle @positions_off_tailnet {' <<< "$secure" | grep -cx '		respond 403')"
+check "no site trusts a proxy's forwarded address, so Caddy writes the real one for the API" "0" "$(grep -c 'trusted_proxies' "$caddyfile")"
+check "the plain http hub never takes positions either: it only redirects" "0" "$(grep -c 'location' <<< "$plain")"
+
 check "api.home still answers on plain http for the server's own scripts" "1" "$(grep -cx 'http://api.home, https://api.home {' "$caddyfile")"
 
 echo "$passed passed, $failed failed"

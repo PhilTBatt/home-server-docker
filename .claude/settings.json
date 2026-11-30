@@ -158,7 +158,8 @@
       "WebFetch(domain:m.ebay.com)",
       "Read(./projector/**)",
       "Read(./spotify/**)",
-      "Read(./google/**)"
+      "Read(./google/**)",
+      "Read(./api/data/location/**)"
     ]
   },
   "hooks": {

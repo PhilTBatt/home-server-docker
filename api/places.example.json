@@ -1,0 +1,7 @@
+{
+  "places": [
+    { "id": "home", "name": "Home", "lat": 0.001234, "lon": 0.002345 },
+    { "id": "office", "name": "The office", "lat": 0.011234, "lon": 0.022345, "radius": 250 },
+    { "id": "station", "name": "Example Town station", "lat": 0.004321, "lon": 0.005432, "radius": 100 }
+  ]
+}
