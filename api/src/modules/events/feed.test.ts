@@ -50,10 +50,12 @@ const examples: Record<EventKind, Facts> = {
   "watcher.fired": { id: "0000000b" },
   "spend.warned": { percent: 80 },
   "reminder.snoozed": { id: "0000000c" },
+  "dogs.fed": {},
+  "dogs.walked": {},
 };
 
 test("the kinds listed in the hub's and the MCP server's tests are every kind the feed can post", () => {
-  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed"]);
+  assert.deepEqual(Object.keys(eventKinds), ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked"]);
 });
 
 test("each kind of event has one audience, set here and nowhere else: what anyone in the room may see, the household, or only Phil", () => {
@@ -79,6 +81,8 @@ test("each kind of event has one audience, set here and nowhere else: what anyon
     "watcher.fired": "home",
     "spend.warned": "owner",
     "reminder.snoozed": "owner",
+    "dogs.fed": "home",
+    "dogs.walked": "home",
   });
   assert.deepEqual(Object.keys(examples).sort(), Object.keys(eventKinds).sort());
 });
@@ -122,7 +126,7 @@ test("an event's details must be exactly its kind's, as short lowercase words, s
 test("titles are the hub's own words, made from the details", () => {
   assert.deepEqual(
     Object.entries(examples).map(([kind, facts]) => titleFor(kind as EventKind, facts)),
-    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired", "Jarvis's API spend reached 80% of a limit", "A reminder was snoozed"],
+    ["The hub started", "Mode: Gaming, by voice", "A reminder went off", "2 trains you watch changed", "Your phone was rung", "Claude Code session docker is waiting for you", "A screen was paired with the wall", "The projector came on", "Up for the morning, from the phone", "The backup ran", "sonarr stopped", "sonarr started", "seerr became unhealthy", "2 Kuma monitors went down", "A Kuma monitor came back", "A note reached the brain's inbox", "3 deals were found", "A look-up read 4 sites", "Watcher 0000000b fired", "Jarvis's API spend reached 80% of a limit", "A reminder was snoozed", "The dogs were fed", "The dogs were walked"],
   );
   assert.equal(titleFor("mode.switched", { to: "bedtime", from: "normal", by: "schedule" }), "Mode: Bedtime, on a timer");
   assert.equal(titleFor("mode.switched", { to: "normal", from: "away", by: "phone" }), "Mode: Normal, from the phone");

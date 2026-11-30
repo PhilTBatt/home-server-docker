@@ -1427,3 +1427,11 @@ test("MUSIC_BARS is off unless set to on, left out of the settings while off, ne
   assert.throws(() => readConfig({ ...complete, MUSIC_BARS: "on" }), /MUSIC_BARS \(on needs WALL=on and WALL_MUSIC=on too\)/);
   for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, WALL_MUSIC: "on", MUSIC_BARS: value }), /MUSIC_BARS \(off or on\)/, value);
 });
+
+test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything else is refused in the usual words", () => {
+  assert.ok(!("dogLog" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("dogLog" in readConfig({ ...complete, DOG_LOG: "off" })));
+  assert.deepEqual(readConfig({ ...complete, DOG_LOG: "on" }).dogLog, { on: true });
+  assert.equal(Object.keys(readConfig({ ...complete, DOG_LOG: "on" }).features).length, 23);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DOG_LOG: value }), { message: "Settings in api/.env with a value that isn't allowed: DOG_LOG (off or on)" }, value);
+});

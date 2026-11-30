@@ -1,6 +1,7 @@
 import { hubApiUrl } from "./hub-tools.js";
+import { dogWordFor, type DogThing } from "./dog-words.js";
 
-export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string };
+export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string } | { kind: "dogs"; what: DogThing; asked: boolean };
 
 const address = /^\s*(?:(?:hey|hi|ok|okay)\b[\s,.!?]*)?(?:\S*vis\b[\s,.!?]*)?/i;
 const askingWords = "can you|could you|would you|will you|can u|please|just|jarvis";
@@ -51,7 +52,7 @@ export const trainWords = ["train times", "train time", "trains", "next train", 
 export const timeWords = ["what time is it", "what time's it", "what's the time", "what is the time", "tell me the time", "tell me what time it is", "do you know the time", "do you know what time it is"];
 export const dateWords = ["what's the date", "what is the date", "what's the date today", "what is the date today", "what's today's date", "what is today's date", "tell me the date", "tell me today's date", "what day is it", "what day is it today", "what day's it", "tell me what day it is", "do you know what day it is"];
 
-function codeWordAlone(said: string, clock: boolean, web: boolean, projector: boolean, pages: readonly WallPageWords[] | null): CodeWord | null {
+function codeWordAlone(said: string, clock: boolean, web: boolean, projector: boolean, pages: readonly WallPageWords[] | null, dogs = false): CodeWord | null {
   const text = said.replace(/[\u2018\u2019]/g, "'").replace(address, "");
   const note = noteStart.exec(text);
   if (note !== null) return { kind: "note", text: text.slice(note[0].length).trim() };
@@ -63,6 +64,8 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
   const words = trimmed(text);
   const request = asked(words);
   if (phoneWords.includes(request)) return { kind: "phone" };
+  const dog = dogs ? dogWordFor(request, /\?\s*$/.test(text)) : null;
+  if (dog !== null) return { kind: "dogs", ...dog };
   const bareQuestion = /\?\s*$/.test(text) && (request === "projector on" || request === "projector off");
   if (projector && !bareQuestion && projectorOnWords.includes(request)) return { kind: "projector", on: true };
   if (projector && !bareQuestion && projectorOffWords.includes(request)) return { kind: "projector", on: false };
@@ -98,11 +101,11 @@ export function lastSentenceOf(said: string): string | null {
   return sentences.length > 1 ? sentences[sentences.length - 1] : null;
 }
 
-export function codeWordIn(said: string, clock = false, web = false, projector = false, pages: readonly WallPageWords[] | null = null): CodeWord | null {
-  const whole = codeWordAlone(said, clock, web, projector, pages);
+export function codeWordIn(said: string, clock = false, web = false, projector = false, pages: readonly WallPageWords[] | null = null, dogs = false): CodeWord | null {
+  const whole = codeWordAlone(said, clock, web, projector, pages, dogs);
   if (whole !== null) return whole;
   const last = lastSentenceOf(said);
-  return last === null ? null : codeWordAlone(last, false, false, projector, pages);
+  return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs);
 }
 
 export type CodeWordReply = { say: string; note?: string; rang?: true };

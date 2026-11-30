@@ -103,7 +103,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -154,7 +154,7 @@ function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: bo
       hub: { answer: async (id, answer) => void answers.push([id, answer]) },
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0 } }),
-    codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), { say: "Good, I've stopped it ringing." }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}) },
+    codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), { say: "Good, I've stopped it ringing." }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
     ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), himself: options.himself === true } }),
     trains: {
       events: trainEvents.items,
@@ -175,6 +175,7 @@ function modeChat(options: { built?: boolean; wandOff?: boolean; phoneFails?: bo
     },
     ...(options.voices === undefined ? {} : { voices: { other: options.voices } }),
     projectorWords: options.projector === true,
+    dogWords: options.dogs === true,
     ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
     ...(options.ears === false ? {} : { earsGuests: async (on: boolean) => void guestsThrough.push(on) }),
     ...(options.guest === false ? {} : { guest: { open: async () => chatFor("guest") } }),
@@ -1002,5 +1003,30 @@ test("with the wall's pages on, saying open that asks the wand what's pointed at
   await off.say("Open that.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("Open that."), "with the pages off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with JARVIS_DOG_LOG on, saying the dogs were fed or walked logs it through the hub, asking says the log, typed it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, dogs: true });
+  await chat.say("Jarvis, I've fed the dogs.");
+  await chat.say("I've just walked the dogs, thanks.");
+  await chat.say("Has anyone fed the dogs?");
+  await chat.say("Have the dogs been walked yet");
+  assert.deepEqual(chat.phone, ["dogs fed", "dogs walked", "dogs fed?", "dogs walked?"]);
+  assert.equal(chat.spoken.at(-1), "Yes, the dogs were walked at 08:00.");
+  assert.equal(chat.asked.length, 0, "none of them reached Claude");
+  await chat.say("I've fed the dogs?");
+  assert.equal(chat.phone.length, 4, "a statement said as a question isn't logged");
+  await chat.type("I've fed the dogs");
+  assert.equal(chat.phone.length, 4, "typed words are never code words");
+  await chat.type("/guest");
+  await chat.say("I've fed the dogs.");
+  assert.equal(chat.phone.length, 4);
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+  const off = modeChat({ modes: true });
+  await off.say("I've fed the dogs.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("I've fed the dogs."), "with it off, the words go to Claude as before");
   await off.end();
 });

@@ -27,6 +27,8 @@ export const eventKinds = {
   "watcher.fired": "home",
   "spend.warned": "owner",
   "reminder.snoozed": "owner",
+  "dogs.fed": "home",
+  "dogs.walked": "home",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -80,6 +82,8 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "watcher.fired": { id: "word" },
   "spend.warned": { percent: "count" },
   "reminder.snoozed": { id: "word" },
+  "dogs.fed": {},
+  "dogs.walked": {},
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -169,6 +173,10 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return `Jarvis's API spend reached ${String(facts.percent)}% of a limit`;
     case "reminder.snoozed":
       return "A reminder was snoozed";
+    case "dogs.fed":
+      return "The dogs were fed";
+    case "dogs.walked":
+      return "The dogs were walked";
   }
 }
 

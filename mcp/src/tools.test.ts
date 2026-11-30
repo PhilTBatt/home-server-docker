@@ -53,6 +53,7 @@ const readPaths: Record<string, string> = {
   get_last_patch: "/teach/latest",
   get_patterns: "/patterns",
   get_deck: "/deck",
+  get_dog_log: "/dogs",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -704,7 +705,7 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
 });
 
 test("get_events names every kind the hub's events feed can post", async () => {
-  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed"];
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked"];
   const fake = fakeApi();
   const { listTools } = await connect(fake, false);
   const description = (await listTools()).find((one) => one.name === "get_events")?.description ?? "";
@@ -1090,6 +1091,18 @@ test("get_deck asks GET /deck, returns it as text, and says what the deck is, it
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_deck", {});
   assert.deepEqual(fake.calls, ["GET /deck"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_dog_log asks GET /dogs, returns it as text, and says what it holds, that no entry isn't proof, that it names no one, that it only reads, its switch and its 404", async () => {
+  const page = { day: "2026-11-29", fed: { last: "2026-11-29T08:00:00.000Z", by: "phone", today: 1 }, walked: { last: null, by: null, today: 0 }, recent: [{ what: "fed", at: "2026-11-29T08:00:00.000Z", by: "phone" }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_dog_log");
+  for (const words of [/fed and walked/, /London/, /phone for the button/, /voice for Jarvis's code words/, /last 8 days/, /doesn't mean the dogs weren't fed/, /never says who/, /no names/, /only reads/, /DOG_LOG, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_dog_log", {});
+  assert.deepEqual(fake.calls, ["GET /dogs"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

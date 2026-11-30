@@ -2339,3 +2339,22 @@ test("GET /nfc is a 404 until NFC is on, then needs the hub's token and never th
   assert.equal(listed.nfc, true);
   assert.equal(Object.keys(listed).filter((name) => name !== "nfc").length, 23, "not a feature or a switch chore, so the runner's list doesn't change");
 });
+
+test("with DOG_LOG off, /dogs is a 404 saying how to switch it on and the features list is as it was", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  for (const method of ["GET", "POST"] as const) {
+    const reply = await app.inject({ method, url: "/dogs", headers: goodHeader, payload: method === "POST" ? { what: "fed", by: "phone" } : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The dog log is switched off: set DOG_LOG to on in api/.env" }]);
+  }
+  assert.equal("dogLog" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+});
+
+test("with DOG_LOG on, the features list says so, and the wall's token can neither read nor write the dog log", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, dogLog: { on: true } } });
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().dogLog, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/dogs", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/dogs", payload: { what: "fed", by: "phone" }, ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "POST", url: "/dogs", headers: goodHeader, payload: { what: "bathed", by: "phone" } })).statusCode, 400);
+});

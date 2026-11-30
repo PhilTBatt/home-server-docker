@@ -6,6 +6,7 @@ import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { nfcCard } from "./nfc-card.js";
+import { loadDogs, showDogs } from "./dogs-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
@@ -105,6 +106,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [events]
  * @property {boolean} [morning]
  * @property {boolean} [loginSessions]
+ * @property {boolean} [dogLog]
  */
 
 /**
@@ -1792,6 +1794,7 @@ function showHome(features) {
   remindersCard.hidden = features.reminders !== true;
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
+  showDogs(features.dogLog === true);
   todayCard.hidden = features.events !== true;
   if (features.morning !== true) morningCard.hidden = true;
   nfcTags.show(features.nfc === true);
@@ -1809,6 +1812,7 @@ function refreshHome() {
   if (byId("tab-home").hidden) return;
   if (knownFeatures.reminders === true) loadReminders();
   if (knownFeatures.projector === true) loadProjector();
+  if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.events === true) loadToday();
   if (knownFeatures.morning === true) loadMorning();
   if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {

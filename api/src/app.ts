@@ -110,6 +110,8 @@ import { patternRoutes } from "./modules/patterns/routes.js";
 import type { Patterns } from "./modules/patterns/service.js";
 import { imageUpdates } from "./modules/imagewatch/routes.js";
 import { nfc } from "./modules/nfc/routes.js";
+import { createDogLog } from "./modules/dogs/log.js";
+import { dogRoutes } from "./modules/dogs/routes.js";
 import { sendToNtfy, type Notification } from "./modules/notify/notifier.js";
 import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
@@ -192,7 +194,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const drillReader = options.config.drill.on ? (options.drill ?? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") })) : undefined;
   const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drillReader?.problems() ?? [])];
   const listed = featuresShown(options.config, loginSessions !== undefined);
-  app.register(system, { prefix: "/system", features: listed, moreProblems, doctor });
+  const shownFeatures = options.config.dogLog?.on === true ? { ...listed, dogLog: true } : listed;
+  app.register(system, { prefix: "/system", features: shownFeatures, moreProblems, doctor });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
     repos: options.config.catchUp.repos,
@@ -360,6 +363,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const deckStore = options.config.deck === undefined ? undefined : (options.deck ?? createDeck({ keys: options.config.deck.keys, file: options.deckFile, log: (facts, line) => app.log.warn({ deck: facts }, line) }));
   app.register(deckRoutes, { prefix: "/deck", deck: deckStore });
   app.register(nfc, { prefix: "/nfc", on: options.config.nfc?.on === true });
+  app.register(dogRoutes, { prefix: "/dogs", log: options.config.dogLog?.on === true ? createDogLog({ note: (facts, line) => app.log.warn({ dogs: facts }, line) }) : undefined, events: feed });
   app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",
