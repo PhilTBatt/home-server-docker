@@ -1,0 +1,32 @@
+body.low-power *,
+body.low-power *::before,
+body.low-power *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+body.low-power .tl-line,
+body.low-power .td-line {
+  filter: none;
+}
+
+body.low-power .cd-cell.today {
+  box-shadow: 0 0 0 1.5px var(--text) !important;
+}
+
+body.low-power .md-glyph-series {
+  box-shadow: 3px -3px 0 -1px #000, 3px -3px 0 0 color-mix(in srgb, var(--md-r) 40%, transparent) !important;
+}
+
+body.low-power .mo-card.mo-here::after,
+body.low-power .mo-say.mo-here,
+body.low-power .mo-ring.mo-here {
+  opacity: 1;
+}
+
+body.low-power .mo-glow.mo-here {
+  opacity: var(--mo-o, 1);
+}

@@ -25,6 +25,7 @@ import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
+import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -2854,8 +2855,10 @@ async function followPicture(signal) {
       const shownItems = lookedPicture(picture, look, pages.privateNow).items;
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
       state.lastItems = shownItems;
+      const lowBefore = isLowPower(state.picture);
       state.picture = picture;
       Object.assign(detail, guestUnseen(detail, picture.mode));
+      if (isLowPower(picture) !== lowBefore) lowPowerChanged();
       bigTimer.known = picture.bigTimer === true ? rememberTimers(bigTimer.known, picture) : [];
       bigTimer.offsets = picture.bigTimer === true ? offsetsAfter(bigTimer.offsets, picture, Date.now()) : [];
       state.pictureAt = Date.now();
@@ -3091,7 +3094,7 @@ function topTick() {
     sky.still = "";
     return;
   }
-  if (stillMotion.matches) {
+  if (stillNow(stillMotion.matches, state.picture)) {
     stopTop();
     const key = JSON.stringify(sky.top);
     if (sky.still !== key) {
@@ -3124,7 +3127,7 @@ async function followWeatherTop(signal) {
       if (signal.aborted) return;
     }
     showTop(top);
-    await pause(topEveryMs, signal);
+    await pause(topEvery(state.picture, topEveryMs), signal);
   }
 }
 
@@ -3133,14 +3136,22 @@ async function followWeatherTop(signal) {
  */
 function showTop(top) {
   sky.top = top;
-  sky.look = topLook(sky.top, { still: stillMotion.matches });
+  sky.look = topLook(sky.top, { still: stillNow(stillMotion.matches, state.picture) });
   sky.still = "";
+  topTick();
+}
+
+function lowPowerChanged() {
+  document.body.classList.toggle(lowPowerClass, isLowPower(state.picture));
+  sky.look = topLook(sky.top, { still: stillNow(stillMotion.matches, state.picture) });
+  sky.still = "";
+  stopTop();
   topTick();
 }
 
 document.addEventListener("visibilitychange", topTick);
 stillMotion.addEventListener("change", () => {
-  sky.look = topLook(sky.top, { still: stillMotion.matches });
+  sky.look = topLook(sky.top, { still: stillNow(stillMotion.matches, state.picture) });
   sky.still = "";
   stopTop();
   topTick();
