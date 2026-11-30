@@ -38,6 +38,7 @@ import { askHubForDue, hubReminders, watchReminders } from "./reminders.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
 import { voiceMoreActions } from "./voice-more.js";
 import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./recap-news.js";
+import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
@@ -83,6 +84,7 @@ let privacyWatch: PrivacyWatch | undefined;
 let patternWatch: PatternWatch | undefined;
 let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
+let soundsRelay: SoundsRelay | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -111,6 +113,8 @@ try {
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   barsRelay = config.musicBars === true && config.hubToken !== null && config.earsToken !== null ? relayBars({ read: earsLevel(config.earsToken), send: levelToHub(config.hubToken) }) : undefined;
+  const soundNews = config.houseSounds === "say" ? houseSoundNews(closing.signal) : undefined;
+  soundsRelay = config.houseSounds !== undefined && config.hubToken !== null && config.earsToken !== null ? relaySounds({ read: earsSounds(config.earsToken), send: soundToHub(config.hubToken), kept: soundNews === undefined ? undefined : (label) => soundNews.add(label), note: soundNews === undefined ? noteLine : (line) => soundNews.note(line) }) : undefined;
   const reporter = wall;
   let chatReady = false;
   brainTeller = config.wallBrain && reporter !== undefined && config.hubToken !== null ? tellBrain({ dir: brainDir, send: brainToHub(config.hubToken), quiet: () => chatReady && reporter.quiet(), note: noteLine }) : undefined;
@@ -327,6 +331,7 @@ try {
     sessions: config.sessions && config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
     achievements: config.achievements === true && config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
     recap: config.recapSunday === true && config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
+    houseSounds: soundNews,
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
@@ -355,6 +360,7 @@ try {
   patternWatch?.close();
   lockdownWatch?.close();
   barsRelay?.close();
+  soundsRelay?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

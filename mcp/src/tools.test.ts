@@ -56,6 +56,7 @@ const readPaths: Record<string, string> = {
   get_patterns: "/patterns",
   get_deck: "/deck",
   get_dog_log: "/dogs",
+  get_house_sounds: "/sounds",
   get_office_days: "/office-days",
   get_leave_nudge: "/trains/leave",
   get_media: "/media",
@@ -750,7 +751,7 @@ test("get_sessions asks GET /sessions and says a restart forgets them", async ()
 });
 
 test("get_events names every kind the hub's events feed can post", async () => {
-  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked", "game.achievement", "place.arrived", "place.left"];
+  const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked", "game.achievement", "place.arrived", "place.left", "sound.heard"];
   const fake = fakeApi();
   const { listTools } = await connect(fake, false);
   const description = (await listTools()).find((one) => one.name === "get_events")?.description ?? "";
@@ -1253,6 +1254,18 @@ test("get_dog_log asks GET /dogs, returns it as text, and says what it holds, th
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_dog_log", {});
   assert.deepEqual(fake.calls, ["GET /dogs"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_house_sounds asks GET /sounds, returns it as text, and says what it holds, that a label is a guess, that nothing is recorded, when it listens, that it only reads, its switch and its 404", async () => {
+  const page = { listening: true, sounds: [{ label: "beeping", at: "2026-11-30T10:00:00.000Z" }], counts: { beeping: 1 } };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_house_sounds");
+  for (const words of [/last 24 hours/, /beeping, doorbell, knocking, alarm or dog/, /only beeping can be heard/, /hasn't said yes/, /unmuted/, /never in guest mode/, /nothing is recorded/, /a guess, never proof/, /only reads/, /HOUSE_SOUNDS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_house_sounds", {});
+  assert.deepEqual(fake.calls, ["GET /sounds"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

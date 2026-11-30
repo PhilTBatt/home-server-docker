@@ -2939,3 +2939,32 @@ test("the hub's token reads the summary and changes a card; with logins per devi
   const posted = await sessions.inject({ method: "POST", url: "/deckbuilder/runs", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "https" }, payload: madeUpRun });
   assert.equal(posted.statusCode, 201);
 });
+
+test("with HOUSE_SOUNDS off, /sounds is a 404 saying how to switch it on and the features list is as it was; on, the hub's token keeps and reads a label, the events feed gets it, and the wall's token can neither read nor write", async () => {
+  const off = await buildRealApp({ logger: false, config });
+  for (const method of ["GET", "POST"] as const) {
+    const reply = await off.inject({ method, url: "/sounds", headers: goodHeader, payload: method === "POST" ? { label: "beeping" } : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "House sounds are switched off: set HOUSE_SOUNDS to on in api/.env" }]);
+  }
+  assert.equal("houseSounds" in (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+  const feed = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 } });
+  await feed.load();
+  const app = await buildRealApp({ logger: false, config: { ...config, houseSounds: { on: true }, features: { ...config.features, events: true } }, events: feed });
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().houseSounds, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/sounds", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/sounds", payload: { label: "beeping" }, ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "POST", url: "/sounds", headers: goodHeader, payload: { label: "beeping" } })).statusCode, 201);
+  assert.deepEqual(feed.answer(0, "owner").events.filter((one) => one.kind === "sound.heard").map((one) => [one.facts, one.audience, one.title]), [[{ label: "beeping" }, "home", "Jarvis heard beeping"]]);
+  const read = (await app.inject({ method: "GET", url: "/sounds", headers: goodHeader })).json();
+  assert.deepEqual([read.listening, read.sounds.map((one: { label: string }) => one.label)], [null, ["beeping"]]);
+  const { createJarvisDesk } = await import("./modules/wall/jarvis.js");
+  const desk = createJarvisDesk();
+  const muted = await buildRealApp({ logger: false, config: { ...config, houseSounds: { on: true } }, jarvisDesk: desk });
+  desk.report({ activity: "waiting", muted: true, heard: null, said: null, lookUp: null }, Date.now());
+  assert.deepEqual((await muted.inject({ method: "POST", url: "/sounds", headers: goodHeader, payload: { label: "doorbell" } })).json(), { kept: false, why: "muted" });
+  assert.equal((await muted.inject({ method: "GET", url: "/sounds", headers: goodHeader })).json().listening, false);
+  desk.report({ activity: "waiting", muted: false, heard: null, said: null, lookUp: null }, Date.now());
+  assert.equal((await muted.inject({ method: "POST", url: "/sounds", headers: goodHeader, payload: { label: "doorbell" } })).statusCode, 201);
+});

@@ -7,6 +7,7 @@ import { createChanges, type Changes } from "./changes.js";
 import type { Config } from "./config.js";
 import { createEars, type Ears, type VoiceGate } from "./ears.js";
 import { createLoudness } from "./loudness.js";
+import { createBeepLabeller, createSounds, hearsIn, soundsFor } from "./sounds.js";
 import { createListener, wakeHost, wakeOff, wakePort, type Listener, type ListenerDeps } from "./listener.js";
 import { applyMicSettings, findMicCard, recorderArgs, recorderCommand, type MicCard } from "./mic-card.js";
 import { switchEveryMs, switchFile, watchSwitch } from "./mute.js";
@@ -106,6 +107,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
   changes = createChanges(full);
   const seen = changes;
   const meter = options.config.loudness === true ? createLoudness() : undefined;
+  const sounds = options.config.sounds === "beeps" ? createSounds(createBeepLabeller(), undefined, options.log) : undefined;
   if (options.config.wake) {
     listener = createListener({
       ...tuning,
@@ -117,6 +119,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       words,
       interrupt: options.config.interrupt,
       loudness: meter,
+      sounds,
       log: options.log,
       changed: () => seen.check(),
       limitMs: options.limitMs,
@@ -150,8 +153,12 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       return hearing !== null;
     },
     ...(meter === undefined ? {} : { loudness: () => (ears.view().state !== "idle" || hearing === null ? null : meter.read()) }),
+    ...(sounds === undefined ? {} : { sounds: (after: number) => soundsFor(sounds, hearing !== null && hearsIn(ears.view().state), after) }),
   };
-  const watch = await watchSwitch({ read: () => readFile(options.switchAt ?? switchFile, "utf8"), everyMs: options.everyMs ?? switchEveryMs, onMute: () => void ears.mute(null), onUnmute: () => void ears.unmute() });
+  const watch = await watchSwitch({ read: () => readFile(options.switchAt ?? switchFile, "utf8"), everyMs: options.everyMs ?? switchEveryMs, onMute: () => {
+      sounds?.forget();
+      void ears.mute(null);
+    }, onUnmute: () => void ears.unmute() });
   let server: Server;
   try {
     server = await startEarsServer(ears, options.config.token, options.port ?? earsPort, options.host, wake);

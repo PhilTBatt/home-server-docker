@@ -32,6 +32,7 @@ export const eventKinds = {
   "game.achievement": "home",
   "place.arrived": "owner",
   "place.left": "owner",
+  "sound.heard": "home",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -93,6 +94,7 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "game.achievement": { platform: "word", count: "count" },
   "place.arrived": {},
   "place.left": {},
+  "sound.heard": { label: "word" },
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -192,6 +194,8 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return "You arrived at one of your places";
     case "place.left":
       return "You left one of your places";
+    case "sound.heard":
+      return facts.label === "doorbell" ? "Jarvis heard the doorbell" : facts.label === "knocking" ? "Jarvis heard knocking" : facts.label === "alarm" ? "Jarvis heard an alarm" : facts.label === "dog" ? "Jarvis heard a dog" : "Jarvis heard beeping";
   }
 }
 

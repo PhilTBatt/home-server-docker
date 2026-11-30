@@ -48,6 +48,7 @@ export const sources = {
   "dogs.fed": { name: "The dogs", tone: "soft" },
   "dogs.walked": { name: "The dogs", tone: "soft" },
   "game.achievement": { name: "Games", tone: "blue" },
+  "sound.heard": { name: "House sounds", tone: "soft" },
 };
 const other = { name: "Other", tone: "grey" };
 

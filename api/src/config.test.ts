@@ -1714,3 +1714,10 @@ test("HOUSE_MAP is off unless set, takes only off or on, and needs DEVICES on", 
   assert.throws(() => readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HOUSE_MAP (off or on)" });
   assert.throws(() => readConfig({ ...complete, HOUSE_MAP: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HOUSE_MAP (on needs DEVICES=on too)" });
 });
+
+test("HOUSE_SOUNDS is left out unless set to on, and anything else is refused", () => {
+  assert.equal("houseSounds" in readConfig(complete), false);
+  assert.equal("houseSounds" in readConfig({ ...complete, HOUSE_SOUNDS: "off" }), false);
+  assert.deepEqual(readConfig({ ...complete, HOUSE_SOUNDS: "on" }).houseSounds, { on: true });
+  for (const value of ["yes", "ON", "beeps"]) assert.throws(() => readConfig({ ...complete, HOUSE_SOUNDS: value }), /HOUSE_SOUNDS \(off or on\)/, value);
+});

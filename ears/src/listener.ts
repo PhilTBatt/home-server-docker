@@ -1,6 +1,7 @@
 import type { EarsState } from "./ears.js";
 import { backgroundLevel, createFrames, createQuietEnd, createSpeechEnd, frameMs, quietForMs, speakingLevel } from "./levels.js";
 import type { Loudness } from "./loudness.js";
+import type { Sounds } from "./sounds.js";
 import { bytesPerSecond, recordingRate, type Recording } from "./recorder.js";
 import type { Detector } from "./silero.js";
 import { startTap, type Asking, type By, type Tap } from "./tap.js";
@@ -56,6 +57,7 @@ export type ListenerDeps = {
   words?: (sound: Uint8Array, signal: AbortSignal) => Promise<string>;
   interrupt?: Interrupt;
   loudness?: Loudness;
+  sounds?: Sounds;
 };
 
 export type Listener = {
@@ -156,6 +158,7 @@ export function createListener(deps: ListenerDeps): Listener {
     beforeBytes = 0;
     levels = [];
     deps.loudness?.clear();
+    deps.sounds?.clear();
   };
   const send = (connection: WyomingConnection, type: string, payload: Uint8Array | null = null) => {
     connection.send({ type, data: type === "audio-stop" ? {} : { ...format }, payload }).catch((error: unknown) => lost(connection, reasonOf(error)));
@@ -313,6 +316,7 @@ export function createListener(deps: ListenerDeps): Listener {
       loudFrames = 0;
       levels.push(...heard);
       deps.loudness?.push(heard);
+      deps.sounds?.push(copy);
       if (levels.length > keepLevels) levels = levels.slice(-keepLevels);
       return;
     }

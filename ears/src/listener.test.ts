@@ -1409,3 +1409,22 @@ test("with a loudness meter, the room's levels go to it only while nobody holds 
   assert.ok(clears > before);
   await listener.close();
 });
+
+test("with house sounds, the room's sound goes to them only while nobody holds the wake word, and stopping listening clears them", { timeout: 5_000 }, async () => {
+  const pushed: number[] = [];
+  let clears = 0;
+  const { listener, connected, streams, sound } = setUp({ sounds: { push: (bytes) => void pushed.push(bytes.length), read: () => ({ last: 0, sounds: [] }), clear: () => void clears++, forget() {} } });
+  listener.waiting();
+  await connected(1);
+  const before = clears;
+  const first = sound(1_000, 2);
+  streams[0].onSound(first);
+  assert.deepEqual(pushed, [first.length]);
+  listener.hold("ab");
+  streams[0].onSound(sound(2_000));
+  assert.deepEqual(pushed, [first.length]);
+  listener.release("ab");
+  await pause(80);
+  assert.ok(clears > before);
+  await listener.close();
+});
