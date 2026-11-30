@@ -1,7 +1,7 @@
 import type { BeszelRead } from "../beszel/types.js";
 import { hubHostnameDefault } from "../network/hostname.js";
 import type { DoctorReport } from "../system/doctor.js";
-import { containerTiles, joinState } from "./container-states.js";
+import { containerTiles, joinState, matchesContainer } from "./container-states.js";
 
 export const mapEffects = ["plain", "gate", "spokes", "grid", "radar", "wobble", "sound", "listen", "type", "screen", "star", "fall", "scan", "orbit", "heart", "bars", "external"] as const;
 export const mapGroups = ["front", "network", "media", "jarvis", "watching", "outside"] as const;
@@ -15,7 +15,9 @@ export type MapNodeSpec = { id: string; group: MapGroup; x: number; y: number; s
 export type MapNode = { id: string; group: MapGroup; x: number; y: number; size: number; fx: MapEffect; side: MapSide; note: string; state: MapState };
 export type MapLink = { from: string; to: string; packets: boolean; outside: boolean };
 export type MapChip = { text: string; tone: "good" | "warn" | "warm" | "plain" };
-export type ServerMap = { kind: "server"; host: string; nodes: MapNode[]; links: MapLink[]; chips: MapChip[]; watched: number };
+export type CityUse = { id: string; mb: number | null; cpu: number | null };
+export type CityFacts = { use: CityUse[]; disk: number | null };
+export type ServerMap = { kind: "server"; host: string; nodes: MapNode[]; links: MapLink[]; chips: MapChip[]; watched: number; city?: CityFacts };
 
 export const serverNodes: readonly MapNodeSpec[] = [
   { id: "caddy", group: "front", x: 512, y: 376, size: 11, fx: "gate", side: "left", answering: true, container: "always" },
@@ -86,7 +88,28 @@ function beszelChip(read: BeszelRead | null): MapChip | null {
   return parts.length === 0 ? null : { text: chipText(parts.join(" \u00b7 ")), tone: cpuTone(cpu, heat) };
 }
 
-export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead | null, host = hubHostnameDefault): ServerMap {
+const mostMB = 1_048_576;
+
+function reading(value: number | null, most: number): number | null {
+  return value !== null && Number.isFinite(value) && value >= 0 ? Math.min(value, most) : null;
+}
+
+export function cityFacts(beszel: BeszelRead | null | undefined): CityFacts {
+  if (beszel === null || beszel === undefined || beszel.source.state !== "ok") return { use: [], disk: null };
+  const use: CityUse[] = [];
+  for (const spec of serverNodes) {
+    if (spec.container === undefined) continue;
+    const found = beszel.containers.filter((container) => matchesContainer(spec.id, container.name));
+    if (found.length === 0) continue;
+    const mbs = found.map((container) => reading(container.memoryMB, mostMB)).filter((mb) => mb !== null);
+    const cpus = found.map((container) => reading(container.cpu, 100)).filter((cpu) => cpu !== null);
+    use.push({ id: spec.id, mb: mbs.length === 0 ? null : Math.round(mbs.reduce((sum, mb) => sum + mb, 0)), cpu: cpus.length === 0 ? null : Math.round(Math.min(100, cpus.reduce((sum, cpu) => sum + cpu, 0))) });
+  }
+  const disk = beszel.host === null ? null : reading(beszel.host.diskPct, 100);
+  return { use, disk: disk === null ? null : Math.round(disk * 10) / 10 };
+}
+
+export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead | null, host = hubHostnameDefault, city = false): ServerMap {
   const checks = new Map((report?.checks ?? []).map((check) => [check.name, check]));
   const tiles = containerTiles(beszel ?? null);
   const nodes = serverNodes.map((spec): MapNode => {
@@ -108,5 +131,5 @@ export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead |
       if (check !== undefined && check.state !== "off") chips.push({ text: chipText(`${name}: ${check.detail}`), tone: check.state === "ok" ? "plain" : toneOf(check.state) });
     }
   }
-  return { kind: "server", host, nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length };
+  return { kind: "server", host, nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length, ...(city ? { city: cityFacts(beszel) } : {}) };
 }

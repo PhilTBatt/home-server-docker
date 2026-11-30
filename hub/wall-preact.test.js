@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -142,4 +142,25 @@ test("the round 9 games views need all six draw and forget functions", async () 
   }
   assert.equal(isGamingDrawer(null), false);
   assert.equal(isGamingDrawer(drawer), false);
+});
+
+test("only a city file with both its drawing functions is used", () => {
+  assert.equal(isCityDrawer({ drawCity: () => {}, forgetCity: () => {} }), true);
+  for (const views of [null, {}, drawer, { drawCity: () => {} }, { forgetCity: () => {} }, { drawCity: "x", forgetCity: () => {} }]) assert.equal(isCityDrawer(views), false);
+  assert.equal(isViewsName("wall-city-view"), true);
+});
+
+test("the wall draws the city for the server page only with the city's facts and Preact, and takes it down before the plain map draws", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showMap("), wall.indexOf("function showStandbyCity("));
+  assert.match(body, /const cityViews = isCityMap\(details\) \? preactPages\.viewsFor\(state\.picture, "wall-city-view"\) : null;/);
+  assert.match(body, /const captioned = city !== null && document\.body\.classList\.contains\("captioned"\);/);
+  assert.match(body, /const key = `\$\{city === null \? "plain" : `city \$\{speaking\} \$\{captioned\}`\} \$\{JSON\.stringify\(details\)\}`;/);
+  assert.match(body, /cityView\(city\.map, \{ speaking, captioned, standby: false \}\)/, "the city clears the caption's place while it shows");
+  assert.ok(body.indexOf("city.drawer.drawCity(") < body.indexOf("cityLoaded.forgetCity(") && body.indexOf("cityLoaded.forgetCity(") < body.indexOf('byId("map-halos").replaceChildren('));
+  const standby = wall.slice(wall.indexOf("function showStandbyCity("), wall.indexOf("let seenSwitches"));
+  assert.match(standby, /picture\?\.cityStandby === true && resting \? preactPages\.viewsFor\(picture, "wall-city-view"\) : null/);
+  assert.match(standby, /drawer\.drawCity\(box, cityView\(null, \{ speaking: false, standby: true \}\)\);/);
+  assert.ok(standby.indexOf("drawer.drawCity(") < standby.indexOf("loaded.forgetCity(box)"));
+  assert.match(wall, /setText\(byId\("standby-words"\), restingLine\(picture\)\);\n  showStandbyCity\(picture, resting\);/);
 });

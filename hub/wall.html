@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="wall-devices.css">
     <link rel="stylesheet" href="wall-gaming.css">
     <link rel="stylesheet" href="wall-projects.css">
+    <link rel="stylesheet" href="wall-city.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -98,6 +99,7 @@
       </section>
 
       <div id="standby" class="standby" aria-hidden="true">
+        <div id="standby-city" class="cy-box cy-standby" hidden></div>
         <p id="standby-clock" class="standby-clock"></p>
         <p id="standby-words" class="standby-words"></p>
         <p id="ld-title" class="ld-title"></p>
@@ -133,6 +135,7 @@
         <div class="map-host" aria-hidden="true"></div>
         <div class="map-host-name"><span id="map-host-name" class="map-host-title"></span><span class="map-host-note">this server</span></div>
         <div id="map-nodes" class="map-nodes"></div>
+        <div id="map-city" class="cy-box" hidden></div>
         <div class="map-top"><span id="map-by" class="map-by"></span><span class="map-title">The server</span></div>
         <div id="map-chips" class="map-chips"></div>
         <p id="map-watched" class="map-watched"></p>

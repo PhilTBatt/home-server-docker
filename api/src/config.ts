@@ -102,6 +102,8 @@ export type WallSettings = {
   devicesR9?: true;
   projectsR9?: true;
   projectsBrain?: true;
+  city?: true;
+  cityStandby?: true;
   voice?: true;
   games?: true;
   musicBars?: true;
@@ -424,6 +426,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.projectsR9 === true && wall.preact !== true) notAllowed.push("WALL_PROJECTS_R9 (on needs WALL_PREACT=on too)");
   if (readChoice("WALL_PROJECTS_BRAIN", ["off", "on"] as const, false) === "on") wall.projectsBrain = true;
   if (wall.projectsBrain === true && wall.projectsR9 !== true) notAllowed.push("WALL_PROJECTS_BRAIN (on needs WALL_PROJECTS_R9=on too)");
+  if (readChoice("WALL_CITY", ["off", "on"] as const, false) === "on") wall.city = true;
+  if (wall.city === true && wall.preact !== true) notAllowed.push("WALL_CITY (on needs WALL_PREACT=on too)");
+  if (readChoice("WALL_CITY_STANDBY", ["off", "on"] as const, false) === "on") wall.cityStandby = true;
+  if (wall.cityStandby === true && (wall.city !== true || wall.standby === null)) notAllowed.push("WALL_CITY_STANDBY (on needs WALL_CITY=on and WALL_STANDBY set to minutes too)");
   if (readChoice("WALL_VOICE", ["off", "on"] as const, false) === "on") wall.voice = true;
   if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL=on too)");
   if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;

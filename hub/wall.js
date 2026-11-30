@@ -12,10 +12,11 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
+import { cityView, isCityMap } from "./wall-city.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -810,9 +811,22 @@ function showMap(open, now) {
   if (!mapped || open === null || !isServerMap(details)) return false;
   setText(byId("map-by"), byLine(open.page.by) || "On the wall");
   byId("map-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const key = JSON.stringify(details);
+  const cityViews = isCityMap(details) ? preactPages.viewsFor(state.picture, "wall-city-view") : null;
+  const city = isCityDrawer(cityViews) && isCityMap(details) ? { drawer: cityViews, map: details } : null;
+  const speaking = city !== null && state.pose === "speaking";
+  const captioned = city !== null && document.body.classList.contains("captioned");
+  const key = `${city === null ? "plain" : `city ${speaking} ${captioned}`} ${JSON.stringify(details)}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
+  const cityBox = byId("map-city");
+  box.classList.toggle("cy-shown", city !== null);
+  cityBox.hidden = city === null;
+  if (city !== null) {
+    city.drawer.drawCity(cityBox, cityView(city.map, { speaking, captioned, standby: false }));
+    return true;
+  }
+  const cityLoaded = preactPages.loaded("wall-city-view");
+  if (isCityDrawer(cityLoaded)) cityLoaded.forgetCity(cityBox);
   const view = mapView(details);
   setText(byId("map-host-name"), view.host);
   setText(byId("map-watched"), view.watched);
@@ -865,6 +879,26 @@ function showMap(open, now) {
     }),
   );
   return true;
+}
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {boolean} resting
+ */
+function showStandbyCity(picture, resting) {
+  const box = byId("standby-city");
+  const views = picture?.cityStandby === true && resting ? preactPages.viewsFor(picture, "wall-city-view") : null;
+  const drawer = isCityDrawer(views) ? views : null;
+  const key = drawer === null ? "" : "city";
+  if (box.dataset.shown === key) return;
+  box.dataset.shown = key;
+  box.hidden = drawer === null;
+  if (drawer !== null) {
+    drawer.drawCity(box, cityView(null, { speaking: false, standby: true }));
+    return;
+  }
+  const loaded = preactPages.loaded("wall-city-view");
+  if (isCityDrawer(loaded)) loaded.forgetCity(box);
 }
 
 /** @type {import("./wall-switches.js").SeenSwitches} */
@@ -3395,6 +3429,7 @@ export function render() {
   document.body.classList.toggle("waking", now - state.wokeAt < wakingMs);
   setText(byId("standby-clock"), clockNow);
   setText(byId("standby-words"), restingLine(picture));
+  showStandbyCity(picture, resting);
   const connected = state.pictureFailures < failuresBeforeLost && state.jarvisFailures < failuresBeforeLost;
   const pose = poseFor({ jarvis: state.jarvis, connected, mode: picture?.mode ?? null, phase: picture?.phase ?? "daytime" });
   showPose(pose === "speaking" && picture?.speaking === "string" ? "string" : pose);

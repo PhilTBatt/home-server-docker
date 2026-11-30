@@ -159,3 +159,15 @@ export function isProjectsDrawer(views) {
 export function isProjectDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawProject?: unknown }} */ (views).drawProject) === "function" && typeof (/** @type {{ forgetProject?: unknown }} */ (views).forgetProject) === "function";
 }
+
+/**
+ * @typedef {{ drawCity: (box: HTMLElement, view: import("./wall-city.js").CityView) => void, forgetCity: (box: HTMLElement) => void }} CityDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is CityDrawer}
+ */
+export function isCityDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawCity?: unknown }} */ (views).drawCity) === "function" && typeof (/** @type {{ forgetCity?: unknown }} */ (views).forgetCity) === "function";
+}
