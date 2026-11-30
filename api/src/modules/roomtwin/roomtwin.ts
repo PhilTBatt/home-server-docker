@@ -1,0 +1,252 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { saveAtomically } from "../auth/sessions.js";
+import type { DevicesPage } from "../devices/devices.js";
+import type { DeviceKind } from "../devices/settings.js";
+import { beamOf, type Beam } from "./beam.js";
+import { defaultRoomTwinFile, emptyRoomTwin, mostKnown, isLayoutId, isOutside, mostLayouts, readLayoutBody, readRoom, readRoomTwinFile, type Item, type Layout, type LayoutBody, type LayoutBy, type Placed, type Projector, type RoomSize, type RoomTwinFile } from "./settings.js";
+
+export type ItemView = Item & { outside: boolean };
+export type PlacedView = Placed & { name: string; kind: DeviceKind | null; online: boolean | null; known: boolean };
+export type LayoutView = { id: string; name: string; by: LayoutBy; current: boolean; shown: boolean; items: ItemView[]; devices: PlacedView[]; projector: Projector | null; beam: Beam | null; beamWhy: string | null };
+export type KnownDevice = { id: string; name: string; kind: DeviceKind; online: boolean | null };
+export type DevicesState = "off" | "ok" | "stale" | "failed";
+export type RoomTwinPage = {
+  kind: "room";
+  guest: boolean;
+  room: RoomSize | null;
+  current: string | null;
+  shown: string | null;
+  layouts: LayoutView[];
+  devices: { state: DevicesState; list: KnownDevice[] };
+  counts: { layouts: number; drafts: number };
+};
+export type RoomWallPage = { kind: "room"; guest: boolean; room: RoomSize | null; layout: LayoutView | null; layouts: number; devices: DevicesState };
+export type SaveResult = "ok" | "bad" | "unknown" | "full" | "current" | "not yours" | "not saved";
+export type AddResult = { result: SaveResult; id: string | null };
+export type RoomTwinFacts = Record<string, number | string>;
+export type RoomTwin = {
+  page(guest: boolean): Promise<RoomTwinPage>;
+  wallPage(guest: boolean): Promise<RoomWallPage>;
+  room(body: unknown): Promise<SaveResult>;
+  add(body: unknown, by: LayoutBy): Promise<AddResult>;
+  save(id: string, body: unknown): Promise<SaveResult>;
+  remove(id: string): Promise<SaveResult>;
+  makeCurrent(body: unknown): Promise<SaveResult>;
+  show(body: unknown): Promise<SaveResult>;
+};
+export type RoomTwinOptions = {
+  file?: string;
+  devices?: { page(guest: boolean): Promise<DevicesPage> };
+  newId?: () => string;
+  save?: (file: string, text: string) => Promise<void>;
+  log?: (facts: RoomTwinFacts, line: string) => void;
+};
+
+type Seen = { state: DevicesState; byId: Map<string, { name: string; kind: DeviceKind; online: boolean | null }> };
+
+function seenOf(page: DevicesPage | null, on: boolean, guest: boolean): Seen {
+  const byId = new Map<string, { name: string; kind: DeviceKind; online: boolean | null }>();
+  if (!on) return { state: "off", byId };
+  if (page === null) return { state: "failed", byId };
+  for (const device of page.devices) byId.set(device.id, { name: guest ? "" : device.name, kind: device.kind, online: guest ? null : device.online });
+  return { state: page.scout.state, byId };
+}
+
+export function layoutView(layout: Layout, file: RoomTwinFile, seen: Seen): LayoutView {
+  const { beam, why } = beamOf(layout.projector, file.room, layout.items);
+  const room = file.room;
+  return {
+    id: layout.id,
+    name: layout.name,
+    by: layout.by,
+    current: file.current === layout.id,
+    shown: file.shown === layout.id,
+    items: layout.items.map((item) => ({ ...item, outside: room !== null && isOutside(item, room) })),
+    devices: layout.devices.map((placed) => {
+      const known = seen.byId.get(placed.id);
+      return { ...placed, name: known?.name ?? "", kind: known?.kind ?? null, online: seen.state === "ok" ? (known?.online ?? null) : null, known: known !== undefined };
+    }),
+    projector: layout.projector,
+    beam,
+    beamWhy: why,
+  };
+}
+
+export function roomTwinPage(file: RoomTwinFile, devices: DevicesPage | null, devicesOn: boolean, guest: boolean): RoomTwinPage {
+  const seen = seenOf(devices, devicesOn, guest);
+  const list: KnownDevice[] = [...seen.byId].map(([id, device]) => ({ id, ...device }));
+  list.sort((a, b) => Number(b.online === true) - Number(a.online === true));
+  return {
+    kind: "room",
+    guest,
+    room: file.room,
+    current: file.current,
+    shown: file.shown,
+    layouts: file.layouts.map((layout) => layoutView(layout, file, seen)),
+    devices: { state: seen.state, list: list.slice(0, mostKnown) },
+    counts: { layouts: file.layouts.length, drafts: file.layouts.filter((layout) => layout.id !== file.current).length },
+  };
+}
+
+export function roomWallPage(file: RoomTwinFile, devices: DevicesPage | null, devicesOn: boolean, guest: boolean): RoomWallPage {
+  const seen = seenOf(devices, devicesOn, guest);
+  const id = file.shown ?? file.current;
+  const layout = file.layouts.find((one) => one.id === id) ?? null;
+  return { kind: "room", guest, room: file.room, layout: layout === null ? null : layoutView(layout, file, seen), layouts: file.layouts.length, devices: seen.state };
+}
+
+async function readText(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function idOf(body: unknown): string | null {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const fields = body as Record<string, unknown>;
+  if (Object.keys(fields).some((key) => key !== "id")) return null;
+  return isLayoutId(fields.id) ? fields.id : null;
+}
+
+export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
+  const file = options.file ?? defaultRoomTwinFile;
+  const save =
+    options.save ??
+    (async (path: string, text: string) => {
+      await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+      await saveAtomically(path, text);
+    });
+  const log = options.log ?? (() => undefined);
+  const newId = options.newId ?? (() => randomBytes(4).toString("hex"));
+  let held: RoomTwinFile | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+
+  const serial = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work, work);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+
+  const loaded = async (): Promise<RoomTwinFile> => {
+    if (held === null) {
+      const text = await readText(file).catch(() => {
+        log({ event: "unreadable" }, "the 3D room's file couldn't be read, so it starts empty");
+        return null;
+      });
+      const read = text === null ? null : readRoomTwinFile(text);
+      if (text !== null && read === null) log({ event: "bad file" }, "the 3D room's file wasn't the right shape, so it starts empty");
+      held = read ?? emptyRoomTwin;
+    }
+    return held;
+  };
+
+  const write = async (next: RoomTwinFile, facts: RoomTwinFacts, line: string): Promise<SaveResult> => {
+    try {
+      await save(file, `${JSON.stringify(next)}\n`);
+    } catch {
+      log({ event: "not saved" }, "the 3D room's file couldn't be saved");
+      return "not saved";
+    }
+    held = next;
+    log(facts, line);
+    return "ok";
+  };
+
+  const devicesPage = async (guest: boolean): Promise<DevicesPage | null> => (options.devices === undefined ? null : options.devices.page(guest).catch(() => null));
+
+  const bodyFrom = (map: RoomTwinFile, body: unknown): LayoutBody | null => {
+    const fields = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+    if (fields !== null && "from" in fields) {
+      if (Object.keys(fields).some((key) => key !== "from" && key !== "name")) return null;
+      const from = map.layouts.find((layout) => layout.id === fields.from);
+      if (from === undefined) return null;
+      return readLayoutBody({ name: fields.name, items: from.items, devices: from.devices, projector: from.projector });
+    }
+    return readLayoutBody(body, ["replace"]);
+  };
+
+  return {
+    async page(guest) {
+      const [map, devices] = await Promise.all([serial(loaded), devicesPage(guest)]);
+      return roomTwinPage(map, devices, options.devices !== undefined, guest);
+    },
+    async wallPage(guest) {
+      const [map, devices] = await Promise.all([serial(loaded), devicesPage(guest)]);
+      return roomWallPage(map, devices, options.devices !== undefined, guest);
+    },
+    room(body) {
+      return serial(async () => {
+        const map = await loaded();
+        const room = readRoom(body);
+        if (room === null) return "bad";
+        return write({ ...map, room }, { event: "room" }, "the 3D room's size was saved");
+      });
+    },
+    add(body, by) {
+      return serial(async (): Promise<AddResult> => {
+        const map = await loaded();
+        const read = bodyFrom(map, body);
+        if (read === null) return { result: "bad", id: null };
+        const replace = by === "ai" && typeof body === "object" && body !== null ? (body as Record<string, unknown>).replace : undefined;
+        if (replace !== undefined) {
+          const old = map.layouts.find((layout) => layout.id === replace);
+          if (old === undefined) return { result: "unknown", id: null };
+          if (old.by !== "ai" || map.current === old.id) return { result: "not yours", id: null };
+          const layouts = map.layouts.map((layout) => (layout.id === old.id ? { id: old.id, by, ...read } : layout));
+          const result = await write({ ...map, layouts }, { event: "replaced", by, items: read.items.length }, "a layout was saved in the 3D room");
+          return { result, id: result === "ok" ? old.id : null };
+        }
+        if (typeof body === "object" && body !== null && "replace" in body) return { result: "bad", id: null };
+        if (map.layouts.length >= mostLayouts) return { result: "full", id: null };
+        let id = newId();
+        while (map.layouts.some((layout) => layout.id === id)) id = newId();
+        const layouts = [...map.layouts, { id, by, ...read }];
+        const current = map.current ?? id;
+        const result = await write({ ...map, layouts, current, shown: map.shown ?? current }, { event: "added", by, layouts: layouts.length, items: read.items.length }, "a layout was added to the 3D room");
+        return { result, id: result === "ok" ? id : null };
+      });
+    },
+    save(id, body) {
+      return serial(async () => {
+        const map = await loaded();
+        if (!map.layouts.some((layout) => layout.id === id)) return "unknown";
+        const read = readLayoutBody(body);
+        if (read === null) return "bad";
+        const layouts = map.layouts.map((layout) => (layout.id === id ? { id, by: layout.by, ...read } : layout));
+        return write({ ...map, layouts }, { event: "saved", items: read.items.length, devices: read.devices.length }, "a layout was saved in the 3D room");
+      });
+    },
+    remove(id) {
+      return serial(async () => {
+        const map = await loaded();
+        if (!map.layouts.some((layout) => layout.id === id)) return "unknown";
+        if (map.current === id) return "current";
+        const layouts = map.layouts.filter((layout) => layout.id !== id);
+        return write({ ...map, layouts, shown: map.shown === id ? map.current : map.shown }, { event: "removed", layouts: layouts.length }, "a layout was deleted from the 3D room");
+      });
+    },
+    makeCurrent(body) {
+      return serial(async () => {
+        const map = await loaded();
+        const id = idOf(body);
+        if (id === null) return "bad";
+        if (!map.layouts.some((layout) => layout.id === id)) return "unknown";
+        return write({ ...map, current: id }, { event: "current" }, "a layout became how the room is now");
+      });
+    },
+    show(body) {
+      return serial(async () => {
+        const map = await loaded();
+        const id = idOf(body);
+        if (id === null) return "bad";
+        if (!map.layouts.some((layout) => layout.id === id)) return "unknown";
+        return write({ ...map, shown: id }, { event: "shown" }, "a layout was picked to show");
+      });
+    },
+  };
+}

@@ -1,0 +1,66 @@
+import type { FastifyPluginAsync } from "fastify";
+import type { RoomTwin, SaveResult } from "./roomtwin.js";
+import { isLayoutId, layoutHelp, mostLayouts, pickHelp, roomHelp, roomTwinOff } from "./settings.js";
+
+const noLayout = { error: "There's no layout with that id" };
+
+function answer(result: SaveResult, help: string): [number, unknown] {
+  if (result === "ok") return [200, { ok: true }];
+  if (result === "bad") return [400, { error: help }];
+  if (result === "unknown") return [404, noLayout];
+  if (result === "full") return [409, { error: `The 3D room holds up to ${mostLayouts} layouts: delete one first` }];
+  if (result === "current") return [409, { error: "That layout is how the room is now: make another one current first" }];
+  if (result === "not yours") return [409, { error: "Only a draft made by Jarvis or Claude that isn't how the room is now can be replaced" }];
+  return [500, { error: "The 3D room couldn't be saved" }];
+}
+
+export const roomTwinRoutes: FastifyPluginAsync<{ roomTwin?: RoomTwin; guest: () => boolean }> = async (app, options) => {
+  app.get("/", async (_request, reply) => {
+    if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+    return reply.header("cache-control", "no-store").send(await options.roomTwin.page(options.guest()));
+  });
+
+  app.put<{ Body: unknown }>("/room", async (request, reply) => {
+    if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+    const [code, body] = answer(await options.roomTwin.room(request.body), roomHelp);
+    return reply.code(code).send(body);
+  });
+
+  for (const [path, by] of [
+    ["/layouts", "app"],
+    ["/drafts", "ai"],
+  ] as const) {
+    app.post<{ Body: unknown }>(path, async (request, reply) => {
+      if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+      const added = await options.roomTwin.add(request.body, by);
+      const [code, body] = answer(added.result, layoutHelp);
+      return reply.code(code).send(added.result === "ok" ? { ok: true, id: added.id } : body);
+    });
+  }
+
+  app.put<{ Params: { id: string }; Body: unknown }>("/layouts/:id", async (request, reply) => {
+    if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+    if (!isLayoutId(request.params.id)) return reply.code(404).send(noLayout);
+    const [code, body] = answer(await options.roomTwin.save(request.params.id, request.body), layoutHelp);
+    return reply.code(code).send(body);
+  });
+
+  app.delete<{ Params: { id: string } }>("/layouts/:id", async (request, reply) => {
+    if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+    if (!isLayoutId(request.params.id)) return reply.code(404).send(noLayout);
+    const [code, body] = answer(await options.roomTwin.remove(request.params.id), pickHelp);
+    return reply.code(code).send(body);
+  });
+
+  app.post<{ Body: unknown }>("/current", async (request, reply) => {
+    if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+    const [code, body] = answer(await options.roomTwin.makeCurrent(request.body), pickHelp);
+    return reply.code(code).send(body);
+  });
+
+  app.post<{ Body: unknown }>("/shown", async (request, reply) => {
+    if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
+    const [code, body] = answer(await options.roomTwin.show(request.body), pickHelp);
+    return reply.code(code).send(body);
+  });
+};

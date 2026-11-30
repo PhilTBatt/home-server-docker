@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -23,6 +23,7 @@ import { isFootballPage } from "./football.js";
 import { footballPageView } from "./wall-football.js";
 import { dealWatchView, readDealWatchPage } from "./wall-dealwatch.js";
 import { anglesFor, boardSlots, isShapedWall, outwardOf, ringOf, ringTagView } from "./wall-orbit.js";
+import { readRoomWallPage, roomWallView } from "./room-twin.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -109,7 +110,9 @@ fullPages.push("dw-shown");
 fullPages.push("hm-shown");
 fullPages.push("sm-shown");
 fullPages.push("msn-shown");
+fullPages.push("rt-shown");
 export const keepOutMs = 1_000;
+export const roomWaiting = "Building the room in 3D. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
 /**
  * @param {string} id
@@ -749,6 +752,7 @@ function showCard(now) {
   const devicesShown = showDevices(open, now);
   const explorerShown = showExplorer(open, now);
   const houseShown = showHouse(open, now);
+  const roomShown = showRoom(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
@@ -772,7 +776,7 @@ function showCard(now) {
   const wrappedShownNow = showWrapped(open, now);
   const diagnosticsShown = showDiagnostics(open, now);
   const missionShown = showMission(open, now);
-  if (setsShown || trainsShown || memoryShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -5330,6 +5334,38 @@ function showHouse(open, now) {
   waiting.hidden = drawer !== null;
   setText(waiting, drawer === null ? houseWaiting : "");
   if (drawer !== null) drawer.drawHouseMap(byId("hm-body"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showRoom(open, now) {
+  const box = byId("room-page");
+  const read = open?.page.id === "room" ? readRoomWallPage(detailsShown(detail, "room", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("rt-shown", shown);
+  box.hidden = !shown;
+  const loaded = preactPages.loaded("wall-room-view");
+  if (open === null || read === null) {
+    if (box.dataset.shown !== undefined && isRoomDrawer(loaded)) loaded.forgetRoomTwin(byId("rt-body"));
+    delete box.dataset.shown;
+    return false;
+  }
+  setText(byId("rt-by"), byLine(open.page.by) || "On the wall");
+  byId("rt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-room-view");
+  const drawer = isRoomDrawer(views) ? views : null;
+  const view = roomWallView(read, { guestNow: state.picture?.mode === "guest" });
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const waiting = byId("rt-waiting");
+  waiting.hidden = drawer !== null;
+  setText(waiting, drawer === null ? roomWaiting : "");
+  if (drawer !== null) drawer.drawRoomTwin(byId("rt-body"), view);
   return true;
 }
 

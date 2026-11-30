@@ -9,8 +9,8 @@ export const hubToolPrefix = `mcp__${hubServerName}__`;
 export const hubMusicReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const hubMusicControls = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"];
 export const hubMusicChanges = ["spotify_playlist_add", "spotify_save"];
-export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_house_sounds", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", "get_page_sets", "get_lockdown", "get_trams", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", ...hubMusicReadTools];
-export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", ...hubMusicControls, ...hubMusicChanges];
+export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_house_sounds", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", "get_page_sets", "get_lockdown", "get_trams", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", ...hubMusicReadTools];
+export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", "save_room_layout", ...hubMusicControls, ...hubMusicChanges];
 export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern"];
 export const hubWallTools = ["open_wall_page", "show_library_title"];
 export const hubDeckbuilderTools = ["get_deckbuilder", "get_deckbuilder_run"];
@@ -196,6 +196,13 @@ export function patternText(input: unknown): string {
   return "do something for a pattern the hub won't accept";
 }
 
+export function roomLayoutText(input: unknown): string {
+  const { name, replace } = fieldsOf(input);
+  const called = typeof name === "string" && name.trim() !== "" && name.length <= 32 ? ` called "${shownName(name)}"` : "";
+  const which = typeof replace === "string" && /^[0-9a-f]{8}$/.test(replace) ? `change his draft ${replace} in the 3D room into a draft layout${called}` : `save a draft layout${called} in the 3D room`;
+  return `${which}, which only you see in the hub app and doesn't change how the room is now`;
+}
+
 function watcherId(input: unknown): string {
   const id = typeof input === "object" && input !== null ? (input as Record<string, unknown>).id : undefined;
   return typeof id === "string" && /^[0-9a-f]{8}$/.test(id) ? `the watcher ${id}` : "a watcher";
@@ -259,6 +266,7 @@ export function actionQuestion(name: string, input: unknown): string {
     accept_pattern: patternText(input),
     update_container: container(input),
     play_library: libraryPlayText(input),
+    save_room_layout: roomLayoutText(input),
   };
   if (name === "request_media") {
     const question = mediaText(input);

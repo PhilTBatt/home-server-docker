@@ -402,6 +402,17 @@ done
 
 fresh_repos
 with_hub off
+printf 'WALL_PREACT=off\nROOM_TWIN=on\n' > "$work/server/api/.env"
+output=$(update)
+check "with ROOM_TWIN on and WALL_PREACT off, the hub's pages are built too, since the Room in 3D page is built" "$built_hub" "$(cat "$work/docker.log")"
+fresh_repos
+with_hub
+printf 'WALL_PREACT=off\nROOM_TWIN=on # no\n' > "$work/server/api/.env"
+update > /dev/null
+check "but only when it says exactly ROOM_TWIN=on" "" "$(cat "$work/docker.log")"
+
+fresh_repos
+with_hub off
 update > /dev/null
 echo "WALL_PREACT=on" > "$work/server/api/.env"
 change api/server.ts

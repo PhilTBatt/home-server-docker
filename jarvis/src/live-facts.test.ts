@@ -453,3 +453,9 @@ test("the year, wrapped, adds nothing to his live facts, so with WRAPPED off his
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("wrapped"));
   assert.ok(!liveFacts(all).includes("get_wrapped"));
 });
+
+test("the 3D room adds nothing to his live facts, so with ROOM_TWIN off his instructions are as they were; he answers \"where could the desk go?\" with get_room_twin and drafts with save_room_layout, which asks Phil first", () => {
+  assert.ok(!liveFacts(all).includes("get_room_twin"));
+  assert.ok(!liveFacts(all).includes("save_room_layout"));
+  assert.ok(!liveFacts(all).includes("3D"));
+});

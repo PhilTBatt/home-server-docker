@@ -136,6 +136,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
  * @property {boolean} [houseMap]
+ * @property {boolean} [roomTwin]
  * @property {boolean} [playTime]
  * @property {boolean} [commute]
  * @property {boolean} [privacy]
@@ -912,6 +913,7 @@ async function loadSwitches() {
   loadHomeDevices();
   loadHomeExplorer();
   loadHouseMap();
+  byId("room-twin-card").hidden = features.roomTwin !== true;
   pairSection.hidden = features.wall !== true;
   showDeckSwitches(features, features.deck === true);
 }

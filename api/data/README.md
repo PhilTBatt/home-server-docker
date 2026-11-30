@@ -19,6 +19,7 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `office-days.json`: one-off office or home days (`OFFICE_DAYS`): dates and yes or no only, mode 600.
 - `devices/devices.json` and `devices/names.json`: devices seen (MAC and IP addresses) and your names for them (`DEVICES`, record 0135), mode 600.
 - `house-map.json`: the house map's rooms (names you typed and their squares) and each placed device's id and square (`HOUSE_MAP`), mode 600. Never an address.
+- `room-twin.json`: the room in 3D: its size, up to 8 layouts of furniture, placed device ids and the projector, with your names for things (`ROOM_TWIN`, record 0170), mode 600. Never an address or a device's own name.
 - `xbox/budget.json` and `xbox/kept.json`: the hour's call budget, and the XUID and any wait (`XBOX`, record 0138), mode 600 in a 700 folder.
 - `playtime/sessions.json`: a year of play sessions (`PLAY_TIME`), mode 600.
 - `commute.json`: office-day journeys for commute stats (`COMMUTE_STATS`): day, way, train times, minutes late and lost, and yes or no for the change, 400 days, mode 600. Never a station.

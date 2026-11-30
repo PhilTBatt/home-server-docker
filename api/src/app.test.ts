@@ -2739,6 +2739,45 @@ test("with HOUSE_MAP on, the hub's token draws rooms and places devices, the wal
   assert.deepEqual([shown.guest, shown.home], [true, null]);
 });
 
+test("with ROOM_TWIN off every /room-twin route is a 404, and the room page isn't listed or opened", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, preact: true as const } } });
+  assert.equal((await app.inject({ method: "GET", url: "/room-twin", headers: goodHeader })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/room-twin/drafts", headers: goodHeader, payload: {} })).statusCode, 404);
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "room"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "room", by: "words" } })).statusCode, 404);
+});
+
+test("with ROOM_TWIN on the hub's token sets the room and layouts, the wall's can't, devices come from the tracker, and the wall's page needs WALL_ROOM_TWIN", async () => {
+  const { tracker } = standDevices();
+  const roomTwinFile = join(await mkdtemp(join(tmpdir(), "app-room-")), "room-twin.json");
+  const on = { ...devicesOn, roomTwin: { on: true as const } };
+  const app = await buildRealApp({ logger: false, config: on, devices: tracker, roomTwinFile });
+  assert.equal((await app.inject({ method: "PUT", url: "/room-twin/room", headers: goodHeader, payload: { width: 400, depth: 500, height: 250 } })).statusCode, 200);
+  const added = await app.inject({ method: "POST", url: "/room-twin/layouts", headers: goodHeader, payload: { name: "Now", items: [], devices: [{ id: "0123456789ab", x: 200, y: 20, z: 50 }], projector: { x: 200, y: 400, z: 120, aim: 0, tilt: 0, throw: 1.2, parts: [] } } });
+  assert.equal(added.statusCode, 200);
+  const draft = await app.inject({ method: "POST", url: "/room-twin/drafts", headers: goodHeader, payload: { name: "Idea", items: [], devices: [], projector: null } });
+  assert.equal(draft.statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/room-twin", headers: goodHeader })).json();
+  assert.deepEqual(page.layouts.map((layout: { name: string; by: string; current: boolean }) => [layout.name, layout.by, layout.current]), [["Now", "app", true], ["Idea", "ai", false]]);
+  assert.deepEqual(page.layouts[0].devices, [{ id: "0123456789ab", x: 200, y: 20, z: 50, name: "Xbox", kind: "console", online: true, known: true }]);
+  assert.equal(page.layouts[0].beam.surface, "back wall");
+  assert.doesNotMatch(JSON.stringify(page), /192\.168|00:1a/, "no address in the room");
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/room-twin", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/room-twin/drafts", payload: {}, ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "PUT", url: "/room-twin/room", payload: {}, ...auth })).statusCode, 401);
+  }
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((one: { id: string }) => one.id === "room"), "no wall page without WALL_ROOM_TWIN");
+  const wall = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, preact: true as const, roomTwin: true as const } }, devices: tracker, roomTwinFile });
+  assert.ok((await wall.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((one: { id: string; title: string }) => one.id === "room" && one.title === "Your room in 3D"));
+  assert.equal((await wall.inject({ method: "GET", url: "/wall/pages/room", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await wall.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "room", by: "words" } })).statusCode, 200);
+  const details = (await wall.inject({ method: "GET", url: "/wall/pages/room", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([details.kind, details.layout.name, details.layouts], ["room", "Now", 2]);
+  const alone = await buildRealApp({ logger: false, config: { ...config, roomTwin: { on: true as const } }, roomTwinFile });
+  assert.equal((await alone.inject({ method: "GET", url: "/room-twin", headers: goodHeader })).json().devices.state, "off", "without DEVICES the room has furniture and the projector only");
+});
+
 const xboxShown = { platform: "xbox", source: { state: "ok", why: null }, at: "2026-11-29T18:00:00.000Z", online: "online", playing: { id: "1111111111", name: "Test Racer", since: "2026-11-29T17:40:00.000Z", detail: null }, recent: [], achievements: [], budget: { perHour: 120, usedLastHour: 4 } };
 
 function standXbox() {

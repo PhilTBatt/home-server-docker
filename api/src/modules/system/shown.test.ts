@@ -58,6 +58,11 @@ test("with HOUSE_MAP on the features list says houseMap, so the phone asks for G
   assert.equal("houseMap" in featuresShown({ ...config, houseMap: { on: true } }, false), false, "never without DEVICES");
 });
 
+test("with ROOM_TWIN on the features list says roomTwin, so the phone shows its card only then, with or without DEVICES", async () => {
+  assert.equal("roomTwin" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ roomTwin: { on: true } })).roomTwin, true);
+});
+
 test("with PLAY_TIME on and Steam or Xbox on the features list says playTime, so the phone asks for GET /playtime only then", () => {
   const steam = { on: true as const, key: "0123456789ABCDEF0123456789ABCDEF", id: "76561190000000000" };
   assert.equal("playTime" in featuresShown(config, false), false);

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -262,4 +262,18 @@ test("the wall asks for the ring's tag only while the orbit is shaped, draws it 
 test("the diagnostics page uses a views file only when it has both of its drawing functions", () => {
   assert.equal(isDiagnosticsDrawer({ drawDiagnostics: () => {}, forgetDiagnostics: () => {} }), true);
   for (const views of [null, {}, { drawConnections: () => {}, forgetConnections: () => {} }, { drawDiagnostics: () => {} }, { forgetDiagnostics: () => {} }, { drawDiagnostics: "x", forgetDiagnostics: () => {} }]) assert.equal(isDiagnosticsDrawer(views), false);
+});
+
+test("the room in 3D is drawn only by its Preact file, with both its functions, forgotten when the page shuts, and says how to build it while that file isn't there", () => {
+  assert.equal(isRoomDrawer({ drawRoomTwin: () => {}, forgetRoomTwin: () => {} }), true);
+  for (const views of [null, {}, { drawRoomTwin: () => {} }, { forgetRoomTwin: () => {} }, { drawRoomTwin: "x", forgetRoomTwin: () => {} }, drawer]) assert.equal(isRoomDrawer(views), false);
+  assert.ok(isViewsName("wall-room-view"));
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showRoom("), wall.indexOf("function showDevices("));
+  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-room-view"\);/);
+  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
+  assert.match(body, /setText\(waiting, drawer === null \? roomWaiting : ""\);/);
+  assert.match(body, /if \(drawer !== null\) drawer\.drawRoomTwin\(byId\("rt-body"\), view\);/);
+  assert.match(body, /if \(box\.dataset\.shown !== undefined && isRoomDrawer\(loaded\)\) loaded\.forgetRoomTwin\(byId\("rt-body"\)\);\n    delete box\.dataset\.shown;\n    return false;/, "the 3D view is let go as soon as the page shuts, freeing the screen's graphics memory");
+  assert.match(wall, /fullPages\.push\("rt-shown"\);/);
 });
