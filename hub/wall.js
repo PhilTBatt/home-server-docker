@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -22,6 +22,7 @@ import { libraryView, readLibraryPage } from "./wall-library.js";
 import { isFootballPage } from "./football.js";
 import { footballPageView } from "./wall-football.js";
 import { dealWatchView, readDealWatchPage } from "./wall-dealwatch.js";
+import { anglesFor, boardSlots, isShapedWall, outwardOf, ringOf, ringTagView } from "./wall-orbit.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -150,6 +151,8 @@ const leaving = { wanted: false, on: false };
 
 /** @type {Map<string, HTMLElement>} */
 const shown = new Map();
+/** @type {Map<string, import("./wall-logic.js").Slot>} */
+const ringSlots = new Map();
 
 /**
  * @typedef {{ kind: "item" | "card" | "fit" | "firefly", key: string, box: import("./wall-cards.js").Box }} Target
@@ -163,8 +166,8 @@ const touching = touchMode(window.location.search);
 let zoomed = null;
 /** @type {{ show: () => void, resetZoom: () => void, refuse: () => void } | null} */
 let touchControl = null;
-/** @type {{ seq: number, seen: string[], first: boolean, failures: number, sent: string, asking: AbortController | null, spin: number, spinning: import("./wall-wand.js").Spinning | null, frame: number, orbitAway: string | null, orbitAccent: string, hold: { at: number, kind: string, key: string, box: import("./wall-cards.js").Box } | null, fling: import("./wall-wand.js").Fling | null, dropTimer: ReturnType<typeof setTimeout> | null, landTimer: ReturnType<typeof setTimeout> | null, trailTimer: ReturnType<typeof setTimeout> | null, idleTimer: ReturnType<typeof setTimeout> | null, holdTimer: ReturnType<typeof setTimeout> | null }} */
-const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: null, spin: 0, spinning: null, frame: 0, orbitAway: null, orbitAccent: "", hold: null, fling: null, dropTimer: null, landTimer: null, trailTimer: null, idleTimer: null, holdTimer: null };
+/** @type {{ seq: number, seen: string[], first: boolean, failures: number, sent: string, asking: AbortController | null, spin: number, spinning: import("./wall-wand.js").Spinning | null, frame: number, orbitAway: string | null, orbitAccent: string, orbitRing: WallPicture | null, ringSet: import("./wall-orbit.js").RingSet | null, hold: { at: number, kind: string, key: string, box: import("./wall-cards.js").Box } | null, fling: import("./wall-wand.js").Fling | null, dropTimer: ReturnType<typeof setTimeout> | null, landTimer: ReturnType<typeof setTimeout> | null, trailTimer: ReturnType<typeof setTimeout> | null, idleTimer: ReturnType<typeof setTimeout> | null, holdTimer: ReturnType<typeof setTimeout> | null }} */
+const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: null, spin: 0, spinning: null, frame: 0, orbitAway: null, orbitAccent: "", orbitRing: null, ringSet: null, hold: null, fling: null, dropTimer: null, landTimer: null, trailTimer: null, idleTimer: null, holdTimer: null };
 
 /** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null, madeIn: string | null }} */
 const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null, madeIn: null };
@@ -548,9 +551,10 @@ function showPose(pose) {
 
 /**
  * @param {WallItem} item
+ * @param {{ x: number, y: number }} [start]
  * @returns {HTMLElement}
  */
-function itemElement(item) {
+function itemElement(item, start = jarvisSpot()) {
   const known = shown.get(item.key);
   if (known !== undefined) {
     known.classList.remove("gone");
@@ -569,8 +573,7 @@ function itemElement(item) {
     words.append(line);
   }
   element.append(dot, words);
-  const from = jarvisSpot();
-  element.style.transform = `translate(${from.x}px, ${from.y}px)`;
+  element.style.transform = `translate(${start.x}px, ${start.y}px)`;
   items.append(element);
   shown.set(item.key, element);
   return element;
@@ -658,11 +661,13 @@ function showOrbit(picture, away, accent) {
   wand.orbitAccent = accent;
   const spinning = wand.spinning !== null;
   items.classList.toggle("wd-spinning", spinning);
-  const slots = wand.spin === 0 && !spinning ? orbitSlots(circling.length, orbit) : spunSlots(circling.length, orbit, spinNow(wand.spinning, wand.spin, Date.now()).spin);
+  const shaped = isShapedWall(picture);
+  const slots = wand.spin === 0 && !spinning ? ((shaped ? boardSlots(circling.length, orbit, anglesFor(wand.ringSet)) : null) ?? orbitSlots(circling.length, orbit)) : spunSlots(circling.length, orbit, spinNow(wand.spinning, wand.spin, Date.now()).spin);
   const keys = new Set(circling.map((item) => item.key));
   pages.boxes = circling.map((item, i) => ({ key: item.key, box: itemBox(slots[i].x, slots[i].y, slots[i].side) }));
   circling.forEach((item, i) => {
-    const element = itemElement(item);
+    if (shaped) ringSlots.set(item.key, slots[i]);
+    const element = itemElement(item, shaped ? outwardOf(slots[i], orbit) : jarvisSpot());
     fillItem(element, item, accent);
     const slot = slots[i];
     element.classList.remove("left", "right", "top-side", "bottom-side");
@@ -686,6 +691,12 @@ function showOrbit(picture, away, accent) {
     }
     if (!picture.items.some((item) => item.key === key)) {
       element.classList.add("gone");
+      const last = shaped ? ringSlots.get(key) : undefined;
+      if (last !== undefined) {
+        const out = outwardOf(last, orbit);
+        element.style.transform = `translate(${out.x}px, ${out.y}px)`;
+      }
+      ringSlots.delete(key);
       shown.delete(key);
       setTimeout(() => element.remove(), 1000);
     }
@@ -1799,6 +1810,25 @@ function showFootball(open, now) {
 }
 
 /**
+ * @param {import("./wall-orbit.js").RingSet | null} set
+ */
+function showRingTag(set) {
+  const box = byId("so-tag");
+  const views = set === null ? null : preactPages.viewsFor(state.picture, "wall-orbit-view");
+  const drawer = isRingTagDrawer(views) ? views : null;
+  const key = drawer === null || set === null ? "" : set;
+  box.hidden = key === "";
+  if (box.dataset.shown === key) return;
+  box.dataset.shown = key;
+  if (drawer !== null && set !== null) {
+    drawer.drawRingTag(box, ringTagView(set));
+    return;
+  }
+  const loaded = preactPages.loaded("wall-orbit-view");
+  if (isRingTagDrawer(loaded)) loaded.forgetRingTag(box);
+}
+
+/**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
  * @returns {boolean}
@@ -2357,7 +2387,7 @@ function targets() {
   const list = [];
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
   else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !document.body.classList.contains("ln-on") && !document.body.classList.contains("g9-on") && !fullPages.some((name) => stage.classList.contains(name))) {
-    list.push(...pointable(pages.boxes, pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
+    list.push(...pointable(pages.boxes.filter((one) => !one.key.startsWith("so-")), pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
@@ -3422,7 +3452,7 @@ function spinFrame() {
     wand.spin = at.spin;
     wand.spinning = null;
   }
-  if (picture !== null) showOrbit(picture, wand.orbitAway, wand.orbitAccent);
+  if (picture !== null) showOrbit(wand.orbitRing ?? picture, wand.orbitAway, wand.orbitAccent);
   drawPointer(now);
   if (wand.spinning !== null) wand.frame = requestAnimationFrame(spinFrame);
 }
@@ -3979,7 +4009,11 @@ export function render() {
   if (picture !== null) {
     const looked = lookedPicture(picture, look, pages.privateNow);
     showMiddle(chosen, looked);
-    showOrbit(looked, pages.opened !== null ? pages.opened.page.id : middleKey(chosen), accent);
+    const ring = isShapedWall(picture) ? ringOf(looked, pages.privateNow) : null;
+    wand.orbitRing = ring === null ? null : { ...looked, items: ring.entries };
+    wand.ringSet = ring === null ? null : ring.set;
+    showOrbit(wand.orbitRing ?? looked, pages.opened !== null ? pages.opened.page.id : middleKey(chosen), accent);
+    showRingTag(ring === null ? null : ring.set);
     showFireflies(looked);
     showArcs(picture);
     setText(byId("quiet-clock"), londonClock(new Date()));

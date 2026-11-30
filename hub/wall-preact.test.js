@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -232,4 +232,20 @@ test("the house map is drawn only by its Preact file, with both its functions, a
   assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
   assert.match(body, /setText\(waiting, drawer === null \? houseWaiting : ""\);/);
   assert.match(body, /if \(drawer !== null\) drawer\.drawHouseMap\(byId\("hm-body"\), view\);/);
+});
+
+test("only a ring tag file with both its drawing functions is used", () => {
+  assert.equal(isRingTagDrawer({ drawRingTag: () => {}, forgetRingTag: () => {} }), true);
+  for (const views of [null, {}, { drawRingTag: () => {} }, { forgetRingTag: () => {} }, { drawRingTag: "x", forgetRingTag: () => {} }, { drawPageMap: () => {}, forgetPageMap: () => {} }]) assert.equal(isRingTagDrawer(views), false);
+  assert.equal(isViewsName("wall-orbit-view"), true);
+});
+
+test("the wall asks for the ring's tag only while the orbit is shaped, draws it only through Preact, and takes it down when the ring goes or Preact is off", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showRingTag("), wall.indexOf("function showPageMap("));
+  assert.match(body, /const views = set === null \? null : preactPages\.viewsFor\(state\.picture, "wall-orbit-view"\);/);
+  assert.match(body, /box\.hidden = key === "";/);
+  assert.ok(body.indexOf("drawer.drawRingTag(") < body.indexOf("loaded.forgetRingTag(box)"));
+  assert.doesNotMatch(body, /replaceChildren|textContent|innerHTML/, "it has no plain drawing: without Preact there's no tag");
+  assert.match(wall, /showRingTag\(ring === null \? null : ring\.set\);/);
 });

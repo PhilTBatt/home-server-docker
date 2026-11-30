@@ -22,6 +22,8 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawConnections: (box: HTMLElement, view: ConnectionsView) => void, forgetConnections: (box: HTMLElement) => void }} ConnectionsDrawer
  * @typedef {{ drawHouseMap: (box: HTMLElement, view: import("./wall-house.js").HouseView) => void, forgetHouseMap: (box: HTMLElement) => void }} HouseMapDrawer
  * @typedef {{ drawTouch: (box: HTMLElement, view: import("./wall-touch.js").TouchView) => void, forgetTouch: (box: HTMLElement) => void }} TouchDrawer
+ * @typedef {import("./wall-orbit.js").RingTagView} RingTagView
+ * @typedef {{ drawRingTag: (box: HTMLElement, view: RingTagView) => void, forgetRingTag: (box: HTMLElement) => void }} RingTagDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -248,4 +250,12 @@ export function isHouseMapDrawer(views) {
  */
 export function isTouchDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawTouch?: unknown }} */ (views).drawTouch) === "function" && typeof (/** @type {{ forgetTouch?: unknown }} */ (views).forgetTouch) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is RingTagDrawer}
+ */
+export function isRingTagDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawRingTag?: unknown }} */ (views).drawRingTag) === "function" && typeof (/** @type {{ forgetRingTag?: unknown }} */ (views).forgetRingTag) === "function";
 }
