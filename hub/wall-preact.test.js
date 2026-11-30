@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -163,4 +163,16 @@ test("the wall draws the city for the server page only with the city's facts and
   assert.match(standby, /drawer\.drawCity\(box, cityView\(null, \{ speaking: false, standby: true \}\)\);/);
   assert.ok(standby.indexOf("drawer.drawCity(") < standby.indexOf("loaded.forgetCity(box)"));
   assert.match(wall, /setText\(byId\("standby-words"\), restingLine\(picture\)\);\n  showStandbyCity\(picture, resting\);/);
+});
+
+test("the growth page uses only a file with both of its drawing functions, and the wall asks for it only with Preact on", () => {
+  assert.equal(isGrowthDrawer({ drawGrowth: () => {}, forgetGrowth: () => {} }), true);
+  for (const views of [null, {}, drawer, { drawGrowth: () => {} }, { forgetGrowth: () => {} }, { drawGrowth: "x", forgetGrowth: () => {} }]) assert.equal(isGrowthDrawer(views), false);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showGrowth("), wall.indexOf("function showPageMap("));
+  assert.match(body, /const views = open !== null && isGrowthPage\(details\) \? preactPages\.viewsFor\(state\.picture, "wall-growth-view"\) : null;/);
+  assert.match(body, /const shown = open !== null && isGrowthPage\(details\) && drawer !== null;/, "without the Preact drawer loaded the page isn't shown, so the plain card shows instead");
+  assert.match(body, /if \(!shown \|\| open === null \|\| drawer === null \|\| !isGrowthPage\(details\)\) return false;/);
+  assert.ok(body.indexOf("const shown =") < body.indexOf('stage.classList.toggle("cg-shown", shown);') && body.indexOf("return false;") < body.indexOf("drawer.drawGrowth("));
+  assert.equal(isViewsName("wall-growth-view"), true);
 });

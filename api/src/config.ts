@@ -104,6 +104,7 @@ export type WallSettings = {
   projectsBrain?: true;
   city?: true;
   cityStandby?: true;
+  cityGrowth?: true;
   voice?: true;
   games?: true;
   musicBars?: true;
@@ -430,6 +431,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.city === true && wall.preact !== true) notAllowed.push("WALL_CITY (on needs WALL_PREACT=on too)");
   if (readChoice("WALL_CITY_STANDBY", ["off", "on"] as const, false) === "on") wall.cityStandby = true;
   if (wall.cityStandby === true && (wall.city !== true || wall.standby === null)) notAllowed.push("WALL_CITY_STANDBY (on needs WALL_CITY=on and WALL_STANDBY set to minutes too)");
+  if (readChoice("WALL_CITY_GROWTH", ["off", "on"] as const, false) === "on") wall.cityGrowth = true;
+  if (wall.cityGrowth === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_CITY_GROWTH (on needs WALL=on and WALL_PREACT=on too)");
   if (readChoice("WALL_VOICE", ["off", "on"] as const, false) === "on") wall.voice = true;
   if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL=on too)");
   if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;

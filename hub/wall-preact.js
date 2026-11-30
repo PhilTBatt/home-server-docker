@@ -13,6 +13,7 @@ export const preactFolder = "./dist/";
  * @typedef {import("./wall-projects-r9.js").ProjectView} ProjectView
  * @typedef {{ drawProjects: (box: HTMLElement, view: OrbitView) => void, forgetProjects: (box: HTMLElement) => void }} ProjectsDrawer
  * @typedef {{ drawProject: (box: HTMLElement, view: ProjectView) => void, forgetProject: (box: HTMLElement) => void }} ProjectDrawer
+ * @typedef {{ drawGrowth: (box: HTMLElement, view: import("./wall-growth.js").GrowthView) => void, forgetGrowth: (box: HTMLElement) => void }} GrowthDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -170,4 +171,12 @@ export function isProjectDrawer(views) {
  */
 export function isCityDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawCity?: unknown }} */ (views).drawCity) === "function" && typeof (/** @type {{ forgetCity?: unknown }} */ (views).forgetCity) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is GrowthDrawer}
+ */
+export function isGrowthDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawGrowth?: unknown }} */ (views).drawGrowth) === "function" && typeof (/** @type {{ forgetGrowth?: unknown }} */ (views).forgetGrowth) === "function";
 }

@@ -68,6 +68,8 @@ import { codePage, commitsOf, heatDays, testsOf } from "./modules/wall/code.js";
 import { howPage } from "./modules/wall/how.js";
 import { brainPage, createBrainMaps } from "./modules/wall/brain.js";
 import { readRecords, timelinePage, type DecisionRecord } from "./modules/wall/timeline.js";
+import { growthPage } from "./modules/wall/growth.js";
+import { growthRoutes } from "./modules/wall/growth-routes.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
 import { hiddenNow, openOnlyPages, wallPages, wordsNow } from "./modules/wall/pages.js";
@@ -401,6 +403,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(skyRoutes, { prefix: "/sky", sky: skyReader });
   app.register(skyWall, { prefix: "/wall/sky", sky: skyReader });
   const trainSeen = createTrainSeen();
+  const growthRead = features.wall && options.config.wall.cityGrowth === true ? async () => growthPage(await (options.decisions ?? readRecords)().catch(() => null), new Date()) : undefined;
+  app.register(growthRoutes, { prefix: "/city/growth", growth: growthRead });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
     train: trainsShown === undefined ? undefined : leaveR9 ? async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day) : async () => trainPage(await trainsShown()),
@@ -463,6 +467,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     remember: !options.config.wall.remember || remindersShown === undefined ? undefined : async () => rememberPage(remindersShown(), notesShown === undefined ? undefined : await notesShown().catch(() => "failed" as const), guestNow(), new Date()),
     wifi: options.config.guestWifi === undefined || !features.modes || options.modes === undefined ? undefined : async () => wifiPage(options.config.guestWifi as GuestWifiSettings, guestNow()),
     sky: skyReader === undefined ? undefined : async () => skyReader.page(),
+    growth: growthRead,
     security: async () => {
       const now = new Date();
       const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);

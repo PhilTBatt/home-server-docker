@@ -77,6 +77,7 @@ const readPaths: Record<string, string> = {
   get_page_sets: "/wall/sets",
   get_lockdown: "/lockdown",
   get_trams: "/trams",
+  get_city_growth: "/city/growth",
 };
 
 const catchUpTool = "get_catch_up";
@@ -1314,6 +1315,18 @@ test("get_calendar asks GET /calendar, returns it as text, and says its titles a
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_calendar", {});
   assert.deepEqual(fake.calls, ["GET /calendar"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_city_growth asks GET /city/growth, returns it as text, and says the stages are fixed facts from git history checked by a host test, what now holds, that it only reads, its switch and its 404", async () => {
+  const page = { kind: "growth", stages: [{ step: 1, commit: "6449d61", date: "2026-08-25", commits: 1, records: 0, title: "The first plot", caption: "AdGuard and Homepage on an empty plot", built: [{ id: "adguard", district: "civic" }], added: ["adguard"] }], now: { date: "2026-11-30", buildings: [{ id: "adguard", district: "civic" }], added: [], gone: [], districts: 1, records: 145 } };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_city_growth");
+  for (const words of [/one building per container/, /git history/, /host\/city-growth\.test\.sh/, /civic, media, watch or voice/, /new since the last one/, /no longer lists/, /hub's insides, not new containers/, /only reads and makes no outside connection/, /WALL_CITY_GROWTH, off by default, needing WALL and WALL_PREACT/, /404/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_city_growth", {});
+  assert.deepEqual(fake.calls, ["GET /city/growth"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

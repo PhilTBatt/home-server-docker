@@ -12,11 +12,12 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
 import { cityView, isCityMap } from "./wall-city.js";
+import { growthView, isGrowthPage } from "./wall-growth.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -84,6 +85,7 @@ export const fullPages = ["rem-shown", "pt-shown", "pj-shown", "cal-shown", "gm-
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
+fullPages.push("cg-shown");
 export const keepOutMs = 1_000;
 
 /**
@@ -714,7 +716,8 @@ function showCard(now) {
   const calendarShown = showCalendar(open, now);
   const mailShown = showMail(open, now);
   const setsShown = showSets(open, now);
-  if (setsShown || trainsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || rememberShown) {
+  const growthShown = showGrowth(open, now);
+  if (setsShown || trainsShown || memoryShown || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || builtShown || modesShown || wifiShown || skyShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1703,6 +1706,32 @@ function showSetShow(now) {
   if (box.dataset.shown === key) return;
   box.dataset.shown = key;
   drawer.drawSetShow(byId("ps-show-box"), setShowView(show, state.picture));
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showGrowth(open, now) {
+  const box = byId("growth");
+  const details = open?.page.id === "growth" ? detailsShown(detail, "growth", Date.now()) : null;
+  const views = open !== null && isGrowthPage(details) ? preactPages.viewsFor(state.picture, "wall-growth-view") : null;
+  const drawer = isGrowthDrawer(views) ? views : null;
+  const shown = open !== null && isGrowthPage(details) && drawer !== null;
+  stage.classList.toggle("cg-shown", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || drawer === null || !isGrowthPage(details)) return false;
+  setText(byId("cg-by"), byLine(open.page.by) || "On the wall");
+  byId("cg-bar").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const key = JSON.stringify(details);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = growthView(details);
+  setText(byId("cg-sub"), view.sub);
+  setText(byId("cg-note"), view.note);
+  drawer.drawGrowth(byId("cg-stage"), view);
+  return true;
 }
 
 /**
