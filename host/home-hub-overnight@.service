@@ -1,0 +1,14 @@
+[Unit]
+Description=Overnight Claude Code builds on the lab for %i, never on the real server
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/etc/home-hub-lab/marker
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+ExecStart=/usr/local/bin/home-hub-overnight
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=17h

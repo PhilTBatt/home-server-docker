@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the lab's overnight builds for %i at 00:40
+
+[Timer]
+OnCalendar=*-*-* 00:40:00 Europe/London
+RandomizedDelaySec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

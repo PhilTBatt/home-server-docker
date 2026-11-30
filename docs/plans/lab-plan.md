@@ -6,7 +6,7 @@ The lab is for four things (Phil, 30 Nov: "a simulation lab for testing... a saf
 - **130, now:** the whole hub in lab mode.
 - **131:** trying a batch of patches on real hardware before the server gets them (step 8, `host/lab-try.sh`).
 - **132:** the skill test kits, Jarvis against the fake hub and fake brain, and experiments with a switch each way (5 runs each, Phil's answer; step 9, `host/lab-ai.sh`).
-- **133:** unattended Claude Code, locked down, so the worst case breaks the lab and never the server.
+- **133:** unattended Claude Code, locked down, so the worst case breaks the lab and never the server. Built: `host/overnight.sh` and step 10 below (record 0161).
 
 Phil's answer on keeping it apart (answers.md item 17): **Docker networks with no outside access, a firewall on the lab, and the lab's own Tailscale tag** with rules so it can't reach the real server or his phone. The docker group on the lab is acceptable, because the lab holds nothing real.
 
@@ -181,7 +181,7 @@ Tailscale's docs (read 30 Nov 2026, using today's syntax: grants are what Tailsc
 - **The lab's running containers: nothing.** Their network is internal.
 - **The laptop itself and the image builds:** the internet, for Ubuntu's updates (Ubuntu's archive and security servers), Docker images (Docker Hub, and ghcr.io if a later image comes from there), npm's registry (`registry.npmjs.org`, for `npm ci` in the API's build) and Tailscale's own servers.
 - **132:** `api.anthropic.com`, for Jarvis's container (its own `lab-ai` network, the only way out in lab mode) and for Claude Code on the laptop itself, which runs the skill kits. Claude Code also reaches its own sign-in and update servers.
-- **133, later:** Claude Code for the overnight builds, and the GitHub repo to clone (read-only, no write token on the lab).
+- **133:** `api.anthropic.com` for Claude Code's overnight builds, Claude Code's own installer and updates, and `github.com` to clone the repo anonymously (read-only, no token of any kind on the lab). Its runs also reach npm's registry and Docker Hub through the tests' containers, and the whole internet if `OVERNIGHT_WEB=on`.
 
 The firewall keeps the lab off the home network; it can't limit the internet by name, because nftables sees addresses, not names. Limiting the internet to exactly that list would need a proxy with an allow-list, a new container: that's a question for 133, not built here.
 
@@ -243,6 +243,13 @@ Once, on the lab, from the repo's folder:
 - `docker run --rm -u node -v "$PWD/mcp:/app" -w /app node:26-alpine sh -c 'npm ci && npx tsc -p .'` and `docker run --rm -u node -v "$PWD/jarvis:/app" -w /app node:26-alpine npm ci`: the MCP server built and Jarvis's packages, which his lab container reads read-only.
 
 Jarvis's container is `compose/docker-compose.lab-ai.yaml`, used only after the lab file: `docker compose -p home-hub-lab -f compose/docker-compose.lab.yaml -f compose/docker-compose.lab-ai.yaml ...`. `host/lab-ai.sh` does that itself. It's on the lab's internal network, where `api` is the lab's API, and on `lab-ai`, its own way out for Anthropic. `lab-ai` can reach the whole internet, not only Anthropic: the firewall keeps it off the home network, and an allow-list by name would need a proxy (a question for 133).
+
+## Step 10: overnight builds (patch 133)
+Only once steps 1 to 7 are done and checked: the overnight builds rest on the lab holding nothing real. The whole setup is in the 133 steps file; in short:
+- The lab's marker, `/etc/home-hub-lab/marker`, made once as patch 131's step 8 ("the lab's marker") says: the same file `host/lab-try.sh` and `host/lab-ai.sh` read, and the one this script and its unit look for. Never make it on the real server.
+- Claude Code installed for the lab user with Anthropic's native installer, and a token from `claude setup-token` in `~/overnight/token` (mode 600). Never `gh auth login`, never an SSH key for GitHub, never a git credential helper.
+- `~/overnight/overnight.env` from `host/overnight.example.env`, then `sudo install host/overnight.sh /usr/local/bin/home-hub-overnight` and the two units, and `home-hub-overnight --dry-run`.
+- What it refuses, what it keeps and why the docker group is acceptable only here: record 0161.
 
 ## The safe check now, on the real server
 `docker compose -p home-hub-lab -f compose/docker-compose.lab.yaml config --quiet` reads the lab file and checks it, and starts nothing. It reads no `.env` of the real stack and prints nothing when it's right. `bash host/lab.test.sh` checks the file's rules: no ports, no container names, an internal network, only the lab's own folders, every bind read-only, long-form volumes and settings files, read-only filesystems and dropped capabilities, and that `COMPOSE_PROJECT_NAME` isn't set, since it would put the lab under another name. With Docker there, it also checks the file as Compose reads it.
