@@ -1076,8 +1076,10 @@ test("with JARVIS_PLACES on, the engine may read get_places with nothing asked a
   const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, places: true } });
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_PLACES: "on" }, alwaysLoad: true } });
   assert.ok(options.allowedTools?.includes("mcp__hub__get_places"));
-  assert.equal(options.allowedTools?.length, 75 + 1);
+  assert.ok(options.allowedTools?.includes("mcp__hub__get_day_map"), "and the day map's names and times (patch 139), behind the same switch");
+  assert.equal(options.allowedTools?.length, 75 + 2);
   const plain = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub });
   assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__get_places"));
+  assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__get_day_map"));
   assert.deepEqual(plain.mcpServers?.hub?.type === "stdio" ? plain.mcpServers.hub.env : null, { MCP_ACTIONS: "off" });
 });

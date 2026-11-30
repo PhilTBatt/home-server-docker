@@ -568,9 +568,11 @@ test("with JARVIS_PLACES on, the hub's MCP server is told to give get_places, a 
   const placed = { ...hubServerFor("t"), places: true };
   assert.deepEqual(actionsEnv(placed), { MCP_ACTIONS: "off", MCP_PLACES: "on" });
   assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
-  assert.deepEqual(allowedHubTools(placed), [...hubReadTools, "get_places"]);
-  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), places: true }), [...hubReadTools, "get_places", ...hubNoYesTools, ...hubActionTools]);
-  assert.ok(!hubReadTools.includes("get_places"), "never with the other reads, whose switch is only the hub's");
-  assert.equal(isHubAction("get_places"), false);
-  assert.equal(needsHubYes(placed, "get_places"), false);
+  assert.deepEqual(allowedHubTools(placed), [...hubReadTools, "get_places", "get_day_map"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), places: true }), [...hubReadTools, "get_places", "get_day_map", ...hubNoYesTools, ...hubActionTools]);
+  for (const tool of ["get_places", "get_day_map"]) {
+    assert.ok(!hubReadTools.includes(tool), "never with the other reads, whose switch is only the hub's");
+    assert.equal(isHubAction(tool), false);
+    assert.equal(needsHubYes(placed, tool), false);
+  }
 });

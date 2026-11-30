@@ -14,6 +14,8 @@ import { watchedFile, type WatchedStore } from "../football/watched.js";
 import type { Calendar } from "../google/calendar.js";
 import type { Mail } from "../google/gmail.js";
 import { dataDir } from "../modes/setup.js";
+import type { DayTally } from "../daymap/tally.js";
+import { dayMapFolder, tallyDays, tallyFile } from "../daymap/tally.js";
 import type { Location } from "../location/location.js";
 import { mostDays as locationSummaryDays } from "../location/location.js";
 import { locationFolder } from "../location/store.js";
@@ -39,7 +41,8 @@ export type StoreParts = {
   commute?: Commute;
   location?: { reader: Location; keepDays: number };
   deckbuilder?: Deckbuilder;
-  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string };
+  dayTally?: DayTally;
+  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string; dayTally?: string };
 };
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
@@ -70,7 +73,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -295,6 +298,23 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       },
       async forget() {
         await commute.forget();
+        return "forgot";
+      },
+    });
+  }
+  if (dayTally !== undefined) {
+    stores.push({
+      id: "daymap",
+      title: "Day map counts",
+      holds: "Per hour of each day: how many times you talked to Jarvis, opened a wall page and played a song; numbers only, never what was said or played",
+      kept: `${tallyDays} days`,
+      place: "disk",
+      async count() {
+        const held = await dayTally.kept();
+        return { items: held.days, unit: "days", bytes: await bytesOn([join(files.dayTally ?? dayMapFolder, tallyFile)]), oldest: held.oldest };
+      },
+      async forget() {
+        await dayTally.forget();
         return "forgot";
       },
     });

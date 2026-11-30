@@ -1,0 +1,243 @@
+// @ts-check
+import { anchorOf, bandsView, labelSides, clockText, dayLine, doingAt, endOf, hoursView, livePlay, positionAt, readDayMap, rewound, scrubbedTo, setSpeed, smoothPath, splitTrail, statsOf, stepPlay } from "./wall-daymap.js";
+
+export const cardFrameMs = 66;
+export const cardEveryMs = 60_000;
+const svgSpace = "http://www.w3.org/2000/svg";
+
+/**
+ * @typedef {import("./wall-daymap.js").DayMapPage} DayMapPage
+ * @typedef {import("./wall-daymap.js").Play} Play
+ * @typedef {{ page: DayMapPage | null, play: Play | null, day: "today" | "yesterday", at: number, frame: number, on: boolean | null }} CardState
+ */
+
+/**
+ * @param {Play | null} play
+ * @returns {string}
+ */
+export function playingWord(play) {
+  if (play === null) return "";
+  return play.playing ? String(play.speed) : "";
+}
+
+/**
+ * @param {"today" | "yesterday"} day
+ * @returns {string}
+ */
+export function dayMapAddress(day) {
+  return `/api/daymap?day=${day}`;
+}
+
+/**
+ * @param {string} tag
+ * @param {string} className
+ * @param {Record<string, string | number>} attributes
+ * @returns {SVGElement}
+ */
+function drawn(tag, className, attributes) {
+  const one = /** @type {SVGElement} */ (document.createElementNS(svgSpace, tag));
+  if (className !== "") one.setAttribute("class", className);
+  for (const [name, value] of Object.entries(attributes)) one.setAttribute(name, String(value));
+  return one;
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+function byId(id) {
+  const found = document.getElementById(id);
+  if (found === null) throw new Error(`missing #${id}`);
+  return found;
+}
+
+export function createDayMapCard() {
+  const box = byId("daymap-card");
+  const scrub = /** @type {HTMLInputElement} */ (byId("daymap-scrub"));
+  /** @type {CardState} */
+  const state = { page: null, play: null, day: "today", at: 0, frame: 0, on: null };
+
+  const stop = () => {
+    if (state.frame !== 0) clearTimeout(state.frame);
+    state.frame = 0;
+  };
+
+  /**
+   * @param {DayMapPage} page
+   * @param {number} t
+   */
+  const drawAt = (page, t) => {
+    const split = splitTrail(page.drawing, t);
+    /**
+     * @param {string} id
+     * @param {import("./wall-daymap.js").Spot[][]} runs
+     * @param {string} className
+     */
+    const paths = (id, runs, className) => byId(id).replaceChildren(...runs.map((spots) => drawn("path", className, { d: smoothPath(spots) })));
+    paths("daymap-ghost", split.ghost, "daymap-ghost-line");
+    paths("daymap-walk", split.walk, "daymap-walk-line");
+    paths("daymap-sleepers", split.ride, "daymap-sleeper-line");
+    paths("daymap-ride", split.ride, "daymap-ride-line");
+    const spot = positionAt(page.drawing, t);
+    const dot = byId("daymap-dot");
+    dot.classList.toggle("daymap-dot-off", spot === null);
+    if (spot !== null) dot.setAttribute("transform", `translate(${Math.round(spot.x)} ${Math.round(spot.y)})`);
+    for (const one of byId("daymap-stops").children) one.classList.toggle("daymap-stop-lit", Number(one.getAttribute("data-from")) <= t);
+    for (const one of [...byId("daymap-where").children, ...byId("daymap-did").children]) one.classList.toggle("daymap-band-lit", Number(one.getAttribute("data-from")) <= t);
+    scrub.value = String(Math.round(t));
+    byId("daymap-doing").textContent = `${clockText(t)} · ${doingAt(page, t).text || "Nothing recorded"}`;
+    const word = playingWord(state.play);
+    for (const button of box.querySelectorAll(".daymap-play")) {
+      const on = button.getAttribute("data-play") === word;
+      button.classList.toggle("daymap-play-on", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+  };
+
+  const tick = () => {
+    state.frame = 0;
+    const page = state.page;
+    if (page === null || state.play === null || box.hidden || document.hidden) return;
+    state.play = stepPlay(state.play, page, Date.now());
+    drawAt(page, state.play.t);
+    if (state.play.playing) state.frame = Number(setTimeout(tick, state.play.speed === 1 ? 1000 : cardFrameMs));
+  };
+
+  const run = () => {
+    stop();
+    tick();
+  };
+
+  /**
+   * @param {DayMapPage} page
+   */
+  const build = (page) => {
+    byId("daymap-stats").textContent = [dayLine(page), ...statsOf(page)].join(" · ");
+    const sides = labelSides(page.stops);
+    byId("daymap-stops").replaceChildren(
+      ...page.stops.flatMap((stop, index) => {
+        if (stop.x === null || stop.y === null) return [];
+        const group = drawn("g", "daymap-stop", { transform: `translate(${stop.x} ${stop.y})`, "data-from": stop.from });
+        const mark = stop.home ? drawn("path", "daymap-house", { d: "M-16 12 L-16 -4 L0 -18 L16 -4 L16 12 Z" }) : drawn("circle", "daymap-pin", { r: 12 });
+        const name = drawn("text", "daymap-stop-name", { x: 0, y: sides[index] === "below" ? 50 : -28, "text-anchor": anchorOf(stop.x) });
+        name.textContent = stop.name;
+        group.append(mark, name);
+        return [group];
+      }),
+    );
+    /**
+     * @param {"where" | "doing"} row
+     * @returns {HTMLElement[]}
+     */
+    const rowOf = (row) =>
+      bandsView(page, endOf(page), 0, 100).flatMap((band, index) => {
+        if (band.row !== row) return [];
+        const one = document.createElement("span");
+        one.className = `daymap-band daymap-band-${band.kind}`;
+        one.style.left = `${band.x}%`;
+        one.style.width = `${band.w}%`;
+        one.setAttribute("data-from", String(page.strip[index].from));
+        one.title = band.label;
+        return [one];
+      });
+    byId("daymap-where").replaceChildren(...rowOf("where"));
+    byId("daymap-did").replaceChildren(...rowOf("doing"));
+    byId("daymap-hours").replaceChildren(
+      ...hoursView(page, 0, 100)
+        .filter((_, index) => index % 2 === 0)
+        .map((hour) => {
+          const one = document.createElement("span");
+          one.textContent = hour.label;
+          one.style.left = `${hour.x}%`;
+          return one;
+        }),
+    );
+    scrub.max = String(page.length);
+  };
+
+  /**
+   * @param {"rewind" | "1" | "8" | "60"} which
+   */
+  const choose = (which) => {
+    const page = state.page;
+    if (page === null || state.play === null) return;
+    const now = Date.now();
+    state.play = which === "rewind" ? rewound(page, now) : Number(which) === 1 && state.play.t >= endOf(page) ? livePlay(page, now) : setSpeed(state.play, page, Number(which), now);
+    run();
+  };
+
+  for (const button of box.querySelectorAll(".daymap-play")) {
+    button.addEventListener("click", () => choose(/** @type {"rewind" | "1" | "8" | "60"} */ (button.getAttribute("data-play") ?? "1")));
+  }
+  scrub.addEventListener("input", () => {
+    if (state.page === null) return;
+    state.play = scrubbedTo(state.page, Number(scrub.value), Date.now());
+    run();
+  });
+  for (const [id, day] of /** @type {const} */ ([["daymap-today", "today"], ["daymap-yesterday", "yesterday"]])) {
+    byId(id).addEventListener("click", () => {
+      state.day = day;
+      for (const [other, which] of /** @type {const} */ ([["daymap-today", "today"], ["daymap-yesterday", "yesterday"]])) {
+        byId(other).classList.toggle("daymap-day-on", which === day);
+        byId(other).setAttribute("aria-pressed", String(which === day));
+      }
+      state.at = 0;
+      void load(true);
+    });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+    else if (state.play?.playing === true) run();
+  });
+
+  /**
+   * @param {boolean} [force]
+   */
+  const load = async (force = false) => {
+    if (!force && Date.now() - state.at < cardEveryMs) return;
+    state.at = Date.now();
+    /** @type {Response} */
+    let response;
+    /** @type {unknown} */
+    let reply;
+    try {
+      response = await fetch(dayMapAddress(state.day), { cache: "no-store" });
+      reply = await response.json().catch(() => null);
+    } catch {
+      byId("daymap-doing").textContent = "Couldn't reach the API.";
+      return;
+    }
+    if (response.status === 404) {
+      state.on = false;
+      box.hidden = true;
+      stop();
+      return;
+    }
+    state.on = true;
+    box.hidden = false;
+    const page = readDayMap(reply);
+    box.classList.toggle("daymap-guest", page !== null && page.guest);
+    if (page === null || page.guest) {
+      state.page = null;
+      stop();
+      byId("daymap-stats").textContent = page === null ? "Couldn't read the day map." : "Private while guests are here.";
+      for (const id of ["daymap-ghost", "daymap-walk", "daymap-sleepers", "daymap-ride", "daymap-stops", "daymap-where", "daymap-did", "daymap-hours"]) byId(id).replaceChildren();
+      byId("daymap-doing").textContent = "";
+      return;
+    }
+    const was = state.page;
+    state.page = page;
+    build(page);
+    if (state.play === null || was === null || was.day !== page.day) state.play = livePlay(page, Date.now());
+    run();
+  };
+
+  return {
+    load,
+    hide() {
+      stop();
+    },
+    /** @returns {boolean | null} */
+    on: () => state.on,
+  };
+}

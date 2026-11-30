@@ -24,6 +24,7 @@ export type LocationView = {
   trail: { days: number; oldest: string | null };
 };
 export type PlacesView = { at: string; here: { name: string; since: string | null } | null; lastSeen: string | null; today: Array<{ name: string; from: string; to: string | null }>; yesterday: Array<{ name: string; from: string; to: string | null }> };
+export type TrailPoint = { at: number; lat: number; lon: number; acc: number; vel: number | null };
 export type TakeFacts = { kept: number; ignored: number; changes: number };
 export type Position = { fix: { lat: number; lon: number; at: number } | null; place: string | null; home: { lat: number; lon: number; radius: number } | null };
 export type LocationFacts = { event: "taken"; kept: number; ignored: number; changes: number } | { event: "pruned"; days: number } | { event: "places"; state: "missing" | "bad" } | { event: "not saved"; why: string };
@@ -36,6 +37,8 @@ export type Location = {
   kept(): Promise<{ days: number; oldest: string | null }>;
   forget(): Promise<void>;
   position(): Promise<Position>;
+  trail(day: string): Promise<TrailPoint[]>;
+  visits(day: string): Promise<NamedVisit[]>;
   home: { arrivals: () => number; departures: () => number };
 };
 
@@ -61,6 +64,30 @@ function dayOf(at: number): string {
 
 export function trailLine(fix: Fix): string {
   return JSON.stringify({ t: new Date(fix.at).toISOString(), lat: fix.lat, lon: fix.lon, acc: fix.acc, ...(fix.alt === undefined ? {} : { alt: fix.alt }), ...(fix.vel === undefined ? {} : { vel: fix.vel }), ...(fix.bear === undefined ? {} : { bear: fix.bear }) });
+}
+
+export const mostTrailBytes = 16 * 1024 * 1024;
+
+export function readTrail(text: string | "missing", day: string): TrailPoint[] {
+  if (text === "missing" || text.length > mostTrailBytes) return [];
+  const points: TrailPoint[] = [];
+  for (const line of text.split("\n")) {
+    if (line === "") continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    const { t, lat, lon, acc, vel } = value as Record<string, unknown>;
+    const at = typeof t === "string" ? Date.parse(t) : Number.NaN;
+    if (!Number.isFinite(at) || dayOf(at) !== day) continue;
+    if (typeof lat !== "number" || typeof lon !== "number" || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+    if (typeof acc !== "number" || !Number.isFinite(acc) || acc < 0) continue;
+    points.push({ at, lat, lon, acc, vel: typeof vel === "number" && Number.isFinite(vel) && vel >= 0 ? vel : null });
+  }
+  return points.sort((a, b) => a.at - b.at);
 }
 
 export function oldestDay(now: number, keepDays: number): string {
@@ -417,6 +444,16 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
       const home = read.state === "ok" ? read.places.find((place) => place.id === homeId) : undefined;
       const known = latest ?? kept.anchor;
       return { fix: known === null ? null : { lat: known.lat, lon: known.lon, at: known.at }, place: kept.place.at, home: home === undefined ? null : { lat: home.lat, lon: home.lon, radius: home.radius } };
+    },
+    async trail(day) {
+      if (!/^\d{4}-\d\d-\d\d$/.test(day)) return [];
+      const lines = await store.read(day);
+      return readTrail(lines === "missing" ? lines : lines.join("\n"), day);
+    },
+    async visits(day) {
+      await ensure();
+      const read = await readPlacesNow();
+      return dayView(read.state === "ok" ? read.places : [], day).visits;
     },
     home: { arrivals: () => arrivals, departures: () => departures },
   };

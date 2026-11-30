@@ -3,7 +3,7 @@ import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { accountsMs, authorizeUrl, challengeFor, createSpotifyAuth, newState, newVerifier, notSignedIn, readGrant, readRedirectUri, readSaved, refreshEarlyMs, signInMs, signInUrl, spotifyScopes, SpotifyProblem, tokensFile, tokenUrl, validClientId } from "./auth.js";
+import { accountsMs, authorizeUrl, recentScope, scopesFor, challengeFor, createSpotifyAuth, newState, newVerifier, notSignedIn, readGrant, readRedirectUri, readSaved, refreshEarlyMs, signInMs, signInUrl, spotifyScopes, SpotifyProblem, tokensFile, tokenUrl, validClientId } from "./auth.js";
 import { formOf, grantReply, standInClientId, standInRedirect, standInSpotify, type StandInHandler } from "./stand-in.js";
 
 const settings = { clientId: standInClientId, redirectUri: standInRedirect };
@@ -310,4 +310,12 @@ test("readGrant and readSaved take only what the hub expects", () => {
   for (const odd of [null, [], { access_token: "short" }, { access_token: "abcdefghijk", expires_in: 3600, token_type: "mac" }, { access_token: "abcdefghijk", expires_in: 3.5 }, { access_token: "abcdefghijk", expires_in: 10 }, { access_token: "abcdefghijk", expires_in: 3600, refresh_token: 5 }]) assert.equal(readGrant(odd), null, JSON.stringify(odd));
   assert.deepEqual(readSaved(JSON.stringify({ refreshToken: "abcdefghijk", scopes: ["a-b"], signedInAt: "2026-11-27T00:00:00.000Z", refreshedAt: null })), { refreshToken: "abcdefghijk", scopes: ["a-b"], signedInAt: "2026-11-27T00:00:00.000Z", refreshedAt: null });
   for (const odd of ["", "[]", '{"refreshToken":"x"}', JSON.stringify({ refreshToken: "abcdefghijk", scopes: ["A B"], signedInAt: "2026-11-27T00:00:00.000Z", refreshedAt: null }), JSON.stringify({ refreshToken: "abcdefghijk", scopes: [], signedInAt: "later", refreshedAt: null })]) assert.equal(readSaved(odd), null, odd);
+});
+
+test("the sign-in asks for recently played only with DAY_MAP_MUSIC on, so with it off the scopes are as they were", () => {
+  const settings = { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" };
+  assert.deepEqual(scopesFor(settings), [...spotifyScopes]);
+  assert.ok(!new URL(signInUrl(settings, "s", "c")).searchParams.get("scope")?.includes(recentScope));
+  assert.deepEqual(scopesFor({ ...settings, recent: true }), [...spotifyScopes, "user-read-recently-played"]);
+  assert.ok(new URL(signInUrl({ ...settings, recent: true }, "s", "c")).searchParams.get("scope")?.split(" ").includes("user-read-recently-played"));
 });

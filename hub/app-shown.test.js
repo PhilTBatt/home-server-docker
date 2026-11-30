@@ -60,3 +60,8 @@ test("the phone asks for GET /commute only when the features list says commute",
   assert.match(app, /async function loadCommute\(\) \{\n  if \(knownFeatures\?\.commute !== true\) return;\n/);
   assert.match(app, /@property \{boolean\} \[commute\]/);
 });
+
+test("the phone asks for GET /daymap only when the features list says dayMap, and stops asking after a 404", () => {
+  assert.match(app, /async function loadDayMap\(\) \{\n  if \(knownFeatures\?\.dayMap !== true \|\| dayMapCard\.on\(\) === false\) return;\n/);
+  assert.match(app, /@property \{boolean\} \[dayMap\]/);
+});

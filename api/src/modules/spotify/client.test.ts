@@ -297,3 +297,10 @@ test("the log has each call's name, status and time, and never the token, the se
   const all = lines.join("\n");
   for (const secret of ["access-1", "private words", deviceId, playlistId, trackUri, "me-id"]) assert.ok(!all.includes(secret), secret);
 });
+
+test("recently played (DAY_MAP_MUSIC) asks one page of 50 after a time and keeps only when each song was played, never its name", async () => {
+  const { client, seen, lines } = setUp(routed({ "GET /me/player/recently-played": { status: 200, body: { items: [{ played_at: "2026-11-30T09:10:00.000Z", track }, { played_at: "not a time", track }, { track }, { played_at: "2026-11-30T08:00:00.000Z", track }] } } }));
+  assert.deepEqual(await client.recent?.(Date.parse("2026-11-30T00:00:00.000Z")), [Date.parse("2026-11-30T08:00:00.000Z"), Date.parse("2026-11-30T09:10:00.000Z")]);
+  assert.equal(seen[0].url.href, `${apiBase}/me/player/recently-played?limit=50&after=${Date.parse("2026-11-30T00:00:00.000Z")}`);
+  assert.ok(!lines.join("\n").includes("A Song"));
+});

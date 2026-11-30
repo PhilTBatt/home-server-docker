@@ -27,12 +27,15 @@ export type SearchResults = { tracks?: Item[]; albums?: Album[]; artists?: Artis
 export type Playlist = { id: string; name: string; uri: string; yours: boolean; collaborative: boolean; public: boolean | null; tracks: number | null };
 export type Done = { done: true };
 
+export const recentMost = 50;
+
 export type SpotifyClient = {
   playing(): Promise<Playing>;
   devices(): Promise<{ devices: Device[] }>;
   queue(): Promise<{ current: Item | null; next: Item[] }>;
   search(query: string, types: readonly SearchType[], limit: number): Promise<SearchResults>;
   playlists(limit: number, offset: number): Promise<{ playlists: Playlist[]; total: number; more: boolean }>;
+  recent?(after: number): Promise<number[]>;
   play(uri: string | undefined, device: string | undefined): Promise<Done>;
   pause(device: string | undefined): Promise<Done>;
   next(device: string | undefined): Promise<Done>;
@@ -291,6 +294,16 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
       const results = searchOf(body, types, limit);
       log(`spotify: search found ${Object.values(results).reduce((sum, list) => sum + (list?.length ?? 0), 0)} results across ${types.length} kinds`);
       return results;
+    },
+
+    async recent(after) {
+      const body = await call("recently played", "GET", "/me/player/recently-played", { limit: String(recentMost), after: String(Math.max(0, Math.floor(after))) });
+      const played = (isObject(body) && Array.isArray(body.items) ? body.items : []).slice(0, recentMost).flatMap((entry) => {
+        const at = isObject(entry) && typeof entry.played_at === "string" ? Date.parse(entry.played_at) : Number.NaN;
+        return Number.isFinite(at) ? [at] : [];
+      });
+      log(`spotify: ${played.length} recently played`);
+      return played.sort((a, b) => a - b);
     },
 
     async playlists(limit, offset) {

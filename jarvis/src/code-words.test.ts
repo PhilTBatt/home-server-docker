@@ -765,3 +765,10 @@ test("with the connections page listed, show me my connections opens it, and are
   for (const said of ["Are all my connections working?", "Is Steam working?", "Why isn't the forecast working?", "Which connections are failing?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("Show me my connections"), null, "and without the pages it's Claude's, as before");
 });
+
+test("with the day map's page listed, show me my day opens it, and how was my day or where was I stay Claude's to answer from get_day_map", () => {
+  const listed: WallPageWords[] = [{ id: "daymap", title: "The map of your day", say: ["show me my day", "show me the map of my day", "show me where i've been today"], private: true }];
+  for (const said of ["Show me my day.", "Jarvis, show me the map of my day", "Can you show me where I've been today?"]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "daymap" }, said);
+  for (const said of ["How was my day?", "Where was I at lunch?", "How long was I on the train today?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
+  assert.equal(codeWordIn("Show me my day"), null, "and without the pages it's Claude's, as before");
+});

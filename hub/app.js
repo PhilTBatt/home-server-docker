@@ -7,6 +7,7 @@ import { calendarCard, isCalendarReply } from "./calendar-card.js";
 import { isMailReply, mailCard } from "./mail-card.js";
 import { isDealPageReply, worthCard } from "./deals-worth.js";
 import { hereCard, isHereReply } from "./here-card.js";
+import { createDayMapCard } from "./daymap-card.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard } from "./lockdown-card.js";
@@ -148,6 +149,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [football]
  * @property {boolean} [dealsPage]
  * @property {boolean} [forecastHere]
+ * @property {boolean} [dayMap]
  * @property {boolean} [wand]
  */
 
@@ -554,6 +556,7 @@ const calendarEveryMs = 120_000;
 let calendarAt = 0;
 /** @type {boolean | null} */
 let calendarOn = null;
+const dayMapCard = createDayMapCard();
 const mailBox = byId("mail-card");
 const mailTabs = byId("mail-tabs");
 const mailList = byId("mail-list");
@@ -2447,6 +2450,7 @@ function refreshHome() {
     hereAt = Date.now();
     loadHere();
   }
+  loadDayMap();
   if (knownFeatures.morning === true) loadMorning();
   if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {
     lastTrainAt = Date.now();
@@ -2722,6 +2726,11 @@ function calendarLine(text, className) {
   line.className = className ?? "small";
   line.textContent = text;
   return line;
+}
+
+async function loadDayMap() {
+  if (knownFeatures?.dayMap !== true || dayMapCard.on() === false) return;
+  await dayMapCard.load();
 }
 
 async function loadMail() {

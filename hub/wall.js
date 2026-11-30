@@ -59,6 +59,7 @@ import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
 import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
+import { anchorOf, bandsView, labelSides, clockText, dayLine, doingAt, endOf, hoursView, introAt, introMs, positionAt, readDayMap, smoothPath, splitTrail, statsOf, ticksView, xOf } from "./wall-daymap.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
@@ -89,7 +90,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
@@ -736,7 +737,8 @@ function showCard(now) {
   const dealsShown = showDealWatch(open, now);
   const connectionsShown = showConnections(open, now);
   const commuteOn = showCommute(open, now);
-  if (setsShown || trainsShown || memoryShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const dayMapShown = showDayMap(open, now);
+  if (setsShown || trainsShown || memoryShown || dayMapShown || libraryShown || footballShown || dealsShown || connectionsShown || commuteOn || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || builtShown || modesShown || wifiShown || skyShown || windowShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2689,6 +2691,179 @@ function showProjects(open, now) {
   setText(byId("pj-problem"), view.problem);
   byId("pj-problem").hidden = view.problem === "";
   setText(byId("pj-note"), view.note);
+  return true;
+}
+
+export const dayMapScrub = { x0: 150, x1: 1240 };
+export const dayMapFrameMs = 66;
+const dayMap = { seenAt: -1, frame: 0, key: "", drawnAt: -1 };
+
+function stopDayMapFrames() {
+  if (dayMap.frame !== 0) cancelAnimationFrame(dayMap.frame);
+  dayMap.frame = 0;
+}
+
+/**
+ * @param {import("./wall-daymap.js").DayMapPage} page
+ * @param {number} t
+ */
+function drawDayMapAt(page, t) {
+  const split = splitTrail(page.drawing, t);
+  /**
+   * @param {string} id
+   * @param {import("./wall-daymap.js").Spot[][]} runs
+   * @param {string} className
+   */
+  const paths = (id, runs, className) => byId(id).replaceChildren(...runs.map((spots) => drawn("path", className, { d: smoothPath(spots) })));
+  paths("dy-ghost", split.ghost, "dy-ghost-line");
+  paths("dy-walk", split.walk, "dy-walk-line");
+  paths("dy-sleepers", split.ride, "dy-sleeper-line");
+  paths("dy-ride", split.ride, "dy-ride-line");
+  const spot = positionAt(page.drawing, t);
+  const dot = byId("dy-dot");
+  dot.classList.toggle("dy-dot-off", spot === null);
+  if (spot !== null) dot.setAttribute("transform", `translate(${Math.round(spot.x)} ${Math.round(spot.y)})`);
+  for (const one of byId("dy-stops").children) one.classList.toggle("dy-stop-lit", Number(one.getAttribute("data-from")) <= t);
+  for (const one of [...byId("dy-where").children, ...byId("dy-did").children]) one.classList.toggle("dy-band-lit", Number(one.getAttribute("data-from")) <= t);
+  const x = xOf(t, page.length, dayMapScrub.x0, dayMapScrub.x1);
+  byId("dy-lit").style.width = `${Math.max(0, x - dayMapScrub.x0)}px`;
+  byId("dy-playhead").style.transform = `translateX(${x - dayMapScrub.x0}px)`;
+  setText(byId("dy-playhead"), clockText(t));
+  setText(byId("dy-doing"), doingAt(page, t).text);
+}
+
+/**
+ * @param {import("./wall-daymap.js").DayMapPage} page
+ * @param {boolean} intro
+ */
+function showDayMapSpeed(page, intro) {
+  for (const one of byId("dy-speeds").children) one.classList.toggle("dy-speed-on", intro ? one.getAttribute("data-speed") === "rewind" : one.getAttribute("data-speed") === "1" && page.today);
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showDayMap(open, now) {
+  const box = byId("daymap");
+  const page = open?.page.id === "daymap" ? readDayMap(detailsShown(detail, "daymap", Date.now())) : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("dy-shown", shown);
+  box.hidden = !shown;
+  if (open === null || page === null) {
+    stopDayMapFrames();
+    dayMap.seenAt = -1;
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      for (const id of ["dy-ghost", "dy-walk", "dy-sleepers", "dy-ride", "dy-stops", "dy-stats", "dy-where", "dy-did", "dy-ticks", "dy-hours"]) byId(id).replaceChildren();
+      for (const id of ["dy-day", "dy-doing", "dy-guest", "dy-note", "dy-empty"]) setText(byId(id), "");
+    }
+    return false;
+  }
+  setText(byId("dy-by"), byLine(open.page.by) || "On the wall");
+  byId("dy-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  box.classList.toggle("dy-guest-on", page.guest);
+  if (page.guest) {
+    stopDayMapFrames();
+    box.dataset.shown = "guest";
+    setText(byId("dy-guest"), "Private while guests are here");
+    for (const id of ["dy-ghost", "dy-walk", "dy-sleepers", "dy-ride", "dy-stops", "dy-stats", "dy-where", "dy-did", "dy-ticks", "dy-hours"]) byId(id).replaceChildren();
+    for (const id of ["dy-day", "dy-doing", "dy-note", "dy-empty"]) setText(byId(id), "");
+    return true;
+  }
+  const key = JSON.stringify([page.day, page.now, page.drawing.length, page.stops, page.strip, page.hours, page.totals]);
+  if (box.dataset.shown !== key) {
+    box.dataset.shown = key;
+    setText(byId("dy-guest"), "");
+    setText(byId("dy-day"), dayLine(page));
+    byId("dy-stats").replaceChildren(...statsOf(page).map((text) => line("dy-stat", text)));
+    const sides = labelSides(page.stops);
+    byId("dy-stops").replaceChildren(
+      ...page.stops.flatMap((stop, index) => {
+        if (stop.x === null || stop.y === null) return [];
+        const below = sides[index] === "below";
+        const group = drawn("g", `dy-stop${stop.home ? " dy-stop-home" : ""}`, { transform: `translate(${stop.x} ${stop.y})`, "data-from": stop.from });
+        const mark = stop.home ? drawn("path", "dy-house", { d: "M-13 10 L-13 -3 L0 -14 L13 -3 L13 10 Z" }) : drawn("circle", "dy-pin", { r: 9 });
+        const name = drawn("text", "dy-stop-name", { x: 0, y: below ? 38 : stop.home ? -44 : -40, "text-anchor": anchorOf(stop.x) });
+        name.textContent = stop.name;
+        const when = drawn("text", "dy-stop-when", { x: 0, y: below ? 60 : stop.home ? -22 : -18, "text-anchor": anchorOf(stop.x) });
+        when.textContent = stop.to === null ? `${clockText(stop.from)} on` : `${clockText(stop.from)} to ${clockText(stop.to)}`;
+        group.append(mark, name, when);
+        return [group];
+      }),
+    );
+    const bands = bandsView(page, endOf(page), dayMapScrub.x0, dayMapScrub.x1);
+    /**
+     * @param {"where" | "doing"} row
+     * @returns {HTMLElement[]}
+     */
+    const rowOf = (row) =>
+      bands.flatMap((band, index) => {
+        if (band.row !== row) return [];
+        const one = line(`dy-band dy-band-${band.kind}`, band.label);
+        one.style.left = `${band.x - dayMapScrub.x0}px`;
+        one.style.width = `${band.w}px`;
+        one.setAttribute("data-from", String(page.strip[index].from));
+        return [one];
+      });
+    byId("dy-where").replaceChildren(...rowOf("where"));
+    byId("dy-did").replaceChildren(...rowOf("doing"));
+    byId("dy-ticks").replaceChildren(
+      ...ticksView(page, dayMapScrub.x0, dayMapScrub.x1).map((tick) => {
+        const one = made("span", `dy-tick dy-tick-${tick.kind} dy-size-${tick.size}`);
+        one.style.left = `${tick.x - dayMapScrub.x0}px`;
+        return one;
+      }),
+    );
+    byId("dy-hours").replaceChildren(
+      ...hoursView(page, dayMapScrub.x0, dayMapScrub.x1).map((hour) => {
+        const one = line("dy-hour", hour.label);
+        one.style.left = `${hour.x - dayMapScrub.x0}px`;
+        return one;
+      }),
+    );
+    const empty = page.drawing.length === 0;
+    byId("dy-empty").hidden = !empty;
+    setText(byId("dy-empty"), empty ? (page.today ? "No trail from the phone yet today" : "No trail kept for this day") : "");
+    setText(byId("dy-note"), "Drawn from your phone's trail, kept on the server. Jarvis gets names and times only.");
+    dayMap.drawnAt = -1;
+  }
+  const still = stillNow(stillMotion.matches, state.picture);
+  if (dayMap.seenAt !== open.seenAt) {
+    dayMap.seenAt = open.seenAt;
+    dayMap.drawnAt = -1;
+  }
+  const elapsed = Date.now() - open.seenAt;
+  const intro = !still && elapsed < introMs && document.visibilityState === "visible";
+  showDayMapSpeed(page, intro);
+  if (!intro) {
+    stopDayMapFrames();
+    const t = endOf(page);
+    if (dayMap.drawnAt !== t) {
+      dayMap.drawnAt = t;
+      drawDayMapAt(page, t);
+    }
+    return true;
+  }
+  if (dayMap.frame === 0) {
+    let last = 0;
+    /**
+     * @param {number} at
+     */
+    const frame = (at) => {
+      dayMap.frame = 0;
+      const current = readDayMap(detailsShown(detail, "daymap", Date.now()));
+      if (byId("daymap").hidden || current === null || current.guest) return;
+      const gone = Date.now() - open.seenAt;
+      if (at - last >= dayMapFrameMs) {
+        last = at;
+        drawDayMapAt(current, introAt(current, gone, false));
+      }
+      if (gone < introMs && document.visibilityState === "visible") dayMap.frame = requestAnimationFrame(frame);
+    };
+    dayMap.frame = requestAnimationFrame(frame);
+  }
   return true;
 }
 

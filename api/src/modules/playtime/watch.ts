@@ -9,7 +9,7 @@ export const sessionsFile = "sessions.json";
 export const mostFileBytes = 4 * 1024 * 1024;
 
 export type PlayTimeFacts = Record<string, number | string>;
-export type PlayTime = { load(): Promise<void>; tick(): Promise<void>; view(): PlayTimeView; start(): void; stop(): void; forget?(): Promise<void> };
+export type PlayTime = { load(): Promise<void>; tick(): Promise<void>; view(): PlayTimeView; sessions(): PlaySession[]; start(): void; stop(): void; forget?(): Promise<void> };
 export type PlayTimeOptions = { readers: GameReaders; folder?: string | null; now?: () => number; everyMs?: number; log?: (facts: PlayTimeFacts) => void; save?: (file: string, text: string) => Promise<void> };
 
 export function createPlayTime(options: PlayTimeOptions): PlayTime {
@@ -106,6 +106,7 @@ export function createPlayTime(options: PlayTimeOptions): PlayTime {
       return done;
     },
     view: () => playTimeView(sessions, now(), { playing: gameNow(options.readers), steam: steamTwoWeeks(steamRead()) }),
+    sessions: () => sessions.map((one) => ({ ...one })),
     start() {
       if (timer !== null) return;
       void tick();

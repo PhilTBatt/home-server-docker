@@ -2887,3 +2887,200 @@ dialog::backdrop {
 .hc-ghost[hidden] {
   display: none;
 }
+
+.daymap-days,
+.daymap-controls {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.daymap-day,
+.daymap-play {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.daymap-day-on,
+.daymap-play-on {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.daymap-stats {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.daymap-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 560;
+  border-radius: 10px;
+  background: #03060a;
+  border: 1px solid var(--line);
+}
+
+.daymap-ghost-line,
+.daymap-walk-line,
+.daymap-ride-line,
+.daymap-sleeper-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.daymap-ghost-line {
+  stroke: rgba(201, 212, 224, 0.3);
+  stroke-width: 4;
+  stroke-dasharray: 4 10;
+}
+
+.daymap-walk-line {
+  stroke: var(--mint);
+  stroke-width: 6;
+}
+
+.daymap-ride-line {
+  stroke: var(--blue);
+  stroke-width: 6;
+}
+
+.daymap-sleeper-line {
+  stroke: var(--blue);
+  stroke-width: 18;
+  stroke-linecap: butt;
+  stroke-dasharray: 3 15;
+  opacity: 0.55;
+}
+
+.daymap-stop {
+  opacity: 0.45;
+}
+
+.daymap-stop-lit {
+  opacity: 1;
+}
+
+.daymap-pin {
+  fill: #03060a;
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.daymap-house {
+  fill: #c9d4e0;
+}
+
+.daymap-stop-name {
+  paint-order: stroke;
+  stroke: #03060a;
+  stroke-width: 8;
+  stroke-linejoin: round;
+  fill: var(--text);
+  font-family: var(--heading);
+  font-size: 40px;
+  font-weight: 600;
+}
+
+.daymap-dot-core {
+  fill: var(--accent);
+  stroke: #03060a;
+  stroke-width: 4;
+}
+
+.daymap-dot-off {
+  display: none;
+}
+
+.daymap-doing {
+  margin: 8px 0 4px;
+  color: var(--accent);
+  font-family: var(--heading);
+}
+
+.daymap-row {
+  position: relative;
+  height: 18px;
+  margin: 4px 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.daymap-row-doing {
+  height: 12px;
+}
+
+.daymap-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  border: 1.5px dashed var(--daymap-band);
+  --daymap-band: var(--accent);
+}
+
+.daymap-band-lit {
+  border-style: solid;
+  background: var(--daymap-band);
+}
+
+.daymap-band-home {
+  --daymap-band: #c9d4e0;
+}
+
+.daymap-band-walk {
+  --daymap-band: var(--mint);
+}
+
+.daymap-band-ride {
+  --daymap-band: var(--blue);
+}
+
+.daymap-band-gaming {
+  --daymap-band: var(--warm);
+}
+
+.daymap-scrub {
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+}
+
+.daymap-hours {
+  position: relative;
+  height: 1.2rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.daymap-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.daymap-hours span:first-child {
+  transform: none;
+}
+
+.daymap-hours span:last-child {
+  transform: translateX(-100%);
+}
+
+.daymap-guest .daymap-map,
+.daymap-guest .daymap-row,
+.daymap-guest .daymap-scrub,
+.daymap-guest .daymap-hours,
+.daymap-guest .daymap-controls {
+  display: none;
+}

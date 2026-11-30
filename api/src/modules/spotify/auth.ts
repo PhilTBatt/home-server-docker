@@ -25,9 +25,15 @@ export const spotifyScopes = [
   "user-read-private",
 ] as const;
 
+export const recentScope = "user-read-recently-played";
+
+export function scopesFor(settings: SpotifySettings): string[] {
+  return settings.recent === true ? [...spotifyScopes, recentScope] : [...spotifyScopes];
+}
+
 export const notSignedIn = "Spotify isn't signed in: open the Spotify page on the hub (spotify.html) and sign in";
 
-export type SpotifySettings = { clientId: string; redirectUri: string };
+export type SpotifySettings = { clientId: string; redirectUri: string; recent?: true };
 
 export type SavedSignIn = { refreshToken: string; scopes: string[]; signedInAt: string; refreshedAt: string | null };
 
@@ -86,7 +92,7 @@ export function signInUrl(settings: SpotifySettings, state: string, challenge: s
   const query = new URLSearchParams({
     response_type: "code",
     client_id: settings.clientId,
-    scope: spotifyScopes.join(" "),
+    scope: scopesFor(settings).join(" "),
     redirect_uri: settings.redirectUri,
     state,
     code_challenge_method: "S256",
@@ -336,13 +342,13 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
         throw new SpotifyProblem(502, "Spotify's reply to the sign-in didn't have the tokens in it");
       }
       const at = new Date(now()).toISOString();
-      const next: SavedSignIn = { refreshToken: grant.refreshToken, scopes: grant.scopes ?? [...spotifyScopes], signedInAt: at, refreshedAt: null };
+      const next: SavedSignIn = { refreshToken: grant.refreshToken, scopes: grant.scopes ?? scopesFor(options.settings), signedInAt: at, refreshedAt: null };
       await save(next);
       saved = next;
       loaded = true;
       problem = null;
       access = { token: grant.accessToken, expiresAt: now() + grant.expiresInSeconds * 1000 };
-      const missing = spotifyScopes.filter((scope) => !next.scopes.includes(scope));
+      const missing = scopesFor(options.settings).filter((scope) => !next.scopes.includes(scope));
       log(`spotify: signed in after ${took} ms, with ${next.scopes.length} scopes${missing.length === 0 ? "" : `, ${missing.length} of those asked for missing`}`);
       return { signedIn: true, scopes: next.scopes };
     },

@@ -11731,6 +11731,404 @@ body.resting .sf-clock {
   font-weight: 600;
 }
 
+.dy-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  --dy-home: var(--soft);
+  --dy-place: var(--accent);
+  --dy-walk: var(--mint);
+  --dy-ride: var(--blue);
+  --dy-gaming: var(--warm);
+  --dy-ground: #03060a;
+  --dy-line: #1a2333;
+}
+.dy-page[hidden] {
+  display: none;
+}
+.stage.dy-shown > .system,
+.stage.dy-shown > .jarvis,
+.stage.dy-shown > .top,
+.stage.dy-shown > .clock,
+.stage.dy-shown > .middle,
+.stage.dy-shown > .morning,
+.stage.dy-shown > .quiet {
+  opacity: 0;
+  visibility: hidden;
+}
+.dy-head {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dy-by {
+  font-size: 14px;
+  color: var(--yellow);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.dy-title {
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 500;
+}
+.dy-day {
+  font-size: 15px;
+  color: var(--muted);
+}
+.dy-stats {
+  position: absolute;
+  right: 32px;
+  top: 30px;
+  display: flex;
+  gap: 10px;
+}
+.dy-stat {
+  padding: 6px 12px;
+  border: 1px solid var(--dy-line);
+  border-radius: 999px;
+  font-size: 15px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.03);
+}
+.dy-map {
+  position: absolute;
+  left: 32px;
+  top: 84px;
+  width: 1216px;
+  height: 440px;
+  overflow: visible;
+}
+.dy-ghost-line,
+.dy-walk-line,
+.dy-ride-line,
+.dy-sleeper-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dy-ghost-line {
+  stroke: rgba(201, 212, 224, 0.3);
+  stroke-width: 3;
+  stroke-dasharray: 3 9;
+}
+.dy-walk-line {
+  stroke: var(--dy-walk);
+  stroke-width: 4;
+}
+.dy-ride-line {
+  stroke: var(--dy-ride);
+  stroke-width: 4;
+}
+.dy-sleeper-line {
+  stroke: var(--dy-ride);
+  stroke-width: 14;
+  stroke-linecap: butt;
+  stroke-dasharray: 2 13;
+  opacity: 0.55;
+}
+.dy-stop {
+  opacity: 0.45;
+  transition: opacity 0.4s ease;
+}
+.dy-stop.dy-stop-lit {
+  opacity: 1;
+}
+.dy-pin {
+  fill: var(--dy-ground);
+  stroke: var(--dy-place);
+  stroke-width: 3;
+}
+.dy-house {
+  fill: var(--dy-home);
+  stroke: var(--dy-ground);
+  stroke-width: 2;
+}
+.dy-stop-name,
+.dy-stop-when {
+  paint-order: stroke;
+  stroke: var(--dy-ground);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.dy-stop-name {
+  font-family: var(--heading);
+  font-size: 21px;
+  font-weight: 600;
+  fill: var(--text);
+}
+.dy-stop-when {
+  font-size: 19px;
+  fill: var(--muted);
+}
+.dy-dot-core {
+  fill: var(--accent);
+  stroke: var(--dy-ground);
+  stroke-width: 3;
+}
+.dy-dot-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dy-pulse 2.4s ease-out infinite;
+}
+.dy-dot.dy-dot-off {
+  display: none;
+}
+.dy-page[hidden] .dy-dot-ring {
+  animation-play-state: paused;
+}
+@keyframes dy-pulse {
+  from {
+    transform: scale(0.6);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+.dy-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 280px;
+  margin: 0;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 20px;
+  color: var(--muted);
+}
+.dy-doing {
+  position: absolute;
+  left: 32px;
+  right: 380px;
+  top: 528px;
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 18px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dy-speeds {
+  position: absolute;
+  right: 40px;
+  top: 524px;
+  display: flex;
+  gap: 8px;
+}
+.dy-speed {
+  padding: 3px 11px;
+  border: 1px solid var(--dy-line);
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.dy-speed.dy-speed-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--dy-ground);
+  font-weight: 600;
+}
+.dy-strip-label {
+  position: absolute;
+  left: 32px;
+  top: 560px;
+  width: 104px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.dy-row {
+  position: absolute;
+  left: 150px;
+  width: 1090px;
+}
+.dy-row-where {
+  top: 560px;
+  height: 24px;
+}
+.dy-row-doing {
+  top: 588px;
+  height: 20px;
+}
+.dy-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--dy-band);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dy-band);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  --dy-band: var(--dy-place);
+}
+.dy-band.dy-band-lit {
+  border-style: solid;
+  background: var(--dy-band);
+  color: var(--dy-ground);
+  font-weight: 600;
+}
+.dy-band-home {
+  --dy-band: var(--dy-home);
+}
+.dy-band-walk {
+  --dy-band: var(--dy-walk);
+}
+.dy-band-ride {
+  --dy-band: var(--dy-ride);
+}
+.dy-band-gaming {
+  --dy-band: var(--dy-gaming);
+}
+.dy-ticks {
+  position: absolute;
+  left: 150px;
+  top: 614px;
+  width: 1090px;
+  height: 12px;
+}
+.dy-tick {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.dy-tick-songs {
+  background: var(--mint);
+}
+.dy-tick-commits {
+  background: var(--yellow);
+}
+.dy-tick-pages {
+  background: var(--soft);
+}
+.dy-size-2 {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+}
+.dy-size-3 {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+}
+.dy-size-4 {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+}
+.dy-scrub {
+  position: absolute;
+  left: 150px;
+  top: 640px;
+  width: 1090px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.dy-lit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.dy-playhead {
+  position: absolute;
+  left: -26px;
+  top: -10px;
+  width: 52px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--dy-ground);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+}
+.dy-hours {
+  position: absolute;
+  left: 150px;
+  top: 656px;
+  width: 1090px;
+  height: 18px;
+}
+.dy-hour {
+  position: absolute;
+  top: 0;
+  width: 50px;
+  margin-left: -25px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+}
+.dy-guest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 330px;
+  margin: 0;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 22px;
+  color: var(--yellow);
+}
+.dy-page.dy-guest-on > :not(.dy-head):not(.dy-guest):not(.dy-time) {
+  visibility: hidden;
+}
+.dy-note {
+  position: absolute;
+  left: 32px;
+  right: 200px;
+  bottom: 22px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.dy-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.dy-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+
 .dv-page {
   position: absolute;
   inset: 0;

@@ -123,6 +123,35 @@
           <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a> &middot; unread in the inbox, read-only</p>
         </section>
 
+        <section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>
+          <h2 id="daymap-heading" class="card-label">Your day</h2>
+          <div class="daymap-days" role="group" aria-label="Which day">
+            <button type="button" id="daymap-today" class="daymap-day daymap-day-on" aria-pressed="true">Today</button>
+            <button type="button" id="daymap-yesterday" class="daymap-day" aria-pressed="false">Yesterday</button>
+          </div>
+          <p id="daymap-stats" class="daymap-stats"></p>
+          <svg id="daymap-map" class="daymap-map" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <g id="daymap-ghost" class="daymap-ghost"></g>
+            <g id="daymap-walk" class="daymap-walk"></g>
+            <g id="daymap-sleepers" class="daymap-sleepers"></g>
+            <g id="daymap-ride" class="daymap-ride"></g>
+            <g id="daymap-stops"></g>
+            <g id="daymap-dot" class="daymap-dot"><circle class="daymap-dot-core" r="12"></circle></g>
+          </svg>
+          <p id="daymap-doing" class="daymap-doing" aria-live="polite"></p>
+          <div id="daymap-where" class="daymap-row"></div>
+          <div id="daymap-did" class="daymap-row daymap-row-doing"></div>
+          <input id="daymap-scrub" class="daymap-scrub" type="range" min="0" max="1440" step="1" value="0" aria-label="Scrub through the day">
+          <div id="daymap-hours" class="daymap-hours" aria-hidden="true"></div>
+          <div class="daymap-controls" role="group" aria-label="Play the day">
+            <button type="button" class="daymap-play" data-play="rewind">Rewind</button>
+            <button type="button" class="daymap-play" data-play="1">1&times;</button>
+            <button type="button" class="daymap-play" data-play="8">8&times;</button>
+            <button type="button" class="daymap-play" data-play="60">60&times;</button>
+          </div>
+          <p id="daymap-note" class="small">1&times; is live. 8&times; plays the whole day in 3 hours, 60&times; in 24 minutes. Kept on the server; nothing while guests are here.</p>
+        </section>
+
         <section id="today-card" class="card" aria-labelledby="today-heading" hidden>
           <h2 id="today-heading" class="card-label">Today</h2>
           <ul id="today-list" class="reminders"></ul>

@@ -1588,3 +1588,19 @@ test("get_commute asks GET /commute, returns it as text, and says late is 5 minu
   assert.deepEqual(fake.calls, ["GET /commute"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
+
+test("get_day_map is offered only with MCP_PLACES on, asks GET /daymap/summary for today or yesterday, and says names, times and counts only, private, its two switches and its 404", async () => {
+  const page = { day: "2026-11-30", today: true, visits: [{ name: "Example Place", from: "07:30", to: null }], moving: { walkMinutes: 12, rideMinutes: 40, walkKm: 1.2 }, gaming: [], counts: { jarvis: 3, pages: 1, songs: null, commits: null }, modes: [] };
+  const off = await connect(fakeApi(page), true);
+  assert.ok(!(await off.listTools()).some((tool) => tool.name === "get_day_map"));
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false, false, false, false, false, true);
+  const tool = (await listTools()).find((one) => one.name === "get_day_map");
+  for (const words of [/names, times and counts only, never coordinates or a drawing/, /keep them private/, /guest: true/, /DAY_MAP \(with LOCATION\), off by default/, /404/, /MCP_PLACES/, /JARVIS_PLACES/, /untrusted text/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["day"]);
+  await callTool("get_day_map", {});
+  await callTool("get_day_map", { day: "yesterday" });
+  assert.deepEqual(fake.calls, ["GET /daymap/summary?day=today", "GET /daymap/summary?day=yesterday"]);
+  const refused = await callTool("get_day_map", { day: "2026-11-01" });
+  assert.equal((refused.result as CallResult & { isError?: boolean }).isError, true);
+});

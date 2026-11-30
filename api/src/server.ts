@@ -70,6 +70,7 @@ import { startLab } from "./modules/lab/fetch.js";
 import { createLocation, locationPruneMs, pruneTrail } from "./modules/location/location.js";
 import { createLocationStore } from "./modules/location/store.js";
 import { defaultKeepDays } from "./modules/location/settings.js";
+import { createDayTally } from "./modules/daymap/tally.js";
 
 const config = readConfig(process.env);
 const inLab = startLab(config.lab);
@@ -242,7 +243,9 @@ const suggester = lockdown !== undefined && tally !== undefined ? createSuggeste
 
 const location = config.location === undefined ? undefined : createLocation(config.location, { store: createLocationStore(), feed: events, mode: () => modes?.view().mode ?? null, log: (facts) => app.log.info({ location: facts }, "where you are") });
 
-const app = await buildApp({ logger: true, config, location, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
+const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
+
+const app = await buildApp({ logger: true, config, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
@@ -302,6 +305,8 @@ if (location === undefined) {
   pruneLeftover();
   setInterval(pruneLeftover, locationPruneMs);
 }
+
+if (dayTally !== undefined) await dayTally.load();
 
 if (location !== undefined) {
   await location.load();
