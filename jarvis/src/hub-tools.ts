@@ -13,6 +13,8 @@ export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_do
 export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", ...hubMusicControls, ...hubMusicChanges];
 export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern"];
 export const hubWallTools = ["open_wall_page", "show_library_title"];
+export const hubDeckbuilderTools = ["get_deckbuilder", "get_deckbuilder_run"];
+export const hubNeverTools = ["set_deckbuilder_card"];
 export const hubBuiltTools = ["show_cards"];
 export const hubSlideshowTools = ["start_slideshow", "control_slideshow"];
 export const hubVoiceMoreTools = ["open_wall_page_for", "wall_back"];
@@ -24,7 +26,7 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
@@ -42,9 +44,13 @@ export function hubWallToolsFor(server: Pick<HubServer, "wallPages" | "builtPage
   return server.wallPages === true ? [...hubWallTools, ...(server.builtPages === true ? hubBuiltTools : []), ...(server.pageSets === true ? hubSlideshowTools : []), ...(server.voiceMore === true ? hubVoiceMoreTools : [])] : [];
 }
 
+export function hubSwitchedReadTools(server: Pick<HubServer, "deckbuilder">): string[] {
+  return server.deckbuilder === true ? hubDeckbuilderTools : [];
+}
+
 export function allowedHubTools(server: HubServer): string[] {
-  const wall = hubWallToolsFor(server);
-  return server.actions === true ? [...hubReadTools, ...wall, ...hubNoYesTools, ...hubActionTools] : [...hubReadTools, ...wall];
+  const reads = [...hubReadTools, ...hubSwitchedReadTools(server), ...hubWallToolsFor(server)];
+  return server.actions === true ? [...reads, ...hubNoYesTools, ...hubActionTools] : reads;
 }
 
 export function isHubAction(name: string): boolean {

@@ -1644,3 +1644,24 @@ test("HUB_HOSTNAME is left out unless set, kept in lower case, and refused unles
     assert.throws(() => readConfig({ ...complete, HUB_HOSTNAME: bad }), { message: /HUB_HOSTNAME \(your server's short hostname as `hostname -s` prints it, the short name before any dot/ }, bad);
   }
 });
+
+test("DECKBUILDER is left out unless set to on, then needs its own DECKBUILDER_TOKEN, unlike the hub's and the wall's, never repeated in an error", () => {
+  const token = "deckbuilder-test-token-0123456789abcdef";
+  assert.ok(!("deckbuilder" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("deckbuilder" in readConfig({ ...complete, DECKBUILDER: "off", DECKBUILDER_TOKEN: token })));
+  assert.deepEqual(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token }).deckbuilder, { on: true, token });
+  assert.equal(Object.keys(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token }).features).length, Object.keys(readConfig(complete).features).length, "not a switch chore");
+  assert.throws(() => readConfig({ ...complete, DECKBUILDER: "on" }), /Missing settings in api\/\.env: DECKBUILDER_TOKEN/);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DECKBUILDER: value, DECKBUILDER_TOKEN: token }), /DECKBUILDER \(off or on\)/, value);
+  for (const bad of ["short-token", `${"a".repeat(20)} ${"b".repeat(20)}`, "x".repeat(201), `${"c".repeat(31)}\u00e9`]) {
+    assert.throws(() => readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: bad }), (error: Error) => {
+      assert.match(error.message, /DECKBUILDER_TOKEN \(32 to 200 printable characters/);
+      assert.ok(!error.message.includes(bad));
+      return true;
+    });
+  }
+  const hubToken = "h".repeat(40);
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: hubToken, DECKBUILDER: "on", DECKBUILDER_TOKEN: hubToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
+  const wallToken = "w".repeat(40);
+  assert.throws(() => readConfig({ ...complete, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", DECKBUILDER: "on", DECKBUILDER_TOKEN: wallToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
+});

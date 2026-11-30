@@ -2798,3 +2798,50 @@ test("with DEALS_PAGE on, the deal watcher's page is listed, gives one row per s
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "dealwatch"));
   assert.equal((await off.inject({ method: "GET", url: "/deals/page", headers: goodHeader })).statusCode, 404);
 });
+
+const gameToken = "deckbuilder-test-token-0123456789abcdef";
+const madeUpRun = { id: "run-0001", seed: "42", version: "0.4.2", startedAt: "2025-06-01T20:00:00Z", endedAt: "2025-06-01T20:40:00Z", cards: ["stone-fist"], choices: [], floor: 9, won: true, endedBy: "won" };
+
+async function deckbuilderApp(extra: Partial<Config> = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "p134-app-"));
+  await writeFile(join(dir, "cards.json"), JSON.stringify({ cards: [{ id: "stone-fist", name: "Stone Fist", element: "Earth", type: "Attack", cost: 1, numbers: { damage: 6 } }] }));
+  return buildRealApp({ logger: false, config: { ...config, deckbuilder: { on: true, token: gameToken }, ...extra }, deckbuilderDir: dir });
+}
+
+test("with DECKBUILDER off, /deckbuilder is a 404 saying how to switch it on and the features list is as it was", async () => {
+  const app = await buildRealApp({ logger: false, config });
+  const reply = await app.inject({ method: "GET", url: "/deckbuilder", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The deckbuilder is switched off: set DECKBUILDER to on in api/.env" }]);
+  assert.equal("deckbuilder" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+  const game = await app.inject({ method: "POST", url: "/deckbuilder/runs", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "https" }, payload: madeUpRun });
+  assert.equal(game.statusCode, 401, "no token is known for the game while it's off");
+});
+
+test("the game's own token posts runs and reads the card table over https, and nothing else; over plain http it's refused", async () => {
+  const app = await deckbuilderApp();
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().deckbuilder, true);
+  const game = { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "https" };
+  const posted = await app.inject({ method: "POST", url: "/deckbuilder/runs", headers: game, payload: madeUpRun });
+  assert.deepEqual([posted.statusCode, posted.json()], [201, { stored: true, runs: 1 }]);
+  assert.equal((await app.inject({ method: "GET", url: "/deckbuilder/cards", headers: game })).statusCode, 200);
+  for (const [method, url] of [["GET", "/deckbuilder"], ["GET", "/deckbuilder/runs/run-0001"], ["POST", "/deckbuilder/cards/stone-fist"], ["GET", "/system/status"], ["GET", "/dogs"], ["GET", "/wall/picture"], ["POST", "/phone/find"]] as const) {
+    const reply = await app.inject({ method, url, headers: game, payload: method === "POST" ? { numbers: { damage: 9 }, by: "phone" } : undefined });
+    assert.equal(reply.statusCode, 401, `${method} ${url}`);
+  }
+  const plain = await app.inject({ method: "POST", url: "/deckbuilder/runs", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "http" }, payload: { ...madeUpRun, id: "run-0002" } });
+  assert.deepEqual([plain.statusCode, plain.json()], [403, { error: "Send runs to https://api.home: the game's token is refused over plain http" }]);
+  assert.equal((await app.inject({ method: "GET", url: "/deckbuilder", headers: goodHeader })).json().runs.runs, 1, "the plain http one wasn't kept");
+  for (const headers of [{ cookie: `wall_token=${gameToken}`, "x-forwarded-proto": "https" }, { authorization: `Bearer ${gameToken}x`, "x-forwarded-proto": "https" }, { authorization: `Bearer ${wallToken}`, "x-forwarded-proto": "https" }]) {
+    assert.equal((await app.inject({ method: "POST", url: "/deckbuilder/runs", headers, payload: madeUpRun })).statusCode, 401);
+  }
+});
+
+test("the hub's token reads the summary and changes a card; with logins per device on, the game's token still works", async () => {
+  const app = await deckbuilderApp();
+  const changed = await app.inject({ method: "POST", url: "/deckbuilder/cards/stone-fist", headers: goodHeader, payload: { numbers: { damage: 7 }, by: "phone" } });
+  assert.equal(changed.json().card.numbers.damage, 7);
+  assert.equal((await app.inject({ method: "GET", url: "/deckbuilder?element=Earth", headers: goodHeader })).json().cards[0].numbers.damage, 7);
+  const sessions = await deckbuilderApp({ login: { guard: true, sessions: true } });
+  const posted = await sessions.inject({ method: "POST", url: "/deckbuilder/runs", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "https" }, payload: madeUpRun });
+  assert.equal(posted.statusCode, 201);
+});

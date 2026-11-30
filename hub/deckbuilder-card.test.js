@@ -1,0 +1,76 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cardLine, changeQuestion, headline, isDeckbuilderView, percent, rateText, runLine, tableNote, tweakFrom, unknownNote } from "./deckbuilder-card.js";
+
+const all = {"runs":{"runs":2,"won":1,"rate":0.5,"few":true},"element":null,"elements":[{"element":"Earth","cards":2,"runs":2,"won":1,"rate":0.5,"few":true},{"element":"Fire","cards":1,"runs":1,"won":1,"rate":1,"few":true},{"element":"Unknown","cards":0,"runs":1,"won":0,"rate":0,"few":true}],"cards":[{"id":"stone-fist","name":"Stone Fist","element":"Earth","type":"Attack","cost":1,"numbers":{"damage":6},"copies":3,"changedAt":"2026-11-30T12:00:00.000Z","sinceChange":{"runs":1,"won":0,"rate":0,"few":true},"runs":2,"won":1,"rate":0.5,"few":true},{"id":"ember","name":"Ember","element":"Fire","type":"Attack","cost":0,"numbers":{"damage":3,"burn":2},"copies":1,"changedAt":null,"sinceChange":null,"runs":1,"won":1,"rate":1,"few":true},{"id":"mystery","name":null,"element":"Unknown","type":null,"cost":null,"numbers":null,"copies":1,"changedAt":null,"sinceChange":null,"runs":1,"won":0,"rate":0,"few":true},{"id":"moss-wall","name":"Moss Wall","element":"Earth","type":"Skill","cost":1,"numbers":{"block":5},"copies":0,"changedAt":null,"sinceChange":null,"runs":0,"won":0,"rate":null,"few":true}],"unknownMore":0,"recent":[{"id":"run-2","seed":"42","version":"0.4.2","startedAt":"2026-11-30T20:00:00.000Z","endedAt":"2026-11-30T20:40:00.000Z","floor":12,"act":2,"won":false,"endedBy":"Stone Golem","cards":3,"elements":{"Earth":2,"Unknown":1}},{"id":"run-1","seed":"42","version":"0.4.2","startedAt":"2026-11-29T18:00:00.000Z","endedAt":"2026-11-29T18:40:00.000Z","floor":9,"act":2,"won":true,"endedBy":"won","cards":2,"elements":{"Earth":1,"Fire":1}}],"versions":["0.4.2"],"table":{"state":"ok","why":null,"cards":3},"skipped":0};
+const earth = {"runs":{"runs":2,"won":1,"rate":0.5,"few":true},"element":"Earth","elements":[{"element":"Earth","cards":2,"runs":2,"won":1,"rate":0.5,"few":true}],"cards":[{"id":"stone-fist","name":"Stone Fist","element":"Earth","type":"Attack","cost":1,"numbers":{"damage":6},"copies":3,"changedAt":"2026-11-30T12:00:00.000Z","sinceChange":{"runs":1,"won":0,"rate":0,"few":true},"runs":2,"won":1,"rate":0.5,"few":true},{"id":"moss-wall","name":"Moss Wall","element":"Earth","type":"Skill","cost":1,"numbers":{"block":5},"copies":0,"changedAt":null,"sinceChange":null,"runs":0,"won":0,"rate":null,"few":true}],"unknownMore":0,"recent":[{"id":"run-2","seed":"42","version":"0.4.2","startedAt":"2026-11-30T20:00:00.000Z","endedAt":"2026-11-30T20:40:00.000Z","floor":12,"act":2,"won":false,"endedBy":"Stone Golem","cards":3,"elements":{"Earth":2,"Unknown":1}},{"id":"run-1","seed":"42","version":"0.4.2","startedAt":"2026-11-29T18:00:00.000Z","endedAt":"2026-11-29T18:40:00.000Z","floor":9,"act":2,"won":true,"endedBy":"won","cards":2,"elements":{"Earth":1,"Fire":1}}],"versions":["0.4.2"],"table":{"state":"ok","why":null,"cards":3},"skipped":0};
+const now = new Date("2026-11-30T21:00:00.000Z");
+
+/**
+ * @param {unknown} value
+ */
+function view(value) {
+  if (!isDeckbuilderView(value)) throw new Error("not a view");
+  return value;
+}
+
+test("the API's real answers to GET /deckbuilder, all and for one element, are taken", () => {
+  assert.ok(isDeckbuilderView(all));
+  assert.ok(isDeckbuilderView(earth));
+});
+
+test("anything else is refused", () => {
+  const card = all.cards[0];
+  const bad = [null, [], {}, { ...all, runs: { runs: 1, won: 2, rate: 2, few: true } }, { ...all, element: 5 }, { ...all, cards: [{ ...card, cost: 99 }] }, { ...all, cards: [{ ...card, numbers: { damage: -1 } }] }, { ...all, cards: [{ ...card, name: "" }] }, { ...all, recent: [{ ...all.recent[0], floor: 1.5 }] }, { ...all, recent: Array.from({ length: 11 }, () => all.recent[0]) }, { ...all, table: { state: "fine", why: null, cards: 0 } }, { ...all, skipped: -1 }, { ...all, unknownMore: -1 }, (({ unknownMore: _u, ...rest }) => rest)(all)];
+  for (const one of bad) assert.equal(isDeckbuilderView(one), false, JSON.stringify(one).slice(0, 120));
+});
+
+test("the headline answers how an element is doing against every run, and says when there's nothing yet", () => {
+  assert.equal(headline(view(all)), "2 runs, 1 won (50%)");
+  assert.equal(headline(view(earth)), "Earth cards: in 2 of those, 1 won (50%), too few to say. All runs: 50%.");
+  assert.equal(headline(view({ ...all, runs: { runs: 0, won: 0, rate: null, few: true } })), "No runs yet: the game sends one at the end of each run.");
+  assert.equal(headline(view({ ...earth, element: "Water", elements: [] })), "2 runs, 1 won (50%). No Water cards yet.");
+  assert.deepEqual([percent(null), percent(0.333), rateText({ runs: 0, won: 0, rate: null, few: true }), rateText({ runs: 6, won: 3, rate: 0.5, few: false })], ["no runs", "33%", "not picked yet", "won 3 of 6 runs (50%)"]);
+});
+
+test("a card's line names it, its element, type and cost, its numbers, and how it has done since its last change", () => {
+  const fist = view(all).cards[0];
+  assert.deepEqual(cardLine(fist), { title: "Stone Fist", kind: "Earth · Attack · cost 1", rate: "won 1 of 2 runs (50%), too few to say", numbers: "damage 6", since: "Since its last change: won 0 of 1 run (0%), too few to say" });
+  const mystery = view(all).cards.find((card) => card.id === "mystery");
+  if (mystery === undefined) throw new Error("mystery");
+  assert.deepEqual(cardLine(mystery), { title: "mystery", kind: "Unknown", rate: "won 0 of 1 run (0%), too few to say", numbers: "", since: null });
+});
+
+test("the card table's state is said when it isn't ok", () => {
+  assert.equal(tableNote(view(all)), null);
+  assert.match(tableNote(view({ ...all, table: { state: "none", why: null, cards: 0 } })) ?? "", /No card table yet/);
+  assert.equal(tableNote(view({ ...all, table: { state: "bad", why: "the card table's file isn't JSON", cards: 0 } })), "The card table can't be read: the card table's file isn't JSON.");
+});
+
+test("a run's line says won or lost, how far, what ended it and when, in London time", () => {
+  const [newest, older] = view(all).recent;
+  assert.deepEqual(runLine(newest, now), { what: "Lost: act 2, floor 12, ended by Stone Golem, 3 cards", when: "20:40" });
+  assert.deepEqual(runLine(older, now), { what: "Won: act 2, floor 9, 2 cards", when: "yesterday 18:40" });
+  assert.deepEqual(runLine({ ...older, act: null, cards: 1, endedAt: "2026-11-20T10:00:00.000Z" }, now).when, "Fri 20/11");
+});
+
+test("a change sends only what changed, checks bounds like the hub, and asks a question naming each old and new value", () => {
+  const fist = view(all).cards[0];
+  assert.equal(tweakFrom(fist, { name: "Stone Fist", cost: "1", numbers: { damage: "6" } }), null);
+  const tweak = tweakFrom(fist, { name: "Stone Fist", cost: "2", numbers: { damage: "7" } });
+  assert.deepEqual(tweak, { by: "phone", cost: 2, numbers: { damage: 7 } });
+  if (tweak === null || "refused" in tweak) throw new Error("tweak");
+  assert.equal(changeQuestion(fist, tweak), "Change Stone Fist: cost 1 to 2, damage 6 to 7? The game uses the new numbers the next time it reads the card table.");
+  for (const given of [{ name: "Stone Fist", cost: "11", numbers: { damage: "6" } }, { name: "Stone Fist", cost: "1", numbers: { damage: "1000" } }, { name: "Stone Fist", cost: "1", numbers: { damage: "6.5" } }, { name: "Stone Fist", cost: "", numbers: { damage: "6" } }, { name: "<b>Fist</b>", cost: "1", numbers: { damage: "6" } }, { name: "x".repeat(41), cost: "1", numbers: { damage: "6" } }, { name: "Stone Fist", cost: "1", numbers: { damage: "-1" } }]) {
+    const result = tweakFrom(fist, given);
+    assert.ok(result !== null && "refused" in result, JSON.stringify(given));
+  }
+  assert.deepEqual(tweakFrom(fist, { name: " Granite Fist ", cost: "1", numbers: { damage: "6" } }), { by: "phone", name: "Granite Fist" });
+});
+
+test("cards past the first 20 the table doesn't have are counted in one line", () => {
+  assert.equal(unknownNote(view(all)), null);
+  assert.equal(unknownNote(view({ ...all, unknownMore: 1 })), "And 1 more card the card table doesn't have.");
+  assert.equal(unknownNote(view({ ...all, unknownMore: 12 })), "And 12 more cards the card table doesn't have.");
+});

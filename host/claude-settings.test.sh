@@ -31,6 +31,9 @@ check "show_library_title isn't allowed ahead, so Claude Code asks before puttin
 check "get_connections is allowed, since it holds counts and times only" "1" "$(count '"mcp__hub__get_connections"')"
 check "get_personal_data is allowed ahead: it only lists stores and counts" "1" "$(count '"mcp__hub__get_personal_data"')"
 check "nothing that forgets is allowed ahead" "0" "$(count 'forget')"
+check "set_deckbuilder_card is asked, never allowed ahead" "1" "$(count '"mcp__hub__set_deckbuilder_card"')"
+check "set_deckbuilder_card sits in the ask list" "1" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -F '"mcp__hub__set_deckbuilder_card"')"
+check "the deckbuilder's read tools are allowed" "2" "$(grep -c -E '"mcp__hub__get_deckbuilder(_run)?"' <<< "$settings")"
 check "Claude Code is still told not to read the Google tokens" "1" "$(count '"Read(./google/**)"')"
 
 echo "$passed passed, $failed failed"

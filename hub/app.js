@@ -12,6 +12,7 @@ import { lockdownCard } from "./lockdown-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
+import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -124,6 +125,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [morning]
  * @property {boolean} [loginSessions]
  * @property {boolean} [dogLog]
+ * @property {boolean} [deckbuilder]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
@@ -2384,6 +2386,7 @@ function showHome(features) {
   projectorCard.hidden = features.projector !== true;
   showDogs(features.dogLog === true);
   showFootball(features.football === true);
+  showDeckbuilder(features.deckbuilder === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   if (features.morning !== true) morningCard.hidden = true;
@@ -2405,6 +2408,7 @@ function refreshHome() {
   if (knownFeatures.projector === true) loadProjector();
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.football === true) loadFootball();
+  if (knownFeatures.deckbuilder === true) loadDeckbuilder();
   if (knownFeatures.events === true) loadToday();
   if (playTimeOn !== false) loadPlayTime();
   if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {

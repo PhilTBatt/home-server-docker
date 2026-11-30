@@ -174,6 +174,8 @@ import { createPrivacyStores, type PersonalStore } from "./modules/privacy/store
 import { createJarvisLogDesk, type JarvisLogDesk } from "./modules/privacy/jarvis.js";
 import { personalStores, type StoreParts } from "./modules/privacy/setup.js";
 import { privacy } from "./modules/privacy/routes.js";
+import { createDeckbuilder, type Deckbuilder } from "./modules/deckbuilder/deckbuilder.js";
+import { deckbuilderGameRoutes, deckbuilderRoutes, plainHttpGame } from "./modules/deckbuilder/routes.js";
 import { sendToNtfy, type Notification } from "./modules/notify/notifier.js";
 import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
@@ -196,7 +198,7 @@ import { connectionsView, type ConnectionsView } from "./modules/connections/vie
 import { connectionsPage } from "./modules/wall/connections.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[] }) {
+export async function buildApp(options: { logger: boolean; config: Config; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[] }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -239,6 +241,10 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     if (options.config.features.wall && lockdownStore?.locked() === true && !lockedWallReads.has(routeKey) && (wallReads.has(routeKey) || routeKey === gameWallRead) && isAuthorized(shown, options.config.wall.token)) return reply.code(423).send(wallLockedOut);
     if (options.config.features.wall && wallReads.has(`${request.method} ${request.routeOptions.url}`) && isAuthorized(shown, options.config.wall.token)) return;
     if (options.config.features.wall && `${request.method} ${request.routeOptions.url}` === gameWallRead && isAuthorized(shown, options.config.wall.token)) return;
+    if (options.config.deckbuilder !== undefined && bearer !== undefined && deckbuilderGameRoutes.has(`${request.method} ${request.routeOptions.url}`) && isAuthorized(bearer, options.config.deckbuilder.token)) {
+      if (request.protocol === "https") return;
+      return reply.code(403).send(plainHttpGame);
+    }
     if (request.headers.authorization !== undefined || request.cookies.hub_token !== undefined || request.cookies[wallCookie] !== undefined || (loginSessions !== undefined && held !== undefined)) tally.add("token", new Date());
     if (loginSessions !== undefined) {
       if (request.cookies.hub_token !== undefined) reply.clearCookie("hub_token", clearCookieFlags(guarded));
@@ -273,7 +279,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const drillReader = options.config.drill.on ? (options.drill ?? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") })) : undefined;
   const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drillReader?.problems() ?? [])];
   const listed = featuresShown(options.config, loginSessions !== undefined);
-  const shownFeatures = options.config.dogLog?.on === true ? { ...listed, dogLog: true } : listed;
+  const withDogs = options.config.dogLog?.on === true ? { ...listed, dogLog: true } : listed;
+  const shownFeatures = options.config.deckbuilder === undefined ? withDogs : { ...withDogs, deckbuilder: true };
   app.register(system, { prefix: "/system", features: shownFeatures, moreProblems, doctor, backupStaleDays: options.config.backupExpected?.staleDays });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
@@ -550,6 +557,8 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(nfc, { prefix: "/nfc", on: options.config.nfc?.on === true });
   const dogLog = options.config.dogLog?.on === true ? (options.dogLog ?? createDogLog({ note: (facts, line) => app.log.warn({ dogs: facts }, line) })) : undefined;
   app.register(dogRoutes, { prefix: "/dogs", log: dogLog, events: feed });
+  const deckbuilderStore = options.config.deckbuilder === undefined ? undefined : (options.deckbuilder ?? createDeckbuilder({ dir: options.deckbuilderDir, note: (facts, line) => app.log.warn({ deckbuilder: facts }, line) }));
+  app.register(deckbuilderRoutes, { prefix: "/deckbuilder", store: deckbuilderStore });
   app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",
@@ -565,7 +574,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const privacyDesk = privacyOn ? (options.privacyJarvis ?? createJarvisLogDesk()) : undefined;
   const privacyStores = privacyOn ? createPrivacyStores({ forgetOn: options.config.privacy?.forget === true }) : undefined;
   if (privacyStores !== undefined) {
-    const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, files: options.privacyFiles };
+    const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, files: options.privacyFiles };
     for (const store of [...personalStores(parts), ...(options.personalStores ?? [])]) privacyStores.add(store);
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });

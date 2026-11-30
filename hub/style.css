@@ -2505,3 +2505,92 @@ dialog::backdrop {
 .privacy-forget {
   margin-top: 8px;
 }
+
+.deckbuilder-elements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.deckbuilder-chip {
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.deckbuilder-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.deckbuilder-cards {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deckbuilder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.deckbuilder-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deckbuilder-card-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.deckbuilder-card-kind,
+.deckbuilder-card-numbers,
+.deckbuilder-card-since {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.deckbuilder-card-numbers {
+  font-family: var(--mono);
+}
+
+.deckbuilder-edit-button {
+  min-height: 36px;
+  margin-top: 4px;
+}
+
+.deckbuilder-edit {
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--accent);
+  margin-bottom: 8px;
+}
+
+.deckbuilder-edit[hidden] {
+  display: none;
+}
+
+.deckbuilder-edit-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.deckbuilder-edit-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 8px;
+}

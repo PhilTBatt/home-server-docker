@@ -1,0 +1,7 @@
+{
+  "cards": [
+    { "id": "stone-fist", "name": "Stone Fist", "element": "Earth", "type": "Attack", "cost": 1, "numbers": { "damage": 6 } },
+    { "id": "moss-wall", "name": "Moss Wall", "element": "Earth", "type": "Skill", "cost": 1, "numbers": { "block": 5 } },
+    { "id": "ember", "name": "Ember", "element": "Fire", "type": "Attack", "cost": 0, "numbers": { "damage": 3, "burn": 2 } }
+  ]
+}

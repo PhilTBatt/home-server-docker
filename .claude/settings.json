@@ -33,7 +33,8 @@
       "mcp__hub__start_slideshow",
       "mcp__hub__control_slideshow",
       "mcp__hub__play_library",
-      "mcp__hub__search_youtube"
+      "mcp__hub__search_youtube",
+      "mcp__hub__set_deckbuilder_card"
     ],
     "allow": [
       "mcp__hub__get_status",
@@ -69,6 +70,8 @@
       "mcp__hub__get_deck",
       "mcp__hub__get_sky",
       "mcp__hub__get_dog_log",
+      "mcp__hub__get_deckbuilder",
+      "mcp__hub__get_deckbuilder_run",
       "mcp__hub__get_office_days",
       "mcp__hub__get_leave_nudge",
       "mcp__hub__get_media",

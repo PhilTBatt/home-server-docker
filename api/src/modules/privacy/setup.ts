@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { guideSearchesKept, guideStepsKept, type GuideBook } from "../deals/guides.js";
 import { dealsDir } from "../deals/setup.js";
+import type { Deckbuilder } from "../deckbuilder/deckbuilder.js";
+import { deckbuilderDir, mostRuns as deckbuilderMost } from "../deckbuilder/deckbuilder.js";
 import type { Devices } from "../devices/devices.js";
 import { defaultDevicesFile, keptDays as deviceDays } from "../devices/settings.js";
 import type { DogLog } from "../dogs/log.js";
@@ -29,7 +31,8 @@ export type StoreParts = {
   football?: WatchedStore;
   dealGuides?: GuideBook;
   jarvis?: JarvisLogDesk;
-  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string };
+  deckbuilder?: Deckbuilder;
+  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string };
 };
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
@@ -60,7 +63,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -234,6 +237,23 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
         return { items: Object.values(held).reduce((sum, steps) => sum + steps.length, 0), unit: "prices", bytes: await bytesOn([files.dealGuides ?? join(dealsDir, "guides.json")]), oldest: days.length === 0 ? null : `${days[0]}T00:00:00.000Z` };
       },
       noForget: guidesNoForget,
+    });
+  }
+  if (deckbuilder !== undefined) {
+    stores.push({
+      id: "deckbuilder",
+      title: "Deckbuilder runs",
+      holds: "Each run the game sent: when it started and ended, its seed, cards, choices and how it ended; forgetting it keeps the card table",
+      kept: `The last ${deckbuilderMost} runs`,
+      place: "disk",
+      async count() {
+        const held = await deckbuilder.kept();
+        return { items: held.runs, unit: "runs", bytes: await bytesOn([join(files.deckbuilder ?? deckbuilderDir, "runs.jsonl")]), oldest: held.oldest };
+      },
+      async forget() {
+        await deckbuilder.forget();
+        return "forgot";
+      },
     });
   }
   if (jarvis !== undefined) stores.push(jarvisStore(jarvis, "answers"), jarvisStore(jarvis, "look-ups"));
