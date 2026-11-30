@@ -38,6 +38,8 @@ import { createForecast } from "./modules/forecast/forecast.js";
 import { createDiary, diaryTickMs } from "./modules/diary/diary.js";
 import { patternsFor } from "./modules/patterns/setup.js";
 import { syncMs as patternSyncMs } from "./modules/patterns/service.js";
+import { createLights, lightsDesk, lightsSink } from "./modules/wled/lights.js";
+import { createJarvisDesk } from "./modules/wall/jarvis.js";
 
 const config = readConfig(process.env);
 const events = config.features.events
@@ -49,6 +51,17 @@ const events = config.features.events
       },
     })
   : undefined;
+const lights = config.wled === undefined
+  ? undefined
+  : createLights({
+      url: config.wled.url,
+      log: {
+        info: (fields, message) => app.log.info(fields, message),
+        warn: (fields, message) => app.log.warn(fields, message),
+      },
+    });
+const lit = lightsSink(events, lights, (id) => reminders?.list().some((one) => one.id === id && one.timer === true) === true);
+const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDesk(), lights);
 const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events) : undefined;
 
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
@@ -68,14 +81,14 @@ const modes = config.features.modes
   ? modesFor(config, {
       info: (fields, message) => app.log.info({ modes: fields }, message),
       warn: (fields, message) => app.log.warn({ modes: fields }, message),
-    }, undefined, events)
+    }, undefined, lit)
   : undefined;
 
 const reminders = config.features.reminders
   ? remindersFor(config, modes, {
       info: (fields, message) => app.log.info({ reminders: fields }, message),
       warn: (fields, message) => app.log.warn({ reminders: fields }, message),
-    }, undefined, events)
+    }, undefined, lit)
   : undefined;
 
 const chores = config.features.chores
@@ -98,7 +111,7 @@ const sessions = config.features.sessions
         info: (fields, message) => app.log.info({ sessions: fields }, message),
         warn: (fields, message) => app.log.warn({ sessions: fields }, message),
       },
-      events,
+      events: lit,
     })
   : undefined;
 
@@ -145,7 +158,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns });
+const app = await buildApp({ logger: true, config, dealWatcher, trainChanges, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, batcher, nightly, patterns, jarvisDesk });
 app.log.info({ features: config.features }, "feature switches");
 
 if (events !== undefined) await events.load();
@@ -202,6 +215,8 @@ if (patterns !== undefined) {
     });
   }, patternSyncMs);
 }
+
+lights?.mode(modes?.view().mode ?? "normal");
 
 await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");

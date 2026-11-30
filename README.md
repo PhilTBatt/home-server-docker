@@ -735,6 +735,16 @@ The rules, kept by the hub: at most one offer a London day, none in bedtime or g
 - More keys than the deck has: the last key is More, which turns to the next page of keys, as a real deck's folders do.
 - Each press that's sent (after its yes, even if the hub then refuses it) is counted by `POST /deck/press` with `{"button": "<id>"}`, the hub's token only. The counts are numbers per button id and the time of the first, in `api/data/deck/presses.json` (mode 600), never anything else. `GET /deck` (the hub's token) gives `keys`, `model`, `columns`, `rows`, `buttons`, `presses`, `total`, `most` (up to 5) and `since`; the tab shows the most pressed and the smallest real deck that would hold the buttons you've used. Jarvis and Claude Code read it with `get_deck`. To start the counts again, delete the file and restart the API.
 
+### WLED lights
+With `WLED=on` (`off` unless set; record 0132) the API sends a WLED light strip a small request on each change, through WLED's JSON API (`POST /json/state`), so the room follows the wall. It isn't a switch chore. Nothing is bought yet: it's built and tested against a stand-in WLED, ready for the strip.
+- `WLED_URL` (needed while `WLED=on`): the strip's own address on the home network, plain `http` (WLED has no https) with a private IPv4 address written as four dotted numbers (not a network or broadcast address ending .0 or .255) and an optional port from 1 to 65535, like `http://192.168.1.40`. Give the strip a fixed address in the router. Anything else stops the API starting; with `WLED=off` it isn't read.
+- The room takes the wall's mode colour: normal blue, gaming orange, coding yellow and guest green at half brightness, bedtime soft blue at its dimmest (16 of 255), and away switches it off. It fades over 2 seconds. It's sent when the API starts (the saved mode, or normal with `MODES` off) and on every mode switch.
+- It flashes, blinking for 4 seconds and then going back to the mode's colour, when a timer goes off (a reminder set with `timer: true`, as "set a timer for ..." does; yellow), when Jarvis starts waiting for your yes, and when a Claude Code session waits for you (orange). At most one flash every 15 seconds. Never while away; at bedtime only for an urgent reminder (timer or not) and for Jarvis asking you (you're up and talking to him), softer.
+- It only ever sends: one `POST` at a time, the newest change replacing any not yet sent, 3 seconds each, never following a redirect, and nothing it answers is read. A strip that's unplugged or refuses just gets a log line. It reads nothing from WLED and keeps nothing, so there's no route, page or tool for it: Jarvis and Claude Code don't need to read it.
+- WLED's JSON API has no password: anything on the home network can change the lights, and the hub sends only colours, brightness and an effect number, never a word. Changes made in WLED's own app last until the next mode switch or flash.
+
+`docker compose logs api` has a line for each change sent (which step, `look`, `flash` or `back`, and WLED's status number, or 0 when it couldn't be reached), never anything else.
+
 ### Jarvis's settings
 Lines in `jarvis/.env`. Jarvis prints the `JARVIS_` ones in one line when he starts.
 - `ANTHROPIC_API_KEY`: required.
