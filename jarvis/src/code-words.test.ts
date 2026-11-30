@@ -701,3 +701,10 @@ test("with the remember page listed, what do I need to remember and show me my r
   for (const said of ["What do I need to remember for the trip?", "What do I need to remember about Paris?", "Do I need to remember anything?"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("What do I need to remember?"), null, "and without the pages it's Claude's to answer, as before");
 });
+
+test("what's wrong with the server and its few phrasings are the explain code word, and the server check stays itself", async () => {
+  const { explainWords } = await import("./code-words.js");
+  for (const said of ["What's wrong with the server?", "Jarvis, what's wrong with the server?", "Hey Jarvis, what is wrong with the server?", "What’s up with the server?", "Explain the server's problem.", "Can you explain the problem with the server, please?", "What's the matter with the server?", "Morning. What's wrong with the server?"]) assert.deepEqual(codeWordIn(said), { kind: "explain" }, said);
+  for (const said of ["What's wrong with the server's fan?", "What's wrong with you?", "Explain the problem.", "Explain this problem.", "Explain the problem with my code.", "How's the server?"]) assert.notDeepEqual(codeWordIn(said), { kind: "explain" }, said);
+  assert.ok(explainWords.every((words) => !serverWords.includes(words)));
+});

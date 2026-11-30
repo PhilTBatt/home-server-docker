@@ -1316,3 +1316,11 @@ test("NIGHTLY_TESTS is left out unless set to on, at 04:00 unless NIGHTLY_TESTS_
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NIGHTLY_TESTS: value }), { message: "Settings in api/.env with a value that isn't allowed: NIGHTLY_TESTS (off or on)" }, value);
   for (const value of ["4:00", "24:00", "04:60", "0400", "four"]) assert.throws(() => readConfig({ ...complete, NIGHTLY_TESTS: "on", NIGHTLY_TESTS_AT: value }), { message: "Settings in api/.env with a value that isn't allowed: NIGHTLY_TESTS_AT (the London time the tests run each night, a 24-hour time like 04:00)" }, value);
 });
+
+test("EXPLAIN is left out unless set to on, and on needs CHORES=on", () => {
+  assert.ok(!("explain" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("explain" in readConfig({ ...complete, EXPLAIN: "off" })));
+  assert.deepEqual(readConfig({ ...complete, EXPLAIN: "on" }).explain, { on: true });
+  assert.throws(() => readConfig({ ...complete, EXPLAIN: "on", CHORES: "off" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLAIN (on needs CHORES=on too, since the runner gathers the facts and asks claude -p)" });
+  for (const value of ["yes", "On"]) assert.throws(() => readConfig({ ...complete, EXPLAIN: value }), { message: "Settings in api/.env with a value that isn't allowed: EXPLAIN (off or on)" }, value);
+});

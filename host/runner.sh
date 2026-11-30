@@ -32,6 +32,7 @@ limit_for() {
     rebuild-api) echo 900 ;;
     run-tests) echo 2400 ;;
     pull-images) echo 1200 ;;
+    explain) echo 300 ;;
     *) echo 0 ;;
   esac
 }
@@ -146,6 +147,9 @@ run_job() {
       ;;
     pull-images)
       timeout --kill-after=30 1200 docker compose --ansi never pull --ignore-buildable
+      ;;
+    explain)
+      timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$requests/$id.facts"
       ;;
     session-start-*)
       session_job start "${1#session-start-}"

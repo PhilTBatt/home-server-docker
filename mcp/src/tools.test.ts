@@ -46,6 +46,7 @@ const readPaths: Record<string, string> = {
   get_monitors: "/monitors",
   get_updates: "/updates",
   get_spend: "/spend",
+  get_explanation: "/explain/latest",
   get_media: "/media",
   get_github: "/github",
   get_deal_status: "/deals/status",
@@ -943,6 +944,18 @@ test("get_nightly_tests asks GET /chores/nightly, returns it as text, takes no i
   const reply = await callTool("get_nightly_tests", {});
   assert.deepEqual(fake.calls, ["GET /chores/nightly"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(view));
+});
+
+test("get_explanation asks GET /explain/latest, takes nothing, and says what Claude was given, that it can be wrong, that it only reads, its switch and its 404", async () => {
+  const page = { latest: { id: "0123456789abcdef", state: "done", explanation: "Caddy keeps restarting.", why: null, startedAt: "2026-11-29T12:00:00Z", endedAt: "2026-11-29T12:00:40Z", seconds: 40 } };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_explanation");
+  for (const words of [/claude -p on Phil's plan when Phil asked/, /states and counts only/, /never log text or a secret/, /had no tools/, /can be wrong/, /It only reads: nothing here asks for a new one or fixes anything/, /EXPLAIN, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_explanation", {});
+  assert.deepEqual(fake.calls, ["GET /explain/latest"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
 test("get_reminders says a timer Phil asked for carries timer true, and other reminders have no timer key", async () => {

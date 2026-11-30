@@ -116,6 +116,7 @@ export type Config = {
   spend: { on: boolean };
   notifyBatch?: BatchSettings;
   nightly?: NightlySettings;
+  explain?: { on: boolean };
   features: Features;
 };
 
@@ -433,6 +434,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const nightlyText = nightlyOn ? read("NIGHTLY_TESTS_AT", false) : "";
   const nightlyAt = nightlyText === "" ? defaultNightlyAt : readNightlyAt(nightlyText);
   if (nightlyAt === null) notAllowed.push("NIGHTLY_TESTS_AT (the London time the tests run each night, a 24-hour time like 04:00)");
+  const explainOn = readChoice("EXPLAIN", ["off", "on"] as const, false) === "on";
+  if (explainOn && !features.chores) notAllowed.push("EXPLAIN (on needs CHORES=on too, since the runner gathers the facts and asks claude -p)");
   const problems: string[] = [];
 
   if (missing.length > 0) problems.push(`Missing settings in api/.env: ${missing.join(", ")}`);
@@ -440,5 +443,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), features };
+  return { apiToken, qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, forecast, github, spend, ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), features };
 }

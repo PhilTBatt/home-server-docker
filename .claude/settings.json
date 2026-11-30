@@ -42,6 +42,7 @@
       "mcp__hub__get_watchers",
       "mcp__hub__get_mode",
       "mcp__hub__get_held_notifications",
+      "mcp__hub__get_explanation",
       "mcp__hub__get_reminders",
       "mcp__hub__get_chore",
       "mcp__hub__get_nightly_tests",

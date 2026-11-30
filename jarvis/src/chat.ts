@@ -2,6 +2,7 @@ import { closedMessage, type AgentSession } from "./agent.js";
 import type { Outcome, Rating, RateResult } from "./answer-log.js";
 import { speechNotes, type AnswerSpeech } from "./answer-speech.js";
 import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, questionsOffNote, questionsWord, readQuestions, type BrainQuestions, type QuestionsRun } from "./brain-questions.js";
+import { explaining, type ExplainAction } from "./explain.js";
 import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
@@ -221,7 +222,7 @@ export type ChatDeps = {
   wall?: WallChat;
 };
 
-export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply> };
+export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; explain?: ExplainAction; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
 export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
 
@@ -1020,6 +1021,7 @@ async function onLookedUp(deps: ChatDeps, state: ChatState, event: LookedUpEvent
 }
 
 async function onCodeWord(deps: ChatDeps, state: ChatState, word: Exclude<CodeWord, { kind: "questions" }>, spoken = false): Promise<"done" | "not a code word"> {
+  if (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) return "not a code word";
   return (await codeWordDone(deps, state, word, spoken)) === "wand off" ? "not a code word" : "done";
 }
 
@@ -1063,6 +1065,12 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     const signal = deps.closing ?? new AbortController().signal;
     const reply = word.kind === "keep page" ? await deps.wallWords?.keep?.(signal) : await deps.wallWords?.forget?.(word.id, signal);
     await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    return;
+  }
+  if (word.kind === "explain") {
+    const explain = deps.codeWords?.explain;
+    if (explain === undefined) return "wand off";
+    await explaining(explain, deps.closing ?? new AbortController().signal, (reply) => sayLine(deps, state, reply));
     return;
   }
   const signal = deps.closing ?? new AbortController().signal;

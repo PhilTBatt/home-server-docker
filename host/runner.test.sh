@@ -469,6 +469,50 @@ check "and no copy of it, the runner's or sed's, is left beside it" "" "$(ls -A 
 check "both restarts have a 2-minute limit" "2" "$(grep -c 'timeout --kill-after=15 120 docker compose --ansi never up -d --no-deps --force-recreate --wait api' "$script")"
 check "and nothing writes api/.env with sed -i, which leaves its own copy if killed" "0" "$(grep -c 'sed -i' "$script")"
 
+fresh
+cat > "$work/explain" <<'FAKE'
+#!/bin/bash
+printf '%s\n' "$PWD" "$@" > "$EXPLAIN_LOG"
+[ -f "$1" ] && cat "$1" >> "$EXPLAIN_LOG"
+rm -f -- "$1"
+echo "The server looks fine."
+FAKE
+chmod +x "$work/explain"
+printf 'check disk ok\n' > "$work/hub/chores/requests/$id1.facts"
+ask "$id1" explain
+output=$(HOME_HUB_EXPLAIN="$work/explain" EXPLAIN_LOG="$work/explain.log" run)
+check "explain runs home-hub-explain from the hub's folder with that request's facts" "$work/hub
+$work/hub/chores/requests/$id1.facts
+check disk ok" "$(cat "$work/explain.log")"
+check_has "with 5 minutes at most" "\"job\":\"explain\",\"state\":\"done\",\"exit\":0" "$(result "$id1")"
+check_has "and its limit" "\"limitSeconds\":300}" "$(result "$id1")"
+check "its answer is the output" "The server looks fine." "$(cat "$work/hub/chores/results/$id1.out")"
+check "the facts are gone" "" "$(ls -A "$work/hub/chores/requests")"
+check "and Docker isn't asked by the runner itself" "" "$(cat "$work/docker.log")"
+check_has "the installed one is the default, killed after 5 minutes whatever it does" 'timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$requests/$id.facts"' "$(cat "$script")"
+
+fresh
+cat > "$work/explain" <<'FAKE'
+#!/bin/bash
+printf '%s\n' "$@" > "$EXPLAIN_LOG"
+FAKE
+chmod +x "$work/explain"
+printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$@" > "$TIMEOUT_LOG"' 'shift 2; exec "$@"' > "$work/bin/timeout"
+chmod +x "$work/bin/timeout"
+printf 'check disk ok\n' > "$work/hub/chores/requests/$id1.facts"
+ask "$id1" explain
+HOME_HUB_EXPLAIN="$work/explain" EXPLAIN_LOG="$work/explain.log" TIMEOUT_LOG="$work/timeout.log" run > /dev/null
+check "explain goes through timeout with a 10-second kill after 300 seconds" "--kill-after=10
+300
+$work/explain
+$work/hub/chores/requests/$id1.facts" "$(cat "$work/timeout.log")"
+rm -f "$work/bin/timeout"
+
+fresh
+printf 'check disk ok\n' > "$work/hub/chores/requests/$id2.facts"
+run > /dev/null
+check "a facts file alone is never run or set aside" "$id2.facts" "$(ls -A "$work/hub/chores/requests")"
+
 hub_switches=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  [a-zA-Z]+: "([A-Z_]+)",$/\1/p' | tr '\n' ' ' | sed 's/ $//')
 check "the hub has its switch list" "23" "$(wc -w <<< "$hub_switches" | tr -d ' ')"
 check "and the runner's list is the same, in the same order" "$hub_switches" "$(sed -n -E 's/^switches="([A-Z_ ]+)"$/\1/p' "$script")"

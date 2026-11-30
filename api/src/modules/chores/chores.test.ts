@@ -70,6 +70,24 @@ test("a request the runner never picks up is removed after 2 minutes, says why, 
   assert.ok(logs.some((line) => line.level === "warn" && line.message.includes("never picked up")));
 });
 
+test("chores sharing one folder each see a drop another made, so a request never goes missing", async () => {
+  const dir = await folder();
+  const main = createChores({ dir: `${dir}/`, jobs: choreJobFor(true, true), makeId: () => "0123456789abcdef" });
+  const explain = createChores({ dir, jobs: (job) => job === "explain", makeId: () => "fedcba9876543210" });
+  const images = createChores({ dir, jobs: (job) => job === "image-digests", makeId: () => "00000000000000aa" });
+  const other = createChores({ dir: await folder(), makeId: () => "00000000000000bb" });
+  await images.request("image-digests", new Date());
+  const old = (Date.now() - pickUpMs - 1000) / 1000;
+  await utimes(join(dir, "requests", "00000000000000aa.job"), old, old);
+  assert.equal("id" in (await main.request("run-tests", new Date())), true);
+  const why = "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?";
+  for (const one of [images, main, explain]) assert.deepEqual([(await one.result("00000000000000aa"))?.state, (await one.result("00000000000000aa"))?.why], ["dropped", why]);
+  assert.equal(await other.result("00000000000000aa"), null, "a different folder knows nothing of it");
+  await utimes(join(dir, "requests", "0123456789abcdef.job"), old, old);
+  assert.equal("id" in (await explain.request("explain", new Date())), true);
+  assert.equal((await main.result("0123456789abcdef"))?.state, "dropped");
+});
+
 test("while the runner says one is running, another is refused, until its time limit is well past", async () => {
   const dir = await folder();
   const { kept } = setUp(dir);

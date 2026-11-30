@@ -2118,3 +2118,39 @@ test("with NIGHTLY_TESTS on, the hub's token reads GET /chores/nightly and the w
   const picture = (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${wallToken}` } })).json();
   assert.deepEqual(Object.keys(picture.morning ?? {}), ["phase", "at", "snoozedUntil"], "the wall's picture of the morning is unchanged");
 });
+
+test("with EXPLAIN off, /explain is a 404 saying how to switch it on, and POST /chores/explain is never a chore", async () => {
+  const app = await buildRealApp({ logger: false, config, chores: createChores({ dir: join(tmpdir(), "hub-app-explain-b76-none") }) });
+  const reply = await app.inject({ method: "POST", url: "/explain", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Explaining is switched off: set EXPLAIN to on in api/.env (it needs CHORES=on and the runner)" }]);
+  assert.equal((await app.inject({ method: "GET", url: "/explain/latest", headers: goodHeader })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/chores/explain", headers: goodHeader })).statusCode, 400, "only POST /explain asks, with its facts");
+  assert.equal("explain" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false, "so the phone page never asks GET /explain/latest");
+});
+
+test("with EXPLAIN on, the hub's token asks and the facts are states only, and the wall's token can't ask or read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-explain-b76-"));
+  const { mkdir, readdir, readFile } = await import("node:fs/promises");
+  await mkdir(join(dir, "requests"));
+  await mkdir(join(dir, "results"));
+  const app = await buildRealApp({ logger: false, config: { ...config, explain: { on: true } }, explainDir: dir, status: async () => ({ uptimeSeconds: 3600, memoryTotalMB: 8000, memoryAvailableMB: 3000, diskTotalGB: 200, diskAvailableGB: 150 }), wallSources: { doctor: async () => ({ state: "warn", summary: "1 thing to look at", checkedAt: "2026-11-29T12:00:00.000Z", checks: [{ name: "Disk", state: "warn", detail: "a detail with words", next: "something to try" }] }) } });
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "POST", url: "/explain", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "GET", url: "/explain/latest", ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().explain, true, "so the phone page asks for the latest");
+  const asked = await app.inject({ method: "POST", url: "/explain", headers: goodHeader });
+  assert.equal(asked.statusCode, 200);
+  const { id } = asked.json() as { id: string };
+  assert.match(id, /^[0-9a-f]{16}$/);
+  assert.deepEqual((await readdir(join(dir, "requests"))).sort(), [`${id}.facts`, `${id}.job`]);
+  const facts = (await readFile(join(dir, "requests", `${id}.facts`), "utf8")).trim().split("\n");
+  assert.ok(facts.length > 3);
+  for (const line of facts) assert.match(line, /^(check|tile|card|switch) [a-z0-9-]{1,40} (ok|warn|problem|off|on|unchecked|unknown)$/);
+  assert.ok(facts.includes("switch chores on"));
+  assert.ok(facts.includes("check disk warn"), "the server check's states are in");
+  assert.ok(facts.includes("card health-page warn"), "and the health page's");
+  assert.ok(!facts.join(" ").includes("words"), "never a check's words");
+  assert.equal((await app.inject({ method: "GET", url: `/explain/${id}`, headers: goodHeader })).json().state, "waiting");
+  assert.deepEqual((await app.inject({ method: "GET", url: "/explain/latest", headers: goodHeader })).json(), { latest: null });
+});

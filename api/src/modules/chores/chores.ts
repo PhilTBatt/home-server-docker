@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { switchKeys } from "../../config.js";
 
 export const choreJobs = ["rebuild-api", "run-tests", "pull-images"] as const;
@@ -74,7 +74,7 @@ export function readResult(id: string, text: string): Omit<ChoreResult, "output"
   if (!isObject(parsed) || parsed.id !== id) return null;
   const state = (["running", "done", "refused"] as const).find((one) => one === parsed.state);
   if (state === undefined) return null;
-  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job)) ? parsed.job : null;
+  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === "explain") ? parsed.job : null;
   return {
     id,
     state,
@@ -100,12 +100,16 @@ export function outputLines(text: string): string[] {
     .slice(-40);
 }
 
+const droppedByDir = new Map<string, Map<string, string>>();
+
 export function createChores(options: { dir: string; jobs?: (job: string) => boolean; makeId?: () => string; log?: ChoreLog }): Chores {
   const requests = join(options.dir, "requests");
   const results = join(options.dir, "results");
   const isJob = options.jobs ?? choreJobFor(false);
   const makeId = options.makeId ?? (() => randomBytes(8).toString("hex"));
-  const dropped = new Map<string, string>();
+  const dir = resolve(options.dir);
+  const dropped = droppedByDir.get(dir) ?? new Map<string, string>();
+  droppedByDir.set(dir, dropped);
   const { log } = options;
 
   async function waiting(now: Date): Promise<string | null> {
@@ -115,8 +119,8 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
       const made = await stat(path).then((info) => info.mtimeMs).catch(() => null);
       if (made === null) continue;
       if (now.getTime() - made < pickUpMs) return name.slice(0, 16);
-      await unlink(path).catch(() => {});
       dropped.set(name.slice(0, 16), "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?");
+      await unlink(path).catch(() => {});
       log?.warn?.({ id: name.slice(0, 16), waitedSeconds: Math.round((now.getTime() - made) / 1000) }, "a chore request the runner never picked up was removed");
     }
     return null;

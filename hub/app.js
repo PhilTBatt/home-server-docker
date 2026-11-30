@@ -4,6 +4,7 @@ import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { todayLines } from "./today.js";
+import { explainCard } from "./explain-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
@@ -89,6 +90,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} modes
  * @property {boolean} [reminders]
  * @property {boolean} [chores]
+ * @property {boolean} [explain]
  * @property {boolean} [sessions]
  * @property {boolean} [spotify]
  * @property {boolean} [talk]
@@ -383,6 +385,8 @@ const backupText = byId("backup");
 const alertsList = byId("alerts");
 const doctorSummary = byId("doctor-summary");
 const doctorChecks = byId("doctor-checks");
+const explainer = explainCard({ card: byId("explain-card"), text: byId("explain-text"), when: byId("explain-when"), ask: /** @type {HTMLButtonElement} */ (byId("explain-ask")) });
+byId("explain-ask").addEventListener("click", () => void explainer.ask());
 const switchesText = byId("switches");
 const pairSection = byId("pair-screen");
 const devicesSection = byId("devices");
@@ -758,6 +762,7 @@ async function loadSwitches() {
   const features = await response.json();
   const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
+  void explainer.show(features.explain === true);
   showBrain(features);
   showDeals(features);
   showExpiry(features);

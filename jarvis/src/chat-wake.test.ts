@@ -1532,3 +1532,34 @@ test("a look-up Claude asks for while answering a spoken question may show on th
   await chat.running;
   wall.close();
 });
+
+test("what's wrong with the server asks the hub for an explanation, says it'll take a minute, then says it, and is never asked of Claude", { timeout: 5_000 }, async () => {
+  const spoken: string[] = [];
+  const asked: string[] = [];
+  const chat = wakeChat({}, [], {
+    speak: () => ({ ...fakeSpeech([]), text: (text: string) => void spoken.push(text) }),
+    codeWords: { note: async () => ({ say: "unused" }), phone: async () => ({ say: "unused" }), trains: async () => ({ say: "unused" }), explain: { start: async () => (asked.push("start"), { id: "0123456789abcdef" }), wait: async (id) => (asked.push(id), { say: "Caddy keeps restarting.", note: "a note" }) } },
+  });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("Jarvis, what's wrong with the server?"), textMs: 900 });
+  await pause(20);
+  assert.deepEqual(asked, ["start", "0123456789abcdef"]);
+  assert.deepEqual(spoken, ["I'll ask Claude to look at the server's numbers. It takes a minute or two.", "Caddy keeps restarting."]);
+  assert.ok(chat.output().includes("Jarvis: Caddy keeps restarting.\n  (a note)\n"), chat.output());
+  assert.deepEqual(chat.events.filter((event) => event.startsWith("ask")), []);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("with JARVIS_EXPLAIN off, what's wrong with the server goes to Claude as before", { timeout: 5_000 }, async () => {
+  const chat = wakeChat({}, [], { codeWords: { note: async () => ({ say: "unused" }), phone: async () => ({ say: "unused" }), trains: async () => ({ say: "unused" }) } });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's wrong with the server?"), textMs: 900 });
+  await pause(20);
+  assert.ok(!chat.output().includes("I couldn't work out"), chat.output());
+  assert.equal(chat.events.filter((event) => event.startsWith("ask")).length, 1, chat.events.join("|"));
+  chat.lines.close();
+  await chat.running;
+});

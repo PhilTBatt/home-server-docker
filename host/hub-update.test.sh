@@ -198,6 +198,14 @@ check_has "its template service goes to systemd's folder" "Skipped. To install i
 check_has "and so does its template timer" "Skipped. To install it later: sudo install -m 644 host/home-hub-digest@.timer /etc/systemd/system/home-hub-digest@.timer" "$output"
 
 fresh_repos
+printf '#!/bin/bash\n' > "$work/laptop/host/explain.sh"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m explain
+git -C "$work/laptop" push -q 2>/dev/null
+output=$(update)
+check_has "the explain script is offered for /usr/local/bin, where the runner runs it from" "Skipped. To install it later: sudo install host/explain.sh /usr/local/bin/home-hub-explain" "$output"
+
+fresh_repos
 cat > "$work/bin/sudo" <<'FAKE'
 #!/bin/bash
 echo "sudo $*" >> "$SUDO_LOG"
