@@ -1,0 +1,189 @@
+// @ts-check
+
+/**
+ * @typedef {object} ImageRow
+ * @property {string} service
+ * @property {string} image
+ * @property {string | null} running
+ * @property {string | null} latest
+ * @property {boolean | null} newer
+ * @property {string | null} why
+ * @property {string} notes
+ */
+
+/**
+ * @typedef {object} ImageUpdates
+ * @property {{ state: "ok" | "failed" | "never", why: string | null, at: string | null, next: string | null }} check
+ * @property {string | null} runningAt
+ * @property {string | null} runningWhy
+ * @property {number} newer
+ * @property {ImageRow[]} images
+ */
+
+export const imageServices = ["adguard", "homepage", "jellyfin", "qbittorrent", "prowlarr", "sonarr", "radarr", "byparr", "seerr"];
+
+const shortPattern = /^sha256:[0-9a-f]{12}$/;
+const notesPattern = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9-]+\/releases$/;
+
+/**
+ * @param {unknown} value
+ * @returns {value is string | null}
+ */
+const isTimeOrNull = (value) => value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
+
+/**
+ * @param {unknown} value
+ * @returns {value is string | null}
+ */
+const isWhy = (value) => value === null || (typeof value === "string" && value.length > 0 && value.length <= 120 && /^[\x20-\x7E]+$/.test(value));
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * @param {unknown} row
+ * @returns {row is ImageRow}
+ */
+function isRow(row) {
+  if (!isObject(row)) return false;
+  return typeof row.service === "string" && imageServices.includes(row.service) && typeof row.image === "string" && row.image.length <= 80 && /^[a-z0-9./-]+:latest$/.test(row.image) && (row.running === null || (typeof row.running === "string" && shortPattern.test(row.running))) && (row.latest === null || (typeof row.latest === "string" && shortPattern.test(row.latest))) && (row.newer === null || typeof row.newer === "boolean") && isWhy(row.why) && typeof row.notes === "string" && notesPattern.test(row.notes);
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {ImageUpdates | null}
+ */
+export function imageUpdatesFrom(reply) {
+  if (!isObject(reply) || !isObject(reply.check)) return null;
+  const check = reply.check;
+  if (check.state !== "ok" && check.state !== "failed" && check.state !== "never") return null;
+  if (!isWhy(check.why) || !isTimeOrNull(check.at) || !isTimeOrNull(check.next)) return null;
+  if (!isTimeOrNull(reply.runningAt) || !isWhy(reply.runningWhy)) return null;
+  if (typeof reply.newer !== "number" || !Number.isInteger(reply.newer) || reply.newer < 0 || reply.newer > imageServices.length) return null;
+  if (!Array.isArray(reply.images) || reply.images.length > imageServices.length || !reply.images.every(isRow)) return null;
+  const services = reply.images.map((row) => row.service);
+  if (new Set(services).size !== services.length) return null;
+  return /** @type {ImageUpdates} */ (reply);
+}
+
+/**
+ * @param {ImageUpdates} updates
+ * @param {(at: string) => string} timeOf
+ * @returns {string}
+ */
+export function updatesSummary(updates, timeOf) {
+  const { check } = updates;
+  if (check.state === "never") return check.next === null ? "Not checked yet." : `Not checked yet: the first check is at ${timeOf(check.next)}.`;
+  const when = check.at === null ? "" : `Checked ${timeOf(check.at)}`;
+  const failed = check.state === "failed" ? `The last check failed: ${check.why ?? "no reason given"}. ` : "";
+  const count = updates.newer === 0 ? "nothing newer" : updates.newer === 1 ? "1 container has a newer image" : `${updates.newer} containers have a newer image`;
+  return `${failed}${when === "" ? "" : `${when}: `}${count}.`;
+}
+
+/**
+ * @param {ImageUpdates} updates
+ * @returns {{ newer: ImageRow[], current: string[], unknown: string[] }}
+ */
+export function updatesGroups(updates) {
+  return {
+    newer: updates.images.filter((row) => row.newer === true),
+    current: updates.images.filter((row) => row.newer === false).map((row) => row.service),
+    unknown: updates.images.filter((row) => row.newer === null).map((row) => `${row.service} (${row.why ?? "can't tell"})`),
+  };
+}
+
+/**
+ * @param {string} service
+ * @returns {string}
+ */
+export function updateQuestion(service) {
+  return `Update ${service} now? The server pulls its newest image and restarts the container, so ${service} stops for a minute or so.`;
+}
+
+/**
+ * @param {number} status
+ * @param {unknown} body
+ * @returns {string}
+ */
+export function updateAnswer(status, body) {
+  if (status === 200 && isObject(body) && typeof body.id === "string" && /^[0-9a-f]{16}$/.test(body.id)) return `Asked the runner (chore ${body.id}). It takes a minute or so: reload the page to see it done.`;
+  const error = isObject(body) && typeof body.error === "string" && isWhy(body.error) ? body.error : `the API replied ${status}`;
+  return `Couldn't update it: ${error}.`;
+}
+
+/**
+ * @param {HTMLElement} section
+ * @param {boolean} on
+ * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, timeOf?: (at: string) => string }} [given]
+ */
+export async function showImageUpdates(section, on, given = {}) {
+  if (!on) {
+    section.hidden = true;
+    return;
+  }
+  const ask = given.fetch ?? ((input, init) => fetch(input, init));
+  const confirmIt = given.confirm ?? ((text) => window.confirm(text));
+  const timeOf = given.timeOf ?? ((at) => new Date(at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }));
+  const summary = section.querySelector(".updates-summary");
+  const list = section.querySelector(".updates-list");
+  const rest = section.querySelector(".updates-rest");
+  const status = section.querySelector(".updates-status");
+  if (summary === null || list === null || rest === null || status === null) return;
+  /** @type {Response} */
+  let response;
+  try {
+    response = await ask("/api/image-updates");
+  } catch {
+    return;
+  }
+  if (response.status === 404) {
+    section.hidden = true;
+    return;
+  }
+  const updates = response.ok ? imageUpdatesFrom(await response.json().catch(() => null)) : null;
+  section.hidden = false;
+  if (updates === null) {
+    summary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the update watch: the API replied ${response.status}.`;
+    list.replaceChildren();
+    rest.textContent = "";
+    return;
+  }
+  summary.textContent = updatesSummary(updates, timeOf);
+  const groups = updatesGroups(updates);
+  list.replaceChildren(
+    ...groups.newer.map((row) => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = row.service;
+      const notes = document.createElement("a");
+      notes.href = row.notes;
+      notes.target = "_blank";
+      notes.rel = "noopener noreferrer";
+      notes.textContent = "Release notes";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Update";
+      button.addEventListener("click", async () => {
+        if (!confirmIt(updateQuestion(row.service))) return;
+        button.disabled = true;
+        status.textContent = "";
+        try {
+          const reply = await ask(`/api/image-updates/${encodeURIComponent(row.service)}/update`, { method: "POST" });
+          status.textContent = updateAnswer(reply.status, await reply.json().catch(() => null));
+        } catch {
+          status.textContent = "Couldn't reach the API.";
+        }
+        button.disabled = false;
+      });
+      item.append(name, notes, button);
+      return item;
+    }),
+  );
+  const lines = [];
+  if (groups.current.length > 0) lines.push(`Up to date: ${groups.current.join(", ")}.`);
+  if (groups.unknown.length > 0) lines.push(`Can't tell: ${groups.unknown.join(", ")}.`);
+  rest.textContent = lines.join(" ");
+}

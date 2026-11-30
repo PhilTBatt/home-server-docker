@@ -58,6 +58,7 @@ const readPaths: Record<string, string> = {
   get_deal_searches: "/deals/searches",
   get_forecast: "/forecast",
   get_forecast_compare: "/forecast/compare",
+  get_image_updates: "/image-updates",
 };
 
 const catchUpTool = "get_catch_up";
@@ -80,6 +81,7 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   cancel_reminder: { args: { id: "0a1b2c3d" }, call: "DELETE /reminders/0a1b2c3d" },
   snooze_reminder: { args: { id: "0a1b2c3d", minutes: 10 }, call: 'POST /reminders/0a1b2c3d/snooze {"minutes":10}' },
   request_media: { args: { mediaId: 45, kind: "film", title: "Northern Lights", year: 2019 }, call: 'POST /media/request {"mediaId":45,"kind":"film"}' },
+  update_container: { args: { service: "jellyfin" }, call: "POST /image-updates/jellyfin/update" },
 };
 
 function fakeApi(data: unknown = { ok: true, problems: [] }) {
@@ -1037,6 +1039,32 @@ test("offer_pattern and accept_pattern take only a pattern's key, refuse anythin
   const reading = await connect(fakeApi(), false);
   const names = (await reading.listTools()).map((one) => one.name);
   assert.ok(!names.includes("offer_pattern") && !names.includes("accept_pattern"));
+});
+
+test("get_image_updates asks GET /image-updates and says it only reads, what it compares, its switch and its 404", async () => {
+  const page = { check: { state: "ok", why: null, at: "2026-11-29T10:00:00.000Z", next: "2026-11-30T10:00:00.000Z" }, runningAt: "2026-11-29T10:00:00.000Z", runningWhy: null, newer: 0, images: [] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_image_updates");
+  for (const words of [/:latest/, /pinned images are never on it/, /Once a day/, /without downloading anything/, /release notes/, /goes to Phil's phone once/, /It only reads/, /update_container/, /UPDATE_WATCH, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  const reply = await callTool("get_image_updates", {});
+  assert.deepEqual(fake.calls, ["GET /image-updates"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("update_container is an action only, takes one container from the fixed list and nothing else, and says it needs a yes and restarts it", async () => {
+  const off = await connect(fakeApi(), false);
+  assert.ok(!(await off.listTools()).some((one) => one.name === "update_container"));
+  const fake = fakeApi();
+  const { listTools, callTool } = await connect(fake, true);
+  const tool = (await listTools()).find((one) => one.name === "update_container");
+  assert.deepEqual(tool?.inputSchema.required, ["service"]);
+  for (const words of [/one container/, /restarts it/, /needs Phil's yes every time/, /newer: true/, /get_chore/, /UPDATE_WATCH/]) assert.match(tool?.description ?? "", words);
+  for (const service of ["beszel", "kokoro", "api", "Jellyfin", "jellyfin;ls", "../api", ""]) assert.ok(refused(await callTool("update_container", { service })), service);
+  assert.ok(refused(await callTool("update_container", {})));
+  assert.deepEqual(fake.calls, []);
+  await callTool("update_container", { service: "seerr" });
+  assert.deepEqual(fake.calls, ["POST /image-updates/seerr/update"]);
 });
 
 test("get_reminders says a timer Phil asked for carries timer true, and other reminders have no timer key", async () => {

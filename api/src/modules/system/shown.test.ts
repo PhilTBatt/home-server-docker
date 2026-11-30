@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildApp } from "../../app.js";
+import { readConfig } from "../../config.js";
+import { featuresShown } from "./shown.js";
+
+const env = { API_TOKEN: "test-token", QBIT_API_KEY: "test-qbit-key", JELLYFIN_API_KEY: "test-jellyfin-key", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", LOGIN_GUARD: "off" };
+const config = readConfig(env);
+
+async function featuresOf(more: Partial<typeof config>): Promise<Record<string, unknown>> {
+  const app = await buildApp({ logger: false, config: { ...config, ...more } });
+  const reply = await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token" } });
+  await app.close();
+  assert.equal(reply.statusCode, 200);
+  return reply.json() as Record<string, unknown>;
+}
+
+test("with every switch off the features list is the config's features, exactly", async () => {
+  assert.deepEqual(featuresShown(config, false), config.features);
+  assert.deepEqual(await featuresOf({}), config.features);
+  assert.deepEqual(featuresShown(config, true), { ...config.features, loginSessions: true });
+});
+
+test("with UPDATE_WATCH on the features list says imageUpdates, so the phone page asks for the card only then", async () => {
+  assert.equal("imageUpdates" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ updateWatch: { on: true } })).imageUpdates, true);
+  assert.equal(featuresShown({ ...config, updateWatch: { on: true } }, false).imageUpdates, true);
+});
+
+test("with EXPLAIN on the features list says explain, so the phone page asks for GET /explain/latest only then", async () => {
+  assert.equal("explain" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ features: { ...config.features, chores: true }, explain: { on: true } })).explain, true);
+});

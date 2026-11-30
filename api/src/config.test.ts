@@ -1360,3 +1360,11 @@ test("MEMORY_WATCH is left out unless set to on, needs SERVER_BESZEL, and isn't 
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: value }), { message: "Settings in api/.env with a value that isn't allowed: MEMORY_WATCH (off or on)" }, value);
   assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
 });
+
+test("UPDATE_WATCH is off unless set, adds nothing to the settings while off, and on needs CHORES=on", () => {
+  assert.equal("updateWatch" in readConfig(complete), false);
+  assert.equal("updateWatch" in readConfig({ ...complete, UPDATE_WATCH: "off" }), false);
+  assert.deepEqual(readConfig({ ...complete, UPDATE_WATCH: "on" }).updateWatch, { on: true });
+  assert.throws(() => readConfig({ ...complete, CHORES: "off", UPDATE_WATCH: "on" }), /UPDATE_WATCH \(on needs CHORES=on too\)/);
+  assert.throws(() => readConfig({ ...complete, UPDATE_WATCH: "yes" }), /UPDATE_WATCH/);
+});

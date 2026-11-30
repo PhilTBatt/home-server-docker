@@ -175,6 +175,11 @@ export const readTools: ReadTool[] = [
     description: "How far apart Open-Meteo and the Met Office were, for hours that have now passed: at each lead time (1, 3, 6, 12 and 24 hours ahead), the mean absolute difference between the two sources' temperatures (\u00b0C) and rain chances (percentage points), and n, how many hours were compared, from the forecasts kept for the last 30 days. It shows how much the two disagree, not which is right: nothing here was measured, so never call either source more accurate from it. It only reads. It fails with a 404 while the forecast is switched off (FORECAST) and unless FORECAST_SOURCE is both.",
     path: "/forecast/compare",
   },
+  {
+    name: "get_image_updates",
+    description: "The update watch: for each container the server runs from a :latest image (adguard, homepage, jellyfin, qbittorrent, prowlarr, sonarr, radarr, byparr and seerr; pinned images are never on it), whether its registry has a newer image than the one running. Once a day the hub asks the server's runner for the running images' digests (the image-digests chore, which only reads) and asks Docker Hub or GitHub's registry for the latest tag's digest, without downloading anything. check says how the last check went (ok, failed with why in plain words, or never), when it was and when the next one is; runningAt is when the runner last wrote the running digests. images has each container's service, image, running and latest (the first 12 hex of each digest), newer (true when the registry has a different image, null when it can't tell, with why: not running, not checked yet, or the registry's failure) and notes, a link to its release notes. newer counts them. A newer image goes to Phil's phone once. It only reads. Use it when Phil asks whether anything needs updating; update one with update_container, never more than one at a time. Its switch on the hub is UPDATE_WATCH, off by default (it needs CHORES); it fails with a 404 while it's off.",
+    path: "/image-updates",
+  },
 ];
 
 const searchId = z.string().max(40).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -282,6 +287,11 @@ function reminderBody(input: z.infer<typeof reminderInput>): Record<string, unkn
 }
 
 export const choreJobs = ["rebuild-api", "run-tests", "pull-images"] as const;
+export const imageServices = ["adguard", "homepage", "jellyfin", "qbittorrent", "prowlarr", "sonarr", "radarr", "byparr", "seerr"] as const;
+
+const imageServiceInput = z.object({
+  service: z.enum(imageServices).describe("The container to update, as get_image_updates names it, and only one get_image_updates says has a newer image"),
+});
 
 const choreInput = z.object({
   job: z
@@ -559,6 +569,15 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
       inputSchema: mediaRequestInput,
     },
     async ({ mediaId, kind }) => asText(await post("/media/request", { mediaId, kind })),
+  );
+
+  server.registerTool(
+    "update_container",
+    {
+      description: "Updates one container to its newest image: the server's runner pulls that service's :latest image and recreates only that container (docker compose pull, then up -d --no-deps --wait), which restarts it, so whatever it does stops for a minute or so (adguard is the home's DNS). Only for a container get_image_updates says has a newer image (newer: true): anything else is refused with a 409, and a container not on its list with a 400. It needs Phil's yes every time, one container at a time; read him the release notes' link from get_image_updates first. The runner has 20 minutes for it. Answers with the chore's id; read how it went with get_chore. Fails with a 409 while another chore waits or runs, and a 404 while the update watch is switched off (UPDATE_WATCH).",
+      inputSchema: imageServiceInput,
+    },
+    async ({ service }) => asText(await post(`/image-updates/${service}/update`)),
   );
   registerSpotifyActions(server, post);
   return server;

@@ -9,6 +9,7 @@ results="$hub/chores/results"
 kept_results=20
 output_lines=40
 output_bytes=4000
+watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
 switches="ALERTS HEARTBEAT DAILY_SUMMARY MEMORY_INBOX MEMORY_UPLOAD DEALS FIND_PHONE TRAINS TRAIN_ALERTS EXPIRY_ALERTS WATCHERS CATCH_UP MODES REMINDERS CHORES SESSIONS SPOTIFY TALK WALL PROJECTOR EVENTS MORNING SWITCHES"
 
 say() {
@@ -28,7 +29,12 @@ limit_for() {
     echo 300
     return
   fi
+  if [[ "$1" =~ ^update-[a-z0-9-]{2,30}$ ]]; then
+    echo 1200
+    return
+  fi
   case "$1" in
+    image-digests) echo 120 ;;
     rebuild-api) echo 900 ;;
     run-tests) echo 2400 ;;
     pull-images) echo 1200 ;;
@@ -127,6 +133,110 @@ switch_job() {
   return 70
 }
 
+watched_service() {
+  local pair
+  for pair in $watched_images; do
+    if [ "${pair%%=*}" = "$1" ]; then
+      printf '%s' "${pair%%=*}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+watched_repo() {
+  local pair
+  for pair in $watched_images; do
+    if [ "${pair%%=*}" = "$1" ]; then
+      printf '%s' "${pair#*=}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+image_gate() {
+  if [ ! -f api/.env ] || [ -L api/.env ]; then
+    echo "api/.env isn't a plain file, so the update watch is off and nothing was done"
+    return 66
+  fi
+  if [ "$(grep -c -E '^[[:space:]]*(export[[:space:]]+)?CHORES[[:space:]]*=' api/.env)" != 1 ] || [ "$(grep -c -E '^[[:space:]]*(export[[:space:]]+)?UPDATE_WATCH[[:space:]]*=' api/.env)" != 1 ] || [ "$(grep -c -x 'CHORES=on' api/.env)" != 1 ] || [ "$(grep -c -x 'UPDATE_WATCH=on' api/.env)" != 1 ]; then
+    echo "api/.env doesn't say CHORES=on and UPDATE_WATCH=on, so the update watch is off and nothing was done"
+    return 71
+  fi
+  if ! compose_says_on; then
+    echo "docker compose doesn't give the API exactly CHORES=on and UPDATE_WATCH=on, so the update watch is off and nothing was done"
+    return 71
+  fi
+}
+
+compose_says_on() {
+  local statuses
+  timeout --kill-after=5 60 docker compose --ansi never config --format json api 2> /dev/null | python3 -I -c 'import json, sys
+try:
+    e = json.load(sys.stdin)["services"]["api"]["environment"]
+    ok = type(e) is dict and e.get("CHORES") == "on" and e.get("UPDATE_WATCH") == "on"
+except Exception:
+    ok = False
+sys.exit(0 if ok else 1)' > /dev/null 2>&1
+  statuses="${PIPESTATUS[*]}"
+  [ "$statuses" = "0 0" ]
+}
+
+running_digest() {
+  local service="$1" repo id image line
+  repo=$(watched_repo "$service") || return 1
+  id=$(timeout --kill-after=5 30 docker compose --ansi never ps -q "$service" 2> /dev/null | head -n 1)
+  [[ "$id" =~ ^[0-9a-f]{12,64}$ ]] || return 1
+  image=$(timeout --kill-after=5 30 docker inspect --format '{{.Image}}' "$id" 2> /dev/null)
+  [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+  while read -r line; do
+    if [ "${line%@*}" = "$repo" ] && [[ "${line#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      printf '%s' "${line#*@}"
+      return 0
+    fi
+  done < <(timeout --kill-after=5 30 docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" 2> /dev/null | head -n 20)
+  return 1
+}
+
+image_digests() {
+  local pair service digest body="" known=0
+  for pair in $watched_images; do
+    service="${pair%%=*}"
+    if digest=$(running_digest "$service"); then
+      body+="\"$service\":\"$digest\","
+      known=$((known + 1))
+    else
+      body+="\"$service\":null,"
+    fi
+  done
+  printf '{"checkedAt":"%s","running":{%s}}\n' "$(now)" "${body%,}" > "$results/.image-digests.json.tmp" && mv -f "$results/.image-digests.json.tmp" "$results/image-digests.json" || { echo "couldn't write the running digests"; return 72; }
+  echo "wrote the running digests: $known of $(wc -w <<< "$watched_images") known"
+}
+
+digests_job() {
+  image_gate || return
+  image_digests
+}
+
+update_job() {
+  local service status
+  service=$(watched_service "$1") || { echo "that container isn't on the update watch's list"; return 65; }
+  image_gate || return
+  echo "pulling the newest image for $service"
+  if ! timeout --kill-after=30 900 docker compose --ansi never pull "$service"; then
+    echo "the pull failed, so $service wasn't touched"
+    image_digests
+    return 73
+  fi
+  echo "recreating $service with it"
+  timeout --kill-after=30 240 docker compose --ansi never up -d --no-deps --wait "$service"
+  status=$?
+  if [ "$status" = 0 ]; then echo "$service is back up"; else echo "$service didn't come back up (exit $status): see docker compose ps"; fi
+  image_digests
+  return "$status"
+}
+
 write_result() {
   local id="$1" body="$2"
   printf '%s\n' "$body" > "$results/.$id.json.tmp" && mv -f "$results/.$id.json.tmp" "$results/$id.json"
@@ -150,6 +260,12 @@ run_job() {
       ;;
     explain)
       timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$requests/$id.facts"
+      ;;
+    image-digests)
+      digests_job
+      ;;
+    update-*)
+      update_job "${1#update-}"
       ;;
     session-start-*)
       session_job start "${1#session-start-}"
@@ -207,6 +323,11 @@ handle() {
   if [[ "$job" =~ ^switch-(on|off)-(.*)$ ]] && ! switch_key "${BASH_REMATCH[2]}" > /dev/null; then
     write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"that isn't one of the hub's switches\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: a switch that isn't one of the hub's"
+    return
+  fi
+  if [[ "$job" =~ ^update-(.*)$ ]] && ! watched_service "${BASH_REMATCH[1]}" > /dev/null; then
+    write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"that container isn't on the update watch's list\",\"endedAt\":\"$(now)\"}"
+    say "request $id refused: a container that isn't on the update watch's list"
     return
   fi
   if [[ "$job" =~ ^session-(start|stop)-(.*)$ ]] && ! session_line "${BASH_REMATCH[2]}" > /dev/null; then

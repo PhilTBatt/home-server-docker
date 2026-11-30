@@ -6,6 +6,7 @@ import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
+import { showImageUpdates } from "./updates-card.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -76,6 +77,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
 /**
  * @typedef {object} Features
  * @property {boolean} alerts
+ * @property {boolean} [imageUpdates]
  * @property {boolean} heartbeat
  * @property {boolean} dailySummary
  * @property {boolean} memoryInbox
@@ -771,6 +773,7 @@ async function loadSwitches() {
   showMode(features);
   showHome(features);
   showDevices(features);
+  showImageUpdates(byId("image-updates"), features.imageUpdates === true);
   pairSection.hidden = features.wall !== true;
 }
 

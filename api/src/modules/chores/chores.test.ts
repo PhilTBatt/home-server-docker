@@ -249,3 +249,12 @@ test("the latest finished run of a job is read with its output, ignoring other j
   assert.equal((await chores.latest("rebuild-api"))?.id, "dddddddddddddddd");
   assert.equal(await chores.latest("pull-images"), null);
 });
+
+test("a result names the update watch's own jobs, which POST /chores/<job> still never takes", () => {
+  const id = "0123456789abcdef";
+  for (const job of ["image-digests", "update-jellyfin"]) {
+    assert.equal(readResult(id, JSON.stringify({ id, job, state: "done", exit: 0 }))?.job, job);
+    assert.equal(choreJobFor(true, true)(job), false);
+  }
+  assert.equal(readResult(id, JSON.stringify({ id, job: "update-beszel", state: "done", exit: 0 }))?.job, null);
+});

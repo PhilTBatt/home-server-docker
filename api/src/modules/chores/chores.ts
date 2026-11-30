@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { switchKeys } from "../../config.js";
+import { isImageJob } from "../imagewatch/images.js";
 
 export const choreJobs = ["rebuild-api", "run-tests", "pull-images"] as const;
 export const idPattern = /^[0-9a-f]{16}$/;
@@ -74,7 +75,7 @@ export function readResult(id: string, text: string): Omit<ChoreResult, "output"
   if (!isObject(parsed) || parsed.id !== id) return null;
   const state = (["running", "done", "refused"] as const).find((one) => one === parsed.state);
   if (state === undefined) return null;
-  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === "explain") ? parsed.job : null;
+  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === "explain" || isImageJob(parsed.job)) ? parsed.job : null;
   return {
     id,
     state,

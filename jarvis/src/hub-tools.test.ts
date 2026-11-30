@@ -25,11 +25,11 @@ test("an MCP server started by Jarvis himself gets the token and the actions set
 });
 
 test("Jarvis knows the hub's read tools and actions by name, Spotify's among them, and accepts the actions only when they're on", () => {
-  assert.deepEqual(hubReadTools, ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_github", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
+  assert.deepEqual(hubReadTools, ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_catch_up", "get_github", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_image_updates", "get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicReadTools, ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicControls, ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"]);
   assert.deepEqual(hubMusicChanges, ["spotify_playlist_add", "spotify_save"]);
-  assert.deepEqual(hubActionTools, ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", ...hubMusicControls, ...hubMusicChanges]);
+  assert.deepEqual(hubActionTools, ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", ...hubMusicControls, ...hubMusicChanges]);
   assert.deepEqual(allowedHubTools(hubServerFor("t")), hubReadTools);
   assert.deepEqual(hubNoYesTools, ["set_reminder", "snooze_reminder", "offer_pattern"]);
   assert.deepEqual(allowedHubTools(hubServerFor("t", true)), [...hubReadTools, ...hubNoYesTools, ...hubActionTools]);
@@ -524,4 +524,14 @@ test("the media lookup asks the hub's API for that one id with the token, and ta
   } finally {
     await hub.close();
   }
+});
+
+test("updating a container always needs Phil's yes, names the one container from the fixed list and says it restarts it", () => {
+  assert.equal(isHubAction("update_container"), true);
+  for (const musicYes of [undefined, "changes", "all"] as const) assert.equal(needsHubYes(musicYes === undefined ? undefined : { musicYes }, "update_container"), true, String(musicYes));
+  assert.ok(!hubNoYesTools.includes("update_container"));
+  assert.ok(!allowedHubTools(hubServerFor("t")).includes("update_container"));
+  assert.equal(actionQuestion("update_container", { service: "jellyfin" }), "Jarvis wants to update the jellyfin container to its newest image, which restarts it (the update-jellyfin chore). Type yes to let him, or anything else to stop it");
+  for (const input of [{ service: "beszel" }, { service: "kokoro" }, { service: "Jellyfin" }, { service: "jellyfin; ls" }, {}, null, "jellyfin"]) assert.equal(actionQuestion("update_container", input), "Jarvis wants to update a container the hub won't accept. Type yes to let him, or anything else to stop it", JSON.stringify(input));
+  assert.ok(hubReadTools.includes("get_image_updates"));
 });

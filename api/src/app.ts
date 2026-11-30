@@ -18,6 +18,7 @@ import type { ChangeFeed } from "./modules/trains/changes.js";
 import { expiry } from "./modules/expiry/routes.js";
 import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
+import { featuresShown } from "./modules/system/shown.js";
 import { watchers } from "./modules/watchers/routes.js";
 import type { Watchers } from "./modules/watchers/watchers.js";
 import { catchUpDoctorMs, createCatchUp, type CatchUp } from "./modules/catchup/catchup.js";
@@ -102,6 +103,7 @@ import { createTimings, type Timings } from "./modules/timings/timings.js";
 import { timingsRoutes } from "./modules/timings/routes.js";
 import { patternRoutes } from "./modules/patterns/routes.js";
 import type { Patterns } from "./modules/patterns/service.js";
+import { imageUpdates } from "./modules/imagewatch/routes.js";
 import { sendToNtfy, type Notification } from "./modules/notify/notifier.js";
 import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
@@ -178,7 +180,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const doctor: DoctorSources = { ...asked, downloads: kept(asked.downloads), library: kept(asked.library), trains: kept(() => asked.trains()) };
   const drillReader = options.config.drill.on ? (options.drill ?? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") })) : undefined;
   const moreProblems = () => [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drillReader?.problems() ?? [])];
-  const listed = { ...(loginSessions === undefined ? options.config.features : { ...options.config.features, loginSessions: true }), ...(options.config.explain?.on === true ? { explain: true } : {}) };
+  const listed = featuresShown(options.config, loginSessions !== undefined);
   app.register(system, { prefix: "/system", features: listed, moreProblems, doctor });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
@@ -336,6 +338,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   app.register(timingsRoutes, { prefix: "/timings", timings: timingsStore });
   app.register(spendRoutes, { prefix: "/spend", spend: spendStore, send: options.spendSend ?? ((notification) => sendToNtfy(options.config.ntfyTopic, notification)), events: feed });
   app.register(patternRoutes, { prefix: "/patterns", patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined });
+  app.register(imageUpdates, { prefix: "/image-updates", on: options.config.updateWatch?.on === true, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification) });
   app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",

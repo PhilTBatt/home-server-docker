@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { imageServices, imageUpdatesFrom, showImageUpdates, updateAnswer, updateQuestion, updatesGroups, updatesSummary } from "./updates-card.js";
+
+const fixture = {"check":{"state":"ok","why":null,"at":"2026-11-29T10:00:00.000Z","next":"2026-11-30T10:00:00.000Z"},"runningAt":"2026-11-29T10:00:00.000Z","runningWhy":null,"newer":2,"images":[{"service":"adguard","image":"adguard/adguardhome:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/AdguardTeam/AdGuardHome/releases"},{"service":"homepage","image":"ghcr.io/gethomepage/homepage:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/gethomepage/homepage/releases"},{"service":"jellyfin","image":"jellyfin/jellyfin:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"why":null,"notes":"https://github.com/jellyfin/jellyfin/releases"},{"service":"qbittorrent","image":"lscr.io/linuxserver/qbittorrent:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-qbittorrent/releases"},{"service":"prowlarr","image":"lscr.io/linuxserver/prowlarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-prowlarr/releases"},{"service":"sonarr","image":"lscr.io/linuxserver/sonarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"why":null,"notes":"https://github.com/linuxserver/docker-sonarr/releases"},{"service":"radarr","image":"lscr.io/linuxserver/radarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-radarr/releases"},{"service":"byparr","image":"ghcr.io/thephaseless/byparr:latest","running":"sha256:3a3a3a3a3a3a","latest":null,"newer":null,"why":"the registry says too many requests (429): the next daily check tries again","notes":"https://github.com/ThePhaseless/Byparr/releases"},{"service":"seerr","image":"ghcr.io/seerr-team/seerr:latest","running":null,"latest":"sha256:3a3a3a3a3a3a","newer":null,"why":"Not running","notes":"https://github.com/seerr-team/seerr/releases"}]};
+
+const timeOf = (/** @type {string} */ at) => at.slice(11, 16);
+
+test("the API's real GET /image-updates reply is accepted as it is", () => {
+  assert.deepEqual(imageUpdatesFrom(fixture), fixture);
+  assert.deepEqual(imageServices, fixture.images.map((row) => row.service));
+});
+
+test("anything odd is refused whole", () => {
+  const bad = [
+    null,
+    [],
+    { ...fixture, check: { ...fixture.check, state: "maybe" } },
+    { ...fixture, newer: -1 },
+    { ...fixture, images: [...fixture.images, fixture.images[0]] },
+    { ...fixture, images: [{ ...fixture.images[0], service: "beszel" }] },
+    { ...fixture, images: [{ ...fixture.images[0], notes: "https://example.org/releases" }] },
+    { ...fixture, images: [{ ...fixture.images[0], notes: ["java", "script:alert(1)"].join("") }] },
+    { ...fixture, images: [{ ...fixture.images[0], running: "sha256:3a3a" }] },
+    { ...fixture, images: [{ ...fixture.images[0], image: "adguard/adguardhome:v1" }] },
+    { ...fixture, images: [{ ...fixture.images[0], why: "<b>x</b>\u202e" }] },
+  ];
+  for (const reply of bad) assert.equal(imageUpdatesFrom(reply), null, JSON.stringify(reply).slice(0, 80));
+});
+
+test("the summary says when it checked and how many are newer, or why the check failed", () => {
+  const shown = imageUpdatesFrom(fixture);
+  assert.ok(shown !== null);
+  assert.equal(updatesSummary(shown, timeOf), "Checked 10:00: 2 containers have a newer image.");
+  assert.equal(updatesSummary({ ...shown, newer: 0 }, timeOf), "Checked 10:00: nothing newer.");
+  assert.equal(updatesSummary({ ...shown, check: { state: "failed", why: "Another chore was running, so the check waits half an hour", at: "2026-11-28T10:00:00.000Z", next: null } }, timeOf), "The last check failed: Another chore was running, so the check waits half an hour. Checked 10:00: 2 containers have a newer image.");
+  assert.equal(updatesSummary({ ...shown, check: { state: "never", why: null, at: null, next: "2026-11-29T10:02:00.000Z" } }, timeOf), "Not checked yet: the first check is at 10:02.");
+});
+
+test("newer ones get a button; the rest are listed as up to date or can't tell, with why", () => {
+  const shown = imageUpdatesFrom(fixture);
+  assert.ok(shown !== null);
+  const groups = updatesGroups(shown);
+  assert.deepEqual(groups.newer.map((row) => row.service), ["jellyfin", "sonarr"]);
+  assert.deepEqual(groups.current, ["adguard", "homepage", "qbittorrent", "prowlarr", "radarr"]);
+  assert.deepEqual(groups.unknown, ["byparr (the registry says too many requests (429): the next daily check tries again)", "seerr (Not running)"]);
+});
+
+test("the yes names the one container and says it restarts, and the answer is the chore's id or the API's error", () => {
+  assert.equal(updateQuestion("jellyfin"), "Update jellyfin now? The server pulls its newest image and restarts the container, so jellyfin stops for a minute or so.");
+  assert.equal(updateAnswer(200, { id: "0123456789abcdef", job: "update-jellyfin" }), "Asked the runner (chore 0123456789abcdef). It takes a minute or so: reload the page to see it done.");
+  assert.equal(updateAnswer(409, { error: "Nothing newer is known for that container: the daily check says when there is" }), "Couldn't update it: Nothing newer is known for that container: the daily check says when there is.");
+  assert.equal(updateAnswer(500, "<html>"), "Couldn't update it: the API replied 500.");
+});
+
+test("with UPDATE_WATCH off (a 404) the card stays hidden and nothing else is asked", async () => {
+  /** @type {string[]} */
+  const asked = [];
+  const part = () => ({ textContent: "", replaceChildren: () => undefined });
+  const parts = { ".updates-summary": part(), ".updates-list": part(), ".updates-rest": part(), ".updates-status": part() };
+  const section = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ hidden: true, querySelector: (/** @type {keyof typeof parts} */ name) => parts[name] }));
+  await showImageUpdates(section, true, { fetch: /** @type {typeof fetch} */ (async (url) => (asked.push(String(url)), new Response(JSON.stringify({ error: "off" }), { status: 404 }))) });
+  assert.equal(section.hidden, true);
+  assert.deepEqual(asked, ["/api/image-updates"]);
+});
+
+test("with imageUpdates not in the features list the card stays hidden and nothing is asked at all", async () => {
+  /** @type {string[]} */
+  const asked = [];
+  const part = () => ({ textContent: "", replaceChildren: () => undefined });
+  const parts = { ".updates-summary": part(), ".updates-list": part(), ".updates-rest": part(), ".updates-status": part() };
+  const section = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ hidden: false, querySelector: (/** @type {keyof typeof parts} */ name) => parts[name] }));
+  await showImageUpdates(section, false, { fetch: /** @type {typeof fetch} */ (async (url) => (asked.push(String(url)), new Response("{}", { status: 200 }))) });
+  assert.equal(section.hidden, true);
+  assert.deepEqual(asked, []);
+});
