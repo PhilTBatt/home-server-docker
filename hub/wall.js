@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isMorningDrawer, isPageMapDrawer, isSetsDrawer, isTrainDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isPageMapDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { isTodayPage, todayView } from "./wall-today.js";
@@ -22,6 +22,8 @@ import { mediaView, readMediaPage } from "./wall-media.js";
 import { githubView, readGithubPage } from "./wall-github.js";
 import { devicesNote, devicesView, readDevicesPage } from "./wall-devices.js";
 import { explorerNote, explorerView, readExplorerPage } from "./wall-explorer.js";
+import { devicesMapView, isDevicesR9 } from "./wall-devices-map.js";
+import { sweepView } from "./wall-explorer-sweep.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { lockdownHint, lockdownTitle, lockedDown, lockedTargets, restsLocked } from "./wall-lockdown.js";
 import { arrivedNow, arrivedOf, wakeLook } from "./wall-home.js";
@@ -3952,6 +3954,11 @@ function lowPowerChanged() {
 }
 
 document.addEventListener("visibilitychange", topTick);
+document.addEventListener("visibilitychange", () => {
+  if (!isDevicesR9(state.picture)) return;
+  byId("devices-page").classList.toggle("dm-paused", document.hidden);
+  byId("explorer-page").classList.toggle("es-paused", document.hidden);
+});
 stillMotion.addEventListener("change", () => {
   sky.look = topLook(sky.top, { still: stillNow(stillMotion.matches, state.picture) });
   sky.still = "";
@@ -4278,6 +4285,24 @@ function showExplorer(open, now) {
   if (open === null || read === null) return false;
   setText(byId("ex-by"), byLine(open.page.by) || "On the wall");
   byId("ex-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = isDevicesR9(state.picture) ? preactPages.viewsFor(state.picture, "wall-explorer-view") : null;
+  if (isSweepDrawer(views)) {
+    box.classList.toggle("es-paused", document.hidden);
+    const sweep = sweepView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped, still: stillNow(stillMotion.matches, state.picture) });
+    const drawn = `preact ${JSON.stringify(sweep)}`;
+    if (box.dataset.shown === drawn) return true;
+    box.dataset.shown = drawn;
+    box.classList.add("es-on");
+    byId("ex-sweep").hidden = false;
+    views.drawSweep(byId("ex-sweep"), sweep);
+    return true;
+  }
+  const loaded = preactPages.loaded("wall-explorer-view");
+  if (isSweepDrawer(loaded)) {
+    loaded.forgetSweep(byId("ex-sweep"));
+    box.classList.remove("es-on");
+    byId("ex-sweep").hidden = true;
+  }
   const view = explorerView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
@@ -4322,6 +4347,24 @@ function showDevices(open, now) {
   if (open === null || read === null) return false;
   setText(byId("dv-by"), byLine(open.page.by) || "On the wall");
   byId("dv-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = isDevicesR9(state.picture) ? preactPages.viewsFor(state.picture, "wall-devices-view") : null;
+  if (isDevicesMapDrawer(views)) {
+    box.classList.toggle("dm-paused", document.hidden);
+    const map = devicesMapView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped, still: stillNow(stillMotion.matches, state.picture) });
+    const drawn = `preact ${JSON.stringify(map)}`;
+    if (box.dataset.shown === drawn) return true;
+    box.dataset.shown = drawn;
+    box.classList.add("dm-on");
+    byId("dv-map").hidden = false;
+    views.drawDevicesMap(byId("dv-map"), map);
+    return true;
+  }
+  const loaded = preactPages.loaded("wall-devices-view");
+  if (isDevicesMapDrawer(loaded)) {
+    loaded.forgetDevicesMap(byId("dv-map"));
+    box.classList.remove("dm-on");
+    byId("dv-map").hidden = true;
+  }
   const view = devicesView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;

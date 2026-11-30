@@ -20,6 +20,7 @@ import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
 import { readDevicesPage } from "./wall-devices.js";
 import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
+import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { createProjectsTab } from "./projects-tab.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
@@ -121,6 +122,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [dogLog]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
+ * @property {boolean} [devicesR9]
  * @property {boolean} [playTime]
  * @property {boolean} [projects]
  * @property {boolean} [calendar]
@@ -436,6 +438,9 @@ const homeDevicesStatus = byId("home-devices-status");
 const homeExplorerCard = byId("home-explorer");
 const homeExplorerSummary = byId("home-explorer-summary");
 const homeExplorerList = byId("home-explorer-list");
+const homeDevicesApp = byId("home-devices-app");
+/** @type {{ page: import("./wall-devices.js").DevicesPage | null, heard: import("./wall-explorer.js").HeardDevice[], screen: { kind: "list" } | { kind: "detail" | "name", id: string }, later: Set<string>, more: boolean }} */
+const devicesApp = { page: null, heard: [], screen: { kind: "list" }, later: new Set(), more: false };
 const projectorCard = byId("projector-card");
 const morningCard = byId("morning-card");
 const morningLine = byId("morning-line");
@@ -925,6 +930,11 @@ async function loadHomeDevices() {
     return;
   }
   const now = Date.now();
+  if (knownFeatures?.devicesR9 === true) {
+    devicesApp.page = read.page;
+    drawDevicesApp();
+    return;
+  }
   homeDevicesSummary.textContent = devicesSummary(read.page, now);
   homeDevicesList.replaceChildren(...(read.page.devices.length === 0 ? [listItem("No devices seen yet.")] : read.page.devices.map((device) => homeDeviceItem(device, now))));
 }
@@ -1021,6 +1031,264 @@ async function saveDeviceName(id, name, kind, button) {
   }
 }
 
+/**
+ * @param {string} tag
+ * @param {string} className
+ * @param {string} [text]
+ * @returns {HTMLElement}
+ */
+function dvaMade(tag, className, text) {
+  const one = document.createElement(tag);
+  one.className = className;
+  if (text !== undefined) one.textContent = text;
+  return one;
+}
+
+/**
+ * @param {import("./wall-devices-map.js").Span[]} spans
+ * @param {number | null} nowPct
+ * @param {string} label
+ * @param {boolean} warm
+ * @returns {HTMLElement}
+ */
+function dvaStrip(spans, nowPct, label, warm) {
+  const strip = dvaMade("div", `dva-strip${warm ? " dva-warm" : ""}`);
+  strip.setAttribute("role", "img");
+  strip.setAttribute("aria-label", label);
+  for (const span of spans) {
+    const seg = dvaMade("span", "dva-seg");
+    seg.style.left = `${span.l}%`;
+    seg.style.width = `${span.w}%`;
+    strip.append(seg);
+  }
+  if (nowPct !== null) {
+    const tick = dvaMade("span", "dva-tick");
+    tick.setAttribute("aria-hidden", "true");
+    tick.style.left = `${nowPct}%`;
+    strip.append(tick);
+  }
+  return strip;
+}
+
+/**
+ * @param {{ kind: "list" } | { kind: "detail" | "name", id: string }} screen
+ */
+function devicesAppGo(screen) {
+  devicesApp.screen = screen;
+  homeDevicesStatus.textContent = "";
+  drawDevicesApp();
+  homeDevicesCard.scrollIntoView({ block: "start" });
+}
+
+function drawDevicesApp() {
+  const page = devicesApp.page;
+  if (page === null) return;
+  homeDevicesSummary.hidden = true;
+  homeDevicesList.hidden = true;
+  homeDevicesApp.hidden = false;
+  const now = Date.now();
+  const screen = devicesApp.screen;
+  const device = screen.kind === "list" ? undefined : page.devices.find((one) => one.id === screen.id);
+  if (screen.kind !== "list" && device !== undefined) {
+    homeDevicesApp.replaceChildren(...(screen.kind === "detail" ? devicesAppDetail(device, page, now) : devicesAppName(device, page, now)));
+    return;
+  }
+  devicesApp.screen = { kind: "list" };
+  const view = devicesAppView(page, { now, later: devicesApp.later });
+  /** @type {HTMLElement[]} */
+  const parts = [dvaMade("p", "dva-counts", view.counts)];
+  for (const fresh of view.fresh) {
+    const card = dvaMade("article", "dva-new");
+    card.setAttribute("aria-label", "New device");
+    const top = dvaMade("div", "dva-new-top");
+    const dot = dvaMade("span", "dva-new-dot");
+    dot.setAttribute("aria-hidden", "true");
+    top.append(dot, dvaMade("strong", "dva-new-name", fresh.name));
+    card.append(dvaMade("span", "dva-kicker dva-k-warm", "New on the network"), top, dvaMade("span", "dva-new-line", fresh.line));
+    if (fresh.spans !== null) card.append(dvaStrip(fresh.spans, fresh.nowPct, fresh.dayLabel, true));
+    const buttons = dvaMade("div", "dva-buttons");
+    const name = dvaMade("button", "dva-main", "Name it");
+    name.setAttribute("type", "button");
+    name.addEventListener("click", () => devicesAppGo({ kind: "name", id: fresh.id }));
+    const later = dvaMade("button", "dva-later", "Later");
+    later.setAttribute("type", "button");
+    later.addEventListener("click", () => {
+      devicesApp.later.add(fresh.id);
+      drawDevicesApp();
+    });
+    buttons.append(name, later);
+    card.append(buttons);
+    parts.push(card);
+  }
+  /**
+   * @param {string} title
+   * @param {string} tone
+   * @param {import("./home-devices-app.js").AppRow[]} rows
+   * @returns {HTMLElement}
+   */
+  const group = (title, tone, rows) => {
+    const box = dvaMade("article", "dva-group");
+    box.setAttribute("aria-label", title);
+    box.append(dvaMade("span", `dva-kicker dva-k-${tone}`, title));
+    for (const row of rows) {
+      const one = dvaMade("button", `dva-row dva-${row.online}`);
+      one.setAttribute("type", "button");
+      const dot = dvaMade("span", "dva-dot");
+      dot.setAttribute("aria-hidden", "true");
+      const go = dvaMade("span", "dva-go", "›");
+      go.setAttribute("aria-hidden", "true");
+      one.append(dot, dvaMade("span", "dva-row-name", row.name), dvaMade("span", "dva-row-seen", row.seen), go);
+      one.addEventListener("click", () => devicesAppGo({ kind: "detail", id: row.id }));
+      box.append(one);
+    }
+    return box;
+  };
+  if (view.here.length > 0) {
+    const here = group("Here now", "mint", devicesApp.more ? [...view.here, ...view.hereMore] : view.here);
+    if (view.moreLabel !== "" && !devicesApp.more) {
+      const more = dvaMade("button", "dva-more", view.moreLabel);
+      more.setAttribute("type", "button");
+      more.addEventListener("click", () => {
+        devicesApp.more = true;
+        drawDevicesApp();
+      });
+      here.append(more);
+    }
+    parts.push(here);
+  }
+  if (view.away.length > 0) parts.push(group("Away", "muted", view.away));
+  if (view.empty !== "") parts.push(dvaMade("p", "small", view.empty));
+  homeDevicesApp.replaceChildren(...parts);
+}
+
+/**
+ * @returns {HTMLElement}
+ */
+function devicesAppBack() {
+  const back = dvaMade("button", "dva-back", "‹ Devices");
+  back.setAttribute("type", "button");
+  back.addEventListener("click", () => devicesAppGo({ kind: "list" }));
+  return back;
+}
+
+/**
+ * @param {import("./wall-devices.js").Device} device
+ * @param {import("./wall-devices.js").DevicesPage} page
+ * @param {number} now
+ * @returns {HTMLElement[]}
+ */
+function devicesAppDetail(device, page, now) {
+  const detail = deviceDetail(device, page, devicesApp.heard, now);
+  const head = dvaMade("div", "dva-head");
+  const icon = dvaMade("span", `dva-icon dva-k-${device.kind}`);
+  icon.setAttribute("aria-hidden", "true");
+  const words = dvaMade("div", "dva-head-words");
+  words.append(dvaMade("h3", "dva-title", detail.name), dvaMade("span", "dva-sub", detail.kindLine));
+  head.append(icon, words);
+  const day = dvaMade("article", "dva-group dva-day");
+  day.setAttribute("aria-label", "Its day");
+  const seen = dvaMade("div", "dva-seen");
+  seen.append(dvaMade("span", "dva-kicker dva-k-muted", "Last seen"), dvaMade("span", `dva-seen-text${detail.online ? " dva-k-mint" : ""}`, detail.seenText));
+  day.append(seen);
+  if (detail.spans !== null) {
+    day.append(dvaStrip(detail.spans, detail.nowPct, detail.dayLabel, false));
+    const hours = dvaMade("div", "dva-hours");
+    hours.setAttribute("aria-hidden", "true");
+    for (const [at, text] of /** @type {[number, string][]} */ ([[0, "00"], [25, "06"], [50, "12"], [75, "18"]])) {
+      const mark = dvaMade("span", "dva-hour", text);
+      mark.style.left = `${at}%`;
+      hours.append(mark);
+    }
+    day.append(hours);
+  }
+  for (const text of [detail.yesterday, detail.firstSeen, detail.address]) if (text !== "") day.append(dvaMade("span", "dva-line", text));
+  const offers = dvaMade("article", "dva-group dva-offers");
+  offers.setAttribute("aria-label", "What it offers");
+  offers.append(dvaMade("span", "dva-kicker dva-k-muted", "What it offers"));
+  if (detail.offers.length > 0) {
+    const grid = dvaMade("div", "dva-offer-grid");
+    for (const offer of detail.offers) {
+      const one = dvaMade("span", "dva-offer");
+      one.append(dvaMade("span", "dva-offer-word", offer.word), dvaMade("span", "dva-could", offer.note));
+      grid.append(one);
+    }
+    offers.append(grid);
+  }
+  offers.append(dvaMade("span", "dva-line", detail.offersNote));
+  /** @type {HTMLElement[]} */
+  const parts = [devicesAppBack(), head, day, offers];
+  if (!page.guest) {
+    const rename = dvaMade("button", "dva-wide", device.named ? "Rename" : "Name it");
+    rename.setAttribute("type", "button");
+    rename.addEventListener("click", () => devicesAppGo({ kind: "name", id: device.id }));
+    parts.push(rename);
+  }
+  return parts;
+}
+
+/**
+ * @param {import("./wall-devices.js").Device} device
+ * @param {import("./wall-devices.js").DevicesPage} page
+ * @param {number} now
+ * @returns {HTMLElement[]}
+ */
+function devicesAppName(device, page, now) {
+  const detail = deviceDetail(device, page, devicesApp.heard, now);
+  const about = dvaMade("article", `dva-group${device.named ? "" : " dva-about-new"}`);
+  about.setAttribute("aria-label", device.named ? "The device" : "The new device");
+  about.append(dvaMade("span", `dva-kicker ${device.named ? "dva-k-muted" : "dva-k-warm"}`, detail.name), dvaMade("span", "dva-about", detail.kindLine));
+  const facts = [detail.firstSeen, detail.offers.length > 0 ? `offers: ${detail.offers.map((offer) => offer.word).join(", ")}` : ""].filter((one) => one !== "");
+  if (facts.length > 0) about.append(dvaMade("span", "dva-line", facts.join(" · ")));
+  const form = document.createElement("form");
+  form.className = "dva-form";
+  const label = dvaMade("label", "dva-kicker dva-k-muted", "What do you call it?");
+  label.setAttribute("for", "dva-name");
+  const input = document.createElement("input");
+  input.id = "dva-name";
+  input.maxLength = mostNameLength;
+  input.value = device.named ? device.name : "";
+  input.placeholder = "Name, like Xbox";
+  input.autocomplete = "off";
+  form.append(label, input);
+  if (detail.suggestions.length > 0) {
+    const chips = dvaMade("div", "dva-chips");
+    chips.setAttribute("aria-label", "Suggestions");
+    for (const suggestion of detail.suggestions) {
+      const chip = dvaMade("button", "dva-chip", suggestion);
+      chip.setAttribute("type", "button");
+      chip.addEventListener("click", () => {
+        input.value = suggestion;
+        input.focus();
+      });
+      chips.append(chip);
+    }
+    form.append(dvaMade("span", "dva-kicker dva-k-muted", "Suggestions"), chips);
+  }
+  const kindLabel = dvaMade("label", "dva-kicker dva-k-muted", "What kind is it?");
+  kindLabel.setAttribute("for", "dva-kind");
+  const kind = document.createElement("select");
+  kind.id = "dva-kind";
+  kind.append(...kindChoices.map((choice) => {
+    const option = document.createElement("option");
+    option.value = choice.value;
+    option.textContent = choice.label;
+    option.selected = choice.value === device.kind;
+    return option;
+  }));
+  const save = dvaMade("button", "dva-save", "Save");
+  save.setAttribute("type", "submit");
+  const cancel = dvaMade("button", "plain", "Cancel");
+  cancel.setAttribute("type", "button");
+  cancel.addEventListener("click", () => devicesAppGo({ kind: device.named ? "detail" : "list", id: device.id }));
+  form.append(kindLabel, kind, save, cancel);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    devicesApp.screen = { kind: "detail", id: device.id };
+    void saveDeviceName(device.id, input.value, kind.value, /** @type {HTMLButtonElement} */ (save));
+  });
+  return [devicesAppBack(), dvaMade("h3", "dva-title", device.named ? "Rename it" : "Name the new device"), about, form];
+}
+
 async function loadHomeExplorer() {
   if (knownFeatures?.explorer !== true) return;
   /** @type {Response} */
@@ -1046,6 +1314,10 @@ async function loadHomeExplorer() {
     return;
   }
   const page = read.page;
+  if (knownFeatures?.devicesR9 === true) {
+    devicesApp.heard = page.devices;
+    if (devicesApp.page !== null) drawDevicesApp();
+  }
   const found = `${page.counts.devices} ${page.counts.devices === 1 ? "device" : "devices"} answered, ${page.counts.couldUse} the hub could use.`;
   homeExplorerSummary.textContent = `${found} ${lookedWords(page, Date.now())}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
   homeExplorerList.replaceChildren(...(page.devices.length === 0 ? [listItem("Nothing heard yet.")] : page.devices.map(homeExplorerItem)));

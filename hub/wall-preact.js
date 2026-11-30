@@ -7,6 +7,8 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawPageMap: (box: HTMLElement, view: PageMapView) => void, forgetPageMap: (box: HTMLElement) => void }} PageMapDrawer
  * @typedef {{ drawMorning: (box: HTMLElement, view: import("./wall-morning.js").MorningPageView) => void, forgetMorning: (box: HTMLElement) => void }} MorningDrawer
  * @typedef {{ drawLeave: (box: HTMLElement, view: import("./wall-train.js").LeavePageView) => void, forgetLeave: (box: HTMLElement) => void, drawTrains: (box: HTMLElement, view: import("./wall-train.js").TrainPageView, by: string) => void, forgetTrains: (box: HTMLElement) => void }} TrainDrawer
+ * @typedef {{ drawDevicesMap: (box: HTMLElement, view: import("./wall-devices-map.js").DevicesMapView) => void, forgetDevicesMap: (box: HTMLElement) => void }} DevicesMapDrawer
+ * @typedef {{ drawSweep: (box: HTMLElement, view: import("./wall-explorer-sweep.js").SweepView) => void, forgetSweep: (box: HTMLElement) => void }} SweepDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  */
 
@@ -92,4 +94,32 @@ export function isTrainDrawer(views) {
   if (typeof views !== "object" || views === null) return false;
   const named = /** @type {Record<string, unknown>} */ (views);
   return ["drawLeave", "forgetLeave", "drawTrains", "forgetTrains"].every((name) => typeof named[name] === "function");
+}
+
+/**
+ * @param {unknown} views
+ * @param {string} draw
+ * @param {string} forget
+ * @returns {boolean}
+ */
+function hasPair(views, draw, forget) {
+  if (typeof views !== "object" || views === null) return false;
+  const one = /** @type {Record<string, unknown>} */ (views);
+  return typeof one[draw] === "function" && typeof one[forget] === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is DevicesMapDrawer}
+ */
+export function isDevicesMapDrawer(views) {
+  return hasPair(views, "drawDevicesMap", "forgetDevicesMap");
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is SweepDrawer}
+ */
+export function isSweepDrawer(views) {
+  return hasPair(views, "drawSweep", "forgetSweep");
 }

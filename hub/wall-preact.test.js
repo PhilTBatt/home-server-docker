@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isMorningDrawer, isPageMapDrawer, isPreactWall, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isPageMapDrawer, isPreactWall, isSweepDrawer, isTrainDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -104,4 +104,21 @@ test("the trains views file is used only with all four drawing functions", () =>
   const fn = () => {};
   assert.equal(isTrainDrawer({ drawLeave: fn, forgetLeave: fn, drawTrains: fn, forgetTrains: fn }), true);
   for (const views of [null, {}, drawer, { drawLeave: fn, forgetLeave: fn, drawTrains: fn }, { drawLeave: fn, forgetLeave: fn, drawTrains: fn, forgetTrains: "x" }]) assert.equal(isTrainDrawer(views), false);
+});
+
+test("the devices map and the sweep are used only from a file with both of their drawing functions", () => {
+  assert.equal(isDevicesMapDrawer({ drawDevicesMap: () => {}, forgetDevicesMap: () => {} }), true);
+  assert.equal(isSweepDrawer({ drawSweep: () => {}, forgetSweep: () => {} }), true);
+  for (const views of [null, {}, drawer, { drawDevicesMap: () => {} }, { forgetDevicesMap: () => {} }, { drawDevicesMap: "x", forgetDevicesMap: () => {} }]) assert.equal(isDevicesMapDrawer(views), false);
+  for (const views of [null, {}, drawer, { drawSweep: () => {} }, { forgetSweep: () => {} }, { drawSweep: () => {}, forgetSweep: 1 }]) assert.equal(isSweepDrawer(views), false);
+  for (const name of ["wall-devices-view", "wall-explorer-view"]) assert.equal(isViewsName(name), true, name);
+});
+
+test("the devices and explorer pages ask for their Preact views only with devicesR9, so with it or WALL_PREACT off nothing is loaded", () => {
+  const one = loader();
+  const pages = createPreactPages(one.load);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  for (const name of ["wall-devices-view", "wall-explorer-view"]) assert.match(wall, new RegExp(`isDevicesR9\\(state\\.picture\\) \\? preactPages\\.viewsFor\\(state\\.picture, "${name}"\\) : null`));
+  assert.equal(pages.viewsFor({ devicesR9: true }, "wall-devices-view"), null, "WALL_PREACT off");
+  assert.deepEqual(one.asked, []);
 });

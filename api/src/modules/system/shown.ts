@@ -3,6 +3,7 @@ import type { Config, Features } from "../../config.js";
 const shownSources = {
   devices: (config: Config) => config.devices.on,
   explorer: (config: Config) => config.explorer.on && config.devices.on,
+  devicesR9: (config: Config) => config.wall.devicesR9 === true && config.devices.on,
   playTime: (config: Config) => config.playTime?.on === true && (config.steam?.on === true || config.xbox?.on === true),
   projects: (config: Config) => config.projects.repos.length > 0,
   calendar: (config: Config) => config.google?.calendar === true,
