@@ -41,3 +41,8 @@ test("with NFC on the features list says nfc, so the phone page asks for GET /nf
   assert.equal("nfc" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ nfc: { on: true } })).nfc, true);
 });
+
+test("with DEVICES on the features list says devices, so the phone asks for GET /devices only then", async () => {
+  assert.equal("devices" in (await featuresOf({})), false);
+  assert.equal((await featuresOf({ devices: { on: true, ping: false } })).devices, true);
+});

@@ -349,3 +349,8 @@ test("the restore drill adds nothing to his live facts, so with it off his instr
   assert.ok(!liveFacts(all).includes("get_backup_drill"));
   assert.ok(!liveFacts(all).includes("drill"));
 });
+
+test("every device adds nothing to his live facts, so with DEVICES off his instructions are as they were; he finds it through the hub's get_devices tool", () => {
+  assert.ok(!liveFacts(all).includes("get_devices"));
+  assert.ok(!liveFacts(all).includes("neighbour table"));
+});

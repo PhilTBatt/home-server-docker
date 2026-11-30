@@ -13,6 +13,8 @@ import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from 
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { deckTab, showDeckSwitches } from "./deck-tab.js";
+import { readDevicesPage } from "./wall-devices.js";
+import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -110,6 +112,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [morning]
  * @property {boolean} [loginSessions]
  * @property {boolean} [dogLog]
+ * @property {boolean} [devices]
  */
 
 /**
@@ -404,6 +407,10 @@ const devicesSection = byId("devices");
 const devicesList = byId("devices-list");
 const devicesOthers = /** @type {HTMLButtonElement} */ (byId("devices-others"));
 const devicesStatus = byId("devices-status");
+const homeDevicesCard = byId("home-devices");
+const homeDevicesSummary = byId("home-devices-summary");
+const homeDevicesList = byId("home-devices-list");
+const homeDevicesStatus = byId("home-devices-status");
 const projectorCard = byId("projector-card");
 const morningCard = byId("morning-card");
 const morningLine = byId("morning-line");
@@ -792,6 +799,7 @@ async function loadSwitches() {
   showHome(features);
   showDevices(features);
   showImageUpdates(byId("image-updates"), features.imageUpdates === true);
+  loadHomeDevices();
   pairSection.hidden = features.wall !== true;
   showDeckSwitches(features, features.deck === true);
 }
@@ -839,6 +847,127 @@ function devicesLoggedOut() {
  */
 function devicesProblem(text) {
   devicesStatus.textContent = text;
+}
+
+async function loadHomeDevices() {
+  if (knownFeatures?.devices !== true) return;
+  /** @type {Response} */
+  let response;
+  /** @type {unknown} */
+  let reply;
+  try {
+    response = await fetch("/api/devices");
+    reply = await response.json().catch(() => null);
+  } catch {
+    homeDevicesSummary.textContent = "Couldn't reach the API.";
+    return;
+  }
+  if (response.status === 404) {
+    homeDevicesCard.hidden = true;
+    return;
+  }
+  homeDevicesCard.hidden = false;
+  const read = response.ok ? readDevicesPage(reply) : null;
+  if (read === null) {
+    homeDevicesList.replaceChildren();
+    homeDevicesSummary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the devices: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+    return;
+  }
+  const now = Date.now();
+  homeDevicesSummary.textContent = devicesSummary(read.page, now);
+  homeDevicesList.replaceChildren(...(read.page.devices.length === 0 ? [listItem("No devices seen yet.")] : read.page.devices.map((device) => homeDeviceItem(device, now))));
+}
+
+/**
+ * @param {import("./wall-devices.js").Device} device
+ * @param {number} now
+ * @returns {HTMLLIElement}
+ */
+function homeDeviceItem(device, now) {
+  const item = document.createElement("li");
+  item.className = device.online === true ? "home-device here" : "home-device";
+  const words = document.createElement("div");
+  const name = document.createElement("strong");
+  name.textContent = device.named || device.name === "Unnamed device" ? device.name : `${device.name} (not named)`;
+  const kind = document.createElement("span");
+  kind.className = "small";
+  kind.textContent = ` ${kindChoices.find((choice) => choice.value === device.kind)?.label ?? "Device"}`;
+  const seen = document.createElement("p");
+  seen.className = "small";
+  seen.textContent = deviceLine(device, now);
+  words.append(name, kind, seen);
+  const rename = document.createElement("button");
+  rename.type = "button";
+  rename.textContent = device.named ? "Rename" : "Name it";
+  rename.addEventListener("click", () => item.replaceChildren(nameForm(device)));
+  item.append(words, rename);
+  return item;
+}
+
+/**
+ * @param {import("./wall-devices.js").Device} device
+ * @returns {HTMLFormElement}
+ */
+function nameForm(device) {
+  const form = document.createElement("form");
+  form.className = "home-device-form";
+  const input = document.createElement("input");
+  input.maxLength = mostNameLength;
+  input.value = device.named ? device.name : "";
+  input.placeholder = "Name, like Xbox";
+  input.setAttribute("aria-label", "Name");
+  const kind = document.createElement("select");
+  kind.setAttribute("aria-label", "Kind");
+  kind.append(...kindChoices.map((choice) => {
+    const option = document.createElement("option");
+    option.value = choice.value;
+    option.textContent = choice.label;
+    option.selected = choice.value === device.kind;
+    return option;
+  }));
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.textContent = "Save";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "plain";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", () => void loadHomeDevices());
+  form.append(input, kind, save, cancel);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void saveDeviceName(device.id, input.value, kind.value, save);
+  });
+  return form;
+}
+
+/**
+ * @param {string} id
+ * @param {string} name
+ * @param {string} kind
+ * @param {HTMLButtonElement} button
+ */
+async function saveDeviceName(id, name, kind, button) {
+  const body = nameBody(name, kind);
+  if (body === null) {
+    homeDevicesStatus.textContent = `A name is up to ${mostNameLength} characters.`;
+    return;
+  }
+  button.disabled = true;
+  homeDevicesStatus.textContent = "";
+  try {
+    const response = await fetch(`/api/devices/${encodeURIComponent(id)}/name`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!response.ok) {
+      homeDevicesStatus.textContent = `Couldn't save the name: ${await apiError(response)}.`;
+      button.disabled = false;
+      return;
+    }
+    homeDevicesStatus.textContent = body.name === "" ? "Name cleared." : "Saved.";
+    await loadHomeDevices();
+  } catch {
+    homeDevicesStatus.textContent = "Couldn't reach the API.";
+    button.disabled = false;
+  }
 }
 
 async function loadDevices() {

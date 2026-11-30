@@ -11713,3 +11713,265 @@ body.resting .sf-clock {
   color: var(--accent);
   font-weight: 600;
 }
+
+.dv-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+}
+
+.dv-page[hidden] {
+  display: none;
+}
+
+.stage.dv-shown > .system,
+.stage.dv-shown > .jarvis,
+.stage.dv-shown > .top,
+.stage.dv-shown > .clock,
+.stage.dv-shown > .middle,
+.stage.dv-shown > .morning,
+.stage.dv-shown > .quiet {
+  opacity: 0;
+}
+
+.dv-top {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dv-by {
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.dv-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.dv-head {
+  position: absolute;
+  right: 32px;
+  top: 24px;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 12px;
+  align-items: baseline;
+  text-align: right;
+}
+
+.dv-online {
+  grid-row: span 2;
+  font-family: var(--heading);
+  font-size: 44px;
+  font-weight: 500;
+  color: var(--mint);
+  line-height: 1;
+}
+
+.dv-online-label {
+  font-size: 13px;
+  color: var(--soft);
+  text-align: left;
+}
+
+.dv-known {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.dv-sub {
+  grid-column: span 2;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.dv-tiles {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 96px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-rows: 118px;
+  gap: 12px;
+}
+
+.dv-tile {
+  position: relative;
+  padding: 12px 14px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.dv-tile.dv-off {
+  opacity: 0.55;
+}
+
+.dv-tile.dv-fresh {
+  border-color: rgba(245, 213, 71, 0.5);
+}
+
+.dv-kind {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dv-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--grey);
+  flex: none;
+}
+
+.dv-on .dv-dot {
+  background: var(--mint);
+}
+
+.dv-unknown .dv-dot {
+  background: transparent;
+  border: 1px solid var(--grey);
+}
+
+.dv-name {
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dv-line {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dv-addr {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.dv-hours {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 2px;
+  height: 6px;
+}
+
+.dv-hour {
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dv-hour.dv-was {
+  background: var(--accent);
+}
+
+.dv-empty {
+  position: absolute;
+  left: 32px;
+  top: 110px;
+  margin: 0;
+  font-size: 16px;
+  color: var(--soft);
+}
+
+.dv-empty[hidden] {
+  display: none;
+}
+
+.dv-more {
+  position: absolute;
+  right: 32px;
+  bottom: 66px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.dv-scout {
+  position: absolute;
+  left: 32px;
+  bottom: 66px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.dv-scout.dv-s-stale,
+.dv-scout.dv-s-failed {
+  color: var(--warm);
+}
+
+.dv-guest {
+  position: absolute;
+  left: 32px;
+  bottom: 44px;
+  font-size: 14px;
+  color: var(--yellow);
+}
+
+.dv-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 22px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.dv-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dv-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv-page {
+    animation: none;
+  }
+
+  .dv-left {
+    transition: none;
+  }
+}

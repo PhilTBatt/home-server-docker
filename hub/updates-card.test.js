@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { imageServices, imageUpdatesFrom, showImageUpdates, updateAnswer, updateQuestion, updatesGroups, updatesSummary } from "./updates-card.js";
 
 const fixture = {"check":{"state":"ok","why":null,"at":"2026-11-29T10:00:00.000Z","next":"2026-11-30T10:00:00.000Z"},"runningAt":"2026-11-29T10:00:00.000Z","runningWhy":null,"newer":2,"images":[{"service":"adguard","image":"adguard/adguardhome:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/AdguardTeam/AdGuardHome/releases"},{"service":"homepage","image":"ghcr.io/gethomepage/homepage:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/gethomepage/homepage/releases"},{"service":"jellyfin","image":"jellyfin/jellyfin:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"why":null,"notes":"https://github.com/jellyfin/jellyfin/releases"},{"service":"qbittorrent","image":"lscr.io/linuxserver/qbittorrent:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-qbittorrent/releases"},{"service":"prowlarr","image":"lscr.io/linuxserver/prowlarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-prowlarr/releases"},{"service":"sonarr","image":"lscr.io/linuxserver/sonarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"why":null,"notes":"https://github.com/linuxserver/docker-sonarr/releases"},{"service":"radarr","image":"lscr.io/linuxserver/radarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-radarr/releases"},{"service":"byparr","image":"ghcr.io/thephaseless/byparr:latest","running":"sha256:3a3a3a3a3a3a","latest":null,"newer":null,"why":"the registry says too many requests (429): the next daily check tries again","notes":"https://github.com/ThePhaseless/Byparr/releases"},{"service":"seerr","image":"ghcr.io/seerr-team/seerr:latest","running":null,"latest":"sha256:3a3a3a3a3a3a","newer":null,"why":"Not running","notes":"https://github.com/seerr-team/seerr/releases"}]};
@@ -73,4 +74,11 @@ test("with imageUpdates not in the features list the card stays hidden and nothi
   await showImageUpdates(section, false, { fetch: /** @type {typeof fetch} */ (async (url) => (asked.push(String(url)), new Response("{}", { status: 200 }))) });
   assert.equal(section.hidden, true);
   assert.deepEqual(asked, []);
+});
+
+test("each Release notes link is at least 44px tall, so it can be tapped on a phone", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  const rule = /\n\.updates-list a \{\n((?:  .*\n)*)\}/.exec(css)?.[1] ?? "";
+  assert.match(rule, /  display: inline-flex;\n/);
+  assert.match(rule, /  min-height: 44px;\n/);
 });

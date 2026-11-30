@@ -1,0 +1,278 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import type { NetworkPage } from "../network/network.js";
+import type { Notification } from "../notify/notifier.js";
+import { createDevices, devicesPage, newDeviceAlert, scoutView, unnamed, type DevicesFacts, type DevicesPage } from "./devices.js";
+import { readScoutText, scoutWhys } from "./scout.js";
+import { deviceKinds, mostShown } from "./settings.js";
+import { mergeSeen, emptyState } from "./track.js";
+
+const dirs: string[] = [];
+after(async () => {
+  for (const dir of dirs) await rm(dir, { recursive: true, force: true });
+});
+
+async function folder(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "b99-devices-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function scoutFile(at: string, seen: { ip: string; mac: string; state: string }[], ping?: unknown): string {
+  return JSON.stringify({ scout: 1, at, parts: { ...(ping === undefined ? {} : { ping }), neigh: { at, ok: true, seen } } }) + "\n";
+}
+
+const phone = { ip: "192.168.50.31", mac: "da:a1:19:00:11:22", state: "reachable" };
+const box = { ip: "192.168.50.40", mac: "00:1a:2b:00:11:33", state: "reachable" };
+const telly = { ip: "192.168.50.41", mac: "00:1a:2b:00:11:44", state: "stale" };
+
+function counter(): () => string {
+  let n = 0;
+  return () => (++n).toString(16).padStart(12, "a");
+}
+
+async function setUp(start: number) {
+  const dir = await folder();
+  const clock = { now: start };
+  const sent: Notification[] = [];
+  const logs: [DevicesFacts, string][] = [];
+  const scoutPath = join(dir, "scout.json");
+  const tracker = createDevices({ scoutPath, file: join(dir, "data", "devices.json"), namesFile: join(dir, "data", "names.json"), now: () => clock.now, makeId: counter(), send: async (one) => void sent.push(one), log: (facts, line) => void logs.push([facts, line]) });
+  return { dir, clock, sent, logs, scoutPath, tracker };
+}
+
+test("a new device buzzes the phone once, with no name or address in the words, and never on the first look", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { clock, sent, scoutPath, tracker } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box]));
+  await tracker.check();
+  assert.deepEqual(sent, []);
+  await tracker.check();
+  assert.deepEqual(sent, [], "the same file twice is looked at once");
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:05:00Z", [phone, box, { ...telly, state: "reachable" }]));
+  clock.now = Date.parse("2026-11-29T12:05:30.000Z");
+  await tracker.check();
+  assert.deepEqual(sent, [newDeviceAlert(1)]);
+  assert.doesNotMatch(JSON.stringify(sent), /192\.168|00:1a|da:a1/);
+  assert.equal((sent as Notification[])[0].urgent, undefined, "bedtime holds it like any other alert");
+});
+
+test("several new devices at once are one message; past 20 it says 20+", () => {
+  assert.equal(newDeviceAlert(3).title, "3 new devices on the home network");
+  assert.equal(newDeviceAlert(25).title, "20+ new devices on the home network");
+  assert.match(newDeviceAlert(1).message, /Devices list/);
+});
+
+test("the page lists what was seen, online now from the latest look, named by Phil, then by the network page's names, then as unnamed", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { scoutPath, tracker, dir } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box, { ...telly, state: "reachable" }]));
+  await tracker.check();
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:05:00Z", [phone, box, telly]));
+  await tracker.check();
+  const before = await tracker.page(false);
+  const ids = Object.fromEntries(before.devices.map((device) => [device.ip, device.id]));
+  assert.equal(await tracker.name(ids["192.168.50.40"], "Xbox", "console"), "ok");
+  const network: NetworkPage = { kind: "network", guest: false, adguard: { state: "ok", why: null, queries: 1, blocked: 0, statsHours: 24, logCapped: false }, tailscale: { state: "off", why: null }, devices: [{ name: "living-room-tv", addresses: ["192.168.50.41"], adguard: true, tailscale: false, online: null, lastSeen: null, os: null, kind: "tv", queries: 1, blocked: 0, topBlocked: [] }, { name: "192.168.50.31", addresses: ["192.168.50.31"], adguard: true, tailscale: false, online: null, lastSeen: null, os: null, kind: "other", queries: 1, blocked: 0, topBlocked: [] }] };
+  const page = await tracker.page(false, async () => network);
+  assert.deepEqual(page.devices.map((device) => [device.name, device.named, device.kind, device.online, device.ip, device.random]), [
+    ["Xbox", true, "console", true, "192.168.50.40", false],
+    [unnamed, false, "other", true, "192.168.50.31", true],
+    ["living-room-tv", false, "tv", false, "192.168.50.41", false],
+  ]);
+  assert.deepEqual(page.counts, { known: 3, online: 2, newToday: 3, named: 1 });
+  assert.equal(page.devices[0].today, "000000000000100000000000");
+  assert.equal(page.devices[0].days.length, 7);
+  assert.equal(page.devices[0].days[6].date, "2026-11-29");
+  const names = JSON.parse(await readFile(join(dir, "data", "names.json"), "utf8"));
+  assert.deepEqual(names, { [ids["192.168.50.40"]]: { name: "Xbox", kind: "console" } });
+  assert.equal((await stat(join(dir, "data", "names.json"))).mode & 0o777, 0o600);
+  assert.equal((await stat(join(dir, "data", "devices.json"))).mode & 0o777, 0o600);
+  assert.equal((await stat(join(dir, "data"))).mode & 0o777, 0o700);
+});
+
+test("in guest mode the page keeps names, kinds and online only: no addresses, times or timeline", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { scoutPath, tracker } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box]));
+  await tracker.check();
+  const page = await tracker.page(true);
+  assert.equal(page.guest, true);
+  for (const device of page.devices) assert.deepEqual([device.ip, device.mac, device.random, device.firstSeen, device.lastSeen, device.today, device.days], [null, null, null, null, null, null, []]);
+  assert.doesNotMatch(JSON.stringify(page), /192\.168|00:1a|da:a1/);
+});
+
+test("in guest mode MAC-like, Cisco-dotted, 12-hex and IPv4-like text is taken out of names from AdGuard or Tailscale, never out of Phil's names", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { scoutPath, tracker } = await setUp(at);
+  const four = { ip: "192.168.50.42", mac: "00:1a:2b:00:11:66", state: "reachable" };
+  const five = { ip: "192.168.50.43", mac: "00:1a:2b:00:11:77", state: "reachable" };
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box, { ...telly, state: "reachable" }, four, five]));
+  await tracker.check();
+  const ids = Object.fromEntries((await tracker.page(false)).devices.map((device) => [device.ip, device.id]));
+  assert.equal(await tracker.name(ids["192.168.50.40"], "Den 10-0-0-1", "console"), "ok");
+  const seen = (name: string, address: string) => ({ name, addresses: [address], adguard: true, tailscale: false, online: null, lastSeen: null, os: null, kind: "other" as const, queries: 1, blocked: 0, topBlocked: [] });
+  const network: NetworkPage = { kind: "network", guest: false, adguard: { state: "ok", why: null, queries: 1, blocked: 0, statsHours: 24, logCapped: false }, tailscale: { state: "off", why: null }, devices: [seen("Chromecast-AABBCC001122", "192.168.50.31"), seen("printer-192-168-50-41", "192.168.50.41"), seen("esp_aa:bb:cc:00:11:22 (aabb.ccdd.eeff)", "192.168.50.42"), seen("192_168_50_43", "192.168.50.43")] };
+  const ipOf = Object.fromEntries(Object.entries(ids).map(([ip, id]) => [id, ip]));
+  const names = (page: DevicesPage) => Object.fromEntries(page.devices.map((device) => [ipOf[device.id], device.name]));
+  assert.deepEqual(names(await tracker.page(true, async () => network)), {
+    "192.168.50.31": "Chromecast",
+    "192.168.50.40": "Den 10-0-0-1",
+    "192.168.50.41": "printer",
+    "192.168.50.42": "esp",
+    "192.168.50.43": unnamed,
+  });
+  const open = names(await tracker.page(false, async () => network));
+  assert.equal(open["192.168.50.31"], "Chromecast-AABBCC001122", "outside guest mode nothing is taken out");
+});
+
+test("naming refuses a bad kind, an unknown id or words that tidy to nothing; an empty name clears it", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { scoutPath, tracker } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [box]));
+  await tracker.check();
+  const id = (await tracker.page(false)).devices[0].id;
+  assert.equal(await tracker.name(id, "Xbox", "toaster"), "bad");
+  assert.equal(await tracker.name(id, 7, "tv"), "bad");
+  assert.equal(await tracker.name(id, "\u200b\u0000", "tv"), "bad");
+  assert.equal(await tracker.name("000000000000", "Xbox", "tv"), "unknown");
+  assert.equal(await tracker.name(id, "  Xbox  ", undefined), "ok");
+  assert.deepEqual([(await tracker.page(false)).devices[0].name, (await tracker.page(false)).devices[0].kind], ["Xbox", "other"]);
+  assert.equal(await tracker.name(id, "", undefined), "ok");
+  assert.deepEqual((await tracker.page(false)).devices[0].named, false);
+});
+
+test("a name that can't be saved is undone and says so", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const dir = await folder();
+  const scoutPath = join(dir, "scout.json");
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [box]));
+  const tracker = createDevices({ scoutPath, file: join(dir, "devices.json"), namesFile: join(dir, "names.json"), now: () => at, save: async (file) => { if (file.endsWith("names.json")) throw new Error("disk full"); } });
+  await tracker.check();
+  const id = (await tracker.page(false)).devices[0].id;
+  assert.equal(await tracker.name(id, "Xbox", "console"), "not saved");
+  assert.equal((await tracker.page(false)).devices[0].named, false);
+});
+
+test("what's tracked and named survives a restart", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { dir, scoutPath, tracker } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [box]));
+  await tracker.check();
+  const id = (await tracker.page(false)).devices[0].id;
+  await tracker.name(id, "Xbox", "console");
+  const again = createDevices({ scoutPath, file: join(dir, "data", "devices.json"), namesFile: join(dir, "data", "names.json"), now: () => at });
+  const page = await again.page(false);
+  assert.deepEqual([page.devices[0].id, page.devices[0].name, page.devices[0].firstSeen], [id, "Xbox", "2026-11-29T12:00:00.000Z"]);
+});
+
+test("a scout file older than 12 minutes isn't merged and shows as stale, with online unknown", async () => {
+  const { scoutPath, tracker } = await setUp(Date.parse("2026-11-29T12:20:00.000Z"));
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [box]));
+  await tracker.check();
+  const page = await tracker.page(false);
+  assert.deepEqual([page.scout.state, page.devices.length], ["stale", 0]);
+  assert.match(page.scout.why ?? "", /home-hub-scout@<user>\.timer/);
+});
+
+test("logs hold counts and fixed words only, never an address or a name", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { scoutPath, tracker, logs } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box]));
+  await tracker.check();
+  const id = (await tracker.page(false)).devices[0].id;
+  await tracker.name(id, "Secret Name", "phone");
+  assert.ok(logs.length >= 2);
+  assert.doesNotMatch(JSON.stringify(logs), /192\.168|00:1a|da:a1|Secret|[0-9a-f]{12}/);
+  for (const [facts] of logs) for (const value of Object.values(facts)) assert.ok(typeof value === "number" || /^[a-z ]+$/.test(value), String(value));
+});
+
+test("the scout's state says why in fixed words", () => {
+  const now = Date.parse("2026-11-29T12:00:30.000Z");
+  assert.deepEqual(scoutView(null, now).state, "failed");
+  assert.deepEqual(scoutView({ state: "failed", why: scoutWhys.notYet }, now), { state: "failed", why: scoutWhys.notYet, at: null, ping: "off", pingWhy: null, answered: null, others: [] });
+  const pingless = scoutView(readScoutText(scoutFile("2026-11-29T12:00:00Z", [box], { at: "2026-11-29T12:00:00Z", ok: false, why: "ping-not-allowed" }), now), now);
+  assert.deepEqual([pingless.state, pingless.ping, pingless.pingWhy], ["ok", "failed", "Ubuntu's ping_group_range doesn't let the scout ping"]);
+  const pinged = scoutView(readScoutText(scoutFile("2026-11-29T12:00:00Z", [box], { at: "2026-11-29T12:00:00Z", ok: true, sent: 253, answered: ["192.168.50.40"] }), now), now);
+  assert.deepEqual([pinged.ping, pinged.answered], ["ok", 1]);
+});
+
+type Shape = string | readonly string[] | { orNull: Shape } | { list: Shape; most: number } | { [key: string]: Shape };
+
+const instant = { orNull: "instant" } as const;
+const hubShape: Shape = {
+  kind: ["devices"],
+  guest: "boolean",
+  scout: { state: ["ok", "stale", "failed"], why: { orNull: "text80" }, at: instant, ping: ["off", "ok", "failed"], pingWhy: { orNull: "text80" }, answered: { orNull: "count" }, others: { list: "part", most: 16 } },
+  counts: { known: "count", online: "count", newToday: "count", named: "count" },
+  devices: {
+    list: {
+      id: "id",
+      name: "name",
+      named: "boolean",
+      kind: deviceKinds,
+      online: { orNull: "boolean" },
+      firstSeen: instant,
+      lastSeen: instant,
+      today: { orNull: "hours" },
+      days: { list: { date: "date", hours: "hours" }, most: 7 },
+      ip: { orNull: "ip" },
+      mac: { orNull: "mac" },
+      random: { orNull: "boolean" },
+    },
+    most: mostShown,
+  },
+};
+
+function fits(value: unknown, shape: Shape, where: string): void {
+  if (Array.isArray(shape)) return assert.ok(shape.includes(value as string), `${where}: ${String(value)}`);
+  if (typeof shape === "string") {
+    const ok = {
+      text80: typeof value === "string" && value.length > 0 && value.length <= 80,
+      name: typeof value === "string" && value.length > 0 && value.length <= 32,
+      instant: typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value),
+      date: typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value),
+      hours: typeof value === "string" && /^[01]{24}$/.test(value),
+      id: typeof value === "string" && /^[0-9a-f]{12}$/.test(value),
+      ip: typeof value === "string" && /^\d{1,3}(\.\d{1,3}){3}$/.test(value),
+      mac: typeof value === "string" && /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(value),
+      part: typeof value === "string" && /^[a-z]{1,16}$/.test(value),
+      boolean: typeof value === "boolean",
+      count: typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1000,
+    }[shape];
+    return assert.ok(ok, `${where}: ${JSON.stringify(value)} is not ${shape}`);
+  }
+  const record = shape as Record<string, Shape>;
+  if ("orNull" in record) return value === null ? undefined : fits(value, record.orNull, where);
+  if ("list" in record && "most" in record && Object.keys(record).length === 2) {
+    assert.ok(Array.isArray(value) && value.length <= (record.most as unknown as number), `${where} is a list of at most ${String(record.most)}`);
+    return (value as unknown[]).forEach((one, i) => fits(one, record.list, `${where}[${i}]`));
+  }
+  assert.ok(typeof value === "object" && value !== null && !Array.isArray(value), `${where} is an object`);
+  assert.deepEqual(Object.keys(value).sort(), Object.keys(record).sort(), `${where} has exactly the keys the hub takes`);
+  for (const key of Object.keys(record)) fits((value as Record<string, unknown>)[key], record[key], `${where}.${key}`);
+}
+
+function fixturePage(): DevicesPage {
+  const at = "2026-11-29T12:00:00.000Z";
+  let state = mergeSeen(emptyState, [{ ip: "192.168.50.31", mac: "da:a1:19:00:11:22", state: "reachable" }, { ip: "192.168.50.40", mac: "00:1a:2b:00:11:33", state: "reachable" }], "2026-11-29T08:00:00.000Z", counter()).state;
+  state = mergeSeen(state, [{ ip: "192.168.50.40", mac: "00:1a:2b:00:11:33", state: "reachable" }, { ip: "192.168.50.52", mac: "00:1a:2b:00:11:55", state: "reachable" }], at, counter()).state;
+  const read = readScoutText(scoutFile(at.replace(".000", ""), [{ ip: "192.168.50.40", mac: "00:1a:2b:00:11:33", state: "reachable" }, { ip: "192.168.50.52", mac: "00:1a:2b:00:11:55", state: "reachable" }], { at: at.replace(".000", ""), ok: true, sent: 253, answered: ["192.168.50.40"] }), Date.parse(at));
+  return devicesPage(state, { aaaaaaaaaaa2: { name: "Xbox", kind: "console" } }, read, new Map([["192.168.50.52", { name: "living-room-tv", guestName: "living-room-tv", kind: "tv" }]]), false, Date.parse(at) + 30_000);
+}
+
+test("every devices page has exactly the keys and types of the fixture in hub/wall-devices.test.js, so the wall takes it", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { scoutPath, tracker } = await setUp(at);
+  const pages: DevicesPage[] = [fixturePage(), await tracker.page(false)];
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, box]));
+  await tracker.check();
+  pages.push(await tracker.page(false), await tracker.page(true));
+  for (const [i, page] of pages.entries()) fits(page, hubShape, `page ${i}`);
+  assert.deepEqual(fixturePage(), pastedFixture, "the fixture pasted in hub/wall-devices.test.js is this page, so update both together");
+});
+
+const pastedFixture: DevicesPage = {"kind":"devices","guest":false,"scout":{"state":"ok","why":null,"at":"2026-11-29T12:00:00.000Z","ping":"ok","pingWhy":null,"answered":1,"others":[]},"counts":{"known":3,"online":2,"newToday":3,"named":1},"devices":[{"id":"aaaaaaaaaaa2","name":"Xbox","named":true,"kind":"console","online":true,"firstSeen":"2026-11-29T08:00:00.000Z","lastSeen":"2026-11-29T12:00:00.000Z","today":"000000001000100000000000","days":[{"date":"2026-11-23","hours":"000000000000000000000000"},{"date":"2026-11-24","hours":"000000000000000000000000"},{"date":"2026-11-25","hours":"000000000000000000000000"},{"date":"2026-11-26","hours":"000000000000000000000000"},{"date":"2026-11-27","hours":"000000000000000000000000"},{"date":"2026-11-28","hours":"000000000000000000000000"},{"date":"2026-11-29","hours":"000000001000100000000000"}],"ip":"192.168.50.40","mac":"00:1a:2b:00:11:33","random":false},{"id":"aaaaaaaaaaa3","name":"living-room-tv","named":false,"kind":"tv","online":true,"firstSeen":"2026-11-29T12:00:00.000Z","lastSeen":"2026-11-29T12:00:00.000Z","today":"000000000000100000000000","days":[{"date":"2026-11-23","hours":"000000000000000000000000"},{"date":"2026-11-24","hours":"000000000000000000000000"},{"date":"2026-11-25","hours":"000000000000000000000000"},{"date":"2026-11-26","hours":"000000000000000000000000"},{"date":"2026-11-27","hours":"000000000000000000000000"},{"date":"2026-11-28","hours":"000000000000000000000000"},{"date":"2026-11-29","hours":"000000000000100000000000"}],"ip":"192.168.50.52","mac":"00:1a:2b:00:11:55","random":false},{"id":"aaaaaaaaaaa1","name":"Unnamed device","named":false,"kind":"other","online":false,"firstSeen":"2026-11-29T08:00:00.000Z","lastSeen":"2026-11-29T08:00:00.000Z","today":"000000001000000000000000","days":[{"date":"2026-11-23","hours":"000000000000000000000000"},{"date":"2026-11-24","hours":"000000000000000000000000"},{"date":"2026-11-25","hours":"000000000000000000000000"},{"date":"2026-11-26","hours":"000000000000000000000000"},{"date":"2026-11-27","hours":"000000000000000000000000"},{"date":"2026-11-28","hours":"000000000000000000000000"},{"date":"2026-11-29","hours":"000000001000000000000000"}],"ip":"192.168.50.31","mac":"da:a1:19:00:11:22","random":true}]};

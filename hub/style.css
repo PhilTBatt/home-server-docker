@@ -474,6 +474,69 @@ details details {
   flex-shrink: 0;
 }
 
+.home-devices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.home-devices li p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.home-devices li.here strong {
+  color: var(--mint);
+}
+
+.home-devices li > button {
+  flex-shrink: 0;
+}
+
+.home-device-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.home-device-form input {
+  flex: 1 1 140px;
+  margin: 0;
+}
+
+.home-device-form select {
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+.home-device-form select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.updates-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .button-link {
   display: inline-flex;
   align-items: center;

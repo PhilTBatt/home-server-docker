@@ -17,6 +17,7 @@ import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { mediaView, readMediaPage } from "./wall-media.js";
 import { githubView, readGithubPage } from "./wall-github.js";
+import { devicesNote, devicesView, readDevicesPage } from "./wall-devices.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { arrivedOf } from "./wall-home.js";
 import { fireflyView, isWallNotes, londonDayOf } from "./wall-fireflies.js";
@@ -63,7 +64,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 export const keepOutMs = 1_000;
 
@@ -612,13 +613,14 @@ function showCard(now) {
   const mediaShown = showMedia(open, now);
   const weatherShown = showWeather(open, now);
   const githubShown = showGithub(open, now);
+  const devicesShown = showDevices(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
   const memoryShown = showMemory(open, now);
   const wifiShown = showWifi(open, now);
   const skyShown = showSky(open, now);
-  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
+  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || builtShown || modesShown || wifiShown || skyShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3729,4 +3731,56 @@ if (new URLSearchParams(window.location.search).get("debug") === "1") {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showDevices(open, now) {
+  const box = byId("devices-page");
+  const read = open?.page.id === "devices" ? readDevicesPage(detailsShown(detail, "devices", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("dv-shown", shown);
+  box.hidden = !shown;
+  if (open === null || read === null) return false;
+  setText(byId("dv-by"), byLine(open.page.by) || "On the wall");
+  byId("dv-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = devicesView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("dv-online"), view.online);
+  setText(byId("dv-online-label"), view.onlineLabel);
+  setText(byId("dv-known"), view.known);
+  setText(byId("dv-sub"), view.sub);
+  setText(byId("dv-empty"), view.empty);
+  byId("dv-empty").hidden = view.empty === "";
+  setText(byId("dv-more"), view.more);
+  const scout = byId("dv-scout");
+  setText(scout, view.scout);
+  scout.className = `dv-scout dv-s-${view.scoutState}`;
+  setText(byId("dv-guest"), [view.guest, view.dropped].filter((one) => one !== "").join(" "));
+  setText(byId("dv-note"), devicesNote);
+  byId("dv-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const one = made("div", `dv-tile dv-${tile.online}${tile.fresh ? " dv-fresh" : ""}`);
+      const kind = made("span", "dv-kind");
+      const dot = made("span", "dv-dot");
+      dot.setAttribute("aria-hidden", "true");
+      kind.append(dot, line("dv-kind-word", tile.kindWord));
+      one.append(kind, line("dv-name", tile.name));
+      if (tile.address !== "") one.append(line("dv-addr", tile.address));
+      if (tile.seen !== "") one.append(line("dv-line", tile.seen));
+      if (tile.hours !== null) {
+        const hours = made("div", "dv-hours");
+        hours.setAttribute("aria-hidden", "true");
+        hours.append(...tile.hours.map((was) => made("span", was ? "dv-hour dv-was" : "dv-hour")));
+        one.append(hours);
+      }
+      return one;
+    }),
+  );
+  return true;
 }

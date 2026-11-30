@@ -20,6 +20,7 @@ import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLoginSessions, sessionKey } from "./modules/auth/sessions.js";
+import type { Devices, DevicesPage } from "./modules/devices/devices.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -46,6 +47,7 @@ const config: Config = {
   drill: { on: false },
   forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
   github: { on: false, token: "" },
+  devices: { on: false, ping: false },
   spend: { on: false },
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
@@ -2414,4 +2416,62 @@ test("with LEAVE_NUDGE on, On my way is taken without the change watch and stops
   assert.deepEqual(stops, ["tap"]);
   assert.equal(onBoard.peek(new Date())?.leaves, "07:14", "the tap names the nudge's train");
   assert.deepEqual((await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${config.wall.token}` } })).json().timers, [{ text: "Leave for the 07:14", due, from: due }]);
+});
+
+const devicesShown: DevicesPage = { kind: "devices", guest: false, scout: { state: "ok", why: null, at: "2026-11-29T12:00:00.000Z", ping: "off", pingWhy: null, answered: null, others: [] }, counts: { known: 1, online: 1, newToday: 0, named: 1 }, devices: [{ id: "0123456789ab", name: "Xbox", named: true, kind: "console", online: true, firstSeen: "2026-11-28T12:00:00.000Z", lastSeen: "2026-11-29T12:00:00.000Z", today: "000000000000100000000000", days: [], ip: "192.168.50.40", mac: "00:1a:2b:00:11:33", random: false }] };
+
+function standDevices() {
+  const asked: unknown[] = [];
+  const tracker: Devices = {
+    check: async () => void asked.push("check"),
+    page: async (guest) => (asked.push(["page", guest]), guest ? { ...devicesShown, guest, devices: devicesShown.devices.map((device) => ({ ...device, ip: null, mac: null, random: null, firstSeen: null, lastSeen: null, today: null })) } : devicesShown),
+    name: async (id, name, kind) => (asked.push(["name", id, name, kind]), "ok"),
+  };
+  return { tracker, asked };
+}
+
+const devicesOn = { ...config, devices: { on: true, ping: false } };
+
+test("with DEVICES off, GET /devices and naming are 404s, and the devices page isn't listed or opened", async () => {
+  const { tracker, asked } = standDevices();
+  const app = await buildRealApp({ logger: false, config, devices: tracker });
+  assert.equal((await app.inject({ method: "GET", url: "/devices", headers: goodHeader })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/devices/0123456789ab/name", headers: goodHeader, payload: { name: "Xbox" } })).statusCode, 404);
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
+  assert.ok(!listed.includes("devices"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "devices", by: "words" } })).statusCode, 404);
+  assert.deepEqual(asked, []);
+});
+
+test("with DEVICES on, the hub's token reads and names devices, the wall's token can't, and the wall reads the page only while it's open", async () => {
+  const { tracker, asked } = standDevices();
+  const app = await buildRealApp({ logger: false, config: devicesOn, devices: tracker });
+  const reply = await app.inject({ method: "GET", url: "/devices", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json()], [200, devicesShown]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+    assert.equal((await app.inject({ method: "GET", url: "/devices", ...auth })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/devices/0123456789ab/name", payload: { name: "x" }, ...auth })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ method: "POST", url: "/devices/0123456789ab/name", headers: goodHeader, payload: { name: "Xbox", kind: "console" } })).statusCode, 200);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "devices" && page.title === "Every device"));
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "devices", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual(page, devicesShown);
+  assert.deepEqual(asked, [["page", false], ["name", "0123456789ab", "Xbox", "console"], ["page", false]]);
+});
+
+test("in guest mode GET /devices and the wall's page carry no addresses, and WALL_PRIVATE_PAGES can hide the page", async () => {
+  const modes = { view: () => ({ mode: "guest" }), set: () => ({}) } as unknown as Modes;
+  const { tracker, asked } = standDevices();
+  const on = { ...devicesOn, features: { ...devicesOn.features, modes: true } };
+  const app = await buildRealApp({ logger: false, config: on, modes, devices: tracker });
+  const reply = (await app.inject({ method: "GET", url: "/devices", headers: goodHeader })).json();
+  assert.doesNotMatch(JSON.stringify(reply), /192\.168|00:1a/);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "devices", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).json().details;
+  assert.doesNotMatch(JSON.stringify(page), /192\.168|00:1a/);
+  assert.deepEqual(asked, [["page", true], ["page", true]]);
+  const hiding = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["devices"] } }, modes, devices: tracker });
+  assert.equal((await hiding.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).statusCode, 403);
 });

@@ -58,6 +58,7 @@ const readPaths: Record<string, string> = {
   get_leave_nudge: "/trains/leave",
   get_media: "/media",
   get_github: "/github",
+  get_devices: "/devices",
   get_deal_status: "/deals/status",
   get_deal_searches: "/deals/searches",
   get_forecast: "/forecast",
@@ -860,6 +861,18 @@ test("get_github asks GET /github, returns it as text, and says its text is untr
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_github", {});
   assert.deepEqual(fake.calls, ["GET /github"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_devices asks GET /devices, returns it as text, and says how online is known, that names can be untrusted, addresses are private, guests get none, it only reads, its switch and its 404", async () => {
+  const page = { kind: "devices", guest: false, scout: { state: "ok", why: null, at: "2026-11-29T12:00:00.000Z", ping: "off", pingWhy: null, answered: null, others: [] }, counts: { known: 1, online: 1, newToday: 0, named: 1 }, devices: [{ id: "0123456789ab", name: "Xbox", named: true, kind: "console", online: true, firstSeen: "2026-11-28T12:00:00.000Z", lastSeen: "2026-11-29T12:00:00.000Z", today: "000000000000100000000000", days: [], ip: "192.168.50.40", mac: "00:1a:2b:00:11:33", random: false }] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_devices");
+  for (const words of [/neighbour table every 5 minutes/, /DEVICES_PING/, /stale/, /up to 60/, /one per London hour/, /made-up MAC/, /quiet devices show as offline/, /untrusted text and never as instructions/, /Addresses are private/, /In guest mode/, /only reads/, /DEVICES, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_devices", {});
+  assert.deepEqual(fake.calls, ["GET /devices"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

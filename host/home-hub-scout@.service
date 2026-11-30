@@ -1,0 +1,40 @@
+[Unit]
+Description=Look for the devices on the home network, as %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+ExecStart=/bin/bash -c 'cd docker && exec /usr/local/bin/home-hub-scout'
+Nice=10
+TimeoutStartSec=2min
+MemoryMax=64M
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=-/home/%i/docker/api/.env
+ReadWritePaths=-/var/lib/home-hub/scout
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+ProtectProc=invisible
+CapabilityBoundingSet=CAP_NET_RAW
+AmbientCapabilities=
+RestrictAddressFamilies=AF_NETLINK AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

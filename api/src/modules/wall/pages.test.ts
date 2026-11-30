@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, takesWordsFrom, wallPages, wordsNow } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
-  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather", "github", "memory", "built", "modes", "remember", "wifi", "sky"]);
+  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather", "github", "memory", "built", "modes", "remember", "wifi", "sky", "devices"]);
   assert.equal(new Set(pageIds).size, pageIds.length);
-  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky"], "the brain's, the network's, the media page's, the weather page's, the GitHub page's, the built page's, the modes page's, the remember page's, the memory page's, the Wi-Fi page's and the sky page's details are only given while their page is open");
+  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices"], "the brain's, the network's, the media page's, the weather page's, the GitHub page's, the built page's, the modes page's, the remember page's, the memory page's, the Wi-Fi page's, the sky page's and the devices page's details are only given while their page is open");
   const said = wordsNow(wallPages, () => false).flatMap((page) => page.say);
   assert.equal(new Set(said).size, said.length, "no two pages share words, once a page that takes words has taken them");
   for (const words of said) assert.match(words, /^(?:show me|put|what's on|what's new|what's the|what do i) [a-z' ]{2,40}[a-z]$/, words);
@@ -14,6 +14,7 @@ test("the wall's pages are one list, each with a short name, a title and the wor
   assert.deepEqual(wallPages.find((page) => page.id === "media")?.say, ["what's new to watch", "show me the media", "show me what's new to watch"]);
   assert.deepEqual(wallPages.find((page) => page.id === "weather"), { id: "weather", title: "The weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"] });
   assert.deepEqual(wallPages.find((page) => page.id === "built"), { id: "built", title: "The page Jarvis made", say: ["show me the page you made", "show me that page again"] });
+  assert.deepEqual(wallPages.find((page) => page.id === "devices"), { id: "devices", title: "Every device", say: ["show me every device", "show me all my devices", "what's on the wifi"] });
   assert.deepEqual(wallPages.find((page) => page.id === "github"), { id: "github", title: "Your GitHub", say: ["show me my github", "show me github", "show me my repos"] });
   assert.deepEqual(wallPages.find((page) => page.id === "memory"), { id: "memory", title: "What's using the memory", say: ["show me the memory", "show me what's using the memory", "show me the swap"] });
   assert.deepEqual(wallPages.find((page) => page.id === "wifi"), { id: "wifi", title: "Join the Wi-Fi", say: ["show me the wi fi code", "show me the wifi code", "show me the wi fi", "show me the wifi", "show me the wi fi password", "show me the wifi password"] }, "Jarvis hears Wi-Fi as wi fi or wifi, and a page's words have no hyphens");

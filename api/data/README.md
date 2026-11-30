@@ -15,3 +15,4 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `image-updates.json`: the last check's digests and what the phone was told (`UPDATE_WATCH`, record 0126), mode 600.
 - `deck/presses.json`: press counts per button id (`DECK`), mode 600.
 - `office-days.json`: one-off office or home days (`OFFICE_DAYS`): dates and yes or no only, mode 600.
+- `devices/devices.json` and `devices/names.json`: devices seen (MAC and IP addresses) and your names for them (`DEVICES`, record 0135), mode 600.

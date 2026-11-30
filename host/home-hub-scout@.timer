@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for the devices on the home network every 5 minutes, as %i
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/5
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

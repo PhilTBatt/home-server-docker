@@ -1,7 +1,13 @@
 import type { Config, Features } from "../../config.js";
 
-export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; explain?: true };
+const shownSources = {
+  devices: (config: Config) => config.devices.on,
+} satisfies Record<string, (config: Config) => boolean>;
+
+export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;
 
 export function featuresShown(config: Config, loginSessions: boolean): ShownFeatures {
-  return { ...config.features, ...(loginSessions ? { loginSessions: true as const } : {}), ...(config.updateWatch?.on === true ? { imageUpdates: true as const } : {}), ...(config.deck !== undefined ? { deck: true as const } : {}), ...(config.nfc?.on === true ? { nfc: true as const } : {}), ...(config.explain?.on === true ? { explain: true as const } : {}) };
+  const shown: ShownFeatures = { ...config.features, ...(loginSessions ? { loginSessions: true as const } : {}), ...(config.updateWatch?.on === true ? { imageUpdates: true as const } : {}), ...(config.deck !== undefined ? { deck: true as const } : {}), ...(config.nfc?.on === true ? { nfc: true as const } : {}), ...(config.explain?.on === true ? { explain: true as const } : {}) };
+  for (const [key, on] of Object.entries(shownSources)) if (on(config)) shown[key as keyof typeof shownSources] = true;
+  return shown;
 }
