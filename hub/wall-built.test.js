@@ -210,7 +210,7 @@ test("the page's details are read every 3 seconds while it's open, so keep this 
 });
 
 test("on the map of maps, twelve kept pages and the made page fit in one wide panel above the key", () => {
-  const ids = ["train", "weather", "reminder", "music", "server", "health", "switches", "security", "code", "github", "backup", "alerts", "how", "brain", "timeline", "today", "pages", "phone", "network", "media", "deals"];
+  const ids = ["train", "weather", "reminder", "music", "server", "health", "switches", "security", "code", "github", "memory", "backup", "alerts", "how", "brain", "timeline", "today", "pages", "phone", "network", "media", "deals"];
   const kept = ["kepta", "keptb", "keptc", "keptd", "kepte", "keptf", "keptg", "kepth", "kepti", "keptj", "keptk", "keptl"];
   const pages = [...ids, "built", ...kept].map((id) => ({ id, title: `Page ${id}`, say: `show me ${id}`, full: true, private: false }));
   const view = pageMapView({ kind: "pages", pages, guest: false, hidden: 0 });

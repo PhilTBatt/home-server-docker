@@ -11125,3 +11125,259 @@ body.big-timer .jarvis .moons {
   font-size: 14px;
   color: var(--soft);
 }
+
+.mem-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+}
+
+.mem-page[hidden] {
+  display: none;
+}
+
+.stage.mem-shown > .system,
+.stage.mem-shown > .jarvis,
+.stage.mem-shown > .top,
+.stage.mem-shown > .clock,
+.stage.mem-shown > .middle,
+.stage.mem-shown > .morning,
+.stage.mem-shown > .quiet {
+  opacity: 0;
+}
+
+.mem-top {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mem-by {
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.mem-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.mem-head {
+  position: absolute;
+  left: 32px;
+  top: 96px;
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mem-headline {
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+
+.mem-page.mem-warn .mem-headline {
+  color: var(--warm);
+}
+
+.mem-page.mem-quiet .mem-headline {
+  color: var(--muted);
+}
+
+.mem-sub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--soft);
+}
+
+.mem-meters {
+  position: absolute;
+  left: 32px;
+  top: 268px;
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.mem-meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 6px;
+}
+
+.mem-meter-label {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mem-meter-value {
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 500;
+  text-align: right;
+  grid-row: span 2;
+  align-self: center;
+}
+
+.mem-meter-sub {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.mem-meter-track {
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.mem-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--mint);
+}
+
+.mem-meter.mem-t-warn .mem-meter-value {
+  color: var(--warm);
+}
+
+.mem-meter.mem-t-warn .mem-meter-fill {
+  background: var(--warm);
+}
+
+.mem-meter.mem-t-quiet .mem-meter-value {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.mem-rows {
+  position: absolute;
+  left: 488px;
+  right: 32px;
+  top: 96px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mem-row {
+  display: grid;
+  grid-template-columns: 160px 1fr 140px;
+  align-items: center;
+  column-gap: 16px;
+  height: 46px;
+}
+
+.mem-row-name {
+  font-size: 16px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mem-row-track {
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.mem-row-bar {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--blue);
+}
+
+.mem-row.mem-first .mem-row-bar {
+  background: var(--mint);
+}
+
+.mem-page.mem-warn .mem-row.mem-first .mem-row-bar {
+  background: var(--warm);
+}
+
+.mem-row-value {
+  text-align: right;
+  font-family: var(--heading);
+  font-size: 17px;
+}
+
+.mem-row-share {
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 8px;
+}
+
+.mem-empty {
+  position: absolute;
+  left: 488px;
+  top: 96px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.mem-empty[hidden] {
+  display: none;
+}
+
+.mem-note {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 22px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.mem-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mem-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mem-page {
+    animation: none;
+  }
+
+  .mem-left {
+    transition: none;
+  }
+}

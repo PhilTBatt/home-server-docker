@@ -28,6 +28,7 @@ import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
+import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
@@ -55,7 +56,7 @@ export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
 export const bigTimerSpot = { x: 1060, y: 590, scale: 0.5 };
 export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
-export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "gh-shown", "networked", "watching-media", "weathered"];
+export const fullPages = ["rem-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 export const keepOutMs = 1_000;
 
 /**
@@ -572,7 +573,8 @@ function showCard(now) {
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
-  if (mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || rememberShown) {
+  const memoryShown = showMemory(open, now);
+  if (memoryShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || builtShown || modesShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1583,6 +1585,60 @@ function showNetwork(open, now) {
           }),
         );
       return [node, label];
+    }),
+  );
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showMemory(open, now) {
+  const box = byId("memory");
+  const got = open?.page.id === "memory" ? detailsShown(detail, "memory", Date.now()) : null;
+  const shown = open !== null && isMemoryPage(got);
+  stage.classList.toggle("mem-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isMemoryPage(got)) return false;
+  setText(byId("mem-by"), byLine(open.page.by) || "On the wall");
+  byId("mem-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageShownMs})`;
+  const view = memoryView(got);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("mem-warn", view.tone === "warn");
+  box.classList.toggle("mem-quiet", view.tone === "quiet");
+  setText(byId("mem-headline"), view.headline);
+  setText(byId("mem-sub"), view.sub);
+  setText(byId("mem-note"), view.note);
+  setText(byId("mem-empty"), view.empty);
+  byId("mem-empty").hidden = view.empty === "";
+  byId("mem-meters").replaceChildren(
+    ...view.meters.map((meter) => {
+      const one = made("div", `mem-meter mem-t-${meter.tone}`);
+      const track = made("span", "mem-meter-track");
+      track.setAttribute("aria-hidden", "true");
+      const fill = made("span", "mem-meter-fill");
+      fill.style.width = `${meter.pct ?? 0}%`;
+      track.append(fill);
+      one.append(line("mem-meter-label", meter.label), line("mem-meter-value", meter.value), line("mem-meter-sub", meter.sub), track);
+      return one;
+    }),
+  );
+  byId("mem-rows").replaceChildren(
+    ...view.rows.map((row) => {
+      const one = made("li", `mem-row${row.top ? " mem-first" : ""}`);
+      const track = made("span", "mem-row-track");
+      track.setAttribute("aria-hidden", "true");
+      const bar = made("span", "mem-row-bar");
+      bar.style.width = `${row.width}%`;
+      track.append(bar);
+      const value = line("mem-row-value", row.value);
+      value.append(line("mem-row-share", row.share));
+      one.append(line("mem-row-name", row.name), track, value);
+      return one;
     }),
   );
   return true;

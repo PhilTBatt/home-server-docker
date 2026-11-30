@@ -1,10 +1,11 @@
 import { askJson, isObject, SourceFailed, whyOf, type Ask } from "../network/ask.js";
 import { tidyText } from "../network/network.js";
 import type { BeszelSettings } from "./settings.js";
+import { swapOf } from "./swap.js";
 import type { Beszel, BeszelContainer, BeszelHost, BeszelRead, ContainerHealth, Temperature } from "./types.js";
 
 export type BeszelFacts = Record<string, number | string>;
-export type BeszelOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: BeszelFacts) => void };
+export type BeszelOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: BeszelFacts) => void; swap?: boolean };
 
 export const keptMs = 30_000;
 export const signInAgainMs = 60_000;
@@ -246,7 +247,8 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
       }),
     ]);
     const at = now();
-    return { source: { state: "ok", why: null }, host: hostOf(system, stats, at), ...containersOf(containers, id, at) };
+    const host = hostOf(system, stats, at);
+    return { source: { state: "ok", why: null }, host: options.swap === true ? { ...host, swap: swapOf(stats, at) } : host, ...containersOf(containers, id, at) };
   };
 
   const readHeld = async (value: string): Promise<BeszelRead> => {

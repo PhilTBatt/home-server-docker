@@ -29,6 +29,8 @@ import { createSessions } from "./modules/sessions/sessions.js";
 import { createEventFeed, createEventStore } from "./modules/events/feed.js";
 import { morningFor } from "./modules/morning/setup.js";
 import { createBeszel } from "./modules/beszel/read.js";
+import { createMemoryWatch, startMemoryWatch } from "./modules/memwatch/watch.js";
+import { sendToNtfy } from "./modules/notify/notifier.js";
 import { createKuma } from "./modules/kuma/read.js";
 import { createDrill } from "./modules/drill/read.js";
 import { startWatching } from "./modules/events/watch.js";
@@ -114,7 +116,7 @@ const morning = config.features.morning
     }, events)
   : undefined;
 
-const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") }) : undefined;
+const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: config.memoryWatch?.on === true }) : undefined;
 const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
 const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") }) : undefined;
 
@@ -232,6 +234,11 @@ if (config.diary?.on === true) {
   };
   runDiary();
   setInterval(runDiary, diaryTickMs);
+}
+
+if (beszel !== undefined && config.memoryWatch?.on === true) {
+  const log = (facts: Record<string, number | string>, line: string) => app.log.warn({ memoryWatch: facts }, line);
+  startMemoryWatch({ watch: createMemoryWatch({ send: (notification) => sendToNtfy(config.ntfyTopic, notification), log }), read: () => beszel.read(), log });
 }
 
 

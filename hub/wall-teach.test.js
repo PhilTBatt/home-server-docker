@@ -39,7 +39,7 @@ test("the card's elements are in wall.html, and its classes are its own in wall.
   for (const id of ["teach", "teach-title", "teach-what", "teach-say"]) assert.ok(html.includes(`id="${id}"`), id);
   assert.ok(html.includes('<section id="teach" class="teach-card" aria-label="A new patch" hidden>'));
   for (const name of ["teach-card", "teach-title", "teach-what", "teach-say"]) assert.equal(css.split(`.${name} {`).length, 2, name);
-  const own = css.slice(css.indexOf(".teach-card {"));
+  const own = css.slice(css.indexOf(".teach-card {"), css.indexOf("}", css.indexOf(".teach-say {")) + 1);
   assert.ok(!/animation|transition|box-shadow|filter|will-change/.test(own));
 });
 

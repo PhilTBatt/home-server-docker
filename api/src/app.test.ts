@@ -2219,3 +2219,31 @@ test("with PATTERNS on, only the hub's token reads and posts /patterns: the wall
   assert.deepEqual((await app.inject({ method: "POST", url: "/patterns/accept", headers: goodHeader, payload: { key: "bedtime" } })).json(), { done: "set the reminder 0000000e" });
   assert.deepEqual(seen, ["offer bedtime", "accept bedtime"]);
 });
+
+const memoryBeszel = { ...config.beszel, on: true, user: "hub@example.org", password: "fake-beszel-pass" };
+const memoryShown = { source: { state: "ok" as const, why: null }, host: { name: "home-server", status: "up" as const, cpu: 10, memoryPct: 80, diskPct: 40, load: null, hottest: null, temperatures: [], uptimeSeconds: 60, updates: null, agent: null, seenAt: "2026-11-28T11:59:40.000Z", swap: { totalMB: 2048, usedMB: 1900 } }, containers: [{ name: "jellyfin", health: "none" as const, status: "Up", cpu: 1, memoryMB: 900, image: "x", seenAt: "2026-11-28T11:59:40.000Z" }], dropped: 0, stale: 0 };
+
+test("with MEMORY_WATCH off, GET /memory-watch is a 404 and the memory page isn't listed or opened, even with Beszel on", async () => {
+  for (const on of [config, { ...config, beszel: memoryBeszel }]) {
+    const app = await buildRealApp({ logger: false, config: on, beszel: { read: async () => memoryShown } });
+    const reply = await app.inject({ method: "GET", url: "/memory-watch", headers: goodHeader });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The memory watch is switched off: set MEMORY_WATCH (and SERVER_BESZEL) to on in api/.env" }]);
+    const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
+    assert.ok(!listed.includes("memory") && listed.includes("server"));
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "memory", by: "words" } })).statusCode, 404);
+  }
+});
+
+test("with MEMORY_WATCH on, the hub's token reads GET /memory-watch, the wall's can't, and the wall reads the memory page only while it's open", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, beszel: memoryBeszel, memoryWatch: { on: true } }, beszel: { read: async () => memoryShown } });
+  const reply = await app.inject({ method: "GET", url: "/memory-watch", headers: goodHeader });
+  assert.equal(reply.statusCode, 200);
+  assert.equal(reply.headers["cache-control"], "no-store");
+  assert.deepEqual([reply.json().swapState, reply.json().top[0].name, reply.json().swap.pct], ["high", "jellyfin", 92.8]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/memory-watch", ...auth })).statusCode, 401);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "memory" && page.title === "What's using the memory"));
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/memory", cookies: { wall_token: wallToken } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "memory", by: "words" } })).statusCode, 200);
+  const page = (await app.inject({ method: "GET", url: "/wall/pages/memory", cookies: { wall_token: wallToken } })).json().details;
+  assert.deepEqual([page.kind, page.memoryPct, page.top.length, page.containersMB], ["memory", 80, 1, 900]);
+});

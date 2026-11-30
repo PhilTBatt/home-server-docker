@@ -411,3 +411,22 @@ test("PocketBase answers a lapsed token as a guest with no systems, so the hub s
   await reader.read();
   assert.equal(signIns(asked), 4);
 });
+
+test("with the memory watch's swap on, the host also carries the newest 1m stats' swap in MB; without it the host is as before, swap key and all", async (t) => {
+  const withSwap = { stats: { cpu: 12, mp: 54, dp: 61, t: { cpu_thermal: 54.2 }, la: [0.5, 0.4, 0.3], swap: [4 * 1024 ** 3, 3 * 1024 ** 3], s: 4, su: 3 }, created: pbDate(start - 40_000) };
+  const { url } = await standIn(t, { stats: [withSwap] });
+  const on = createBeszel(settingsFor(url), { now: () => start, swap: true });
+  const read = keep(await on.read());
+  assert.deepEqual(read.host?.swap, { totalMB: 4096, usedMB: 3072 });
+  const off = createBeszel(settingsFor(url), { now: () => start });
+  const plain = await off.read();
+  assert.equal(plain.host !== null && "swap" in plain.host, false);
+  assert.deepEqual({ ...read.host, swap: undefined }, { ...plain.host, swap: undefined });
+});
+
+test("with swap on and Beszel's system not up, the bare host has no swap read", async (t) => {
+  const { url } = await standIn(t, { systems: [system({ status: "down" })] });
+  const read = await createBeszel(settingsFor(url), { now: () => start, swap: true }).read();
+  assert.equal(read.source.state, "failed");
+  assert.equal(read.host !== null && "swap" in read.host, false);
+});

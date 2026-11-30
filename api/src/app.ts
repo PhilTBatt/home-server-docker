@@ -91,6 +91,9 @@ import { createGithub } from "./modules/github/read.js";
 import { github } from "./modules/github/routes.js";
 import type { Github } from "./modules/github/types.js";
 import { githubPage } from "./modules/wall/github.js";
+import { memoryWatch } from "./modules/memwatch/routes.js";
+import { memoryUse } from "./modules/memwatch/use.js";
+import { memoryPage } from "./modules/wall/memory.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -244,11 +247,13 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
   const mediaSettings = options.config.media;
   const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));
   app.register(mediaPageRoutes, { prefix: "/media", media: mediaReader, requests: options.config.media.requests, lookUp: mediaLookUp });
-  const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel") })) : undefined;
+  const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: options.config.memoryWatch?.on === true })) : undefined;
   app.register(containers, { prefix: "/containers", beszel: beszelReader });
   const githubReader = options.config.github.on ? (options.github ?? createGithub(options.config.github, { log: (facts) => app.log.info({ github: facts }, "read github") })) : undefined;
   app.register(github, { prefix: "/github", github: githubReader });
   const beszelRead = beszelReader === undefined ? undefined : () => beszelReader.read();
+  const memoryRead = beszelRead === undefined || options.config.memoryWatch?.on !== true ? undefined : beszelRead;
+  app.register(memoryWatch, { prefix: "/memory-watch", read: memoryRead });
   const kumaReader = options.config.kuma.on ? (options.kuma ?? createKuma(options.config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") })) : undefined;
   app.register(monitors, { prefix: "/monitors", kuma: kumaReader });
   const kumaRead = kumaReader === undefined ? undefined : () => kumaReader.read();
@@ -298,6 +303,7 @@ export async function buildApp(options: { logger: boolean; config: Config; dealW
     media: mediaReader === undefined ? undefined : async () => mediaReader.page(),
     weather: forecastReader === undefined || !options.config.wall.weather ? undefined : async () => weatherPage(forecastReader.read()),
     github: githubReader === undefined ? undefined : async () => githubPage(githubReader.read(), guestNow()),
+    memory: memoryRead === undefined ? undefined : async () => memoryPage(memoryUse(await memoryRead().catch(() => null))),
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
       const weather = showing?.cards.includes("weather") === true && forecastReader !== undefined && options.config.wall.weather ? weatherPage(forecastReader.read()) : null;

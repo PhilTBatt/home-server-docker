@@ -506,6 +506,16 @@ What it can and can't tell:
 
 The password goes only in `api/.env`. The email, password and token are never logged, never put in an error and never sent to the wall or the phone; the log has counts and how long a read took only.
 
+### The memory watch
+"What's using the memory" (say "show me the memory", "show me what's using the memory" or "show me the swap") shows which running containers use the most memory, biggest first, with the server's memory and swap beside them, and sends one phone warning a day when swap is over 75% (record 0125). It reads only what Beszel already gives the hub ("Container states", above), so it needs `SERVER_BESZEL=on`. One switch, off by default; with it off nothing changes: `GET /containers` and every page are as they were, `GET /memory-watch` is a 404 and the page isn't listed.
+- `MEMORY_WATCH`: `off` unless set, or `on` (only with `SERVER_BESZEL=on`), for the page, `GET /memory-watch` (the hub's token, never the wall's), `get_memory_watch` for Jarvis and Claude Code, the swap reading in `GET /containers`' host, and the swap warning.
+
+What it can and can't tell:
+- Each container's memory is Beszel's reading for it, and its share is of all the containers' memory, not of the server's: the server's own "in use" also counts the system and its cache, so the two don't add up.
+- Swap comes from Beszel's newest one-minute stats. Beszel leaves swap out when there's none, so a server with no swap shows "None set up"; stats older than 3 minutes show "Couldn't read it" and send nothing.
+- The warning goes when more than 75% of swap is used, at most once a London day, checked every 5 minutes. The day it went is kept in `api/data/memory-watch/sent.json` (mode 600), so a restart doesn't send it again. It isn't urgent, so bedtime holds it and `NOTIFY_BATCH` may batch it. It names the biggest container, which goes through ntfy.sh like the server's problem alerts.
+- The page shows container names to anyone in the room, as the health page does. Add `memory` to `WALL_PRIVATE_PAGES` to hide it in guest mode.
+
 ### Kuma's monitors
 The health page's Kuma card ("Pages on the wall", above; record 0106) and `GET /monitors` read the monitors on one of Uptime Kuma's status pages (`uptime.home`). A status page is Kuma's own public page, so the hub reads it with no key and sends nothing secret. One switch, off by default. With it off nothing changes: the health page is as it was, `GET /monitors` is a 404 that says so, and Kuma isn't asked. It needs the hub's token (never the wall's), and Claude Code and Jarvis read it with the `get_monitors` tool. Kuma keeps the status page's title, monitor list and incidents for 5 minutes and the heartbeats for 1 minute, and the hub keeps its read for 60 seconds on top, so a monitor's state can be up to two minutes old, and a new monitor, a renamed one or a new incident up to six.
 - `HEALTH_KUMA`: `off` unless set, or `on`, to read Kuma's status page: its title, each monitor's name, group, type, state (up, down, pending, maintenance or unknown, from its newest heartbeat), ping and 24-hour uptime, and an incident pinned on the page.

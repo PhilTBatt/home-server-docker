@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, takesWordsFrom, wallPages, wordsNow } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
-  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather", "github", "built", "modes", "remember"]);
+  assert.deepEqual(pageIds, ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "phone", "today", "network", "media", "weather", "github", "memory", "built", "modes", "remember"]);
   assert.equal(new Set(pageIds).size, pageIds.length);
-  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather", "github", "built", "modes", "remember"], "the brain's, the network's, the media page's, the weather page's, the GitHub page's, the built page's, the modes page's and the remember page's details are only given while their page is open");
+  assert.deepEqual([...openOnlyPages], ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory"], "the brain's, the network's, the media page's, the weather page's, the GitHub page's, the built page's, the modes page's and the remember page's details are only given while their page is open");
   const said = wordsNow(wallPages, () => false).flatMap((page) => page.say);
   assert.equal(new Set(said).size, said.length, "no two pages share words, once a page that takes words has taken them");
   for (const words of said) assert.match(words, /^(?:show me|put|what's on|what's new|what's the|what do i) [a-z' ]{2,40}[a-z]$/, words);
@@ -15,6 +15,7 @@ test("the wall's pages are one list, each with a short name, a title and the wor
   assert.deepEqual(wallPages.find((page) => page.id === "weather"), { id: "weather", title: "The weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"] });
   assert.deepEqual(wallPages.find((page) => page.id === "built"), { id: "built", title: "The page Jarvis made", say: ["show me the page you made", "show me that page again"] });
   assert.deepEqual(wallPages.find((page) => page.id === "github"), { id: "github", title: "Your GitHub", say: ["show me my github", "show me github", "show me my repos"] });
+  assert.deepEqual(wallPages.find((page) => page.id === "memory"), { id: "memory", title: "What's using the memory", say: ["show me the memory", "show me what's using the memory", "show me the swap"] });
   assert.deepEqual(wallPages.find((page) => page.id === "modes"), { id: "modes", title: "The modes", say: ["show me the modes", "show me my modes", "show me the wall's modes"] });
   for (const mode of ["normal", "guest", "bedtime", "gaming", "coding", "away"]) assert.ok(!said.some((words) => words.includes(`${mode} mode`)), `no page's words say "${mode} mode", which switches the mode`);
   for (const generic of ["what's on tonight", "show me what's new"]) assert.ok(!said.includes(generic), `"${generic}" is too general to open the media page`);

@@ -9,3 +9,4 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `nightly-tests.json`: the last night's tests (`NIGHTLY_TESTS`, record 0118): the London day, the run-tests chore's id, its state, which suites failed (fixed ids), whether it timed out, why it was missed (fixed words) and whether the phone was told. Never the tests' output. Readable only by the API.
 - `diary/written.json`: the last day the diary wrote (`DIARY`, record 0122), mode 600.
 - `patterns.json`: 14 days of counts, minutes and ids, and the last 8 days' offers (`PATTERNS`, record 0123), mode 600.
+- `memory-watch/sent.json`: the London day the swap warning last went (`MEMORY_WATCH`, record 0125).
