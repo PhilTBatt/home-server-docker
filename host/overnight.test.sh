@@ -68,6 +68,7 @@ fresh() {
   rm -rf "$work/home" "$work/root"
   mkdir -p "$work/home/.local/bin" "$work/home/overnight/queue" "$work/root/etc/home-hub-lab"
   echo home-hub-lab > "$work/root/etc/home-hub-lab/marker"
+  chmod 0644 "$work/root/etc/home-hub-lab/marker"
   printf '[url "%s"]\n\tinsteadOf = https://github.com/example/home-hub\n' "$work/source" > "$work/home/.gitconfig"
   cat > "$work/home/overnight/overnight.env" <<'SETTINGS'
 OVERNIGHT=on
@@ -139,6 +140,7 @@ check_has "a refusal is written as the night's report, with its reason only" '"r
 
 fresh
 echo lab > "$work/root/etc/home-hub-lab/marker"
+chmod 0644 "$work/root/etc/home-hub-lab/marker"
 check_has "a marker that says anything else is refused" "refused (not-lab)" "$(run)"
 fresh
 rm "$work/root/etc/home-hub-lab/marker"

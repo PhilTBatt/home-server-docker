@@ -27,7 +27,7 @@ if ! git -C "$repo" rev-parse --verify --quiet 6449d61^{commit} > /dev/null; the
 fi
 
 services_at() {
-  git -C "$repo" ls-tree -r --name-only "$1" | grep -E '(^|/)docker-compose(\.[a-z]+)?\.ya?ml$' | while read -r file; do
+  git -C "$repo" ls-tree -r --name-only "$1" | grep -E '(^|/)docker-compose(\.[a-z]+)?\.ya?ml$' | grep -vE '(^|/)docker-compose\.lab\.ya?ml$' | while read -r file; do
     git -C "$repo" show "$1:$file" | awk '/^services:/ { on = 1; next } /^[^ #]/ { on = 0 } on && /^  [a-zA-Z0-9_.-]+:[ \t]*$/ { sub(/^  /, ""); sub(/:.*/, ""); print }'
   done | sed 's/^uptime-kuma$/kuma/; s/^adguardhome$/adguard/' | sort -u | tr '\n' ' '
 }
