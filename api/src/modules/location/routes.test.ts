@@ -4,7 +4,7 @@ import { buildApp } from "../../app.js";
 import { readConfig, type Config } from "../../config.js";
 import type { LeaveNudge } from "../trains/leave.js";
 import { createLocation, type Location } from "./location.js";
-import { locationOff, notHttps, notPositions, notTailnet, positionsPath } from "./routes.js";
+import { locationOff, notHttps, notPositions, notTailnet, notTailnetOrLan, positionsPath } from "./routes.js";
 import type { LocationStore } from "./store.js";
 
 const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
@@ -72,6 +72,24 @@ test("positions are taken only when Caddy says they came over Tailscale: a LAN a
   assert.equal(store.lines(), 0, "nothing refused was kept");
   const ipv6 = await app.inject({ method: "POST", url: positionsPath, headers: { authorization: `Bearer ${token}`, "x-forwarded-for": "fd7a:115c:a1e0::5", "x-forwarded-proto": "https" }, payload: fix(start) });
   assert.equal(ipv6.statusCode, 200);
+});
+
+test("with LOCATION_LAN, positions are also taken from the server's own home /24 as Caddy saw it, still only over https and only with the location token", async () => {
+  const { app, store } = await appWith({ ...on, LOCATION_LAN: "192.168.1.0/24" });
+  const post = (headers: Record<string, string>) => app.inject({ method: "POST", url: positionsPath, headers, payload: fix(start) });
+  const home = { "x-forwarded-for": "192.168.1.20", "x-forwarded-proto": "https" };
+  assert.equal((await post({ authorization: `Bearer ${token}`, ...home })).statusCode, 200);
+  assert.equal((await post({ authorization: `Bearer ${token}`, ...tailnet })).statusCode, 200, "Tailscale still works");
+  assert.equal(store.lines(), 1, "the second was the same fix again");
+  for (const forwarded of ["192.168.2.20", "192.168.1.20, 172.18.0.1", "172.18.0.1", "10.0.0.5"]) {
+    const reply = await post({ authorization: `Bearer ${token}`, "x-forwarded-for": forwarded, "x-forwarded-proto": "https" });
+    assert.deepEqual([reply.statusCode, reply.json()], [403, notTailnetOrLan], forwarded);
+  }
+  const plain = await post({ authorization: `Bearer ${token}`, "x-forwarded-for": "192.168.1.20", "x-forwarded-proto": "http" });
+  assert.deepEqual([plain.statusCode, plain.json()], [403, notHttps]);
+  assert.equal((await post({ authorization: `Bearer ${fewest.WALL_TOKEN}`, ...home })).statusCode, 401);
+  assert.equal((await post(home)).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/location", headers: { authorization: `Bearer ${token}`, ...home } })).statusCode, 401, "still reads nothing");
 });
 
 test("a Colota post is kept and answered 200 even when its fix is odd, so the phone never retries it forever; a body that isn't a position is a 400", async () => {

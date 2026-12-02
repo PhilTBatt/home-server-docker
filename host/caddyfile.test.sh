@@ -66,7 +66,7 @@ check "the hub's code never builds code from text" "0" "$(cat "$hub"/*.js | grep
 check "and never sets a style or handler attribute, which the policy would block" "0" "$(cat "$hub"/*.js | grep -ciE 'setAttribute\("(style|on[a-z]+)"')"
 
 api=$(site "http://api.home, https://api.home")
-tailnet="		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48"
+tailnet='		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48 {$LOCATION_LAN:100.64.0.0/10}'
 check "api.home refuses positions from anywhere but Tailscale's addresses, by the address Caddy itself sees" "1" "$(grep -A3 -x '	@positions_off_tailnet {' <<< "$api" | grep -cxF "$tailnet")"
 check "on both of the positions route's paths" "1" "$(grep -A1 -x '	@positions_off_tailnet {' <<< "$api" | grep -cx '		path /location/positions /location/positions/\*')"
 check "with a 403, before anything reaches the API" "1" "$(grep -cx '	respond @positions_off_tailnet 403' <<< "$api")"
@@ -78,6 +78,36 @@ check "on the API's paths under /api/" "1" "$(grep -A1 -x '	@positions_off_tailn
 check "in a handle of its own that answers 403" "1" "$(grep -A2 -x '	handle @positions_off_tailnet {' <<< "$secure" | grep -cx '		respond 403')"
 check "no site trusts a proxy's forwarded address, so Caddy writes the real one for the API" "0" "$(grep -c 'trusted_proxies' "$caddyfile")"
 check "the plain http hub never takes positions either: it only redirects" "0" "$(grep -c 'location' <<< "$plain")"
+
+check "the home network's /24 from LOCATION_LAN is added only to the two positions rules, never anywhere else" "2" "$(grep -c 'LOCATION_LAN' "$caddyfile")"
+check "and only as one more address the positions rules let through, with Tailscale's own range when it's unset, so nothing changes" "2" "$(grep -cxF "$tailnet" "$caddyfile")"
+compose="$repo/docker-compose.yaml"
+check "compose hands Caddy LOCATION_LAN from the top-level .env, with Tailscale's own range when it's unset or empty" "1" "$(grep -cxF '      LOCATION_LAN: ${LOCATION_LAN:-100.64.0.0/10}' "$compose")"
+check "and hands the API the same value, empty when unset, so the API checks it too" "1" "$(grep -cxF '      LOCATION_LAN: ${LOCATION_LAN:-}' "$compose")"
+check "and no other service is given it" "2" "$(grep -c 'LOCATION_LAN' "$compose")"
+expand() {
+  local value="$1"
+  if [ -n "$value" ]; then sed "s|{\$LOCATION_LAN:[^}]*}|$value|" "$caddyfile"; else sed 's|{\$LOCATION_LAN:\([^}]*\)}|\1|' "$caddyfile"; fi
+}
+check "with LOCATION_LAN unset, Caddy reads the positions rules as before, Tailscale only" "2" "$(expand "" | grep -cxF '		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48 100.64.0.0/10')"
+check "with it set, they also let the home /24 through, and nothing else changes" "2|$(grep -vc 'LOCATION_LAN' "$caddyfile")" "$(expand 192.168.1.0/24 | grep -cxF '		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48 192.168.1.0/24')|$(expand 192.168.1.0/24 | grep -vc '192.168.1.0/24')"
+if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d)
+  cp -r "$compose" "$repo/compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  given() {
+    (cd "$try" && env -u LOCATION_LAN HUB_HOME=/srv/someone docker compose config --format json 2> /dev/null) | python3 -I -c '
+import json, sys
+services = json.load(sys.stdin)["services"]
+print(services["caddy"]["environment"].get("LOCATION_LAN"), repr(services["api"]["environment"].get("LOCATION_LAN")))'
+  }
+  check "compose, with LOCATION_LAN unset: Caddy gets Tailscale's range, the API an empty value" "100.64.0.0/10 ''" "$(given)"
+  printf 'LOCATION_LAN=\n' > "$try/.env"
+  check "and with it empty, the same" "100.64.0.0/10 ''" "$(given)"
+  printf 'LOCATION_LAN=192.168.1.0/24\n' > "$try/.env"
+  check "with LOCATION_LAN=192.168.1.0/24 in the top-level .env, both get it" "192.168.1.0/24 '192.168.1.0/24'" "$(given)"
+  rm -rf "$try"
+fi
 
 check "api.home still answers on plain http for the server's own scripts" "1" "$(grep -cx 'http://api.home, https://api.home {' "$caddyfile")"
 

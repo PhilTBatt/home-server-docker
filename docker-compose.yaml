@@ -42,6 +42,7 @@ services:
       - "443:443"
     environment:
       TZ: Europe/London
+      LOCATION_LAN: ${LOCATION_LAN:-100.64.0.0/10}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/data:/data
@@ -188,6 +189,7 @@ services:
       - ./api/.env
     environment:
       TZ: Europe/London
+      LOCATION_LAN: ${LOCATION_LAN:-}
     volumes:
       - /var/log/wifi-watchdog:/var/log/wifi-watchdog:ro
       - /var/lib/home-hub:/var/lib/home-hub:ro

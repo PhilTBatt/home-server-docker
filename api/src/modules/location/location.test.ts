@@ -9,10 +9,10 @@ import { joinedHome } from "./home.js";
 import { createLocation, oldestDay, pruneTrail, readDays, readKept, readTrailLine, stepMetres, trailLine } from "./location.js";
 import { metresBetween, readFix, takeFixes } from "./fix.js";
 import { clearlyOutside, defaultRadius, insideOf, readPlaces, stepPlaces, emptyState, type Place, type PlaceState } from "./places.js";
-import { defaultKeepDays, readKeepDays, readLocation } from "./settings.js";
+import { defaultKeepDays, readKeepDays, readLan, readLocation } from "./settings.js";
 import { createLocationStore } from "./store.js";
 import { personalStores } from "../privacy/setup.js";
-import { cameOverTailnet, forwardedFrom, tailnetAddress } from "./tailnet.js";
+import { cameOverTailnet, forwardedFrom, lanAddress, tailnetAddress } from "./tailnet.js";
 
 const token = "location-token-0123456789abcdef0123";
 const home: Place = { id: "home", name: "Example Home", lat: 0.001, lon: 0.001, radius: 150 };
@@ -39,6 +39,27 @@ test("LOCATION is off unless on, needs LOCATION_TOKEN, a token of its own, and L
   for (const name of ["LOCATION", "LOCATION_HOME", "MCP_PLACES"]) assert.deepEqual(readLocation({ [name]: "yes" }, others).notAllowed, [`${name} (off or on)`]);
 });
 
+test("LOCATION_LAN is unset unless it's a private /24 in 10.x or 192.168.x, never Docker's 172.16 to 172.31 or anything wider, and needs LOCATION", () => {
+  const others = { apiToken: "api-token", wallToken: "wall-token" };
+  assert.deepEqual(["192.168.1.0/24", "192.168.0.0/24", "10.0.0.0/24", "10.20.255.0/24"].map(readLan), ["192.168.1.", "192.168.0.", "10.0.0.", "10.20.255."]);
+  for (const bad of ["192.168.1.0", "192.168.1.5/24", "192.168.1.0/16", "192.168.0.0/16", "192.168.1.0/25", "10.0.0.0/8", "172.18.0.0/24", "172.16.1.0/24", "100.64.0.0/24", "0.0.0.0/0", "8.8.8.0/24", "192.169.1.0/24", "192.168.256.0/24", "192.168.01.0/24", "10.1.2.0/24 0.0.0.0/0", "10.1.2.0/24\n", " 192.168.1.0/24", "on", "off", "fd00::/64"]) assert.equal(readLan(bad), null, bad);
+  assert.deepEqual(readLocation({ LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "192.168.1.0/24" }, others).settings, { on: true, token, keepDays: 90, home: false, lan: "192.168.1." });
+  assert.deepEqual(readLocation({ LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "" }, others).settings, { on: true, token, keepDays: 90, home: false });
+  assert.match(readLocation({ LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "0.0.0.0/0" }, others).notAllowed[0], /^LOCATION_LAN \(in the top-level \.env: the server's own home network as a \/24/);
+  assert.equal(readLocation({ LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "172.18.0.0/24" }, others).settings, null);
+  assert.deepEqual(readLocation({ LOCATION_LAN: "192.168.1.0/24" }, others).notAllowed, ["LOCATION_LAN (set needs LOCATION=on too)"]);
+});
+
+test("a home network address counts only when LOCATION_LAN is set, only inside its /24, and only as the address Caddy wrote", () => {
+  assert.deepEqual(["192.168.1.20", "192.168.1.0", "192.168.1.255", "::ffff:192.168.1.20", "192.168.10.20", "192.168.11.1", "192.168.0.20", "172.18.0.1", "100.64.0.2", "192.168.1", "192.168.1.20.5", "fe80::1", ""].map((text) => lanAddress(text, "192.168.1.")), [true, true, true, true, false, false, false, false, false, false, false, false, false]);
+  assert.equal(cameOverTailnet({ "x-forwarded-for": "192.168.1.20" }), false, "without LOCATION_LAN, exactly as before");
+  assert.equal(cameOverTailnet({ "x-forwarded-for": "192.168.1.20" }, "192.168.1."), true);
+  assert.equal(cameOverTailnet({ "x-forwarded-for": "100.64.0.2" }, "192.168.1."), true, "Tailscale still counts");
+  assert.equal(cameOverTailnet({ "x-forwarded-for": "192.168.1.20, 172.18.0.1" }, "192.168.1."), false, "a home address written by the device itself isn't believed");
+  assert.equal(cameOverTailnet({ "x-forwarded-for": "192.168.2.20" }, "192.168.1."), false);
+  assert.equal(cameOverTailnet({}, "192.168.1."), false);
+});
+
 test("the API won't start with a bad location setting, and with LOCATION off the config has no location at all", () => {
   const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
   assert.equal(readConfig(fewest).location, undefined);
@@ -46,6 +67,9 @@ test("the API won't start with a bad location setting, and with LOCATION off the
   assert.deepEqual(readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token }).location, { on: true, token, keepDays: 90, home: false });
   assert.throws(() => readConfig({ ...fewest, LOCATION: "on" }), { message: "Missing settings in api/.env: LOCATION_TOKEN" });
   assert.throws(() => readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token, LOCATION_KEEP_DAYS: "0" }), /LOCATION_KEEP_DAYS/);
+  assert.throws(() => readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "192.168.0.0/16" }), /LOCATION_LAN \(in the top-level \.env/);
+  assert.throws(() => readConfig({ ...fewest, LOCATION_LAN: "192.168.1.0/24" }), /LOCATION_LAN \(set needs LOCATION=on too\)/);
+  assert.deepEqual(readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "10.1.2.0/24" }).location, { on: true, token, keepDays: 90, home: false, lan: "10.1.2." });
   assert.throws(() => readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: "test-token".repeat(4) , API_TOKEN: "test-token".repeat(4) }), /LOCATION_TOKEN \(a different token/);
 });
 

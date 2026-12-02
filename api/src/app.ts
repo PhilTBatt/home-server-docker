@@ -407,7 +407,7 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
   app.register(network, { prefix: "/network", network: networkReader });
   const whoHome = options.config.whoHome === undefined || networkReader === undefined ? undefined : (options.whoHome ?? createWhoHome(options.config.whoHome, homeSources(() => networkReader.page(false), options.config.network), { log: (facts) => app.log.info({ whoHome: facts }, "who's home"), mode: wallMode, server: options.config.hubHostname }));
   const locationReader = options.config.location === undefined ? undefined : options.location;
-  app.register(locationRoutes, { location: locationReader, refused: () => app.log.warn({ location: { refused: "not-tailnet" } }, "a position came from outside the tailnet") });
+  app.register(locationRoutes, { location: locationReader, lan: options.config.location?.lan, refused: () => app.log.warn({ location: { refused: "not-tailnet" } }, "a position came from outside the tailnet") });
   const placesHome = options.config.location?.home === true ? locationReader?.home : undefined;
   const homeSeen = joinedHome(whoHome, placesHome);
   const homeLeaving = homeSeen?.departures ?? placesHome?.departures;

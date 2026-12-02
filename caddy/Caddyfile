@@ -42,7 +42,7 @@ http://api.home, https://api.home {
 	tls internal
 	@positions_off_tailnet {
 		path /location/positions /location/positions/*
-		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48 {$LOCATION_LAN:100.64.0.0/10}
 	}
 	respond @positions_off_tailnet 403
 	@positions_plain {
@@ -67,7 +67,7 @@ https://hub.home {
 	}
 	@positions_off_tailnet {
 		path /api/location/positions /api/location/positions/*
-		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+		not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48 {$LOCATION_LAN:100.64.0.0/10}
 	}
 	handle @positions_off_tailnet {
 		respond 403

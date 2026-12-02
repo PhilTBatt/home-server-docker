@@ -1,7 +1,11 @@
 import { isIPv4, isIPv6 } from "node:net";
 
+function plainAddress(text: string): string {
+  return text.toLowerCase().startsWith("::ffff:") && isIPv4(text.slice(7)) ? text.slice(7) : text;
+}
+
 export function tailnetAddress(text: string): boolean {
-  const plain = text.toLowerCase().startsWith("::ffff:") && isIPv4(text.slice(7)) ? text.slice(7) : text;
+  const plain = plainAddress(text);
   if (isIPv4(plain)) {
     const [a, b] = plain.split(".").map(Number);
     return a === 100 && b >= 64 && b <= 127;
@@ -31,7 +35,12 @@ export function forwardedFrom(header: string | string[] | undefined): string | n
   return nearest === undefined || nearest === "" ? null : nearest;
 }
 
-export function cameOverTailnet(headers: Record<string, string | string[] | undefined>): boolean {
+export function lanAddress(text: string, lan: string): boolean {
+  const plain = plainAddress(text);
+  return isIPv4(plain) && plain.startsWith(lan);
+}
+
+export function cameOverTailnet(headers: Record<string, string | string[] | undefined>, lan?: string): boolean {
   const from = forwardedFrom(headers["x-forwarded-for"]);
-  return from !== null && tailnetAddress(from);
+  return from !== null && (tailnetAddress(from) || (lan !== undefined && lanAddress(from, lan)));
 }

@@ -4,6 +4,7 @@ import { cameOverTailnet } from "./tailnet.js";
 
 export const locationOff = { error: "Where you are is switched off: set LOCATION to on in api/.env, with LOCATION_TOKEN" };
 export const notTailnet = { error: "Positions are only taken over Tailscale" };
+export const notTailnetOrLan = { error: "Positions are only taken over Tailscale or from the home network" };
 export const notHttps = { error: "Positions are only taken over https, so the token is never sent in the clear" };
 export const notPositions = { error: "Send a position as Colota does: a JSON object with lat, lon, acc and tst, or a list of up to 500" };
 export const positionsPath = "/location/positions";
@@ -11,12 +12,12 @@ export const positionsBodyLimit = 256 * 1024;
 
 const quiet = { logLevel: "warn" as const };
 
-export const locationRoutes: FastifyPluginAsync<{ location?: Location; refused?: () => void }> = async (app, options) => {
+export const locationRoutes: FastifyPluginAsync<{ location?: Location; lan?: string; refused?: () => void }> = async (app, options) => {
   app.post(positionsPath, { ...quiet, bodyLimit: positionsBodyLimit }, async (request, reply) => {
     if (options.location === undefined) return reply.code(404).send(locationOff);
-    if (!cameOverTailnet(request.headers)) {
+    if (!cameOverTailnet(request.headers, options.lan)) {
       options.refused?.();
-      return reply.code(403).send(notTailnet);
+      return reply.code(403).send(options.lan === undefined ? notTailnet : notTailnetOrLan);
     }
     if (request.protocol !== "https") {
       options.refused?.();
