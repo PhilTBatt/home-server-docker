@@ -1,10 +1,11 @@
 import { SourceFailed, whyOf } from "../mediapage/ask.js";
 import { createPosterCache, type PosterCache } from "../mediapage/posters.js";
 import type { Picture } from "../mediapage/types.js";
+import type { Subscriptions, SubscriptionsRead } from "../google/youtube.js";
 import { browse, checkNotAdmin, headersOf, libraryPoster, play, readSessions, readShelves, readTitle, search, sessionPlaying, streamItem, type LibraryAsk } from "./jellyfin.js";
 import type { LibrarySettings } from "./settings.js";
 import { libraryPosterAddress, type Found, type LibraryShelves, type LibraryTitle, type Page, type PlayOutcome, type Session, type Shelf, type SourceState, type Video } from "./types.js";
-import { readChannels, searchVideos, youtubePicture, type Channel } from "./youtube.js";
+import { readChannels, searchVideos, youtubePicture, type Channel, type YoutubeAuth } from "./youtube.js";
 
 export const shelvesKeptMs = 60_000;
 export const youtubeKeptMs = 30 * 60_000;
@@ -16,10 +17,15 @@ export const confirmFirstMs = 3_000;
 export const confirmEveryMs = 2_000;
 export const confirmTries = 3;
 export const streamHeadersMs = 15_000;
+export const chosenMost = 10;
+export const subscriptionsWhy = "couldn't read the YouTube subscriptions (the phone's card says why)";
 export const okState: SourceState = { state: "ok", why: null };
 export const offState: SourceState = { state: "off", why: null };
 
-export type YoutubeShelf = { source: SourceState; channels: Channel[]; searchesLeft: number };
+export type YoutubeChannel = Channel & { from: "chosen" | "subscribed" };
+export type SubscribedState = { state: "ok" | "off" | "failed"; why: string | null; channels: number; at: string | null };
+export type YoutubeShelf = { source: SourceState; channels: YoutubeChannel[]; subscriptions: SubscribedState; searchesLeft: number };
+export const subscriptionsOff: SubscribedState = { state: "off", why: null, channels: 0, at: null };
 export class RangeRefused extends Error {
   constructor(readonly range: string | null) {
     super("Jellyfin can't send that part of the video");
@@ -45,7 +51,7 @@ export type Library = {
   posters: PosterCache;
 };
 
-export type LibraryDeps = { fetcher?: typeof fetch; now?: () => number; wait?: (ms: number) => Promise<void>; log?: LibraryLog };
+export type LibraryDeps = { fetcher?: typeof fetch; now?: () => number; wait?: (ms: number) => Promise<void>; log?: LibraryLog; subscriptions?: Subscriptions };
 
 export function londonDay(at: number): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
@@ -53,6 +59,11 @@ export function londonDay(at: number): string {
 
 export function readRange(value: unknown): string | null {
   return typeof value === "string" && /^bytes=\d{0,15}-\d{0,15}$/.test(value) && value !== "bytes=-" ? value : null;
+}
+
+export function subscribedState(read: SubscriptionsRead | null): SubscribedState {
+  if (read === null) return { state: "failed", why: "the Google sign-in isn't set up for YouTube: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with LIBRARY_YOUTUBE_SUBS", channels: 0, at: null };
+  return { state: read.source.state === "ok" ? "ok" : "failed", why: read.source.state === "ok" ? (read.accounts.find((one) => one.state !== "ok")?.why ?? null) : read.source.why, channels: read.channels.length, at: read.at };
 }
 
 export function guestShelves(page: LibraryShelves): LibraryShelves {
@@ -74,8 +85,9 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
     }
     return true;
   };
-  let kept: { at: number; page: Promise<LibraryShelves> } | null = null;
-  let youtubeKept: { at: number; failed: boolean; shelf: Promise<YoutubeShelf> } | null = null;
+  let kept: { at: number; page: Promise<{ full: LibraryShelves; guest: LibraryShelves }> } | null = null;
+  let youtubeKept: { at: number; failed: boolean; key: string; read: Promise<{ channels: YoutubeChannel[]; why: string | null }> } | null = null;
+  const subscribedThrew: SubscriptionsRead = { source: { state: "failed", why: "the YouTube subscriptions couldn't be read" }, at: null, accounts: [], channels: [] };
   const searches = { day: "", used: 0 };
   let shownTitle: { id: string; at: number } | null = null;
   let notAdmin: Promise<void> | null = null;
@@ -104,47 +116,79 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
     return Math.max(0, searchesADay - searches.used);
   };
 
-  const readYoutube = (): Promise<YoutubeShelf> => {
+  const readYoutube = async (): Promise<YoutubeShelf> => {
     const youtube = settings.youtube;
-    if (youtube === null) return Promise.resolve({ source: offState, channels: [], searchesLeft: 0 });
+    if (youtube === null) return { source: offState, channels: [], subscriptions: subscriptionsOff, searchesLeft: 0 };
+    const subscribed = await readSubscribed();
+    const chosen = youtube.channels.slice(0, chosenMost);
+    const extra = subscribed === null ? [] : subscribed.channels.filter((id) => !chosen.includes(id));
+    const subscriptions = youtube.subscriptions ? subscribedState(subscribed) : subscriptionsOff;
+    const ids = [...chosen, ...extra];
+    const key = ids.join(",");
     const at = now();
-    if (youtubeKept !== null && at >= youtubeKept.at && at - youtubeKept.at < (youtubeKept.failed ? youtubeFailedKeptMs : youtubeKeptMs)) return youtubeKept.shelf.then((shelf) => ({ ...shelf, searchesLeft: searchesLeft() }));
-    const one = { at, failed: false, shelf: Promise.resolve<YoutubeShelf>({ source: okState, channels: [], searchesLeft: 0 }) };
-    one.shelf = readChannels({ key: youtube.key, channels: youtube.channels, fetcher: deps.fetcher }).then(
-      (channels) => {
-        log({ channels: channels.length, videos: channels.reduce((sum, channel) => sum + channel.videos.length, 0) }, "read YouTube's channels");
-        return { source: okState, channels, searchesLeft: searchesLeft() };
-      },
-      (error: unknown) => {
-        one.failed = true;
-        log({ channels: null }, "couldn't read YouTube's channels");
-        return { source: { state: "failed" as const, why: whyOf(error, "YouTube") }, channels: [], searchesLeft: searchesLeft() };
-      },
-    );
-    youtubeKept = one;
-    return one.shelf;
+    const fresh = youtubeKept !== null && youtubeKept.key === key && at >= youtubeKept.at && at - youtubeKept.at < (youtubeKept.failed ? youtubeFailedKeptMs : youtubeKeptMs);
+    const one = fresh && youtubeKept !== null ? youtubeKept : { at, failed: false, key, read: Promise.resolve<{ channels: YoutubeChannel[]; why: string | null }>({ channels: [], why: null }) };
+    if (!fresh) {
+      one.read = (async () => {
+        try {
+          const read = ids.length === 0 ? [] : await readChannels({ ...(await youtubeAuth()), channels: ids, most: ids.length, fetcher: deps.fetcher });
+          const channels = read.map((channel) => ({ ...channel, from: chosen.includes(channel.id) ? ("chosen" as const) : ("subscribed" as const) }));
+          log({ channels: channels.length, subscribed: channels.filter((channel) => channel.from === "subscribed").length, videos: channels.reduce((sum, channel) => sum + channel.videos.length, 0) }, "read YouTube's channels");
+          return { channels, why: null };
+        } catch (error) {
+          one.failed = true;
+          log({ channels: null }, "couldn't read YouTube's channels");
+          return { channels: [], why: whyOf(error, "YouTube") };
+        }
+      })();
+      youtubeKept = one;
+    }
+    const read = await one.read;
+    if (read.why !== null) return { source: { state: "failed", why: read.why }, channels: [], subscriptions, searchesLeft: searchesLeft() };
+    const source: SourceState = chosen.length === 0 && subscriptions.state === "failed" ? { state: "failed", why: subscriptionsWhy } : okState;
+    return { source, channels: read.channels, subscriptions, searchesLeft: searchesLeft() };
   };
 
-  const youtubeShelf = (shelf: YoutubeShelf): Shelf[] => {
-    const videos = shelf.channels.flatMap((channel) => channel.videos.slice(0, 3));
+  const readSubscribed = async (): Promise<SubscriptionsRead | null> => {
+    if (settings.youtube === null || !settings.youtube.subscriptions || deps.subscriptions === undefined) return null;
+    try {
+      return await deps.subscriptions.read();
+    } catch {
+      log({ subscribed: null }, "couldn't read YouTube's subscriptions");
+      return subscribedThrew;
+    }
+  };
+
+  const youtubeAuth = async (): Promise<YoutubeAuth> => {
+    const key = settings.youtube?.key ?? null;
+    if (key !== null) return { key };
+    const token = deps.subscriptions === undefined ? null : await deps.subscriptions.token().catch((error: unknown) => {
+      throw new SourceFailed(whyOf(error, "Google"));
+    });
+    if (token === null) throw new SourceFailed("no Google account is signed in with YouTube and there's no YOUTUBE_API_KEY");
+    return { token };
+  };
+
+  const youtubeShelf = (shelf: YoutubeShelf, guest: boolean): Shelf[] => {
+    const videos = shelf.channels.filter((channel) => !guest || channel.from === "chosen").flatMap((channel) => channel.videos.slice(0, 3));
     videos.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
     return videos.length === 0 ? [] : [{ id: "youtube", name: "New on YouTube", kind: "youtube", total: null, items: videos.slice(0, 16).map((video) => ({ id: video.id, title: video.title, kind: "other", series: video.channel, season: null, episode: null, year: null, poster: video.poster, progress: null, minutesLeft: null, played: false })) }];
   };
 
-  const readPage = async (): Promise<LibraryShelves> => {
+  const readPage = async (): Promise<{ full: LibraryShelves; guest: LibraryShelves }> => {
     const [read, sessions, youtube] = await Promise.all([
       sure(() => readShelves({ ...o, genres: settings.genres })).then((page) => ({ page, why: null }), (error: unknown) => ({ page: null, why: whyOf(error, "Jellyfin") })),
       sure(() => readSessions(o, isIgnored)).catch(() => [] as Session[]),
       settings.youtube === null ? Promise.resolve(null) : readYoutube(),
     ]);
-    const extra = youtube === null ? [] : youtubeShelf(youtube);
     const youtubeState = youtube === null ? offState : youtube.source;
+    const both = (page: Omit<LibraryShelves, "shelves">, shelves: Shelf[]) => ({ full: { ...page, shelves: [...shelves, ...(youtube === null ? [] : youtubeShelf(youtube, false))] }, guest: { ...page, shelves: [...shelves, ...(youtube === null ? [] : youtubeShelf(youtube, true))] } });
     if (read.page === null) {
       log({ shelves: null }, "couldn't read the library");
-      return { kind: "library", source: { state: "failed", why: read.why }, counts: { films: null, shows: null }, shelves: extra, libraries: [], sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState };
+      return both({ kind: "library", source: { state: "failed", why: read.why }, counts: { films: null, shows: null }, libraries: [], sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState }, []);
     }
     log({ shelves: read.page.shelves.length, items: read.page.shelves.reduce((sum, shelf) => sum + shelf.items.length, 0), dropped: read.page.dropped, sessions: sessions.length }, "read the library");
-    return { kind: "library", source: okState, counts: read.page.counts, shelves: [...read.page.shelves, ...extra], libraries: read.page.libraries, sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState };
+    return both({ kind: "library", source: okState, counts: read.page.counts, libraries: read.page.libraries, sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState }, read.page.shelves);
   };
 
   const posters = createPosterCache(
@@ -162,14 +206,14 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
       if (kept === null || at < kept.at || at - kept.at >= shelvesKeptMs) {
         const one = { at, page: readPage() };
         kept = one;
-        one.page.then((page) => {
-          if (page.source.state !== "ok" && kept === one) kept = null;
+        one.page.then((pages) => {
+          if (pages.full.source.state !== "ok" && kept === one) kept = null;
         }, () => {
           if (kept === one) kept = null;
         });
       }
-      const page = await kept.page;
-      return guest ? guestShelves(page) : page;
+      const pages = await kept.page;
+      return guest ? guestShelves(pages.guest) : pages.full;
     },
     search: (query) => sure(() => search({ ...o, query })),
     browse: (viewId, start) => sure(() => browse({ ...o, viewId, start })),
@@ -221,7 +265,7 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
       if (searchesLeft() <= 0) return { why: `the hub's ${searchesADay} YouTube searches for today are used up`, searchesLeft: 0 };
       searches.used += 1;
       try {
-        const videos = await searchVideos({ key: youtube.key, query, fetcher: deps.fetcher });
+        const videos = await searchVideos({ ...(await youtubeAuth()), query, fetcher: deps.fetcher });
         log({ videos: videos.length }, "searched YouTube");
         return { videos, searchesLeft: searchesLeft() };
       } catch (error) {

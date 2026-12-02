@@ -1672,7 +1672,7 @@ test("GOOGLE_CALENDAR is off unless on, then needs the Desktop client's id and s
   assert.ok(!("google" in readConfig({ ...complete, GOOGLE_CALENDAR: "off", GOOGLE_CLIENT_ID: "nonsense" })));
   const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
   const secret = "GOCSPX-madeUpSecretForTests01";
-  assert.deepEqual(readConfig({ ...complete, GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/calendar.readonly"], calendar: true, gmail: false });
+  assert.deepEqual(readConfig({ ...complete, GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/calendar.readonly"], calendar: true, gmail: false, youtube: false });
   assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
   assert.throws(() => readConfig({ ...complete, GOOGLE_CALENDAR: "maybe" }), /GOOGLE_CALENDAR \(off or on\)/);
   for (const [name, value] of [["GOOGLE_CLIENT_ID", "abc-not-an-id"], ["GOOGLE_CLIENT_SECRET", "bad secret with spaces"]]) {
@@ -1688,7 +1688,7 @@ test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.met
   const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
   const secret = "GOCSPX-madeUpSecretForTests01";
   assert.ok(!readConfig(complete).wall.privatePages.includes("mail"));
-  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/gmail.metadata"], calendar: false, gmail: true });
+  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/gmail.metadata"], calendar: false, gmail: true, youtube: false });
   const both = readConfig({ ...complete, GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
   assert.deepEqual(both.google?.scopes, ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/gmail.metadata"]);
   assert.deepEqual(both.wall.privatePages, ["mail"]);

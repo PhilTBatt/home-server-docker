@@ -82,7 +82,7 @@ test("YouTube's searches are capped at 50 a London day, counted before asking", 
   let asked = 0;
   const fetcher = (async () => (asked += 1, new Response(JSON.stringify({ items: [] }), { headers: { "content-type": "application/json" } }))) as unknown as typeof fetch;
   const clock = { at: Date.parse("2026-11-30T20:00:00Z") };
-  const library = createLibrary({ on: true, url: "http://127.0.0.1:9", user: standUser, token: standToken, genres: [], play: false, phone: false, youtube: { key: youtubeKey, channels: [`UC${"a".repeat(22)}`] } }, { fetcher, now: () => clock.at });
+  const library = createLibrary({ on: true, url: "http://127.0.0.1:9", user: standUser, token: standToken, genres: [], play: false, phone: false, youtube: { key: youtubeKey, channels: [`UC${"a".repeat(22)}`], subscriptions: false } }, { fetcher, now: () => clock.at });
   for (let i = 0; i < searchesADay; i += 1) assert.ok(!("why" in (await library.youtubeSearch("dinosaurs"))));
   const refused = await library.youtubeSearch("dinosaurs");
   assert.deepEqual(refused, { why: "the hub's 50 YouTube searches for today are used up", searchesLeft: 0 });

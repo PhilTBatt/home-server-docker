@@ -78,14 +78,14 @@ test("with PROJECTS set the features list says projects, so the phone asks for G
 });
 
 test("with GOOGLE_CALENDAR on the features list says calendar, so the phone asks for GET /calendar only then", () => {
-  const google = { on: true as const, clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-not-real-secret", scopes: [], calendar: false, gmail: false };
+  const google = { on: true as const, clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-not-real-secret", scopes: [], calendar: false, gmail: false, youtube: false };
   assert.equal("calendar" in featuresShown(config, false), false);
   assert.equal("calendar" in featuresShown({ ...config, google }, false), false);
   assert.equal(featuresShown({ ...config, google: { ...google, calendar: true } }, false).calendar, true);
 });
 
 test("with GMAIL on the features list says mail, so the phone asks for GET /mail only then", () => {
-  const google = { on: true as const, clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-not-real-secret", scopes: [], calendar: true, gmail: false };
+  const google = { on: true as const, clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-not-real-secret", scopes: [], calendar: true, gmail: false, youtube: false };
   assert.equal("mail" in featuresShown({ ...config, google }, false), false);
   assert.equal(featuresShown({ ...config, google: { ...google, gmail: true } }, false).mail, true);
 });

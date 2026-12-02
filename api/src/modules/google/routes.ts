@@ -3,7 +3,7 @@ import { GoogleProblem, readLabel, type GoogleAuth } from "./auth.js";
 import { readDaysAsked, type Calendar } from "./calendar.js";
 import { googleAccountIds, type GoogleAccountId } from "./settings.js";
 
-export const googleOff = { error: "Google sign-in is switched off: set GOOGLE_CALENDAR or GMAIL to on in api/.env" };
+export const googleOff = { error: "Google sign-in is switched off: set GOOGLE_CALENDAR, GMAIL or LIBRARY_YOUTUBE_SUBS to on in api/.env" };
 export const googleGuest = { error: "Google sign-in is refused while the hub is in guest mode: switch guest mode off first" };
 export const calendarOff = { error: "The calendar is switched off: set GOOGLE_CALENDAR to on in api/.env" };
 

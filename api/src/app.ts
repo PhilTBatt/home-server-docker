@@ -417,8 +417,9 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
   const mediaSettings = options.config.media;
   const mediaLookUp: LookUp = options.mediaLookUp ?? ((kind, mediaId) => lookUpSeerr({ url: mediaSettings.seerrUrl, key: mediaSettings.seerrKey, kind, mediaId }));
   app.register(mediaPageRoutes, { prefix: "/media", media: mediaReader, requests: options.config.media.requests, lookUp: mediaLookUp });
+  const googleParts = options.config.google === undefined ? undefined : (options.google ?? googleFor(options.config.google, (line) => app.log.info(line)));
   const librarySettings = options.config.library;
-  const libraryReader = librarySettings === undefined ? undefined : (options.library ?? createLibrary(librarySettings, { log: (facts, line) => app.log.info({ library: facts }, line) }));
+  const libraryReader = librarySettings === undefined ? undefined : (options.library ?? createLibrary(librarySettings, { log: (facts, line) => app.log.info({ library: facts }, line), subscriptions: googleParts?.youtube }));
   const libraryWall = libraryReader !== undefined && options.config.features.wall && options.config.wall.preact === true && options.config.wall.library === true;
   app.register(libraryRoutes, { prefix: "/library", library: libraryReader, play: librarySettings?.play === true, phone: librarySettings?.phone === true, youtube: librarySettings?.youtube !== null && librarySettings?.youtube !== undefined, openWall: libraryWall ? (by) => {
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("library")) return "private";
@@ -504,7 +505,6 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
   const projectsBrain = projectsReader !== undefined && options.config.projectsBrain?.on === true ? (options.projectsBrain ?? createBrainSearch()) : undefined;
   app.register(projectBrain, { prefix: "/projects", projects: projectsReader, brain: projectsBrain, guestNow: () => guestNow(), log: (facts) => app.log.info({ projectBrain: facts }, "searched the brain for a project") });
   const projectPages = projectsReader !== undefined && options.config.wall.projectsR9 === true ? createProjectPages(() => projectsReader.read().projects, wallPages.flatMap((page) => page.say)) : undefined;
-  const googleParts = options.config.google === undefined ? undefined : (options.google ?? googleFor(options.config.google, (line) => app.log.info(line)));
   const googleSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? "token" : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
   app.register(googleRoutes, { prefix: "/google", auth: googleParts?.auth, guest: guestNow, sessionOf: googleSession });
   app.register(calendarRoutes, { prefix: "/calendar", calendar: googleParts?.calendar });

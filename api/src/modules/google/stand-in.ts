@@ -6,7 +6,7 @@ export type StandInHandler = (request: SeenRequest) => StandInReply | Promise<St
 
 export const standInClientId = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
 export const standInSecret = "GOCSPX-standInSecretNotReal0001";
-export const standInSettings = { on: true as const, clientId: standInClientId, clientSecret: standInSecret, scopes: [calendarScope], calendar: true, gmail: false };
+export const standInSettings = { on: true as const, clientId: standInClientId, clientSecret: standInSecret, scopes: [calendarScope], calendar: true, gmail: false, youtube: false };
 
 export function grantReply(access: string, refresh: string | null, scope = calendarScope, expiresIn = 3599): StandInReply {
   return { status: 200, body: { access_token: access, token_type: "Bearer", expires_in: expiresIn, scope, ...(refresh === null ? {} : { refresh_token: refresh }) } };

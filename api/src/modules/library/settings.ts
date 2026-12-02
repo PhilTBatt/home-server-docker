@@ -1,4 +1,4 @@
-export type YoutubeSettings = { key: string; channels: string[] };
+export type YoutubeSettings = { key: string | null; channels: string[]; subscriptions: boolean };
 
 export type LibrarySettings = {
   on: true;

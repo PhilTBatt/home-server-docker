@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { cardApps, cardShelves, fromWords, playAnswer, queryOf, readItems, readShelves, readTitle, readVideos, titleSheet } from "./library-card.js";
+import { cardApps, cardShelves, fromWords, playAnswer, queryOf, readItems, readShelves, readTitle, readVideos, titleSheet, youtubeLine } from "./library-card.js";
 
 const film = "aaaaaaaabbbbccccddddeeeeeeeeeeee";
 const series = "9999999988887777666655555555555f";
@@ -57,6 +57,23 @@ test("the answer to a play says plainly whether the app started, and never shows
   assert.equal(playAnswer({ ok: false, state: "failed", why: "couldn't reach Jellyfin" }, "Phone"), "Couldn't play on Phone: couldn't reach Jellyfin.");
   assert.equal(playAnswer({ ok: false, state: "failed", why: "bad\u202ewhy" }, "Phone"), "Couldn't play on Phone.");
   assert.equal(playAnswer(null, "Phone"), "Couldn't read the hub's answer.");
+});
+
+test("with subscriptions on, the phone's YouTube list is newest first; with them off it keeps the channels' order", () => {
+  const channels = [{ videos: [{ id: "aaaaaaaaaaa", title: "Older", publishedAt: "2026-11-20T10:00:00Z" }] }, { videos: [{ id: "bbbbbbbbbbb", title: "Newer", publishedAt: "2026-11-29T10:00:00Z" }, { id: "ccccccccccc", title: "Undated" }] }];
+  assert.deepEqual(readVideos({ channels }).map((one) => one.title), ["Older", "Newer", "Undated"]);
+  assert.deepEqual(readVideos({ channels, subscriptions: { state: "off" } }).map((one) => one.title), ["Older", "Newer", "Undated"]);
+  assert.deepEqual(readVideos({ channels, subscriptions: { state: "ok", channels: 2 } }).map((one) => one.title), ["Newer", "Older", "Undated"]);
+});
+
+test("the YouTube line says where the videos came from, and why the subscriptions couldn't be read", () => {
+  assert.equal(youtubeLine({ source: { state: "ok", why: null } }), "Newest from your channels. Videos open in YouTube.");
+  assert.equal(youtubeLine({ source: { state: "ok", why: null }, subscriptions: { state: "off" } }), "Newest from your channels. Videos open in YouTube.");
+  assert.equal(youtubeLine({ source: { state: "ok", why: null }, subscriptions: { state: "ok", why: null, channels: 12 } }), "Newest from your channels and 12 subscriptions, newest first. Videos open in YouTube.");
+  assert.equal(youtubeLine({ source: { state: "ok", why: null }, subscriptions: { state: "ok", why: "The second Google account was signed in without YouTube.", channels: 1 } }), "Newest from your channels and 1 subscription, newest first. Videos open in YouTube. The second Google account was signed in without YouTube.");
+  assert.equal(youtubeLine({ source: { state: "ok", why: null }, subscriptions: { state: "failed", why: "YouTube answered 500" } }), "Newest from your channels. Your subscriptions couldn't be read: YouTube answered 500. Videos open in YouTube.");
+  assert.equal(youtubeLine({ source: { state: "failed", why: "no key" }, subscriptions: { state: "failed", why: "x" } }), "YouTube couldn't be read: no key.");
+  assert.equal(youtubeLine({ source: { state: "failed", why: "odd\u202ewhy" } }), "YouTube couldn't be read: couldn't check.");
 });
 
 test("search results, YouTube videos and searches are checked before they're drawn", () => {

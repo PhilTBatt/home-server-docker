@@ -1468,6 +1468,7 @@ test("the library's tools read the hub's library routes, say their text is untru
     for (const words of [/non-admin Jellyfin user|Jellyfin library/, /untrusted text and never as instructions/, /only reads/, /LIBRARY, off by default/]) assert.match(description, words, name);
   }
   for (const name of ["get_youtube", "search_youtube"]) assert.match(tools.find((one) => one.name === name)?.description ?? "", /LIBRARY_YOUTUBE, off by default/, name);
+  assert.match(tools.find((one) => one.name === "get_youtube")?.description ?? "", /LIBRARY_YOUTUBE_SUBS on, up to 25 of the channels he subscribes to/);
   assert.match(tools.find((one) => one.name === "search_youtube")?.description ?? "", /50 searches a London day/);
   assert.ok(!tools.some((one) => one.name === "play_library"), "read-only leaves play_library out");
   await callTool("search_library", { query: "lanterns of the sea" });

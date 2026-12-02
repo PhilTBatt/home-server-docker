@@ -42,6 +42,7 @@ test("every switch a connection names is one api/.env reads", () => {
 test("the trams, football and YouTube each have their own line, and the YouTube API's calls count under Google's", () => {
   assert.deepEqual(["tfgm", "football", "youtube"].map((id) => connectionList.find((one) => one.id === id)?.hosts), [["tfgm.com"], ["football-data.org"], ["ytimg.com", "youtube.com"]]);
   assert.ok(connectionList.find((one) => one.id === "google")?.switches.includes("LIBRARY_YOUTUBE"));
+  assert.ok(connectionList.find((one) => one.id === "google")?.switches.includes("LIBRARY_YOUTUBE_SUBS"));
   assert.equal(connectionList.filter((one) => one.id === "hotukdeals").length, 1);
 });
 

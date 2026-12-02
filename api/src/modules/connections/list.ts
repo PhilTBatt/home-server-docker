@@ -13,7 +13,7 @@ export const metOfficeLimitPerDay = 360;
 export const connectionList: readonly Connection[] = [
   { id: "steam", name: "Steam", hosts: ["api.steampowered.com"], switches: ["STEAM"], on: (config) => config.steam?.on === true },
   { id: "xbox", name: "Xbox (OpenXBL)", hosts: ["xbl.io"], switches: ["XBOX"], on: (config) => config.xbox?.on === true, limit: { most: openXblLimitPerHour, per: "hour" }, expiry: ["openxbl", "xbox"] },
-  { id: "google", name: "Google (and YouTube's API)", hosts: ["accounts.google.com", "googleapis.com"], switches: ["GOOGLE_CALENDAR", "GMAIL", "LIBRARY_YOUTUBE"], on: (config) => config.google?.on === true || (config.library?.youtube ?? null) !== null },
+  { id: "google", name: "Google (and YouTube's API)", hosts: ["accounts.google.com", "googleapis.com"], switches: ["GOOGLE_CALENDAR", "GMAIL", "LIBRARY_YOUTUBE", "LIBRARY_YOUTUBE_SUBS"], on: (config) => config.google?.on === true || (config.library?.youtube ?? null) !== null },
   { id: "youtube", name: "YouTube pictures", hosts: ["ytimg.com", "youtube.com"], switches: ["LIBRARY_YOUTUBE"], on: (config) => (config.library?.youtube ?? null) !== null },
   { id: "github", name: "GitHub", hosts: ["api.github.com"], switches: ["GITHUB", "CATCH_UP", "PROJECTS"], on: (config) => config.github.on || config.features.catchUp || projectsOn(config.projects) },
   { id: "spotify", name: "Spotify", hosts: ["accounts.spotify.com", "api.spotify.com"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },

@@ -41,6 +41,8 @@ test("a search asks for videos only with moderate safe search, and a refused key
   const refused = fakeYoutube({}, 403);
   await assert.rejects(searchVideos({ key, query: "x", fetcher: refused.fetcher }), { message: youtubeRefused(403) });
   assert.match(youtubeRefused(400), /check YOUTUBE_API_KEY/);
+  assert.match(youtubeRefused(401, true), /sign in again on google\.html/);
+  assert.ok([youtubeRefused(401, true), youtubeRefused(403, true)].every((why) => why.length <= 80 && !why.includes("YOUTUBE_API_KEY")));
   await assert.rejects(searchVideos({ key: "not a key", query: "x", fetcher }), /isn't a usable key/);
 });
 

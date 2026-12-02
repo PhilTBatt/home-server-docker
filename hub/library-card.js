@@ -132,12 +132,31 @@ export function playAnswer(reply, name) {
  * @returns {CardVideo[]}
  */
 export function readVideos(value) {
-  const list = isObject(value) && Array.isArray(value.channels) ? value.channels.flatMap((channel) => (isObject(channel) && Array.isArray(channel.videos) ? channel.videos : [])) : isObject(value) && Array.isArray(value.videos) ? value.videos : [];
+  const found = isObject(value) && Array.isArray(value.channels) ? value.channels.flatMap((channel) => (isObject(channel) && Array.isArray(channel.videos) ? channel.videos : [])) : isObject(value) && Array.isArray(value.videos) ? value.videos : [];
+  const newestFirst = isObject(value) && isObject(value.subscriptions) && value.subscriptions.state !== "off";
+  const list = newestFirst ? found.slice(0, 400).map((one) => ({ one, at: isObject(one) && typeof one.publishedAt === "string" ? Date.parse(one.publishedAt) || 0 : 0 })).sort((a, b) => b.at - a.at).map((entry) => entry.one) : found;
   return list.slice(0, 80).flatMap((one) => {
     if (!isObject(one) || typeof one.id !== "string" || !/^[0-9A-Za-z_-]{11}$/.test(one.id) || typeof one.title !== "string" || one.title.length === 0 || one.title.length > 100 || hidden.test(one.title)) return [];
     const channel = typeof one.channel === "string" && one.channel.length <= 40 && !hidden.test(one.channel) ? one.channel : "";
     return [{ id: one.id, title: one.title, channel, url: `https://www.youtube.com/watch?v=${one.id}`, poster: posterUrl(`youtube-video-${one.id}`) }];
   });
+}
+
+/**
+ * @param {unknown} body
+ * @returns {string}
+ */
+export function youtubeLine(body) {
+  const source = isObject(body) && isObject(body.source) ? body.source : {};
+  const subscriptions = isObject(body) && isObject(body.subscriptions) ? body.subscriptions : { state: "off" };
+  /** @param {unknown} why */
+  const plain = (why) => (typeof why === "string" && why.length > 0 && why.length <= 160 && !hidden.test(why) ? why.replace(/[.]$/, "") : "couldn't check");
+  if (source.state === "failed") return `YouTube couldn't be read: ${plain(source.why)}.`;
+  if (subscriptions.state === "failed") return `Newest from your channels. Your subscriptions couldn't be read: ${plain(subscriptions.why)}. Videos open in YouTube.`;
+  if (subscriptions.state !== "ok") return "Newest from your channels. Videos open in YouTube.";
+  const count = typeof subscriptions.channels === "number" && Number.isInteger(subscriptions.channels) && subscriptions.channels >= 0 ? subscriptions.channels : 0;
+  const also = typeof subscriptions.why === "string" ? ` ${plain(subscriptions.why)}.` : "";
+  return `Newest from your channels and ${count === 1 ? "1 subscription" : `${count} subscriptions`}, newest first. Videos open in YouTube.${also}`;
 }
 
 /**
@@ -510,8 +529,7 @@ export function createLibraryCard(options) {
         youtubeStatus.textContent = `Couldn't load YouTube: ${reasonOf(body, response.status)}.`;
         return;
       }
-      const source = isObject(body) && isObject(body.source) ? body.source : {};
-      youtubeStatus.textContent = source.state === "failed" ? `YouTube couldn't be read: ${typeof source.why === "string" ? source.why : "couldn't check"}.` : "Newest from your channels. Videos open in YouTube.";
+      youtubeStatus.textContent = youtubeLine(body);
       drawVideos(readVideos(body));
     } catch {
       youtubeStatus.textContent = "Couldn't reach the API.";
