@@ -57,7 +57,11 @@ http://hub.home {
 	redir https://hub.home{uri}
 }
 
-https://hub.home {
+http://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
+	redir https://{$HUB_HOSTNAME:hub-hostname-unset.invalid}{uri}
+}
+
+https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 	tls internal
 	header {
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

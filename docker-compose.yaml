@@ -43,6 +43,7 @@ services:
     environment:
       TZ: Europe/London
       LOCATION_LAN: ${LOCATION_LAN:-100.64.0.0/10}
+      HUB_HOSTNAME: ${HUB_HOSTNAME:-hub-hostname-unset.invalid}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/data:/data

@@ -27,14 +27,45 @@ sites_naming() {
   awk -v name="$1" '/^[^#[:space:]].* \{$/ { line = substr($0, 1, length($0) - 2); n = split(line, names, /, */); for (i = 1; i <= n; i++) if (names[i] == name) count++ } END { print count + 0 }' "$caddyfile"
 }
 
+unset_name="hub-hostname-unset.invalid"
+named="{\$HUB_HOSTNAME:$unset_name}"
 plain=$(site "http://hub.home")
-secure=$(site "https://hub.home")
+secure=$(site "https://hub.home, https://$named")
+plain_named=$(site "http://$named")
 
 check "hub.home has a plain http site of its own" "1" "$(grep -cx 'http://hub.home {' "$caddyfile")"
-check "and an https site of its own" "1" "$(grep -cx 'https://hub.home {' "$caddyfile")"
+check "and an https site, shared only with the server's own name" "1" "$(grep -cxF "https://hub.home, https://$named {" "$caddyfile")"
 check "no other site names http://hub.home" "1" "$(sites_naming 'http://hub.home')"
 check "no other site names https://hub.home" "1" "$(sites_naming 'https://hub.home')"
 check "no site names hub.home without a scheme" "0" "$(sites_naming 'hub.home')"
+
+check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholder is LOCATION_LAN's" "{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
+check "and it's named in three places only: its plain http site, that site's redirect and the hub's https site" "3" "$(grep -cF "$named" "$caddyfile")"
+check "the server's name has a plain http site of its own" "1" "$(grep -cxF "http://$named {" "$caddyfile")"
+check "no other site names it over http" "1" "$(sites_naming "http://$named")"
+check "no other site names it over https, so it gets the hub's policy, proxy and positions rule and nothing else" "1" "$(sites_naming "https://$named")"
+check "no site names it without a scheme" "0" "$(sites_naming "$named")"
+check "its plain http site sends everything to https on the same name, with the same path, and does nothing else" "	redir https://$named{uri}" "$(grep -E '^	[^}]' <<< "$plain_named")"
+check "with Caddy's temporary redirect, not a permanent one" "0" "$(grep -cE 'redir .* (permanent|301|308)' <<< "$plain_named")"
+check "and it never serves files, reaches the API or takes positions" "0" "$(grep -cE 'file_server|caddy-root|reverse_proxy|location' <<< "$plain_named")"
+
+compose="$repo/docker-compose.yaml"
+check "compose gives the name to Caddy alone, from the top-level .env, with the same .invalid name when it's unset or empty" "      HUB_HOSTNAME: \${HUB_HOSTNAME:-$unset_name}" "$(grep -F 'HUB_HOSTNAME' "$compose")"
+check "in Caddy's own environment" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /HUB_HOSTNAME/ { print name }' "$compose")"
+
+if [ -z "${CADDYFILE_TEST_COPY:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d)
+  cp -r "$compose" "$repo/compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  given() {
+    printf 'HUB_HOME=/srv/someone\n%s' "$1" > "$try/.env"
+    (cd "$try" && env -u HUB_HOME -u HUB_HOSTNAME docker compose config --format json 2> /dev/null) | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["environment"].get("HUB_HOSTNAME"))'
+  }
+  check "with HUB_HOSTNAME not in the top-level .env, Caddy gets the .invalid name" "$unset_name" "$(given '')"
+  check "with it empty, the same" "$unset_name" "$(given $'HUB_HOSTNAME=\n')"
+  check "with it set, Caddy gets that name" "myserver" "$(given $'HUB_HOSTNAME=myserver\n')"
+  rm -rf "$try"
+fi
 
 check "the plain http site sends everything to https, with the same path, and does nothing else" "	redir https://hub.home{uri}" "$(grep -E '^	[^}]' <<< "$plain")"
 check "with Caddy's temporary redirect, not a permanent one" "0" "$(grep -cE 'redir .* (permanent|301|308)' <<< "$plain")"
