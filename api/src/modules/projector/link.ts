@@ -4,7 +4,7 @@ export type PowerKey = "wake" | "sleep" | "power";
 
 export type LinkStart = { host: string; pairing: { key: string; cert: string } | null };
 
-export type LinkCommand = { kind: "code"; code: string } | { kind: "key"; key: PowerKey } | { kind: "stop" };
+export type LinkCommand = { kind: "code"; code: string } | { kind: "key"; key: PowerKey } | { kind: "app"; link: string } | { kind: "stop" };
 
 export type LinkEvent =
   | { kind: "secret" }

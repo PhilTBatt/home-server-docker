@@ -34,6 +34,7 @@ import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSno
 import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
+import { tvWordIn, type TvWord } from "./tv-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
@@ -217,6 +218,7 @@ export type ChatDeps = {
   officeDays?: (word: OfficeWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
+  tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
@@ -994,6 +996,14 @@ async function onHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { o
     state.turn++;
     await hush(deps, state);
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.officeDays(officeWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const tvWord = state.questions === null && deps.tvs !== undefined ? tvWordIn(sent.heard.text) : null;
+  if (tvWord !== null && deps.tvs !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.tvs(tvWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);

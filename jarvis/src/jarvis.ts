@@ -41,6 +41,7 @@ import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./reca
 import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
+import { tvAction } from "./tv-words.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
@@ -335,6 +336,7 @@ try {
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
+    tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     lockdown: lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: shown?.chat,

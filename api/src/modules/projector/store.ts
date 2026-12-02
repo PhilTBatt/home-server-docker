@@ -32,8 +32,8 @@ export function readPairing(text: string): Pairing | null {
   return { key, cert, pairedAt };
 }
 
-export function createPairingStore(folder = "/projector", now: () => number = () => Date.now()): PairingStore {
-  const file = join(folder, pairingFileName);
+export function createPairingStore(folder = "/projector", now: () => number = () => Date.now(), fileName = pairingFileName): PairingStore {
+  const file = join(folder, fileName);
   return {
     async load() {
       let text: string;
@@ -56,7 +56,7 @@ export function createPairingStore(folder = "/projector", now: () => number = ()
     async forget() {
       await rm(file, { force: true });
       const names = await readdir(folder).catch(() => [] as string[]);
-      for (const name of names) if (name.startsWith(`${pairingFileName}.bad-`) || name === `${pairingFileName}.saving`) await rm(join(folder, name), { force: true });
+      for (const name of names) if (name.startsWith(`${fileName}.bad-`) || name === `${fileName}.saving`) await rm(join(folder, name), { force: true });
     },
   };
 }

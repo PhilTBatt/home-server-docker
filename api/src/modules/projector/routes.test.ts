@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
-import type { CodeResult, Projector, PowerResult, ProjectorStatus } from "./projector.js";
-import { alreadyBusy, badCode, codeTimedOut, notPairing, pairingFailed, projector, projectorOff, wrongCode } from "./routes.js";
+import type { CodeResult, OpenResult, Projector, PowerResult, ProjectorStatus } from "./projector.js";
+import { alreadyBusy, badCode, codeTimedOut, noSuchTv, notPairing, openHubOff, pairingFailed, projector, projectorOff, tvsOff, wrongCode, type TvRemotes } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 
-function fake(overrides: Partial<{ pair: "started" | "busy"; code: CodeResult; power: PowerResult }> = {}) {
+function fake(overrides: Partial<{ pair: "started" | "busy"; code: CodeResult; power: PowerResult; open: OpenResult }> = {}) {
   const calls: unknown[] = [];
   const status: ProjectorStatus = { paired: true, pairedAt: "2026-11-28T10:00:00.000Z", busy: null, on: true, onSeenAt: "2026-11-28T10:05:00.000Z", problem: null };
   const remote: Projector = {
@@ -16,15 +16,16 @@ function fake(overrides: Partial<{ pair: "started" | "busy"; code: CodeResult; p
     pair: () => (calls.push("pair"), overrides.pair ?? "started"),
     code: async (code) => (calls.push(["code", code]), overrides.code ?? "paired"),
     power: async (on) => (calls.push(["power", on]), overrides.power ?? { sent: true, was: false, on: true }),
+    open: async (link) => (calls.push(["open", link]), overrides.open ?? { sent: true }),
     forget: async () => void calls.push("forget"),
     close: () => void calls.push("close"),
   };
   return { remote, calls, status };
 }
 
-function buildApp(remote: Projector | undefined, features: Features = allOn) {
+function buildApp(remote: Projector | undefined, features: Features = allOn, tvs?: TvRemotes) {
   const app = Fastify();
-  app.register(projector, { prefix: "/projector", features, projector: remote });
+  app.register(projector, { prefix: "/projector", features, projector: remote, tvs });
   return app;
 }
 
@@ -91,4 +92,79 @@ test("closing the API lets go of the projector", async () => {
   await app.ready();
   await app.close();
   assert.deepEqual(calls, ["close"]);
+});
+
+const wall = "https://example-server/wall.html";
+
+function withTvs(open: TvRemotes["open"] = { url: wall }) {
+  const main = fake();
+  const bedroom = fake();
+  const app = buildApp(main.remote, allOn, { list: [{ id: "spare-room", name: "spare room", remote: bedroom.remote }], open });
+  return { app, main, tv: bedroom };
+}
+
+test("with no TVs set up, every TV route is missing, and the projector's own routes are as before", async () => {
+  const { remote, calls } = fake();
+  const app = buildApp(remote);
+  for (const [method, url] of [["GET", "/projector/tvs"], ["POST", "/projector/tvs/projector/open"], ["POST", "/projector/tvs/projector/power"], ["POST", "/projector/tvs/projector/forget"]] as const) {
+    const response = await app.inject({ method, url, payload: method === "POST" ? { on: true } : undefined });
+    assert.deepEqual([response.statusCode, response.json()], [404, tvsOff], url);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal((await app.inject({ method: "GET", url: "/projector" })).statusCode, 200);
+  const off = buildApp(remote, { ...allOn, projector: false }, { list: [], open: { url: wall } });
+  assert.deepEqual((await off.inject({ method: "GET", url: "/projector/tvs" })).json(), projectorOff);
+});
+
+test("the TV list has the projector first, then each TV by its name, with how it was last seen, and whether the hub can be opened", async () => {
+  const { app } = withTvs();
+  const listed = (await app.inject({ method: "GET", url: "/projector/tvs" })).json();
+  assert.equal(listed.openHub, true);
+  assert.deepEqual(listed.tvs.map((tv: { id: string; name: string; paired: boolean }) => [tv.id, tv.name, tv.paired]), [["projector", "projector", true], ["spare-room", "spare room", true]]);
+  assert.equal((await withTvs(null).app.inject({ method: "GET", url: "/projector/tvs" })).json().openHub, false);
+});
+
+test("each TV is paired, switched and forgotten on its own, by its id", async () => {
+  const { app, main, tv } = withTvs();
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/pair" })).statusCode, 202);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/pair/code", payload: { code: "abc123" } })).json(), { paired: true });
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/pair/code", payload: { code: "nope" } })).statusCode, 400);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/power", payload: { on: false } })).json(), { sent: true, was: false, on: true });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/forget" })).json(), { forgotten: true });
+  assert.deepEqual(tv.calls, ["pair", ["code", "abc123"], ["power", false], "forget"]);
+  assert.deepEqual(main.calls, []);
+  await app.inject({ method: "POST", url: "/projector/tvs/projector/power", payload: { on: true } });
+  assert.deepEqual(main.calls, [["power", true]], "the projector answers to its own id too");
+});
+
+test("a TV that isn't listed is a 404, and nothing is sent", async () => {
+  const { app, main, tv } = withTvs();
+  for (const id of ["kitchen", "SPARE-ROOM", "spare%20room", "a".repeat(41)]) {
+    const response = await app.inject({ method: "POST", url: `/projector/tvs/${id}/power`, payload: { on: true } });
+    assert.ok([404, 400].includes(response.statusCode), id);
+  }
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/kitchen/open" })).json(), noSuchTv);
+  assert.deepEqual([main.calls, tv.calls], [[], []]);
+});
+
+test("opening the hub sends the wall's link built by the hub, to a TV or the projector, and only with PROJECTOR_OPEN_HUB on", async () => {
+  const { app, main, tv } = withTvs();
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/open" })).json(), { opened: true });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/projector/open" })).json(), { opened: true });
+  assert.deepEqual(tv.calls, [["open", wall]]);
+  assert.deepEqual(main.calls, [["open", wall]]);
+  const off = withTvs(null);
+  const response = await off.app.inject({ method: "POST", url: "/projector/tvs/spare-room/open" });
+  assert.deepEqual([response.statusCode, response.json()], [404, openHubOff]);
+  assert.deepEqual(off.tv.calls, []);
+  const refused = buildApp(fake().remote, allOn, { list: [{ id: "den", name: "den", remote: fake({ open: { refused: "No." } }).remote }], open: { url: wall } });
+  const said = await refused.inject({ method: "POST", url: "/projector/tvs/den/open" });
+  assert.deepEqual([said.statusCode, said.json()], [409, { error: "No." }]);
+});
+
+test("closing the API lets go of every TV too", async () => {
+  const { app, main, tv } = withTvs();
+  await app.ready();
+  await app.close();
+  assert.deepEqual([main.calls, tv.calls], [["close"], ["close"]]);
 });

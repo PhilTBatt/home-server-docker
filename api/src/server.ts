@@ -38,7 +38,7 @@ import { checkEveryMs } from "./modules/watchers/watchers.js";
 import { dataDir, modesFor } from "./modules/modes/setup.js";
 import { tickMs as modeTickMs } from "./modules/modes/modes.js";
 import { remindersFor } from "./modules/reminders/setup.js";
-import { projectorFor } from "./modules/projector/setup.js";
+import { projectorFor, tvsFor } from "./modules/projector/setup.js";
 import { tickMs as reminderTickMs } from "./modules/reminders/reminders.js";
 import { choresDir, choresFor } from "./modules/chores/setup.js";
 import { nightlyFor } from "./modules/chores/nightly-setup.js";
@@ -190,6 +190,13 @@ const projector = config.features.projector
     }, events)
   : undefined;
 
+const tvs = projector !== undefined && config.projectorTvs !== undefined
+  ? tvsFor(config.projectorTvs, {
+      info: (fields, message) => app.log.info(fields, message),
+      warn: (fields, message) => app.log.warn(fields, message),
+    })
+  : undefined;
+
 const morning = config.features.morning
   ? morningFor(config, modes === undefined ? undefined : () => modes.view().mode, {
       info: (fields, message) => app.log.info(fields, message),
@@ -246,7 +253,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: true, config, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
+const app = await buildApp({ logger: true, config, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
@@ -286,6 +293,7 @@ if (reminders !== undefined) {
 }
 
 if (projector !== undefined) await projector.start();
+for (const tv of tvs ?? []) await tv.remote.start();
 
 if (morning !== undefined) await morning.load(new Date());
 if (office !== undefined) await office.load(new Date());

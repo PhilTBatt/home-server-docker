@@ -958,6 +958,20 @@ test("PROJECTOR_POWER is wake-sleep by default, or toggle", () => {
   assert.throws(() => readConfig({ ...complete, PROJECTOR_POWER: "on" }), { message: "Settings in api/.env with a value that isn't allowed: PROJECTOR_POWER (wake-sleep or toggle)" });
 });
 
+test("more TVs and opening the hub on them are left out unless set, and each needs PROJECTOR", () => {
+  assert.equal("projectorTvs" in readConfig(complete), false);
+  assert.equal("projectorTvs" in readConfig({ ...complete, PROJECTOR_TVS: "", PROJECTOR_OPEN_HUB: "off" }), false);
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_TVS: "Spare Room@192.168.1.31" }).projectorTvs, { list: [{ id: "spare-room", name: "spare room", host: "192.168.1.31" }], open: null });
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_OPEN_HUB: "on" }).projectorTvs, { list: [], open: { url: "https://hub.home/wall.html" } });
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_TVS: "den@192.168.1.31", PROJECTOR_OPEN_HUB: "on", HUB_HOSTNAME: "example-server" }).projectorTvs?.open, { url: "https://example-server/wall.html" });
+  const notAllowed = /Settings in api\/\.env with a value that isn't allowed: /;
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_TVS: "den@8.8.8.8" }), notAllowed);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_TVS: "den@192.168.1.23" }), /PROJECTOR_TVS \(a TV can't have the projector's own address/);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR: "off", PROJECTOR_HOST: undefined, PROJECTOR_TVS: "den@192.168.1.31" }), /PROJECTOR_TVS \(needs PROJECTOR=on too\)/);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR: "off", PROJECTOR_HOST: undefined, PROJECTOR_OPEN_HUB: "on" }), /PROJECTOR_OPEN_HUB \(on needs PROJECTOR=on too\)/);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_OPEN_HUB: "yes" }), /PROJECTOR_OPEN_HUB \(off or on\)/);
+});
+
 test("EVENTS must be written out, as exactly on or off, and needs no other setting", () => {
   assert.equal(readConfig(complete).features.events, true);
   assert.equal(readConfig({ ...complete, EVENTS: "off" }).features.events, false);

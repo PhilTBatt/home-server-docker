@@ -855,6 +855,40 @@ dialog::backdrop {
   display: none;
 }
 
+.tvs-list {
+  display: grid;
+  gap: 16px;
+}
+
+.tvs-row {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.tvs-row .projector-buttons,
+.tvs-row form {
+  justify-self: stretch;
+  margin: 0;
+}
+
+.tvs-row h3 {
+  margin: 0;
+}
+
+.tvs-row p {
+  margin: 0;
+}
+
+.tvs-row form {
+  display: grid;
+  gap: 8px;
+}
+
+.tvs-row [hidden] {
+  display: none;
+}
+
 .cast-ways,
 .cast-found {
   display: grid;

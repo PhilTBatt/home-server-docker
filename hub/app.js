@@ -2,6 +2,7 @@
 import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
+import { isTvsView, openedLine, otherTvs, tvThing, tvTitle } from "./tvs-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
@@ -135,6 +136,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [dogLog]
  * @property {boolean} [deckbuilder]
  * @property {boolean} [parts]
+ * @property {boolean} [tvs]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
@@ -493,6 +495,15 @@ const projectorPair = /** @type {HTMLButtonElement} */ (byId("projector-pair"));
 const projectorCodeForm = /** @type {HTMLFormElement} */ (byId("projector-code-form"));
 const projectorCode = /** @type {HTMLInputElement} */ (byId("projector-code"));
 const projectorForget = /** @type {HTMLButtonElement} */ (byId("projector-forget"));
+const projectorOpenHub = /** @type {HTMLButtonElement} */ (byId("projector-open-hub"));
+const tvsCard = byId("tvs-card");
+const tvsState = byId("tvs-state");
+const tvsList = byId("tvs-list");
+/** @type {Map<string, { row: HTMLElement, state: HTMLElement, power: HTMLElement, on: HTMLButtonElement, off: HTMLButtonElement, open: HTMLButtonElement, pair: HTMLButtonElement, form: HTMLFormElement, code: HTMLInputElement, forget: HTMLButtonElement, armedAt: number, heldUntil: number }>} */
+const tvRows = new Map();
+/** @type {number | undefined} */
+let tvsCheck;
+const tvLineHeldMs = 8_000;
 /** @type {number | undefined} */
 let projectorCheck;
 let forgetArmedAt = 0;
@@ -2491,6 +2502,8 @@ function showHome(features) {
   remindersCard.hidden = features.reminders !== true;
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
+  tvsCard.hidden = features.tvs !== true;
+  if (features.tvs !== true) projectorOpenHub.hidden = true;
   castCard.hidden = features.cast !== true;
   castAt = 0;
   if (features.cast === true) showCastWays();
@@ -2524,6 +2537,7 @@ function refreshHome() {
   if (byId("tab-home").hidden) return;
   if (knownFeatures.reminders === true) loadReminders();
   if (knownFeatures.projector === true) loadProjector();
+  if (knownFeatures.tvs === true) loadTvs();
   if (knownFeatures.cast === true && Date.now() - castAt >= castEveryMs) {
     castAt = Date.now();
     loadCastFound();
@@ -3090,6 +3104,177 @@ async function projectorTo(on) {
   if (reply === null) return;
   await loadProjector();
   projectorState.textContent = powerLine(on, reply);
+}
+
+/**
+ * @param {string} path
+ * @param {unknown} body
+ * @param {string} failed
+ * @param {HTMLElement} state
+ * @returns {Promise<Record<string, unknown> | null>}
+ */
+async function tvPost(path, body, failed, state) {
+  try {
+    const response = await fetch(`/api/projector/tvs/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (!response.ok) {
+      state.textContent = `${failed}: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+      return null;
+    }
+    return isObject(reply) ? reply : {};
+  } catch (error) {
+    state.textContent = `${failed}: ${error instanceof Error ? error.message : String(error)}.`;
+    return null;
+  }
+}
+
+/**
+ * @param {string} id
+ * @param {string} name
+ */
+function tvRow(id, name) {
+  const known = tvRows.get(id);
+  if (known !== undefined) return known;
+  const row = document.createElement("div");
+  row.className = "tvs-row";
+  const title = document.createElement("h3");
+  title.textContent = tvTitle(name);
+  const state = document.createElement("p");
+  state.className = "small";
+  state.setAttribute("aria-live", "polite");
+  const power = document.createElement("div");
+  power.className = "projector-buttons";
+  const on = document.createElement("button");
+  on.type = "button";
+  on.textContent = "On";
+  const off = document.createElement("button");
+  off.type = "button";
+  off.textContent = "Off";
+  power.append(on, off);
+  const open = document.createElement("button");
+  open.type = "button";
+  open.textContent = "Open the hub";
+  const pair = document.createElement("button");
+  pair.type = "button";
+  const form = document.createElement("form");
+  const label = document.createElement("label");
+  label.htmlFor = `tvs-code-${id}`;
+  label.textContent = `Code on the ${name} TV`;
+  const code = document.createElement("input");
+  code.id = `tvs-code-${id}`;
+  code.maxLength = 6;
+  code.autocomplete = "off";
+  code.setAttribute("autocapitalize", "characters");
+  code.spellcheck = false;
+  code.required = true;
+  const send = document.createElement("button");
+  send.type = "submit";
+  send.textContent = "Send";
+  form.append(label, code, send);
+  const forget = document.createElement("button");
+  forget.type = "button";
+  forget.className = "plain";
+  forget.textContent = "Forget the pairing";
+  row.append(title, state, power, open, pair, form, forget);
+  tvsList.append(row);
+  const parts = { row, state, power, on, off, open, pair, form, code, forget, armedAt: 0, heldUntil: 0 };
+  const say = (/** @type {string} */ line) => {
+    state.textContent = line;
+    parts.heldUntil = Date.now() + tvLineHeldMs;
+  };
+  const thing = tvThing(name);
+  const powerTo = async (/** @type {boolean} */ want) => {
+    on.disabled = true;
+    off.disabled = true;
+    const reply = await tvPost(`${id}/power`, { on: want }, want ? "Couldn't switch it on" : "Couldn't switch it off", state);
+    on.disabled = false;
+    off.disabled = false;
+    if (reply === null) return;
+    await loadTvs();
+    say(powerLine(want, reply, thing));
+  };
+  on.addEventListener("click", () => powerTo(true));
+  off.addEventListener("click", () => powerTo(false));
+  open.addEventListener("click", async () => {
+    open.disabled = true;
+    const reply = await tvPost(`${id}/open`, {}, "Couldn't open the hub", state);
+    open.disabled = false;
+    if (reply !== null) say(openedLine);
+  });
+  pair.addEventListener("click", async () => {
+    pair.disabled = true;
+    if ((await tvPost(`${id}/pair`, {}, "Couldn't start pairing", state)) !== null) await loadTvs();
+    pair.disabled = false;
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const typed = code.value.trim();
+    state.textContent = "Pairing...";
+    const paired = (await tvPost(`${id}/pair/code`, { code: typed }, "Couldn't pair", state)) !== null;
+    code.value = "";
+    if (paired) {
+      await loadTvs();
+      say("Paired.");
+    }
+  });
+  forget.addEventListener("click", async () => {
+    if (Date.now() - parts.armedAt > forgetConfirmMs) {
+      parts.armedAt = Date.now();
+      forget.textContent = "Tap again to forget";
+      setTimeout(() => (forget.textContent = "Forget the pairing"), forgetConfirmMs);
+      return;
+    }
+    parts.armedAt = 0;
+    forget.textContent = "Forget the pairing";
+    if ((await tvPost(`${id}/forget`, {}, "Couldn't forget the pairing", state)) !== null) loadTvs();
+  });
+  tvRows.set(id, parts);
+  return parts;
+}
+
+async function loadTvs() {
+  const got = await fetchReply("/api/projector/tvs", "Couldn't check on the TVs");
+  if ("text" in got) {
+    tvsState.hidden = false;
+    tvsState.textContent = got.text;
+    return;
+  }
+  if (!isTvsView(got.reply)) {
+    tvsState.hidden = false;
+    tvsState.textContent = "Couldn't read the API's reply.";
+    return;
+  }
+  const view = got.reply;
+  projectorOpenHub.hidden = !view.openHub;
+  const others = otherTvs(view);
+  tvsCard.hidden = others.length === 0;
+  tvsState.textContent = "";
+  tvsState.hidden = true;
+  for (const [id, parts] of tvRows) {
+    if (!others.some((tv) => tv.id === id)) {
+      parts.row.remove();
+      tvRows.delete(id);
+    }
+  }
+  let checkAgain = false;
+  for (const tv of others) {
+    const parts = tvRow(tv.id, tv.name);
+    const shows = projectorShows(tv);
+    if (tv.busy !== null || Date.now() >= parts.heldUntil) parts.state.textContent = projectorLine(tv, (at) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), tvThing(tv.name));
+    parts.power.hidden = !shows.power;
+    parts.on.disabled = tv.busy !== null;
+    parts.off.disabled = tv.busy !== null;
+    parts.open.hidden = !view.openHub || !shows.power;
+    parts.open.disabled = tv.busy !== null;
+    parts.pair.hidden = !shows.pair;
+    parts.pair.textContent = shows.pairWords;
+    parts.form.hidden = !shows.code;
+    parts.forget.hidden = !shows.forget;
+    checkAgain ||= shows.checkAgain;
+  }
+  clearTimeout(tvsCheck);
+  if (checkAgain) tvsCheck = setTimeout(loadTvs, busyCheckMs);
 }
 
 /**
@@ -3694,6 +3879,11 @@ projectorCodeForm.addEventListener("submit", async (event) => {
     await loadProjector();
     projectorState.textContent = "Paired.";
   }
+});
+projectorOpenHub.addEventListener("click", async () => {
+  projectorOpenHub.disabled = true;
+  if ((await tvPost("projector/open", {}, "Couldn't open the hub", projectorState)) !== null) projectorState.textContent = openedLine;
+  projectorOpenHub.disabled = false;
 });
 projectorForget.addEventListener("click", async () => {
   if (Date.now() - forgetArmedAt > forgetConfirmMs) {

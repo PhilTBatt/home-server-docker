@@ -105,7 +105,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; tvs?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -178,6 +178,7 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
     ...(options.voices === undefined ? {} : { voices: { other: options.voices } }),
     projectorWords: options.projector === true,
     dogWords: options.dogs === true,
+    ...(options.tvs === true ? { tvs: async (word: { kind: string; id: string }) => (phone.push(`tv ${word.kind} ${word.id}`), { say: "Done." }) } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.lockdown === true ? { lockdown: async (word: "lock" | "undo") => (phone.push(`lockdown ${word}`), { say: word === "lock" ? "Locked down. Only your phone can undo it." : "I can't undo a lockdown. Only your phone can, with a yes." }) } : {}),
     ...(options.lockYes === undefined ? {} : { lockdownYes: { needed: async () => (phone.push("lockdown asked?"), options.lockYes?.needed === true), ...(options.lockYes.ms === undefined ? {} : { ms: options.lockYes.ms }) } }),
@@ -1073,6 +1074,29 @@ test("with JARVIS_OFFICE_DAYS on, saying I'm going in tomorrow or I'm working fr
   await off.say("I'm going in tomorrow.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("I'm going in tomorrow."), "with it off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with JARVIS_TVS on, turning a named TV off or opening the hub on one goes through the hub, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, tvs: true, projector: true });
+  await chat.say("Jarvis, turn the bedroom TV off.");
+  await chat.say("Open the hub on the projector");
+  assert.deepEqual(chat.phone, ["tv power bedroom", "tv open projector"]);
+  assert.equal(chat.spoken.at(-1), "Done.");
+  assert.equal(chat.asked.length, 0);
+  await chat.say("Is the bedroom TV on?");
+  await chat.type("Turn the bedroom TV off");
+  assert.equal(chat.phone.length, 2, "a question and typed words are never TV words");
+  assert.equal(chat.asked.length, 2);
+  await chat.type("/guest");
+  await chat.say("Turn the bedroom TV off.");
+  assert.equal(chat.phone.length, 2);
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+  const off = modeChat({ modes: true });
+  await off.say("Turn the bedroom TV off.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("Turn the bedroom TV off."), "with it off, the words go to Claude as before");
   await off.end();
 });
 

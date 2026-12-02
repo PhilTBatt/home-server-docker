@@ -58,6 +58,7 @@ const readPaths: Record<string, string> = {
   get_dog_log: "/dogs",
   get_house_sounds: "/sounds",
   get_parts: "/parts",
+  get_tvs: "/projector/tvs",
   get_office_days: "/office-days",
   get_leave_nudge: "/trains/leave",
   get_media: "/media",
@@ -1282,6 +1283,18 @@ test("get_parts asks GET /parts, returns it as text, and says what each part hol
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_parts", {});
   assert.deepEqual(fake.calls, ["GET /parts"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_tvs asks GET /projector/tvs, returns it as text, and says the projector comes first, that names are Phil's, that it only reads, its switches and its 404", async () => {
+  const page = { tvs: [{ id: "projector", name: "projector", paired: true, pairedAt: "2026-11-30T12:00:00.000Z", busy: null, on: true, onSeenAt: "2026-11-30T12:05:00.000Z", problem: null }, { id: "spare-room", name: "spare room", paired: false, pairedAt: null, busy: null, on: null, onSeenAt: null, problem: null }], openHub: true };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_tvs");
+  for (const words of [/projector first \(id projector\)/, /PROJECTOR_TVS/, /Phil's own word for it/, /openHub/, /PROJECTOR_OPEN_HUB/, /It only reads/, /never from a tool/, /404 while they're off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_tvs", {});
+  assert.deepEqual(fake.calls, ["GET /projector/tvs"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

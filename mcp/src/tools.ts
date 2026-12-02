@@ -171,6 +171,11 @@ export const readTools: ReadTool[] = [
     path: "/parts",
   },
   {
+    name: "get_tvs",
+    description: "The TVs the hub can switch over the Android TV Remote protocol: tvs lists the projector first (id projector), then each Android TV from PROJECTOR_TVS in the hub's settings, each with id (its name with - for spaces, used in the hub's routes), name (Phil's own word for it, like a room, from his settings), paired (whether the hub holds a pairing for it), pairedAt, busy (asking, code or sending while the hub is pairing or pressing, else null), on (whether it last said it was on, or null before the hub has heard), onSeenAt (when it last said) and problem (the last thing that went wrong, or null). openHub is true when the hub can open the wall's page on a TV (PROJECTOR_OPEN_HUB). It only reads: switching a TV or opening the hub on it happens only from Phil's phone page or Jarvis's spoken words, never from a tool. Use it when Phil asks which TVs the hub knows, whether one is paired, or whether one was last on. Its switches on the hub are PROJECTOR (and PROJECTOR_TVS or PROJECTOR_OPEN_HUB), off by default; it fails with a 404 while they're off.",
+    path: "/projector/tvs",
+  },
+  {
     name: "get_office_days",
     description: "Phil's office days, from OFFICE_DAYS in the hub's settings: days is his usual office weekdays (mon to sun); today and tomorrow are each a London date, its weekday, office (true when he's going in) and oneOff (true when he changed that day himself, by saying I'm going in tomorrow or I'm working from home tomorrow to Jarvis, so it isn't his usual pattern); oneOffs lists the changed days still to come. A one-off lasts that day only. On a home day the hub keeps the train alerts, the phone's next-train card and the wall's train card and morning train line away. Bank holidays aren't known: he says he's not going in. It only reads. It's off while OFFICE_DAYS is empty, the default, and fails with a 404 then.",
     path: "/office-days",

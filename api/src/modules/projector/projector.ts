@@ -16,12 +16,15 @@ export type CodeResult = "paired" | "wrong code" | "not pairing" | "timed out" |
 
 export type PowerResult = { sent: true; was: boolean | null; on: boolean | null } | { sent: false; on: boolean } | { refused: string };
 
+export type OpenResult = { sent: true } | { refused: string };
+
 export type Projector = {
   start(): Promise<void>;
   status(): ProjectorStatus;
   pair(): "started" | "busy";
   code(code: string): Promise<CodeResult>;
   power(on: boolean): Promise<PowerResult>;
+  open(link: string): Promise<OpenResult>;
   forget(): Promise<void>;
   close(): void;
 };
@@ -35,19 +38,36 @@ export const powerWaitMs = 1_500;
 export const confirmMs = 2_500;
 export const codePattern = /^[0-9A-Fa-f]{6}$/;
 
-export const notPairedYet = "The projector isn't paired with the hub yet: press Pair, then type the code it shows";
-export const notReached = "The hub couldn't reach the projector, so nothing was sent";
-export const unknownPower = "The projector didn't say whether it's on, so the hub won't press power (PROJECTOR_POWER=toggle)";
-export const forgottenByProjector = "The projector doesn't know the hub any more: pair it again";
-export const busyPairing = "The hub is pairing with the projector: finish that first";
-export const busySending = "The hub is already sending the projector a key: try again in a moment";
+export type ProjectorWords = { notPairedYet: string; notReached: string; unknownPower: string; forgottenByProjector: string; busyPairing: string; busySending: string; unreadable: string };
+
+export function projectorWordsFor(thing: string, file: string): ProjectorWords {
+  return {
+    notPairedYet: `The ${thing} isn't paired with the hub yet: press Pair, then type the code it shows`,
+    notReached: `The hub couldn't reach the ${thing}, so nothing was sent`,
+    unknownPower: `The ${thing} didn't say whether it's on, so the hub won't press power (PROJECTOR_POWER=toggle)`,
+    forgottenByProjector: `The ${thing} doesn't know the hub any more: pair it again`,
+    busyPairing: `The hub is pairing with the ${thing}: finish that first`,
+    busySending: `The hub is already sending the ${thing} a key: try again in a moment`,
+    unreadable: `The hub couldn't open its saved pairing (check projector/${file}'s owner and permissions)`,
+  };
+}
+
+const projectorWords = projectorWordsFor("projector", "remote.json");
+export const notPairedYet = projectorWords.notPairedYet;
+export const notReached = projectorWords.notReached;
+export const unknownPower = projectorWords.unknownPower;
+export const forgottenByProjector = projectorWords.forgottenByProjector;
+export const busyPairing = projectorWords.busyPairing;
+export const busySending = projectorWords.busySending;
 export const notSaved = "Paired, but the pairing couldn't be saved, so it's lost when the API restarts";
 export const pressStopped = "That press stopped before anything was sent (the pairing was forgotten, or the API is stopping)";
+export const openSettleMs = 1_000;
 
 type Session = { link: Link; events: (event: LinkEvent) => void; abort?: () => void };
 
-export function createProjector(options: { settings: ProjectorSettings; store: PairingStore; open: OpenLink; log?: ProjectorLog; now?: () => Date; timers?: { set: typeof setTimeout; clear: typeof clearTimeout }; events?: EventSink }): Projector {
+export function createProjector(options: { settings: ProjectorSettings; store: PairingStore; open: OpenLink; log?: ProjectorLog; now?: () => Date; timers?: { set: typeof setTimeout; clear: typeof clearTimeout }; events?: EventSink; words?: ProjectorWords }): Projector {
   const { settings, store, open, log } = options;
+  const words = options.words ?? projectorWords;
   const feed = options.events;
   const now = options.now ?? (() => new Date());
   const set = options.timers?.set ?? setTimeout;
@@ -170,13 +190,13 @@ export function createProjector(options: { settings: ProjectorSettings; store: P
     const refuse = (why: "unpaired" | "failed" | "timed out"): PowerResult => {
       endSession();
       if (why === "unpaired") {
-        problem = forgottenByProjector;
+        problem = words.forgottenByProjector;
         log?.warn?.({}, "projector: it doesn't know the hub any more");
-        return { refused: forgottenByProjector };
+        return { refused: words.forgottenByProjector };
       }
-      problem = notReached;
+      problem = words.notReached;
       log?.warn?.({ projector: { why: why === "timed out" ? "no answer" : "the link stopped" } }, "projector: couldn't reach it, so nothing was sent");
-      return { refused: notReached };
+      return { refused: words.notReached };
     };
     session = { link: open({ host: settings.host, pairing: { key: kept.key, cert: kept.cert } }, events), events, abort: () => stopWaiting() };
     const gone = () => session?.events !== events;
@@ -196,7 +216,7 @@ export function createProjector(options: { settings: ProjectorSettings; store: P
     if (settings.power === "wake-sleep") key = want ? "wake" : "sleep";
     else if (was === null) {
       endSession();
-      return { refused: unknownPower };
+      return { refused: words.unknownPower };
     } else if (was === want) {
       endSession();
       problem = null;
@@ -216,13 +236,60 @@ export function createProjector(options: { settings: ProjectorSettings; store: P
     return { sent: true, was, on: after };
   }
 
+  async function sendLink(link: string, kept: Pairing): Promise<OpenResult> {
+    type Stop = "ready" | "unpaired" | "failed";
+    const ready = wait<Stop>(readyMs, (event) => (event.kind === "ready" ? "ready" : event.kind === "unpaired" ? "unpaired" : event.kind === "problem" || event.kind === "ended" ? "failed" : undefined));
+    let stopWaiting: () => void = ready.stop;
+    const events = (event: LinkEvent) => {
+      if (session?.events !== events) return;
+      if (event.kind === "powered") seen(event.on);
+      ready.take(event);
+    };
+    session = { link: open({ host: settings.host, pairing: { key: kept.key, cert: kept.cert } }, events), events, abort: () => stopWaiting() };
+    const gone = () => session?.events !== events;
+    const reached = await ready.promise;
+    if (gone()) return { refused: pressStopped };
+    if (reached !== "ready") {
+      endSession();
+      problem = reached === "unpaired" ? words.forgottenByProjector : words.notReached;
+      log?.warn?.({ projector: { open: reached === "timed out" ? "no answer" : reached === "unpaired" ? "forgotten" : "the link stopped" } }, "projector: couldn't reach it, so the hub wasn't opened");
+      return { refused: problem };
+    }
+    if (session?.link.send({ kind: "key", key: "wake" }) !== true || session?.link.send({ kind: "app", link }) !== true) {
+      endSession();
+      problem = words.notReached;
+      log?.warn?.({ projector: { open: "the link stopped" } }, "projector: couldn't reach it, so the hub wasn't opened");
+      return { refused: problem };
+    }
+    const settled = wait<never>(openSettleMs, () => undefined);
+    stopWaiting = settled.stop;
+    await settled.promise;
+    if (!gone()) endSession();
+    problem = null;
+    log?.info?.({ projector: { open: "sent" } }, "projector: asked it to open the hub");
+    return { sent: true };
+  }
+
+  async function oneAtATime<T>(run: (kept: Pairing) => Promise<T>): Promise<T | { refused: string }> {
+    const kept = pairing;
+    if (kept === null) return { refused: words.notPairedYet };
+    if (busy === "asking" || busy === "code") return { refused: words.busyPairing };
+    if (busy === "sending" || closed) return { refused: words.busySending };
+    busy = "sending";
+    try {
+      return await run(kept);
+    } finally {
+      busy = null;
+    }
+  }
+
   return {
     async start() {
       const kept = await store.load();
       if (kept === null) log?.warn?.({}, "projector: the saved pairing couldn't be read, so it was moved aside and the projector needs pairing again");
       if (kept === "unreadable") log?.warn?.({}, "projector: the saved pairing couldn't be opened, so the projector can't be reached until that's fixed");
       pairing = kept === "missing" || kept === null || kept === "unreadable" ? null : kept;
-      if (kept === "unreadable") problem = "The hub couldn't open its saved pairing (check projector/remote.json's owner and permissions)";
+      if (kept === "unreadable") problem = words.unreadable;
       log?.info?.({ projector: { paired: pairing !== null, power: settings.power } }, "projector at start");
     },
     status() {
@@ -259,17 +326,11 @@ export function createProjector(options: { settings: ProjectorSettings; store: P
         if (!mine.link.send({ kind: "code", code: code.toLowerCase() })) endPairing("the link stopped before the code went");
       });
     },
-    async power(want) {
-      const kept = pairing;
-      if (kept === null) return { refused: notPairedYet };
-      if (busy === "asking" || busy === "code") return { refused: busyPairing };
-      if (busy === "sending" || closed) return { refused: busySending };
-      busy = "sending";
-      try {
-        return await send(want, kept);
-      } finally {
-        busy = null;
-      }
+    power(want) {
+      return oneAtATime((kept) => send(want, kept));
+    },
+    open(link) {
+      return oneAtATime((kept) => sendLink(link, kept));
     },
     async forget() {
       if (pairingTimer !== null) clear(pairingTimer);

@@ -40,11 +40,12 @@ export function isProjectorView(reply) {
 /**
  * @param {ProjectorView} view
  * @param {(at: string) => string} timeOf
+ * @param {string} [thing]
  * @returns {string}
  */
-export function projectorLine(view, timeOf) {
-  if (view.busy === "asking") return "Asking the projector for a code...";
-  if (view.busy === "code") return "Type the code the projector shows.";
+export function projectorLine(view, timeOf, thing = "the projector") {
+  if (view.busy === "asking") return `Asking ${thing} for a code...`;
+  if (view.busy === "code") return `Type the code ${thing} shows.`;
   if (view.busy === "sending") return "Sending...";
   if (!view.paired) return "Not paired with the hub yet.";
   if (view.problem !== null) return `${view.problem}.`;
@@ -64,11 +65,12 @@ export function projectorShows(view) {
 /**
  * @param {boolean} on
  * @param {Record<string, unknown>} reply
+ * @param {string} [thing]
  * @returns {string}
  */
-export function powerLine(on, reply) {
+export function powerLine(on, reply, thing = "the projector") {
   if (reply.sent === false) return `It's already ${on ? "on" : "off"}.`;
   if (reply.on === on) return on ? "It's on." : "It's off.";
-  if (reply.on === !on) return `Sent, but the projector says it's still ${on ? "off" : "on"}.`;
-  return `Sent, but the projector didn't say it's ${on ? "on" : "off"}, so it may not have got it.`;
+  if (reply.on === !on) return `Sent, but ${thing} says it's still ${on ? "off" : "on"}.`;
+  return `Sent, but ${thing} didn't say it's ${on ? "on" : "off"}, so it may not have got it.`;
 }

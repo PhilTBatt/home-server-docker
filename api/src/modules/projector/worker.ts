@@ -22,6 +22,8 @@ port.on("message", (command: LinkCommand) => {
     if (!codeTaken) post({ kind: "problem", why: "wrong code" });
   } else if (command.kind === "key") {
     remote.sendKey(keys[command.key]);
+  } else if (command.kind === "app") {
+    remote.sendAppLink(command.link);
   } else {
     remote.stop();
     port.close();

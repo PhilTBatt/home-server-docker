@@ -187,6 +187,7 @@
             <button id="projector-on" type="button">On</button>
             <button id="projector-off" type="button">Off</button>
           </div>
+          <button id="projector-open-hub" type="button" hidden>Open the hub</button>
           <button id="projector-pair" type="button" hidden>Pair</button>
           <form id="projector-code-form" hidden>
             <label for="projector-code">Code on the projector</label>
@@ -194,6 +195,12 @@
             <button type="submit">Send</button>
           </form>
           <button id="projector-forget" class="plain" type="button" hidden>Forget the pairing</button>
+        </section>
+
+        <section id="tvs-card" class="card" aria-labelledby="tvs-heading" hidden>
+          <h2 id="tvs-heading" class="card-label">TVs</h2>
+          <p id="tvs-state" class="small" aria-live="polite">Loading...</p>
+          <div id="tvs-list" class="tvs-list"></div>
         </section>
 
         <section id="cast-card" class="card" aria-labelledby="cast-heading" hidden>

@@ -336,6 +336,18 @@ test("the features route shows the switches from the settings it's given", async
   assert.equal("loginSessions" in response.json(), false, "with logins per device off, the list is exactly as it was");
 });
 
+test("more TVs show on the features list only once they're set up, and only the hub's token reaches them", async () => {
+  const plain = await buildRealApp({ logger: false, config });
+  assert.equal("tvs" in (await plain.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+  assert.equal((await plain.inject({ method: "GET", url: "/projector/tvs", headers: goodHeader })).statusCode, 404);
+  const set = { ...config, projectorTvs: { list: [{ id: "den", name: "den", host: "192.168.1.31" }], open: null } };
+  const app = await buildRealApp({ logger: false, config: set });
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().tvs, true);
+  assert.equal((await app.inject({ method: "GET", url: "/projector/tvs", headers: { authorization: `Bearer ${config.wall.token}` } })).statusCode, 401);
+  const off = await buildRealApp({ logger: false, config: { ...set, features: { ...config.features, projector: false } } });
+  assert.equal("tvs" in (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+});
+
 test("the app serves /memory/inbox, and switched off it says so", async () => {
   const off = { ...config.features, memoryInbox: false };
   const app = await buildRealApp({ logger: false, config: { ...config, features: off } });

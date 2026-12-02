@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Link, LinkCommand, LinkEvent, LinkStart } from "./link.js";
-import { busyPairing, busySending, codeWaitMs, confirmMs, createProjector, forgottenByProjector, notPairedYet, notReached, notSaved, pairingMs, powerWaitMs, pressStopped, readyMs, unknownPower, type ProjectorPower } from "./projector.js";
+import { busyPairing, busySending, codeWaitMs, confirmMs, createProjector, forgottenByProjector, notPairedYet, notReached, notSaved, openSettleMs, pairingMs, powerWaitMs, pressStopped, projectorWordsFor, readyMs, unknownPower, type ProjectorPower, type ProjectorWords } from "./projector.js";
 import type { Pairing, PairingStore } from "./store.js";
 import type { EventSink } from "../events/feed.js";
 
@@ -33,7 +33,7 @@ function fakeTimers() {
   return { set, clear, advance, pending: () => pending.size };
 }
 
-function setUp(options: { start?: Pairing | "missing" | "unreadable" | null; power?: ProjectorPower; failSave?: boolean; save?: Promise<void>; openFails?: boolean; events?: EventSink } = {}) {
+function setUp(options: { start?: Pairing | "missing" | "unreadable" | null; power?: ProjectorPower; failSave?: boolean; save?: Promise<void>; openFails?: boolean; events?: EventSink; words?: ProjectorWords } = {}) {
   const links: Array<{ start: LinkStart; sent: Array<Exclude<LinkCommand, { kind: "stop" }>>; stopped: boolean; refuse: boolean; emit: (event: LinkEvent) => void }> = [];
   const order: string[] = [];
   const saved: Pairing[] = [];
@@ -74,6 +74,7 @@ function setUp(options: { start?: Pairing | "missing" | "unreadable" | null; pow
     now: () => new Date("2026-11-28T10:00:00.000Z"),
     timers,
     events: options.events,
+    words: options.words,
   });
   return { projector, links, saved, logs, timers, order, forgotten: () => forgotten };
 }
@@ -505,4 +506,61 @@ test("a switch the hub's key caused posts an event, once the projector has said 
     ["projector.switched", { on: true }, "2026-11-28T10:00:00.000Z"],
     ["projector.switched", { on: false }, "2026-11-28T10:00:00.000Z"],
   ], "not when it was found off after the remote switched it, and not when it didn't say how it was before");
+});
+
+const wall = "https://example-server/wall.html";
+
+test("opening the hub on it connects with the pairing, waits until it's ready, wakes it, sends the link, and lets go a moment later", { timeout: 5_000 }, async () => {
+  const { projector, links, timers, logs } = setUp({ start: kept });
+  await projector.start();
+  const opening = projector.open(wall);
+  assert.equal(projector.status().busy, "sending");
+  assert.deepEqual(links[0].start, { host: "192.168.1.23", pairing: { key, cert } });
+  assert.deepEqual(links[0].sent, [], "nothing goes before it's ready");
+  links[0].emit({ kind: "ready" });
+  await flush();
+  assert.deepEqual(links[0].sent, [{ kind: "key", key: "wake" }, { kind: "app", link: wall }]);
+  assert.equal(links[0].stopped, false, "the link stays open long enough for the link to go");
+  timers.advance(openSettleMs);
+  assert.deepEqual(await opening, { sent: true });
+  assert.equal(links[0].stopped, true);
+  assert.equal(projector.status().busy, null);
+  assert.deepEqual(logs.find((one) => one.message === "projector: asked it to open the hub")?.fields, { projector: { open: "sent" } });
+  assert.ok(!JSON.stringify(logs).includes("example-server"), "the link itself is never logged");
+});
+
+test("opening the hub is refused unpaired, while busy, and when the TV can't be reached or has forgotten the hub, with nothing sent", { timeout: 5_000 }, async () => {
+  const none = setUp();
+  await none.projector.start();
+  assert.deepEqual(await none.projector.open(wall), { refused: notPairedYet });
+  assert.equal(none.links.length, 0);
+  for (const [what, event, said] of [["no answer", null, notReached], ["a stopped link", { kind: "ended", why: "it stopped" }, notReached], ["forgotten", { kind: "unpaired" }, forgottenByProjector]] as const) {
+    const { projector, links, timers } = setUp({ start: kept });
+    await projector.start();
+    const opening = projector.open(wall);
+    assert.deepEqual(await projector.open(wall), { refused: busySending }, what);
+    if (event === null) timers.advance(readyMs);
+    else links[0].emit(event);
+    assert.deepEqual(await opening, { refused: said }, what);
+    assert.deepEqual(links[0].sent, [], what);
+    assert.equal(links[0].stopped, true, what);
+    assert.equal(projector.status().problem, said, what);
+  }
+  const { projector, links } = setUp({ start: kept });
+  await projector.start();
+  const opening = projector.open(wall);
+  links[0].refuse = true;
+  links[0].emit({ kind: "ready" });
+  assert.deepEqual(await opening, { refused: notReached }, "a link the worker couldn't take counts as not sent");
+});
+
+test("a TV's refusals name that TV and its own pairing file", { timeout: 5_000 }, async () => {
+  const words = projectorWordsFor("bedroom TV", "tv-bedroom.json");
+  const shut = setUp({ start: "unreadable", words });
+  await shut.projector.start();
+  assert.equal(shut.projector.status().problem, "The hub couldn't open its saved pairing (check projector/tv-bedroom.json's owner and permissions)");
+  const { projector } = setUp({ words });
+  await projector.start();
+  assert.deepEqual(await projector.power(true), { refused: "The bedroom TV isn't paired with the hub yet: press Pair, then type the code it shows" });
+  assert.equal(notPairedYet, "The projector isn't paired with the hub yet: press Pair, then type the code it shows", "the projector's own words are as before");
 });

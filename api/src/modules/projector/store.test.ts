@@ -63,3 +63,16 @@ test("forget also removes copies moved aside and a half-written one, which may h
   await store.forget();
   assert.deepEqual(await readdir(folder), ["README.md"]);
 });
+
+test("a TV's pairing lives in its own file, and forgetting it leaves the projector's alone", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "projector-"));
+  const projector = createPairingStore(folder);
+  const tv = createPairingStore(folder, () => 99, "tv-bedroom.json");
+  await projector.save({ key, cert, pairedAt });
+  await tv.save({ key, cert, pairedAt });
+  await writeFile(join(folder, "remote.json.bad-1"), "x");
+  assert.equal((await stat(join(folder, "tv-bedroom.json"))).mode & 0o777, 0o600);
+  await tv.forget();
+  assert.deepEqual((await readdir(folder)).sort(), ["remote.json", "remote.json.bad-1"]);
+  assert.deepEqual(await projector.load(), { key, cert, pairedAt });
+});
