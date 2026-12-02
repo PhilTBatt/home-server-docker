@@ -132,3 +132,30 @@ test("the address stripper sees through width, marks, other scripts' digits, odd
     assert.equal(holdsAddress(kept), false, kept);
   }
 });
+
+test("the address stripper takes out IPv6 addresses too, whole or shortened, with a zone, a port or an IPv4 tail, and keeps times, versions and words joined by ::", () => {
+  const stripped: [string, string, string][] = [
+    ["a full address", "nas 2001:0db8:0000:0000:0000:ff00:0042:8329", "nas"],
+    ["a shortened address", "printer 2001:db8::42", "printer"],
+    ["a link-local address with a zone", "tv fe80::1a2b:3c4d:5e6f:7a8b%eth0 (living room)", "tv (living room)"],
+    ["capitals", "TV FE80::1A2B:3C4D", "TV"],
+    ["the loopback address", "agent ::1", "agent"],
+    ["an address ending in ::", "router fd00:1234::", "router"],
+    ["an IPv4 tail", "cam ::ffff:192.168.1.40", "cam"],
+    ["brackets and a port", "Speaker [fd12:3456:789a::7]:8009", "Speaker"],
+    ["full-width colons", "nas fd00：：12", "nas"],
+    ["spaces between eight parts", "nas fd00 0 0 0 0 0 0 12", "nas"],
+    ["Arabic-Indic digits", "tv fe٨٠::١", "tv"],
+    ["in the middle", "Den 2001:db8::5 TV", "Den TV"],
+    ["ratio colons", "nas fd00\u2236\u223612", "nas"],
+    ["glued to a word", "Speakerfd00::1", "Speaker"],
+  ];
+  for (const [why, name, left] of stripped) {
+    assert.equal(withoutAddresses(name), left, why);
+    assert.equal(holdsAddress(name), true, why);
+  }
+  for (const kept of ["Alarm 07:30", "Box 12:30:45", "Lamp 1:2", "Bed :: Lamp", "Sonos v1.2.3", "Hall: TV", "Kitchen::Echo", "Bed::Lamp", "Cafe::Speaker", "A B C D E F A B"]) {
+    assert.equal(withoutAddresses(kept), kept, kept);
+    assert.equal(holdsAddress(kept), false, kept);
+  }
+});

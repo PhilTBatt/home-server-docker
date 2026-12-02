@@ -33,6 +33,9 @@ export const steamWhys = {
   oddRecent: "Steam's recent games weren't what the hub expected",
   private: "Steam sent no recent games and says your profile isn't public, so your game details may be private: if you've played lately, set them to public on Steam",
   notYet: "Steam hasn't been read yet",
+  detailsPrivate: (games: number) => `Steam refused the achievements of ${games} ${games === 1 ? "game" : "games"} (403), which it does when your game details are private: set Game details to Public in Steam's privacy settings`,
+  gamesFailed: (games: number, why: string) => `Steam didn't answer for the achievements of ${games} ${games === 1 ? "game" : "games"} (${why})`,
+  noStats: (games: number) => `${games} recent ${games === 1 ? "game has" : "games have"} no achievements on Steam`,
   unknown: "couldn't read Steam",
 } as const;
 
@@ -46,7 +49,14 @@ export function steamWhyOf(error: unknown): string {
   return error instanceof SourceFailed ? error.message : steamWhys.unknown;
 }
 
-export const nothingYet: SteamRead = { source: { state: "failed", why: steamWhys.notYet }, now: null, recent: null, achievements: [], noStats: 0, failedGames: 0 };
+export const nothingYet: SteamRead = { source: { state: "failed", why: steamWhys.notYet }, now: null, recent: null, achievements: [], noStats: 0, privateGames: 0, failedGames: 0, achievementsWhy: null };
+
+export function achievementsWhyOf(noStats: number, privateGames: number, failedGames: number, failedWhy: string | null): string | null {
+  if (privateGames > 0) return steamWhys.detailsPrivate(privateGames);
+  if (failedGames > 0) return steamWhys.gamesFailed(failedGames, failedWhy ?? steamWhys.unknown);
+  if (noStats > 0) return steamWhys.noStats(noStats);
+  return null;
+}
 
 function whole(value: unknown, most: number): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= most ? value : null;
@@ -146,6 +156,9 @@ export function createSteam(settings: SteamSettings, options: SteamOptions = {})
   let timer: ReturnType<typeof setInterval> | null = null;
   const checkedAt = new Map<number, number>();
   const noStats = new Set<number>();
+  const privateGames = new Set<number>();
+  const failed = new Set<number>();
+  let failedWhy: string | null = null;
 
   const get = async (path: string, query: Record<string, string>, round: { calls: number }): Promise<unknown> => {
     if (pausedUntil !== null && now() < pausedUntil) throw new SourceFailed(steamWhys.waiting);
@@ -162,7 +175,6 @@ export function createSteam(settings: SteamSettings, options: SteamOptions = {})
   const readOnce = async (all: boolean): Promise<SteamRead> => {
     const started = now();
     const round = { calls: 0 };
-    let failedGames = 0;
     let why: string | null = null;
     let steamNow = current.now;
     let recent = current.recent;
@@ -190,6 +202,8 @@ export function createSteam(settings: SteamSettings, options: SteamOptions = {})
         try {
           const read = achievementsOf(await get(steamPaths.achievements, { steamid: settings.id, appid: String(game.appid), l: "english" }, round), game.appid, game.name, now());
           checkedAt.set(game.appid, now());
+          privateGames.delete(game.appid);
+          failed.delete(game.appid);
           if (read === null) {
             noStats.add(game.appid);
             games.delete(game.appid);
@@ -200,10 +214,18 @@ export function createSteam(settings: SteamSettings, options: SteamOptions = {})
         } catch (error) {
           if (error instanceof SourceFailed && error.status === 400) {
             checkedAt.set(game.appid, now());
+            privateGames.delete(game.appid);
+            failed.delete(game.appid);
             noStats.add(game.appid);
             games.delete(game.appid);
+          } else if (error instanceof SourceFailed && error.status === 403) {
+            checkedAt.set(game.appid, now());
+            failed.delete(game.appid);
+            privateGames.add(game.appid);
           } else {
-            failedGames++;
+            privateGames.delete(game.appid);
+            failed.add(game.appid);
+            failedWhy = steamWhyOf(error);
             if (error instanceof SourceFailed && error.message === steamWhys.waiting) break;
           }
         }
@@ -214,12 +236,12 @@ export function createSteam(settings: SteamSettings, options: SteamOptions = {})
     const keep = new Set([...(recent?.games ?? []).map((game) => game.appid), ...(typeof steamNow?.playing?.appid === "number" ? [steamNow.playing.appid] : [])]);
     for (const appid of [...games.keys()]) if (!keep.has(appid)) games.delete(appid);
     for (const appid of [...checkedAt.keys()]) if (!keep.has(appid)) checkedAt.delete(appid);
-    for (const appid of [...noStats]) if (!keep.has(appid)) noStats.delete(appid);
+    for (const set of [noStats, privateGames, failed]) for (const appid of [...set]) if (!keep.has(appid)) set.delete(appid);
     const order = new Map((recent?.games ?? []).map((game, at) => [game.appid, at]));
     const achievements = [...games.values()].sort((a, b) => (order.get(a.appid) ?? -1) - (order.get(b.appid) ?? -1) || a.appid - b.appid).slice(0, steamCaps.achievementGames + 1);
-    current = { source: why === null ? { state: "ok", why: null } : { state: "failed", why }, now: steamNow, recent, achievements, noStats: noStats.size, failedGames };
+    current = { source: why === null ? { state: "ok", why: null } : { state: "failed", why }, now: steamNow, recent, achievements, noStats: noStats.size, privateGames: privateGames.size, failedGames: failed.size, achievementsWhy: achievementsWhyOf(noStats.size, privateGames.size, failed.size, failedWhy) };
     try {
-      options.log?.({ calls: round.calls, games: recent?.games.length ?? 0, achievementGames: achievements.length, noStats: noStats.size, failedGames, playing: steamNow === null || steamNow.playing === null ? 0 : 1, ms: Math.max(0, now() - started), state: current.source.state });
+      options.log?.({ calls: round.calls, games: recent?.games.length ?? 0, achievementGames: achievements.length, noStats: noStats.size, privateGames: privateGames.size, failedGames: failed.size, playing: steamNow === null || steamNow.playing === null ? 0 : 1, ms: Math.max(0, now() - started), state: current.source.state });
     } catch {
       return current;
     }

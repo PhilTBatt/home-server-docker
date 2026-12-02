@@ -81,7 +81,9 @@ test("a full read gives playing now, two weeks of minutes per game, and achievem
       { apiname: "A1", name: "Name of A1", unlockedAt: new Date(1_700_000_000_000).toISOString() },
     ], at: "2026-11-29T20:00:00.000Z" }],
     noStats: 1,
+    privateGames: 0,
     failedGames: 0,
+    achievementsWhy: "1 recent game has no achievements on Steam",
   });
   const text = JSON.stringify(read);
   for (const hidden of [settings.id, settings.key, "made-up-persona", "Made Up", "ZZ", "made-up words"]) assert.ok(!text.includes(hidden), hidden);
@@ -108,7 +110,7 @@ test("the key never reaches a log, a why or the read, whatever goes wrong, even 
     assert.ok(!all.includes("key="), all);
     assert.ok(!all.includes(settings.id), all);
     assert.equal(logged.length, 1);
-    assert.deepEqual(Object.keys(logged[0]), ["calls", "games", "achievementGames", "noStats", "failedGames", "playing", "ms", "state"]);
+    assert.deepEqual(Object.keys(logged[0]), ["calls", "games", "achievementGames", "noStats", "privateGames", "failedGames", "playing", "ms", "state"]);
     assert.ok(Object.values(logged[0]).every((value) => typeof value === "number" || value === "ok" || value === "failed"));
   }
 });
@@ -223,4 +225,56 @@ test("newAchievements gives only what's newly unlocked since the last read, and 
   assert.deepEqual(newAchievements(readOf([game([["OLD", at / 1000 - 600]])]), after).map((one) => [one.appid, one.game, one.achievement.apiname]), [[10, "First Made-up Game", "NEW"]]);
   assert.deepEqual(newAchievements(readOf([]), after).map((one) => one.achievement.apiname), ["NEW"]);
   assert.deepEqual(newAchievements(after, after), []);
+});
+
+test("a public profile with private game details says so: Steam's 403 for a game's achievements counts as private, not failed, and stays said between rounds", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let clock = at;
+  const { fetcher } = standIn((url) => (url.pathname === steamPaths.achievements ? Response.json({ playerstats: { error: "Profile is not public", success: false } }, { status: 403 }) : happy()(url)));
+  const logged: SteamFacts[] = [];
+  const steam = createSteam(settings, { fetcher, now: () => clock, log: (facts) => logged.push(facts) });
+  const read = await steam.refresh();
+  assert.deepEqual(read.source, { state: "ok", why: null });
+  assert.equal(read.now?.public, true);
+  assert.deepEqual([read.achievements, read.noStats, read.privateGames, read.failedGames], [[], 0, 2, 0]);
+  assert.equal(read.achievementsWhy, "Steam refused the achievements of 2 games (403), which it does when your game details are private: set Game details to Public in Steam's privacy settings");
+  assert.equal(read.achievementsWhy, steamWhys.detailsPrivate(2));
+  assert.deepEqual([logged[0].privateGames, logged[0].failedGames], [2, 0]);
+  steam.start();
+  for (let i = 0; i < 3; i++) {
+    clock += 2 * 60_000;
+    t.mock.timers.tick(2 * 60_000);
+    for (let j = 0; j < 50; j++) await new Promise((done) => setImmediate(done));
+  }
+  steam.stop();
+  assert.deepEqual([steam.read().privateGames, steam.read().achievementsWhy], [2, steamWhys.detailsPrivate(2)]);
+});
+
+test("achievementsWhy tells private game details, games Steam didn't answer for and games with no stats apart, and is null when every game read", async () => {
+  const readWith = async (forGame: (appid: number) => Response) => createSteam(settings, { fetcher: standIn((url) => (url.pathname === steamPaths.achievements ? forGame(Number(url.searchParams.get("appid"))) : happy()(url))).fetcher, now: () => at }).refresh();
+  const noStats = () => Response.json({ playerstats: { error: "Requested app has no stats", success: false } }, { status: 400 });
+  const fine = (appid: number) => Response.json(achievementBody(appid, [["A1", 1_700_000_000]]));
+  const everyGame = await readWith(fine);
+  assert.deepEqual([everyGame.noStats, everyGame.privateGames, everyGame.failedGames, everyGame.achievementsWhy, everyGame.achievements.length], [0, 0, 0, null, 2]);
+  const oneEach = await readWith((appid) => (appid === 10 ? new Response("", { status: 500 }) : noStats()));
+  assert.deepEqual([oneEach.noStats, oneEach.privateGames, oneEach.failedGames, oneEach.achievementsWhy], [1, 0, 1, "Steam didn't answer for the achievements of 1 game (Steam replied 500)"]);
+  const unreachable = await readWith(() => { throw new TypeError("fetch failed"); });
+  assert.deepEqual([unreachable.failedGames, unreachable.achievementsWhy], [2, "Steam didn't answer for the achievements of 2 games (couldn't reach Steam)"]);
+  const privateFirst = await readWith((appid) => (appid === 10 ? new Response("", { status: 403 }) : new Response("", { status: 500 })));
+  assert.deepEqual([privateFirst.privateGames, privateFirst.failedGames, privateFirst.achievementsWhy], [1, 1, steamWhys.detailsPrivate(1)]);
+  const stats = await readWith(noStats);
+  assert.deepEqual([stats.noStats, stats.achievementsWhy], [2, "2 recent games have no achievements on Steam"]);
+  assert.equal(stats.source.state, "ok");
+  for (const read of [everyGame, oneEach, unreachable, privateFirst, stats]) for (const hidden of [settings.key, settings.id, "Made-up Game", "Profile is not public"]) assert.ok(!JSON.stringify(read.achievementsWhy).includes(hidden), hidden);
+});
+
+test("a game counted private or failed is counted again as read once Steam answers for it", async () => {
+  let status = 403;
+  const { fetcher } = standIn((url) => (url.pathname === steamPaths.achievements ? (status === 200 ? Response.json(achievementBody(Number(url.searchParams.get("appid")), [["A1", 1]])) : new Response("", { status })) : happy()(url)));
+  const steam = createSteam(settings, { fetcher, now: () => at });
+  assert.equal((await steam.refresh()).privateGames, 2);
+  status = 502;
+  assert.deepEqual([(await steam.refresh()).privateGames, steam.read().failedGames], [0, 2]);
+  status = 200;
+  assert.deepEqual([(await steam.refresh()).failedGames, steam.read().achievementsWhy, steam.read().achievements.length], [0, null, 2]);
 });

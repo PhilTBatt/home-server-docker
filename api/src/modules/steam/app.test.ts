@@ -9,7 +9,7 @@ const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "
 const key = "AAAABBBBCCCCDDDDEEEEFFFF00001111";
 const id = "76561190000000077";
 const hub = { authorization: "Bearer test-token" };
-const shown: SteamRead = { source: { state: "ok", why: null }, now: null, recent: null, achievements: [], noStats: 0, failedGames: 0 };
+const shown: SteamRead = { source: { state: "ok", why: null }, now: null, recent: null, achievements: [], noStats: 0, privateGames: 0, failedGames: 0, achievementsWhy: null };
 
 test("with STEAM off, GET /steam is a 404 saying how to switch it on", async () => {
   const app = await buildApp({ logger: false, config: readConfig(fewest) });
@@ -46,7 +46,7 @@ test("a real Steam read through the API's own logger logs counts only, never the
     assert.ok(asked.length >= 1 && asked.every((host) => host === steamHost));
     const logged = lines.map((line) => JSON.parse(line)).filter((line) => line.steam !== undefined);
     assert.equal(logged.length, 1);
-    assert.deepEqual([logged[0].level, logged[0].msg, Object.keys(logged[0].steam)], [30, "read steam", ["calls", "games", "achievementGames", "noStats", "failedGames", "playing", "ms", "state"]]);
+    assert.deepEqual([logged[0].level, logged[0].msg, Object.keys(logged[0].steam)], [30, "read steam", ["calls", "games", "achievementGames", "noStats", "privateGames", "failedGames", "playing", "ms", "state"]]);
     const all = lines.join("\n");
     for (const hidden of [key, id, steamHost, "key=", "Secret"]) assert.ok(!all.includes(hidden), hidden);
   }

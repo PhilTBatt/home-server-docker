@@ -147,13 +147,16 @@ test("createTeach reads catch-up's 28 days of commits for its repo, says why whe
   assert.equal((await noRecord.latest(now)).patch?.record, null, "a cited record that isn't in the folder is null");
 });
 
-test("withTeachCard adds the card to the picture only when there is one and the mode isn't guest, and leaves the picture alone without teach", async () => {
+test("withTeachCard adds the card to the picture only when there is one and the mode isn't guest, and leaves the picture alone without teach", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now });
   const card: TeachCard = { patch: "79", at: hours(2), what: "words" };
   const teach = { latest: async () => ({ patch: null, why: null, checkedAt: "" }), card: async () => card };
   assert.deepEqual(await withTeachCard(async () => ({ mode: null, x: 1 }), teach)(), { mode: null, x: 1, teach: card });
   assert.deepEqual(await withTeachCard(async () => ({ mode: "guest" as const, x: 1 }), teach)(), { mode: "guest", x: 1 });
   assert.deepEqual(await withTeachCard(async () => ({ mode: null, x: 1 }), { ...teach, card: async () => null })(), { mode: null, x: 1 });
   assert.deepEqual(await withTeachCard(async () => ({ mode: null, x: 1 }), { ...teach, card: async () => Promise.reject(new Error("no")) })(), { mode: null, x: 1 });
+  const stale = { ...card, at: hours(25) };
+  assert.deepEqual(await withTeachCard(async () => ({ mode: null, x: 1 }), { ...teach, card: async () => stale })(), { mode: null, x: 1 });
   const make = async () => ({ mode: null });
   assert.equal(withTeachCard(make, undefined), make);
 });

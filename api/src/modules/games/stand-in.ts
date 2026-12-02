@@ -8,7 +8,9 @@ export function steamOf(playing: { appid: number | null; name: string; since: st
     recent: { totalCount: games.length, minutes2Weeks: games.reduce((sum, game) => sum + game.minutes2Weeks, 0), games: games.map((game) => ({ ...game, minutesForever: game.minutes2Weeks * 10 })), at: "2026-11-29T20:00:00.000Z" },
     achievements,
     noStats: 0,
+    privateGames: 0,
     failedGames: 0,
+    achievementsWhy: null,
   };
 }
 

@@ -117,3 +117,11 @@ test("a scout file that isn't JSON, isn't the scout's, or is ahead of the clock 
   }
   assert.deepEqual(whys, ["The scout's file isn't JSON", "The scout's file wasn't what the hub expected", "The scout's file's time is ahead of the hub's clock"]);
 });
+
+test("in guest mode IPv6 text is taken out of names and details too, and a service whose type holds one is left out", () => {
+  const leaky = { ...mdns, heard: [{ ip: "192.168.50.74", services: [{ type: "_http._tcp", name: "nas-fd00::74", port: 80, txt: { md: "Store [fe80::1a2b:3c4d]:5000", fn: "Loft 2001:db8::74" } }, { type: "_fd00::1._tcp", name: "Odd", port: 1, txt: {} }] }] };
+  const page = explorerPage({ state: "ok", at, parts: { neigh: {}, mdns: leaky, ssdp: { ...ssdp, heard: [] } } }, new Map(), true, now);
+  const text = JSON.stringify(page.devices);
+  assert.doesNotMatch(text, /[0-9a-f]{0,4}::[0-9a-f]{0,4}/i);
+  assert.deepEqual(page.devices.map((device) => [device.name, device.services.map((service) => [service.type, service.name, service.detail])]), [["Loft", [["_http._tcp", "nas", "Store"]]]]);
+});

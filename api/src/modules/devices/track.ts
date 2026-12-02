@@ -84,11 +84,17 @@ function splitBy(part: string, count: number): RegExp[] {
   const mixed = `${part}(?:[^\\p{L}\\p{N}\\s]{1,3}${part}){${count - 1}}`;
   return [new RegExp(same, "giu"), new RegExp(mixed, "giu")];
 }
-const addressLike = [...splitBy(`${hex}{2}`, 6), ...splitBy(`${hex}{4}`, 3), new RegExp(`${hex}{12,}`, "giu"), ...splitBy(`${digit}{1,3}`, 4)];
+const group = `${hex}{1,4}`;
+const zone = "(?:%[\\p{L}\\p{N}._~-]{1,32})?";
+const port = "(?:\\](?::\\p{Nd}{1,5})?)?";
+const squeezed = `${group}(?::${group}){0,6}::(?:${group}(?::${group}){0,6})?|::${group}(?::${group}){0,6}`;
+const ipv6Like = [...splitBy(group, 8), new RegExp(`\\[?(?:${group}(?::${group}){7}|${squeezed})${zone}${port}`, "giu")];
+const addressLike = [...splitBy(`${hex}{2}`, 6), ...splitBy(`${hex}{4}`, 3), new RegExp(`${hex}{12,}`, "giu"), ...splitBy(`${digit}{1,3}`, 4), ...ipv6Like];
 const trailingHex = new RegExp(`${hex}{6,}(?=[^\\p{L}\\p{N}]*$)`, "iu");
 const lookAlike: Record<string, string> = {
   "\u0430": "a", "\u0410": "A", "\u0432": "b", "\u0412": "B", "\u044c": "b", "\u042c": "b", "\u0441": "c", "\u0421": "C", "\u0501": "d", "\u0435": "e", "\u0415": "E", "\u043e": "0", "\u041e": "0",
   "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u03f2": "c", "\u03f9": "C", "\u039f": "0", "\u03bf": "0",
+  "\u2236": ":", "\ua789": ":",
 };
 
 function folded(text: string): { source: string; seen: string; from: number[]; to: number[] } {
@@ -116,7 +122,12 @@ function folded(text: string): { source: string; seen: string; from: number[]; t
 function addressSpans(text: string): { source: string; spans: [number, number][] } {
   const { source, seen, from, to } = folded(text);
   const spans: [number, number][] = [];
-  for (const pattern of addressLike) for (const found of seen.matchAll(pattern)) spans.push([from[found.index], to[found.index + found[0].length - 1]]);
+  for (const pattern of addressLike) {
+    for (const found of seen.matchAll(pattern)) {
+      if (ipv6Like.includes(pattern) && !/\p{Nd}/u.test(found[0])) continue;
+      spans.push([from[found.index], to[found.index + found[0].length - 1]]);
+    }
+  }
   const tail = trailingHex.exec(seen);
   if (tail !== null) {
     const span: [number, number] = [from[tail.index], to[tail.index + tail[0].length - 1]];
