@@ -983,7 +983,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1562,6 +1562,23 @@ test("LAB_NOTEBOOK is left out unless set to on, isn't a switch chore, and anyth
   assert.deepEqual(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).labNotebook, { on: true });
   assert.equal(Object.keys(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).features).length, 23);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, LAB_NOTEBOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: LAB_NOTEBOOK (off or on)" }, value);
+});
+
+test("PARTY is left out unless set to on, isn't a switch chore, and anything else is refused in the usual words", () => {
+  assert.ok(!("party" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("party" in readConfig({ ...complete, PARTY: "off" })));
+  assert.deepEqual(readConfig({ ...complete, PARTY: "on" }).party, { on: true, lights: false });
+  assert.equal(Object.keys(readConfig({ ...complete, PARTY: "on" }).features).length, 23);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTY: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTY (off or on)" }, value);
+});
+
+test("PARTY_LIGHTS is off unless set, isn't a switch chore, and needs PARTY and WLED", () => {
+  const wled = { WLED: "on", WLED_URL: "http://192.168.1.40" };
+  assert.deepEqual(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "off" }).party, { on: true, lights: false });
+  assert.deepEqual(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "on" }).party, { on: true, lights: true });
+  assert.equal(Object.keys(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "on" }).features).length, 23);
+  for (const env of [{ PARTY_LIGHTS: "on" }, { PARTY: "on", PARTY_LIGHTS: "on" }, { PARTY_LIGHTS: "on", ...wled }, { PARTY: "off", PARTY_LIGHTS: "on", ...wled }]) assert.throws(() => readConfig({ ...complete, ...env }), { message: "Settings in api/.env with a value that isn't allowed: PARTY_LIGHTS (on needs PARTY=on and WLED=on too)" }, JSON.stringify(env));
+  assert.throws(() => readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PARTY_LIGHTS (off or on)" });
 });
 
 test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything else is refused in the usual words", () => {

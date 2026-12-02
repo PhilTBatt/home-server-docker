@@ -18,6 +18,7 @@ import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { loadParts, showParts } from "./parts-card.js";
+import { loadParty, showParty } from "./party-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -137,6 +138,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [deckbuilder]
  * @property {boolean} [parts]
  * @property {boolean} [tvs]
+ * @property {boolean} [party]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
@@ -2514,6 +2516,7 @@ function showHome(features) {
   if (features.labNotebook !== true && !byId("tab-notebook").hidden) showTab("home");
   else if (features.labNotebook === true && !byId("tab-notebook").hidden) notebookTab.shown();
   showParts(features.parts === true);
+  showParty(features.party === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   commuteCard.hidden = features.commute !== true;
@@ -2546,6 +2549,7 @@ function refreshHome() {
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();
   if (knownFeatures.parts === true) loadParts();
+  if (knownFeatures.party === true) loadParty();
   if (knownFeatures.events === true) loadToday();
   if (playTimeOn !== false) loadPlayTime();
   if (knownFeatures.commute === true) loadCommute();

@@ -262,6 +262,88 @@
           <p id="deckbuilder-status" class="small" aria-live="polite"></p>
         </section>
 
+        <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
+          <h2 id="party-heading" class="card-label">Party mode</h2>
+          <p id="party-summary" class="small">Loading...</p>
+          <div class="party-actions">
+            <label id="party-start-label" for="party-start-guests" class="party-inline">How many in</label>
+            <input id="party-start-guests" class="party-number" type="number" min="0" max="30" step="1" value="0" inputmode="numeric">
+            <button id="party-start" type="button">Start the party</button>
+            <button id="party-end" type="button" hidden>End the party</button>
+          </div>
+          <div id="party-night" hidden>
+            <div class="party-actions">
+              <span class="party-inline">In</span>
+              <button id="party-less" type="button" aria-label="One fewer in">-</button>
+              <span id="party-guests" class="party-count">0</span>
+              <button id="party-more" type="button" aria-label="One more in">+</button>
+            </div>
+            <p id="party-food-now" class="small"></p>
+            <form id="party-food" class="party-form">
+              <label for="party-food-minutes">Food arrives in (minutes)</label>
+              <input id="party-food-minutes" type="number" min="1" max="240" step="1" inputmode="numeric">
+              <div class="projector-buttons">
+                <button type="submit">Start the countdown</button>
+                <button id="party-food-clear" type="button">Clear it</button>
+              </div>
+            </form>
+            <h3 class="party-title">What's being played</h3>
+            <p id="party-playing" class="small"></p>
+            <div class="party-actions">
+              <select id="party-game" aria-label="A game on the list"></select>
+              <button id="party-pick" type="button">Playing this</button>
+              <button id="party-stop" type="button" hidden>Stopped playing</button>
+            </div>
+            <form id="party-other" class="party-form">
+              <label for="party-other-name">Or something not on the list</label>
+              <input id="party-other-name" maxlength="40" autocomplete="off">
+              <button type="submit">Playing this</button>
+            </form>
+            <h3 class="party-title">Tonight</h3>
+            <ul id="party-tonight" class="reminders"></ul>
+            <h3 class="party-title">Bracket</h3>
+            <form id="party-bracket" class="party-form">
+              <label for="party-players">First names, best first, with commas (2 to 8)</label>
+              <input id="party-players" maxlength="200" autocomplete="off">
+              <label for="party-bracket-game">Game</label>
+              <select id="party-bracket-game"></select>
+              <button type="submit">Draw the bracket</button>
+            </form>
+            <ul id="party-matches" class="party-list"></ul>
+            <p id="party-champion" class="small"></p>
+            <button id="party-bracket-clear" class="plain" type="button" hidden>Clear the bracket</button>
+          </div>
+          <h3 class="party-title">Music</h3>
+          <p id="party-music" class="small"></p>
+          <button id="party-skip" type="button" hidden>Vote to skip</button>
+          <div id="party-music-tools">
+            <ul id="party-next" class="reminders"></ul>
+            <form id="party-search" class="party-form">
+              <label for="party-search-words">Add a song to the queue</label>
+              <input id="party-search-words" type="search" maxlength="200" autocomplete="off">
+              <button type="submit">Find</button>
+            </form>
+            <ul id="party-found" class="party-list"></ul>
+            <button id="party-save" class="plain" type="button" hidden>Save tonight's songs as a playlist</button>
+          </div>
+          <details class="party-more">
+            <summary>The games list</summary>
+            <ul id="party-games" class="party-list"></ul>
+            <form id="party-add" class="party-form">
+              <label for="party-add-name">Game</label>
+              <input id="party-add-name" maxlength="40" autocomplete="off" required>
+              <label for="party-add-players">Players (empty for any)</label>
+              <input id="party-add-players" type="number" min="1" max="16" step="1" inputmode="numeric">
+              <label for="party-add-rules">House rules (empty for none)</label>
+              <input id="party-add-rules" maxlength="60" autocomplete="off">
+              <button type="submit">Add to the list</button>
+            </form>
+            <h3 class="party-title">Most played at parties</h3>
+            <ul id="party-most" class="reminders"></ul>
+          </details>
+          <p id="party-status" class="small" aria-live="polite"></p>
+        </section>
+
         <section id="parts-card" class="card" aria-labelledby="parts-heading" hidden>
           <h2 id="parts-heading" class="card-label">Parts drawer</h2>
           <p id="parts-summary" class="small">Loading...</p>

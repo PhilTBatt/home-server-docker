@@ -229,6 +229,16 @@ test("adding to a playlist checks it's yours or collaborative first, and never a
   assert.equal(called(seen[seen.length - 1]), `POST /v1/playlists/${playlistId}/items {"uris":["${trackUri}"],"position":0}`);
 });
 
+test("making a playlist (party mode) asks POST /me/playlists, the one Spotify's February 2026 changes kept, for a private one, and needs a plain id back", async () => {
+  let id: unknown = playlistId;
+  const { client, seen, lines } = setUp(routed({ "POST /me/playlists": () => ({ status: 201, body: { id, name: "Party 28 Nov 2026" } }) }));
+  assert.deepEqual(await client.createPlaylist?.("Party 28 Nov 2026", "Songs from a party"), { id: playlistId, name: "Party 28 Nov 2026" });
+  assert.equal(called(seen[0]), 'POST /v1/me/playlists {"name":"Party 28 Nov 2026","description":"Songs from a party","public":false}');
+  assert.ok(!lines.join("").includes("Party 28"), "the log has the call's name, never the playlist's");
+  id = "../other";
+  await assert.rejects(client.createPlaylist?.("Party", "x") ?? Promise.resolve(), problem(502, "Spotify didn't say which playlist it made"));
+});
+
 test("saving goes to the library with the addresses in the query", async () => {
   const { client, seen } = setUp(routed({ "PUT /me/library": { status: 200 } }));
   assert.deepEqual(await client.save([trackUri, albumUri]), { saved: 2 });

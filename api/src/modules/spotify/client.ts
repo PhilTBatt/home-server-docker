@@ -47,6 +47,7 @@ export type SpotifyClient = {
   addToQueue(uri: string, device: string | undefined): Promise<Done>;
   transfer(device: string, play: boolean): Promise<Done>;
   addToPlaylist(id: string, uris: string[], position: number | undefined): Promise<{ added: number; playlist: string }>;
+  createPlaylist?(name: string, description: string): Promise<{ id: string; name: string }>;
   save(uris: string[]): Promise<{ saved: number }>;
 };
 
@@ -338,6 +339,13 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
       }
       await call(`add ${uris.length} to a playlist`, "POST", `/playlists/${encodeURIComponent(id)}/items`, {}, position === undefined ? { uris } : { uris, position });
       return { added: uris.length, playlist: name };
+    },
+
+    async createPlaylist(name, description) {
+      const body = await call("make a private playlist", "POST", "/me/playlists", {}, { name, description, public: false });
+      const id = isObject(body) && typeof body.id === "string" && /^[A-Za-z0-9]{22}$/.test(body.id) ? body.id : null;
+      if (id === null) throw new SpotifyProblem(502, "Spotify didn't say which playlist it made");
+      return { id, name: isObject(body) ? text(body.name) || name : name };
     },
 
     async save(uris) {

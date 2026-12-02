@@ -197,3 +197,24 @@ test("the football's watched list and the deal watcher's guide prices are listed
   })();
   assert.deepEqual(rows.map((row) => [row.id, row.read, row.forget, row.why]), [["football", "ok", "no", footballNoForget], ["deal-guides", "ok", "no", guidesNoForget]]);
 });
+
+test("what was played at parties is listed with PARTY on, counted from its own file, and forgetting empties the plays but keeps the games list", async () => {
+  const { createParty } = await import("../party/party.js");
+  const dir = await mkdtemp(join(tmpdir(), "p146-privacy-"));
+  const file = join(dir, "party.json");
+  const party = createParty({ file });
+  await party.addGame({ name: "Chess", players: 2, rules: null }, new Date("2026-11-28T19:00:00.000Z"));
+  await party.start(2, new Date("2026-11-28T19:00:00.000Z"));
+  await party.play({ name: "Chess" }, "phone", new Date("2026-11-28T19:05:00.000Z"));
+  await party.play({ name: "Jenga" }, "phone", new Date("2026-11-28T19:45:00.000Z"));
+  const stores = personalStores({ party, files: { party: file } });
+  assert.deepEqual(stores.map((store) => [store.id, store.place, store.forget === undefined]), [["party", "disk", false]]);
+  assert.match(stores[0].holds, /Never who played/);
+  const now = new Date("2026-11-30T12:00:00.000Z");
+  const counted = await stores[0].count(now);
+  assert.deepEqual([counted.items, counted.unit, counted.oldest], [2, "games", "2026-11-28T19:05:00.000Z"]);
+  assert.equal(await stores[0].forget?.(now), "forgot");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  assert.deepEqual([saved.games.length, saved.played], [1, []]);
+  assert.equal((await party.view(now)).playing, null);
+});

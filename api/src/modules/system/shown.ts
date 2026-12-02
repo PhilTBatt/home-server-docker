@@ -30,6 +30,7 @@ const shownSources = {
   wrapped: (config: Config) => config.wrapped?.on === true,
   diagnostics: (config: Config) => config.diagnostics?.on === true,
   labNotebook: (config: Config) => config.labNotebook?.on === true,
+  party: (config: Config) => config.party?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

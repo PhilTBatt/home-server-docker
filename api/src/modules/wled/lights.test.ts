@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createEventFeed, type EventStore, type HubEvent } from "../events/feed.js";
 import { modeNames } from "../modes/modes.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
-import { blinkEffect, createLights, flashBody, flashColours, lightsDesk, lightsSink, lookBody, looks, restMs, solidEffect, statePath, type Later, type WledBody } from "./lights.js";
+import { blinkEffect, createLights, flashBody, flashColours, lightsDesk, lightsSink, lookBody, looks, partyBody, partyBri, rainbowEffect, restMs, solidEffect, statePath, type Later, type WledBody } from "./lights.js";
 import { readWledUrl } from "./settings.js";
 
 type Got = { method: string; path: string; type: string; body: WledBody };
@@ -122,6 +122,46 @@ test("a flash goes back to the mode's look after it, and not twice within the re
     assert.equal(lights.flash("needs", false), true);
     await lights.settled();
     assert.deepEqual(wled.got.at(-1)?.body, flashBody("needs", "coding"));
+  } finally {
+    wled.server.close();
+  }
+});
+
+test("the party look is WLED's rainbow over the mode's colour, and bedtime and away keep their own look", () => {
+  assert.deepEqual(partyBody("normal"), { on: true, bri: partyBri, tt: 20, seg: [{ id: 0, col: [[0x5f, 0xd4, 0xf4]], fx: rainbowEffect, sx: 96, ix: 128 }] });
+  assert.deepEqual(partyBody("guest", 0).seg?.[0].col, [[0x5e, 0xe3, 0xb0]]);
+  assert.equal(partyBody("guest", 0).tt, 0);
+  assert.deepEqual(partyBody("bedtime"), lookBody("bedtime"));
+  assert.deepEqual(partyBody("away"), lookBody("away"));
+  assert.equal(rainbowEffect, 9);
+});
+
+test("a party puts the party look on, keeps it through mode switches and flashes, and its end goes back to the mode's look", async () => {
+  const wled = await standIn();
+  const clock = manualLater();
+  const lines: unknown[] = [];
+  try {
+    const lights = createLights({ url: wled.url, later: clock.later, log: { info: (fields) => lines.push(fields) } });
+    lights.party(true);
+    await lights.settled();
+    lights.party(true);
+    await lights.settled();
+    lights.mode("gaming");
+    await lights.settled();
+    assert.equal(lights.flash("timer", false, 0), true);
+    await lights.settled();
+    clock.fire();
+    await lights.settled();
+    lights.mode("away");
+    await lights.settled();
+    lights.mode("guest");
+    await lights.settled();
+    lights.party(false);
+    await lights.settled();
+    lights.party(false);
+    await lights.settled();
+    assert.deepEqual(wled.got.map((one) => one.body), [partyBody("normal"), partyBody("gaming"), flashBody("timer", "gaming"), partyBody("gaming", 0), lookBody("away"), partyBody("guest"), lookBody("guest")]);
+    assert.deepEqual(lines.map((one) => (one as { wled: { step: string } }).wled.step), ["party", "party", "flash", "back", "party", "party", "look"]);
   } finally {
     wled.server.close();
   }
@@ -295,6 +335,19 @@ test("Jarvis starting to need a yes flashes once, even at bedtime", async () => 
     await lights.settled();
     assert.deepEqual(wled.got.map((one) => one.body), [lookBody("bedtime"), flashBody("needs", "bedtime")]);
     assert.equal(desk.view(restMs + 2000).activity, "needs", "the desk still works as before");
+  } finally {
+    wled.server.close();
+  }
+});
+
+test("stopped lights take no party either", async () => {
+  const wled = await standIn();
+  try {
+    const lights = createLights({ url: wled.url });
+    lights.stop();
+    lights.party(true);
+    await lights.settled();
+    assert.equal(wled.got.length, 0);
   } finally {
     wled.server.close();
   }

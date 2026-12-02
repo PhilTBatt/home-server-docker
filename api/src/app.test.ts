@@ -2641,6 +2641,81 @@ test("with LAB_NOTEBOOK on, the hub's token logs and reads, the wall's token onl
   }
 });
 
+test("with PARTY off, every /party route is a 404 saying how to switch it on, the features list is as it was and the wall has no party page", async () => {
+  const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, preact: true } } });
+  for (const [method, url] of [["GET", "/party"], ["POST", "/party/start"], ["POST", "/party/skip"], ["POST", "/party/playlist"], ["DELETE", "/party/games/00000001"]] as const) {
+    const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? {} : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Party mode is switched off: set PARTY to on in api/.env" }], `${method} ${url}`);
+  }
+  assert.equal("party" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "party"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 404);
+});
+
+test("with PARTY on, the hub's token runs the party, the wall's token reads only the page's details (guest mode too), the page needs WALL_PREACT, and the console's game is tracked", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createParty } = await import("./modules/party/party.js");
+  const dir = await mkdtemp(join(tmpdir(), "app-party-"));
+  try {
+    let mode = "normal";
+    const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+    const party = createParty({ file: join(dir, "party.json") });
+    const playing = { active: true, playing: true, item: { kind: "track", name: "Neon Harbour", by: ["Paper Satellites"], album: null, uri: "spotify:track:0123456789abcdefghijkl", durationMs: 200_000 }, progressMs: 1000, device: null, shuffle: null, repeat: null, context: null };
+    const client = { playing: async () => playing, queue: async () => ({ current: playing.item, next: [] }) };
+    const spotify = { auth: {}, client } as unknown as SpotifyParts;
+    const xbox = { read: () => ({ platform: "xbox", source: { state: "ok" }, at: null, online: "online", playing: { id: "1", name: "Rocket League", detail: null, since: null }, recent: [], achievements: [], budget: { perHour: 100, usedLastHour: 0 } }) } as never;
+    const app = await buildRealApp({ logger: false, config: { ...config, party: { on: true, lights: false }, xbox: { on: true, key: "test-xbox-key-0123456789abcdef" }, wall: { ...config.wall, preact: true } }, modes, party, spotify, xbox, partyEveryMs: 20 });
+    assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().party, true);
+    for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) {
+      assert.equal((await app.inject({ method: "GET", url: "/party", ...auth })).statusCode, 401);
+      assert.equal((await app.inject({ method: "POST", url: "/party/start", payload: {}, ...auth })).statusCode, 401);
+      assert.equal((await app.inject({ method: "POST", url: "/party/skip", payload: {}, ...auth })).statusCode, 401);
+    }
+    assert.equal((await app.inject({ method: "POST", url: "/party/start", headers: goodHeader, payload: { guests: 4 } })).statusCode, 200);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const page = (await app.inject({ method: "GET", url: "/party", headers: goodHeader })).json();
+    assert.deepEqual([page.on, page.guests, page.music.playing.song], [true, 4, "Neon Harbour"]);
+    assert.equal(page.songs.count, 1, "the song playing was heard while the party's on");
+    assert.deepEqual([page.playing?.name, page.playing?.by], ["Rocket League", "console"], "the Xbox's game was tracked while the party's on");
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 200);
+    const details = (await app.inject({ method: "GET", url: "/wall/pages/party", cookies: { wall_token: wallToken } })).json().details;
+    assert.deepEqual([details.kind, details.guests, details.songs, details.music.playing.song], ["party", 4, 1, "Neon Harbour"]);
+    mode = "guest";
+    const guest = (await app.inject({ method: "GET", url: "/wall/pages/party", cookies: { wall_token: wallToken } })).json().details;
+    assert.equal(guest.kind, "party", "the party page is made to be guest-safe, so guest mode shows it as it is");
+    mode = "normal";
+    const plain = await buildRealApp({ logger: false, config: { ...config, party: { on: true, lights: false }, features: { ...config.features, spotify: false } }, modes, party });
+    assert.equal((await plain.inject({ method: "GET", url: "/party", headers: goodHeader })).json().music, null, "with Spotify off the party has no music");
+    assert.equal((await plain.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 404, "the page is Preact only, so it needs WALL_PREACT=on");
+    await plain.close();
+    await app.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("PARTY_LIGHTS hands the party's start and end to the lights, and with it off the lights never hear of a party", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "app-party-lights-"));
+  try {
+    for (const lights of [true, false]) {
+      const lit: boolean[] = [];
+      const app = await buildRealApp({ logger: false, config: { ...config, party: { on: true, lights }, features: { ...config.features, spotify: false } }, partyFile: join(dir, `party-${lights}.json`), partyLights: (on) => lit.push(on) });
+      assert.equal((await app.inject({ method: "POST", url: "/party/start", headers: goodHeader, payload: { guests: 3 } })).statusCode, 200);
+      assert.equal((await app.inject({ method: "POST", url: "/party/guests", headers: goodHeader, payload: { guests: 4 } })).statusCode, 200);
+      assert.equal((await app.inject({ method: "POST", url: "/party/end", headers: goodHeader, payload: {} })).statusCode, 200);
+      assert.deepEqual(lit, lights ? [true, false] : [], `PARTY_LIGHTS ${lights ? "on" : "off"}`);
+      await app.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("with PARTS off, /parts is a 404 saying how to switch it on and the features list is as it was", async () => {
   const app = await buildRealApp({ logger: false, config });
   for (const [method, url] of [["GET", "/parts"], ["POST", "/parts"], ["POST", "/parts/lookup"]] as const) {

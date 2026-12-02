@@ -200,6 +200,9 @@ import { inboxPath } from "./modules/diary/diary.js";
 import { createDrawer, type Drawer } from "./modules/parts/drawer.js";
 import { dealsHook } from "./modules/parts/deals-hook.js";
 import { partRoutes } from "./modules/parts/routes.js";
+import { createParty, partyEveryMs, type Party } from "./modules/party/party.js";
+import { partyPage, partyRoutes } from "./modules/party/routes.js";
+import { partyWallPage } from "./modules/wall/party.js";
 import { sendToNtfy, type Notification } from "./modules/notify/notifier.js";
 import { notify } from "./modules/notify/routes.js";
 import type { Batcher } from "./modules/notify/batch.js";
@@ -242,7 +245,7 @@ import { diagnosticsRoutes } from "./modules/diagnostics/routes.js";
 import { diagnosticsPage } from "./modules/wall/diagnostics.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 
-export async function buildApp(options: { logger: boolean; config: Config; parts?: Drawer; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; tvs?: TvRemote[]; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; mission?: Mission; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; roomTwin?: RoomTwin; roomTwinFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; tramTimetable?: TramTimetable; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally; recapStore?: SaidStore; recapNow?: () => Date; wrapped?: Wrapped; diagnostics?: Diagnostics; sounds?: SoundStore; notebook?: Notebook; notebookInbox?: string }) {
+export async function buildApp(options: { logger: boolean; config: Config; parts?: Drawer; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; tvs?: TvRemote[]; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; mission?: Mission; loginSessions?: LoginSessions; sessionsFile?: string; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; roomTwin?: RoomTwin; roomTwinFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; tramTimetable?: TramTimetable; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally; recapStore?: SaidStore; recapNow?: () => Date; wrapped?: Wrapped; diagnostics?: Diagnostics; sounds?: SoundStore; notebook?: Notebook; notebookInbox?: string; party?: Party; partyEveryMs?: number; partyFile?: string; partyLights?: (on: boolean) => void }) {
   const app = Fastify({ logger: options.logger, trustProxy: true });
   const startedAt = options.startedAt ?? new Date();
   const tally = options.tally ?? createTally(startedAt);
@@ -562,6 +565,18 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
     return drillReader === undefined ? page : withDrill(page, await drillReader.read().catch(() => null));
   };
   const notebook = options.config.labNotebook?.on === true ? (options.notebook ?? createNotebook({ note: (facts, line) => app.log.warn({ notebook: facts }, line) })) : undefined;
+  const party = options.config.party?.on === true ? (options.party ?? createParty({ file: options.partyFile, note: (facts, line) => app.log.info({ party: facts }, line), lights: options.config.party.lights ? options.partyLights : undefined })) : undefined;
+  const partyClient = spotifyParts?.client;
+  if (party !== undefined) {
+    const partyTimer = setInterval(() => {
+      if (!party.on()) return;
+      void party.watch(gameNow(gameReaders), new Date()).catch(() => undefined);
+      if (partyClient !== undefined) void partyClient.playing().then((playing) => party.heard(playing), () => undefined);
+    }, options.partyEveryMs ?? partyEveryMs);
+    partyTimer.unref?.();
+    app.addHook("onClose", async () => clearInterval(partyTimer));
+  }
+  app.register(partyRoutes, { prefix: "/party", party, spotify: partyClient });
   app.register(notebookRoutes, { prefix: "/notebook", notebook, brain: features.memoryUpload ? (note) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) : undefined, guestNow: () => guestNow() });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
@@ -619,6 +634,10 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
     dealwatch: !dealsPage || dealWatcher === undefined || options.config.wall.preact !== true ? undefined : async () => (guestNow() ? dealWallPage(null, true) : dealWallPage(dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()), false)),
     daymap: dayMapReader === undefined || options.config.dayMap?.wall !== true || !features.wall ? undefined : async () => (guestNow() ? { kind: "daymap", guest: true, day: "today" } : dayMapReader.read("today")),
     mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !options.config.wall.privatePages.includes(id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) }) : undefined,
+    party: party === undefined || !features.wall || options.config.wall.preact !== true ? undefined : async () => {
+      const at = new Date();
+      return partyWallPage(await partyPage(party, partyClient, at), at);
+    },
     notebook: notebook === undefined || options.config.wall.preact !== true ? undefined : async () => notebookPage(await notebook.list(), guestNow()),
     built: builtStore === undefined ? undefined : async () => {
       const showing = builtStore.showing();
@@ -723,7 +742,7 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
   const privacyDesk = privacyOn ? (options.privacyJarvis ?? createJarvisLogDesk()) : undefined;
   const privacyStores = privacyOn ? createPrivacyStores({ forgetOn: options.config.privacy?.forget === true }) : undefined;
   if (privacyStores !== undefined) {
-    const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, location: locationReader === undefined || options.config.location === undefined ? undefined : { reader: locationReader, keepDays: options.config.location.keepDays }, commute: commuteLog, dayTally, notebook, files: options.privacyFiles };
+    const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, location: locationReader === undefined || options.config.location === undefined ? undefined : { reader: locationReader, keepDays: options.config.location.keepDays }, commute: commuteLog, dayTally, notebook, party, files: options.privacyFiles };
     for (const store of [...personalStores(parts), ...(options.personalStores ?? [])]) privacyStores.add(store);
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });

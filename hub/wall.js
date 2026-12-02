@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -62,6 +62,7 @@ import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBl
 import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { isNotebookPage, notebookView } from "./wall-notebook.js";
+import { isPartyPage, partyView } from "./wall-party.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
 import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
@@ -114,6 +115,7 @@ fullPages.push("sm-shown");
 fullPages.push("gn-shown");
 fullPages.push("msn-shown");
 fullPages.push("rt-shown");
+fullPages.push("pz-shown");
 export const keepOutMs = 1_000;
 export const roomWaiting = "Building the room in 3D. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
@@ -781,7 +783,8 @@ function showCard(now) {
   const diagnosticsShown = showDiagnostics(open, now);
   const missionShown = showMission(open, now);
   const notebookShown = showNotebook(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const partyShown = showParty(open, now);
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3151,6 +3154,44 @@ function showDiagnostics(open, now) {
   setText(byId("dg-guest"), view.guest);
   setText(byId("dg-note"), view.note);
   if (drawer !== null) drawer.drawDiagnostics(byId("dg-body"), view);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showParty(open, now) {
+  const box = byId("party");
+  const got = open?.page.id === "party" ? detailsShown(detail, "party", Date.now()) : null;
+  const page = isPartyPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("pz-shown", shown);
+  box.hidden = !shown;
+  const scene = byId("pz-scene");
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      const loaded = preactPages.loaded("wall-party-view");
+      if (isPartyDrawer(loaded)) loaded.forgetParty(scene);
+      scene.replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("pz-by"), byLine(open.page.by) || "On the wall");
+  byId("pz-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-party-view");
+  const drawer = isPartyDrawer(views) ? views : null;
+  const view = partyView(page, Date.now());
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  if (drawer !== null) {
+    drawer.drawParty(scene, view);
+    return true;
+  }
+  scene.replaceChildren(line("pz-empty", "Loading party mode's page. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
   return true;
 }
 

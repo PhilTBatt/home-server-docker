@@ -87,6 +87,7 @@
       "mcp__hub__get_xbox",
       "mcp__hub__get_projects",
       "mcp__hub__get_lab_notebook",
+      "mcp__hub__get_party",
       "mcp__hub__get_deal_status",
       "mcp__hub__get_deal_searches",
       "mcp__hub__get_deal_page",

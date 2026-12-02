@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -291,4 +291,6 @@ test("the room in 3D is drawn only by its Preact file, with both its functions, 
 test("the notebook's views file is used only with both of its drawing functions", () => {
   assert.equal(isNotebookDrawer({ drawNotebook: () => {}, forgetNotebook: () => {} }), true);
   for (const views of [null, {}, { drawNotebook: () => {} }, { forgetNotebook: () => {} }, { drawNotebook: "x", forgetNotebook: () => {} }, { drawPageMap: () => {}, forgetPageMap: () => {} }]) assert.equal(isNotebookDrawer(views), false);
+  assert.equal(isPartyDrawer({ drawParty: () => {}, forgetParty: () => {} }), true);
+  for (const views of [null, {}, { drawParty: () => {} }, { forgetParty: () => {} }, { drawParty: "x", forgetParty: () => {} }, { drawNotebook: () => {}, forgetNotebook: () => {} }]) assert.equal(isPartyDrawer(views), false);
 });

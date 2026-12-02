@@ -3530,3 +3530,98 @@ dialog::backdrop {
   min-width: 44px;
   padding: 0 0.6rem;
 }
+
+.party-actions {
+  display: flex;
+  margin: 8px 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.party-actions > [hidden] {
+  display: none;
+}
+
+.party-actions > button {
+  min-width: 44px;
+}
+
+.party-actions > select {
+  flex: 1 1 10rem;
+}
+
+#party-card select {
+  min-height: 44px;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel, #0d1520);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.party-inline {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.party-number {
+  width: 5rem;
+}
+
+.party-count {
+  min-width: 2ch;
+  text-align: center;
+  font-family: var(--mono);
+}
+
+.party-form {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+.party-form > button {
+  align-self: flex-start;
+}
+
+.party-title {
+  margin: 14px 0 4px;
+  font-size: 0.95rem;
+}
+
+.party-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.party-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.party-row-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.party-more {
+  margin-top: 12px;
+}
+
+#party-night[hidden],
+#party-music-tools[hidden] {
+  display: none;
+}

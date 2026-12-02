@@ -5,7 +5,7 @@ import type { JarvisDesk } from "../wall/jarvis.js";
 export type Rgb = [number, number, number];
 export type Look = { on: boolean; bri: number; colour: Rgb };
 export type Flash = "timer" | "needs";
-export type Step = "look" | "flash" | "back";
+export type Step = "look" | "flash" | "back" | "party";
 export type WledBody = { on: boolean; bri?: number; tt: number; seg?: { id: number; col: Rgb[]; fx: number; sx?: number; ix?: number }[] };
 export type LightsLog = {
   info?: (fields: Record<string, unknown>, message: string) => void;
@@ -16,6 +16,7 @@ export type Lights = {
   mode(mode: Mode): void;
   flash(why: Flash, urgent: boolean, at?: number): boolean;
   heard(kind: EventKind, facts: Facts | undefined, at?: number, timer?: boolean): void;
+  party(on: boolean): void;
   settled(): Promise<void>;
   stop(): void;
 };
@@ -27,6 +28,11 @@ export const restMs = 15_000;
 export const fadeTenths = 20;
 export const blinkEffect = 1;
 export const solidEffect = 0;
+export const rainbowEffect = 9;
+export const partyBri = 160;
+export const partySpeed = 96;
+export const partySize = 128;
+export const partyModes: readonly Mode[] = ["normal", "gaming", "coding", "guest"];
 
 function rgb(hex: string): Rgb {
   return [Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16), Number.parseInt(hex.slice(5, 7), 16)];
@@ -47,6 +53,11 @@ export function lookBody(mode: Mode, tenths = fadeTenths): WledBody {
   const look = looks[mode];
   if (!look.on) return { on: false, tt: tenths };
   return { on: true, bri: look.bri, tt: tenths, seg: [{ id: 0, col: [look.colour], fx: solidEffect }] };
+}
+
+export function partyBody(mode: Mode, tenths = fadeTenths): WledBody {
+  if (!partyModes.includes(mode)) return lookBody(mode, tenths);
+  return { on: true, bri: partyBri, tt: tenths, seg: [{ id: 0, col: [looks[mode].colour], fx: rainbowEffect, sx: partySpeed, ix: partySize }] };
 }
 
 export function flashBody(why: Flash, mode: Mode): WledBody {
@@ -78,6 +89,7 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
   let cancelBack: (() => void) | null = null;
   let lastFlash: number | null = null;
   let stopped = false;
+  let partying = false;
 
   async function post(step: Step, body: WledBody): Promise<void> {
     try {
@@ -114,10 +126,14 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
     cancelBack = null;
   }
 
+  function restBody(tenths = fadeTenths): WledBody {
+    return partying ? partyBody(mode, tenths) : lookBody(mode, tenths);
+  }
+
   function show(next: Mode): void {
     mode = next;
     endFlash();
-    send("look", lookBody(next));
+    send(partying ? "party" : "look", restBody());
   }
 
   function flash(why: Flash, urgent: boolean, at = now()): boolean {
@@ -128,7 +144,7 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
     send("flash", flashBody(why, mode));
     cancelBack = later(() => {
       cancelBack = null;
-      send("back", lookBody(mode, 0));
+      send("back", restBody(0));
     }, shown);
     return true;
   }
@@ -145,6 +161,12 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
         if (timer || (urgent && mode === "bedtime")) flash("timer", urgent, at);
       }
       else if (kind === "session.waiting") flash("needs", false, at);
+    },
+    party(on) {
+      if (stopped || on === partying) return;
+      partying = on;
+      endFlash();
+      send(on ? "party" : "look", restBody());
     },
     async settled() {
       while (running !== null) await running;

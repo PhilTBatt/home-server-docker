@@ -18,6 +18,7 @@ import type { DayTally } from "../daymap/tally.js";
 import { dayMapFolder, tallyDays, tallyFile } from "../daymap/tally.js";
 import type { Location } from "../location/location.js";
 import { mostEntries as notebookMost, notebookFolder, type Notebook } from "../notebook/book.js";
+import { mostPlays as partyMost, partyFile, type Party } from "../party/party.js";
 import { mostDays as locationSummaryDays } from "../location/location.js";
 import { locationFolder } from "../location/store.js";
 import { keptDays as patternDays } from "../patterns/patterns.js";
@@ -44,7 +45,8 @@ export type StoreParts = {
   deckbuilder?: Deckbuilder;
   dayTally?: DayTally;
   notebook?: Notebook;
-  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string; dayTally?: string; notebook?: string };
+  party?: Party;
+  files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string; dayTally?: string; notebook?: string; party?: string };
 };
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
@@ -76,7 +78,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally, notebook } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally, notebook, party } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -335,6 +337,23 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
         return { items: held?.length ?? null, unit: "entries", bytes: await bytesOn([files.notebook ?? notebookFolder]), oldest };
       },
       noForget: notebookNoForget,
+    });
+  }
+  if (party !== undefined) {
+    stores.push({
+      id: "party",
+      title: "What was played at parties",
+      holds: "Each game played while party mode was on: its name, when it started and ended, and whether the phone, Jarvis or the console said so. Never who played; the bracket's names and the night's songs are only in memory until the party ends",
+      kept: `Until you forget it, the newest ${partyMost} games`,
+      place: "disk",
+      async count() {
+        const held = await party.kept().catch(() => null);
+        return { items: held?.plays ?? null, unit: "games", bytes: await bytesOn([files.party ?? partyFile]), oldest: held?.oldest ?? null };
+      },
+      async forget() {
+        await party.forget();
+        return "forgot";
+      },
     });
   }
   if (jarvis !== undefined) stores.push(jarvisStore(jarvis, "answers"), jarvisStore(jarvis, "look-ups"));
