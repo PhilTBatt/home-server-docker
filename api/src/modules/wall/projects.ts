@@ -16,7 +16,7 @@ export function projectsPageProject(project: ProjectRead, next: string | null, g
   return {
     name: hide ? null : project.name,
     private: project.private !== false,
-    state: project.source.state === "ok" ? "ok" : "failed",
+    state: project.source.state,
     lastAt: project.lastCommit?.at ?? null,
     lastMessage: hide || project.lastCommit === null ? null : tidyText(project.lastCommit.message, projectsCaps.wallMessage),
     days: project.month?.days ?? null,

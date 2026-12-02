@@ -7,22 +7,27 @@ export const todoKeys = ["count", "from", "items", "more"];
 export const testKeys = ["at", "state"];
 export const todoSources = ["file", "issues", "none"];
 export const testStates = ["passing", "failing", "running", "other"];
-export const most = { projects: 6, name: 100, message: 80, why: 200, todos: 3, todo: 100, next: 200, count: 1_000_000_000, days: 31, commits: 1_000_000 };
+export const most = { projects: 12, name: 100, message: 80, why: 200, todos: 3, todo: 100, next: 200, count: 1_000_000_000, days: 31, commits: 1_000_000 };
 export const r9Keys = ["open", "projects"];
 export const r9ProjectKeys = ["recent", "slot", "week", "weekMore"];
 export const r9OpenKeys = ["brain", "commits", "index", "run", "todos"];
-export const r9Most = { slots: 9, week: 30, recentDays: 28, commits: 10, message: 80, todos: 8, todo: 100, run: 60, notes: 2, note: 140, path: 80 };
+export const r9Most = { slots: 12, week: 30, recentDays: 28, commits: 10, message: 80, todos: 8, todo: 100, run: 60, notes: 2, note: 140, path: 80 };
 export const brainStates = ["off", "guest", "ok", "failed"];
 export const projectsNote = "Each project's last commit, the days with a commit this month, its open to-dos (its TODO.md, or else its open GitHub issues) and its tests when it runs GitHub Actions, read from GitHub every 30 minutes. The next step is the one you typed in the hub app.";
+export const sourceStates = ["ok", "reading", "failed", "off"];
+export const projectStates = ["ok", "reading", "failed"];
+export const fewCards = 6;
+export const readingWords = "Reading your projects from GitHub for the first time";
+export const noneWords = "No projects to show: give PROJECTS_GITHUB_TOKEN some repos, or list them in PROJECTS in api/.env";
 export const guestNote = "Guest mode: private projects show counts only, and next steps stay hidden.";
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
 
 /**
- * @typedef {{ state: "ok" | "failed" | "off", why: string | null }} ProjectsSource
+ * @typedef {{ state: "ok" | "reading" | "failed" | "off", why: string | null }} ProjectsSource
  * @typedef {{ from: "file" | "issues" | "none", count: number, more: boolean, items: string[] }} ProjectTodos
  * @typedef {{ state: "passing" | "failing" | "running" | "other", at: string | null }} ProjectTests
- * @typedef {{ name: string | null, private: boolean, state: "ok" | "failed", lastAt: string | null, lastMessage: string | null, days: number | null, monthCommits: number | null, todos: ProjectTodos | null, actions: boolean | null, tests: ProjectTests | null, next: string | null }} PageProject
+ * @typedef {{ name: string | null, private: boolean, state: "ok" | "reading" | "failed", lastAt: string | null, lastMessage: string | null, days: number | null, monthCommits: number | null, todos: ProjectTodos | null, actions: boolean | null, tests: ProjectTests | null, next: string | null }} PageProject
  * @typedef {{ slot: number, week: number, weekMore: boolean, recent: (number | null)[] }} R9Project
  * @typedef {{ state: "off" | "guest" | "ok" | "failed", notes: { path: string, text: string }[] }} R9Brain
  * @typedef {{ index: number, commits: { at: string, message: string | null }[], todos: string[], run: string | null, brain: R9Brain }} R9Open
@@ -30,7 +35,7 @@ const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", 
  * @typedef {{ kind: "projects", source: ProjectsSource, at: string | null, guest: boolean, projects: PageProject[], r9?: R9 }} ProjectsPage
  * @typedef {{ tone: "good" | "bad" | "busy" | "none", words: string }} TestsView
  * @typedef {{ name: string, locked: boolean, last: string, message: string, days: string, daysLabel: string, commits: string, tests: TestsView, todosHead: string, todos: string[], todosMore: string, next: string, nextEmpty: boolean, stale: boolean }} CardView
- * @typedef {{ cards: CardView[], wide: boolean, problem: string, note: string, empty: boolean }} ProjectsView
+ * @typedef {{ cards: CardView[], wide: boolean, many: boolean, problem: string, note: string, empty: boolean, emptyText: string }} ProjectsView
  */
 
 /**
@@ -104,7 +109,7 @@ function isTests(value) {
  */
 function isProject(value, guest) {
   if (!isObject(value) || !hasKeys(value, projectKeys)) return false;
-  if (!(value.name === null || isWords(value.name, most.name)) || typeof value.private !== "boolean" || (value.state !== "ok" && value.state !== "failed")) return false;
+  if (!(value.name === null || isWords(value.name, most.name)) || typeof value.private !== "boolean" || !projectStates.includes(String(value.state))) return false;
   if (!(value.lastAt === null || isInstant(value.lastAt)) || !(value.lastMessage === null || isWords(value.lastMessage, most.message))) return false;
   if (!(value.days === null || isCount(value.days, most.days)) || !(value.monthCommits === null || isCount(value.monthCommits, most.commits))) return false;
   if (!isTodos(value.todos, guest) || !(value.actions === null || typeof value.actions === "boolean") || !isTests(value.tests) || !(value.next === null || isWords(value.next, most.next))) return false;
@@ -157,7 +162,7 @@ function isR9(value, projects, guest) {
 export function isProjectsPage(value) {
   if (!isObject(value) || !(hasKeys(value, pageKeys) || hasKeys(value, [...pageKeys, "r9"].sort())) || value.kind !== "projects" || typeof value.guest !== "boolean" || !(value.at === null || isInstant(value.at))) return false;
   const source = value.source;
-  if (!isObject(source) || !hasKeys(source, sourceKeys) || !["ok", "failed", "off"].includes(String(source.state)) || !(source.why === null || isWords(source.why, most.why))) return false;
+  if (!isObject(source) || !hasKeys(source, sourceKeys) || !sourceStates.includes(String(source.state)) || !(source.why === null || isWords(source.why, most.why))) return false;
   const guest = value.guest;
   if (!Array.isArray(value.projects) || value.projects.length > most.projects || !value.projects.every((project) => isProject(project, guest))) return false;
   return !("r9" in value) || isR9(value.r9, /** @type {PageProject[]} */ (value.projects), guest);
@@ -223,7 +228,7 @@ export function projectsView(page, now, also = {}) {
     return {
       name: project.name ?? "A private project",
       locked: project.private,
-      last: project.lastAt === null ? "No commits yet" : `Last commit ${agoWords(project.lastAt, now)}`,
+      last: project.lastAt !== null ? `Last commit ${agoWords(project.lastAt, now)}` : project.state === "reading" ? "Not read from GitHub yet" : "No commits yet",
       message: project.lastMessage ?? "",
       days: project.days === null ? "\u2013" : `${project.days}`,
       daysLabel: project.days === 1 ? "day this month" : "days this month",
@@ -238,5 +243,5 @@ export function projectsView(page, now, also = {}) {
     };
   });
   const problem = page.source.state === "failed" ? `${page.source.why ?? "GitHub couldn\u2019t be read"}${page.at === null ? "" : ` \u00b7 last read ${agoWords(page.at, now)}`}` : "";
-  return { cards, wide: cards.length <= 3, problem, note: guest ? guestNote : projectsNote, empty: cards.length === 0 };
+  return { cards, wide: cards.length <= 3, many: cards.length > fewCards, problem, note: guest ? guestNote : projectsNote, empty: cards.length === 0, emptyText: page.source.state === "reading" ? readingWords : noneWords };
 }

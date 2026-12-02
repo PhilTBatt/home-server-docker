@@ -2747,7 +2747,8 @@ function showProjects(open, now) {
   }
   const cards = byId("pj-cards");
   cards.classList.toggle("pj-wide", view.wide);
-  cards.replaceChildren(...(view.empty ? [line("pj-empty", "No projects listed: put repos in PROJECTS in api/.env")] : view.cards.map(projectCard)));
+  cards.classList.toggle("pj-many", view.many);
+  cards.replaceChildren(...(view.empty ? [line("pj-empty", view.emptyText)] : view.cards.map(projectCard)));
   setText(byId("pj-problem"), view.problem);
   byId("pj-problem").hidden = view.problem === "";
   setText(byId("pj-note"), view.note);

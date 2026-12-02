@@ -1,6 +1,6 @@
 // @ts-check
 
-import { agoWords, guestNote, r9Most, testsView, todosHead } from "./wall-projects.js";
+import { agoWords, guestNote, noneWords, r9Most, readingWords, testsView, todosHead } from "./wall-projects.js";
 
 export const slotPoints = [
   { x: 640, y: 122 },
@@ -12,6 +12,9 @@ export const slotPoints = [
   { x: 318, y: 420 },
   { x: 1130, y: 530 },
   { x: 150, y: 530 },
+  { x: 470, y: 300 },
+  { x: 810, y: 300 },
+  { x: 150, y: 150 },
 ];
 export const jarvisPoint = { x: 640, y: 300 };
 export const mostMoons = 8;
@@ -27,7 +30,7 @@ const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", yea
  * @typedef {import("./wall-projects.js").R9} R9
  * @typedef {{ text: string, warm: boolean }} LabelLine
  * @typedef {{ key: string, x: number, y: number, d: number, tone: "busy" | "month" | "quiet", tests: "good" | "bad" | "busy" | "none", moons: { x: number, y: number }[], broken: boolean, latest: boolean, name: string, locked: boolean, lines: LabelLine[], label: string, delay: number }} PlanetView
- * @typedef {{ by: string, planets: PlanetView[], count: string, busy: string, failing: string, problem: string, note: string, empty: boolean, moving: number }} OrbitView
+ * @typedef {{ by: string, planets: PlanetView[], count: string, busy: string, failing: string, problem: string, note: string, empty: boolean, emptyText: string, moving: number }} OrbitView
  * @typedef {{ value: string, label: string, warm: boolean }} StatView
  * @typedef {{ tone: "on" | "more" | "off" | "unknown", today: boolean }} DayView
  * @typedef {{ title: string, detail: string, when: string }} BrokenView
@@ -122,6 +125,7 @@ export function orbitView(page, now, also = {}) {
     /** @type {LabelLine[]} */
     const lines = [{ text: weekWords(extra), warm: false }, { text: second, warm: failing }];
     if (project.state === "failed") lines.push({ text: "Not read just now", warm: true });
+    if (project.state === "reading") lines.push({ text: "Not read yet", warm: false });
     return {
       key: String(i),
       x: point.x,
@@ -143,7 +147,7 @@ export function orbitView(page, now, also = {}) {
   const failing = planets.filter((one) => one.tests === "bad").length;
   const moving = 2 + planets.filter((one) => one.moons.length > 0).length + planets.filter((one) => one.tests === "bad").length + planets.filter((one) => one.latest).length;
   const problem = page.source.state === "failed" ? `${page.source.why ?? "GitHub couldn\u2019t be read"}${page.at === null ? "" : ` \u00b7 last read ${agoWords(page.at, now)}`}` : "";
-  return { by: also.by ?? "On the wall", planets, count: plural(planets.length, "project"), busy: `${busy} busy this week`, failing: failing === 0 ? "No tests failing" : `${plural(failing, "project")} with tests failing`, problem, note: page.guest || also.guestNow === true ? guestNote : orbitNote, empty: planets.length === 0, moving };
+  return { by: also.by ?? "On the wall", planets, count: plural(planets.length, "project"), busy: `${busy} busy this week`, failing: failing === 0 ? "No tests failing" : `${plural(failing, "project")} with tests failing`, problem, note: page.guest || also.guestNow === true ? guestNote : orbitNote, empty: planets.length === 0, emptyText: page.source.state === "reading" ? readingWords : noneWords, moving };
 }
 
 /**
@@ -197,7 +201,7 @@ export function projectView(page, now, also = {}) {
     by: also.by ?? "On the wall",
     name: project.name ?? "A private project",
     locked: project.private,
-    last: project.lastAt === null ? "No commits yet" : `Last commit ${agoWords(project.lastAt, now)}`,
+    last: project.lastAt !== null ? `Last commit ${agoWords(project.lastAt, now)}` : project.state === "reading" ? "Not read from GitHub yet" : "No commits yet",
     message: project.lastMessage ?? "",
     stats: [
       { value: project.days === null ? "\u2013" : String(project.days), label: project.days === 1 ? "day this month" : "days this month", warm: false },

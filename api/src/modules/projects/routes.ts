@@ -4,8 +4,8 @@ import { NextNotSaved, readNextText } from "./next.js";
 import { projectKey } from "./settings.js";
 import type { NextStore, NextSteps, ProjectAnswer, ProjectRead, Projects, ProjectsAnswer } from "./types.js";
 
-export const projectsOff = { error: "The projects page is switched off: list repos in PROJECTS, with PROJECTS_GITHUB_TOKEN, in api/.env" };
-export const notListed = { error: "That repo isn't one of the projects in PROJECTS" };
+export const projectsOff = { error: "The projects page is switched off: set PROJECTS_GITHUB_TOKEN in api/.env (and PROJECTS, if you want to pick the repos)" };
+export const notListed = { error: "That repo isn't one of the projects" };
 export const badNext = { error: "The next step must be text of up to 200 characters, or null to clear it" };
 export const nextUnreadable = { error: "The next steps file can't be read, so it isn't written over: check api/data/projects/next.json" };
 export const projectGuest = { error: "Private projects aren't shown in guest mode" };

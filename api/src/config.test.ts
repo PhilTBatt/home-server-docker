@@ -1638,11 +1638,12 @@ test("WALL_GAMES_R9 and GAMES_FRIENDS are left out unless set to on, and anythin
   }
 });
 
-test("PROJECTS is empty by default, takes up to 6 repos as owner/repo, and reads with its own PROJECTS_GITHUB_TOKEN, not GITHUB's", () => {
+test("PROJECTS is empty by default, takes up to 12 repos as owner/repo, and reads with its own PROJECTS_GITHUB_TOKEN, not GITHUB's", () => {
   const projectsToken = "github_pat_test_projects_0123456789ab";
   const withToken = { PROJECTS_GITHUB_TOKEN: projectsToken };
   assert.deepEqual(readConfig(complete).projects, { repos: [], token: "" });
-  assert.deepEqual(readConfig({ ...complete, PROJECTS_GITHUB_TOKEN: "not a token" }).projects, { repos: [], token: "" }, "the token isn't read while PROJECTS is empty");
+  assert.deepEqual(readConfig({ ...complete, ...withToken }).projects, { repos: [], token: projectsToken }, "the token alone switches the projects on, for every repo it can read");
+  assert.throws(() => readConfig({ ...complete, PROJECTS_GITHUB_TOKEN: "not a token" }), (error: Error) => error.message.includes("PROJECTS_GITHUB_TOKEN (a fine-grained") && !error.message.includes("not a token"), "a bad token is refused even with PROJECTS empty");
   assert.deepEqual(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one,beta/two" }).projects, { repos: ["alpha/one", "beta/two"], token: projectsToken }, "GITHUB stays off");
   const both = readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one", GITHUB: "on", GITHUB_TOKEN: "github_pat_test_0123456789abcdefghij" });
   assert.deepEqual([both.projects.token, both.github.token], [projectsToken, "github_pat_test_0123456789abcdefghij"], "the two tokens stay separate");
@@ -1650,17 +1651,19 @@ test("PROJECTS is empty by default, takes up to 6 repos as owner/repo, and reads
   for (const bad of ["ghp_0123456789abcdefghij0123456789", "github_pat_short", `${projectsToken} `]) {
     assert.throws(() => readConfig({ ...complete, PROJECTS: "alpha/one", PROJECTS_GITHUB_TOKEN: bad }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: PROJECTS_GITHUB_TOKEN (a fine-grained, read-only GitHub token for the project repos, starting github_pat_)" && !error.message.includes(bad.trim()));
   }
-  const message = "Settings in api/.env with a value that isn't allowed: PROJECTS (up to 6 GitHub repos as owner/repo, each once, with commas and no spaces between, like alpha/one,beta/two)";
-  for (const bad of ["alpha", "alpha/one,alpha/one", "alpha/one, beta/two", "a/1,a/2,a/3,a/4,a/5,a/6,a/7", "https://github.com/alpha/one"]) assert.throws(() => readConfig({ ...complete, ...withToken, PROJECTS: bad }), { message }, bad);
+  const message = "Settings in api/.env with a value that isn't allowed: PROJECTS (empty for every repo the token can read, or up to 12 GitHub repos as owner/repo, each once, with commas and no spaces between, like alpha/one,beta/two)";
+  assert.equal(readConfig({ ...complete, ...withToken, PROJECTS: Array.from({ length: 12 }, (_, i) => `a/${i}`).join(",") }).projects.repos.length, 12);
+  for (const bad of ["alpha", "alpha/one,alpha/one", "alpha/one, beta/two", Array.from({ length: 13 }, (_, i) => `a/${i}`).join(","), "https://github.com/alpha/one"]) assert.throws(() => readConfig({ ...complete, ...withToken, PROJECTS: bad }), { message }, bad);
   assert.equal(Object.keys(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one" }).features).length, 23);
 });
 
-test("PROJECTS_BRAIN is off unless on, and only counts while PROJECTS lists repos", () => {
+test("PROJECTS_BRAIN is off unless on, and only counts while the projects are on", () => {
   const withRepos = { PROJECTS: "alpha/one", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" };
   assert.equal(readConfig(complete).projectsBrain, undefined);
   assert.equal("projectsBrain" in readConfig({ ...complete, ...withRepos }), false);
   assert.deepEqual(readConfig({ ...complete, ...withRepos, PROJECTS_BRAIN: "on" }).projectsBrain, { on: true });
-  assert.equal(readConfig({ ...complete, PROJECTS_BRAIN: "on" }).projectsBrain, undefined, "no repos, no search");
+  assert.equal(readConfig({ ...complete, PROJECTS_BRAIN: "on" }).projectsBrain, undefined, "no token, no search");
+  assert.deepEqual(readConfig({ ...complete, PROJECTS_GITHUB_TOKEN: withRepos.PROJECTS_GITHUB_TOKEN, PROJECTS_BRAIN: "on" }).projectsBrain, { on: true }, "the token's own repos count too");
   assert.throws(() => readConfig({ ...complete, ...withRepos, PROJECTS_BRAIN: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PROJECTS_BRAIN (off or on)" });
 });
 

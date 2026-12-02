@@ -39,7 +39,7 @@ test("bad r9 parts are refused, and a guest page can't carry a private project's
     changed((page) => (page.r9 = null)),
     changed((page) => page.r9.projects.pop()),
     changed((page) => (page.r9.projects[1].slot = page.r9.projects[0].slot)),
-    changed((page) => (page.r9.projects[0].slot = 9)),
+    changed((page) => (page.r9.projects[0].slot = 12)),
     changed((page) => (page.r9.projects[0].week = 31)),
     changed((page) => (page.r9.projects[0].weekMore = "no")),
     changed((page) => page.r9.projects[0].recent.pop()),
@@ -190,4 +190,17 @@ test("wall.js draws the projects page with Preact only when r9 is there and the 
   assert.match(drawn, /forgetProjects\(orbitBox\)/);
   assert.match(drawn, /forgetProject\(projectBox\)/);
   assert.match(wall, /export const fullPages = \[[^\]]*"pj-shown"/, "the whole page keeps the pointer off the main wall's items");
+});
+
+test("the map has a place for each of up to 12 projects, the first 9 where they always were", () => {
+  assert.equal(slotPoints.length, 12);
+  assert.deepEqual(slotPoints.slice(0, 9).map((point) => `${point.x},${point.y}`), ["640,122", "904,168", "376,168", "1090,284", "190,284", "962,420", "318,420", "1130,530", "150,530"]);
+  const page = fromTheApi();
+  const twelve = { ...page, projects: Array.from({ length: 12 }, () => page.projects[0]), r9: { ...page.r9, open: null, projects: Array.from({ length: 12 }, (_, slot) => ({ ...page.r9.projects[0], slot })) } };
+  assert.ok(isProjectsPage(twelve));
+  assert.equal(orbitView(twelve, now)?.planets.length, 12);
+  const reading = { ...page, source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, r9: { ...page.r9, open: null }, projects: page.projects.map((/** @type {any} */ one) => ({ ...one, state: "reading", tests: null, actions: null })) };
+  const orbit = orbitView(reading, now);
+  assert.deepEqual([orbit?.problem, orbit?.planets[0].broken, orbit?.planets[0].lines.at(-1)], ["", false, { text: "Not read yet", warm: false }]);
+  assert.equal(orbitView({ ...reading, projects: [], r9: { projects: [], open: null } }, now)?.emptyText, "Reading your projects from GitHub for the first time");
 });

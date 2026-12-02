@@ -35,6 +35,11 @@ test("each project's place on the map comes from its own name and the ones liste
   assert.deepEqual(slotsFor(keys.map((key) => key.toUpperCase())), first, "case doesn't matter");
   const six = slotsFor(Array.from({ length: 6 }, (_, i) => `same/${"x".repeat(i + 1)}`));
   assert.equal(new Set(six).size, 6, "a clash moves the later one on, never the earlier one");
+  const nine = Array.from({ length: 9 }, (_, i) => `example-user/repo-${i}`);
+  assert.ok(slotsFor(nine).every((slot) => slot < projectSlots), "up to 9 projects keep to the first 9 places, as before");
+  const twelve = slotsFor([...nine, "example-user/ten", "example-user/eleven", "example-user/twelve"]);
+  assert.deepEqual(twelve.slice(0, 9), slotsFor(nine), "the 10th to 12th never move the first 9");
+  assert.deepEqual(twelve.slice(9).sort((a, b) => a - b), [9, 10, 11], "they take the 3 extra places");
 });
 
 test("the say words for a project come from its name, in plain letters, and can never break Jarvis's page list", () => {
@@ -63,7 +68,10 @@ test("a project is found by its page, by owner/name or by its name alone, and an
   assert.equal(findProject(projects, { name: "small net" }), 1);
   for (const name of ["", "cards", "example-user", "other/card-game", "x".repeat(300)]) assert.equal(findProject(projects, { name }), -1, name);
   assert.equal(findProject([base, { ...base, owner: "someone-else" }], { name: "card-game" }), -1, "a bare name that two owners share is refused");
-  assert.equal(projectPageIds.length, 6, "one page for each project PROJECTS allows");
+  assert.equal(projectPageIds.length, 12, "one page for each project PROJECTS allows");
+  assert.deepEqual([projectPageIds[0], projectPageIds[11]], ["projecta", "projectl"]);
+  const twelve = Array.from({ length: 12 }, (_, i) => ({ ...base, name: `repo-${i}` }));
+  assert.equal(findProject(twelve, { id: "projectl" }), 11);
 });
 
 test("this week's commits and the last 28 days come from the newest commits read, and days older than what was read show as unknown", () => {

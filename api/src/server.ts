@@ -10,6 +10,7 @@ import { readersOf } from "./modules/games/now.js";
 import { createPlayTime } from "./modules/playtime/watch.js";
 import { createAchievements, quietModes } from "./modules/achievements/watch.js";
 import { createProjects } from "./modules/projects/read.js";
+import { projectsOn } from "./modules/projects/settings.js";
 import { batchWith, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
 import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./modules/notify/batch.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
@@ -215,7 +216,7 @@ const xbox = config.xbox?.on === true ? createXbox(config.xbox, { log: (facts) =
 const football = config.football?.on === true ? createFootball(config.football, { log: (facts) => app.log.info({ football: facts }, "read football") }) : undefined;
 const playTime = config.playTime?.on === true && (steam !== undefined || xbox !== undefined) ? createPlayTime({ readers: readersOf({ steam, xbox }), log: (facts) => app.log.info({ playTime: facts }, "note play time") }) : undefined;
 const achievements = config.achievements?.on === true && (steam !== undefined || xbox !== undefined) ? createAchievements({ readers: readersOf({ steam, xbox }), feed: events, quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: (facts) => app.log.info({ achievements: facts }, "check achievements") }) : undefined;
-const projects = config.projects.repos.length > 0 ? createProjects(config.projects, { log: (facts) => app.log.info({ projects: facts }, "read the projects") }) : undefined;
+const projects = projectsOn(config.projects) ? createProjects(config.projects, { log: (facts) => app.log.info({ projects: facts }, "read the projects") }) : undefined;
 
 const batcher = config.notifyBatch?.on === true
   ? createBatcher({

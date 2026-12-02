@@ -163,7 +163,7 @@ import { projects as projectsRoutes } from "./modules/projects/routes.js";
 import type { NextStore, Projects } from "./modules/projects/types.js";
 import { projectsPage } from "./modules/wall/projects.js";
 import { createProjectPages, projectsR9 } from "./modules/wall/projects-r9.js";
-import { projectKey } from "./modules/projects/settings.js";
+import { projectKey, projectsOn } from "./modules/projects/settings.js";
 import { createBrainSearch, type BrainSearch } from "./modules/projects/brain.js";
 import { projectBrain } from "./modules/projects/brain-routes.js";
 import { calendar as calendarRoutes, google as googleRoutes } from "./modules/google/routes.js";
@@ -490,7 +490,7 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
   app.register(friendsRoutes, { prefix: "/friends", friends: friendsReader });
   if (friendsReader !== undefined && features.wall && options.config.wall.preact === true && options.config.wall.gamesR9 === true && shown.friends === undefined)
     shown.friends = () => friendsReader.fresh();
-  const projectsReader = options.config.projects.repos.length > 0 ? (options.projects ?? createProjects(options.config.projects, { log: (facts) => app.log.info({ projects: facts }, "read the projects") })) : undefined;
+  const projectsReader = projectsOn(options.config.projects) ? (options.projects ?? createProjects(options.config.projects, { log: (facts) => app.log.info({ projects: facts }, "read the projects") })) : undefined;
   const projectsNext = projectsReader === undefined ? undefined : (options.projectsNext ?? createNextStore());
   const dayTally = options.config.dayMap !== undefined && locationReader !== undefined ? (options.dayTally ?? createDayTally({ folder: null })) : undefined;
   const recentSongs = options.config.dayMap?.music === true ? spotifyParts?.client.recent?.bind(spotifyParts.client) : undefined;

@@ -2052,14 +2052,22 @@ async function standProjects() {
 
 const projectsOn = { ...config, projects: { repos: ["example-user/alpha"], token: "github_pat_test_projects_0123456789ab" } };
 
-test("with PROJECTS empty, GET /projects is a 404 and the page isn't listed or read", async () => {
+test("with PROJECTS_GITHUB_TOKEN empty, GET /projects is a 404 and the page isn't listed or read", async () => {
   const { projects, projectsNext, asked } = await standProjects();
   const app = await buildRealApp({ logger: false, config: githubOn, projects, projectsNext });
   const reply = await app.inject({ method: "GET", url: "/projects", headers: goodHeader });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The projects page is switched off: list repos in PROJECTS, with PROJECTS_GITHUB_TOKEN, in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The projects page is switched off: set PROJECTS_GITHUB_TOKEN in api/.env (and PROJECTS, if you want to pick the repos)" }]);
   assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "projects"));
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).statusCode, 404);
   assert.deepEqual(asked, []);
+});
+
+test("with only PROJECTS_GITHUB_TOKEN set, GET /projects answers with the token's own repos", async () => {
+  const { projects, projectsNext, asked } = await standProjects();
+  const app = await buildRealApp({ logger: false, config: { ...config, projects: { repos: [], token: "github_pat_test_projects_0123456789ab" } }, projects, projectsNext });
+  const reply = await app.inject({ method: "GET", url: "/projects", headers: goodHeader });
+  assert.deepEqual([reply.statusCode, reply.json().projects.map((one: { name: string }) => one.name)], [200, ["alpha"]]);
+  assert.ok(asked.includes("read"));
 });
 
 test("with PROJECTS set, the hub's token reads and writes the projects, the wall's token can do neither, and the wall reads its page only while it's open, without the private words in guest mode", async () => {

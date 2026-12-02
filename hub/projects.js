@@ -11,7 +11,7 @@ export const nextKeys = ["at", "text"];
 export const brainKeys = ["files", "more", "state", "stopped", "words"];
 export const brainFileKeys = ["lines", "more", "path"];
 export const brainLineKeys = ["line", "text"];
-export const most = { projects: 6, part: 100, why: 200, commits: 30, message: 120, todos: 20, todo: 100, next: 200, count: 1_000_000_000, days: 31, monthCommits: 1_000_000, words: 3, word: 200, files: 8, lines: 3, line: 200, path: 200, ideaTitle: 80, idea: 4000 };
+export const most = { projects: 12, part: 100, why: 200, commits: 30, message: 120, todos: 20, todo: 100, next: 200, count: 1_000_000_000, days: 31, monthCommits: 1_000_000, words: 3, word: 200, files: 8, lines: 3, line: 200, path: 200, ideaTitle: 80, idea: 4000 };
 export const failingConclusions = ["failure", "timed_out", "startup_failure"];
 const runStatuses = ["queued", "in_progress", "completed", "waiting", "requested", "pending", "other"];
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
@@ -21,7 +21,7 @@ export const stripDays = 28;
 const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
- * @typedef {{ state: "ok" | "failed" | "off", why: string | null }} Source
+ * @typedef {{ state: "ok" | "reading" | "failed" | "off", why: string | null }} Source
  * @typedef {{ sha: string, at: string, message: string }} Commit
  * @typedef {{ month: string, days: number, commits: number, more: boolean }} Month
  * @typedef {{ text: string, number: number | null }} Todo
@@ -87,7 +87,7 @@ function isCount(value, largest) {
  * @returns {value is Source}
  */
 function isSource(value) {
-  return isObject(value) && hasKeys(value, ["state", "why"]) && (value.state === "ok" || value.state === "failed" || value.state === "off") && (value.why === null || isText(value.why, most.why));
+  return isObject(value) && hasKeys(value, ["state", "why"]) && (value.state === "ok" || value.state === "reading" || value.state === "failed" || value.state === "off") && (value.why === null || isText(value.why, most.why));
 }
 
 /**
@@ -249,14 +249,14 @@ export function cardView(project, now) {
     name: project.name,
     owner: project.owner,
     locked: project.private !== false,
-    last: project.lastCommit === null ? "No commits yet" : `Last worked ${agoText(project.lastCommit.at, now)}`,
+    last: project.lastCommit !== null ? `Last worked ${agoText(project.lastCommit.at, now)}` : project.source.state === "reading" ? "Not read from GitHub yet" : "No commits yet",
     message: project.lastCommit?.message ?? "",
     days,
     todos: todosText(project.todos),
     tests: testsView(project.tests, project.actions),
     next: project.next?.text ?? "No next step yet: tap to add one",
     nextEmpty: project.next === null,
-    stale: project.source.state === "ok" ? "" : (project.source.why ?? "Couldn't be read just now"),
+    stale: project.source.state !== "failed" ? "" : (project.source.why ?? "Couldn't be read just now"),
   };
 }
 

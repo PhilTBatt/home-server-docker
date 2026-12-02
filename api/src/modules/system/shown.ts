@@ -1,4 +1,5 @@
 import type { Config, Features } from "../../config.js";
+import { projectsOn } from "../projects/settings.js";
 
 const shownSources = {
   devices: (config: Config) => config.devices.on,
@@ -8,8 +9,8 @@ const shownSources = {
   houseMap: (config: Config) => config.houseMap?.on === true && config.devices.on,
   roomTwin: (config: Config) => config.roomTwin?.on === true,
   playTime: (config: Config) => config.playTime?.on === true && (config.steam?.on === true || config.xbox?.on === true),
-  projects: (config: Config) => config.projects.repos.length > 0,
-  projectsR9: (config: Config) => config.projects.repos.length > 0 && config.wall.projectsR9 === true,
+  projects: (config: Config) => projectsOn(config.projects),
+  projectsR9: (config: Config) => projectsOn(config.projects) && config.wall.projectsR9 === true,
   calendar: (config: Config) => config.google?.calendar === true,
   mail: (config: Config) => config.google?.gmail === true,
   library: (config: Config) => config.library !== undefined,

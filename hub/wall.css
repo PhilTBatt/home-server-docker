@@ -13342,6 +13342,29 @@ body.resting .sf-clock {
   align-content: start;
 }
 
+.pj-cards.pj-many {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pj-many .pj-card {
+  gap: 4px;
+  padding: 8px 12px;
+}
+
+.pj-many .pj-last-message,
+.pj-many .pj-todo,
+.pj-many .pj-todo-more,
+.pj-many .pj-next-empty {
+  display: none;
+}
+
+.pj-many .pj-next-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .pj-card {
   display: flex;
   flex-direction: column;

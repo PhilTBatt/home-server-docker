@@ -139,7 +139,7 @@ export function createProjectsTab(options) {
       state.projects = answer.projects;
       const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub ${new Date(answer.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.`;
       const steps = answer.nextState === "ok" ? "" : " The next steps file can't be read just now.";
-      status.textContent = answer.projects.length === 0 ? "No projects listed." : `${read}${steps}`;
+      status.textContent = answer.projects.length > 0 ? `${read}${steps}` : answer.source.state === "reading" ? "Reading the projects from GitHub for the first time." : answer.source.state === "failed" ? `No projects yet: ${answer.source.why ?? "GitHub couldn't be read"}.` : "No projects listed.";
       r9Head.hidden = !r9() || answer.projects.length === 0;
       summary.textContent = projectsSummary(answer.projects, Date.now());
       listWall.hidden = !wallOn();

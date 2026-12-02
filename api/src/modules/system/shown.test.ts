@@ -74,6 +74,7 @@ test("with PLAY_TIME on and Steam or Xbox on the features list says playTime, so
 test("with PROJECTS set the features list says projects, so the phone asks for GET /projects only then", async () => {
   assert.equal("projects" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ projects: { repos: ["alpha/one"], token: "github_pat_not_real" } })).projects, true);
+  assert.equal((await featuresOf({ projects: { repos: [], token: "github_pat_not_real" } })).projects, true, "the token alone, for every repo it can read");
 });
 
 test("with GOOGLE_CALENDAR on the features list says calendar, so the phone asks for GET /calendar only then", () => {

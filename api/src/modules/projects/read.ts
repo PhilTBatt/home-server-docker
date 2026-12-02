@@ -7,11 +7,11 @@ import type { GithubRun } from "../github/types.js";
 import { isObject } from "../network/ask.js";
 import { tidyText } from "../network/network.js";
 import { londonTime } from "../notify/daily.js";
-import { projectKey, projectsEveryMs } from "./settings.js";
+import { projectKey, projectsEveryMs, projectsListEveryMs } from "./settings.js";
 import { projectsCaps, projectsLimits, type ProjectCommit, type ProjectMonth, type ProjectRead, type Projects, type ProjectsRead, type ProjectsSettings, type ProjectTodo, type ProjectTodos } from "./types.js";
 
 export type ProjectsFacts = Record<string, number | string>;
-export type ProjectsOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: ProjectsFacts) => void; everyMs?: number; ms?: number; folder?: string };
+export type ProjectsOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: ProjectsFacts) => void; everyMs?: number; listEveryMs?: number; ms?: number; folder?: string };
 
 export const projectsCallMs = 5_000;
 export const projectsReplyMostBytes = 2 * 1024 * 1024;
@@ -28,6 +28,8 @@ export const projectsWhys = {
   notYet: "The hub is reading the projects for the first time",
   tokenRefused: "GitHub refused the token (401): check PROJECTS_GITHUB_TOKEN hasn't expired",
   oddRepo: "GitHub's answer about the repo wasn't what the hub expected",
+  oddList: "GitHub's list of the repos the token can read wasn't what the hub expected",
+  noneListed: "PROJECTS_GITHUB_TOKEN can't read any repos: give it some in GitHub's token settings, or list them in PROJECTS",
   oddCommits: "GitHub's list of commits wasn't what the hub expected",
   oddIssues: "GitHub's list of issues wasn't what the hub expected",
   tooBigTodo: "The repo's TODO.md is bigger than 64 KB, so it isn't read",
@@ -63,6 +65,28 @@ export function readRepoFacts(body: unknown, owner: string, name: string): RepoF
   if (projectKey(body.owner.login, body.name) !== projectKey(owner, name)) throw new GithubAskFailed(projectsWhys.oddRepo);
   const branch = typeof body.default_branch === "string" && body.default_branch.length <= 100 && tidyText(body.default_branch, 100) === body.default_branch ? body.default_branch : "";
   return { private: body.private === true, pushedAt: timeOf(body.pushed_at), defaultBranch: branch, hasIssues: body.has_issues !== false };
+}
+
+function byName(a: string, b: string): number {
+  const left = a.toLowerCase();
+  const right = b.toLowerCase();
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+export type ListedRepo = { repo: string; private: boolean };
+
+export function readRepoList(body: unknown): ListedRepo[] {
+  if (!Array.isArray(body)) throw new GithubAskFailed(projectsWhys.oddList);
+  const seen = new Set<string>();
+  const found = body.slice(0, projectsCaps.listed).flatMap((entry): (ListedRepo & { pushed: number })[] => {
+    if (!isObject(entry) || typeof entry.name !== "string" || !isObject(entry.owner) || typeof entry.owner.login !== "string") return [];
+    const repo = `${entry.owner.login}/${entry.name}`;
+    if (readRepos(repo) === null || seen.has(repo.toLowerCase())) return [];
+    seen.add(repo.toLowerCase());
+    const pushed = timeOf(entry.pushed_at);
+    return [{ repo, private: entry.private === true, pushed: pushed === null ? 0 : Date.parse(pushed) }];
+  });
+  return found.sort((a, b) => b.pushed - a.pushed || byName(a.repo, b.repo)).map((one) => ({ repo: one.repo, private: one.private }));
 }
 
 export function readCommitList(body: unknown): ProjectCommit[] {
@@ -194,7 +218,7 @@ export function keptProjects(value: unknown): ProjectsRead | null {
   return { source: { state: "ok", why: null }, at: value.at, projects: projects as ProjectRead[] };
 }
 
-export type ProjectsKept = { at: number | null; pausedUntil: number | null; repos: string[] };
+export type ProjectsKept = { at: number | null; pausedUntil: number | null; repos: string[]; listedAt: number | null };
 export type ProjectsStore = { load(): Promise<{ kept: ProjectsKept; read: ProjectsRead | null }>; save(kept: ProjectsKept, read: ProjectsRead | null): Promise<void> };
 
 async function readKept(file: string): Promise<unknown> {
@@ -226,12 +250,12 @@ export function createProjectsStore(folder = projectsFolder): ProjectsStore {
     async load() {
       const last = await readKept(join(folder, lastFile));
       const repos = isObject(last) && Array.isArray(last.repos) && last.repos.every((one) => typeof one === "string") ? (last.repos as string[]) : [];
-      const kept: ProjectsKept = isObject(last) ? { at: instantOf(last.at), pausedUntil: instantOf(last.pausedUntil), repos } : { at: null, pausedUntil: null, repos: [] };
+      const kept: ProjectsKept = isObject(last) ? { at: instantOf(last.at), pausedUntil: instantOf(last.pausedUntil), repos, listedAt: instantOf(last.listedAt) } : { at: null, pausedUntil: null, repos: [], listedAt: null };
       return { kept, read: keptProjects(await readKept(join(folder, lastReadFile))) };
     },
     async save(kept, read) {
       if (read !== null) await write(lastReadFile, JSON.stringify(read));
-      await write(lastFile, JSON.stringify({ at: kept.at === null ? null : new Date(kept.at).toISOString(), pausedUntil: kept.pausedUntil === null ? null : new Date(kept.pausedUntil).toISOString(), repos: kept.repos }));
+      await write(lastFile, JSON.stringify({ at: kept.at === null ? null : new Date(kept.at).toISOString(), pausedUntil: kept.pausedUntil === null ? null : new Date(kept.pausedUntil).toISOString(), repos: kept.repos, ...(kept.listedAt === null ? {} : { listedAt: new Date(kept.listedAt).toISOString() }) }));
     },
   };
 }
@@ -239,9 +263,9 @@ export function createProjectsStore(folder = projectsFolder): ProjectsStore {
 type Answer = { status: number; body: unknown; text: string; next: boolean };
 type Round = { calls: number; failedParts: number };
 
-function emptyProject(repo: string, why: string): ProjectRead {
+function emptyProject(repo: string, state: "reading" | "failed", why: string): ProjectRead {
   const [owner, name] = repo.split("/");
-  return { owner, name, source: { state: "failed", why }, at: null, private: null, pushedAt: null, defaultBranch: "", lastCommit: null, commits: [], month: null, todos: null, actions: null, tests: null };
+  return { owner, name, source: { state, why }, at: null, private: null, pushedAt: null, defaultBranch: "", lastCommit: null, commits: [], month: null, todos: null, actions: null, tests: null };
 }
 
 export function createProjects(settings: ProjectsSettings, options: ProjectsOptions = {}): Projects {
@@ -250,9 +274,12 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
   const ms = options.ms ?? projectsCallMs;
   const everyMs = options.everyMs ?? projectsEveryMs;
   const store = createProjectsStore(options.folder ?? projectsFolder);
-  const repos = settings.repos.slice(0, projectsCaps.projects);
-  const nothingYet = (why: string): ProjectsRead => ({ source: { state: "failed", why }, at: null, projects: repos.map((repo) => emptyProject(repo, why)) });
-  let current: ProjectsRead = nothingYet(projectsWhys.notYet);
+  const listEveryMs = options.listEveryMs ?? projectsListEveryMs;
+  const listing = settings.repos.length === 0;
+  let repos = settings.repos.slice(0, projectsCaps.projects);
+  let listedAt: number | null = null;
+  const nothingYet = (state: "reading" | "failed", why: string): ProjectsRead => ({ source: { state, why }, at: null, projects: repos.map((repo) => emptyProject(repo, state, why)) });
+  let current: ProjectsRead = nothingYet("reading", projectsWhys.notYet);
   let lastGoodAt: number | null = null;
   let pausedUntil: number | null = null;
   let inFlight: Promise<ProjectsRead> | null = null;
@@ -302,7 +329,7 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
   const readProject = async (repo: string, prior: ProjectRead | null, round: Round): Promise<ProjectRead> => {
     const [owner, name] = repo.split("/");
     const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
-    const keep = prior ?? emptyProject(repo, projectsWhys.notYet);
+    const keep = prior ?? emptyProject(repo, "reading", projectsWhys.notYet);
     let facts: RepoFacts;
     try {
       facts = readRepoFacts((await ask(base, {}, round)).body, owner, name);
@@ -355,16 +382,49 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
 
   const keep = async (read: ProjectsRead | null) => {
     try {
-      await store.save({ at: lastGoodAt, pausedUntil, repos }, read);
+      await store.save({ at: lastGoodAt, pausedUntil, repos, listedAt }, read);
     } catch {
       return;
+    }
+  };
+
+  const listFresh = (at: number): boolean => !listing || (listedAt !== null && at - listedAt >= 0 && at - listedAt < listEveryMs);
+
+  const granted = async (repo: string, round: Round): Promise<boolean> => {
+    const [owner, name] = repo.split("/");
+    try {
+      await ask(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/collaborators`, { per_page: "1" }, round, { allow: [200] });
+      return true;
+    } catch (error) {
+      if (error instanceof GithubAskFailed && ((error.status === 403 && error.message === githubWhys.forbidden) || (error.status === 404 && error.message === githubWhys.notFound))) return false;
+      throw error;
+    }
+  };
+
+  const list = async (round: Round, started: number): Promise<string | null> => {
+    if (listFresh(started)) return null;
+    try {
+      const listed = readRepoList((await ask("/user/repos", { sort: "pushed", per_page: String(projectsCaps.listed) }, round)).body);
+      const found: string[] = [];
+      for (const one of listed) {
+        if (found.length >= projectsCaps.projects) break;
+        if (one.private || (await granted(one.repo, round))) found.push(one.repo);
+      }
+      listedAt = started;
+      repos = found.sort(byName);
+      return found.length === 0 ? projectsWhys.noneListed : null;
+    } catch (error) {
+      round.failedParts++;
+      return whyOf(error);
     }
   };
 
   const readOnce = async (): Promise<ProjectsRead> => {
     const started = now();
     const pausedBefore = pausedUntil;
+    const listedBefore = listedAt;
     const round: Round = { calls: 0, failedParts: 0 };
+    const listWhy = await list(round, started);
     const priorOf = new Map(current.projects.map((project) => [projectKey(project.owner, project.name), project.at === null && project.lastCommit === null && project.todos === null ? null : project]));
     const read = new Array<ProjectRead>(repos.length);
     let next = 0;
@@ -379,9 +439,10 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
     const failed = read.filter((project) => project.source.state === "failed");
     const anyRead = read.some((project) => project.private !== null && project.source.state === "ok");
     if (anyRead) lastGoodAt = now();
-    current = { source: failed.length === 0 ? { state: "ok", why: null } : { state: "failed", why: failed[0].source.why }, at: anyRead ? new Date(now()).toISOString() : current.at, projects: read };
-    if (anyRead || pausedUntil !== pausedBefore) await keep(anyRead ? current : null);
-    options.log?.({ projects: read.length, failed: failed.length, calls: round.calls, failedParts: round.failedParts, ms: Math.max(0, now() - started), state: current.source.state });
+    const why = listWhy ?? failed[0]?.source.why ?? null;
+    current = { source: listWhy === null && failed.length === 0 ? { state: "ok", why: null } : { state: "failed", why }, at: anyRead ? new Date(now()).toISOString() : current.at, projects: read };
+    if (anyRead || pausedUntil !== pausedBefore || listedAt !== listedBefore) await keep(anyRead ? current : null);
+    options.log?.({ projects: read.length, failed: failed.length, calls: round.calls, failedParts: round.failedParts, ms: Math.max(0, now() - started), state: current.source.state, ...(listing ? { listed: listWhy === null ? 1 : 0 } : {}) });
     return current;
   };
 
@@ -396,16 +457,21 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
   const refresh = (): Promise<ProjectsRead> => begin(readOnce);
 
   const firstRound = async (): Promise<ProjectsRead> => {
-    const { kept, read } = await store.load().catch(() => ({ kept: { at: null, pausedUntil: null, repos: [] as string[] }, read: null }));
+    const { kept, read } = await store.load().catch(() => ({ kept: { at: null, pausedUntil: null, repos: [] as string[], listedAt: null }, read: null }));
     const at = now();
+    if (listing && kept.listedAt !== null && kept.repos.length <= projectsCaps.projects && kept.repos.every((repo) => readRepos(repo) !== null)) {
+      repos = kept.repos;
+      listedAt = kept.listedAt;
+      if (current.at === null) current = nothingYet("reading", projectsWhys.notYet);
+    }
     const sameRepos = kept.repos.length === repos.length && kept.repos.every((repo, index) => repo.toLowerCase() === repos[index].toLowerCase());
-    if (read !== null && sameRepos && read.projects.length === repos.length) current = read;
+    if (read !== null && sameRepos && read.projects.length === repos.length && read.projects.every((project, index) => projectKey(project.owner, project.name) === repos[index].toLowerCase())) current = read;
     if (lastGoodAt === null) lastGoodAt = kept.at;
     if (kept.pausedUntil !== null && kept.pausedUntil > at && (pausedUntil === null || kept.pausedUntil > pausedUntil)) pausedUntil = kept.pausedUntil;
-    const fresh = read !== null && sameRepos && kept.at !== null && at - kept.at >= 0 && at - kept.at < everyMs;
+    const fresh = read !== null && sameRepos && kept.at !== null && at - kept.at >= 0 && at - kept.at < everyMs && listFresh(at);
     const paused = pausedUntil !== null && at < pausedUntil;
     if (!fresh && !paused) return readOnce();
-    if (paused && current.at === null) current = nothingYet(projectsWhys.waiting);
+    if (paused && current.at === null) current = nothingYet("failed", projectsWhys.waiting);
     return current;
   };
 

@@ -11,6 +11,12 @@ test("the hub's fixtures in hub/wall-projects.test.js are this code's real outpu
   assert.equal(JSON.stringify(projectsPage(read, steps, true)), '{"kind":"projects","source":{"state":"failed","why":"GitHub refused the read (403): check the token\'s permissions"},"at":"2026-11-29T12:00:00.000Z","guest":true,"projects":[{"name":"card-game","private":false,"state":"ok","lastAt":"2026-11-29T10:00:00.000Z","lastMessage":"Draw the cards in a fan","days":9,"monthCommits":31,"todos":{"from":"file","count":4,"more":false,"items":["Shuffle with a seed","A discard pile","Card art for the starter deck"]},"actions":true,"tests":{"state":"passing","at":"2026-11-29T10:04:00.000Z"},"next":null},{"name":null,"private":true,"state":"ok","lastAt":"2026-11-21T19:30:00.000Z","lastMessage":null,"days":4,"monthCommits":6,"todos":{"from":"issues","count":2,"more":false,"items":[]},"actions":false,"tests":null,"next":null},{"name":"house-app","private":false,"state":"failed","lastAt":"2026-11-29T11:40:00.000Z","lastMessage":"Projects on the wall","days":27,"monthCommits":212,"todos":null,"actions":true,"tests":{"state":"running","at":"2026-11-29T11:41:00.000Z"},"next":null}]}');
 });
 
+test("a project not read yet is reading on the page, not failed", () => {
+  const first: ProjectsRead = { source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, projects: [{ ...read.projects[0], source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, lastCommit: null, month: null, todos: null, actions: null, tests: null, private: null }] };
+  const page = projectsPage(first, steps, false);
+  assert.deepEqual([page.source.state, page.projects[0].state, page.projects[0].private], ["reading", "reading", true]);
+});
+
 test("the page's keys and types are pinned, as the hub checks them", () => {
   const page = projectsPage(read, steps, false);
   assert.deepEqual(Object.keys(page).sort(), ["at", "guest", "kind", "projects", "source"]);

@@ -24,7 +24,7 @@ test("bad answers are refused: extra or missing keys, hidden characters, too man
   const bad = [
     { ...good, extra: 1 },
     { ...good, nextState: "maybe" },
-    { ...good, projects: Array.from({ length: 7 }, () => good.projects[0]) },
+    { ...good, projects: Array.from({ length: 13 }, () => good.projects[0]) },
     { ...good, projects: [{ ...good.projects[0], name: "card\u202egame" }] },
     { ...good, projects: [{ ...good.projects[0], commits: [{ sha: "not hex!", at: "2026-11-29T10:00:00.000Z", message: "x" }] }] },
     { ...good, projects: [{ ...good.projects[0], next: { text: "x".repeat(201), at: "2026-11-29T10:00:00.000Z" } }] },
@@ -118,4 +118,21 @@ test("the tab's code keeps to plain ASCII, with any other character as an escape
   const { readFileSync, existsSync } = await import("node:fs");
   const folder = existsSync("hub/projects-tab.js") ? "hub" : ".";
   for (const file of ["projects-tab.js", "projects.js", "projects.test.js"]) assert.doesNotMatch(readFileSync(`${folder}/${file}`, "utf8"), /[^\x00-\x7f]/, file);
+});
+
+test("up to 12 projects are taken, and a project not read yet says so without a warning", () => {
+  const good = JSON.parse(answerText);
+  assert.ok(answerFrom({ ...good, projects: Array.from({ length: 12 }, () => good.projects[0]) }) !== null);
+  const reading = { ...good, source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, projects: [{ ...good.projects[0], source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, lastCommit: null, commits: [] }] };
+  const answer = answerFrom(reading);
+  assert.ok(answer !== null);
+  const card = cardView(answer.projects[0], now);
+  assert.deepEqual([card.stale, card.last], ["", "Not read from GitHub yet"]);
+  assert.equal(answerFrom({ ...good, source: { state: "maybe", why: null } }), null);
+});
+
+test("the tab says the projects are being read for the first time, not that none are listed", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tab = readFileSync(new URL("./projects-tab.js", import.meta.url), "utf8");
+  assert.match(tab, /answer\.source\.state === "reading" \? "Reading the projects from GitHub for the first time\."/);
 });

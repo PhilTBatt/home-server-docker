@@ -147,3 +147,28 @@ test("the page is wired in: listed for details, grouped on the map of maps, draw
   assert.equal(css.slice(0, first).includes("pj-"), false, "no earlier rule uses the pj- prefix");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.pj-page \{\s*animation: none;/);
 });
+
+test("up to 12 projects are taken and drawn four to a row, and not read yet is its own state, never a failure", () => {
+  const page = fromTheApi();
+  const twelve = { ...page, projects: Array.from({ length: 12 }, () => page.projects[0]) };
+  assert.equal(most.projects, 12);
+  assert.ok(isProjectsPage(twelve));
+  assert.ok(!isProjectsPage({ ...page, projects: Array.from({ length: 13 }, () => page.projects[0]) }));
+  assert.deepEqual([projectsView(twelve, now).many, projectsView(page, now).many, projectsView({ ...page, projects: twelve.projects.slice(0, 6) }, now).many], [true, false, false]);
+  const reading = { ...page, source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, projects: [{ ...page.projects[0], state: "reading", lastAt: null, lastMessage: null, days: null, monthCommits: null, todos: null, actions: null, tests: null }] };
+  assert.ok(isProjectsPage(reading));
+  const view = projectsView(reading, now);
+  assert.deepEqual([view.problem, view.cards[0].stale, view.cards[0].last], ["", false, "Not read from GitHub yet"]);
+  assert.equal(projectsView({ ...reading, projects: [] }, now).emptyText, "Reading your projects from GitHub for the first time");
+  assert.match(projectsView({ ...page, projects: [], source: { state: "failed", why: "x" } }, now).emptyText, /PROJECTS_GITHUB_TOKEN/);
+  assert.ok(!isProjectsPage({ ...page, source: { state: "maybe", why: null } }));
+  assert.ok(!isProjectsPage({ ...page, projects: [{ ...page.projects[0], state: "off" }] }));
+});
+
+test("the many-cards look is in wall.css with the other pj- cards, and wall.js sets it and the empty words from the view", () => {
+  const css = readFileSync(`${hubFolder}/wall.css`, "utf8");
+  const wall = readFileSync(`${hubFolder}/wall.js`, "utf8");
+  assert.match(css, /\.pj-cards\.pj-many \{\n  grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(wall, /cards\.classList\.toggle\("pj-many", view\.many\);/);
+  assert.match(wall, /line\("pj-empty", view\.emptyText\)/);
+});

@@ -5,7 +5,7 @@ import { projectsCaps, type ProjectCommit, type ProjectRead, type ProjectsPage }
 import type { WallPage } from "./pages.js";
 
 export const projectSlots = 9;
-export const projectPageIds = ["projecta", "projectb", "projectc", "projectd", "projecte", "projectf"] as const;
+export const projectPageIds = ["projecta", "projectb", "projectc", "projectd", "projecte", "projectf", "projectg", "projecth", "projecti", "projectj", "projectk", "projectl"] as const;
 export const r9Caps = { recentDays: 28, commits: 10, message: 80, todos: 8, run: 60, notes: 2, note: 140, path: 80, title: 60 } as const;
 export const weekMs = 7 * 86_400_000;
 
@@ -33,7 +33,8 @@ export function slotsFor(keys: readonly string[]): number[] {
   const taken = new Set<number>();
   return keys.map((key) => {
     let slot = hashOf(key.toLowerCase()) % projectSlots;
-    while (taken.has(slot)) slot = (slot + 1) % projectSlots;
+    for (let tries = 0; taken.has(slot) && tries < projectSlots; tries++) slot = (slot + 1) % projectSlots;
+    while (taken.has(slot)) slot++;
     taken.add(slot);
     return slot;
   });

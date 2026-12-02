@@ -46,7 +46,7 @@ export function ProjectsOrbit({ view }: { view: OrbitView }) {
         <span class="pjo-jarvis-ring"></span>
         <span class="pjo-jarvis-core"></span>
       </div>
-      {view.empty ? <p class="pjo-empty">No projects listed: put repos in PROJECTS in api/.env</p> : null}
+      {view.empty ? <p class="pjo-empty">{view.emptyText}</p> : null}
       {view.planets.map((planet) => (
         <Planet key={planet.key} planet={planet} />
       ))}

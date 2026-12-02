@@ -287,7 +287,7 @@ test("with the hub's project pages listed, he's told the words open them and how
   const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "words" | "on" = "on") => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids }).input);
   const words = "Each of his projects also has its own page on the wall";
   const tool = "To put one project's own page up yourself, use open_wall_page with projecta";
-  const both = facts(["server", "projects", "projecta", "projectb"]);
+  const both = facts(["server", "projects", "projecta", "projectb", "projectl"]);
   assert.ok(both.includes(words) && both.includes(tool));
   assert.ok(both.includes("by its short name: server, projects."), "the project pages' short names aren't in the list");
   assert.ok(!facts(["server", "projects"]).includes(words) && !facts(["server", "projects"]).includes(tool), "not unless the hub lists them, as with WALL_PROJECTS_R9 off");
