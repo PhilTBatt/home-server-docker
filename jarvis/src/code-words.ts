@@ -362,7 +362,7 @@ function boardOf(fields: Record<string, unknown>): TrainBoard | null {
 
 export type TrainConnection = { leaves: string; expected: string; platform: string | null; arrives: string; arrivesExpected: string; change: number; bus: boolean };
 
-export type TrainTram = { leaves: string; platform: string | null; catch: number; tight: boolean };
+export type TrainTram = { leaves: string; platform: string | null; catch: number; tight: boolean; scheduled?: true };
 
 export type TrainJourney = { leaves: string; expected: string; cancelled: boolean; bus: boolean; reason: string | null; arrives: string; arrivesExpected: string; tight: TrainConnection | null; best: TrainConnection | null; fallback: TrainConnection | null; tram?: TrainTram | null };
 
@@ -375,7 +375,7 @@ function tramOf(value: unknown): TrainTram | null {
   const tram = value as Record<string, unknown>;
   const leaves = plain(tram.leaves, 10);
   if (leaves === null || !/^\d\d:\d\d$/.test(leaves) || typeof tram.catch !== "number" || !Number.isInteger(tram.catch) || tram.catch < 0 || tram.catch > 600) return null;
-  return { leaves, platform: plain(tram.platform, 10), catch: tram.catch, tight: tram.tight === true };
+  return { leaves, platform: plain(tram.platform, 10), catch: tram.catch, tight: tram.tight === true, ...(tram.scheduled === true ? { scheduled: true as const } : {}) };
 }
 
 function connectionOf(value: unknown): TrainConnection | null {
@@ -424,7 +424,7 @@ function journeyLine(journey: TrainJourney, seen: TrainJourneys): string {
   const known = /^\d{1,2}:\d{2}$/.test(journey.arrivesExpected) || isOnTime(journey.arrivesExpected);
   const change = journey.tight !== null ? `, with only ${minutesSaid(journey.tight.change)} at ${seen.via} for the ${journey.tight.leaves}${journey.best === null ? "" : `, else ${said(journey.best, "")}`}` : journey.best !== null ? `, with ${said(journey.best, ` at ${seen.via}`)}` : known ? ", with no connection on the board yet" : "";
   const fallback = journey.fallback === null ? "" : `, then the ${journey.fallback.leaves}, in at ${arrivalSaid(journey.fallback)}`;
-  const tram = journey.tram === undefined || journey.tram === null ? "" : `, then the ${journey.tram.leaves} tram${journey.tram.platform === null ? "" : `, platform ${journey.tram.platform}`}, ${journey.tram.tight ? "only " : ""}${minutesSaid(journey.tram.catch)} to change`;
+  const tram = journey.tram === undefined || journey.tram === null ? "" : `, then the ${journey.tram.scheduled === true ? "scheduled " : ""}${journey.tram.leaves} tram${journey.tram.platform === null ? "" : `, platform ${journey.tram.platform}`}, ${journey.tram.tight ? "only " : ""}${minutesSaid(journey.tram.catch)} to change`;
   return `${start}${change}${fallback}${tram}`;
 }
 

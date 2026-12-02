@@ -23,6 +23,7 @@ import { dealGuidesFor, dealWatcherFor } from "./modules/deals/setup.js";
 import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createTrams } from "./modules/trams/board.js";
+import { checkMs as timetableCheckMs, createTramTimetable, firstTryMs as timetableFirstMs, tramsFrom } from "./modules/trams/timetable.js";
 import { eveningTramLines, morningTramLines, tramLines } from "./modules/trams/legs.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { chooseWatch, createChangeWatch, createOnBoard } from "./modules/trains/change-watch.js";
@@ -117,7 +118,17 @@ const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDes
 const dealGuides = dealGuidesFor(config, undefined, (facts, line) => app.log.warn({ dealGuides: facts }, line));
 const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events, dealGuides) : undefined;
 
-const trams = config.trams === undefined ? undefined : createTrams(config.trams);
+const tramTimetable = config.tramTimetable === undefined
+  ? undefined
+  : createTramTimetable({
+      settings: config.tramTimetable,
+      dir: dataDir,
+      log: {
+        info: (facts, line) => app.log.info({ tramTimetable: facts }, line),
+        warn: (facts, line) => app.log.warn({ tramTimetable: facts }, line),
+      },
+    });
+const trams = tramsFrom(config.trams === undefined ? undefined : createTrams(config.trams), tramTimetable);
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
 const leaveSettings = config.features.trainAlerts && config.leave?.nudge === true ? config.leave : undefined;
 const leaveNudge = leaveSettings === undefined
@@ -253,7 +264,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: true, config, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, connections });
+const app = await buildApp({ logger: true, config, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramTimetable, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
@@ -350,6 +361,11 @@ await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");
 forecast?.start();
 github?.start();
+if (tramTimetable !== undefined) {
+  const refreshTimetable = () => void (shut() ? undefined : tramTimetable.refresh().catch(() => undefined));
+  setTimeout(refreshTimetable, timetableFirstMs);
+  setInterval(refreshTimetable, timetableCheckMs);
+}
 if (devices !== undefined) setInterval(() => void (shut() ? undefined : devices.check().catch(() => undefined)), devicesEveryMs);
 if (suggester !== undefined) setInterval(() => void suggester.check(new Date()).catch(() => undefined), suggestTickMs);
 steam?.start();

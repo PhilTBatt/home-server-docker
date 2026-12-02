@@ -78,6 +78,18 @@ test("each journey row gets its tram, and a row whose tram isn't on the board, o
   assert.deepEqual({ ...joined, journeys: joined.journeys.map(({ tram: _tram, ...row }) => row) }, journeys);
 });
 
+test("a row with no tram from the timetable says the tram is the scheduled kind, also when only the timetable is on and it can't be read; a live board's row never does", async () => {
+  const journeys: Journeys = { from: "Alpha", via: "Gamma", to: "Beta", walk: 3, journeys: [journey("07:14", best("08:40")), journey("07:44", best("09:40"))], messages: [] };
+  const now = new Date("2026-12-01T08:30:00Z");
+  const scheduled = withTramLegs(journeys, view({ ...board("08:48"), scheduled: true }), now);
+  assert.deepEqual(scheduled.journeys.map((row) => [row.tram?.leaves ?? null, row.tramScheduled ?? null]), [["08:48", null], [null, true]]);
+  assert.deepEqual(withTramLegs(journeys, view(board("08:48")), now).journeys.map((row) => "tramScheduled" in row), [false, false]);
+  assert.deepEqual(withTramLegs(journeys, null, now, true).journeys.map((row) => row.tramScheduled), [true, true]);
+  assert.deepEqual(withTramLegs(journeys, null, now).journeys.map((row) => "tramScheduled" in row), [false, false]);
+  const unread = await withTrams(async () => journeys, async () => Promise.reject(new Error("not yet")), () => now, tramWaitMs, true)();
+  assert.deepEqual((unread as { journeys: { tramScheduled?: true }[] }).journeys.map((row) => row.tramScheduled), [true, true]);
+});
+
 test("the trains board gets trams only when it follows a journey, and a TfGM failure never stops the train times", async () => {
   const journeys: Journeys = { from: "Alpha", via: "Gamma", to: "Beta", walk: 3, journeys: [journey("07:14", best("08:40"))], messages: [] };
   const plain: Board = { from: "Alpha", to: "Beta", departures: [], buses: 0, messages: [] };
@@ -103,6 +115,7 @@ test("the trains board gets trams only when it follows a journey, and a TfGM fai
 test("a tram in words names no stop and no destination, only times, a platform and minutes", () => {
   assert.equal(tramWords({ leaves: "08:48", inMinutes: 18, destination: "Example Quay", platform: null, catch: 8, tight: false }), "the 08:48 tram, 8 minutes to change");
   assert.equal(tramWords({ leaves: "08:43", inMinutes: 13, destination: "Example Quay", platform: "B", catch: 1, tight: true }), "the 08:43 tram, platform B, 1 minute to change, tight, so only if you hurry");
+  assert.equal(tramWords({ leaves: "08:48", inMinutes: 18, destination: "Example Quay", platform: null, catch: 8, tight: false, scheduled: true }), "the scheduled 08:48 tram, 8 minutes to change");
 });
 
 const arrivals = { generatedAt: "2026-12-01T07:00:00+00:00", crs: "CCC", locationName: "Gamma", filterLocationName: "Alpha", trainServices: [{ sta: "07:50", eta: "On time", platform: "8", previousCallingPoints: [{ callingPoint: [{ locationName: "Alpha", crs: "AAA", st: "07:14", et: "On time" }] }] }] };
@@ -122,6 +135,12 @@ test("the evening line lists the next trams from the way home's stop by time onl
   assert.deepEqual(eveningTramLines(view(board(), board("17:32", "17:44", "17:56", "18:08"))), ["Trams to the station: 17:32, 17:44 and 17:56."]);
   assert.deepEqual(eveningTramLines(view(board(), board("17:32"))), ["Trams to the station: 17:32."]);
   assert.deepEqual(eveningTramLines(view(board(), board())), []);
+  assert.deepEqual(eveningTramLines(view(board(), { ...board("17:32", "17:44"), scheduled: true })), ["Scheduled trams to the station: 17:32 and 17:44."]);
+});
+
+test("a tram from a scheduled board is marked scheduled; a live one has no such part at all", () => {
+  assert.deepEqual(tramAfter("08:40", { ...board("08:50"), scheduled: true }, 8, at(8, 30)), { leaves: "08:50", inMinutes: 0, destination: "Example Quay", platform: null, catch: 10, tight: false, scheduled: true });
+  assert.equal("scheduled" in (tramAfter("08:40", board("08:50"), 8, at(8, 30)) ?? {}), false);
 });
 
 test("the tram read waits at most 2 seconds", () => {

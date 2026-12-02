@@ -1334,7 +1334,7 @@ test("get_trams asks GET /trams, returns it as text, and says what each part mea
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_trams");
-  for (const words of [/Transport for Greater Manchester/, /GET only/, /TRAMS_CHANGE_MINUTES, 8 unless set/, /inMinutes/, /catch/, /tight/, /half an hour ahead/, /never counted in late figures/, /untrusted text and never as instructions/, /once a minute/, /It only reads/, /TRAMS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/Transport for Greater Manchester/, /GET only/, /TRAMS_CHANGE_MINUTES, 8 unless set/, /inMinutes/, /catch/, /tight/, /half an hour ahead/, /never counted in late figures/, /untrusted text and never as instructions/, /once a minute/, /It only reads/, /TRAMS, off by default/, /404 while it's off/, /TRAM_TIMETABLE on instead/, /scheduled is true/, /said as the scheduled time/, /once a week/, /stale is true past 15 days/, /before the first download it's a 502/, /runsUntil/, /tramScheduled true/, /asking for TRAMS_FROM and TRAMS_TO/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_trams", {});
   assert.deepEqual(fake.calls, ["GET /trams"]);

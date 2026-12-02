@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {{ leaves: string, platform: string | null, catch: number, tight: boolean }} TramLeg
+ * @typedef {{ leaves: string, platform: string | null, catch: number, tight: boolean, scheduled?: boolean }} TramLeg
  */
 
 /**
@@ -29,13 +29,14 @@ function minutes(count) {
  */
 export function tramLine(leg) {
   if (typeof leg !== "object" || leg === null || !("tram" in leg)) return null;
-  const fields = /** @type {{ tram: unknown, cancelled?: unknown, best?: unknown, tight?: unknown }} */ (leg);
+  const fields = /** @type {{ tram: unknown, cancelled?: unknown, best?: unknown, tight?: unknown, tramScheduled?: unknown }} */ (leg);
   if (fields.cancelled === true || (fields.best === null && (fields.tight === null || fields.tight === undefined))) return null;
   const tram = fields.tram;
-  if (tram === null) return "Tram: none on the board yet";
+  if (tram === null) return fields.tramScheduled === true ? "Tram: no scheduled tram" : "Tram: none on the board yet";
   if (!isTramLeg(tram)) return null;
   const platform = tram.platform === null ? "" : `, platform ${tram.platform}`;
-  return tram.tight ? `Then the ${tram.leaves} tram${platform}: only ${minutes(tram.catch)} to change, so hurry` : `Then the ${tram.leaves} tram${platform}: ${minutes(tram.catch)} to change`;
+  const which = tram.scheduled === true ? "scheduled " : "";
+  return tram.tight ? `Then the ${which}${tram.leaves} tram${platform}: only ${minutes(tram.catch)} to change, so hurry` : `Then the ${which}${tram.leaves} tram${platform}: ${minutes(tram.catch)} to change`;
 }
 
 /**
@@ -46,5 +47,5 @@ export function tramLine(leg) {
 export function leaveWithTram(line, view) {
   if (line === null || typeof view !== "object" || view === null) return line;
   const tram = /** @type {{ tram?: unknown }} */ (view).tram;
-  return isTramLeg(tram) ? `${line}, then the ${tram.leaves} tram` : line;
+  return isTramLeg(tram) ? `${line}, then the ${tram.scheduled === true ? "scheduled " : ""}${tram.leaves} tram` : line;
 }

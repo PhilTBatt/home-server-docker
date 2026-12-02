@@ -37,3 +37,16 @@ test("the leave line gets the tram only when there is one", () => {
   assert.equal(leaveWithTram("Leave at 07:05 for the 07:14", {}), "Leave at 07:05 for the 07:14");
   assert.equal(leaveWithTram(null, { tram }), null);
 });
+
+test("a tram from TfGM's timetable says it's the scheduled one, on the card and the leave line, tight or not", () => {
+  const scheduled = { ...tram, scheduled: true };
+  assert.equal(tramLine({ leaves: "07:14", tram: scheduled }), "Then the scheduled 08:52 tram: 9 min to change");
+  assert.equal(tramLine({ tram: { ...scheduled, catch: 4, tight: true } }), "Then the scheduled 08:52 tram: only 4 min to change, so hurry");
+  assert.equal(leaveWithTram("Leave at 07:05 for the 07:14", { tram: scheduled }), "Leave at 07:05 for the 07:14, then the scheduled 08:52 tram");
+});
+
+test("a journey with no tram in TfGM's timetable says there's no scheduled tram, not that the board hasn't got one yet", () => {
+  assert.equal(tramLine({ tram: null, tramScheduled: true }), "Tram: no scheduled tram");
+  assert.equal(tramLine({ tram: null, tramScheduled: "yes" }), "Tram: none on the board yet");
+  assert.equal(tramLine({ cancelled: true, tram: null, tramScheduled: true }), null);
+});

@@ -212,6 +212,9 @@ test("with trams on, a row gets the tram after the train on a line of its own, t
   assert.equal(trainRowView(row({ tram: { leaves: "08:31", platform: null, minutes: 10, tight: false } }), "Midtown").tram, "Tram 08:31 (10 min)");
   assert.equal(trainRowView(row({ tram: { leaves: "08:25", platform: "B", minutes: 4, tight: true } }), "Midtown").tram, "Tram 08:25, platform B (4 min, tight)");
   assert.equal(trainRowView(row({ tram: null }), "Midtown").tram, "Tram: none on the board yet");
+  assert.equal(trainRowView(row({ tram: null, tramScheduled: true }), "Midtown").tram, "Tram: no scheduled tram");
+  assert.equal(trainRowView(row({ tram: { leaves: "08:31", platform: null, minutes: 10, tight: false, scheduled: true } }), "Midtown").tram, "Tram 08:31 (10 min, scheduled)");
+  assert.equal(trainRowView(row({ tram: { leaves: "08:25", platform: null, minutes: 4, tight: true, scheduled: true } }), "Midtown").tram, "Tram 08:25 (4 min, tight, scheduled)");
   assert.equal("tram" in trainRowView(row({ cancelled: true, tram: null }), "Midtown"), false);
   assert.equal("tram" in trainRowView(row(), "Midtown"), false);
   const details = { kind: "trains", from: "Northgate", via: "Midtown", to: "Southend", rows: [row({ tram: { leaves: "08:31", platform: null, minutes: 10, tight: false } })], updates: 0 };

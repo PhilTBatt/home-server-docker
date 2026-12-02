@@ -284,6 +284,10 @@ test("with trams on, each journey says its tram after the train, a tight one say
   assert.equal((await trainTimes(token, signal, hub.url)).say, "From Alpha: the 08:33 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36, then the 09:00, in at 09:52, then the 09:44 tram, 8 minutes to change; the 09:30 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36, then the 09:00, in at 09:52, then the 09:40 tram, platform B, only 4 minutes to change; the 09:45 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36, then the 09:00, in at 09:52.");
   const odd = await standInHub(() => ({ status: 200, body: { ...journeys, messages: [], journeys: [{ ...first, tram: { ...first.tram, catch: "8" } }] } }));
   assert.equal((await trainTimes(token, signal, odd.url)).say.includes("tram"), false);
+  const scheduled = await standInHub(() => ({ status: 200, body: { ...journeys, messages: [], journeys: [{ ...first, tram: { ...first.tram, scheduled: true } }] } }));
+  assert.ok((await trainTimes(token, signal, scheduled.url)).say.endsWith(", then the scheduled 09:44 tram, 8 minutes to change."));
+  const sayingSo = await standInHub(() => ({ status: 200, body: { ...journeys, messages: [], journeys: [{ ...first, tram: { ...first.tram, scheduled: "yes" } }] } }));
+  assert.ok((await trainTimes(token, signal, sayingSo.url)).say.endsWith(", then the 09:44 tram, 8 minutes to change."));
 });
 
 test("a hub following a journey is read as journeys, and Ontime on a plain board is on time", async () => {

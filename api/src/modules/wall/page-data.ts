@@ -2,8 +2,8 @@ export const mostTrainRows = 6;
 export const mostNameChars = 40;
 
 export type TrainChange = { arrives: string | null; leaves: string; expected: string; platform: string | null; minutes: number | null; bus: boolean };
-export type TrainTram = { leaves: string; platform: string | null; minutes: number; tight: boolean };
-export type TrainRow = { leaves: string; expected: string; late: boolean; cancelled: boolean; bus: boolean; platform: string | null; destination: string | null; arrives: string | null; arrivesExpected: string | null; change: TrainChange | null; tight: boolean; tram?: TrainTram | null };
+export type TrainTram = { leaves: string; platform: string | null; minutes: number; tight: boolean; scheduled?: true };
+export type TrainRow = { leaves: string; expected: string; late: boolean; cancelled: boolean; bus: boolean; platform: string | null; destination: string | null; arrives: string | null; arrivesExpected: string | null; change: TrainChange | null; tight: boolean; tram?: TrainTram | null; tramScheduled?: true };
 export type TrainPage = { kind: "trains"; from: string; via: string | null; to: string; rows: TrainRow[]; updates: number };
 export type ChangeWas = { leaves: string; platform: string | null };
 export type TrainRowMore = TrainRow & { change: (TrainChange & { platformWas: string | null; arrivesWas: string | null }) | null; platformWas: string | null; changeWas: ChangeWas | null; tightChange: TrainChange | null; fallback: (TrainChange & { reaches: string | null }) | null };
@@ -57,7 +57,7 @@ export function tramOf(value: unknown): TrainTram | null {
   const leaves = clock(tram?.leaves);
   const minutes = minutesOf(tram?.catch);
   if (tram === null || leaves === null || minutes === null) return null;
-  return { leaves, platform: platformOf(tram.platform), minutes, tight: tram.tight === true };
+  return { leaves, platform: platformOf(tram.platform), minutes, tight: tram.tight === true, ...(tram.scheduled === true ? { scheduled: true as const } : {}) };
 }
 
 function journeyRow(value: unknown): TrainRow | null {
@@ -80,6 +80,7 @@ function journeyRow(value: unknown): TrainRow | null {
     change,
     tight: fieldsOf(journey.tight) !== null,
     ...("tram" in journey ? { tram: tramOf(journey.tram) } : {}),
+    ...(journey.tramScheduled === true ? { tramScheduled: true as const } : {}),
   };
 }
 

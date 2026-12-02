@@ -7,9 +7,9 @@ export type TramStatus = "due" | "arrived" | "departing" | null;
 
 export type Tram = { leaves: string; inMinutes: number; destination: string; platform: string | null; status: TramStatus; carriages: string | null };
 
-export type TramBoard = { from: string; to: string; trams: Tram[]; message: string | null; updated: string | null; stale: boolean };
+export type TramBoard = { from: string; to: string; trams: Tram[]; message: string | null; updated: string | null; stale: boolean; scheduled?: true };
 
-export type TramsView = { at: string; change: number; out: TramBoard; home: TramBoard };
+export type TramsView = { at: string; change: number; out: TramBoard; home: TramBoard; scheduled?: true; timetable?: { built: string; runsUntil: string | null; tried: string | null; failed: string | null } };
 
 export const tramsMs = 8_000;
 export const tramsKeepMs = 60_000;

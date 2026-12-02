@@ -4,9 +4,9 @@ import { firstOf } from "../trains/journey-alerts.js";
 import { journeysFrom, offset, type Journey, type JourneyBoards, type Journeys } from "../trains/journeys.js";
 import type { Tram, TramBoard, TramsView } from "./board.js";
 
-export type TramLeg = { leaves: string; inMinutes: number; destination: string; platform: string | null; catch: number; tight: boolean };
+export type TramLeg = { leaves: string; inMinutes: number; destination: string; platform: string | null; catch: number; tight: boolean; scheduled?: true };
 
-export type WithTram<T> = T & { tram: TramLeg | null };
+export type WithTram<T> = T & { tram: TramLeg | null; tramScheduled?: true };
 
 function minutes(count: number): string {
   return `${count} minute${count === 1 ? "" : "s"}`;
@@ -33,12 +33,19 @@ export function tramAfter(arrives: string | null, board: TramBoard, change: numb
   const chosen = best ?? tight;
   if (chosen === undefined) return null;
   const { tram } = chosen;
-  return { leaves: tram.leaves, inMinutes: tram.inMinutes, destination: tram.destination, platform: tram.platform, catch: chosen.catch, tight: best === undefined };
+  return { leaves: tram.leaves, inMinutes: tram.inMinutes, destination: tram.destination, platform: tram.platform, catch: chosen.catch, tight: best === undefined, ...(board.scheduled === true ? { scheduled: true as const } : {}) };
 }
 
-export function withTramLegs(journeys: Journeys, view: TramsView | null, now: Date): Omit<Journeys, "journeys"> & { journeys: WithTram<Journey>[] } {
+export function withTramLegs(journeys: Journeys, view: TramsView | null, now: Date, scheduledOnly = false): Omit<Journeys, "journeys"> & { journeys: WithTram<Journey>[] } {
   const minutes = londonNow(now).minutes;
-  return { ...journeys, journeys: journeys.journeys.map((journey) => ({ ...journey, tram: view === null ? null : tramAfter(arrivalOf(journey), view.out, view.change, minutes) })) };
+  const scheduled = view === null ? scheduledOnly : view.out.scheduled === true;
+  return {
+    ...journeys,
+    journeys: journeys.journeys.map((journey) => {
+      const tram = view === null ? null : tramAfter(arrivalOf(journey), view.out, view.change, minutes);
+      return { ...journey, tram, ...(tram === null && scheduled ? { tramScheduled: true as const } : {}) };
+    }),
+  };
 }
 
 export function isJourneys(value: Board | Journeys): value is Journeys {
@@ -55,12 +62,12 @@ export function within<T>(read: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([read.catch(() => null), late]).finally(() => clearTimeout(timer));
 }
 
-export function withTrams(board: () => Promise<Board | Journeys>, trams: () => Promise<TramsView>, now: () => Date = () => new Date(), waitMs = tramWaitMs): () => Promise<Board | Journeys> {
+export function withTrams(board: () => Promise<Board | Journeys>, trams: () => Promise<TramsView>, now: () => Date = () => new Date(), waitMs = tramWaitMs, scheduledOnly = false): () => Promise<Board | Journeys> {
   return async () => {
     const tramRead = within(Promise.resolve().then(trams), waitMs);
     const read = await board();
     if (!isJourneys(read)) return read;
-    return withTramLegs(read, await tramRead, now());
+    return withTramLegs(read, await tramRead, now(), scheduledOnly);
   };
 }
 
@@ -72,7 +79,7 @@ export function tramOfTrain(read: unknown, train: string | null): TramLeg | null
 
 export function tramWords(tram: TramLeg): string {
   const platform = tram.platform === null ? "" : `, platform ${tram.platform}`;
-  return `the ${tram.leaves} tram${platform}, ${minutes(tram.catch)} to change${tram.tight ? ", tight, so only if you hurry" : ""}`;
+  return `the ${tram.scheduled === true ? "scheduled " : ""}${tram.leaves} tram${platform}, ${minutes(tram.catch)} to change${tram.tight ? ", tight, so only if you hurry" : ""}`;
 }
 
 export function isJourneyBoards(seen: unknown): seen is JourneyBoards {
@@ -94,7 +101,7 @@ export function eveningTramLines(view: TramsView, most = 3): string[] {
   const times = view.home.stale ? [] : view.home.trams.slice(0, most).map((tram) => tram.leaves);
   if (times.length === 0) return [];
   const listed = times.length === 1 ? times[0] : `${times.slice(0, -1).join(", ")} and ${times[times.length - 1]}`;
-  return [`Trams to the station: ${listed}.`];
+  return [`${view.home.scheduled === true ? "Scheduled trams" : "Trams"} to the station: ${listed}.`];
 }
 
 export function tramLines(view: () => Promise<TramsView>, lines: (view: TramsView, seen: unknown, now: number) => string[]): (seen: unknown, now: number) => Promise<string[]> {
