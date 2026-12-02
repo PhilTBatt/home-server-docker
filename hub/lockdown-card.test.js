@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLockdown, lockdownCard, lockdownShows } from "./lockdown-card.js";
+import { isLockdown, lockAskLine, lockdownCard, lockdownShows } from "./lockdown-card.js";
 
 const open = { locked: false, since: null, by: null, unreadable: false, pinSet: true };
 /** @type {import("./lockdown-card.js").LockdownView} */
@@ -10,7 +10,8 @@ const clock = (/** @type {Date} */ at) => at.toISOString().slice(11, 16);
 test("the API's reply for GET /lockdown is taken, and odd ones are refused", () => {
   assert.ok(isLockdown(open));
   assert.ok(isLockdown(locked));
-  for (const bad of [null, [], {}, { ...open, locked: "no" }, { ...locked, by: "jarvis" }, { ...locked, since: "soon" }, { ...open, unreadable: undefined }, { ...open, pinSet: undefined }]) assert.equal(isLockdown(bad), false, JSON.stringify(bad));
+  assert.ok(isLockdown({ ...open, confirm: true }));
+  for (const bad of [null, [], {}, { ...open, locked: "no" }, { ...locked, by: "jarvis" }, { ...locked, since: "soon" }, { ...open, unreadable: undefined }, { ...open, pinSet: undefined }, { ...open, confirm: false }, { ...open, confirm: "yes" }]) assert.equal(isLockdown(bad), false, JSON.stringify(bad));
 });
 
 test("open it offers to lock down and says what that does; locked it says how and when, and that only this phone undoes it", () => {
@@ -30,7 +31,7 @@ function element() {
 }
 
 function parts() {
-  return { card: element(), text: element(), lock: element(), undo: element(), sure: element(), pin: element(), yes: element(), keep: element(), pinForm: element(), oldBox: element(), oldPin: element(), newPin: element(), savePin: element() };
+  return { card: element(), text: element(), lock: element(), ask: element(), askText: element(), undo: element(), sure: element(), pin: element(), yes: element(), keep: element(), pinForm: element(), oldBox: element(), oldPin: element(), newPin: element(), savePin: element() };
 }
 
 /** @param {Record<string, { status: number; body: unknown }[]>} replies */
@@ -106,4 +107,43 @@ test("the PIN form sets a first PIN, and changing it sends the old one", async (
   assert.equal(shown.text.textContent, "Couldn't save the PIN: That PIN is wrong.");
   assert.deepEqual(api.calls.slice(1), ['POST /api/lockdown/pin {"pin":"246810"}', 'POST /api/lockdown/pin {"pin":"135790","oldPin":"000000"}']);
   assert.deepEqual([shown.oldPin.value, shown.newPin.value], ["", ""]);
+});
+
+test("with LOCKDOWN_CONFIRM off the button still locks at once, as before", async () => {
+  const shown = parts();
+  const api = fakeFetch({ "/api/lockdown": [{ status: 200, body: open }, { status: 200, body: { ...locked, by: "phone", changed: true, saved: true } }] });
+  const card = lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock });
+  await card.load();
+  await card.askLock();
+  assert.deepEqual(api.calls, ["GET /api/lockdown", 'POST /api/lockdown {"by":"phone"}']);
+  assert.deepEqual([shown.ask.hidden, shown.card.classList.on], [true, true]);
+});
+
+test("with LOCKDOWN_CONFIRM on the button asks first: Cancel sends nothing, and only Yes, lock down locks it", async () => {
+  const shown = parts();
+  const api = fakeFetch({ "/api/lockdown": [{ status: 200, body: { ...open, confirm: true } }, { status: 200, body: { ...locked, by: "phone", changed: true, saved: true, confirm: true } }] });
+  const card = lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock });
+  await card.load();
+  assert.deepEqual([shown.lock.hidden, shown.ask.hidden], [false, true]);
+  await card.askLock();
+  assert.deepEqual([shown.lock.hidden, shown.ask.hidden, shown.askText.textContent], [true, false, lockAskLine]);
+  assert.equal(lockAskLine, "Lock everything down?");
+  card.cancelLock();
+  assert.deepEqual([shown.lock.hidden, shown.ask.hidden, shown.card.classList.on], [false, true, false]);
+  await card.askLock();
+  assert.equal(api.calls.length, 1, "asking and cancelling send nothing");
+  await card.lock();
+  assert.deepEqual(api.calls, ["GET /api/lockdown", 'POST /api/lockdown {"by":"phone"}']);
+  assert.deepEqual([shown.lock.hidden, shown.ask.hidden, shown.undo.hidden, shown.card.classList.on], [true, true, false, true]);
+});
+
+test("with LOCKDOWN_CONFIRM on, a refused lock hides the question and shows the button again with the reason", async () => {
+  const shown = parts();
+  const api = fakeFetch({ "/api/lockdown": [{ status: 200, body: { ...open, confirm: true } }, { status: 500, body: { error: "It broke" } }] });
+  const card = lockdownCard(/** @type {never} */ (shown), { fetch: api.fetcher, clock });
+  await card.load();
+  await card.askLock();
+  await card.lock();
+  assert.equal(shown.text.textContent, "Couldn't lock it down: It broke.");
+  assert.deepEqual([shown.lock.hidden, shown.ask.hidden, shown.lock.disabled], [false, true, false]);
 });

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { lockedBys, type Lockdown } from "./lockdown.js";
+import { lockedBys, type Lockdown, type LockdownView } from "./lockdown.js";
 
 export const bodyLimit = 1024;
 export const switchedOff = { error: "Lockdown is switched off" };
@@ -21,14 +21,15 @@ function fieldsOf(body: unknown): Record<string, unknown> | null {
   return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
 }
 
-export const lockdownRoutes: FastifyPluginAsync<{ lockdown?: Lockdown; phoneLogin: PhoneLogin; sessions: boolean; now?: () => Date }> = async (app, options) => {
+export const lockdownRoutes: FastifyPluginAsync<{ lockdown?: Lockdown; phoneLogin: PhoneLogin; sessions: boolean; confirm?: boolean; now?: () => Date }> = async (app, options) => {
   const refused = options.sessions ? phoneOnly : sessionsNeeded;
   const now = options.now ?? (() => new Date());
   const kept = options.lockdown;
+  const shown = (view: LockdownView): LockdownView | (LockdownView & { confirm: true }) => (options.confirm === true ? { ...view, confirm: true } : view);
 
   app.get("/", async (_request, reply) => {
     if (kept === undefined) return reply.code(404).send(switchedOff);
-    return kept.view();
+    return shown(kept.view());
   });
 
   app.post("/", { bodyLimit }, async (request, reply) => {
@@ -37,7 +38,7 @@ export const lockdownRoutes: FastifyPluginAsync<{ lockdown?: Lockdown; phoneLogi
     const by = lockedBys.find((one) => one === fields?.by);
     if (fields === null || Object.keys(fields).some((key) => key !== "by") || by === undefined) return reply.code(400).send({ error: `Send a JSON object with by, one of ${lockedBys.join(", ")}` });
     const locked = await kept.lock(by, now());
-    return { changed: locked.changed, saved: locked.saved, ...locked.view };
+    return { changed: locked.changed, saved: locked.saved, ...shown(locked.view) };
   });
 
   app.post("/undo/ask", { bodyLimit }, async (request, reply) => {
@@ -62,7 +63,7 @@ export const lockdownRoutes: FastifyPluginAsync<{ lockdown?: Lockdown; phoneLogi
     if (undone === "wrong pin") return reply.code(403).send(wrongPin);
     if (undone === "pin locked out") return reply.code(429).send(pinShut);
     if (undone === "not saved") return reply.code(500).send(notSaved);
-    return kept.view();
+    return shown(kept.view());
   });
 
   app.post("/pin", { bodyLimit }, async (request, reply) => {
@@ -77,6 +78,6 @@ export const lockdownRoutes: FastifyPluginAsync<{ lockdown?: Lockdown; phoneLogi
     if (set === "wrong pin") return reply.code(403).send(wrongPin);
     if (set === "pin locked out") return reply.code(429).send(pinShut);
     if (set === "not saved") return reply.code(500).send(pinNotSaved);
-    return kept.view();
+    return shown(kept.view());
   });
 };

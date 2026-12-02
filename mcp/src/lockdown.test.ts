@@ -43,7 +43,7 @@ test("get_lockdown is a read tool that asks GET /lockdown and says only the phon
   const { call, list, api } = await connect(() => "locked");
   const tool = (await list()).find((one) => one.name === lockdownTool);
   assert.ok(tool !== undefined);
-  for (const words of [/Only Phil's phone can undo it, with a yes: never Jarvis, the wall or you/, /nothing here can lock it or undo it/, /LOCKDOWN, off by default; it fails with a 404/]) assert.match(tool.description, words);
+  for (const words of [/Only Phil's phone can undo it, with a yes: never Jarvis, the wall or you/, /nothing here can lock it or undo it/, /LOCKDOWN, off by default; it fails with a 404/, /confirm is true \(and only there\) when LOCKDOWN_CONFIRM is on/, /lock only on a yes/]) assert.match(tool.description, words);
   const reply = await call(lockdownTool);
   assert.equal(reply.result?.isError, undefined);
   assert.equal(JSON.parse(reply.result?.content[0].text ?? "null").locked, true);

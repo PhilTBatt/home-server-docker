@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
@@ -104,7 +105,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -179,6 +180,7 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
     dogWords: options.dogs === true,
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.lockdown === true ? { lockdown: async (word: "lock" | "undo") => (phone.push(`lockdown ${word}`), { say: word === "lock" ? "Locked down. Only your phone can undo it." : "I can't undo a lockdown. Only your phone can, with a yes." }) } : {}),
+    ...(options.lockYes === undefined ? {} : { lockdownYes: { needed: async () => (phone.push("lockdown asked?"), options.lockYes?.needed === true), ...(options.lockYes.ms === undefined ? {} : { ms: options.lockYes.ms }) } }),
     ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
     ...(options.more === undefined ? {} : { voiceMore: { options: () => ({ pages: deps.pageWords?.() ?? null, music: options.more?.music === true, ...(options.more?.sets === undefined ? {} : { sets: options.more.sets }) }), actions: { page: async (id: string, seconds: number) => (phone.push(`page ${id} for ${seconds}`), { say: `It's on the wall for ${secondsSaid(seconds)}.` }), ...(options.more.music === true ? { music: async (what: string) => (phone.push(`music ${what}`), { say: "Paused." }), volume: async (percent: number) => (phone.push(`volume ${percent}`), { say: `The music's at ${percent}%.` }) } : {}), ...(options.more.sets === undefined ? {} : { sets: options.more.sets }) } } }),
     ...(options.ears === false ? {} : { earsGuests: async (on: boolean) => void guestsThrough.push(on) }),
@@ -210,6 +212,21 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
       wake.push({ kind: "wake", id });
       await settled();
       wake.push({ kind: "done", id, answer: earsDone(text, voice), textMs: 900 });
+      await settled();
+    },
+    async sayAfter(text: string, ms: number) {
+      id++;
+      wake.push({ kind: "wake", id });
+      await settled();
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      wake.push({ kind: "done", id, answer: earsDone(text), textMs: 900 });
+      await settled();
+    },
+    async unheardFollow() {
+      id++;
+      wake.push({ kind: "wake", id, follow: true });
+      await settled();
+      wake.push({ kind: "done", id, answer: { ...earsDone(""), last: { seconds: 3.4, reason: "it went quiet", text: null, textProblem: null } }, textMs: 900 });
       await settled();
     },
     async type(text: string) {
@@ -1197,6 +1214,68 @@ test("with it on, a page set plugged in gets its every so many seconds, 5 to 600
   assert.equal(chat.spoken.at(-1), everyBoundsSay);
   assert.deepEqual(shown, ["morning 20"]);
   await chat.end();
+});
+
+test("with LOCKDOWN_CONFIRM on at the hub, lockdown asks first and opens a follow-up; only a yes locks it, anything else cancels and says so, and it isn't passed on", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, lockdown: true, lockYes: { needed: true } });
+  await chat.say("Jarvis, lockdown.");
+  assert.deepEqual(chat.phone, ["lockdown asked?"]);
+  assert.equal(chat.spoken.at(-1), lockAskSay);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  assert.deepEqual(chat.follows, ["follow"], "he listens for the answer without the wake word");
+  await chat.say("Yes.");
+  assert.deepEqual(chat.phone, ["lockdown asked?", "lockdown lock"]);
+  assert.equal(chat.spoken.at(-1), "Locked down. Only your phone can undo it.");
+  await chat.say("Lock it down.");
+  await chat.say("Tell me a joke.");
+  assert.deepEqual(chat.phone.slice(2), ["lockdown asked?"]);
+  assert.equal(chat.spoken.at(-1), lockCancelledSay);
+  assert.equal(chat.asked.length, 0, "the answer that cancelled isn't sent to Claude");
+  await chat.say("Tell me a joke.");
+  assert.equal(chat.asked.length, 1, "the next one is as usual");
+  await chat.say("Lockdown.");
+  await chat.say("Lockdown!");
+  assert.deepEqual(chat.phone.slice(3), ["lockdown asked?", "lockdown lock"], "the code word again is a yes");
+  await chat.say("Undo the lockdown.");
+  assert.deepEqual(chat.phone.slice(5), ["lockdown undo"], "undo never asks");
+  await chat.say("Lockdown.");
+  await chat.type("what's on tonight");
+  assert.ok(chat.output().includes(lockTypedNote), chat.output());
+  await chat.say("Yes.");
+  assert.deepEqual(chat.phone.slice(6), ["lockdown asked?"], "something typed in between cancels it, so a later yes locks nothing");
+  await chat.end();
+});
+
+test("with LOCKDOWN_CONFIRM on, no answer within the time cancels it and says so; with it off at the hub, lockdown locks at once as before", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, lockdown: true, lockYes: { needed: true, ms: 30 } });
+  await chat.say("Lockdown.");
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(chat.spoken.at(-1), lockNoAnswerSay);
+  assert.ok(chat.output().includes(lockNoAnswerNote), chat.output());
+  await chat.say("Yes.");
+  assert.deepEqual(chat.phone, ["lockdown asked?"], "a late yes locks nothing");
+  assert.equal(chat.asked.length, 1, "and goes to Claude as usual");
+  await chat.say("Lockdown.");
+  await chat.sayAfter("Yes.", 120);
+  assert.deepEqual(chat.phone, ["lockdown asked?", "lockdown asked?", "lockdown lock"], "a yes he started saying in time still counts while it's being heard");
+  await chat.end();
+  const off = modeChat({ modes: true, lockdown: true, lockYes: { needed: false } });
+  await off.say("Lockdown.");
+  assert.deepEqual(off.phone, ["lockdown asked?", "lockdown lock"]);
+  assert.equal(off.spoken.at(-1), "Locked down. Only your phone can undo it.");
+  await off.end();
+  const quiet = modeChat({ modes: true, lockdown: true, lockYes: { needed: true, ms: 300 } });
+  await quiet.say("Lockdown.");
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await settled();
+  assert.deepEqual(quiet.follows, ["follow"]);
+  await quiet.unheardFollow();
+  assert.equal(quiet.spoken.at(-1), lockAskSay);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(quiet.spoken.at(-1), lockNoAnswerSay, "a follow-up that heard nothing still ends with him saying so");
+  assert.deepEqual(quiet.phone, ["lockdown asked?"]);
+  await quiet.end();
 });
 
 test("with JARVIS_LOCKDOWN on, saying lockdown locks the hub without a yes, even in a guest chat; undo is only ever refused, and typed or asked it goes to Claude", { timeout: 5_000 }, async () => {

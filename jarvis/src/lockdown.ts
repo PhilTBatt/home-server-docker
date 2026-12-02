@@ -10,6 +10,14 @@ export const lockWords = ["lockdown", "lock down", "lock it down", "lock it all 
 export const undoWords = ["undo lockdown", "undo the lockdown", "end lockdown", "end the lockdown", "lift lockdown", "lift the lockdown", "stop lockdown", "stop the lockdown", "cancel lockdown", "cancel the lockdown", "unlock", "unlock the hub"];
 
 export const lockdownPollMs = 10_000;
+export const lockdownAskMs = 20_000;
+export const lockdownHearingMs = 500;
+export const lockYesWords = ["yes", "yeah", "yep", "yes please", "do it", "yes do it", "yeah do it", "go on", "go ahead", "yes lock it down", "yes lock down", "yes lockdown"];
+export const lockAskSay = "Lock everything down?";
+export const lockCancelledSay = "Okay, I haven't locked it down.";
+export const lockNoAnswerSay = "No yes, so I haven't locked it down.";
+export const lockNoAnswerNote = "no yes to the lockdown in time, so it wasn't locked";
+export const lockTypedNote = "something was typed instead of a yes to the lockdown, so it wasn't locked";
 export const lockedSay = "Locked down. Only your phone can undo it.";
 export const alreadyLockedSay = "The hub's already locked down. Only your phone can undo it.";
 export const lockFailedSay = "I couldn't lock the hub down. Use the button on your phone.";
@@ -25,6 +33,11 @@ function wordIn(said: string): LockdownWord | null {
   if (lockWords.includes(request)) return "lock";
   if (undoWords.includes(request)) return "undo";
   return null;
+}
+
+export function lockYesIn(said: string): boolean {
+  if (/\?\s*$/.test(said)) return false;
+  return lockYesWords.includes(requestIn(said)) || lockdownWordIn(said) === "lock";
 }
 
 export function lockdownWordIn(said: string): LockdownWord | null {
@@ -108,6 +121,19 @@ export async function lockDown(ask: LockdownAsk | null, signal: AbortSignal, wat
 
 export function onLockdownWord(ask: LockdownAsk | null, watch?: LockdownWatch): (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply> {
   return async (word, signal) => (word === "undo" ? { say: undoSay } : lockDown(ask, signal, watch));
+}
+
+export function lockYesNeeded(ask: LockdownAsk): (signal: AbortSignal) => Promise<boolean> {
+  return async (signal) => {
+    try {
+      const { status, fields } = await ask("/lockdown", {}, signal);
+      if (status === 404) return false;
+      if (status === 200 && typeof fields.locked === "boolean") return !fields.locked && fields.confirm === true;
+    } catch {
+      return true;
+    }
+    return true;
+  };
 }
 
 export function lockedHelper(helper: Helper, shut: () => boolean): Helper {

@@ -73,6 +73,22 @@ test("Jarvis's token or the phone locks it down, with by voice or phone; the wal
   assert.equal(again.json().changed, false);
 });
 
+test("LOCKDOWN_CONFIRM is off by default and needs LOCKDOWN; on, every view the lockdown routes send says confirm: true, and locking still takes one request", async () => {
+  assert.equal("confirm" in (readConfig({ ...env, LOCKDOWN: "on", LOCKDOWN_CONFIRM: "off" }).lockdown ?? {}), false);
+  assert.deepEqual(readConfig({ ...env, LOCKDOWN: "on", LOCKDOWN_CONFIRM: "on" }).lockdown, { on: true, suggest: false, confirm: true });
+  assert.throws(() => readConfig({ ...env, LOCKDOWN_CONFIRM: "on" }), { message: "Settings in api/.env with a value that isn't allowed: LOCKDOWN_CONFIRM (on needs LOCKDOWN=on too)" });
+  assert.throws(() => readConfig({ ...env, LOCKDOWN: "on", LOCKDOWN_CONFIRM: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: LOCKDOWN_CONFIRM (off or on)" });
+  const plain = await built({ LOCKDOWN: "on" }, { lockdown: (await madeLockdown()).lockdown });
+  assert.equal("confirm" in (await plain.inject({ method: "GET", url: "/lockdown", headers: bearer })).json(), false, "off: the reply is as it was");
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on", LOCKDOWN_CONFIRM: "on" }, { lockdown });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/lockdown", headers: bearer })).json(), { locked: false, since: null, by: null, unreadable: false, pinSet: false, confirm: true });
+  const locked = await app.inject({ method: "POST", url: "/lockdown", headers: bearer, payload: { by: "voice" } });
+  assert.deepEqual([locked.statusCode, locked.json().locked, locked.json().confirm], [200, true, true]);
+  assert.equal(lockdown.locked(), true);
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown", headers: bearer, payload: { by: "voice", confirm: true } })).statusCode, 400, "the yes is asked by the phone and Jarvis, never sent");
+});
+
 const pin = "246810";
 
 async function phoneApp(lockdown: Lockdown) {

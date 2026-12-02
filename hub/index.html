@@ -406,6 +406,13 @@
           <h2 id="lockdown-heading">Lockdown</h2>
           <p id="lockdown-text" aria-live="polite">Loading...</p>
           <button id="lockdown-lock" type="button" hidden>Lock down now</button>
+          <div id="lockdown-ask" role="group" aria-labelledby="lockdown-ask-text" hidden>
+            <p id="lockdown-ask-text">Lock everything down?</p>
+            <div class="pair">
+              <button id="lockdown-lock-yes" type="button">Yes, lock down</button>
+              <button id="lockdown-lock-cancel" type="button">Cancel</button>
+            </div>
+          </div>
           <button id="lockdown-undo" type="button" hidden>Undo lockdown</button>
           <div id="lockdown-sure" hidden>
             <label for="lockdown-pin">Undo PIN</label>

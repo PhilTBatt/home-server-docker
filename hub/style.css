@@ -1639,7 +1639,13 @@ dialog::backdrop {
   margin-top: 8px;
 }
 
-#lockdown-sure[hidden] {
+#lockdown-ask-text {
+  margin: 0;
+  font-weight: 600;
+}
+
+#lockdown-sure[hidden],
+#lockdown-ask[hidden] {
   display: none;
 }
 
@@ -1649,7 +1655,8 @@ dialog::backdrop {
 }
 
 #lockdown-pin-form,
-#lockdown-sure {
+#lockdown-sure,
+#lockdown-ask {
   display: grid;
   gap: 6px;
   margin-top: 10px;

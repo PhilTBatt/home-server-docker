@@ -392,7 +392,7 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
     const key = await loginSessions.keyOf(request.cookies[sessionCookie]);
     return key === null ? null : `login ${key}`;
   };
-  app.register(lockdownRoutes, { prefix: "/lockdown", lockdown: lockdownStore, phoneLogin, sessions: loginSessions !== undefined });
+  app.register(lockdownRoutes, { prefix: "/lockdown", lockdown: lockdownStore, phoneLogin, sessions: loginSessions !== undefined, confirm: options.config.lockdown?.confirm === true });
   const trainsShown = shown.trains;
   const doctorShown = shown.doctor;
   const remindersShown = shown.reminders;

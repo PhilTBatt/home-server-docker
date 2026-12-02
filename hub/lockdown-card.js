@@ -7,6 +7,7 @@
  * @property {"voice" | "phone" | null} by
  * @property {boolean} unreadable
  * @property {boolean} pinSet
+ * @property {true} [confirm]
  */
 
 /**
@@ -17,7 +18,7 @@ export function isLockdown(reply) {
   if (typeof reply !== "object" || reply === null || Array.isArray(reply)) return false;
   const fields = /** @type {Record<string, unknown>} */ (reply);
   const since = fields.since === null || (typeof fields.since === "string" && fields.since.length <= 40 && Number.isFinite(Date.parse(fields.since)));
-  return typeof fields.locked === "boolean" && since && (fields.by === null || fields.by === "voice" || fields.by === "phone") && typeof fields.unreadable === "boolean" && typeof fields.pinSet === "boolean";
+  return typeof fields.locked === "boolean" && since && (fields.by === null || fields.by === "voice" || fields.by === "phone") && typeof fields.unreadable === "boolean" && typeof fields.pinSet === "boolean" && (fields.confirm === undefined || fields.confirm === true);
 }
 
 /**
@@ -32,20 +33,25 @@ export function lockdownShows(view, clock) {
   return { line: `Locked down. ${how} Only this phone can undo it, with your undo PIN.`, lock: false, undo: true, pinForm: false, oldPin: false };
 }
 
+export const lockAskLine = "Lock everything down?";
+
 /**
- * @param {{ card: HTMLElement; text: HTMLElement; lock: HTMLButtonElement; undo: HTMLButtonElement; sure: HTMLElement; pin: HTMLInputElement; yes: HTMLButtonElement; keep: HTMLButtonElement; pinForm: HTMLElement; oldBox: HTMLElement; oldPin: HTMLInputElement; newPin: HTMLInputElement; savePin: HTMLButtonElement }} parts
+ * @param {{ card: HTMLElement; text: HTMLElement; lock: HTMLButtonElement; ask: HTMLElement; askText: HTMLElement; undo: HTMLButtonElement; sure: HTMLElement; pin: HTMLInputElement; yes: HTMLButtonElement; keep: HTMLButtonElement; pinForm: HTMLElement; oldBox: HTMLElement; oldPin: HTMLInputElement; newPin: HTMLInputElement; savePin: HTMLButtonElement }} parts
  * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string }} [deps]
- * @returns {{ load(): Promise<void>; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
+ * @returns {{ load(): Promise<void>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
  */
 export function lockdownCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
   const clock = deps.clock ?? ((/** @type {Date} */ at) => at.toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }));
   let busy = false;
+  let confirm = false;
   /** @param {LockdownView} view */
   const show = (view) => {
     const shown = lockdownShows(view, clock);
+    confirm = view.confirm === true;
     parts.text.textContent = shown.line;
     parts.lock.hidden = !shown.lock;
+    parts.ask.hidden = true;
     parts.undo.hidden = !shown.undo;
     parts.sure.hidden = true;
     parts.pinForm.hidden = !shown.pinForm;
@@ -60,6 +66,7 @@ export function lockdownCard(parts, deps = {}) {
   const say = (line) => {
     parts.text.textContent = line;
     parts.sure.hidden = true;
+    parts.ask.hidden = true;
   };
   /**
    * @param {string} path
@@ -90,9 +97,22 @@ export function lockdownCard(parts, deps = {}) {
         say("Couldn't reach the API.");
       }
     },
+    async askLock() {
+      if (!confirm) return card.lock();
+      if (busy) return;
+      parts.askText.textContent = lockAskLine;
+      parts.lock.hidden = true;
+      parts.ask.hidden = false;
+    },
+    cancelLock() {
+      parts.ask.hidden = true;
+      parts.lock.hidden = false;
+    },
     async lock() {
       if (busy) return;
       busy = true;
+      parts.ask.hidden = true;
+      parts.lock.hidden = false;
       parts.lock.disabled = true;
       try {
         const locked = await post("/api/lockdown", { by: "phone" });

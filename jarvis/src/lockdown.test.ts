@@ -4,7 +4,7 @@ import { readConfig } from "./config.js";
 import { actionsEnv, hubReadTools, hubServerFor } from "./hub-tools.js";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
 import { noNumbers, type Helped } from "./look-up.js";
-import { alreadyLockedSay, earsMuter, lockDown, lockdownLine, lockdownOffNote, lockdownWordIn, lockedHelper, lockedLookUpWhy, lockedSay, lockFailedSay, onLockdownWord, undoSay, watchLockdown, withLockdownLine, type LockdownAsk } from "./lockdown.js";
+import { alreadyLockedSay, earsMuter, lockAskSay, lockDown, lockdownLine, lockdownOffNote, lockdownWordIn, lockedHelper, lockedLookUpWhy, lockedSay, lockFailedSay, lockYesIn, lockYesNeeded, onLockdownWord, undoSay, watchLockdown, withLockdownLine, type LockdownAsk } from "./lockdown.js";
 
 const signal = new AbortController().signal;
 
@@ -136,4 +136,23 @@ test("with JARVIS_LOCKDOWN on, his MCP server is started with MCP_LOCKDOWN=on, s
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), lockdown: true }), { MCP_ACTIONS: "off", MCP_LOCKDOWN: "on" });
   assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
   assert.ok(hubReadTools.includes("get_lockdown"));
+});
+
+test("a yes to the lockdown question is yes, yeah, do it or the code word again, with his name and fillers; anything else isn't", () => {
+  for (const said of ["Yes.", "Yeah", "Jarvis, yes please.", "Do it!", "Yes, lock it down.", "Go ahead", "Lockdown."]) assert.equal(lockYesIn(said), true, said);
+  for (const said of ["No.", "Wait", "Cancel", "Yes?", "Not yet", "What's the time?", "Yes and play music", "Undo the lockdown"]) assert.equal(lockYesIn(said), false, said);
+  assert.equal(lockAskSay, "Lock everything down?");
+});
+
+test("whether he asks first is read fresh from GET /lockdown each time: yes only when the hub says confirm and isn't locked, no when it's off, and yes when the hub can't say", async () => {
+  const hub = standIn(() => ({ status: 200, fields: { locked: false, confirm: true } }));
+  assert.equal(await lockYesNeeded(hub.ask)(signal), true);
+  assert.equal(await lockYesNeeded(hub.ask)(signal), true);
+  assert.deepEqual(hub.asked, ["GET /lockdown", "GET /lockdown"], "never an old answer, so an undo on the phone a moment ago can't skip the question");
+  assert.equal(await lockYesNeeded(standIn(() => ({ status: 200, fields: { locked: false } })).ask)(signal), false);
+  assert.equal(await lockYesNeeded(standIn(() => ({ status: 200, fields: { locked: true, confirm: true } })).ask)(signal), false, "already locked: no question, it says so");
+  assert.equal(await lockYesNeeded(standIn(() => ({ status: 404, fields: {} })).ask)(signal), false);
+  assert.equal(await lockYesNeeded(standIn(() => new Error("down")).ask)(signal), true);
+  assert.equal(await lockYesNeeded(standIn(() => ({ status: 500, fields: {} })).ask)(signal), true);
+  assert.equal(await lockYesNeeded(standIn(() => ({ status: 200, fields: { confirm: true } })).ask)(signal), true);
 });
