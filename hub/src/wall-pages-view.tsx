@@ -18,7 +18,7 @@ function Tile({ tile, lit }: { tile: TileView; lit: number }) {
 
 function Panel({ panel, first }: { panel: PanelView; first: number }) {
   return (
-    <section class={`pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}`} aria-label={panel.name} style={{ left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` }}>
+    <section class={`pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}${panel.compact ? " pm-compact" : ""}`} aria-label={panel.name} style={{ left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` }}>
       <div class="pm-head">
         <span class="pm-name">{panel.name}</span>
         <span class="pm-count">{panel.count}</span>

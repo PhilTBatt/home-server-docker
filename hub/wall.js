@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -51,6 +51,7 @@ import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
+import { goodnightNote, goodnightView, isGoodnightPage } from "./wall-goodnight.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
@@ -110,6 +111,7 @@ fullPages.push("lb-shown");
 fullPages.push("dw-shown");
 fullPages.push("hm-shown");
 fullPages.push("sm-shown");
+fullPages.push("gn-shown");
 fullPages.push("msn-shown");
 fullPages.push("rt-shown");
 export const keepOutMs = 1_000;
@@ -762,6 +764,7 @@ function showCard(now) {
   const skyShown = showSky(open, now);
   const windowShown = showWindow(open, now);
   const mumShown = showMum(open, now);
+  const goodnightShown = showGoodnight(open, now);
   const playtimeShown = showPlaytime(open, now);
   const projectsShown = showProjects(open, now);
   const calendarShown = showCalendar(open, now);
@@ -778,7 +781,7 @@ function showCard(now) {
   const diagnosticsShown = showDiagnostics(open, now);
   const missionShown = showMission(open, now);
   const notebookShown = showNotebook(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1878,7 +1881,7 @@ function showPageMap(open, now) {
   let lit = 0;
   byId("pm-panels").replaceChildren(
     ...view.panels.map((panel) => {
-      const one = made("section", `pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}`);
+      const one = made("section", `pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}${panel.compact ? " pm-compact" : ""}`);
       one.setAttribute("aria-label", panel.name);
       Object.assign(one.style, { left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` });
       const head = made("div", "pm-head");
@@ -3855,6 +3858,36 @@ function showMum(open, now) {
   box.dataset.shown = key;
   drawer.drawMum(byId("sm-scene"), view);
   box.setAttribute("aria-description", mumNote);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showGoodnight(open, now) {
+  const box = byId("goodnight");
+  const got = open?.page.id === "goodnight" ? detailsShown(detail, "goodnight", Date.now()) : null;
+  const page = isGoodnightPage(got) ? got : null;
+  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-goodnight-view");
+  const drawer = isGoodnightDrawer(views) ? views : null;
+  const shown = open !== null && page !== null && drawer !== null;
+  stage.classList.toggle("gn-shown", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || page === null || drawer === null) {
+    const loaded = preactPages.loaded("wall-goodnight-view");
+    if (box.dataset.shown !== undefined && isGoodnightDrawer(loaded)) loaded.forgetGoodnight(byId("gn-scene"));
+    delete box.dataset.shown;
+    return false;
+  }
+  setText(byId("gn-by"), open.page.by === "words" ? "You said" : byLine(open.page.by) || "On the wall");
+  const view = goodnightView(page, now);
+  const key = `preact ${view.key}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  drawer.drawGoodnight(byId("gn-scene"), view);
+  box.setAttribute("aria-description", goodnightNote);
   return true;
 }
 

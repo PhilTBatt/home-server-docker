@@ -237,7 +237,7 @@ export async function wallPageList(token: string, signal: AbortSignal, url = hub
 }
 
 export const pageShownSay = "It's on the wall.";
-export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello! I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour." };
+export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello! I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour.", goodnight: "Night. Here's today and tomorrow on the wall." };
 export const pagePrivateSay = "That page is private while guests are here.";
 export const backSay = "Back to the main page.";
 const pageFailed = "I couldn't put that on the wall.";

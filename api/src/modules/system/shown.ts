@@ -20,6 +20,7 @@ const shownSources = {
   libraryWall: (config: Config) => config.library !== undefined && config.features.wall && config.wall.preact === true && config.wall.library === true,
   dealsPage: (config: Config) => config.features.deals && config.deals.page === true,
   connections: (config: Config) => config.connections?.on === true,
+  goodnight: (config: Config) => config.goodnight?.on === true,
   privacy: (config: Config) => config.privacy?.on === true,
   location: (config: Config) => config.location?.on === true,
   forecastHere: (config: Config) => config.forecastHere?.on === true,

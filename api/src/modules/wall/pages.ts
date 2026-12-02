@@ -64,10 +64,11 @@ export const wallPages: readonly WallPage[] = [
   { id: "mission", title: "Mission control", say: ["show me mission control", "show me what happened while i slept", "show me while i slept", "show me the lab"] },
   { id: "room", title: "Your room in 3D", say: ["show me my room", "show me the room twin", "show me the room layout"] },
   { id: "notebook", title: "Your lab notebook", say: ["show me my lab notebook", "show me the lab notebook", "show me my notebook", "show me the notebook"] },
+  { id: "goodnight", title: "Goodnight", say: ["goodnight", "good night", "night night", "show me goodnight", "show me tomorrow", "show me today and tomorrow"] },
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook"];
+export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };
 
 export function wordsNow(pages: readonly WallPage[], off: (id: string) => boolean): WallPage[] {

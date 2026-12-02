@@ -10165,6 +10165,26 @@ body.looking-up .jarvis .sun {
   display: none;
 }
 
+.pm-panel.pm-compact {
+  padding: 8px 8px;
+  gap: 6px;
+}
+
+.pm-compact .pm-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.pm-compact .pm-tile {
+  height: 36px;
+  padding: 3px 8px;
+  gap: 1px;
+}
+
+.pm-compact .pm-status {
+  display: none;
+}
+
 .ml-note {
   position: absolute;
   left: 56px;

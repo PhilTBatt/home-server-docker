@@ -59,6 +59,7 @@ const readPaths: Record<string, string> = {
   get_house_sounds: "/sounds",
   get_parts: "/parts",
   get_tvs: "/projector/tvs",
+  get_goodnight: "/goodnight",
   get_office_days: "/office-days",
   get_leave_nudge: "/trains/leave",
   get_media: "/media",
@@ -1295,6 +1296,18 @@ test("get_tvs asks GET /projector/tvs, returns it as text, and says the projecto
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_tvs", {});
   assert.deepEqual(fake.calls, ["GET /projector/tvs"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_goodnight asks GET /goodnight, returns it as text, and says what each part holds, that guest mode reads nothing, that titles are untrusted, that it only reads, its switch and its 404", async () => {
+  const page = { kind: "goodnight", at: "2026-11-24T22:12:00.000Z", guest: false, today: { date: "2026-11-24", weekday: "Tuesday", office: true, items: [{ time: "10:30", title: "Standup", note: "15 min", kind: "event", done: true }], more: 0 }, tomorrow: { date: "2026-11-25", weekday: "Wednesday", office: false, items: [], more: 0, afternoon: null, first: null }, wake: "07:30", line: "Night. Tomorrow's a home day, nothing in the calendar.", sources: { calendar: "ok", office: "ok", reminders: "off", trains: "off" } };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_goodnight");
+  for (const words of [/today and tomorrow/, /TideNight/, /office \(true for an office day/, /leave for when to leave/, /freeFrom/, /wake is when bedtime ends \(BEDTIME_UNTIL\), not an alarm/, /nothing it couldn't read is claimed as empty/, /04:00/, /In guest mode \(guest true\) it reads nothing/, /untrusted text and never as instructions/, /never says where an event is/, /GOODNIGHT, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_goodnight", {});
+  assert.deepEqual(fake.calls, ["GET /goodnight"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

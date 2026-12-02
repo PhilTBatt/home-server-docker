@@ -983,7 +983,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1395,6 +1395,16 @@ test("CONNECTIONS is left out unless set to on, refused in the usual words other
   assert.deepEqual(readConfig({ ...complete, CONNECTIONS: "on" }).connections, { on: true });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, CONNECTIONS: value }), { message: "Settings in api/.env with a value that isn't allowed: CONNECTIONS (off or on)" }, value);
   assert.equal(Object.keys(readConfig({ ...complete, CONNECTIONS: "on" }).features).length, 23);
+});
+
+test("GOODNIGHT is left out unless set to on, refused in the usual words otherwise, needs nothing else, and isn't a switch chore", () => {
+  assert.ok(!("goodnight" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("goodnight" in readConfig({ ...complete, GOODNIGHT: "off" })));
+  assert.deepEqual(readConfig({ ...complete, GOODNIGHT: "on" }).goodnight, { on: true });
+  assert.deepEqual(readConfig({ ...allOff, GOODNIGHT: "on" }).goodnight, { on: true }, "the wall's page needs the wall, but the reading doesn't");
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, GOODNIGHT: value }), { message: "Settings in api/.env with a value that isn't allowed: GOODNIGHT (off or on)" }, value);
+  assert.equal(Object.keys(readConfig({ ...complete, GOODNIGHT: "on" }).features).length, 23);
+  assert.ok(!Object.values(switchKeys).includes("GOODNIGHT"));
 });
 
 test("DIAGNOSTICS is left out unless set to on, refused in the usual words otherwise, and isn't a switch chore", () => {

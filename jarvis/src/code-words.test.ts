@@ -606,6 +606,16 @@ test("show mum opens the tour as a page word, Jarvis says hello instead of it's 
   assert.deepEqual(await openWallPage(token, "mum", signal, guarded.url), { say: pagePrivateSay }, "no hello when the hub refuses");
 });
 
+test("goodnight opens the goodnight page as a page word, on its own or with his name, and Jarvis says night instead of it's on the wall", async () => {
+  const night: WallPageWords[] = [...pages, { id: "goodnight", title: "Goodnight", say: ["goodnight", "good night", "night night", "show me goodnight", "show me tomorrow", "show me today and tomorrow"], private: false }];
+  for (const said of ["Goodnight.", "Jarvis, goodnight", "Good night!", "Night night.", "Show me tomorrow", "Show me today and tomorrow."]) assert.deepEqual(codeWordIn(said, false, false, false, night), { kind: "page", id: "goodnight" }, said);
+  for (const said of ["goodnight everyone, see you", "was it a good night", "tomorrow"]) assert.equal(codeWordIn(said, false, false, false, night), null, said);
+  assert.equal(codeWordIn("goodnight"), null, "without the hub's page list it's nothing");
+  const hub = await standInHub(() => ({ status: 200, body: { open: "goodnight", seconds: 120 } }));
+  assert.deepEqual(await openWallPage(token, "goodnight", signal, hub.url), { say: "Night. Here's today and tomorrow on the wall." });
+  assert.deepEqual(await openWallPage(token, "goodnight", signal, hub.url, "wand"), { say: pageShownSay }, "the wand opens it quietly");
+});
+
 test("the wall's page list is checked before Jarvis uses it", () => {
   assert.deepEqual(readWallPages({ pages: [{ id: "server", title: "The server", say: ["show me the server"], private: false }], seconds: 120 }), [{ id: "server", title: "The server", say: ["show me the server"], private: false }]);
   assert.deepEqual(readWallPages({ pages: [{ id: "deals", title: "Deals", say: ["show me the deals"], private: true }, { id: "server", title: "The server", say: ["show me the server"], private: "yes" }, { id: "backup", title: "The backup", say: ["show me the backup"] }] })?.map((page) => page.private), [true, false, false], "only a private flag that's exactly true counts");

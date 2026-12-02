@@ -217,6 +217,8 @@ import { lockdownRoutes } from "./modules/lockdown/routes.js";
 import type { Lockdown } from "./modules/lockdown/lockdown.js";
 import { lockedWallReads, wallLockedOut, withLockdown } from "./modules/lockdown/gate.js";
 import { connections as connectionsRoutes } from "./modules/connections/routes.js";
+import { goodnightPage } from "./modules/goodnight/goodnight.js";
+import { goodnightRoutes } from "./modules/goodnight/routes.js";
 import { createConnectionStatus, type ConnectionStatus } from "./modules/connections/status.js";
 import { connectionsView, type ConnectionsView } from "./modules/connections/view.js";
 import { connectionsPage } from "./modules/wall/connections.js";
@@ -551,6 +553,8 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
     return connectionsView(connectionStatus, options.config, Array.isArray(expiries) ? expiries : null, expiries === null ? "off" : expiries === "failed" ? "failed" : "ok", now.getTime());
   };
   app.register(connectionsRoutes, { prefix: "/connections", read: connectionsRead });
+  const goodnightRead = options.config.goodnight?.on === true ? (now: Date) => goodnightPage({ calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2), office: officeDays === undefined ? undefined : (at) => officeDays.view(at), reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined, leave: options.config.leave, commute: commuteLog === undefined ? undefined : (at) => commuteLog.view(at), bedtimeUntil: features.modes ? options.config.modes.bedtimeUntil : undefined }, guestNow(), now) : undefined;
+  app.register(goodnightRoutes, { prefix: "/goodnight", read: goodnightRead });
   const securityRead = async () => {
     const now = new Date();
     const [backup, bootAt, updates] = await Promise.all([shown.backup().catch(() => null), (options.bootTime ?? readBootTime)(now).catch(() => null), updatesRead === undefined ? undefined : updatesRead().catch(() => null)]);
@@ -639,6 +643,7 @@ export async function buildApp(options: { logger: boolean; config: Config; parts
       const beszel = beszelRead === undefined ? undefined : await beszelRead().catch(() => null);
       return cityWindowPage(skyReader.page(), beszel, forecastReader === undefined ? undefined : weatherPage(forecastReader.read(), now), now);
     },
+    goodnight: goodnightRead === undefined || !features.wall || options.config.wall.preact !== true ? undefined : async () => goodnightRead(new Date()),
     security: async () => securityRead(),
   };
   const desk = dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally);

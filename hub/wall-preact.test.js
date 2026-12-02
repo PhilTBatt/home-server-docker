@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -120,6 +120,16 @@ test("the tour is drawn only by a file with both of its drawing functions, and h
   const body = wall.slice(wall.indexOf("function showMum("), wall.indexOf("function showLook("));
   assert.match(body, /const drawer = isMumDrawer\(views\) \? views : null;/);
   assert.match(body, /if \(box\.dataset\.shown !== undefined && isMumDrawer\(loaded\)\) loaded\.forgetMum\(byId\("sm-scene"\)\);/);
+});
+
+test("the goodnight page is drawn only by a file with both of its drawing functions, and has no plain twin", () => {
+  assert.equal(isGoodnightDrawer({ drawGoodnight: () => {}, forgetGoodnight: () => {} }), true);
+  for (const views of [null, {}, { drawMum: () => {}, forgetMum: () => {} }, { drawGoodnight: () => {} }, { forgetGoodnight: () => {} }, { drawGoodnight: () => {}, forgetGoodnight: "x" }]) assert.equal(isGoodnightDrawer(views), false);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showGoodnight("), wall.indexOf("function showLook("));
+  assert.match(body, /const drawer = isGoodnightDrawer\(views\) \? views : null;/);
+  assert.match(body, /if \(box\.dataset\.shown !== undefined && isGoodnightDrawer\(loaded\)\) loaded\.forgetGoodnight\(byId\("gn-scene"\)\);/);
+  assert.match(body, /preactPages\.viewsFor\(state\.picture, "wall-goodnight-view"\)/);
 });
 
 test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {
