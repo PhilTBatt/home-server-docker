@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BeszelContainer, BeszelRead } from "../beszel/types.js";
 import { skyPage, type SkyPage } from "../sky/sky.js";
-import { cityBuildings, cityStates, cityWindowPage, coldestOf, frostAtOrBelow, inWindow, windowCredit, windowFrom, windowHighest, windowStars, windowTo, windowWeather } from "./city-window.js";
+import type { PlanesRead, SeenPlane } from "../planes/feed.js";
+import { cityBuildings, cityStates, cityWindowPage, coldestOf, frostAtOrBelow, inWindow, windowCredit, windowFrom, windowHighest, windowMostPlanes, windowPlanesCredit, windowStars, windowTo, windowWeather } from "./city-window.js";
 import { serverNodes } from "./server-map.js";
 import type { WeatherPage } from "./weather.js";
 
@@ -171,4 +172,18 @@ test("the real sky over a made-up place gives a window with stars in view only",
   assert.ok(page.stars.length > 0);
   assert.ok(page.stars.every(([az, alt]) => inWindow(az, alt)));
   assert.ok(page.lines.every(([a, b, c, d]) => inWindow(a, b) && inWindow(c, d)));
+});
+
+test("planes stay null with PLANES off, exactly as before; on, the window gets the planes in its view, nearest first, up to 12, and the credit names adsb.lol", () => {
+  const off = cityWindowPage(sky(), read(everything), null, at);
+  assert.deepEqual([off.planes, off.credit], [null, windowCredit]);
+  const seen = (az: number, alt: number, km: number, callsign: string | null): SeenPlane => ({ callsign, type: "A320", kind: "large", km, az, alt, feet: 8040, mph: 300, heading: "west" });
+  const planes: PlanesRead = { at, planes: [seen(180.04, 20.06, 3, "NEAR1"), seen(20, 30, 4, "BEHIND"), seen(200, 80, 5, "HIGH"), seen(250, 5, 9, null), ...Array.from({ length: 20 }, (_, i) => seen(150, 10, 10 + i, `MORE${i}`))], inRadius: 24, left: 100 };
+  const on = cityWindowPage(sky(), read(everything), null, at, planes);
+  assert.equal(on.credit, windowPlanesCredit);
+  assert.ok(windowPlanesCredit.length <= 120 && windowPlanesCredit.endsWith("planes: adsb.lol (ODbL)"));
+  assert.equal(on.planes?.length, windowMostPlanes);
+  assert.deepEqual(on.planes?.slice(0, 2), [{ az: 180, alt: 20.1, label: "NEAR1 \u00b7 8,000 ft" }, { az: 250, alt: 5, label: "A320 \u00b7 8,000 ft" }], "behind the window and too high are left out");
+  const failed = cityWindowPage(sky(), read(everything), null, at, null);
+  assert.deepEqual([failed.planes, failed.credit], [null, windowPlanesCredit], "a feed that failed or was slow draws no planes");
 });

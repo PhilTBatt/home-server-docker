@@ -1,6 +1,7 @@
 import type { BeszelContainer, BeszelRead } from "../beszel/types.js";
 import type { Sky } from "../forecast/types.js";
 import type { Dark, SkyMoon, SkyPage, SkyPlanet } from "../sky/sky.js";
+import { windowPlanes, type PlanesRead } from "../planes/feed.js";
 import { londonNow } from "../trains/alerts.js";
 import { matchesContainer } from "./container-states.js";
 import type { WeatherPage } from "./weather.js";
@@ -43,6 +44,8 @@ export const windowStars = 220;
 export const windowLines = 400;
 export const frostAtOrBelow = 2;
 export const windowCredit = "Sky worked out on the hub \u00b7 stars: Yale Bright Star Catalogue \u00b7 lines: d3-celestial";
+export const windowPlanesCredit = `${windowCredit} \u00b7 planes: adsb.lol (ODbL)`;
+export const windowMostPlanes = 12;
 
 export type WindowBuilding = { id: string; district: CityDistrict; state: WindowState; cpu: number | null };
 export type WindowWeather = { temp: number | null; sky: Sky; coldest: number | null; frost: boolean; credit: string };
@@ -112,7 +115,7 @@ function dayOf(at: Date): string {
   return day === "" ? "" : `${day.charAt(0).toUpperCase()}${day.slice(1)}`;
 }
 
-export function cityWindowPage(sky: SkyPage, beszel: BeszelRead | null | undefined, weather: WeatherPage | null | undefined, at: Date = new Date()): WindowPage {
+export function cityWindowPage(sky: SkyPage, beszel: BeszelRead | null | undefined, weather: WeatherPage | null | undefined, at: Date = new Date(), planes?: PlanesRead | null): WindowPage {
   const stars = sky.stars
     .filter(([az, alt]) => inWindow(az, alt))
     .sort((a, b) => a[2] - b[2])
@@ -135,7 +138,7 @@ export function cityWindowPage(sky: SkyPage, beszel: BeszelRead | null | undefin
     up: buildings.filter((building) => building.state === "up").length,
     watched: buildings.some((building) => building.state !== "unchecked"),
     weather: shownWeather,
-    planes: null,
-    credit: windowCredit,
+    planes: planes === undefined || planes === null ? null : windowPlanes(planes, inWindow, windowMostPlanes),
+    credit: planes === undefined ? windowCredit : windowPlanesCredit,
   };
 }

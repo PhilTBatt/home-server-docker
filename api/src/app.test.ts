@@ -1937,6 +1937,33 @@ test("with WALL_CITY_WINDOW off the window over the city isn't listed or opened;
   assert.ok(!JSON.stringify(details).includes("latitude") && !JSON.stringify(details).includes("longitude"), "the place is never sent");
 });
 
+test("with PLANES off GET /planes is a 404 and the window's planes stay null; on, the hub's token reads them, the wall's can't, and the window gets them only while it's open", async () => {
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const sky = createSky({ latitude: 10, longitude: 20 }, () => Date.parse("2026-12-01T22:30:00Z"));
+  const windowOn = { ...config, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 }, preact: true as const, cityWindow: true as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config: windowOn, wallSources: sources, sky });
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/planes", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/planes", headers: goodHeader })).json()], [404, { error: "Planes are switched off: set PLANES to on in api/.env" }]);
+  await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "window", by: "words" } });
+  const offDetails = (await off.inject({ method: "GET", url: "/wall/pages/window", ...wall })).json().details;
+  assert.equal(offDetails.planes, null);
+  assert.ok(!offDetails.credit.includes("adsb.lol"));
+  let asked = 0;
+  const seenPlane = { callsign: "TEST12", type: "A320", kind: "large" as const, km: 5.4, az: 180.2, alt: 30.04, feet: 10020, mph: 345, heading: "east" as const };
+  const planes = { read: async () => (asked++, { at: new Date("2026-12-01T22:30:00Z"), planes: [seenPlane], inRadius: 1, left: 449 }), view: async () => (asked++, { at: "2026-12-01T22:30:00.000Z", radiusKm: 20, count: 1, planes: [], left: 449, credit: "Planes: adsb.lol (ODbL)" }) };
+  const on = await buildRealApp({ logger: false, config: { ...windowOn, planes: { latitude: 10, longitude: 20, radiusKm: 20, key: "" } }, wallSources: sources, sky, planes });
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/window", ...wall })).statusCode, 404);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/planes", ...auth })).statusCode, 401);
+  assert.equal(asked, 0, "nothing asks the feed while no page showing planes is open and nobody asked");
+  const read = await on.inject({ method: "GET", url: "/planes", headers: goodHeader });
+  assert.deepEqual([read.statusCode, read.json().count, asked], [200, 1, 1]);
+  await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "window", by: "words" } });
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/window", ...wall })).json().details;
+  assert.deepEqual(details.planes, [{ az: 180.2, alt: 30, label: "TEST12 \u00b7 10,000 ft" }]);
+  assert.ok(details.credit.endsWith("planes: adsb.lol (ODbL)"));
+  assert.equal(asked, 2);
+});
+
 test("with WALL_BUILT_PAGES off nothing about built pages shows; on, the hub's token shows and keeps them and the wall's token only reads the open one", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const off = await buildRealApp({ logger: false, config, wallSources: sources });

@@ -209,6 +209,13 @@ test("the page's classes are its own, and none clashes with the wall's other sty
   assert.deepEqual(plainClasses, [], "every rule starts from a cw- class, or the stage while the page shows");
 });
 
+test("a plane's label sits over the buildings' names, so a live plane is never hidden behind one", () => {
+  const css = readFileSync(new URL("./wall-window.css", import.meta.url), "utf8");
+  const zOf = (/** @type {string} */ name) => [...css.matchAll(/^([^{}]+) \{([^}]*)\}/gm)].filter((rule) => rule[1].split(",").map((one) => one.trim()).includes(`.${name}`)).map((rule) => /z-index: (\d+);/.exec(rule[2])?.[1]).filter((one) => one !== undefined).map(Number).pop();
+  assert.equal(zOf("cw-label"), 2);
+  assert.ok((zOf("cw-plane") ?? 0) > (zOf("cw-label") ?? 0));
+});
+
 test("every word on the page is at least 14px", () => {
   const css = readFileSync(new URL("./wall-window.css", import.meta.url), "utf8");
   for (const match of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(match[1]) >= 14, match[0]);

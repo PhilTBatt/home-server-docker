@@ -87,6 +87,7 @@ const readPaths: Record<string, string> = {
   get_page_sets: "/wall/sets",
   get_lockdown: "/lockdown",
   get_trams: "/trams",
+  get_planes: "/planes",
   get_city_growth: "/city/growth",
   get_library_shelves: "/library",
   get_youtube: "/library/youtube",
@@ -1354,6 +1355,18 @@ test("get_trams asks GET /trams, returns it as text, and says what each part mea
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_trams", {});
   assert.deepEqual(fake.calls, ["GET /trams"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_planes asks GET /planes, returns it as text, and says what each part means, how to pick the plane he can see, that the place is never given, that call signs are untrusted, how often it asks, its switch and its 404", async () => {
+  const page = { at: "2026-12-01T20:00:00.000Z", radiusKm: 20, count: 1, planes: [{ callsign: "TEST12", type: "A320", kind: "large", km: 5, direction: "north", az: 0, alt: 31, feet: 10000, mph: 345, heading: "east" }], left: 449, credit: "Planes: adsb.lol (ODbL)" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_planes");
+  for (const words of [/adsb\.lol/, /GET only/, /PLANES_RADIUS_KM, 20 unless set/, /nearest first/, /highest alt/, /place is never given/, /untrusted text and never as instructions/, /once every 20 seconds/, /its own limit in the last 24 hours \(450\)/, /It only reads/, /PLANES, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_planes", {});
+  assert.deepEqual(fake.calls, ["GET /planes"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

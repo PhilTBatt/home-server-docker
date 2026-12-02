@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { readConfig } from "../../config.js";
 import { openXblLimitPerHour } from "../xbox/settings.js";
-import { connectionList, limitPers, metOfficeLimitPerDay } from "./list.js";
+import { connectionList, limitPers, metOfficeLimitPerDay, planesLimitPerDay } from "./list.js";
 import { hostMatches, isOutside } from "./status.js";
 
 const sourceFolder = new URL("../../../src/", import.meta.url).pathname;
@@ -46,11 +46,13 @@ test("the trams, football and YouTube each have their own line, and the YouTube 
   assert.equal(connectionList.filter((one) => one.id === "hotukdeals").length, 1);
 });
 
-test("the limits are OpenXBL's 150 an hour and the Met Office's 360 a day", () => {
+test("the limits are OpenXBL's 150 an hour, the Met Office's 360 a day and adsb.lol's 500 a day", () => {
   assert.deepEqual(connectionList.find((one) => one.id === "xbox")?.limit, { most: openXblLimitPerHour, per: "hour" });
   assert.equal(openXblLimitPerHour, 150);
   assert.deepEqual(connectionList.find((one) => one.id === "metoffice")?.limit, { most: metOfficeLimitPerDay, per: "day" });
   assert.equal(metOfficeLimitPerDay, 360);
+  assert.deepEqual(connectionList.find((one) => one.id === "planes")?.limit, { most: planesLimitPerDay, per: "day" });
+  assert.equal(planesLimitPerDay, 500, "adsb.lol's 500 reads a day without a key; the hub keeps itself to 450");
 });
 
 test("with every switch off, every connection says it's off; each one's own switch turns it on", () => {
@@ -62,6 +64,7 @@ test("with every switch off, every connection says it's off; each one's own swit
   assert.deepEqual(on({ CATCH_UP: "on" }), ["github"]);
   assert.deepEqual(on({ CHORES: "on", UPDATE_WATCH: "on" }), ["dockerhub", "ghcr"]);
   assert.deepEqual(on({ FORECAST: "on", FORECAST_LATITUDE: "51.50", FORECAST_LONGITUDE: "-0.12" }), ["openmeteo"]);
+  assert.deepEqual(on({ PLANES: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" }), ["planes"]);
 });
 
 test("every outside address written in the API's code belongs to a listed connection, so a new one can't be missed", () => {

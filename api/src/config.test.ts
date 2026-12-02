@@ -1599,6 +1599,19 @@ test("PARTS and PARTS_DEALS are left out unless set to on, aren't switch chores,
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTS: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTS (off or on)" }, value);
 });
 
+test("PLANES is left out unless set to on, isn't a switch chore, reads home's place like the sky does and shares it with the forecast, with PLANES_RADIUS_KM and PLANES_KEY optional", () => {
+  assert.ok(!("planes" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("planes" in readConfig({ ...complete, PLANES: "off", PLANES_RADIUS_KM: "99" })), "nothing else is read while it's off");
+  assert.deepEqual(readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006" }).planes, { latitude: 10, longitude: 20.01, radiusKm: 20, key: "" });
+  assert.deepEqual(readConfig({ ...complete, PLANES: "on", FORECAST: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006", PLANES_RADIUS_KM: "10", PLANES_KEY: "made-up-key-123" }).planes, { latitude: 10, longitude: 20.01, radiusKm: 10, key: "made-up-key-123" });
+  assert.equal(Object.keys(readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "1", FORECAST_LONGITUDE: "2" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("PLANES"));
+  assert.throws(() => readConfig({ ...complete, PLANES: "on" }), { message: "Missing settings in api/.env: FORECAST_LATITUDE, FORECAST_LONGITUDE" });
+  assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST: "on", FORECAST_LATITUDE: "north", FORECAST_LONGITUDE: "2" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
+  assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "1", FORECAST_LONGITUDE: "2", PLANES_RADIUS_KM: "100" }), { message: "Settings in api/.env with a value that isn't allowed: PLANES_RADIUS_KM (how far from home to show planes, a whole number of kilometres from 5 to 40, like 20)" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PLANES: value }), { message: "Settings in api/.env with a value that isn't allowed: PLANES (off or on)" }, value);
+});
+
 test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the week's order, and lets TRAIN_ALERT_DAYS be left out", () => {
   assert.equal("officeDays" in readConfig(complete), false);
   assert.equal("officeDays" in readConfig({ ...complete, OFFICE_DAYS: "" }), false);
