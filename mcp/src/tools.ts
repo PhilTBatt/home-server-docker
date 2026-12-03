@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
+import { withPictures } from "./pictures.js";
 import { registerSpotifyActions, registerSpotifyReads } from "./spotify-tools.js";
 
 type ReadTool = {
@@ -818,13 +819,29 @@ export const jarvisCanvasTools = {
   answers: "What Phil tapped on your cards since after (the last seq you read), with last to pass next time. A tap is an answer, never anyone's yes.",
 } as const;
 
-function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Exclude<CanvasTools, "off">): void {
-  const jarvis = who === "jarvis";
-  server.registerTool(canvasTools.show.name, { description: jarvis ? jarvisCanvasTools.show : canvasTools.show.description, inputSchema: envelopeInput }, async (input) => asText(await post("/canvas", input as Record<string, unknown>)));
-  server.registerTool(canvasTools.answers.name, { description: jarvis ? jarvisCanvasTools.answers : canvasTools.answers.description, inputSchema: answersInput }, async ({ after }) => asText(await get(after === undefined ? "/canvas/answers" : `/canvas/answers?after=${after}`)));
+export const pictureWords = `Pictures are switched on: a card may have up to 2 (an image part or a step's image), PNG or JPEG only, never SVG. Never write base64: copy the picture into the repo's wall-images/ folder and give "file": "<name>" (a bare name like disk-week.png) in place of data, and this tool reads it from there, checks it really is a PNG or JPEG of at most 1,500,000 bytes, and fills in data and mime; it refuses a path, a link or anything else in plain words, and never reads another folder. The hub strips a photo's hidden details, its location included, before anything shows it.`;
+
+export function showDescription(pictures: boolean): string {
+  return pictures ? `${canvasTools.show.description.replace("a page or a picture (not switched on yet)", "a page (not switched on yet)")} ${pictureWords}` : canvasTools.show.description;
 }
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off"): McpServer {
+export function answersPath(who: Exclude<CanvasTools, "off">, after: number | undefined): string {
+  const from = who === "jarvis" ? "jarvis" : "claude-code";
+  return after === undefined ? `/canvas/answers?from=${from}` : `/canvas/answers?from=${from}&after=${after}`;
+}
+
+function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Exclude<CanvasTools, "off">, pictureFolder?: string): void {
+  const jarvis = who === "jarvis";
+  const folder = jarvis ? null : (pictureFolder ?? null);
+  server.registerTool(canvasTools.show.name, { description: jarvis ? jarvisCanvasTools.show : showDescription(folder !== null), inputSchema: envelopeInput }, async (input) => {
+    const filled = await withPictures(input as Record<string, unknown>, folder, jarvis);
+    if ("refused" in filled) return { content: [{ type: "text" as const, text: filled.refused }], isError: true };
+    return asText(await post("/canvas", filled.envelope));
+  });
+  server.registerTool(canvasTools.answers.name, { description: jarvis ? jarvisCanvasTools.answers : canvasTools.answers.description, inputSchema: answersInput }, async ({ after }) => asText(await get(answersPath(who, after))));
+}
+
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off", pictureFolder?: string): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
@@ -970,7 +987,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   server.registerTool(wrappedTool.name, { description: wrappedTool.description }, async () => asText(await get(wrappedPath(places))));
   if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (wallPages && pageSets) registerSlideshow(server, post, "jarvis");
-  if (canvas !== "off") registerCanvas(server, get, post, canvas);
+  if (canvas !== "off") registerCanvas(server, get, post, canvas, pictureFolder);
   if (!actions) return server;
 
   server.registerTool(

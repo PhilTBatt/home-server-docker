@@ -1,5 +1,5 @@
 import { render } from "preact";
-import type { CardView, ChartView, NumberView, PartView, QuizView, StepsView, Tap } from "../canvas-card.js";
+import type { CardView, ChartView, ImageView, NumberView, PartView, QuizView, StepsView, Tap } from "../canvas-card.js";
 
 type Act = (tap: Tap) => void;
 
@@ -256,6 +256,18 @@ export function StepsPart({ part, act }: { part: StepsView; act: Act }) {
   );
 }
 
+export function ImagePart({ part }: { part: ImageView }) {
+  return (
+    <figure class={`cv-picture cv-pic-${part.lines}`}>
+      {part.src === "" ? <p class="cv-picture-box cv-picture-gone">{part.alt}</p> : <img class="cv-picture-box" src={part.src} alt={part.alt} width={part.width > 0 ? part.width : undefined} height={part.height > 0 ? part.height : undefined} decoding="async" draggable={false} />}
+      <figcaption class="cv-picture-words">
+        <span class="cv-caption">{part.caption}</span>
+        {part.credit === "" ? null : <span class="cv-credit">{part.credit}</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
 export function Part({ part, act }: { part: PartView; act: Act }) {
   switch (part.type) {
     case "heading":
@@ -282,6 +294,8 @@ export function Part({ part, act }: { part: PartView; act: Act }) {
       return <ButtonsPart part={part} act={act} />;
     case "steps":
       return <StepsPart part={part} act={act} />;
+    case "image":
+      return <ImagePart part={part} />;
   }
 }
 

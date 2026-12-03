@@ -1,9 +1,11 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Caller } from "../../caller.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
+import { posterSecurity } from "../mediapage/routes.js";
 import { readPageDetails } from "../wall/routes.js";
 import { envelopeProblems, type Envelope } from "./checks.js";
-import { answerSchema, envelopeSchemaFor, partTypes, senders, type PartType, type Sender } from "./format.js";
+import { answerSchema, envelopeSchemaFor, limits, partTypes, senders, type PartType, type Sender } from "./format.js";
+import { cleanPictures, pictureNumbers, versionPattern, type Cleaned } from "./pictures.js";
 import { answerProblem, mostPerMinute, type Answer, type Canvas, type Card } from "./store.js";
 import { errorLines, type FormatError } from "./words.js";
 
@@ -25,16 +27,22 @@ export const notOnWall = { error: "That card isn't showing on the wall just now"
 export const afterWrong = { error: "after must be 0 or a whole number, the seq of the last answer read" };
 export const wallCardsOff = { error: "Cards on the wall need WALL=on and WALL_PREACT=on in api/.env, as well as CANVAS" };
 export const canvasWallReads: ReadonlySet<string> = new Set(["GET /wall/canvas", "POST /canvas/answer"]);
+export const picturesSwitchedOff = { error: "Pictures on cards are switched off: set CANVAS_PICTURES to on in api/.env" };
+export const jarvisNoPictures = { error: "Jarvis doesn't send pictures: leave out image parts and a step's image" };
+export const noSuchPicture = { error: "That picture isn't on a card that's showing just now" };
+export const canvasPictureRead = "GET /wall/canvas/picture/:card/:n";
+export const pictureHeaders = { ...posterSecurity, "cache-control": "no-store" };
 
 export const cardParts: readonly PartType[] = partTypes.filter((type) => type !== "image");
 export const cardSchema = envelopeSchemaFor({ kinds: ["card"], parts: cardParts });
+export const pictureCardSchema = envelopeSchemaFor({ kinds: ["card"], parts: partTypes });
 export const answerBodySchema = { ...answerSchema, required: ["from", ...(answerSchema.required as string[])], properties: { from: { enum: [...senders] }, ...(answerSchema.properties as Record<string, unknown>) } };
 
 const cardBodyLimit = 256 * 1024;
 const answerBodyLimit = 2 * 1024;
 const quiet = { logLevel: "warn" as const };
 
-export type CanvasOptions = { canvas?: Canvas; wallOn: boolean; guest: () => boolean; pageHidden: () => boolean; desk: JarvisDesk; takenOver?: (at: number) => void; now?: () => number };
+export type CanvasOptions = { canvas?: Canvas; pictures?: boolean; wallOn: boolean; guest: () => boolean; pageHidden: () => boolean; desk: JarvisDesk; takenOver?: (at: number) => void; now?: () => number };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -57,8 +65,9 @@ function formatErrors(request: FastifyRequest): FormatError[] | undefined {
 
 export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
+  const pictures = options.pictures === true;
 
-  app.post("/", { bodyLimit: cardBodyLimit, attachValidation: true, schema: { body: cardSchema } }, async (request, reply) => {
+  app.post("/", { bodyLimit: pictures ? limits.bodyBytes : cardBodyLimit, attachValidation: true, schema: { body: pictures ? pictureCardSchema : cardSchema } }, async (request, reply) => {
     const canvas = options.canvas;
     if (canvas === undefined) return reply.code(404).send(canvasOff);
     const sender = senderOf(request.caller);
@@ -71,7 +80,8 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
     if (isObject(body) && body.from === "jarvis" && sender === "claude-code") return refuse(403, jarvisNeedsToken, "jarvis without his token");
     if (isObject(body) && body.from === "claude-code" && sender === "jarvis") return refuse(403, jarvisIsJarvis, "from isn't the caller");
     if (isObject(body) && body.kind === "page") return refuse(400, pagesOff, "page");
-    if (hasPicture(body)) return refuse(400, picturesOff, "picture");
+    if (hasPicture(body) && !pictures) return refuse(400, picturesOff, "picture");
+    if (hasPicture(body) && sender === "jarvis") return refuse(400, jarvisNoPictures, "picture from jarvis");
     if (request.validationError !== undefined) {
       app.log.info({ canvas: { refused: "format", from: sender, lines: errorLines(formatErrors(request)).length } }, "a card wasn't put up");
       return reply.code(400).send({ error: "That card doesn't fit the format", problems: errorLines(formatErrors(request)) });
@@ -83,13 +93,18 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
       app.log.info({ canvas: { refused: "checks", from: sender, lines: problems.length } }, "a card wasn't put up");
       return reply.code(400).send({ error: "That card doesn't fit the format", problems });
     }
+    const cleaned: Cleaned = pictures ? cleanPictures(card.body) : { pictures: [], problems: [], stripped: 0 };
+    if (cleaned.problems.length > 0) {
+      app.log.info({ canvas: { refused: "picture not clean", from: sender, lines: cleaned.problems.length } }, "a card wasn't put up");
+      return reply.code(400).send({ error: "That card doesn't fit the format", problems: cleaned.problems });
+    }
     if (card.private && options.guest()) return refuse(403, privateInGuest, "private in guest mode");
     const toWall = card.showOn.includes("wall");
     if (toWall && !options.wallOn) return refuse(400, wallCardsOff, "wall switched off");
     if (toWall && options.pageHidden()) return refuse(403, canvasPrivate, "card page private in guest mode");
     if (!canvas.turn(sender, at)) return refuse(429, tooMany, "too many");
     const was = canvas.showing(at);
-    const put = canvas.put(card, at);
+    const put = canvas.put(card, at, cleaned.pictures);
     if (toWall) {
       canvas.show(sender, card.id, at);
       options.takenOver?.(at);
@@ -100,7 +115,8 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
       if (open !== null && open.id === "canvas") options.desk.closePage(at);
     }
     const types = [...card.body.parts, ...(card.body.beside ?? [])].map((part) => part.type);
-    app.log.info({ canvas: { from: sender, id: card.id, parts: types, wall: toWall, phone: card.showOn.includes("phone"), replaced: put.replaced, dropped: put.dropped } }, "a card was put up");
+    const kept = cleaned.pictures.map((one) => ({ type: one.mime === "image/png" ? "png" : "jpeg", bytes: one.bytes.length, width: one.width, height: one.height }));
+    app.log.info({ canvas: { from: sender, id: card.id, parts: types, wall: toWall, phone: card.showOn.includes("phone"), replaced: put.replaced, dropped: put.dropped, ...(kept.length === 0 ? {} : { pictures: kept, stripped: cleaned.stripped }) } }, "a card was put up");
     return { shown: { wall: toWall, phone: card.showOn.includes("phone") }, id: card.id, seconds: card.seconds };
   });
 
@@ -134,6 +150,21 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
     return { seq: kept.seq, answer: kept.answer };
   });
 
+  app.get<{ Params: { from: string; card: string; n: string }; Querystring: { v?: unknown } }>("/picture/:from/:card/:n", quiet, async (request, reply) => {
+    const canvas = options.canvas;
+    if (canvas === undefined) return reply.code(404).send(canvasOff);
+    if (!pictures) return reply.code(404).send(picturesSwitchedOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(phoneOnly);
+    const { from, card, n } = request.params;
+    const v = request.query.v;
+    if (!(senders as readonly string[]).includes(from) || !/^[a-z0-9-]{1,40}$/.test(card) || !pictureNumbers.test(n) || typeof v !== "string" || !versionPattern.test(v)) return reply.code(404).send(noSuchPicture);
+    const at = now();
+    const listed = canvas.phoneCards(at, options.guest()).some((one) => one.from === from && one.id === card);
+    const found = listed ? canvas.picture(from as Sender, card, Number(n), at) : null;
+    if (found === null || String(found.version) !== v) return reply.code(404).send(noSuchPicture);
+    return reply.headers(pictureHeaders).type(found.picture.mime).send(found.picture.bytes);
+  });
+
   app.get<{ Querystring: { after?: string } }>("/answers", quiet, async (request, reply) => {
     const canvas = options.canvas;
     if (canvas === undefined) return reply.code(404).send(canvasOff);
@@ -157,5 +188,23 @@ export const canvasWallRoutes: FastifyPluginAsync<CanvasOptions & { hidden: (id:
     const answer = await readPageDetails("canvas", { hidden: options.hidden, desk: options.desk, now, pageDetails: { canvas: async () => canvas.wallCard(now(), options.guest()) }, warn: (facts, line) => app.log.warn(facts, line) });
     if (answer.code === 200) reply.header("cache-control", "no-store");
     return reply.code(answer.code).send(answer.body);
+  });
+
+  app.get<{ Params: { card: string; n: string }; Querystring: { v?: unknown } }>("/picture/:card/:n", quiet, async (request, reply) => {
+    const canvas = options.canvas;
+    if (canvas === undefined) return reply.code(404).send(canvasOff);
+    if (options.pictures !== true) return reply.code(404).send(picturesSwitchedOff);
+    if (!options.wallOn) return reply.code(404).send(wallCardsOff);
+    const { card, n } = request.params;
+    const v = request.query.v;
+    if (!/^[a-z0-9-]{1,40}$/.test(card) || !pictureNumbers.test(n) || typeof v !== "string" || !versionPattern.test(v)) return reply.code(404).send(noSuchPicture);
+    const at = now();
+    const showing = canvas.showing(at);
+    const open = options.desk.view(at).page;
+    const shown = canvas.wallCard(at, options.guest());
+    if (showing === null || shown === null || open === null || open.id !== "canvas" || shown.from !== showing.from || shown.id !== card || options.hidden("canvas")) return reply.code(404).send(noSuchPicture);
+    const found = canvas.picture(shown.from, card, Number(n), at);
+    if (found === null || String(found.version) !== v) return reply.code(404).send(noSuchPicture);
+    return reply.headers(pictureHeaders).type(found.picture.mime).send(found.picture.bytes);
   });
 };

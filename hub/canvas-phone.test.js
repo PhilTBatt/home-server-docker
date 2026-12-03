@@ -140,3 +140,28 @@ test("the app shows From Claude and asks for the cards only while the features l
   assert.equal([...app.matchAll(/loadCanvasCards\(\)/g)].length, 1);
   assert.match(index, /<section id="canvas-card" class="card" aria-labelledby="canvas-heading" hidden>\n {10}<h2 id="canvas-heading" class="card-label">From Claude<\/h2>/);
 });
+
+test("the phone draws a picture as an img of the hub's address, and keeps the same img across redraws so a timer's tick never fetches it again", () => {
+  const part = { type: "image", mime: "image/png", picture: "/canvas/picture/claude-code/room-plan/0?v=1", width: 4, height: 3, alt: "A floor plan", caption: "Room plan", credit: "A made-up site" };
+  const pictured = { ...shopping, from: /** @type {const} */ ("claude-code"), id: "room-plan", body: { parts: [part, { type: "timer", label: "Tea", durationSeconds: 60 }] } };
+  const node = cardNode(phoneView(pictured, 0, 0, newCardState(pictured)));
+  assert.deepEqual(node.children?.[1]?.children?.[0], { tag: "figure", class: "cv-picture cv-pic-5", children: [{ tag: "img", class: "cv-picture-box", attrs: { src: "/api/canvas/picture/claude-code/room-plan/0?v=1", alt: "A floor plan", width: "4", height: "3", decoding: "async" } }, { tag: "figcaption", class: "cv-picture-words", children: [{ tag: "span", class: "cv-caption", text: "Room plan" }, { tag: "span", class: "cv-credit", text: "A made-up site" }] }] });
+  const make = maker();
+  /** @type {{ before: Map<string, Element>, now: Map<string, Element> }} */
+  const first = { before: new Map(), now: new Map() };
+  /** @param {Fake} one @returns {Fake[]} */
+  const flat = (one) => [one, ...one.children.flatMap(flat)];
+  const imgOf = (/** @type {Element} */ made) => flat(/** @type {Fake} */ (/** @type {unknown} */ (made))).find((one) => one.tag === "img");
+  const one = imgOf(build(node, /** @type {never} */ (make), () => {}, first));
+  const second = { before: first.now, now: new Map() };
+  const two = imgOf(build(cardNode(phoneView(pictured, 0, 5_000, newCardState(pictured))), /** @type {never} */ (make), () => {}, second));
+  assert.ok(one !== undefined && one === two, "the same element, moved into the new drawing");
+  const third = { before: new Map(), now: new Map() };
+  assert.notEqual(imgOf(build(node, /** @type {never} */ (make), () => {}, third)), one, "a picture it hasn't drawn is a new element");
+  assert.deepEqual(partNode({ type: "image", src: "", alt: "A plan", caption: "Plan", credit: "", lines: 6, width: 0, height: 0 }).children?.[0], { tag: "p", class: "cv-picture-box cv-picture-gone", text: "A plan" });
+  assert.equal(partNode({ ...part, type: "image", src: "/api/canvas/picture/jarvis/x/0?v=1", credit: "", lines: 6, width: 0, height: 0 }).children?.[0]?.attrs?.width, undefined, "no size, no size attributes");
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(css, /\.cv-phone-card \.cv-picture-box \{[^}]*align-self: flex-start;\n  width: auto;\n  height: auto;\n  max-width: 100%;\n  max-height: 220px;[^}]*object-fit: contain;/);
+  const source = readFileSync(new URL("./canvas-phone.js", import.meta.url), "utf8");
+  assert.match(source, /const pictures = \{ before: phone\.pictures, now: new Map\(\) \};\n  part\("canvas-list"\)\.replaceChildren\(\.\.\.views\.map\(\(view, index\) => build\(cardNode\(view\), document, \(tap\) => void tapCard\(index, tap\), pictures\)\)\);\n  phone\.pictures = pictures\.now;/);
+});

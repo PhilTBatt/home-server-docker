@@ -11,7 +11,7 @@ cp "$here/hub-mcp.sh" "$work/repo/host/hub-mcp.sh"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$@" > "$DOCKER_ARGS"
-printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_CANVAS=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_CANVAS-unset}" > "$DOCKER_ENV"
+printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" > "$DOCKER_ENV"
 FAKE
 chmod +x "$work/bin/docker"
 export DOCKER_ARGS="$work/args" DOCKER_ENV="$work/env"
@@ -61,6 +61,38 @@ check "with MCP_CANVAS=on, it's on, even read-only, since the card tools only sh
 printf 'API_TOKEN=test-token\nMCP_CANVAS=jarvis\nMCP_CANVAS=on # not quite\n' > "$work/repo/api/.env"
 run > /dev/null
 check "only the exact line MCP_CANVAS=on counts, so Jarvis's own value can't be asked for here" "MCP_CANVAS=off" "$(grep MCP_CANVAS "$DOCKER_ENV")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\n' > "$work/repo/api/.env"
+mkdir -p "$work/repo/wall-images"
+run > /dev/null
+check "without CANVAS_PICTURES=on, the MCP server reads no pictures" "MCP_PICTURES=off" "$(grep MCP_PICTURES "$DOCKER_ENV")"
+check "and the drop folder isn't mounted" "0" "$(grep -c 'wall-images' "$DOCKER_ARGS")"
+check "the args end with the service, as before" "mcp" "$(tail -n 1 "$DOCKER_ARGS")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
+run read-only > /dev/null
+check "with CANVAS_PICTURES=on and MCP_CANVAS=on, pictures are on" "MCP_PICTURES=on" "$(grep MCP_PICTURES "$DOCKER_ENV")"
+check "and wall-images is mounted read-only at /wall-images, and nothing else of the repo" "$work/repo/wall-images:/wall-images:ro" "$(grep 'wall-images' "$DOCKER_ARGS")"
+check "with -v, before the service" "-v" "$(grep -B1 'wall-images' "$DOCKER_ARGS" | head -n 1)"
+check "and the setting is passed in by name" "1" "$(grep -cx 'MCP_PICTURES' "$DOCKER_ARGS")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
+run > /dev/null
+check "CANVAS_PICTURES=on without MCP_CANVAS=on reads nothing" "MCP_PICTURES=off|0" "$(grep MCP_PICTURES "$DOCKER_ENV")|$(grep -c 'wall-images' "$DOCKER_ARGS")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=on # not quite\nXCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
+run > /dev/null
+check "only the exact line CANVAS_PICTURES=on counts" "MCP_PICTURES=off" "$(grep MCP_PICTURES "$DOCKER_ENV")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
+rmdir "$work/repo/wall-images"
+run > /dev/null
+check "with no wall-images folder nothing is mounted, so Docker never makes one as root" "MCP_PICTURES=on|0" "$(grep MCP_PICTURES "$DOCKER_ENV")|$(grep -c 'wall-images' "$DOCKER_ARGS")"
+mkdir -p "$work/elsewhere"
+ln -s "$work/elsewhere" "$work/repo/wall-images"
+run > /dev/null
+check "a wall-images that's a link is never mounted" "0" "$(grep -c 'wall-images' "$DOCKER_ARGS")"
+rm "$work/repo/wall-images"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

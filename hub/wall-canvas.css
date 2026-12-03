@@ -537,8 +537,71 @@ body.captioned .cv-fit-3 .cv-frame {
 
 .cv-steps .cv-list-part,
 .cv-steps .cv-number,
-.cv-steps .cv-chart {
+.cv-steps .cv-chart,
+.cv-steps .cv-picture {
   margin-top: 10px;
+}
+
+.cv-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.cv-picture-box {
+  display: block;
+  box-sizing: border-box;
+  align-self: flex-start;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(var(--cv-body) * 7.8 - 8px);
+  margin: 0;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.cv-pic-5 .cv-picture-box {
+  max-height: calc(var(--cv-body) * 6.5 - 8px);
+}
+
+.cv-pic-4 .cv-picture-box {
+  max-height: calc(var(--cv-body) * 5.2 - 8px);
+}
+
+.cv-pic-3 .cv-picture-box {
+  max-height: calc(var(--cv-body) * 3.9 - 8px);
+}
+
+.cv-picture-gone {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  width: 100%;
+  padding: 0 16px;
+  border: 2px dashed var(--cv-line);
+  border-radius: 12px;
+  font-size: var(--cv-small);
+  color: var(--muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.cv-picture-words {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-caption {
+  overflow-wrap: anywhere;
+}
+
+.cv-credit {
+  font-size: var(--cv-small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .cv-finished {

@@ -114,6 +114,11 @@ export function partNode(part) {
       ]);
     case "buttons":
       return box("div", "cv-buttons", [lines("cv-prompt", part.prompt), box("div", "cv-button-row", part.buttons.map((one) => ({ ...button(one.picked ? "cv-action cv-picked" : "cv-action", one.label, { kind: "button", button: one.id }), attrs: { type: "button", "aria-pressed": one.picked ? "true" : "false" } })))]);
+    case "image":
+      return box("figure", `cv-picture cv-pic-${part.lines}`, [
+        part.src === "" ? el("p", "cv-picture-box cv-picture-gone", part.alt) : { tag: "img", class: "cv-picture-box", attrs: { src: part.src, alt: part.alt, ...(part.width > 0 ? { width: String(part.width), height: String(part.height) } : {}), decoding: "async" } },
+        box("figcaption", "cv-picture-words", [el("span", "cv-caption", part.caption), ...(part.credit === "" ? [] : [el("span", "cv-credit", part.credit)])]),
+      ]);
     case "steps":
       return box("div", "cv-steps", [
         el("span", "cv-step-count", part.count),
@@ -141,14 +146,22 @@ export function cardNode(view) {
  * @param {Node} node
  * @param {Maker} maker
  * @param {(tap: Tap) => void} act
+ * @param {{ before: Map<string, Element>, now: Map<string, Element> }} [pictures]
  * @returns {Element}
  */
-export function build(node, maker, act) {
+export function build(node, maker, act, pictures) {
+  const src = node.tag === "img" ? (node.attrs?.src ?? "") : "";
+  const kept = src === "" || pictures === undefined || pictures.now.has(src) ? undefined : pictures.before.get(src);
+  if (kept !== undefined && pictures !== undefined) {
+    pictures.now.set(src, kept);
+    return kept;
+  }
   const made = node.svg === true ? maker.createElementNS(svgSpace, node.tag) : maker.createElement(node.tag);
+  if (src !== "" && pictures !== undefined && !pictures.now.has(src)) pictures.now.set(src, made);
   if (node.class !== undefined && node.class !== "") made.setAttribute("class", node.class);
   for (const [name, value] of Object.entries(node.attrs ?? {})) made.setAttribute(name, value);
   if (node.text !== undefined) made.textContent = node.text;
-  for (const child of node.children ?? []) made.append(build(child, maker, act));
+  for (const child of node.children ?? []) made.append(build(child, maker, act, pictures));
   const tap = node.tap;
   if (tap !== undefined) made.addEventListener("click", () => act(tap));
   return made;
@@ -187,8 +200,8 @@ export function countText(count) {
   return count === 1 ? "1 card from the last hour." : `${count} cards from the last hour.`;
 }
 
-/** @type {{ cards: { card: ShownCard, state: CardState }[], fetchedAt: number, timer: ReturnType<typeof setInterval> | null, shown: string }} */
-const phone = { cards: [], fetchedAt: 0, timer: null, shown: "" };
+/** @type {{ cards: { card: ShownCard, state: CardState }[], fetchedAt: number, timer: ReturnType<typeof setInterval> | null, shown: string, pictures: Map<string, Element> }} */
+const phone = { cards: [], fetchedAt: 0, timer: null, shown: "", pictures: new Map() };
 
 /**
  * @param {string} id
@@ -229,7 +242,9 @@ function draw() {
   if (phone.shown === key) return;
   phone.shown = key;
   part("canvas-summary").textContent = countText(views.length);
-  part("canvas-list").replaceChildren(...views.map((view, index) => build(cardNode(view), document, (tap) => void tapCard(index, tap))));
+  const pictures = { before: phone.pictures, now: new Map() };
+  part("canvas-list").replaceChildren(...views.map((view, index) => build(cardNode(view), document, (tap) => void tapCard(index, tap), pictures)));
+  phone.pictures = pictures.now;
 }
 
 export async function loadCanvasCards() {

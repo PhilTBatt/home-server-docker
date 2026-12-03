@@ -1833,8 +1833,13 @@ test("show_on_wall sends the envelope to POST /canvas exactly as given, odd fiel
   assert.deepEqual(JSON.parse((reply.result as CallResult).content[0].text), { shown: { wall: true, phone: true }, id: "shopping-list", seconds: 120 });
   const image = { ...envelope, body: { parts: [{ type: "image", mime: "image/png", file: "disk-week.png", alt: "A line", caption: "Disk" }] } };
   const again = fakeApi();
-  await (await connect(again, false, false, false, false, false, false, "on")).callTool("show_on_wall", image);
-  assert.deepEqual(again.calls, [`POST /canvas ${JSON.stringify(image)}`], "a picture's file is passed on untouched: reading it is a later patch's");
+  const refusedPicture = await (await connect(again, false, false, false, false, false, false, "on")).callTool("show_on_wall", image);
+  assert.ok(refused(refusedPicture));
+  assert.match(JSON.stringify(refusedPicture), /Pictures aren't switched on on this hub/);
+  assert.deepEqual(again.calls, [], "with pictures off, a picture's file is refused and nothing reaches the hub");
+  const data = { ...envelope, body: { parts: [{ type: "image", mime: "image/png", data: "iVBORw0KGgoAAAANSUhEUg==", alt: "A line", caption: "Disk" }] } };
+  await (await connect(again, false, false, false, false, false, false, "on")).callTool("show_on_wall", data);
+  assert.deepEqual(again.calls, [`POST /canvas ${JSON.stringify(data)}`], "data with no file still goes to the hub unchanged, which refuses it while pictures are off");
 });
 
 test("a refused card comes back with the hub's words and each problem line", async () => {
@@ -1847,13 +1852,16 @@ test("a refused card comes back with the hub's words and each problem line", asy
   assert.match(JSON.stringify(reply), /parts\[0\]\.items\[2\] must be plain text/);
 });
 
-test("get_wall_answers reads GET /canvas/answers, with after only when given, and refuses an after that isn't a whole number without calling the API", async () => {
+test("get_wall_answers reads GET /canvas/answers, saying whose answers it wants, with after only when given, and refuses an after that isn't a whole number without calling the API", async () => {
   const fake = fakeApi({ answers: [], last: 0 });
   const { callTool } = await connect(fake, false, false, false, false, false, false, "jarvis");
   await callTool("get_wall_answers", {});
   await callTool("get_wall_answers", { after: 12 });
   for (const after of [-1, 1.5, "3"]) assert.ok(refused(await callTool("get_wall_answers", { after })), String(after));
-  assert.deepEqual(fake.calls, ["GET /canvas/answers", "GET /canvas/answers?after=12"]);
+  assert.deepEqual(fake.calls, ["GET /canvas/answers?from=jarvis", "GET /canvas/answers?from=jarvis&after=12"], "Jarvis's copy always asks for his own, so with the hub's token the hub refuses rather than hand him Claude Code's");
+  const claude = fakeApi({ answers: [], last: 0 });
+  await (await connect(claude, false, false, false, false, false, false, "on")).callTool("get_wall_answers", { after: 3 });
+  assert.deepEqual(claude.calls, ["GET /canvas/answers?from=claude-code&after=3"]);
 });
 
 test("Claude Code's descriptions say what the hub refuses, that taps are never a yes and their switches; Jarvis's are shorter, since his rules carry the detail", async () => {

@@ -22,7 +22,8 @@ export const phoneSizes = { full: 320, main: 320, beside: 320, chartHeight: 170,
  * @typedef {{ name: string, tone: string, paths: string[], dots: Point[], bars: { x: number, y: number, width: number, height: number }[] }} SeriesView
  * @typedef {{ type: "chart", chart: "line" | "bar", width: number, height: number, font: number, unit: string, plot: { left: number, top: number, right: number, bottom: number }, grid: Label[], xLabels: Label[], series: SeriesView[], legend: { name: string, tone: string }[], note: string, gaps: number }} ChartView
  * @typedef {{ type: "number", value: string, unit: string, label: string, arrow: string, change: string, changeLabel: string, tone: "good" | "bad" | "flat" | "plain", note: string }} NumberView
- * @typedef {{ type: "heading", text: string } | { type: "text", lines: string[] } | { type: "note", lines: string[] } | NumberView | { type: "list", items: string[], ordered: boolean, more: string } | { type: "table", columns: string[], rows: string[][], more: string } | ChartView | { type: "timer", label: string, clock: string, done: boolean, doneText: string } | { type: "checklist", items: { id: string, text: string, done: boolean }[], more: string } | QuizView | { type: "buttons", prompt: string[], buttons: { id: string, label: string, picked: boolean }[] } | StepsView} PartView
+ * @typedef {{ type: "image", src: string, alt: string, caption: string, credit: string, lines: number, width: number, height: number }} ImageView
+ * @typedef {{ type: "heading", text: string } | { type: "text", lines: string[] } | { type: "note", lines: string[] } | NumberView | { type: "list", items: string[], ordered: boolean, more: string } | { type: "table", columns: string[], rows: string[][], more: string } | ChartView | { type: "timer", label: string, clock: string, done: boolean, doneText: string } | { type: "checklist", items: { id: string, text: string, done: boolean }[], more: string } | QuizView | { type: "buttons", prompt: string[], buttons: { id: string, label: string, picked: boolean }[] } | StepsView | ImageView} PartView
  * @typedef {{ type: "quiz", count: string, question: string[], options: { text: string, state: "open" | "picked-right" | "picked-wrong" | "right" | "shut" }[], answered: boolean, verdict: string, feedback: string[], explain: string[], tone: "good" | "bad" | "plain", next: string, summary: string }} QuizView
  * @typedef {{ type: "steps", index: number, count: string, heading: string, text: string[], extra: PartView | null, back: boolean, next: string, finished: boolean }} StepsView
  * @typedef {{ key: string, title: string, by: string, main: PartView[], beside: PartView[], moving: number, note: string }} CardView
@@ -371,6 +372,50 @@ function quizView(part, state) {
   };
 }
 
+export const pictureAddress = /^\/(?:wall\/canvas\/picture\/[a-z0-9-]{1,40}|canvas\/picture\/(?:claude-code|jarvis)\/[a-z0-9-]{1,40})\/[01]\?v=[1-9][0-9]{0,14}$/;
+export const pictureLines = { budget: 7, least: 3 };
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function pictureSrc(value) {
+  return typeof value === "string" && pictureAddress.test(value) ? `/api${value}` : "";
+}
+
+/**
+ * @param {string} words
+ * @param {number} chars
+ * @returns {number}
+ */
+function wrapped(words, chars) {
+  return words === "" ? 0 : Math.max(1, Math.ceil(textWidth(words) / chars));
+}
+
+/**
+ * @param {Record<string, unknown>} part
+ * @param {number} chars
+ * @returns {ImageView}
+ */
+export function imageView(part, chars) {
+  const caption = text(part.caption);
+  const credit = text(part.credit);
+  const lines = Math.max(pictureLines.least, pictureLines.budget - wrapped(caption, chars) - wrapped(credit, chars));
+  const side = (/** @type {unknown} */ value) => (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2400 ? value : 0);
+  const width = side(part.width);
+  const height = side(part.height);
+  return { type: "image", src: pictureSrc(part.picture), alt: text(part.alt), caption, credit, lines, width: width > 0 && height > 0 ? width : 0, height: width > 0 && height > 0 ? height : 0 };
+}
+
+/**
+ * @param {number} width
+ * @param {Sizes} sizes
+ * @returns {number}
+ */
+export function lineCharsFor(width, sizes) {
+  return width >= sizes.full ? 60 : 28;
+}
+
 /**
  * @param {Part} part
  * @param {number} width
@@ -387,6 +432,7 @@ function stepsView(part, width, sizes, state) {
   if (Array.isArray(step.list)) extra = { type: "list", items: step.list.map(text), ordered: false, more: "" };
   else if (isObject(step.number)) extra = numberView({ ...step.number, type: "number" });
   else if (isObject(step.chart)) extra = chartView(step.chart, width, sizes);
+  else if (isObject(step.image)) extra = imageView(step.image, lineCharsFor(width, sizes));
   const last = index >= steps.length - 1;
   return { type: "steps", index, count: `Step ${index + 1} of ${steps.length}`, heading: text(step.heading), text: lines(step.text), extra, back: index > 0, next: state.finished ? "" : last ? "Done" : "Next", finished: state.finished };
 }
@@ -429,6 +475,8 @@ export function partView(part, width, sizes, state, clock) {
       return { type: "buttons", prompt: lines(part.prompt), buttons: list(part.buttons).filter(isObject).map((button) => ({ id: text(button.id), label: text(button.label), picked: state.button === button.id })) };
     case "steps":
       return stepsView(part, width, sizes, state);
+    case "image":
+      return imageView(part, lineCharsFor(width, sizes));
     default:
       return { type: "note", lines: ["This part isn't one the wall draws yet."] };
   }

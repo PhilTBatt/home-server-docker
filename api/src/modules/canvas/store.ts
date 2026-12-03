@@ -1,5 +1,6 @@
 import type { CardBody, Envelope, Part } from "./checks.js";
 import { senders, type Sender } from "./format.js";
+import { addressed, phoneAddress, wallAddress, withoutData, type Picture } from "./pictures.js";
 
 export const mostCards = 6;
 export const mostPerMinute = 10;
@@ -18,12 +19,12 @@ export type KeptAnswer = { seq: number; at: string; id: string; on: Screen; answ
 export type ShownCard = { from: Sender; id: string; title: string; private: boolean; seconds: number; ageMs: number; body: CardBody };
 export type Put = { replaced: boolean; dropped: number };
 
-type Kept = { card: Card; at: number };
+type Kept = { card: Card; at: number; pictures: Picture[]; version: number };
 type Showing = { from: Sender; id: string; at: number; ms: number };
 
 export type Canvas = {
   turn(from: Sender, now: number): boolean;
-  put(card: Card, now: number): Put;
+  put(card: Card, now: number, pictures?: Picture[]): Put;
   show(from: Sender, id: string, now: number): void;
   hide(): void;
   showing(now: number): Showing | null;
@@ -33,14 +34,17 @@ export type Canvas = {
   answer(from: Sender, id: string, on: Screen, answer: Answer, now: number): KeptAnswer;
   answers(from: Sender, after: number): { answers: KeptAnswer[]; last: number };
   counts(): { cards: number; answers: number };
+  picture(from: Sender, id: string, n: number, now: number): { picture: Picture; version: number } | null;
 };
 
 function partsOf(card: Card): Part[] {
   return [...card.body.parts, ...(card.body.beside ?? [])];
 }
 
-function shown(kept: Kept, now: number): ShownCard {
-  return { from: kept.card.from, id: kept.card.id, title: kept.card.title, private: kept.card.private, seconds: kept.card.seconds, ageMs: Math.max(0, now - kept.at), body: kept.card.body };
+function shown(kept: Kept, now: number, screen: Screen): ShownCard {
+  const card = kept.card;
+  const body = addressed(card.body, kept.pictures, (n) => (screen === "wall" ? wallAddress(card.id, n, kept.version) : phoneAddress(card.from, card.id, n, kept.version)));
+  return { from: card.from, id: card.id, title: card.title, private: card.private, seconds: card.seconds, ageMs: Math.max(0, now - kept.at), body };
 }
 
 export function answerProblem(card: Card, given: Record<string, unknown>): { answer: Answer } | { refused: string } {
@@ -70,12 +74,20 @@ export function answerProblem(card: Card, given: Record<string, unknown>): { ans
   return { answer: { type: "steps", step, finished: given.finished as boolean } };
 }
 
-export function createCanvas(): Canvas {
+let lastStart = 0;
+
+function versionStart(now: number): number {
+  lastStart = Math.max(lastStart + 1, now);
+  return lastStart;
+}
+
+export function createCanvas(options: { versionsFrom?: number } = {}): Canvas {
   const cards = new Map<Sender, Kept[]>(senders.map((from) => [from, []]));
   const turns = new Map<Sender, number[]>(senders.map((from) => [from, []]));
   const answered = new Map<Sender, KeptAnswer[]>(senders.map((from) => [from, []]));
   const seqs = new Map<Sender, number>(senders.map((from) => [from, 0]));
   let showingNow: Showing | null = null;
+  let puts = options.versionsFrom ?? versionStart(Date.now());
 
   const listOf = (from: Sender, now: number): Kept[] => {
     const fresh = (cards.get(from) ?? []).filter((kept) => now - kept.at < phoneKeptMs);
@@ -95,10 +107,10 @@ export function createCanvas(): Canvas {
       turns.set(from, [...recent, now]);
       return true;
     },
-    put(card, now) {
+    put(card, now, pictures = []) {
       const before = listOf(card.from, now);
       const others = before.filter((kept) => kept.card.id !== card.id);
-      const next = [{ card, at: now }, ...others];
+      const next = [{ card: pictures.length === 0 ? card : { ...card, body: withoutData(card.body) }, at: now, pictures, version: ++puts }, ...others];
       const kept = next.slice(0, mostCards);
       cards.set(card.from, kept);
       if (showingNow !== null && showingNow.from === card.from && !kept.some((one) => one.card.id === showingNow?.id)) showingNow = null;
@@ -123,14 +135,14 @@ export function createCanvas(): Canvas {
       if (on === null) return null;
       const kept = found(on.from, on.id, now);
       if (kept === null || !kept.card.showOn.includes("wall") || (guest && kept.card.private)) return null;
-      return { ...shown(kept, now), ageMs: Math.max(0, now - on.at) };
+      return { ...shown(kept, now, "wall"), ageMs: Math.max(0, now - on.at) };
     },
     phoneCards(now, guest) {
       return senders
         .flatMap((from) => listOf(from, now))
         .filter((kept) => kept.card.showOn.includes("phone") && !(guest && kept.card.private))
         .sort((one, other) => other.at - one.at)
-        .map((kept) => shown(kept, now));
+        .map((kept) => shown(kept, now, "phone"));
     },
     answer(from, id, on, answer, now) {
       const seq = (seqs.get(from) ?? 0) + 1;
@@ -146,6 +158,11 @@ export function createCanvas(): Canvas {
     },
     counts() {
       return { cards: [...cards.values()].reduce((sum, list) => sum + list.length, 0), answers: [...answered.values()].reduce((sum, list) => sum + list.length, 0) };
+    },
+    picture(from, id, n, now) {
+      const kept = found(from, id, now);
+      const picture = kept?.pictures[n];
+      return kept === null || picture === undefined ? null : { picture, version: kept.version };
     },
   };
 }

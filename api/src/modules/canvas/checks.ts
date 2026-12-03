@@ -214,12 +214,12 @@ export function envelopeProblems(envelope: Envelope, now: number): string[] {
 
 export type ImageFacts = { mime: "image/png" | "image/jpeg"; width: number; height: number; bytes: number };
 
-function pngFacts(bytes: Buffer): ImageFacts | null {
+export function pngFacts(bytes: Buffer): ImageFacts | null {
   if (bytes.length < 33 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes.readUInt32BE(4) !== 0x0d0a1a0a || bytes.toString("latin1", 12, 16) !== "IHDR") return null;
   return { mime: "image/png", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), bytes: bytes.length };
 }
 
-function jpegFacts(bytes: Buffer): ImageFacts | null {
+export function jpegFacts(bytes: Buffer): ImageFacts | null {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let at = 2;
   while (at + 4 <= bytes.length) {

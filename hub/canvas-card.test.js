@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { applyTap, captionedBox, captionedLook, cardKey, cardMostHeight, cardView, changeText, chartView, clockText, fitClasses, fitFor, isShownCard, mostMoving, newCardState, numberText, numberView, partView, phoneSizes, readPhoneCards, sentNote, tapTargets, timerLeftMs, wallSizes } from "./canvas-card.js";
+import { applyTap, captionedBox, captionedLook, cardKey, cardMostHeight, cardView, changeText, chartView, clockText, fitClasses, fitFor, imageView, isShownCard, lineCharsFor, mostMoving, newCardState, numberText, numberView, partView, phoneSizes, pictureLines, pictureSrc, readPhoneCards, sentNote, tapTargets, timerLeftMs, wallSizes } from "./canvas-card.js";
 
 /**
  * @typedef {import("./canvas-card.js").ShownCard} ShownCard
@@ -247,4 +247,47 @@ test("a card that doesn't fit is drawn a step smaller, down to 18px and no furth
   assert.equal(fitFor((fit) => fit === ""), "cv-fit-1");
   assert.equal(fitFor((fit) => fit !== "cv-fit-3"), "cv-fit-3");
   assert.equal(fitFor(() => true), "cv-fit-3", "past the last step it stays at 18px rather than shrinking further");
+});
+
+test("a picture is named by the hub's own address only, so an odd or outside address draws no picture", () => {
+  assert.equal(pictureSrc("/wall/canvas/picture/room-plan/0?v=3"), "/api/wall/canvas/picture/room-plan/0?v=3");
+  assert.equal(pictureSrc("/canvas/picture/claude-code/room-plan/1?v=12"), "/api/canvas/picture/claude-code/room-plan/1?v=12");
+  assert.equal(pictureSrc("/canvas/picture/jarvis/a/0?v=1"), "/api/canvas/picture/jarvis/a/0?v=1");
+  for (const odd of [undefined, 5, "", "https://example.invalid/x.png", "//example.invalid/x.png", "data:image/png;base64,iVBORw0KGgo=", "/wall/canvas/picture/room-plan/2?v=3", "/wall/canvas/picture/room-plan/0", "/wall/canvas/picture/room-plan/0?v=0", "/wall/canvas/picture/Room/0?v=1", "/canvas/picture/someone/x/0?v=1", "/wall/canvas/picture/../media/0?v=1", "/wall/canvas/picture/room-plan/0?v=1&x=2", "/api/wall/canvas/picture/room-plan/0?v=1", "javascript:alert(1)"]) assert.equal(pictureSrc(odd), "", String(odd));
+});
+
+test("a picture's view is its address, alt text, caption and credit, with the fit budget's 7 lines shared between the picture and its words", () => {
+  const part = { type: "image", mime: "image/png", picture: "/wall/canvas/picture/room-plan/0?v=1", width: 1200, height: 600, alt: "A floor plan", caption: "Room plan, the current layout" };
+  assert.deepEqual(view(part), { type: "image", src: "/api/wall/canvas/picture/room-plan/0?v=1", alt: "A floor plan", caption: "Room plan, the current layout", credit: "", lines: 6, width: 1200, height: 600 });
+  for (const [width, height] of [[0, 600], [1200, 2401], [1.5, 2], ["1200", 600], [undefined, undefined]]) assert.deepEqual([imageView({ ...part, width, height }, 60).width, imageView({ ...part, width, height }, 60).height], [0, 0], `${width} by ${height} isn't a size the hub sends`);
+  assert.equal(/** @type {import("./canvas-card.js").ImageView} */ (view({ ...part, credit: "A made-up site" })).lines, 5, "a credit takes another");
+  assert.deepEqual(pictureLines, { budget: 7, least: 3 });
+  assert.equal(imageView({ ...part, caption: "x".repeat(61) }, 60).lines, 5, "a caption of two lines takes one from the picture");
+  assert.equal(imageView({ ...part, caption: "x".repeat(120), credit: "y".repeat(60) }, 28).lines, 3, "never under 3 lines, however long the words beside");
+  assert.equal(imageView({ ...part, caption: "x".repeat(120) }, 60).lines, 5);
+  assert.equal(lineCharsFor(wallSizes.full, wallSizes), 60);
+  assert.equal(lineCharsFor(wallSizes.main, wallSizes), 28);
+  assert.equal(lineCharsFor(wallSizes.beside, wallSizes), 28);
+  const beside = cardView(card([{ type: "text", text: "Hi" }], [{ ...part, caption: "Memory use, last 7 days" }]), newCardState(card([])), clock, wallSizes);
+  assert.deepEqual(beside.beside[0], { type: "image", src: "/api/wall/canvas/picture/room-plan/0?v=1", alt: "A floor plan", caption: "Memory use, last 7 days", credit: "", lines: 6, width: 1200, height: 600 });
+  assert.equal(beside.moving, 0, "a picture never moves");
+  assert.equal(/** @type {import("./canvas-card.js").ImageView} */ (view({ ...part, picture: "data:image/png;base64,AAAA" })).src, "");
+});
+
+test("a step's picture is drawn inside its step like the part, and a card with pictures keeps its taps while it's the same card", () => {
+  const picture = { mime: "image/jpeg", picture: "/wall/canvas/picture/how-to/0?v=2", width: 5, height: 2, alt: "The back of the box", caption: "The back" };
+  const steps = { type: "steps", steps: [{ heading: "Find the input", text: "It's on the back.", image: picture }, { heading: "Press it", text: "Once." }] };
+  const shown = /** @type {import("./canvas-card.js").StepsView} */ (view(steps));
+  assert.deepEqual(shown.extra, { type: "image", src: "/api/wall/canvas/picture/how-to/0?v=2", alt: "The back of the box", caption: "The back", credit: "", lines: 6, width: 5, height: 2 });
+  assert.equal(/** @type {import("./canvas-card.js").StepsView} */ (view(steps, { step: 1 })).extra, null);
+  const one = card([steps]);
+  assert.equal(cardKey(one), cardKey({ ...one, ageMs: 5000 }));
+  assert.notEqual(cardKey(one), cardKey(card([{ ...steps, steps: [{ ...steps.steps[0], image: { ...picture, picture: "/wall/canvas/picture/how-to/0?v=3" } }, steps.steps[1]] }])), "sent again, the new address is a new card");
+});
+
+test("a picture leaves its caption and credit the lines the format counts for them, the credit wrapping like the caption", () => {
+  const thirty = "x".repeat(30);
+  assert.equal(imageView({ caption: thirty, credit: thirty }, 28).lines, 3, "2 lines each with beside, so the picture gets the floor of 3 and the part is 7");
+  assert.equal(imageView({ caption: "Plan", credit: thirty }, 60).lines, 5);
+  assert.equal(imageView({ caption: "W".repeat(41), credit: "" }, 60).lines, 5, "wide letters count by their width, as the format counts them");
 });

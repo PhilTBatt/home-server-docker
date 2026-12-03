@@ -247,7 +247,7 @@ import { backupResult, connectionsResult, doctorResult, securityResult, suitesRe
 import { createDiagnostics, type Diagnostics } from "./modules/diagnostics/run.js";
 import { diagnosticsRoutes } from "./modules/diagnostics/routes.js";
 import { diagnosticsPage } from "./modules/wall/diagnostics.js";
-import { canvasRoutes, canvasWallReads, canvasWallRoutes } from "./modules/canvas/routes.js";
+import { canvasPictureRead, canvasRoutes, canvasWallReads, canvasWallRoutes } from "./modules/canvas/routes.js";
 import { createCanvas, type Canvas } from "./modules/canvas/store.js";
 import { guestDesk } from "./modules/canvas/guest.js";
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
@@ -302,7 +302,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
     }
     const shown = bearer ?? request.cookies[wallCookie] ?? "";
     const routeKey = `${request.method} ${request.routeOptions.url}`;
-    const canvasRead = canvasStore !== undefined && canvasWallReads.has(routeKey);
+    const canvasRead = canvasStore !== undefined && (canvasWallReads.has(routeKey) || (options.config.canvas?.pictures === true && routeKey === canvasPictureRead));
     if (options.config.features.wall && lockdownStore?.locked() === true && !lockedWallReads.has(routeKey) && (wallReads.has(routeKey) || routeKey === gameWallRead || canvasRead) && isAuthorized(shown, options.config.wall.token)) return reply.code(423).send(wallLockedOut);
     const wallRead = wallReads.has(routeKey) || (options.config.labNotebook?.on === true && options.config.wall.preact === true && routeKey === notebookPhotoRead) || routeKey === gameWallRead || canvasRead;
     if (options.config.features.wall && wallRead && isAuthorized(shown, options.config.wall.token)) {
@@ -722,7 +722,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
     };
   }
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
-  const canvasOptions = { canvas: canvasStore, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
+  const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   app.register(canvasRoutes, { prefix: "/canvas", ...canvasOptions });
   app.register(canvasWallRoutes, { prefix: "/wall/canvas", ...canvasOptions, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });

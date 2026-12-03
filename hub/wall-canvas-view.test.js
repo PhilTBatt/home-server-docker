@@ -188,3 +188,22 @@ test("the frame has the title, who sent it and the last tap's result, then the c
   assert.deepEqual(one?.children?.map((part) => part.class), ["cv-head", "cv-card"]);
   assert.deepEqual(one?.children?.[0]?.children?.[1], { tag: "p", class: "cv-from", children: [{ tag: "span", class: "cv-by", text: "From Jarvis" }] });
 });
+
+test("a picture is an img of the hub's own address with its alt text, fitted inside its column, with the caption under it and the credit in small type", async () => {
+  const { Part } = await views();
+  const part = shown({ type: "image", mime: "image/png", picture: "/wall/canvas/picture/room-plan/0?v=1", width: 1200, height: 600, alt: "A floor plan", caption: "Room plan", credit: "A made-up site" });
+  assert.deepEqual(tree(Part({ part, act: noTap })), [{ tag: "figure", class: "cv-picture cv-pic-5", children: [{ tag: "img", class: "cv-picture-box" }, { tag: "figcaption", class: "cv-picture-words", children: [{ tag: "span", class: "cv-caption", text: "Room plan" }, { tag: "span", class: "cv-credit", text: "A made-up site" }] }] }]);
+  const img = all(Part({ part, act: noTap })).find((one) => one.type === "img");
+  assert.deepEqual([img?.props.src, img?.props.alt, img?.props.width, img?.props.height], ["/api/wall/canvas/picture/room-plan/0?v=1", "A floor plan", 1200, 600], "its own size, so the page is laid out before it loads");
+  assert.deepEqual(tree(Part({ part: shown({ type: "image", picture: "https://example.invalid/x.png", alt: "<b>A plan</b>", caption: "Plan" }), act: noTap }))[0]?.children?.[0], { tag: "p", class: "cv-picture-box cv-picture-gone", text: "<b>A plan</b>" }, "an address that isn't the hub's draws the alt text as text, never an img");
+  const css = readFileSync(new URL("./wall-canvas.css", import.meta.url), "utf8");
+  assert.match(css, /\.cv-picture-box \{[^}]*align-self: flex-start;\n  width: auto;\n  height: auto;\n  max-width: 100%;\n  max-height: [^;]+;[^}]*object-fit: contain;/, "fitted inside its column, never stretched or cropped");
+  assert.doesNotMatch(css, /object-fit: (?:cover|fill)/);
+  assert.match(css, /\.cv-credit \{[^}]*font-size: var\(--cv-small\);[^}]*color: var\(--muted\);/);
+  for (const lines of [3, 4, 5, 6]) {
+    const rule = lines === 6 ? /\.cv-picture-box \{[^}]*max-height: calc\(var\(--cv-body\) \* 7\.8 - 8px\);/ : new RegExp(`\\.cv-pic-${lines} \\.cv-picture-box \\{\\n  max-height: calc\\(var\\(--cv-body\\) \\* ${(lines * 1.3).toFixed(1)} - 8px\\);`);
+    assert.match(css, rule, `${lines} lines of the body's 1.3 line height`);
+  }
+  const steps = shown({ type: "steps", steps: [{ heading: "One", text: "First", image: { mime: "image/png", picture: "/wall/canvas/picture/x/0?v=1", alt: "A", caption: "B" } }, { heading: "Two", text: "Second" }] });
+  assert.ok(all(Part({ part: steps, act: noTap })).some((one) => one.type === "img" && one.props.src === "/api/wall/canvas/picture/x/0?v=1"), "a step's picture inside its step");
+});

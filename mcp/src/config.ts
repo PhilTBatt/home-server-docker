@@ -8,6 +8,7 @@ export type Config = {
   lockdown?: true;
   places: boolean;
   canvas?: "on" | "jarvis";
+  pictures?: true;
 };
 
 export function readConfig(env: Record<string, string | undefined>): Config {
@@ -20,6 +21,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const lockdown = env.MCP_LOCKDOWN?.trim() || "off";
   const places = env.MCP_PLACES?.trim() || "off";
   const canvas = env.MCP_CANVAS?.trim() || "off";
+  const pictures = env.MCP_PICTURES?.trim() || "off";
   const problems: string[] = [];
 
   if (apiToken === "") problems.push("Missing setting: API_TOKEN");
@@ -31,7 +33,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (lockdown !== "on" && lockdown !== "off") problems.push("MCP_LOCKDOWN must be on or off");
   if (places !== "on" && places !== "off") problems.push("MCP_PLACES must be on or off");
   if (canvas !== "on" && canvas !== "off" && canvas !== "jarvis") problems.push("MCP_CANVAS must be on, off or jarvis");
+  if (pictures !== "on" && pictures !== "off") problems.push("MCP_PICTURES must be on or off");
+  else if (pictures === "on" && canvas !== "on") problems.push("MCP_PICTURES on needs MCP_CANVAS=on: Jarvis's copy never reads pictures");
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}) };
+  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}) };
 }

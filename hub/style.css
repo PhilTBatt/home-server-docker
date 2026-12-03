@@ -3794,6 +3794,56 @@ dialog::backdrop {
   overflow: visible;
 }
 
+.cv-phone-card .cv-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.cv-phone-card .cv-picture-box {
+  display: block;
+  box-sizing: border-box;
+  align-self: flex-start;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 220px;
+  margin: 0;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.cv-phone-card .cv-picture-gone {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.cv-phone-card .cv-picture-words {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-phone-card .cv-caption {
+  overflow-wrap: anywhere;
+}
+
+.cv-phone-card .cv-credit {
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .cv-phone-card .cv-grid {
   stroke: var(--line);
 }
