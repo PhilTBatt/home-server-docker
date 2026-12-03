@@ -125,6 +125,8 @@ test("Jarvis's chats are counted as he starts thinking from rest, once per quest
   assert.equal(tally.day("2026-11-30").jarvis[10], 2);
   assert.equal(tally.day("2026-11-30").pages[10], 1);
   assert.equal(desk.view(at(10, 1)).page?.id, "daymap");
+  desk.openPage("canvas", "jarvis", at(10, 2), 30_000);
+  assert.equal(desk.view(at(10, 2)).page?.shownMs, 30_000, "a page opened for a time keeps its time through the tally");
 });
 
 test("the day map joins the trail, places, legs, games, commits, modes and counts for today; the summary has names, times and counts only", async () => {

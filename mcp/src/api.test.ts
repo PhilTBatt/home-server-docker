@@ -203,3 +203,10 @@ test("createApiGet never sends a body, even if one is passed by mistake", async 
   await (createApiGet(token) as (path: string, body?: Record<string, unknown>) => Promise<unknown>)("/watchers", { kind: "x" });
   assert.equal(fetchMock.mock.calls[0].arguments[1]?.body, undefined);
 });
+
+test("a refusal's problem lines come after its words, each on one line, at most six", async () => {
+  fakeApi(400, JSON.stringify({ error: "That card doesn't fit the format", problems: ["parts[0] is missing items", "title must\nbe at most 60 characters", 7, ...Array.from({ length: 8 }, (_, i) => `line ${i}`)] }));
+  await assert.rejects(createApiPost(token)("/canvas", { version: 1 }), { message: "The API replied 400 to /canvas: That card doesn't fit the format (parts[0] is missing items; title must be at most 60 characters; line 0; line 1; line 2; line 3)" });
+  fakeApi(400, JSON.stringify({ error: "Nope", problems: "not a list" }));
+  await assert.rejects(createApiPost(token)("/canvas", {}), { message: "The API replied 400 to /canvas: Nope" });
+});

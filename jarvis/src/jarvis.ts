@@ -49,6 +49,7 @@ import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
 import { digestFor, digestLine, withDigest } from "./digest.js";
 import { personaLine, readPersona } from "./persona.js";
+import { readWallRules, wallRulesLine } from "./wall-rules.js";
 import { pricesPerMTok } from "./prices.js";
 import { notesFound, notesLine, readSessionNotes } from "./session-notes.js";
 import { startTalk } from "./talk.js";
@@ -138,12 +139,14 @@ try {
   await pageWords?.first(AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)]));
   const builtOn = builtListed(pageWords?.current());
   const paged = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), ...(config.voiceMore === true ? { voiceMore: true } : {}) };
-  const hub = paged === undefined || config.places !== true ? paged : { ...paged, places: true };
+  const placed = paged === undefined || config.places !== true ? paged : { ...paged, places: true };
+  const hub = placed === undefined || config.canvas !== true ? placed : { ...placed, canvas: true };
   const hubNotes: string[] = [];
   hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hub, (note) => hubNotes.push(note)) : undefined;
   const notes = config.sessionNotes ? await readSessionNotes() : null;
   const persona = config.persona === null ? null : await readPersona(config.persona);
   const intro = config.intro ? await readIntro() : null;
+  const wallRules = config.canvas === true ? await readWallRules() : null;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken } });
@@ -174,7 +177,7 @@ try {
     const told = factsTold(atHub);
     const factsChange = !config.liveFacts || hubSwitches === undefined ? undefined : () => told.line(hubSwitches.latest(), relevant);
     const digest = config.digest ? digestFor({ guest }) : null;
-    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock }), digest);
+    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules }), digest);
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);
@@ -246,6 +249,7 @@ try {
   if (notes !== null) process.stdout.write(`${notesLine(notes)}\n`);
   if (config.persona !== null) process.stdout.write(`${personaLine(config.persona, persona)}\n`);
   if (config.intro) process.stdout.write(`${introLine(intro)}\n`);
+  if (config.canvas === true) process.stdout.write(`${wallRulesLine(wallRules)}\n`);
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);

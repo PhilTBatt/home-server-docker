@@ -1,4 +1,4 @@
-import { isPageId, wallPages } from "../wall/pages.js";
+import { cardOnlyPages, isPageId, wallPages } from "../wall/pages.js";
 import type { WallItem } from "../wall/picture.js";
 
 export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end"] as const;
@@ -79,7 +79,7 @@ export function readGesture(body: unknown, touch = false): Gesture | { refused: 
   const kind = given.kind as GestureKind;
   const allowed = new Set(["seq", "kind", ...(kind === "flick-up" ? ["page"] : []), ...(kind === "twist" ? ["turns"] : [])]);
   if (Object.keys(given).some((key) => !allowed.has(key))) return { refused: gestureWrong };
-  if (kind === "flick-up") return isPageId(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
+  if (kind === "flick-up") return isPageId(given.page) && !cardOnlyPages.includes(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
   if (kind === "twist") return isUnit(given.turns) ? { seq: given.seq, kind, turns: given.turns === 0 ? 0 : given.turns } : { refused: twistNeedsTurns };
   return { seq: given.seq, kind };
 }

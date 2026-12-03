@@ -16,9 +16,9 @@ export function talliedDesk(desk: JarvisDesk, tally: DayTally): JarvisDesk {
       last = report.activity;
       return desk.report(report, at);
     },
-    openPage(id, by, at) {
+    openPage(id, by, at, forMs) {
       void tally.add("pages", at);
-      return desk.openPage(id, by, at);
+      return desk.openPage(id, by, at, forMs);
     },
   };
 }

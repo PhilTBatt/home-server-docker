@@ -104,6 +104,7 @@ export type JarvisDesk = {
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   openPage(id: string, by: PageBy, at: number, forMs?: number): number;
   closePage(at: number): boolean;
+  hides?: (id: string, at: number) => boolean;
 };
 
 const nothing: JarvisReport = { activity: "waiting", muted: null, heard: null, said: null, lookUp: null };

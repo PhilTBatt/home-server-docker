@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -63,6 +63,7 @@ import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gamin
 import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { isNotebookPage, notebookView } from "./wall-notebook.js";
 import { isPartyPage, partyView } from "./wall-party.js";
+import { applyTap, captionRoom, cardMostHeight, cardView as canvasView, fitClasses, fitFor, frameMostHeight, guestDrops, isShownCard, newCardState, sentNote, shrunkUnderCaption, tapTargets, valueSize, wallSizes } from "./canvas-card.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
 import { mailView, readMailPage } from "./wall-mail.js";
 import { connectionsFitFive, connectionsView, readConnectionsPage } from "./wall-connections.js";
@@ -116,6 +117,7 @@ fullPages.push("gn-shown");
 fullPages.push("msn-shown");
 fullPages.push("rt-shown");
 fullPages.push("pz-shown");
+fullPages.push("cv-shown");
 export const keepOutMs = 1_000;
 export const roomWaiting = "Building the room in 3D. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
@@ -173,7 +175,7 @@ const shown = new Map();
 const ringSlots = new Map();
 
 /**
- * @typedef {{ kind: "item" | "card" | "fit" | "firefly", key: string, box: import("./wall-cards.js").Box }} Target
+ * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas", key: string, box: import("./wall-cards.js").Box }} Target
  */
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
@@ -784,7 +786,8 @@ function showCard(now) {
   const missionShown = showMission(open, now);
   const notebookShown = showNotebook(open, now);
   const partyShown = showParty(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  const canvasShown = showCanvas(open, now);
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2416,6 +2419,7 @@ function targets() {
     list.push(...pointable(pages.boxes.filter((one) => !one.key.startsWith("so-")), pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
     if (!state.resting) list.push(...state.flies.map((fly, i) => /** @type {Target} */ ({ kind: "firefly", key: String(i), box: fly.box })));
   }
+  list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   return lockedTargets(list, state.picture);
 }
@@ -3157,6 +3161,170 @@ function showDiagnostics(open, now) {
   return true;
 }
 
+export const canvasRetryMs = 5_000;
+
+/** @type {{ opened: import("./wall-cards.js").Opened | null, card: import("./canvas-card.js").ShownCard | null, cardState: import("./canvas-card.js").CardState | null, got: "waiting" | "card" | "none" | "failed", fetchedAt: number, asking: boolean, fittedCaptioned: boolean }} */
+const canvasNow = { opened: null, card: null, cardState: null, got: "waiting", fetchedAt: -Infinity, asking: false, fittedCaptioned: false };
+
+/**
+ * @param {import("./wall-cards.js").Opened} opened
+ */
+async function readCanvas(opened) {
+  canvasNow.asking = true;
+  try {
+    const response = await fetch("/api/wall/canvas", { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    if (refused(response) || canvasNow.opened !== opened) return;
+    const body = response.ok ? await response.json() : null;
+    const card = isShownCard(body?.details) && !guestDrops(body.details, state.picture?.mode) ? body.details : null;
+    if (canvasNow.opened !== opened) return;
+    Object.assign(canvasNow, { card, cardState: card === null ? null : newCardState(card), got: card === null ? (response.ok || response.status === 404 || response.status === 403 ? "none" : "failed") : "card", fetchedAt: Date.now() });
+  } catch {
+    if (canvasNow.opened === opened) Object.assign(canvasNow, { got: "failed", fetchedAt: Date.now() });
+  } finally {
+    canvasNow.asking = false;
+  }
+  render();
+}
+
+function dropCanvasCard() {
+  const opened = canvasNow.opened;
+  Object.assign(canvasNow, { card: null, cardState: null, got: "waiting", fetchedAt: -Infinity });
+  if (opened !== null && !canvasNow.asking) void readCanvas(opened);
+}
+
+/**
+ * @param {import("./canvas-card.js").ShownCard} card
+ * @param {import("./canvas-card.js").AnswerBody} answer
+ */
+async function sendCanvasAnswer(card, answer) {
+  let status = 0;
+  try {
+    const response = await fetch("/api/canvas/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answer), cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    if (refused(response)) return;
+    status = response.status;
+  } catch {
+    status = 0;
+  }
+  if (canvasNow.card === card && canvasNow.cardState !== null) canvasNow.cardState = { ...canvasNow.cardState, note: sentNote(status) };
+  render();
+}
+
+/**
+ * @param {import("./canvas-card.js").Tap} tap
+ */
+function tapCanvas(tap) {
+  const card = canvasNow.card;
+  const before = canvasNow.cardState;
+  if (card === null || before === null) return;
+  const done = applyTap(card, before, tap);
+  canvasNow.cardState = done.state;
+  if (done.answer !== null) void sendCanvasAnswer(card, done.answer);
+  render();
+}
+
+/**
+ * @param {string} key
+ */
+function tapCanvasKey(key) {
+  const found = [...byId("cv-box").querySelectorAll("[data-cv-tap]")].find((element) => element instanceof HTMLElement && element.dataset.cvTap === key);
+  if (found instanceof HTMLElement) found.click();
+}
+
+/**
+ * @param {HTMLElement} element
+ * @returns {import("./wall-cards.js").Box}
+ */
+function boxInStage(element) {
+  let left = 0;
+  let top = 0;
+  /** @type {Element | null} */
+  let at = element;
+  while (at instanceof HTMLElement && at !== stage) {
+    left += at.offsetLeft;
+    top += at.offsetTop;
+    at = at.offsetParent;
+  }
+  return { left, top, width: element.offsetWidth, height: element.offsetHeight };
+}
+
+/**
+ * @param {HTMLElement} holder
+ * @param {boolean} captioned
+ */
+function fitCanvas(holder, captioned) {
+  canvasNow.fittedCaptioned = captioned;
+  for (const value of holder.querySelectorAll(".cv-value")) {
+    value.classList.remove("cv-value-1", "cv-value-2", "cv-value-3");
+    const size = valueSize(value.textContent ?? "");
+    if (size !== "") value.classList.add(size);
+  }
+  const fit = fitFor((one, underCaption) => {
+    holder.classList.remove(...fitClasses);
+    if (one !== "") holder.classList.add(one);
+    const card = holder.querySelector(".cv-card");
+    const frame = holder.querySelector(".cv-frame");
+    return card instanceof HTMLElement && frame instanceof HTMLElement && (underCaption ? frame.offsetHeight > captionRoom : card.offsetHeight > cardMostHeight || frame.offsetHeight > frameMostHeight);
+  }, captioned);
+  holder.classList.remove(...fitClasses);
+  if (fit !== "") holder.classList.add(fit);
+}
+
+function forgetCanvasDrawing() {
+  const loaded = preactPages.loaded("wall-canvas-view");
+  if (isCanvasDrawer(loaded)) loaded.forgetCanvas(byId("cv-box"));
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showCanvas(open, now) {
+  const box = byId("canvas");
+  const holder = byId("cv-box");
+  if (open === null || open.page.id !== "canvas") {
+    Object.assign(canvasNow, { opened: null, card: null, cardState: null, got: "waiting" });
+    stage.classList.remove("cv-shown");
+    box.hidden = true;
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      forgetCanvasDrawing();
+      holder.replaceChildren();
+    }
+    return false;
+  }
+  if (canvasNow.opened !== open) {
+    Object.assign(canvasNow, { opened: open, card: null, cardState: null, got: "waiting", fetchedAt: -Infinity });
+    void readCanvas(open);
+  } else if (canvasNow.got === "failed" && !canvasNow.asking && now - canvasNow.fetchedAt >= canvasRetryMs) void readCanvas(open);
+  stage.classList.add("cv-shown");
+  box.hidden = false;
+  const card = canvasNow.card;
+  const cardState = canvasNow.cardState;
+  if (card === null || cardState === null) {
+    const words = canvasNow.got === "failed" ? "The card couldn't be read from the hub just now." : canvasNow.got === "none" ? "That card isn't on the wall any more." : "";
+    if (box.dataset.shown !== `empty ${words}`) {
+      box.dataset.shown = `empty ${words}`;
+      forgetCanvasDrawing();
+      holder.replaceChildren(line("cv-empty", words));
+    }
+    return true;
+  }
+  const views = preactPages.viewsFor(state.picture, "wall-canvas-view");
+  const drawer = isCanvasDrawer(views) ? views : null;
+  const view = canvasView(card, cardState, { startedAt: canvasNow.fetchedAt - card.ageMs, now: Date.now() }, wallSizes);
+  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  if (drawer !== null) {
+    drawer.drawCanvas(holder, view, tapCanvas);
+    fitCanvas(holder, document.body.classList.contains("captioned"));
+    return true;
+  }
+  holder.replaceChildren(line("cv-empty", "Loading the card. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
+  return true;
+}
+
 /**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
@@ -3526,6 +3694,7 @@ function openReached(now) {
     return;
   }
   if (reached?.kind === "card") pages.opened = null;
+  if (reached?.kind === "canvas") tapCanvasKey(reached.key);
   if (reached?.kind === "item") {
     const item = state.picture?.items.find((one) => one.key === reached.key);
     const next = item === undefined ? null : openHere(item, pages.privateNow, now);
@@ -4236,6 +4405,7 @@ export function render() {
   const words = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
   caption.hidden = words === null;
   document.body.classList.toggle("captioned", words !== null);
+  if (canvasNow.card !== null && !byId("canvas").hidden && canvasNow.fittedCaptioned !== (words !== null)) fitCanvas(byId("cv-box"), words !== null);
   if (words !== null) {
     setText(byId("caption-who"), words.who === "you" ? "You said" : words.who === "them" ? "Heard" : "Jarvis");
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
@@ -4636,6 +4806,7 @@ async function followPicture(signal) {
       const backBefore = { sky: state.picture?.sky === true, bedtime: state.picture !== null && bedtimeLook(modeLook(state.picture)) };
       state.picture = picture;
       Object.assign(detail, guestUnseen(detail, picture.mode));
+      if (guestDrops(canvasNow.card, picture.mode)) dropCanvasCard();
       if (backWakes(backBefore, { sky: picture.sky === true, bedtime: bedtimeLook(look) })) nightBack.wake.abort();
       if (isLowPower(picture) !== lowBefore) lowPowerChanged();
       achievements = sparksArrived(achievements, isWallSparks(picture.sparks) ? picture.sparks : null);
@@ -4996,6 +5167,9 @@ document.addEventListener("visibilitychange", () => {
   byId("explorer-page").classList.toggle("es-paused", document.hidden);
 });
 document.addEventListener("visibilitychange", () => void castAwakeAgain());
+byId("cv-box").addEventListener("load", () => {
+  if (canvasNow.card !== null) fitCanvas(byId("cv-box"), document.body.classList.contains("captioned"));
+}, true);
 document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement === null) void stopCast();
 });

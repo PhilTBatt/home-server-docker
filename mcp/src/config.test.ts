@@ -79,3 +79,10 @@ test("MCP_PLACES is off unless it's on, and anything else stops start-up", () =>
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_PLACES: "off" }).places, false);
   assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_PLACES: "yes" }), { message: "MCP_PLACES must be on or off" });
 });
+
+test("MCP_CANVAS is off unless it's on, or jarvis for Jarvis's copy, and anything else stops start-up", () => {
+  assert.ok(!("canvas" in readConfig({ API_TOKEN: token, MCP_ACTIONS: "off" })), "left out, the config is as it was");
+  assert.ok(!("canvas" in readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_CANVAS: "off" })));
+  for (const value of ["on", "jarvis"] as const) assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_CANVAS: value }).canvas, value);
+  for (const value of ["yes", "On", "claude"]) assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_CANVAS: value }), { message: "MCP_CANVAS must be on, off or jarvis" }, value);
+});

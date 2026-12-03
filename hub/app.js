@@ -19,6 +19,7 @@ import { loadFootball, showFootball } from "./football-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { loadParts, showParts } from "./parts-card.js";
 import { loadParty, showParty } from "./party-card.js";
+import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -139,6 +140,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [parts]
  * @property {boolean} [tvs]
  * @property {boolean} [party]
+ * @property {boolean} [canvas]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
@@ -1797,6 +1799,7 @@ function modeButton(mode, label, current) {
  * @param {ModeNow} now
  */
 function showModeNow(now) {
+  canvasMode(now.mode);
   modeNow.textContent = modeText(now);
   modeButtons.replaceChildren(...modeChoices.map(([mode, label]) => modeButton(mode, label, now.mode === mode)));
 }
@@ -2517,6 +2520,7 @@ function showHome(features) {
   else if (features.labNotebook === true && !byId("tab-notebook").hidden) notebookTab.shown();
   showParts(features.parts === true);
   showParty(features.party === true);
+  showCanvasCard(features.canvas === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   commuteCard.hidden = features.commute !== true;
@@ -2550,6 +2554,7 @@ function refreshHome() {
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();
   if (knownFeatures.parts === true) loadParts();
   if (knownFeatures.party === true) loadParty();
+  if (knownFeatures.canvas === true) loadCanvasCards();
   if (knownFeatures.events === true) loadToday();
   if (playTimeOn !== false) loadPlayTime();
   if (knownFeatures.commute === true) loadCommute();

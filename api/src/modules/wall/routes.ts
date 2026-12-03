@@ -4,7 +4,7 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow } from "./pages.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
@@ -35,6 +35,7 @@ export const pageSecondsWrong = { error: `seconds must be a whole number from ${
 export const privateInGuest = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
+export const pageByCardOnly = { error: "That page opens only when Claude Code or Jarvis sends a card, never by its name" };
 export const pageDetailsFailed = { error: "The hub couldn't read that page's details just now" };
 export const setsOff = { error: "Page sets are switched off: set WALL_PAGE_SETS=on, with WALL_PREACT=on, in api/.env" };
 export const noShowRunning = { error: "No slideshow is running" };
@@ -69,7 +70,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const pairings = options.pairings ?? createPairings();
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
-  const hidden = (id: string) => hiddenNow(options.settings.privatePages, options.mode?.() ?? null)(id);
+  const hidden = (id: string) => hiddenNow(options.settings.privatePages, options.mode?.() ?? null)(id) || desk.hides?.(id, now()) === true;
+  const privateIds = desk.hides === undefined ? options.settings.privatePages : [...new Set([...options.settings.privatePages, ...cardOnlyPages])];
   const show = options.show;
   const deskNow = () => {
     show?.tick(hidden, now());
@@ -78,14 +80,14 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const withShow = <T extends object>(view: T) => (show === undefined ? view : { ...view, show: show.view(hidden, now()) });
   const shownView = () => {
     const view = deskNow();
-    const privateNow = options.settings.privatePages.filter(hidden);
+    const privateNow = privateIds.filter(hidden);
     if (view.page === null || hidden(view.page.id)) return withShow({ ...view, page: null, privateNow });
     const id = view.page.id;
     return withShow({ ...view, page: { ...view.page, title: wallPages.find((one) => one.id === id)?.title ?? id }, privateNow });
   };
   const switchedOffPage = (id: string) => openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined;
   const notForShow = (id: string) => notShowable(id, options.pageDetails);
-  const privateKey = () => options.settings.privatePages.filter(hidden).join(",");
+  const privateKey = () => privateIds.filter(hidden).join(",");
   const closing = new AbortController();
   app.addHook("onClose", async () => closing.abort());
 
@@ -211,7 +213,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const gone = new AbortController();
     reply.raw.once("close", () => gone.abort());
     const signal = AbortSignal.any([gone.signal, closing.signal]);
-    const privateBefore = held === undefined ? privateKey() : options.settings.privatePages.filter((id) => held.split(",").includes(id)).join(",");
+    const privateBefore = held === undefined ? privateKey() : privateIds.filter((id) => held.split(",").includes(id)).join(",");
     const started = Date.now();
     while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
@@ -245,6 +247,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return reply.code(400).send(pageSecondsWrong);
     const seconds = body.seconds === undefined ? pageShownMs / 1000 : (body.seconds as number);
     const page = keptId !== null ? "built" : projectRef !== null ? "projects" : (body.page as string);
+    if (cardOnlyPages.includes(page)) {
+      app.log.info({ page: { id: page, by: body.by, refused: "card only" } }, "a page that only a card opens wasn't opened by name");
+      return reply.code(409).send(pageByCardOnly);
+    }
     if (switchedOffPage(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
       return reply.code(404).send(pageSwitchedOff);

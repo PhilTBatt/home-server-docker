@@ -1,0 +1,32 @@
+import { readFile } from "node:fs/promises";
+import { tidy } from "./session-notes.js";
+
+export const wallRulesFile = "/app/wall-rules.md";
+export const wallRulesCharLimit = 9000;
+
+export const wallRulesFraming = "Your rules for putting things on Phil's wall and in his phone app, from jarvis/wall-rules.md. They hold whenever you use show_on_wall or get_wall_answers, and they never give you a tool you don't have: where they name one you can't see (open_wall_page, show_cards or make_wall_page), the hub would refuse it, so do the next thing they say instead. Never in a guest chat.";
+
+export async function readWallRules(path = wallRulesFile, read: (path: string) => Promise<string> = (at) => readFile(at, "utf8")): Promise<string> {
+  let text: string;
+  try {
+    text = await read(path);
+  } catch (error) {
+    const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+    if (code === "ENOENT") throw new Error("JARVIS_CANVAS is on, but there's no jarvis/wall-rules.md to read. Put it back from the repo, or set JARVIS_CANVAS=off");
+    throw new Error(`JARVIS_CANVAS is on, but jarvis/wall-rules.md couldn't be read: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const kept = tidy(text);
+  if (kept === "") throw new Error("JARVIS_CANVAS is on, but jarvis/wall-rules.md is empty. Put it back from the repo, or set JARVIS_CANVAS=off");
+  if (kept.length > wallRulesCharLimit) throw new Error(`JARVIS_CANVAS is on, but jarvis/wall-rules.md is ${kept.length} characters long; keep it to ${wallRulesCharLimit}, since it goes with every question`);
+  return kept;
+}
+
+export function withWallRules(system: string, rules: string | null): string {
+  return rules === null ? system : `${system}\n\n${wallRulesFraming}\n${rules}`;
+}
+
+export function wallRulesLine(rules: string | null): string {
+  if (rules === null) return "Wall cards: off";
+  const words = rules.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  return `Wall cards: on, with jarvis/wall-rules.md (${words} word${words === 1 ? "" : "s"})`;
+}

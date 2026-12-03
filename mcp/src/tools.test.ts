@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
-import { buildServer, readTools } from "./tools.js";
+import { buildServer, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
 
 type Reply = {
@@ -147,14 +147,14 @@ function fakeApi(data: unknown = { ok: true, problems: [] }) {
   return { get, post, remove, calls };
 }
 
-async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, places = false) {
+async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, places = false, canvas: CanvasTools = "off") {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore, undefined, places).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore, undefined, places, canvas).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -1808,4 +1808,65 @@ test("party_playing refuses a name the hub would refuse before asking, and party
   for (const words of [/It only keeps a record of what's played: it starts nothing/, /PARTY/]) assert.match(tools.find((one) => one.name === "party_playing")?.description ?? "", words);
   for (const bad of [{ name: "" }, { name: "<b>" }, { name: "x".repeat(41) }, {}]) assert.ok(refused(await callTool("party_playing", bad)), JSON.stringify(bad));
   assert.deepEqual(fake.calls, []);
+});
+
+test("show_on_wall and get_wall_answers are offered only with MCP_CANVAS on (or jarvis, for Jarvis's copy), with or without the actions, after the wall's tools and before the actions", async () => {
+  for (const actions of [false, true]) {
+    const off = (await (await connect(fakeApi(), actions)).listTools()).map((tool) => tool.name);
+    assert.ok(!off.includes("show_on_wall") && !off.includes("get_wall_answers"), `off, with actions ${actions}`);
+    for (const canvas of ["on", "jarvis"] as const) {
+      const names = (await (await connect(fakeApi(), actions, false, false, false, false, false, canvas)).listTools()).map((tool) => tool.name);
+      assert.deepEqual(names.filter((name) => !off.includes(name)), ["show_on_wall", "get_wall_answers"], `${canvas}, with actions ${actions}`);
+      assert.equal(names.indexOf("show_on_wall"), names.indexOf("get_wrapped") + 1, "straight after the reads, before any action");
+    }
+  }
+  const withWall = (await (await connect(fakeApi(), true, true, true, true, true, true, "jarvis")).listTools()).map((tool) => tool.name);
+  assert.deepEqual(withWall.slice(withWall.indexOf("start_slideshow"), withWall.indexOf("start_slideshow") + 4), ["start_slideshow", "control_slideshow", "show_on_wall", "get_wall_answers"]);
+});
+
+test("show_on_wall sends the envelope to POST /canvas exactly as given, odd fields and wrong types too, and gives back the hub's answer", async () => {
+  const envelope = { version: 1, kind: "card", id: "shopping-list", title: "Shopping list", from: "claude-code", showOn: ["wall", "phone"], seconds: "120", private: false, body: { parts: [{ type: "list", items: ["Milk", "Bread"], url: "x" }] }, extra: { kept: true } };
+  const fake = fakeApi({ shown: { wall: true, phone: true }, id: "shopping-list", seconds: 120 });
+  const { callTool } = await connect(fake, false, false, false, false, false, false, "on");
+  const reply = await callTool("show_on_wall", envelope);
+  assert.deepEqual(fake.calls, [`POST /canvas ${JSON.stringify(envelope)}`]);
+  assert.deepEqual(JSON.parse((reply.result as CallResult).content[0].text), { shown: { wall: true, phone: true }, id: "shopping-list", seconds: 120 });
+  const image = { ...envelope, body: { parts: [{ type: "image", mime: "image/png", file: "disk-week.png", alt: "A line", caption: "Disk" }] } };
+  const again = fakeApi();
+  await (await connect(again, false, false, false, false, false, false, "on")).callTool("show_on_wall", image);
+  assert.deepEqual(again.calls, [`POST /canvas ${JSON.stringify(image)}`], "a picture's file is passed on untouched: reading it is a later patch's");
+});
+
+test("a refused card comes back with the hub's words and each problem line", async () => {
+  const refusing: ApiPost = async () => {
+    throw new Error("The API replied 400 to /canvas: That card doesn't fit the format (parts[0].items[2] must be plain text: no tags, entities, markdown, links or hidden characters)");
+  };
+  const { callTool } = await connect({ get: fakeApi().get, post: refusing }, false, false, false, false, false, false, "on");
+  const reply = await callTool("show_on_wall", { version: 1 });
+  assert.ok(refused(reply));
+  assert.match(JSON.stringify(reply), /parts\[0\]\.items\[2\] must be plain text/);
+});
+
+test("get_wall_answers reads GET /canvas/answers, with after only when given, and refuses an after that isn't a whole number without calling the API", async () => {
+  const fake = fakeApi({ answers: [], last: 0 });
+  const { callTool } = await connect(fake, false, false, false, false, false, false, "jarvis");
+  await callTool("get_wall_answers", {});
+  await callTool("get_wall_answers", { after: 12 });
+  for (const after of [-1, 1.5, "3"]) assert.ok(refused(await callTool("get_wall_answers", { after })), String(after));
+  assert.deepEqual(fake.calls, ["GET /canvas/answers", "GET /canvas/answers?after=12"]);
+});
+
+test("Claude Code's descriptions say what the hub refuses, that taps are never a yes and their switches; Jarvis's are shorter, since his rules carry the detail", async () => {
+  const claude = await (await connect(fakeApi(), true, false, false, false, false, false, "on")).listTools();
+  const show = claude.find((tool) => tool.name === "show_on_wall")?.description ?? "";
+  const answers = claude.find((tool) => tool.name === "get_wall_answers")?.description ?? "";
+  for (const words of [/from claude-code/, /unchanged/, /guests included/, /400, with a line for each problem/, /a page or a picture \(not switched on yet\)/, /403/, /guest mode/, /429/, /never Phil's yes/, /CANVAS on the hub and MCP_CANVAS here/, /404 while CANVAS is off/, /\.claude\/skills\/wall/]) assert.match(show, words);
+  for (const words of [/never Phil's yes for anything that restarts, deletes, buys, sends or changes a setting/, /right, which the hub works out/, /only reads/, /newest 50/, /404 while CANVAS is off/]) assert.match(answers, words);
+  const jarvis = await (await connect(fakeApi(), true, false, false, false, false, false, "jarvis")).listTools();
+  assert.equal(jarvis.find((tool) => tool.name === "show_on_wall")?.description, jarvisCanvasTools.show);
+  assert.equal(jarvis.find((tool) => tool.name === "get_wall_answers")?.description, jarvisCanvasTools.answers);
+  assert.ok(jarvisCanvasTools.show.length < canvasTools.show.description.length / 2 && jarvisCanvasTools.answers.length < canvasTools.answers.description.length / 2);
+  assert.match(jarvisCanvasTools.answers, /never anyone's yes/);
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { ask: string[]; allow: string[] } };
+  for (const name of ["show_on_wall", "get_wall_answers"]) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`) && !settings.permissions.ask.includes(`mcp__hub__${name}`), `${name} only shows or reads, so it's allowed without asking`);
 });

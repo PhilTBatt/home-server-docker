@@ -21,6 +21,7 @@ import { withLiveFacts } from "./live-facts.js";
 import { withFactsChange, type FeaturesEvent } from "./hub-features.js";
 import { withIntro } from "./intro.js";
 import { withPersona } from "./persona.js";
+import { withWallRules } from "./wall-rules.js";
 import { withNotes, type SessionNotes } from "./session-notes.js";
 import { heardFrom, talkWord, type Heard, type Sent, type Talk } from "./talk.js";
 import { trainSay, type TrainEvent, type TrainNews } from "./train-news.js";
@@ -99,10 +100,10 @@ export function withClock(system: string, on: boolean): string {
   return on ? `${system}\n\n${clockNote}` : system;
 }
 
-export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean };
+export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null };
 
 export function systemFor(base: string, parts: SystemParts): string {
-  return withNotes(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(base, parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.notes);
+  return withNotes(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.notes);
 }
 export const engineNames: Record<Engine, string> = {
   sdk: "the Agent SDK",

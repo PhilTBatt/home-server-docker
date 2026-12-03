@@ -94,3 +94,27 @@ test("MCP_LOCKDOWN is off unless on, and anything else is refused", () => {
   assert.equal(readConfig({ API_TOKEN: "t", MCP_ACTIONS: "off", MCP_LOCKDOWN: "on" }).lockdown, true);
   assert.throws(() => readConfig({ API_TOKEN: "t", MCP_ACTIONS: "off", MCP_LOCKDOWN: "yes" }), /MCP_LOCKDOWN must be on or off/);
 });
+
+test("while locked, show_on_wall and get_wall_answers are refused too, before the hub is asked", async () => {
+  const api = fakeApi();
+  const [client, serverSide] = InMemoryTransport.createLinkedPair();
+  const waiting = new Map<number, (reply: Reply) => void>();
+  client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
+  await buildServer(api.get, api.post, false, api.get, async () => ({}), false, false, false, false, async () => "locked", false, "on").connect(serverSide);
+  await client.start();
+  let nextId = 1;
+  const request = (method: string, params: Record<string, unknown> = {}) => {
+    const id = nextId++;
+    return new Promise<Reply>((resolve) => {
+      waiting.set(id, resolve);
+      void client.send({ jsonrpc: "2.0", id, method, params });
+    });
+  };
+  await request("initialize", { protocolVersion: LATEST_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } });
+  await client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  for (const [name, args] of [["show_on_wall", { version: 1 }], ["get_wall_answers", {}]] as const) {
+    const reply = await request("tools/call", { name, arguments: args });
+    assert.equal(reply.result?.content[0].text, lockedToolWhy, name);
+  }
+  assert.deepEqual(api.calls, []);
+});

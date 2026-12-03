@@ -18,6 +18,7 @@ test("a gesture is one of the six kinds, with a page only on a flick up and turn
   assert.deepEqual(readGesture({ seq: 5, kind: "twist", turns: -0.25 }), { seq: 5, kind: "twist", turns: -0.25 });
   assert.deepEqual(readGesture({ seq: 4, kind: "flick-up" }), { refused: flickNeedsPage });
   assert.deepEqual(readGesture({ seq: 4, kind: "flick-up", page: "nowhere" }), { refused: flickNeedsPage });
+  assert.deepEqual(readGesture({ seq: 4, kind: "flick-up", page: "canvas" }), { refused: flickNeedsPage }, "the card page opens only for a card, never by its name");
   assert.deepEqual(readGesture({ seq: 5, kind: "twist" }), { refused: twistNeedsTurns });
   assert.deepEqual(readGesture({ seq: 5, kind: "twist", turns: 1.5 }), { refused: twistNeedsTurns });
   for (const body of [null, { seq: 1 }, { seq: 1, kind: "wave" }, { seq: 1, kind: "Tap" }, { seq: -1, kind: "tap" }, { seq: 1, kind: "tap", page: "server" }, { seq: 1, kind: "tap", turns: 0.5 }, { seq: 1, kind: "flick-up", page: "server", turns: 0.1 }, { seq: 1, kind: "twist", turns: 0.1, page: "server" }, { seq: 1, kind: "hold-start", extra: true }]) {

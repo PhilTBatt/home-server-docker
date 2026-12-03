@@ -37,6 +37,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_SESSIONS: onOff(config.sessions),
     JARVIS_ACHIEVEMENTS: onOff(config.achievements === true),
     JARVIS_PLACES: onOff(config.places === true),
+    JARVIS_CANVAS: onOff(config.canvas === true),
     JARVIS_RECAP_SUNDAY: onOff(config.recapSunday === true),
     JARVIS_DIGEST: onOff(config.digest),
     JARVIS_PHONE: onOff(config.phone),

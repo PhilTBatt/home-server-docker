@@ -3625,3 +3625,307 @@ dialog::backdrop {
 #party-music-tools[hidden] {
   display: none;
 }
+
+.cv-list-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cv-phone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+  min-width: 0;
+}
+
+.cv-phone-card .cv-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-phone-card .cv-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.cv-phone-card .cv-from {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.cv-phone-card .cv-main,
+.cv-phone-card .cv-beside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cv-phone-card .cv-line {
+  display: block;
+}
+
+.cv-phone-card .cv-heading,
+.cv-phone-card .cv-step-heading {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1rem;
+}
+
+.cv-phone-card .cv-text,
+.cv-phone-card .cv-note,
+.cv-phone-card .cv-question,
+.cv-phone-card .cv-prompt,
+.cv-phone-card .cv-step-text,
+.cv-phone-card .cv-feedback,
+.cv-phone-card .cv-explain,
+.cv-phone-card .cv-verdict,
+.cv-phone-card .cv-more,
+.cv-phone-card .cv-chart-note,
+.cv-phone-card .cv-chart {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-phone-card .cv-note,
+.cv-phone-card .cv-more,
+.cv-phone-card .cv-chart-note,
+.cv-phone-card .cv-number-note,
+.cv-phone-card .cv-change-label,
+.cv-phone-card .cv-quiz-count,
+.cv-phone-card .cv-step-count,
+.cv-phone-card .cv-feedback,
+.cv-phone-card .cv-explain {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.cv-phone-card .cv-number {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-phone-card .cv-number-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.cv-phone-card .cv-value {
+  font-family: var(--heading);
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.cv-phone-card .cv-value-2 {
+  font-size: 1.4rem;
+}
+
+.cv-phone-card .cv-value-3 {
+  font-size: 1.1rem;
+}
+
+.cv-phone-card .cv-change {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cv-phone-card .cv-good .cv-change,
+.cv-phone-card .cv-good .cv-verdict {
+  color: var(--mint);
+}
+
+.cv-phone-card .cv-bad .cv-change,
+.cv-phone-card .cv-bad .cv-verdict {
+  color: var(--warm);
+}
+
+.cv-phone-card .cv-list {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.cv-phone-card .cv-item,
+.cv-phone-card .cv-td,
+.cv-phone-card .cv-th {
+  overflow-wrap: anywhere;
+}
+
+.cv-phone-card .cv-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.cv-phone-card .cv-th {
+  text-align: left;
+  color: var(--muted);
+  padding: 0 8px 2px 0;
+}
+
+.cv-phone-card .cv-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.cv-phone-card .cv-td {
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+}
+
+.cv-phone-card .cv-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.cv-phone-card .cv-grid {
+  stroke: var(--line);
+}
+
+.cv-phone-card .cv-axis {
+  fill: var(--muted);
+}
+
+.cv-phone-card .cv-s1 {
+  --cv-c: var(--accent);
+}
+
+.cv-phone-card .cv-s2 {
+  --cv-c: var(--blue);
+}
+
+.cv-phone-card .cv-s3 {
+  --cv-c: var(--yellow);
+}
+
+.cv-phone-card .cv-path {
+  fill: none;
+  stroke: var(--cv-c);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cv-phone-card .cv-dot,
+.cv-phone-card .cv-bar {
+  fill: var(--cv-c);
+}
+
+.cv-phone-card .cv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 0.85rem;
+}
+
+.cv-phone-card .cv-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+  background: var(--cv-c);
+}
+
+.cv-phone-card .cv-timer {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-phone-card .cv-clock {
+  font-family: var(--mono);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-phone-card .cv-done .cv-clock {
+  color: var(--mint);
+}
+
+.cv-phone-card .cv-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cv-phone-card .cv-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.cv-phone-card .cv-box {
+  display: inline-flex;
+  flex: 0 0 22px;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  border: 2px solid var(--muted);
+  border-radius: 6px;
+  color: #000;
+}
+
+.cv-phone-card .cv-ticked .cv-box {
+  border-color: var(--mint);
+  background: var(--mint);
+}
+
+.cv-phone-card .cv-ticked .cv-check-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.cv-phone-card .cv-quiz-top,
+.cv-phone-card .cv-button-row,
+.cv-phone-card .cv-step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv-phone-card .cv-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cv-phone-card .cv-option {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.cv-phone-card .cv-picked {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #000;
+}
+
+.cv-phone-card .cv-summary,
+.cv-phone-card .cv-finished {
+  font-weight: 600;
+  color: var(--mint);
+}

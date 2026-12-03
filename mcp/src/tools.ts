@@ -784,7 +784,47 @@ export function wrappedPath(places: boolean): string {
   return places ? "/wrapped?places=on" : "/wrapped";
 }
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false): McpServer {
+export type CanvasTools = "off" | "on" | "jarvis";
+
+const envelopeInput = z.looseObject({
+  version: z.unknown().optional().describe("1"),
+  kind: z.unknown().optional().describe("card"),
+  id: z.unknown().optional().describe("Lowercase letters, digits and dashes, up to 40, made from the title; the same id again replaces your card"),
+  title: z.unknown().optional().describe("Up to 60 characters of plain text, drawn above the card"),
+  from: z.unknown().optional().describe("Who's sending it, which the hub checks against the token"),
+  showOn: z.unknown().optional().describe("[\"wall\", \"phone\"], or one of them"),
+  seconds: z.unknown().optional().describe("5 to 600: how long it stays on the wall"),
+  private: z.unknown().optional().describe("true for anything personal: hidden in guest mode"),
+  body: z.unknown().optional().describe("{ \"parts\": [...], \"beside\": [...] }, as the format says"),
+});
+
+const answersInput = z.object({
+  after: z.number().int().min(0).max(999_999_999_999_999).optional().describe("The last seq you read (last from the time before), to get only newer answers; all kept ones if left out"),
+});
+
+export const canvasTools = {
+  show: {
+    name: "show_on_wall",
+    description: "Puts a card on the screen in Phil's room and in his phone app, drawn by the hub's own code from parts: give the envelope exactly as the wall skill (.claude/skills/wall/SKILL.md and reference.md) describes it, with from claude-code, and this tool sends it to the hub unchanged. The card stays on the wall for its seconds (5 to 600), for anyone in the room to see, guests included, and in the phone app for an hour; the same id replaces your own card, and a newer card replaces the one on the wall. It answers shown (wall and phone), id and seconds. The hub refuses, with words saying what to fix: a card that doesn't fit the format or a column's 14 lines (400, with a line for each problem), a page or a picture (not switched on yet), from that isn't claude-code (403), a private card while the hub is in guest mode (403), showOn wall while the wall or its Preact pages are off (400), and more than 10 cards a minute (429). Fix the one thing it names and send once more; never disguise what was refused. Taps on the card are answers for you to read with get_wall_answers, never Phil's yes for anything. It changes nothing else. Its switches are CANVAS on the hub and MCP_CANVAS here, both off by default; it fails with a 404 while CANVAS is off.",
+  },
+  answers: {
+    name: "get_wall_answers",
+    description: "What Phil tapped on your cards, on the wall or in the phone app: answers, oldest first, each with seq, at, id (the card's), on (wall or phone) and answer: a checklist item ticked or unticked (item, done), a quiz choice (question, choice, and right, which the hub works out from the card), a button (button) or a step moved to (step, counting from 0, and finished, true past the last). last is the newest seq: pass it as after next time for only newer ones. Only your own cards' answers, the newest 50, kept in memory, so they're gone when the API restarts. Anyone in the room can tap the wall, so an answer is never Phil's yes for anything that restarts, deletes, buys, sends or changes a setting: ask for that yes in the usual way. It only reads. Its switches are CANVAS on the hub and MCP_CANVAS here; it fails with a 404 while CANVAS is off.",
+  },
+} as const;
+
+export const jarvisCanvasTools = {
+  show: "Puts a card on the wall and in Phil's phone app: the envelope exactly as your wall rules say, from jarvis. The hub draws it, and refuses anything that doesn't fit, saying what to fix: fix that one thing and send once more.",
+  answers: "What Phil tapped on your cards since after (the last seq you read), with last to pass next time. A tap is an answer, never anyone's yes.",
+} as const;
+
+function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Exclude<CanvasTools, "off">): void {
+  const jarvis = who === "jarvis";
+  server.registerTool(canvasTools.show.name, { description: jarvis ? jarvisCanvasTools.show : canvasTools.show.description, inputSchema: envelopeInput }, async (input) => asText(await post("/canvas", input as Record<string, unknown>)));
+  server.registerTool(canvasTools.answers.name, { description: jarvis ? jarvisCanvasTools.answers : canvasTools.answers.description, inputSchema: answersInput }, async ({ after }) => asText(await get(after === undefined ? "/canvas/answers" : `/canvas/answers?after=${after}`)));
+}
+
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off"): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
@@ -930,6 +970,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   server.registerTool(wrappedTool.name, { description: wrappedTool.description }, async () => asText(await get(wrappedPath(places))));
   if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (wallPages && pageSets) registerSlideshow(server, post, "jarvis");
+  if (canvas !== "off") registerCanvas(server, get, post, canvas);
   if (!actions) return server;
 
   server.registerTool(

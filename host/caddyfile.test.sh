@@ -92,7 +92,7 @@ check "the hub's pages have no script written inside them, which the policy woul
 check "no style written inside them" "0" "$(cat "$hub"/*.html | grep -ciE '<style|style=')"
 check "no on... handlers written in them" "0" "$(cat "$hub"/*.html | grep -ciE '\son[a-z]+=')"
 check "nothing loaded from another site" "0" "$(cat "$hub"/*.html | grep -ciE '(src|href)="(https?:)?//')"
-check "no javascript: addresses" "0" "$(cat "$hub"/*.html "$hub"/*.js | grep -ci 'javascript:')"
+check "no javascript: addresses" "0" "$(cat "$hub"/*.html $(ls "$hub"/*.js | grep -v '\.test\.js$') | grep -ci 'javascript:')"
 check "the hub's code never builds code from text" "0" "$(cat "$hub"/*.js | grep -cE '\beval\(|new Function\(|setTimeout\("|setInterval\("')"
 check "and never sets a style or handler attribute, which the policy would block" "0" "$(cat "$hub"/*.js | grep -ciE 'setAttribute\("(style|on[a-z]+)"')"
 

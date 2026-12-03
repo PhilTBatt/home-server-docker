@@ -19,6 +19,7 @@ export const hubBuiltTools = ["show_cards"];
 export const hubSlideshowTools = ["start_slideshow", "control_slideshow"];
 export const hubVoiceMoreTools = ["open_wall_page_for", "wall_back"];
 export const hubPlacesTools = ["get_places", "get_day_map"];
+export const hubCanvasTools = ["show_on_wall", "get_wall_answers"];
 export const defaultMusicYes: MusicYes = "changes";
 export const notDoneNote = "Phil didn't say yes, so it wasn't done";
 export const hubApiUrl = "http://api:3000";
@@ -27,14 +28,14 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
 }
 
 export function actionsEnv(server: HubServer): Record<string, string> {
-  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.lockdown === true ? { MCP_LOCKDOWN: "on" } : {}), ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}) } : {}), ...(server.places === true ? { MCP_PLACES: "on" } : {}) };
+  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.lockdown === true ? { MCP_LOCKDOWN: "on" } : {}), ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}) } : {}), ...(server.places === true ? { MCP_PLACES: "on" } : {}), ...(server.canvas === true ? { MCP_CANVAS: "jarvis" } : {}) };
 }
 
 export function hubServerEnv(server: HubServer): Record<string, string> {
@@ -45,8 +46,8 @@ export function hubWallToolsFor(server: Pick<HubServer, "wallPages" | "builtPage
   return server.wallPages === true ? [...hubWallTools, ...(server.builtPages === true ? hubBuiltTools : []), ...(server.pageSets === true ? hubSlideshowTools : []), ...(server.voiceMore === true ? hubVoiceMoreTools : [])] : [];
 }
 
-export function hubSwitchedReadTools(server: Pick<HubServer, "deckbuilder">): string[] {
-  return server.deckbuilder === true ? hubDeckbuilderTools : [];
+export function hubSwitchedReadTools(server: Pick<HubServer, "deckbuilder" | "canvas">): string[] {
+  return [...(server.deckbuilder === true ? hubDeckbuilderTools : []), ...(server.canvas === true ? hubCanvasTools : [])];
 }
 
 export function allowedHubTools(server: HubServer): string[] {

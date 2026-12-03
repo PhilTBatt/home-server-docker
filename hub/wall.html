@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="wall-party.css">
     <link rel="stylesheet" href="wall-diagnostics.css">
     <link rel="stylesheet" href="wall-mission.css">
+    <link rel="stylesheet" href="wall-canvas.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -556,6 +557,10 @@
         <div id="nbw-cards" class="nbw-cards"></div>
         <p id="nbw-note" class="nbw-note"></p>
         <span class="nbw-time" aria-hidden="true"><span id="nbw-left" class="nbw-left"></span></span>
+      </section>
+
+      <section id="canvas" class="cv-page" aria-label="A card from Claude" hidden>
+        <div id="cv-box" class="cv-holder"></div>
       </section>
 
       <section id="calendar" class="cal-page" aria-label="Your calendar" hidden>
