@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { extraCardIds, isSecurityPage, knockAngles, ringRadii, securityCentre, securityNote, securityView } from "./wall-security.js";
 
@@ -104,4 +105,18 @@ test("the cards make room for the updates card when it's there", () => {
   assert.deepEqual(view.cards.map((card) => card.id), ["ways", "keys", "risky", "secrets", "today", "running", "updates"]);
   assert.equal(view.look, "\u00b7 3 things to look at");
   assert.equal(view.quiet, "All quiet", "updates to look at never make it less quiet: that's wrong tokens only");
+});
+
+test("a Keys card with Jarvis's own token is a fourth row the page takes, and the sheet keeps any four-row card's title and rows inside it, as for the backups card", () => {
+  const good = page();
+  const keys = ["Hub token \u00b7 everything", "Wall token \u00b7 reads the wall", "Login guard", "Jarvis's token \u00b7 everything"].map((k) => ({ k, v: "Set", tone: "good" }));
+  assert.equal(isSecurityPage({ ...good, cards: good.cards.map((card) => (card.id === "keys" ? { ...card, rows: keys } : card)) }), true);
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => ({ selectors: rule[1].split(",").map((one) => one.trim()), body: rule[2] }));
+  const ruleFor = (/** @type {string} */ selector) => rules.filter((rule) => rule.selectors.includes(selector)).map((rule) => rule.body).join("");
+  for (const id of ["running", "keys"]) {
+    assert.match(ruleFor(`.sec-card.c-${id} .sec-card-title`), /flex-shrink: 0;/, id);
+    assert.match(ruleFor(`.sec-card.c-${id} .sec-row:first-of-type:nth-last-of-type(4) ~ .sec-row`), /margin-top: -4px;/, id);
+    assert.match(ruleFor(`.sec-card.c-${id} .sec-row:first-of-type:nth-last-of-type(4)`), /padding-bottom: 3px;/, id);
+  }
 });

@@ -947,5 +947,65 @@ ears_on off push
 run sound-test > /dev/null
 check "the sound test never needs ears or its token" "$sound_run | card=1 group=$(group 1) token=|" "$(tail -n 1 "$work/docker.log")|$(cat "$work/docker.log.ears" 2> /dev/null)"
 
+own_line="Jarvis is using his own token, JARVIS_API_TOKEN from api/.env."
+jarvis_token=jarvis-test-token-0123456789abcdef0123
+
+fresh
+printf 'API_TOKEN=hub-test-token\nJARVIS_API_TOKEN=%s\n' "$jarvis_token" > "$work/repo/api/.env"
+output=$(run)
+check "with JARVIS_API_TOKEN set, Jarvis is handed it as API_TOKEN instead of the hub's token" "docker compose run --rm -e API_TOKEN jarvis | card= group= token=$jarvis_token" "$(cat "$work/docker.log")"
+check_has "and the script says he's using his own token" "$own_line" "$output"
+check "without printing either token" "0" "$(grep -c -e "$jarvis_token" -e hub-test-token <<< "$output")"
+check "and neither is ever on a command line" "0" "$(sed 's/ | card=.*$//' "$work/docker.log" | grep -c -e "$jarvis_token" -e hub-test-token)"
+
+fresh
+printf 'JARVIS_API_TOKEN=%s\nAPI_TOKEN=hub-test-token\n' "$jarvis_token" > "$work/repo/api/.env"
+voice_on
+run > /dev/null
+check "with the voice on, the chat gets Jarvis's own token too, whichever line comes first" "$voice_run | card=1 group=$(group 1) token=$jarvis_token" "$(grep ' run --rm ' "$work/docker.log")"
+check "and only the chat is given it" "1" "$(grep -c "token=$jarvis_token" "$work/docker.log")"
+
+fresh
+printf 'API_TOKEN=hub-test-token\nJARVIS_API_TOKEN=%s\n' "$jarvis_token" > "$work/repo/api/.env"
+ears_on off wake
+run > /dev/null
+check "with ears on, the chat gets Jarvis's own token alongside ears's" "$talk_run | card= group= token=$jarvis_token" "$(cat "$work/docker.log")"
+
+for line in "JARVIS_API_TOKEN=" "#JARVIS_API_TOKEN=$jarvis_token" "MY_JARVIS_API_TOKEN=$jarvis_token" "JARVIS_API_TOKEN_OLD=$jarvis_token"; do
+  fresh
+  printf 'API_TOKEN=hub-test-token\n%s\n' "$line" > "$work/repo/api/.env"
+  output=$(run)
+  check "a JARVIS_API_TOKEN line that's empty, commented out or not exactly that setting falls back to API_TOKEN: $line" "$plain_run" "$(cat "$work/docker.log")"
+  check "and says nothing about his own token: $line" "0" "$(grep -c "own token" <<< "$output")"
+done
+
+for line in "JARVIS_API_TOKEN=\"$jarvis_token\"" "JARVIS_API_TOKEN='$jarvis_token'" "JARVIS_API_TOKEN=$jarvis_token # Jarvis's own" " JARVIS_API_TOKEN=$jarvis_token" "JARVIS_API_TOKEN=$jarvis_token"$'\r'; do
+  fresh
+  printf 'API_TOKEN=hub-test-token\n%s\n' "$line" > "$work/repo/api/.env"
+  run > /dev/null
+  check "a JARVIS_API_TOKEN line is read as Compose reads it, quotes, a comment, a leading space and a Windows line ending taken off: $(printf '%q' "$line")" "docker compose run --rm -e API_TOKEN jarvis | card= group= token=$jarvis_token" "$(cat "$work/docker.log")"
+done
+
+fresh
+printf 'API_TOKEN=hub-test-token\nJARVIS_API_TOKEN=old-jarvis-token-0123456789abcdef01\nJARVIS_API_TOKEN=%s\n' "$jarvis_token" > "$work/repo/api/.env"
+run > /dev/null
+check "if JARVIS_API_TOKEN is set twice, the last one counts" "docker compose run --rm -e API_TOKEN jarvis | card= group= token=$jarvis_token" "$(cat "$work/docker.log")"
+
+fresh
+printf 'JARVIS_API_TOKEN=%s\n' "$jarvis_token" > "$work/repo/api/.env"
+run > /dev/null
+check "with only JARVIS_API_TOKEN in api/.env, Jarvis still starts with it" "docker compose run --rm -e API_TOKEN jarvis | card= group= token=$jarvis_token" "$(cat "$work/docker.log")"
+
+fresh
+printf 'API_TOKEN=hub-test-token\n' > "$work/repo/api/.env"
+output=$(run)
+check "with no JARVIS_API_TOKEN, Jarvis starts with API_TOKEN exactly as before" "$plain_run" "$(cat "$work/docker.log")"
+check "saying nothing about his own token" "0" "$(grep -c "own token" <<< "$output")"
+
+fresh
+printf 'API_TOKEN=hub-test-token\nJARVIS_API_TOKEN=%s\n' "$jarvis_token" > "$work/repo/api/.env"
+run sound-test > /dev/null
+check "the sound test never needs either token" "$sound_run | card=1 group=$(group 1) token=" "$(tail -n 1 "$work/docker.log")"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

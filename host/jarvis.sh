@@ -131,7 +131,12 @@ if [ "$ears" != off ]; then
   fi
 fi
 
-token=$(grep '^API_TOKEN=' api/.env | cut -d= -f2)
+token=$(setting JARVIS_API_TOKEN api/.env | tr -d '\r')
+if [ -n "$token" ]; then
+  echo "Jarvis is using his own token, JARVIS_API_TOKEN from api/.env."
+else
+  token=$(grep '^API_TOKEN=' api/.env | cut -d= -f2)
+fi
 if [ -z "$token" ]; then
   echo "No API_TOKEN found in api/.env." >&2
   exit 1

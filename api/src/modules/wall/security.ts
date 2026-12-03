@@ -21,7 +21,7 @@ export type SecurityPage = { kind: "security"; quiet: boolean; wrong: number; lo
 export type TallyKind = "token" | "login" | "pairing";
 export type TallyView = { token: number; login: number; pairing: number; since: string | null };
 export type Tally = { add(kind: TallyKind, at: Date): void; view(at: Date): TallyView };
-export type SecurityInput = { guard: boolean; wallOn: boolean; tally: TallyView; backup: BackupState | null; bootAt: Date | null; apiAt: Date; now: Date; updates?: UpdatesRead | null; backupStaleDays?: number };
+export type SecurityInput = { guard: boolean; wallOn: boolean; tally: TallyView; backup: BackupState | null; bootAt: Date | null; apiAt: Date; now: Date; updates?: UpdatesRead | null; backupStaleDays?: number; jarvisToken?: boolean };
 
 export function createTally(startedAt: Date): Tally {
   let day = londonNow(startedAt).day;
@@ -86,7 +86,7 @@ export function updatesCard(updates: UpdatesRead | null, now: Date): SecurityCar
 }
 
 export function securityPage(input: SecurityInput): SecurityPage {
-  const { guard, wallOn, tally, backup, bootAt, apiAt, now, updates, backupStaleDays } = input;
+  const { guard, wallOn, tally, backup, bootAt, apiAt, now, updates, backupStaleDays, jarvisToken } = input;
   const tokens = tally.token + tally.login;
   const wrong = tokens + tally.pairing;
   const named = (list: string[]) => (list.length === 0 ? "None" : list.join(", "));
@@ -117,6 +117,7 @@ export function securityPage(input: SecurityInput): SecurityPage {
         { k: "Hub token · everything", v: "Set", tone: "good" },
         { k: "Wall token · reads the wall", v: wallOn ? "Set" : "Wall off", tone: wallOn ? "good" : "plain" },
         { k: "Login guard", v: guard ? "On" : "Off", tone: guard ? "good" : "warn" },
+        ...(jarvisToken === true ? [{ k: "Jarvis's token · everything", v: "Set", tone: "good" as const }] : []),
       ],
       look: false,
     },

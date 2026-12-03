@@ -110,6 +110,23 @@ test("a screen with the wall's token sees the household's events while the hub's
   assert.equal(wallReach(() => "normal"), "home");
 });
 
+test("with JARVIS_API_TOKEN set, Jarvis's own token reads the events as the owner, as the hub's does, but never from a cookie", async () => {
+  const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
+  const feed = createEventFeed({ store: emptyStore(), now: () => new Date("2026-11-28T10:00:00.000Z") });
+  await feed.load();
+  feed.post("session.waiting", { name: "docker" });
+  const app = await buildApp({ logger: false, config: { ...config, jarvisToken }, events: feed, modes: modesAt("normal") });
+  for (const url of ["/events/today", "/events/feed?after=-1"]) {
+    const own = await app.inject({ method: "GET", url, headers: { authorization: `Bearer ${jarvisToken}` } });
+    assert.deepEqual([own.statusCode, own.json().reach, kinds(own.json())], [200, "owner", ["session.waiting"]], url);
+    assert.equal((await app.inject({ method: "GET", url, cookies: { hub_token: jarvisToken } })).statusCode, 401, url);
+    const screen = await app.inject({ method: "GET", url, cookies: { ...wallCookie, hub_token: jarvisToken } });
+    assert.deepEqual([screen.statusCode, screen.json().reach], [200, "home"], `${url}: a screen holding Jarvis's token as a cookie still only gets the screen's reach`);
+  }
+  const unset = await buildApp({ logger: false, config, events: feed, modes: modesAt("normal") });
+  assert.equal((await unset.inject({ method: "GET", url: "/events/today", headers: { authorization: `Bearer ${jarvisToken}` } })).statusCode, 401, "unset, the same token opens nothing");
+});
+
 test("asking for a narrower reach narrows it, and asking for a wider one never widens it", async () => {
   const { app } = await appWith({ mode: "guest" });
   const reachOf = async (headers: Record<string, string>, asked: string) => (await app.inject({ method: "GET", url: `/events/today?for=${asked}`, headers })).json().reach;

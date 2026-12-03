@@ -936,6 +936,36 @@ test("the wall's token can't be the hub's own token", () => {
   );
 });
 
+test("JARVIS_API_TOKEN is left out unless set, so with it unset the settings are exactly as before", () => {
+  assert.equal("jarvisToken" in readConfig(complete), false);
+  assert.deepEqual(readConfig({ ...complete, JARVIS_API_TOKEN: "" }), readConfig(complete));
+  const token = "j".repeat(48);
+  assert.equal(readConfig({ ...complete, JARVIS_API_TOKEN: token }).jarvisToken, token);
+  assert.equal(readConfig({ ...complete, JARVIS_API_TOKEN: "k".repeat(32) }).jarvisToken, "k".repeat(32));
+  assert.equal(readConfig({ ...complete, JARVIS_API_TOKEN: "l".repeat(200) }).jarvisToken, "l".repeat(200));
+  assert.equal(readConfig({ ...complete, JARVIS_API_TOKEN: "a=b#c!d~".repeat(4) }).jarvisToken, "a=b#c!d~".repeat(4));
+});
+
+test("JARVIS_API_TOKEN must be 32 to 200 printable characters with no spaces, and the error never repeats it", () => {
+  for (const bad of ["short-token", "m".repeat(31), `${"a".repeat(20)} ${"b".repeat(20)}`, "x".repeat(201), `${"c".repeat(31)}\u00e9`, ` ${"d".repeat(40)}`, `${"e".repeat(40)}\t`]) {
+    assert.throws(() => readConfig({ ...complete, JARVIS_API_TOKEN: bad }), (error: Error) => {
+      assert.equal(error.message, "Settings in api/.env with a value that isn't allowed: JARVIS_API_TOKEN (32 to 200 printable characters with no spaces, like what openssl rand -hex 24 prints)");
+      assert.ok(!error.message.includes(bad));
+      return true;
+    });
+  }
+});
+
+test("JARVIS_API_TOKEN can't be the hub's, the wall's, the game's or the phone's location token, even one that's switched off", () => {
+  const same = "s".repeat(40);
+  const refusal = "JARVIS_API_TOKEN (a different token from API_TOKEN, WALL_TOKEN, DECKBUILDER_TOKEN and LOCATION_TOKEN, since it tells the hub a request is Jarvis's)";
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: same, JARVIS_API_TOKEN: same }), (error: Error) => error.message === `Settings in api/.env with a value that isn't allowed: ${refusal}`);
+  for (const other of [{ WALL_TOKEN: same }, { WALL: "off", WALL_TOKEN: same }, { DECKBUILDER: "on", DECKBUILDER_TOKEN: same }, { DECKBUILDER_TOKEN: same }, { LOCATION: "on", LOCATION_TOKEN: same }, { LOCATION_TOKEN: same }]) {
+    assert.throws(() => readConfig({ ...complete, ...other, JARVIS_API_TOKEN: same }), (error: Error) => error.message.includes(refusal) && !error.message.includes(same), JSON.stringify(Object.keys(other)));
+  }
+  assert.equal(readConfig({ ...complete, DECKBUILDER_TOKEN: "t".repeat(40), LOCATION_TOKEN: "u".repeat(40), JARVIS_API_TOKEN: same }).jarvisToken, same);
+});
+
 test("the wall is named among what's switched off", () => {
   assert.ok(switchedOff(readConfig({ ...complete, WALL: "off" }).features).includes("the wall"));
   assert.ok(!switchedOff(readConfig(complete).features).includes("the wall"));

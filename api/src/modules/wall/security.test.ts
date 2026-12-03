@@ -52,6 +52,19 @@ test("wrong tokens and codes today show on the tokens ring and the today card, w
   assert.equal(rowOf(securityPage({ ...base, tally: { token: 12345, login: 0, pairing: 0, since: null } }), "today", "Wrong tokens tried")?.v, "12,345");
 });
 
+test("with Jarvis's own token set, the keys card says so as a fourth row, never the token; unset, the page is exactly as before", () => {
+  const page = securityPage({ ...base, jarvisToken: true });
+  assert.deepEqual(page.cards.find((card) => card.id === "keys")?.rows, [
+    { k: "Hub token · everything", v: "Set", tone: "good" },
+    { k: "Wall token · reads the wall", v: "Set", tone: "good" },
+    { k: "Login guard", v: "On", tone: "good" },
+    { k: "Jarvis's token · everything", v: "Set", tone: "good" },
+  ]);
+  assert.deepEqual([page.look, page.cards.find((card) => card.id === "keys")?.look], [2, false]);
+  assert.deepEqual(securityPage({ ...base, jarvisToken: false }), securityPage(base));
+  assert.equal(securityPage(base).cards.find((card) => card.id === "keys")?.rows.length, 3);
+});
+
 test("the login guard off is something to look at, on the Caddy ring and the keys card", () => {
   const page = securityPage({ ...base, guard: false });
   assert.deepEqual(page.rings.find((ring) => ring.id === "caddy"), { id: "caddy", label: "Caddy · login guard off", tone: "warn" });

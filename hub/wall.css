@@ -3499,12 +3499,15 @@ body.morning-on .caption {
   color: var(--yellow);
 }
 
-.sec-card.c-running .sec-card-title {
+.sec-card.c-running .sec-card-title,
+.sec-card.c-keys .sec-card-title {
   flex-shrink: 0;
 }
 
 .sec-card.c-running .sec-row:first-of-type:nth-last-of-type(4),
-.sec-card.c-running .sec-row:first-of-type:nth-last-of-type(4) ~ .sec-row {
+.sec-card.c-running .sec-row:first-of-type:nth-last-of-type(4) ~ .sec-row,
+.sec-card.c-keys .sec-row:first-of-type:nth-last-of-type(4),
+.sec-card.c-keys .sec-row:first-of-type:nth-last-of-type(4) ~ .sec-row {
   margin-top: -4px;
   padding-bottom: 3px;
 }

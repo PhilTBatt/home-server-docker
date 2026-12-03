@@ -27,6 +27,7 @@ import { createGoogleAuth } from "./modules/google/auth.js";
 import type { CalendarRead } from "./modules/google/calendar.js";
 import type { GoogleParts } from "./modules/google/setup.js";
 import { standInSettings } from "./modules/google/stand-in.js";
+import type { Projector } from "./modules/projector/projector.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -311,6 +312,124 @@ test("an empty token setting keeps the lock shut", async () => {
   assert.equal(noToken.statusCode, 401);
   assert.equal(emptyBearer.statusCode, 401);
   assert.notEqual(emptyLogin.statusCode, 200);
+});
+
+const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
+const jarvisHeader = { authorization: `Bearer ${jarvisToken}` };
+
+async function callerApp(settings: Partial<Config> = {}) {
+  const counted: string[] = [];
+  const tally = { add: (kind: "token" | "login" | "pairing") => void counted.push(kind), view: () => ({ token: 0, login: 0, pairing: 0, since: null }) };
+  const loginSessions = createLoginSessions({ file: join(await mkdtemp(join(tmpdir(), "hub-app-callers-")), "sessions.json") });
+  const app = await buildRealApp({ logger: false, config: { ...config, ...settings }, tally, loginSessions });
+  const seen: string[] = [];
+  app.addHook("onResponse", async (request) => void seen.push(request.caller));
+  return { app, counted, seen };
+}
+
+test("with JARVIS_API_TOKEN set, Jarvis's token opens what the hub's token opens as a Bearer header, and each request says whose it was", async () => {
+  const { app, counted, seen } = await callerApp({ jarvisToken });
+  for (const [method, url] of [["GET", "/health"], ["GET", "/system/features"], ["GET", "/memory/inbox"], ["GET", "/auth/sessions"]] as const) {
+    const jarvis = await app.inject({ method, url, headers: jarvisHeader });
+    const hub = await app.inject({ method, url, headers: goodHeader });
+    assert.equal(jarvis.statusCode, hub.statusCode, `${method} ${url}`);
+    assert.notEqual(jarvis.statusCode, 401, `${method} ${url}`);
+  }
+  assert.deepEqual(seen, ["jarvis", "hub", "jarvis", "hub", "jarvis", "hub", "jarvis", "hub"]);
+  assert.equal((await app.inject({ method: "GET", url: "/no-such-route", headers: jarvisHeader })).statusCode, 404, "an unknown route is a 404 for Jarvis's token, as for the hub's");
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: goodCookie })).statusCode, 200);
+  assert.equal(seen.at(-1), "login", "the hub_token cookie is a browser's login");
+  assert.deepEqual(counted, [], "neither token is counted as a wrong one");
+  const keysOf = async (one: typeof app) => (await one.inject({ method: "GET", url: "/wall/pages/security", cookies: { wall_token: config.wall.token } })).json().details.cards.find((card: { id: string }) => card.id === "keys").rows;
+  assert.deepEqual((await keysOf(app)).at(-1), { k: "Jarvis's token \u00b7 everything", v: "Set", tone: "good" }, "the security page says Jarvis has his own token, never the token");
+  assert.ok(!JSON.stringify(await keysOf(app)).includes(jarvisToken));
+  assert.deepEqual((await keysOf((await callerApp()).app)).map((row: { k: string }) => row.k), ["Hub token \u00b7 everything", "Wall token \u00b7 reads the wall", "Login guard"], "unset, the Keys card is as before");
+});
+
+test("Jarvis's token is never taken as the hub_token cookie, the wall's cookie or at login, and each is refused and counted like any wrong token", async () => {
+  const { app, counted, seen } = await callerApp({ jarvisToken });
+  const cookie = await app.inject({ method: "GET", url: "/health", cookies: { hub_token: jarvisToken } });
+  assert.deepEqual([cookie.statusCode, cookie.json()], [401, { error: "Unauthorized" }]);
+  assert.equal((await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: jarvisToken } })).statusCode, 401);
+  const login = await app.inject({ method: "POST", url: "/auth/login", payload: { token: jarvisToken } });
+  assert.deepEqual([login.statusCode, login.headers["set-cookie"]], [401, undefined]);
+  assert.deepEqual(counted, ["token", "token", "login"]);
+  assert.deepEqual(seen, ["none", "none", "none"]);
+  const bad = await app.inject({ method: "GET", url: "/health", headers: { authorization: `Bearer ${jarvisToken}x` }, cookies: goodCookie });
+  assert.equal(bad.statusCode, 401, "a wrong header still isn't rescued by a good cookie");
+});
+
+test("with LOGIN_GUARD on, a login with Jarvis's token is a wrong token that counts towards the pause, and with logins per device on his Bearer token still works", async () => {
+  const guarded = await buildRealApp({ logger: false, config: { ...config, jarvisToken, login: { guard: true } } });
+  for (let i = 0; i < 10; i++) {
+    const wrong = await guarded.inject({ method: "POST", url: "/auth/login", headers: { "x-forwarded-proto": "https" }, payload: { token: jarvisToken } });
+    assert.equal(wrong.statusCode, 401, `try ${i + 1}`);
+  }
+  assert.equal((await guarded.inject({ method: "POST", url: "/auth/login", headers: { "x-forwarded-proto": "https" }, payload: { token: "test-token" } })).statusCode, 429, "ten logins with Jarvis's token pause logins, the right one too");
+  assert.equal((await guarded.inject({ method: "GET", url: "/health", headers: jarvisHeader })).statusCode, 200);
+  const sessions = await callerApp({ jarvisToken, login: { guard: false, sessions: true } });
+  assert.equal((await sessions.app.inject({ method: "GET", url: "/health", headers: jarvisHeader })).statusCode, 200);
+  assert.equal((await sessions.app.inject({ method: "GET", url: "/health", cookies: { hub_session: jarvisToken } })).statusCode, 401);
+  assert.deepEqual(sessions.seen, ["jarvis", "none"]);
+});
+
+test("with JARVIS_API_TOKEN unset, nothing changes: the same token opens nothing, and the hub's token, a login, the wall's token and the open routes are marked as before", async () => {
+  const { app, counted, seen } = await callerApp();
+  assert.equal((await app.inject({ method: "GET", url: "/health", headers: jarvisHeader })).statusCode, 401);
+  assert.deepEqual(counted, ["token"]);
+  assert.equal((await app.inject({ method: "GET", url: "/health", headers: goodHeader })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: goodCookie })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: config.wall.token } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${config.wall.token}` } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/auth/logout" })).statusCode, 200);
+  assert.deepEqual(seen, ["none", "hub", "login", "wall", "wall", "none"]);
+  const sessions = await callerApp({ login: { guard: false, sessions: true } });
+  const made = await sessions.app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+  const held = made.cookies.find((one) => one.name === "hub_session")?.value ?? "";
+  assert.equal((await sessions.app.inject({ method: "GET", url: "/health", cookies: { hub_session: held } })).statusCode, 200);
+  assert.deepEqual(sessions.seen, ["none", "login"]);
+});
+
+test("the deckbuilder's and the phone's location tokens are marked as theirs, and still open only their own routes", async () => {
+  const gameToken = "test-game-token-0123456789abcdef01234";
+  const placeToken = "test-place-token-0123456789abcdef0123";
+  const { app, seen } = await callerApp({ jarvisToken, deckbuilder: { on: true, token: gameToken }, location: { on: true, token: placeToken, keepDays: 90, home: false } });
+  const game = await app.inject({ method: "GET", url: "/deckbuilder/cards", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "https" } });
+  assert.notEqual(game.statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/deckbuilder/cards", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "http" } })).statusCode, 403);
+  assert.equal((await app.inject({ method: "GET", url: "/health", headers: { authorization: `Bearer ${gameToken}` } })).statusCode, 401);
+  const place = await app.inject({ method: "POST", url: "/location/positions", headers: { authorization: `Bearer ${placeToken}` }, payload: {} });
+  assert.notEqual(place.statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/health", headers: { authorization: `Bearer ${placeToken}` } })).statusCode, 401);
+  assert.deepEqual(seen, ["deckbuilder", "none", "none", "location", "none"]);
+});
+
+test("strict checking: a route with a schema refuses text where true or false belongs, an unknown field and null, rather than quietly changing or dropping them", async () => {
+  const powered: boolean[] = [];
+  const remote = { start: async () => {}, status: () => ({ paired: true, pairedAt: null, busy: null, on: null, onSeenAt: null, problem: null }), pair: () => "started", code: async () => "paired", power: async (on: boolean) => (powered.push(on), { sent: true, was: !on, on }), forget: async () => {}, close: () => {} } as unknown as Projector;
+  const app = await buildRealApp({ logger: false, config, projector: remote });
+  for (const payload of [{ on: "true" }, { on: "false" }, { on: 1 }, { on: 0 }, { on: null }, { on: [true] }, { on: true, extra: 1 }, { on: false, private: null }]) {
+    const response = await app.inject({ method: "POST", url: "/projector/power", headers: goodHeader, payload });
+    assert.equal(response.statusCode, 400, JSON.stringify(payload));
+  }
+  assert.deepEqual(powered, [], "nothing refused ever reached the projector");
+  const fine = await app.inject({ method: "POST", url: "/projector/power", headers: goodHeader, payload: { on: true } });
+  assert.deepEqual([fine.statusCode, powered], [200, [true]]);
+  const code = await app.inject({ method: "POST", url: "/projector/pair/code", headers: goodHeader, payload: { code: 123456 } });
+  assert.equal(code.statusCode, 400, "a number where text belongs isn't turned into text");
+});
+
+test("strict checking: a missing or null number is a 400, never 0, and a number sent as text isn't read as one", async () => {
+  const set: Array<[number, string | undefined]> = [];
+  const client = { volume: async (percent: number, device: string | undefined) => (set.push([percent, device]), { done: true }) } as unknown as SpotifyParts["client"];
+  const app = await buildRealApp({ logger: false, config, spotify: { auth: {} as SpotifyParts["auth"], client } });
+  for (const payload of [{ percent: null }, { percent: "50" }, { percent: "" }, { percent: false }, { percent: 50, device: null }, { percent: 50, extra: "x" }, {}]) {
+    const response = await app.inject({ method: "POST", url: "/spotify/volume", headers: goodHeader, payload });
+    assert.equal(response.statusCode, 400, JSON.stringify(payload));
+  }
+  assert.deepEqual(set, []);
+  assert.equal((await app.inject({ method: "POST", url: "/spotify/volume", headers: goodHeader, payload: { percent: 50 } })).statusCode, 200);
+  assert.deepEqual(set, [[50, undefined]]);
 });
 
 test("the media module gets its keys from the settings it's given", async () => {
