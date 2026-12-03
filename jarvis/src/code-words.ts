@@ -44,6 +44,10 @@ export const keptPagePattern = /^kept[a-l]$/;
 export function builtListed(pages: readonly WallPageWords[] | null | undefined): boolean {
   return pages?.some((page) => page.id === "built") === true;
 }
+export type WallPageList = WallPageWords[] & { claudePages?: true };
+export function claudePagesListed(pages: readonly WallPageWords[] | null | undefined): boolean {
+  return (pages as WallPageList | null | undefined)?.claudePages === true;
+}
 export const serverWords = ["server check", "check the server", "how's the server", "how is the server", "how's the server doing", "how is the server doing", "is the server ok", "is the server okay"];
 export const explainWords = ["what's wrong with the server", "what is wrong with the server", "what's up with the server", "what is up with the server", "what's the matter with the server", "what is the matter with the server", "explain the server's problem", "explain the server problem", "explain the problem with the server", "explain the server"];
 const serverAfter = fillersAfter.split("|").filter((word) => word !== "ok" && word !== "okay").join("|");
@@ -77,7 +81,7 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
     if (show !== null) return show;
     if (backWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "back" };
     const built = builtListed(pages);
-    if (built && keepWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "keep page" };
+    if ((built || claudePagesListed(pages)) && keepWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "keep page" };
     const forget = built && !/\?\s*$/.test(text) ? /^forget (?:the )?(.+?) page$/.exec(request) : null;
     const forgotten = forget === null ? undefined : pages.find((page) => keptPagePattern.test(page.id) && page.say.includes(`show me the ${forget[1].replace(/^the /, "")} page`));
     if (forgotten !== undefined) return { kind: "forget page", id: forgotten.id };
@@ -221,13 +225,14 @@ const sayPattern = /^[a-z][a-z' ]{2,60}[a-z]$/;
 
 export function readWallPages(fields: Record<string, unknown>): WallPageWords[] | null {
   if (!Array.isArray(fields.pages) || fields.pages.length > 50) return null;
-  const pages: WallPageWords[] = [];
+  const pages: WallPageList = [];
   for (const page of fields.pages as unknown[]) {
     if (typeof page !== "object" || page === null) return null;
     const { id, title, say, private: hidden } = page as Record<string, unknown>;
     if (typeof id !== "string" || !pageIdPattern.test(id) || typeof title !== "string" || title.length === 0 || title.length > 60 || !Array.isArray(say) || say.length > 10 || !say.every((words) => typeof words === "string" && sayPattern.test(words))) return null;
     pages.push({ id, title: title.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " "), say: say as string[], private: hidden === true });
   }
+  if (fields.claudePages === true) pages.claudePages = true;
   return pages;
 }
 

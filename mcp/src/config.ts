@@ -9,6 +9,7 @@ export type Config = {
   places: boolean;
   canvas?: "on" | "jarvis";
   pictures?: true;
+  pages?: true;
 };
 
 export function readConfig(env: Record<string, string | undefined>): Config {
@@ -22,6 +23,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const places = env.MCP_PLACES?.trim() || "off";
   const canvas = env.MCP_CANVAS?.trim() || "off";
   const pictures = env.MCP_PICTURES?.trim() || "off";
+  const pages = env.MCP_PAGES?.trim() || "off";
   const problems: string[] = [];
 
   if (apiToken === "") problems.push("Missing setting: API_TOKEN");
@@ -35,7 +37,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (canvas !== "on" && canvas !== "off" && canvas !== "jarvis") problems.push("MCP_CANVAS must be on, off or jarvis");
   if (pictures !== "on" && pictures !== "off") problems.push("MCP_PICTURES must be on or off");
   else if (pictures === "on" && canvas !== "on") problems.push("MCP_PICTURES on needs MCP_CANVAS=on: Jarvis's copy never reads pictures");
+  if (pages !== "on" && pages !== "off") problems.push("MCP_PAGES must be on or off");
+  else if (pages === "on" && canvas !== "on") problems.push("MCP_PAGES on needs MCP_CANVAS=on: pages come from Claude Code only");
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}) };
+  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}), ...(pages === "on" && canvas === "on" ? { pages: true as const } : {}) };
 }

@@ -78,14 +78,16 @@ check "and passes /api/ to the API" "1" "$(grep -cx '		reverse_proxy api:3000' <
 check "and serves the hub folder" "1" "$(grep -cx '		root \* /srv/hub' <<< "$secure")"
 check "with any file called caddy-root.crt hidden, whatever path asks for it, and the hub's packages, page sources and build settings too, so only what's built is served" "1" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cx '			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json')"
 
-policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
 check "the https site sends the content security policy" "1" "$(grep -cxF "		Content-Security-Policy \"$policy\"" <<< "$secure")"
 check "and nosniff" "1" "$(grep -cx '		X-Content-Type-Options "nosniff"' <<< "$secure")"
 check "and refuses being shown in a frame" "1" "$(grep -cx '		X-Frame-Options "DENY"' <<< "$secure")"
 check "and sends no referrer" "1" "$(grep -cx '		Referrer-Policy "no-referrer"' <<< "$secure")"
 check "the headers are in one header block, applying to the whole site" "1" "$(grep -cx '	header {' <<< "$secure")"
 check "no policy allows inline code or eval" "0" "$(grep -cE "unsafe-inline|unsafe-eval|unsafe-hashes|'strict-dynamic'" "$caddyfile")"
-check "no policy lets the page load from anywhere but itself" "0" "$(grep -E '^		Content-Security-Policy' "$caddyfile" | grep -cE 'https?:|\*|data:|blob:')"
+check "no policy lets the page load from anywhere but itself, apart from framing the sandbox's pages" "0" "$(grep -E '^		Content-Security-Policy' "$caddyfile" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE 'https?:|\*|data:|blob:')"
+check "the only frame the hub may hold is the sandbox's, named once" "1" "$(grep -oE 'frame-src [^;"]*' "$caddyfile" | grep -cx 'frame-src https://sandbox.home')"
+check "and no other site's policy names a frame source" "1" "$(grep -c 'frame-src' "$caddyfile")"
 
 hub="$repo/hub"
 check "the hub's pages have no script written inside them, which the policy would block" "0" "$(grep -hiE '<script' "$hub"/*.html | grep -civ ' src=')"
@@ -141,6 +143,17 @@ print(services["caddy"]["environment"].get("LOCATION_LAN"), repr(services["api"]
 fi
 
 check "api.home still answers on plain http for the server's own scripts" "1" "$(grep -cx 'http://api.home, https://api.home {' "$caddyfile")"
+
+sandbox=$(site "https://sandbox.home")
+check "the sandbox for pages from Claude has an https site of its own" "1" "$(grep -cx 'https://sandbox.home {' "$caddyfile")"
+check "and no other site names it, with or without a scheme" "1|0|0" "$(sites_naming 'https://sandbox.home')|$(sites_naming 'http://sandbox.home')|$(sites_naming 'sandbox.home')"
+check "it uses Caddy's own certificate authority, like the hub" "1" "$(grep -cx '	tls internal' <<< "$sandbox")"
+check "only its page path reaches the API" "1|1" "$(grep -A1 -x '	handle @page {' <<< "$sandbox" | grep -cx '		reverse_proxy api:3000')|$(grep -c 'reverse_proxy' <<< "$sandbox")"
+check "and only a GET for a 24-hex key, so nothing else that names a key reaches the API's log" "	@page {|		method GET|		path_regexp ^/p/[0-9a-f]{24}\$|	}" "$(grep -A3 -x '	@page {' <<< "$sandbox" | paste -sd '|')"
+check "with that one matcher and no other" "1|0" "$(grep -c '^	@' <<< "$sandbox")|$(grep -cE '^	handle /' <<< "$sandbox")"
+check "and everything else is a 404" "1" "$(grep -A1 -x '	handle {' <<< "$sandbox" | grep -cx '		respond 404')"
+check "it never sends the hub's headers, whose frame-ancestors 'none' and X-Frame-Options DENY would stop the frame: the API sends the page's own" "0" "$(grep -cE 'header|X-Frame-Options|frame-ancestors|Content-Security-Policy' <<< "$sandbox")"
+check "and it serves no files of its own" "0" "$(grep -cE 'file_server|root ' <<< "$sandbox")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

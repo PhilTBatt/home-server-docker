@@ -32,6 +32,7 @@ const shownSources = {
   labNotebook: (config: Config) => config.labNotebook?.on === true,
   party: (config: Config) => config.party?.on === true,
   canvas: (config: Config) => config.canvas?.on === true,
+  canvasPages: (config: Config) => config.canvas?.pages === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

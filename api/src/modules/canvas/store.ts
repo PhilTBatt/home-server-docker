@@ -14,7 +14,8 @@ export type Answer =
   | { type: "checklist"; item: string; done: boolean }
   | { type: "quiz"; question: string; choice: number; right: boolean }
   | { type: "buttons"; button: string }
-  | { type: "steps"; step: number; finished: boolean };
+  | { type: "steps"; step: number; finished: boolean }
+  | { type: "page"; message: "answered" | "done" | "next"; value: string | number | boolean | null };
 export type KeptAnswer = { seq: number; at: string; id: string; on: Screen; answer: Answer };
 export type ShownCard = { from: Sender; id: string; title: string; private: boolean; seconds: number; ageMs: number; body: CardBody };
 export type Put = { replaced: boolean; dropped: number };

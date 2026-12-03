@@ -325,3 +325,15 @@ export function isPartyDrawer(views) {
 export function isCanvasDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawCanvas?: unknown }} */ (views).drawCanvas) === "function" && typeof (/** @type {{ forgetCanvas?: unknown }} */ (views).forgetCanvas) === "function";
 }
+
+/**
+ * @typedef {{ drawClaudePage: (box: HTMLElement, view: import("./claude-page.js").PageFrameView, act: (what: "keep" | "back") => void) => void, forgetClaudePage: (box: HTMLElement) => void }} ClaudePageDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is ClaudePageDrawer}
+ */
+export function isClaudePageDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawClaudePage?: unknown }} */ (views).drawClaudePage) === "function" && typeof (/** @type {{ forgetClaudePage?: unknown }} */ (views).forgetClaudePage) === "function";
+}

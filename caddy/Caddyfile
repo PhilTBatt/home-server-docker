@@ -64,7 +64,7 @@ http://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 	tls internal
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
@@ -90,5 +90,20 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json
 		}
+	}
+}
+
+https://sandbox.home {
+	tls internal
+	@page {
+		method GET
+		path_regexp ^/p/[0-9a-f]{24}$
+	}
+	handle @page {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		respond 404
 	}
 }

@@ -31,7 +31,10 @@ if grep -qx 'MCP_CANVAS=on' api/.env; then canvas=on; fi
 pictures=off
 if [ "$canvas" = on ] && grep -qx 'CANVAS_PICTURES=on' api/.env; then pictures=on; fi
 
+pages=off
+if [ "$canvas" = on ] && grep -qx 'CANVAS_PAGES=on' api/.env; then pages=on; fi
+
 mount=()
 if [ "$pictures" = on ] && [ -d wall-images ] && [ ! -L wall-images ]; then mount=(-v "$PWD/wall-images:/wall-images:ro"); fi
 
-API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" MCP_CANVAS="$canvas" MCP_PICTURES="$pictures" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_CANVAS -e MCP_PICTURES "${mount[@]}" mcp
+API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" MCP_CANVAS="$canvas" MCP_PICTURES="$pictures" MCP_PAGES="$pages" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_CANVAS -e MCP_PICTURES -e MCP_PAGES "${mount[@]}" mcp

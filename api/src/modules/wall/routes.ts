@@ -63,7 +63,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -229,7 +229,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.get("/pages", quiet, async (_request, reply) => {
     const kept = options.built === undefined ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: options.settings.privatePages.includes("built") }));
     const projectsListed = options.projectPages === undefined || switchedOffPage("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: options.settings.privatePages.includes("projects") }));
-    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || hidden(id)).filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept, ...projectsListed], seconds: pageShownMs / 1000 });
+    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || hidden(id)).filter((page) => !switchedOffPage(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept, ...projectsListed], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {

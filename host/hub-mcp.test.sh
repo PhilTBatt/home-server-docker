@@ -11,7 +11,7 @@ cp "$here/hub-mcp.sh" "$work/repo/host/hub-mcp.sh"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$@" > "$DOCKER_ARGS"
-printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" > "$DOCKER_ENV"
+printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\nMCP_PAGES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" "${MCP_PAGES-unset}" > "$DOCKER_ENV"
 FAKE
 chmod +x "$work/bin/docker"
 export DOCKER_ARGS="$work/args" DOCKER_ENV="$work/env"
@@ -93,6 +93,23 @@ ln -s "$work/elsewhere" "$work/repo/wall-images"
 run > /dev/null
 check "a wall-images that's a link is never mounted" "0" "$(grep -c 'wall-images' "$DOCKER_ARGS")"
 rm "$work/repo/wall-images"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
+run > /dev/null
+check "without CANVAS_PAGES=on, Claude Code's MCP server has no show_page_on_wall" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
+check "and that setting is passed in by name too" "1" "$(grep -cx 'MCP_PAGES' "$DOCKER_ARGS")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PAGES=on\n' > "$work/repo/api/.env"
+run read-only > /dev/null
+check "with CANVAS_PAGES=on and MCP_CANVAS=on, pages are on, and nothing new is mounted" "MCP_PAGES=on|0" "$(grep MCP_PAGES "$DOCKER_ENV")|$(grep -c -- '-v' "$DOCKER_ARGS")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nCANVAS_PAGES=on\n' > "$work/repo/api/.env"
+run > /dev/null
+check "CANVAS_PAGES=on without MCP_CANVAS=on leaves the MCP server's pages off" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
+
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PAGES=on # not quite\nXCANVAS_PAGES=on\n' > "$work/repo/api/.env"
+run > /dev/null
+check "only the exact line CANVAS_PAGES=on counts" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

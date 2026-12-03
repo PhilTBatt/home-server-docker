@@ -77,6 +77,8 @@ import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voi
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { startTouch } from "./wall-touch-show.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
+import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
+import { isClaudePageDrawer } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -118,6 +120,7 @@ fullPages.push("msn-shown");
 fullPages.push("rt-shown");
 fullPages.push("pz-shown");
 fullPages.push("cv-shown");
+fullPages.push("cp-shown");
 export const keepOutMs = 1_000;
 export const roomWaiting = "Building the room in 3D. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
@@ -175,7 +178,7 @@ const shown = new Map();
 const ringSlots = new Map();
 
 /**
- * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas", key: string, box: import("./wall-cards.js").Box }} Target
+ * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas" | "claudepage", key: string, box: import("./wall-cards.js").Box }} Target
  */
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
@@ -786,8 +789,9 @@ function showCard(now) {
   const missionShown = showMission(open, now);
   const notebookShown = showNotebook(open, now);
   const partyShown = showParty(open, now);
+  const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -2421,6 +2425,7 @@ function targets() {
   }
   list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
+  list.push(...claudePageTargets());
   return lockedTargets(list, state.picture);
 }
 
@@ -3161,6 +3166,194 @@ function showDiagnostics(open, now) {
   return true;
 }
 
+/** @type {{ opened: import("./wall-cards.js").Opened | null, page: import("./claude-page.js").ShownPage | null, got: "waiting" | "page" | "none" | "failed", fetchedAt: number, asking: boolean, note: string, kept: boolean }} */
+const claudeNow = { opened: null, page: null, got: "waiting", fetchedAt: -Infinity, asking: false, note: "", kept: false };
+
+/** @type {import("./claude-page.js").PageFrame | null} */
+let pageFrame = null;
+
+/**
+ * @returns {import("./claude-page.js").PageFrame}
+ */
+function frameHere() {
+  if (pageFrame !== null) return pageFrame;
+  pageFrame = createPageFrame({
+    holder: byId("cp-box"),
+    doc: document,
+    win: window,
+    focusBack: true,
+    send: (page, message) => void sendPageMessage(page, message),
+    closed: (page) => {
+      if (claudeNow.page !== page) return;
+      pages.opened = null;
+      render();
+    },
+    now: () => Date.now(),
+    later: (work, ms) => setTimeout(work, ms),
+    cancel: (timer) => clearTimeout(/** @type {number} */ (timer)),
+  });
+  return pageFrame;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened} opened
+ */
+async function readClaudePage(opened) {
+  claudeNow.asking = true;
+  try {
+    const response = await fetch("/api/wall/claudepage", { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    if (refused(response) || claudeNow.opened !== opened) return;
+    const body = response.ok ? await response.json() : null;
+    const page = isShownPage(body?.details) ? body.details : null;
+    if (claudeNow.opened !== opened) return;
+    Object.assign(claudeNow, { page, got: page === null ? (response.ok || response.status === 404 || response.status === 403 ? "none" : "failed") : "page", fetchedAt: Date.now() });
+  } catch {
+    if (claudeNow.opened === opened) Object.assign(claudeNow, { got: "failed", fetchedAt: Date.now() });
+  } finally {
+    claudeNow.asking = false;
+  }
+  render();
+}
+
+/**
+ * @param {import("./claude-page.js").ShownPage} page
+ * @param {import("./claude-page.js").PageMessage} message
+ */
+async function sendPageMessage(page, message) {
+  try {
+    const response = await fetch("/api/canvas/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answerFor(page, message)), cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    refused(response);
+  } catch {}
+}
+
+async function keepClaudePage() {
+  const page = claudeNow.page;
+  if (page === null) return;
+  let status = 0;
+  /** @type {{ already?: unknown } | null} */
+  let body = null;
+  try {
+    const response = await fetch("/api/canvas/pages/keep", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    if (refused(response)) return;
+    status = response.status;
+    body = response.ok ? await response.json() : null;
+  } catch {
+    status = 0;
+  }
+  if (claudeNow.page !== page) return;
+  Object.assign(claudeNow, { note: keptNote(status, body), kept: claudeNow.kept || status === 200 });
+  render();
+}
+
+/**
+ * @param {"keep" | "back"} what
+ */
+function actOnClaudePage(what) {
+  if (what === "keep") {
+    void keepClaudePage();
+    return;
+  }
+  pageFrame?.close();
+  pages.opened = null;
+  render();
+}
+
+/**
+ * @param {string} key
+ */
+function tapClaudePageKey(key) {
+  const found = [...byId("cp-view").querySelectorAll("[data-cp-tap]")].find((element) => element instanceof HTMLElement && element.dataset.cpTap === key);
+  if (found instanceof HTMLElement) found.click();
+}
+
+/**
+ * @returns {Target[]}
+ */
+function claudePageTargets() {
+  if (!stage.classList.contains("cp-shown") || byId("claudepage").hidden) return [];
+  return [...byId("cp-view").querySelectorAll("[data-cp-tap]")].flatMap((element) => (element instanceof HTMLElement && (element.dataset.cpTap === "keep" || element.dataset.cpTap === "back") && element.offsetWidth > 0 ? [/** @type {Target} */ ({ kind: "claudepage", key: element.dataset.cpTap, box: boxInStage(element) })] : []));
+}
+
+function forgetClaudePageDrawing() {
+  const loaded = preactPages.loaded("wall-claude-page-view");
+  if (isClaudePageDrawer(loaded)) loaded.forgetClaudePage(byId("cp-view"));
+}
+
+/**
+ * @param {string} words
+ */
+function claudePageWords(words) {
+  const box = byId("claudepage");
+  if (box.dataset.shown === `empty ${words}`) return;
+  box.dataset.shown = `empty ${words}`;
+  forgetClaudePageDrawing();
+  byId("cp-view").replaceChildren(line("cp-empty", words));
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showClaudePage(open, now) {
+  const box = byId("claudepage");
+  if (open === null || open.page.id !== "claudepage") {
+    pageFrame?.close();
+    Object.assign(claudeNow, { opened: null, page: null, got: "waiting", note: "", kept: false });
+    stage.classList.remove("cp-shown");
+    box.hidden = true;
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      forgetClaudePageDrawing();
+      byId("cp-view").replaceChildren();
+    }
+    return false;
+  }
+  if (claudeNow.opened !== open) {
+    pageFrame?.close();
+    Object.assign(claudeNow, { opened: open, page: null, got: "waiting", fetchedAt: -Infinity, note: "", kept: false });
+    void readClaudePage(open);
+  } else if (claudeNow.got === "failed" && !claudeNow.asking && now - claudeNow.fetchedAt >= canvasRetryMs) void readClaudePage(open);
+  stage.classList.add("cp-shown");
+  box.hidden = false;
+  const page = claudeNow.page;
+  if (hiddenFromGuests(page, state.picture?.mode)) {
+    pageFrame?.close();
+    Object.assign(claudeNow, { page: null, got: "none" });
+    pages.opened = null;
+    claudePageWords("That page is private while guests are here.");
+    return true;
+  }
+  if (page === null) {
+    pageFrame?.close();
+    claudePageWords(claudeNow.got === "failed" ? "The page couldn't be read from the hub just now." : claudeNow.got === "none" ? "That page isn't on the wall any more." : "");
+    return true;
+  }
+  if (!framesHere(location.origin)) {
+    pageFrame?.close();
+    claudePageWords(notHereWords);
+    return true;
+  }
+  const views = preactPages.viewsFor(state.picture, "wall-claude-page-view");
+  const drawer = isClaudePageDrawer(views) ? views : null;
+  if (drawer === null) {
+    pageFrame?.close();
+    claudePageWords("Loading the page. Its frame is drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes.");
+    return true;
+  }
+  const frame = frameHere();
+  frame.open(page, claudeNow.fetchedAt);
+  frame.tick(Date.now());
+  const watch = frame.watch();
+  if (watch === null) return true;
+  const view = frameView(page, watch, { note: claudeNow.note, kept: claudeNow.kept }, Date.now());
+  const key = JSON.stringify({ ...view, leftShare: 0 });
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  drawer.drawClaudePage(byId("cp-view"), view, actOnClaudePage);
+  return true;
+}
+
 export const canvasRetryMs = 5_000;
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, card: import("./canvas-card.js").ShownCard | null, cardState: import("./canvas-card.js").CardState | null, got: "waiting" | "card" | "none" | "failed", fetchedAt: number, asking: boolean, fittedCaptioned: boolean }} */
@@ -3695,6 +3888,7 @@ function openReached(now) {
   }
   if (reached?.kind === "card") pages.opened = null;
   if (reached?.kind === "canvas") tapCanvasKey(reached.key);
+  if (reached?.kind === "claudepage") tapClaudePageKey(reached.key);
   if (reached?.kind === "item") {
     const item = state.picture?.items.find((one) => one.key === reached.key);
     const next = item === undefined ? null : openHere(item, pages.privateNow, now);

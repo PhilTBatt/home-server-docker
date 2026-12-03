@@ -8,6 +8,7 @@ import { answerSchema, envelopeSchemaFor, limits, partTypes, senders, type PartT
 import { cleanPictures, pictureNumbers, versionPattern, type Cleaned } from "./pictures.js";
 import { answerProblem, mostPerMinute, type Answer, type Canvas, type Card } from "./store.js";
 import { errorLines, type FormatError } from "./words.js";
+import { answerPage, pageBodyBytes, takePage, type PagesWiring } from "./page-routes.js";
 
 export const canvasOff = { error: "Cards on the wall are switched off: set CANVAS to on in api/.env" };
 export const sendersOnly = { error: "Cards come from Claude Code with the hub's token, or from Jarvis with his own; a login or the wall can't send one" };
@@ -36,13 +37,15 @@ export const pictureHeaders = { ...posterSecurity, "cache-control": "no-store" }
 export const cardParts: readonly PartType[] = partTypes.filter((type) => type !== "image");
 export const cardSchema = envelopeSchemaFor({ kinds: ["card"], parts: cardParts });
 export const pictureCardSchema = envelopeSchemaFor({ kinds: ["card"], parts: partTypes });
+export const cardOrPageSchema = envelopeSchemaFor({ kinds: ["card", "page"], parts: cardParts });
+export const pictureOrPageSchema = envelopeSchemaFor({ kinds: ["card", "page"], parts: partTypes });
 export const answerBodySchema = { ...answerSchema, required: ["from", ...(answerSchema.required as string[])], properties: { from: { enum: [...senders] }, ...(answerSchema.properties as Record<string, unknown>) } };
 
 const cardBodyLimit = 256 * 1024;
 const answerBodyLimit = 2 * 1024;
 const quiet = { logLevel: "warn" as const };
 
-export type CanvasOptions = { canvas?: Canvas; pictures?: boolean; wallOn: boolean; guest: () => boolean; pageHidden: () => boolean; desk: JarvisDesk; takenOver?: (at: number) => void; now?: () => number };
+export type CanvasOptions = { canvas?: Canvas; pictures?: boolean; pages?: PagesWiring; wallOn: boolean; guest: () => boolean; pageHidden: () => boolean; desk: JarvisDesk; takenOver?: (at: number) => void; now?: () => number };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -67,7 +70,9 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
   const now = options.now ?? (() => Date.now());
   const pictures = options.pictures === true;
 
-  app.post("/", { bodyLimit: pictures ? limits.bodyBytes : cardBodyLimit, attachValidation: true, schema: { body: pictures ? pictureCardSchema : cardSchema } }, async (request, reply) => {
+  const pages = options.pages;
+  const postSchema = pages === undefined ? (pictures ? pictureCardSchema : cardSchema) : pictures ? pictureOrPageSchema : cardOrPageSchema;
+  app.post("/", { bodyLimit: pictures ? limits.bodyBytes : pages !== undefined ? pageBodyBytes : cardBodyLimit, attachValidation: true, schema: { body: postSchema } }, async (request, reply) => {
     const canvas = options.canvas;
     if (canvas === undefined) return reply.code(404).send(canvasOff);
     const sender = senderOf(request.caller);
@@ -79,7 +84,7 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
     };
     if (isObject(body) && body.from === "jarvis" && sender === "claude-code") return refuse(403, jarvisNeedsToken, "jarvis without his token");
     if (isObject(body) && body.from === "claude-code" && sender === "jarvis") return refuse(403, jarvisIsJarvis, "from isn't the caller");
-    if (isObject(body) && body.kind === "page") return refuse(400, pagesOff, "page");
+    if (isObject(body) && body.kind === "page") return pages === undefined ? refuse(400, pagesOff, "page") : takePage({ request, reply, sender, log: app.log, canvas, pages, desk: options.desk, guest: options.guest, takenOver: options.takenOver, now });
     if (hasPicture(body) && !pictures) return refuse(400, picturesOff, "picture");
     if (hasPicture(body) && sender === "jarvis") return refuse(400, jarvisNoPictures, "picture from jarvis");
     if (request.validationError !== undefined) {
@@ -135,6 +140,7 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
     if (request.validationError !== undefined) return reply.code(400).send({ error: "That answer doesn't fit the format", problems: errorLines(formatErrors(request)) });
     const body = request.body as { from: Sender; id: string; answer: Record<string, unknown> };
     const at = now();
+    if (pages !== undefined && body.answer.type === "page") return answerPage({ reply, on, from: body.from, id: body.id, answer: body.answer, canvas, pages, desk: options.desk, guest: options.guest, at, log: app.log });
     const guest = options.guest();
     const found = canvas.find(body.from, body.id, at);
     const showing = canvas.showing(at);

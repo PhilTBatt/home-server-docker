@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="wall-diagnostics.css">
     <link rel="stylesheet" href="wall-mission.css">
     <link rel="stylesheet" href="wall-canvas.css">
+    <link rel="stylesheet" href="wall-claude-page.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -549,6 +550,11 @@
         <div class="pz-head"><span id="pz-by" class="pz-by"></span><span class="pz-heading">Party mode</span></div>
         <div id="pz-scene" class="pz-scene"></div>
         <span class="pz-time-left" aria-hidden="true"><span id="pz-left" class="pz-left-bar"></span></span>
+      </section>
+
+      <section id="claudepage" class="cp-page" aria-label="A page from Claude" hidden>
+        <div id="cp-view" class="cp-holder"></div>
+        <div id="cp-box" class="cp-box"></div>
       </section>
 
       <section id="notebook" class="nbw-page" aria-label="Your lab notebook" hidden>

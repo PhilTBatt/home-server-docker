@@ -12,6 +12,7 @@ import { dogLogFile, keptDays as dogDays, keptMost as dogMost } from "../dogs/lo
 import { eventsFolder, type EventFeed } from "../events/feed.js";
 import { watchedFile, type WatchedStore } from "../football/watched.js";
 import type { Calendar } from "../google/calendar.js";
+import { draftDays, mostDrafts, mostKept, type ClaudePages } from "../canvas/claude-pages.js";
 import type { Mail } from "../google/gmail.js";
 import { dataDir } from "../modes/setup.js";
 import type { DayTally } from "../daymap/tally.js";
@@ -45,6 +46,7 @@ export type StoreParts = {
   deckbuilder?: Deckbuilder;
   dayTally?: DayTally;
   notebook?: Notebook;
+  claudePages?: { pages: ClaudePages; offWall: (at: number) => void };
   party?: Party;
   files?: { events?: string; patterns?: string; playTime?: string; devices?: string; dogs?: string; football?: string; dealGuides?: string; deckbuilder?: string; location?: string; commute?: string; dayTally?: string; notebook?: string; party?: string };
 };
@@ -78,7 +80,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
 export function personalStores(parts: StoreParts): PersonalStore[] {
   const files = parts.files ?? {};
   const stores: PersonalStore[] = [];
-  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally, notebook, party } = parts;
+  const { events, patterns, playTime, devices, dogs, mail, calendar, football, dealGuides, jarvis, deckbuilder, location, commute, dayTally, notebook, party, claudePages } = parts;
   if (events?.kept !== undefined && events.forget !== undefined) {
     const kept = events.kept.bind(events);
     const forget = events.forget.bind(events);
@@ -352,6 +354,32 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       },
       async forget() {
         await party.forget();
+        return "forgot";
+      },
+    });
+  }
+  if (claudePages !== undefined) {
+    const { pages, offWall } = claudePages;
+    stores.push({
+      id: "claude-pages",
+      title: "Pages from Claude",
+      holds: "Each page Claude Code made for the wall: its title, summary, sources and code, as drafts and the pages you kept, private ones included",
+      kept: `Drafts ${draftDays} days, at most ${mostDrafts}; kept pages until you forget them, at most ${mostKept}`,
+      place: "disk",
+      async count(now) {
+        const held = (await pages.load()) === null ? null : pages.list(false, now.getTime());
+        const oldest = held === null || held.length === 0 ? null : (held.map((one) => one.made).sort()[0] ?? null);
+        return { items: held?.length ?? null, unit: "pages", bytes: await bytesOn([pages.folder]), oldest };
+      },
+      async forget(now) {
+        const at = now.getTime();
+        if ((await pages.load()) === null) throw new Error("unreadable");
+        await pages.tidy(at);
+        for (const one of pages.list(false, at)) {
+          const gone = await pages.forget(one.state, one.from, one.id);
+          if ("refused" in gone && gone.refused !== "unknown") throw new Error(gone.refused);
+        }
+        offWall(at);
         return "forgot";
       },
     });
