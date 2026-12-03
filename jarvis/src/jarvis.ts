@@ -50,7 +50,10 @@ import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
 import { digestFor, digestLine, withDigest } from "./digest.js";
 import { personaLine, readPersona } from "./persona.js";
-import { readWallRules, wallRulesLine } from "./wall-rules.js";
+import { readWallRules, rulesFor, wallRulesLine } from "./wall-rules.js";
+import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker } from "./wall-page.js";
+import { claudePageHelper, pagesLine, pagesProblem } from "./wall-page-claude.js";
+import { pageServer } from "./wall-page-sdk.js";
 import { pricesPerMTok } from "./prices.js";
 import { notesFound, notesLine, readSessionNotes } from "./session-notes.js";
 import { startTalk } from "./talk.js";
@@ -88,6 +91,7 @@ let patternWatch: PatternWatch | undefined;
 let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
 let soundsRelay: SoundsRelay | undefined;
+let pageMaker: PageMaker | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -147,13 +151,17 @@ try {
   const notes = config.sessionNotes ? await readSessionNotes() : null;
   const persona = config.persona === null ? null : await readPersona(config.persona);
   const intro = config.intro ? await readIntro() : null;
-  const wallRules = config.canvas === true ? await readWallRules() : null;
+  const pagesWeb = config.pagesWeb === true;
+  const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
+  const pagesOn = config.pages === true && pagesWhy === null;
+  const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn) : null;
+  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb }), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken } });
   const webHelper = anyHelper === undefined ? undefined : lookingOnWall(config.lockdown === true ? lockedHelper(anyHelper, () => lockdownWatch?.shut() ?? true) : anyHelper, shown);
   const lookUpLog =
-    webHelper === undefined || !config.webLog
+    (webHelper === undefined && pageMaker?.web !== true) || !config.webLog
       ? undefined
       : startLookUpLog({
           append: async (text) => {
@@ -184,6 +192,10 @@ try {
       await lookUpLog?.(mode, config.webBy, looked, guest);
       await logged.log?.lookUp(lookUpNumbers(mode, config.webBy, looked, guest));
     };
+    const recordPage = async (looked: LookedUp) => {
+      await lookUpLog?.("page", "claude", looked);
+      await logged.log?.lookUp(lookUpNumbers("page", "claude", looked));
+    };
     const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal }) : undefined;
     const chat =
       config.engine === "api"
@@ -194,12 +206,12 @@ try {
             maxTokens: apiMaxTokens,
             timeoutMs: questionTimeoutMs,
             now,
-            tools: withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool),
+            tools: withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage),
             thinkingHistory: config.thinkingHistory,
             history: setup.history,
             save: setup.save,
           })
-        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), ...(guest ? { brain: false } : {}) });
+        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage), ...(guest ? { brain: false } : {}) });
     session = chat;
     const log = config.log
       ? startAnswerLog(
@@ -239,7 +251,7 @@ try {
       lengthNote: hints.newLengthNote(),
       knownSize: setup.knownSize,
       rememberSize: setup.rememberSize,
-      factsChange: withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch),
+      factsChange: withPageLine(withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch), guest ? undefined : pageMaker),
     };
   };
   const chats = await setUpChats(config.chats, config.engine);
@@ -251,6 +263,7 @@ try {
   if (config.persona !== null) process.stdout.write(`${personaLine(config.persona, persona)}\n`);
   if (config.intro) process.stdout.write(`${introLine(intro)}\n`);
   if (config.canvas === true) process.stdout.write(`${wallRulesLine(wallRules)}\n`);
+  if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb)}\n`);
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);
@@ -369,6 +382,7 @@ try {
   lockdownWatch?.close();
   barsRelay?.close();
   soundsRelay?.close();
+  pageMaker?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

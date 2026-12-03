@@ -133,7 +133,7 @@ function count(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function tokens(result: Record<string, unknown>): { input: number | null; output: number | null } {
+export function tokens(result: Record<string, unknown>): { input: number | null; output: number | null } {
   const models = result.modelUsage;
   if (typeof models === "object" && models !== null) {
     const used = Object.values(models).filter((model): model is Record<string, unknown> => typeof model === "object" && model !== null);

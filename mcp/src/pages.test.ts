@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiGet, ApiPost } from "./api.js";
 import { readConfig } from "./config.js";
-import { buildServer, canvasTools, jarvisCanvasTools, pageAnswerWords, pageWords, pictureWords, showDescription, type CanvasTools } from "./tools.js";
+import { buildServer, canvasTools, jarvisCanvasTools, jarvisPageWords, pageAnswerWords, pageWords, pictureWords, showDescription, type CanvasTools } from "./tools.js";
 
 type Reply = { id: number; result?: { tools?: { name: string; description?: string }[] } };
 
@@ -72,4 +72,18 @@ test("Claude Code's show_on_wall refuses a page, pages on or off, before anythin
   const envelope = { version: 1, kind: "card", id: "c", title: "C", from: "claude-code", showOn: ["wall"], seconds: 60, private: false, body: { parts: [{ type: "text", text: "Hi" }] } };
   await on.call(envelope);
   assert.deepEqual(on.sent, [envelope]);
+});
+
+test("Jarvis's copy refuses a page before anything reaches the hub, whatever the switches, so only his code sends one Claude Code wrote, and his cards go as before", async () => {
+  const page = { version: 1, kind: "page", id: "x", title: "X", from: "jarvis", showOn: ["wall"], seconds: 300, private: false, body: { type: "toy", summary: "S", messages: [], html: "<!doctype html>".padEnd(120, " ") } };
+  for (const pages of [false, true]) {
+    const jarvis = await tools("jarvis", pages);
+    const refused = (await jarvis.call(page)) as { result?: { content?: { text?: string }[]; isError?: boolean } };
+    assert.deepEqual([refused.result?.isError, refused.result?.content?.[0]?.text], [true, jarvisPageWords]);
+    assert.deepEqual(jarvis.sent, [], "nothing was sent");
+    const card = { version: 1, kind: "card", id: "c", title: "C", from: "jarvis", showOn: ["wall"], seconds: 60, private: false, body: { parts: [{ type: "text", text: "Hi" }] } };
+    await jarvis.call(card);
+    assert.deepEqual(jarvis.sent, [card]);
+  }
+  for (const phrase of [/make_wall_page/, /Claude Code/, /offer a card/]) assert.match(jarvisPageWords, phrase);
 });

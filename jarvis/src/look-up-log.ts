@@ -5,7 +5,7 @@ export const lookUpLogFile = fileURLToPath(new URL("../data/look-ups.jsonl", imp
 export const lookUpLoggingNote = "Look-up log: each look-up's numbers, the question that was sent, the sites it used and what went wrong if it failed go to data/look-ups.jsonl, never the answer. Delete the file to clear it.";
 export const lookUpLogVersion = 1;
 
-export type LookUpMode = "ask" | "auto";
+export type LookUpMode = "ask" | "auto" | "page";
 
 export type LookUpNumbers = {
   mode: LookUpMode;
@@ -49,6 +49,7 @@ const errorKinds: [RegExp, string][] = [
   [/^The API's answer couldn't be read\.$/, "api unreadable"],
   [/^The API paused twice without answering\.$/, "api paused"],
   [/^The API couldn't be reached:/, "api unreachable"],
+  [/^The page didn't go up: /, "page not up"],
 ];
 
 export function lookUpErrorKind(message: string): string {

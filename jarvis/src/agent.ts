@@ -3,6 +3,7 @@ import { actionsEnv, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNot
 import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.js";
 import type { Answer } from "./timing.js";
 import { sdkLookUpTool, webServerName } from "./look-up-tool.js";
+import { pageServerName, sdkPageTool } from "./wall-page.js";
 
 export const closedMessage = "The agent was closed";
 
@@ -20,6 +21,7 @@ export type AgentSettings = {
   savedChats?: string;
   hub?: HubServer;
   web?: McpSdkServerConfigWithInstance;
+  pages?: McpSdkServerConfigWithInstance;
   brain?: boolean;
 };
 
@@ -91,14 +93,15 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
     title: "Jarvis",
     includePartialMessages: true,
     env: withHubToken({ ...(settings.env ?? process.env), ...privacyEnv, ...(settings.savedChats === undefined ? {} : { CLAUDE_CONFIG_DIR: settings.savedChats }) }, settings.hub),
-    ...(settings.hub === undefined && settings.web === undefined
+    ...(settings.hub === undefined && settings.web === undefined && settings.pages === undefined
       ? {}
       : {
           mcpServers: {
             ...(settings.hub === undefined ? {} : { [hubServerName]: { type: "stdio" as const, command: settings.hub.command, args: settings.hub.args, env: actionsEnv(settings.hub), alwaysLoad: true } }),
             ...(settings.web === undefined ? {} : { [webServerName]: settings.web }),
+            ...(settings.pages === undefined ? {} : { [pageServerName]: settings.pages }),
           },
-          allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool])],
+          allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool])],
         }),
     ...(settings.hub?.actions === true ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub)], timeout: actionHookSeconds, onFailure: "block" as const }] } } : {}),
   };

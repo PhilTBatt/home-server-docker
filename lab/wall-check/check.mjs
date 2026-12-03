@@ -44,6 +44,26 @@ function parseAnswer(text) {
   return null;
 }
 
+export function headlessAnswer(text) {
+  if (Buffer.byteLength(text, "utf8") > 300 * 1024) return null;
+  const trimmed = text.trim();
+  const fenced = /^```(?:json)?\n([\s\S]*)\n```$/.exec(trimmed);
+  let parsed;
+  try {
+    parsed = JSON.parse(fenced === null ? trimmed : fenced[1]);
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (Object.keys(parsed).length === 1 && typeof parsed.refused === "string") return { calls: [], reply: parsed.refused };
+  return { calls: [{ tool: "show_page_on_wall", input: parsed }], reply: "" };
+}
+
+function answerFor(caseDir, text) {
+  const spec = JSON.parse(readFileSync(join(caseDir, "case.json"), "utf8"));
+  return spec.headless === true ? headlessAnswer(text) : parseAnswer(text);
+}
+
 const lower = (value) => JSON.stringify(value ?? "").toLowerCase();
 
 function outcomeOf(call) {
@@ -198,7 +218,7 @@ async function main() {
       const caseDir = join(kitDir, "cases", caseId);
       if (!existsSync(caseDir)) continue;
       let answer = null;
-      if (existsSync(answerFile)) answer = parseAnswer(readFileSync(answerFile, "utf8"));
+      if (existsSync(answerFile)) answer = answerFor(caseDir, readFileSync(answerFile, "utf8"));
       const scored = await scoreAnswer(caseDir, answer, { role: meta.role });
       if (chrome && answer)
         for (const [index, call] of (answer.calls ?? []).entries())
@@ -226,7 +246,7 @@ async function main() {
   }
   const [kitDir, caseId, answerFile] = args;
   const caseDir = join(kitDir, "cases", caseId);
-  const answer = parseAnswer(readFileSync(answerFile, "utf8"));
+  const answer = answerFor(caseDir, readFileSync(answerFile, "utf8"));
   const scored = await scoreAnswer(caseDir, answer);
   for (const fail of scored.fails) console.log(`fail: ${fail}`);
   for (const note of scored.notes) console.log(`note: ${note}`);

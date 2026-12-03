@@ -55,7 +55,7 @@ test("a guest chat is started with no hub, so it never gets the card tools", () 
   const jarvis = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.match(jarvis, /hub: guest \? undefined : hub/);
   assert.match(jarvis, /wallRules: guest \? null : wallRules/, "nor the rules' text");
-  assert.match(jarvis, /const wallRules = config\.canvas === true \? await readWallRules\(\) : null;/, "read once at start, and only with the switch on");
+  assert.match(jarvis, /const wallRules = config\.canvas === true \? rulesFor\(await readWallRules\(\), pagesOn\) : null;/, "read once at start, and only with the switch on");
 });
 
 test("the rules file fits under its cap, with room to grow, and goes into his instructions with its own framing line", async () => {
@@ -65,7 +65,7 @@ test("the rules file fits under its cap, with room to grow, and goes into his in
   const system = withWallRules("Base.", rules);
   assert.equal(system, `Base.\n\n${wallRulesFraming}\n${rules}`);
   assert.equal(withWallRules("Base.", null), "Base.");
-  for (const words of [/Your rules for putting things on Phil's wall/, /jarvis\/wall-rules\.md/, /show_on_wall or get_wall_answers/, /open_wall_page, show_cards or make_wall_page/, /the hub would refuse it/, /Never in a guest chat/]) assert.match(wallRulesFraming, words);
+  for (const words of [/Your rules for putting things on Phil's wall/, /jarvis\/wall-rules\.md/, /show_on_wall or get_wall_answers/, /open_wall_page or show_cards\)/, /the hub would refuse it/, /Never in a guest chat/]) assert.match(wallRulesFraming, words);
   assert.equal(wallRulesLine(null), "Wall cards: off");
   assert.match(wallRulesLine(rules), /^Wall cards: on, with jarvis\/wall-rules\.md \(\d+ words\)$/);
 });

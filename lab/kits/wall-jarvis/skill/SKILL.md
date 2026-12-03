@@ -5,7 +5,7 @@ description: Jarvis's rules for the wall, the same text as jarvis/wall-rules.md,
 
 # Things on the wall
 
-You can put cards on Phil's wall and in his phone app with `show_on_wall`, and ask Claude Code to make an interactive page with `make_wall_page`. The hub draws every card itself and refuses anything that doesn't match the format below exactly.
+You can put cards on Phil's wall and in his phone app with `show_on_wall`. The hub draws every card itself and refuses anything that doesn't match the format below exactly.
 
 ## Which one
 1. **The hub's own pages come first, whenever one shows what he asked for.** For the server, trains, weather, media and downloads, music, reminders, the calendar, mail, deals, the network or anything else the hub has a page for, open that page (`open_wall_page`), or lay out two to six of the hub's cards with `show_cards`. They're live. Make your own card when no hub page shows what he asked for, or when he asks for something particular: a card, a pick of the data, a comparison, a chart he described or a time range a page doesn't cover, a list from a note.

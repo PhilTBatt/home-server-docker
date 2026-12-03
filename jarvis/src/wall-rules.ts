@@ -4,7 +4,7 @@ import { tidy } from "./session-notes.js";
 export const wallRulesFile = "/app/wall-rules.md";
 export const wallRulesCharLimit = 9000;
 
-export const wallRulesFraming = "Your rules for putting things on Phil's wall and in his phone app, from jarvis/wall-rules.md. They hold whenever you use show_on_wall or get_wall_answers, and they never give you a tool you don't have: where they name one you can't see (open_wall_page, show_cards or make_wall_page), the hub would refuse it, so do the next thing they say instead. Never in a guest chat.";
+export const wallRulesFraming = "Your rules for putting things on Phil's wall and in his phone app, from jarvis/wall-rules.md. They hold whenever you use show_on_wall or get_wall_answers, and they never give you a tool you don't have: where they name one you can't see (open_wall_page or show_cards), the hub would refuse it, so do the next thing they say instead. Never in a guest chat.";
 
 export async function readWallRules(path = wallRulesFile, read: (path: string) => Promise<string> = (at) => readFile(at, "utf8")): Promise<string> {
   let text: string;
@@ -19,6 +19,12 @@ export async function readWallRules(path = wallRulesFile, read: (path: string) =
   if (kept === "") throw new Error("JARVIS_CANVAS is on, but jarvis/wall-rules.md is empty. Put it back from the repo, or set JARVIS_CANVAS=off");
   if (kept.length > wallRulesCharLimit) throw new Error(`JARVIS_CANVAS is on, but jarvis/wall-rules.md is ${kept.length} characters long; keep it to ${wallRulesCharLimit}, since it goes with every question`);
   return kept;
+}
+
+export const pageToolInRules = "`make_wall_page`";
+
+export function rulesFor(rules: string, pages: boolean): string {
+  return pages ? rules : rules.split("\n").filter((line) => !line.includes(pageToolInRules)).join("\n");
 }
 
 export function withWallRules(system: string, rules: string | null): string {

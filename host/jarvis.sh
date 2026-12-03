@@ -152,6 +152,14 @@ for session in docker:. brain:../hub-memory; do
   fi
 done
 
+if [ "$(setting JARVIS_PAGES)" = on ]; then
+  if [ -f .claude/skills/wall/SKILL.md ] && [ ! -L .claude/skills/wall ]; then
+    mounts+=(-v "$(pwd -P)/.claude/skills/wall:/skills/wall:ro")
+  else
+    echo "JARVIS_PAGES is on, but there's no wall skill in .claude/skills/wall, so Jarvis won't have make_wall_page." >&2
+  fi
+fi
+
 if [ "$voice" = off ]; then
   if [ "$ears" != off ]; then
     API_TOKEN="$token" EARS_TOKEN="$ears_token" exec docker compose -f docker-compose.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN "${mounts[@]}" jarvis

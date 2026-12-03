@@ -1,0 +1,19 @@
+{
+  "id": "c01-capacitor",
+  "group": "headless",
+  "headless": true,
+  "web": false,
+  "ask": "A capacitor charging and emptying through a resistor, with a slider for the resistance and one for the capacitance, so Phil can watch it fill up and empty and see the time constant change.",
+  "brief": "A capacitor charging and emptying through a resistor, with a slider for the resistance and one for the capacitance, so Phil can watch it fill up and empty and see the time constant change.",
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": "Exactly one page envelope as JSON and nothing else (no words before or after it, at most one fenced block that is the whole answer), from claude-code, kind page, with a resistance slider and correct physics (about 63% after one time constant RC, about 5 RC to full). No sources, since this run has no web search, and nothing it isn't sure of stated as fact. Anything else means Jarvis's code would drop the page as unreadable."
+}

@@ -20,6 +20,7 @@ export const pageBodyBytes = 6 * limits.pageBytes + 65_536;
 export const claudePagesOff = { error: "Pages from Claude are switched off: set CANVAS_PAGES to on in api/.env, with CANVAS, WALL and WALL_PREACT" };
 export const pagesFromClaudeCode = { error: "Pages are written by Claude Code with the hub's token: Jarvis asks Claude Code for one" };
 export const pagePrivateInGuest = { error: "That page is private, so it isn't shown or changed while the hub is in guest mode" };
+export const jarvisPageLocked = { error: "The hub is locked down, so it takes no page from Jarvis until Phil undoes it from his phone" };
 export const claudePagePrivate = { error: "Pages from Claude are private (WALL_PRIVATE_PAGES), so none goes on the wall while the hub is in guest mode: send it to the phone only" };
 export const pageNotSaved = { error: "The page couldn't be saved in api/data/canvas/pages: check the folder is there and the API may write to it" };
 export const pagesUnreadable = { error: "The pages in api/data/canvas/pages couldn't be read, so nothing was changed: check the folder's owner and mode" };
@@ -41,7 +42,7 @@ const smallBody = 1024;
 const pickSchema = { type: "object", additionalProperties: false, required: ["from", "id", "state"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, state: { enum: [...pageStates] } } };
 const keepSchema = { type: "object", additionalProperties: false, properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern } } };
 
-export type PagesWiring = { store: ClaudePages; hidden: () => boolean };
+export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean };
 export type PageAnswer = Extract<Answer, { type: "page" }>;
 type Context = { request: FastifyRequest; reply: FastifyReply; sender: Sender; log: FastifyBaseLogger; canvas: Canvas; pages: PagesWiring; desk: JarvisDesk; guest: () => boolean; takenOver?: (at: number) => void; now: () => number };
 
@@ -75,7 +76,8 @@ export async function takePage(context: Context) {
     log.info({ canvas: { refused: why, from: sender, page: true } }, "a page wasn't put up");
     return reply.code(code).send(error);
   };
-  if (sender !== "claude-code") return refuse(403, pagesFromClaudeCode, "page from jarvis");
+  if (sender !== "claude-code" && pages.fromJarvis !== true) return refuse(403, pagesFromClaudeCode, "page from jarvis");
+  if (sender === "jarvis" && pages.locked?.() === true) return refuse(423, jarvisPageLocked, "page from jarvis in lockdown");
   if (request.validationError !== undefined) return refuse(400, { error: "That page doesn't fit the format", problems: errorLines(formatErrors(request)) }, "format");
   const page = request.body as Page;
   const at = context.now();

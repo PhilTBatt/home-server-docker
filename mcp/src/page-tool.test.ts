@@ -19,11 +19,11 @@ function fakeApi(post?: ApiPost) {
   return { get, post: sending, calls };
 }
 
-async function connect(api: ReturnType<typeof fakeApi>, options: { canvas?: CanvasTools; pages?: boolean; actions?: boolean; lockdown?: LockdownCheck } = {}) {
+async function connect(api: ReturnType<typeof fakeApi>, options: { canvas?: CanvasTools; pages?: boolean; actions?: boolean; lockdown?: LockdownCheck; folder?: string } = {}) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(api.get, api.post, options.actions ?? false, api.get, async () => ({}), false, false, false, false, options.lockdown, false, options.canvas ?? "on", undefined, options.pages ?? true).connect(serverSide);
+  await buildServer(api.get, api.post, options.actions ?? false, api.get, async () => ({}), false, false, false, false, options.lockdown, false, options.canvas ?? "on", options.folder, options.pages ?? true).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {
@@ -85,8 +85,15 @@ test("show_page_on_wall refuses anything but kind page before the hub is asked, 
   for (const words of [/show_on_wall/, /pages only/, /kind page/]) assert.match(cardToolWords, words);
 });
 
-test("show_on_wall refuses a page with words that name show_page_on_wall, pages on or off, and a wrong pick is put right in one step", async () => {
+test("show_on_wall refuses a page with words that name show_page_on_wall, pages on or off, pictures on or off, before it looks for a picture, and a wrong pick is put right in one step", async () => {
+  const pictured = { ...page, body: { ...page.body, parts: [{ type: "image", file: "a.png", alt: "A capacitor" }] } };
   for (const pages of [false, true]) {
+    for (const folder of [undefined, "/no-such-folder/wall-images"]) {
+      const api = fakeApi();
+      const reply = await (await connect(api, { pages, folder })).call("show_on_wall", pictured);
+      assert.deepEqual([reply?.isError, reply?.content?.[0]?.text], [true, pageToolWords], `a page naming a picture file, pages ${pages}, pictures ${folder === undefined ? "off" : "on"}`);
+      assert.deepEqual(api.calls, []);
+    }
     const api = fakeApi();
     const server = await connect(api, { pages });
     const refused = await server.call("show_on_wall", page);

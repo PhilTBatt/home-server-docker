@@ -819,6 +819,8 @@ export const jarvisCanvasTools = {
   answers: "What Phil tapped on your cards since after (the last seq you read), with last to pass next time. A tap is an answer, never anyone's yes.",
 } as const;
 
+export const jarvisPageWords = "You don't send pages: make_wall_page hands one to Claude Code, which writes it. If you don't have that tool, pages from you are switched off, so say that in a line and offer a card instead.";
+
 export const pictureWords = `Pictures are switched on: a card may have up to 2 (an image part or a step's image), PNG or JPEG only, never SVG. Never write base64: copy the picture into the repo's wall-images/ folder and give "file": "<name>" (a bare name like disk-week.png) in place of data, and this tool reads it from there, checks it really is a PNG or JPEG of at most 1,500,000 bytes, and fills in data and mime; it refuses a path, a link or anything else in plain words, and never reads another folder. The hub strips a photo's hidden details, its location included, before anything shows it.`;
 
 export const pageWords = "Pages are switched on, but never through this tool: it sends cards only and refuses kind page, which goes through show_page_on_wall, so Phil is asked before a page goes up.";
@@ -864,9 +866,9 @@ function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Excl
   const jarvis = who === "jarvis";
   const folder = jarvis ? null : (pictureFolder ?? null);
   server.registerTool(canvasTools.show.name, { description: jarvis ? jarvisCanvasTools.show : showDescription(folder !== null, pages), inputSchema: envelopeInput }, async (input) => {
+    if ((input as Record<string, unknown>).kind === "page") return { content: [{ type: "text" as const, text: jarvis ? jarvisPageWords : pageToolWords }], isError: true };
     const filled = await withPictures(input as Record<string, unknown>, folder, jarvis);
     if ("refused" in filled) return { content: [{ type: "text" as const, text: filled.refused }], isError: true };
-    if (!jarvis && filled.envelope.kind === "page") return { content: [{ type: "text" as const, text: pageToolWords }], isError: true };
     return sendToWall(post, filled.envelope);
   });
   if (pages && !jarvis) server.registerTool(pageTool.name, { description: pageTool.description, inputSchema: pageInput }, async (input) => ((input as Record<string, unknown>).kind === "page" ? sendToWall(post, input as Record<string, unknown>) : { content: [{ type: "text" as const, text: cardToolWords }], isError: true }));

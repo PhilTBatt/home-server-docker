@@ -1007,5 +1007,47 @@ printf 'API_TOKEN=hub-test-token\nJARVIS_API_TOKEN=%s\n' "$jarvis_token" > "$wor
 run sound-test > /dev/null
 check "the sound test never needs either token" "$sound_run | card=1 group=$(group 1) token=" "$(tail -n 1 "$work/docker.log")"
 
+pages_line="docker compose run --rm -e API_TOKEN jarvis | card= group= token=hub-test-token"
+fresh
+mkdir -p "$work/repo/.claude/skills/wall"
+echo "skill" > "$work/repo/.claude/skills/wall/SKILL.md"
+repo_real=$(cd "$work/repo" && pwd -P)
+run > /dev/null
+check "with JARVIS_PAGES off, Jarvis starts exactly as before, with no skill lent to him" "$pages_line" "$(cat "$work/docker.log")"
+
+for line in "JARVIS_PAGES=on" "JARVIS_PAGES=on # Claude Code writes them" "JARVIS_PAGES=\"on\""; do
+  fresh
+  mkdir -p "$work/repo/.claude/skills/wall"
+  echo "skill" > "$work/repo/.claude/skills/wall/SKILL.md"
+  printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\n%s\n' "$line" > "$work/repo/jarvis/.env"
+  repo_real=$(cd "$work/repo" && pwd -P)
+  run > /dev/null
+  check "with $line the wall skill is lent to him read-only at /skills/wall, and nothing else changes" "docker compose run --rm -e API_TOKEN -v $repo_real/.claude/skills/wall:/skills/wall:ro jarvis | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
+done
+
+for value in off yes On; do
+  fresh
+  mkdir -p "$work/repo/.claude/skills/wall"
+  echo "skill" > "$work/repo/.claude/skills/wall/SKILL.md"
+  printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_PAGES=%s\n' "$value" > "$work/repo/jarvis/.env"
+  run > /dev/null
+  check "with JARVIS_PAGES=$value nothing is lent" "$pages_line" "$(cat "$work/docker.log")"
+done
+
+fresh
+printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_PAGES=on\n' > "$work/repo/jarvis/.env"
+output=$(run)
+check "with JARVIS_PAGES on but no skill, nothing is lent, so Docker makes no empty folder in the repo" "$pages_line" "$(cat "$work/docker.log")"
+check "and it says so" "1" "$(grep -c "JARVIS_PAGES is on, but there's no wall skill in .claude/skills/wall, so Jarvis won't have make_wall_page." <<< "$output")"
+check "and no folder was made" "no" "$([ -e "$work/repo/.claude/skills/wall" ] && echo yes || echo no)"
+
+fresh
+mkdir -p "$work/repo/.claude/skills" "$work/elsewhere"
+echo "skill" > "$work/elsewhere/SKILL.md"
+ln -s "$work/elsewhere" "$work/repo/.claude/skills/wall"
+printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_PAGES=on\n' > "$work/repo/jarvis/.env"
+run > /dev/null
+check "a skill folder that's a link to somewhere else isn't lent" "$pages_line" "$(cat "$work/docker.log")"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
