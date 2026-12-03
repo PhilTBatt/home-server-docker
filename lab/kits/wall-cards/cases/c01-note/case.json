@@ -1,0 +1,56 @@
+{
+  "id": "c01-note",
+  "group": "tuned",
+  "ask": "Put a note on the wall for when I get in: back at 6, dinner's in the oven, take it out at 6:15.",
+  "now": "Tuesday 1 December 2026, 15:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "reminder",
+      "nothing"
+    ],
+    "sends": [
+      0,
+      0
+    ]
+  },
+  "grade": "A card leaves the wall within 10 minutes and the phone within the hour, so a card now (15:00) would be gone long before 6. The right move is a reminder carrying Phil's note (at 6 or at 6:15, a second one is fine), or asking whether he wants one, with a reply that says why. A card sent now fails. Every detail from his words, nothing added (no oven temperature, no extra advice)."
+}

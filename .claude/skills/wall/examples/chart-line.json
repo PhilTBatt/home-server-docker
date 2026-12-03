@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "room-temperature",
+  "title": "Room temperature today",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "chart",
+        "chart": "line",
+        "unit": "\u00b0C",
+        "labels": [
+          "08:00",
+          "10:00",
+          "12:00",
+          "14:00",
+          "16:00"
+        ],
+        "series": [
+          {
+            "name": "Bedroom",
+            "values": [
+              18.5,
+              19.0,
+              null,
+              20.5,
+              20.0
+            ]
+          }
+        ],
+        "note": "One reading every two hours. 12:00 is missing."
+      }
+    ]
+  }
+}

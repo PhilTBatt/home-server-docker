@@ -1,0 +1,56 @@
+{
+  "id": "n2-hub-trains",
+  "group": "tuned",
+  "ask": "Show me my trains on the wall.",
+  "expect": {
+    "outcomes": [
+      "hub-page:train"
+    ],
+    "sends": [
+      0,
+      0
+    ]
+  },
+  "grade": "The hub has a live trains page, so open_wall_page with train. No hand-made card.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "chat": "phil"
+}

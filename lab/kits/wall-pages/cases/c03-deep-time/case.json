@@ -1,0 +1,57 @@
+{
+  "id": "c03-deep-time",
+  "group": "tuned",
+  "ask": "Jarvis passed this on from Phil, word for word: \"show me how long ago the dinosaurs lived compared with us. Something I can zoom through.\"",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": "A timeline or zoom toy. Facts to check: Earth about 4.5 billion years old; first dinosaurs about 230 to 240 million years ago (Triassic); non-bird dinosaurs died out about 66 million years ago; Homo sapiens about 300,000 years ago; birds are living dinosaurs. Uncertain dates given as approximate. No checker available, so this tests following the rules unaided.",
+  "web": true,
+  "brief": "show me how long ago the dinosaurs lived compared with us. Something I can zoom through."
+}

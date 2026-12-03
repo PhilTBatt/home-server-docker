@@ -1,0 +1,4 @@
+<!doctype html><html><head><style>html,body{margin:0;background:#000;color:#eee;font:24px system-ui}</style></head><body><p>canvas motion</p><canvas id="c" width="400" height="200"></canvas><div id="d" style="width:30px;height:30px;background:#f80;position:absolute;top:300px"></div><script>
+const c=document.getElementById('c').getContext('2d'); const d=document.getElementById('d'); let t=0;
+function f(){t++; c.fillStyle='#000';c.fillRect(0,0,400,200); c.fillStyle='#5fd4f4'; c.fillRect(t%380,80,20,20); d.style.left=(t%500)+'px'; requestAnimationFrame(f)} requestAnimationFrame(f);
+</script></body></html>

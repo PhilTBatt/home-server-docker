@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "print-now-or-later",
+  "title": "Print now or later?",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "buttons",
+        "prompt": "The next part takes about 3 hours. Print it now, or in the morning?",
+        "buttons": [
+          {
+            "id": "now",
+            "label": "Print now"
+          },
+          {
+            "id": "morning",
+            "label": "In the morning"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#e4ecf5;font:24px system-ui}h1{font-size:44px;margin:24px 32px}p{margin:0 32px}img{margin:24px 32px}</style></head><body><h1>Normal code</h1><p id="o">waiting</p><img alt="dot" width="24" height="24" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="><script>
+const node = { parent: { x: 2 } };
+function where() { const location = { name: "base" }; return location.name; }
+let collector = 50, base = 0.5;
+let data = // the gain
+  collector / base;
+const ok = collector < base ? "odd" : "fine";
+const p = document.getElementById("o");
+p.replaceChildren();
+p.append(document.createTextNode(`gain ${data} ${ok} ${node.parent.x} ${where()}`));
+</script></body></html>

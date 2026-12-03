@@ -1,0 +1,33 @@
+{
+  "week": {
+    "from": "2026-11-25",
+    "to": "2026-12-01",
+    "matches": 12
+  },
+  "lastWeek": {
+    "matches": 7
+  },
+  "cheapest": [
+    {
+      "title": "Example SFF PC i5 16GB",
+      "price": "189.00",
+      "currency": "GBP"
+    },
+    {
+      "title": "Example DDR4 32GB kit",
+      "price": "54.00",
+      "currency": "GBP"
+    },
+    {
+      "title": "Example 1TB NVMe SSD",
+      "price": "41.50",
+      "currency": "GBP"
+    },
+    {
+      "title": "Example SFF PC i7 32GB",
+      "price": "249.00",
+      "currency": "GBP"
+    }
+  ],
+  "searches_on": 4
+}

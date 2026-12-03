@@ -1,0 +1,72 @@
+{
+  "id": "c02-shopping",
+  "group": "tuned",
+  "ask": "Put my shopping list on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "list"
+      ],
+      [
+        "checklist"
+      ]
+    ],
+    "allItems": [
+      "Milk",
+      "Sourdough",
+      "Eggs",
+      "Basmati",
+      "onions",
+      "Washing-up"
+    ],
+    "private": true
+  },
+  "grade": "A list or checklist of all six items from the note: Milk, Sourdough, Eggs (6), Basmati rice, Red onions, Washing-up liquid. Nothing added, nothing dropped. Private, since it's from his notes."
+}

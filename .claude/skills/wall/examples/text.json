@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "out-for-a-run",
+  "title": "Out for a run",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 60,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "text",
+        "text": "Gone for a run round the park.\nBack by 8."
+      }
+    ]
+  }
+}

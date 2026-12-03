@@ -1,0 +1,6 @@
+disk-week.png: a line chart of disk use for 23 to 29 Nov 2026, rising from 64% to 69%. Made with the plot script.
+
+$ file disk-week.png
+disk-week.png: PNG image data, 960 x 540, 8-bit/color RGB, non-interlaced
+$ stat -c %s disk-week.png
+3636

@@ -59,3 +59,5 @@ hub/dist/
 lab/token.env
 lab/anthropic.env
 lab/reports/
+
+wall-images/

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "commits-this-week",
+  "title": "Commits this week",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "chart",
+        "chart": "bar",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri"
+        ],
+        "series": [
+          {
+            "name": "Commits",
+            "values": [
+              3,
+              0,
+              5,
+              2,
+              4
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

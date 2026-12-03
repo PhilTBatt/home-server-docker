@@ -1,0 +1,32 @@
+{
+  "downloads": [
+    {
+      "name": "Sample.Show.S02E04.1080p",
+      "progress_percent": 82,
+      "eta_minutes": 4,
+      "size_gb": 2.1,
+      "state": "downloading"
+    },
+    {
+      "name": "Example.Film.2024.2160p",
+      "progress_percent": 35,
+      "eta_minutes": 41,
+      "size_gb": 18.4,
+      "state": "downloading"
+    },
+    {
+      "name": "Test.Album.FLAC",
+      "progress_percent": 100,
+      "eta_minutes": 0,
+      "size_gb": 0.6,
+      "state": "seeding"
+    },
+    {
+      "name": "Another.Show.S01E01.720p",
+      "progress_percent": 0,
+      "eta_minutes": null,
+      "size_gb": 1.2,
+      "state": "stalled"
+    }
+  ]
+}

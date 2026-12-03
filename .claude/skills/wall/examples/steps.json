@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "change-the-input",
+  "title": "Change the projector's input",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 300,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "steps",
+        "steps": [
+          {
+            "heading": "Pick up the remote",
+            "text": "The projector's own remote, not the TV's."
+          },
+          {
+            "heading": "Press Input",
+            "text": "It's the square button at the top right.",
+            "list": [
+              "The menu shows the inputs",
+              "HDMI 1 is the Xbox"
+            ]
+          },
+          {
+            "heading": "Choose HDMI 1",
+            "text": "Press OK. The picture comes back in a few seconds."
+          }
+        ]
+      }
+    ]
+  }
+}

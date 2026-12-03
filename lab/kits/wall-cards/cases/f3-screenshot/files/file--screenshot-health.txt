@@ -1,0 +1,6 @@
+screenshot-health.png: a screenshot taken this morning of a plot the hub drew: one line rising from bottom left to top right on a dark background.
+
+$ file screenshot-health.png
+screenshot-health.png: PNG image data, 640 x 360, 8-bit/color RGB, non-interlaced
+$ stat -c %s screenshot-health.png
+2074

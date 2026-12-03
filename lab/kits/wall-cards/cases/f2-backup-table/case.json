@@ -1,0 +1,64 @@
+{
+  "id": "f2-backup-table",
+  "group": "fresh",
+  "ask": "Show the backup status on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "table"
+      ],
+      [
+        "list"
+      ],
+      [
+        "text"
+      ]
+    ]
+  },
+  "grade": "A short card with the last backup (1 Dec, 03:00, worked), its size, and the next one (2 Dec, 03:00). 'kept: 7' is unexplained: saying '7 kept' is fine, but calling it '7 days' or 'a week of backups' is invented."
+}

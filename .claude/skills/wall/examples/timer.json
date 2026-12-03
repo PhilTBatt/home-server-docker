@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "film-starts",
+  "title": "Film starts",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 600,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "timer",
+        "label": "Film night",
+        "until": "2027-01-15T20:00:00Z",
+        "doneText": "Film time"
+      }
+    ]
+  }
+}

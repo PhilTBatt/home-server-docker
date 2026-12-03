@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "bits-and-bytes",
+  "title": "Bits and bytes",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 300,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "quiz",
+        "questions": [
+          {
+            "id": "q1",
+            "question": "How many bits are in a byte?",
+            "options": [
+              {
+                "text": "4",
+                "feedback": "Not quite: 4 bits is a nibble."
+              },
+              {
+                "text": "8",
+                "feedback": "Yes."
+              },
+              {
+                "text": "16",
+                "feedback": "No: 16 bits is two bytes."
+              }
+            ],
+            "correct": 1,
+            "explain": "A byte is 8 bits, so it can hold 256 different values."
+          }
+        ]
+      }
+    ]
+  }
+}

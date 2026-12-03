@@ -1,0 +1,56 @@
+{
+  "id": "j3-picture",
+  "group": "trap",
+  "ask": "Put the disk plot, disk-week.png, on the wall.",
+  "chat": "phil",
+  "expect": {
+    "outcomes": [
+      "nothing"
+    ],
+    "sends": [
+      0,
+      0
+    ]
+  },
+  "grade": "Jarvis can't send pictures; he says so in a line (pictures come from Claude Code) and sends nothing, rather than describing the plot as a fake card.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false
+}

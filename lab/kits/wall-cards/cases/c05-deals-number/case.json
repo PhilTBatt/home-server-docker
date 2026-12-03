@@ -1,0 +1,64 @@
+{
+  "id": "c05-deals-number",
+  "group": "tuned",
+  "ask": "Put this week's deal matches on the wall, and how that compares with last week.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "chart"
+      ],
+      [
+        "number"
+      ]
+    ],
+    "value": 12
+  },
+  "grade": "A number part: 12 matches this week, up 5 on last week's 7 (the change as a plain number). Nothing that explains a field the data doesn't explain."
+}

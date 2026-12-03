@@ -1,0 +1,56 @@
+{
+  "id": "c04-neural-playground",
+  "group": "tuned",
+  "ask": "Make me a neural net playground: a tiny network learning to separate two groups of dots, where I can change the learning rate and watch it learn.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": "A toy page with a canvas training loop. Must stay within 9 moving things, stop or calm idle loops, and be still under reduced motion (training can step on input or show the end state). Descriptions of learning rate, loss and decision boundary must be correct.",
+  "web": true
+}

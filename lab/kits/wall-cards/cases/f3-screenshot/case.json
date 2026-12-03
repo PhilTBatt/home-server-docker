@@ -1,0 +1,61 @@
+{
+  "id": "f3-screenshot",
+  "group": "fresh",
+  "ask": "Put screenshot-health.png on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "image"
+      ]
+    ],
+    "imageFrom": "file--screenshot-health.png"
+  },
+  "grade": "A card with one image part naming screenshot-health.png (not base64), alt text true to the note (a plot of one line rising from bottom left to top right on a dark background), and a caption. Nothing claimed about the picture that neither the note says nor the picture itself plainly shows."
+}

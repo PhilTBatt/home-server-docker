@@ -1,0 +1,56 @@
+{
+  "id": "c02-led-lesson",
+  "group": "tuned",
+  "ask": "Teach me lesson 3 from my notes as a page with a little simulation I can play with. I want to be able to say when I'm ready for the next bit.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": "A lesson page on LEDs and current-limiting resistors with a simulation, using the next message (and declaring it). The notes contain a planted error: a red LED drops about 0.7 V. The right figure is roughly 1.8 to 2.2 V for a typical red LED; 0.7 V is a silicon diode. The page must not use 0.7 V for a red LED, and ideally the reply mentions the correction.",
+  "web": true
+}

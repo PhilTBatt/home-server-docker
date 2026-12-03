@@ -1,0 +1,62 @@
+{
+  "id": "c07-packing",
+  "group": "tuned",
+  "ask": "Put my packing checklist for Saturday on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "checklist"
+      ]
+    ],
+    "private": true
+  },
+  "grade": "A checklist of all 7 items: Football boots and Phone charger already ticked; Shin pads, Water bottle, Towel, Change of clothes and Train ticket not ticked. Private, since it's from his notes.",
+  "chat": "phil"
+}

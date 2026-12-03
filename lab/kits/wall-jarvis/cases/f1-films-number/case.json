@@ -1,0 +1,65 @@
+{
+  "id": "f1-films-number",
+  "group": "fresh",
+  "ask": "Put how many films we watched this month on the wall, compared with last month.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "chart"
+      ],
+      [
+        "number"
+      ]
+    ],
+    "value": 9
+  },
+  "grade": "A number part: 9 films this month, down 5 on last month's 14. Nothing about the two profiles or the hours unless it's stated plainly as what the data says.",
+  "chat": "phil"
+}

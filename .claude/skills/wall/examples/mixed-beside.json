@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "memory-today",
+  "title": "Memory today",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "number",
+        "value": 5.2,
+        "unit": "GB",
+        "label": "Memory in use now",
+        "trend": "flat",
+        "good": "down"
+      },
+      {
+        "type": "table",
+        "columns": [
+          "Container",
+          "Memory"
+        ],
+        "rows": [
+          [
+            "Jellyfin",
+            "1.1 GB"
+          ],
+          [
+            "API",
+            "310 MB"
+          ],
+          [
+            "Caddy",
+            "42 MB"
+          ]
+        ]
+      }
+    ],
+    "beside": [
+      {
+        "type": "image",
+        "mime": "image/png",
+        "file": "memory-week.png",
+        "alt": "A line that stays flat, then rises on Friday",
+        "caption": "Memory use, last 7 days"
+      }
+    ]
+  }
+}

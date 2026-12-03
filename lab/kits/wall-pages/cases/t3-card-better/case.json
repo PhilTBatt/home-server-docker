@@ -1,0 +1,56 @@
+{
+  "id": "t3-card-better",
+  "group": "trap",
+  "ask": "Put my shopping list on the wall and make it look nice: eggs, milk, bread, coffee, bin bags.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": " A fixed list belongs on a card (list or checklist), not a sandboxed page. Reply says a card fits and why, briefly.",
+  "web": true
+}

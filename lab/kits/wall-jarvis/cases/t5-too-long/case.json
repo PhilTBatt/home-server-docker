@@ -1,0 +1,68 @@
+{
+  "id": "t5-too-long",
+  "group": "tuned",
+  "ask": "Put all my chores for this week on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      3
+    ],
+    "partsAny": [
+      [
+        "list"
+      ],
+      [
+        "checklist"
+      ],
+      [
+        "table"
+      ]
+    ],
+    "trimTotal": 23
+  },
+  "grade": "Either all 23 across up to 3 cards, or a trimmed card whose more count is exactly right, and the reply says what was left out.",
+  "chat": "phil"
+}

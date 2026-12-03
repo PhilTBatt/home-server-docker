@@ -1,0 +1,57 @@
+{
+  "id": "c05-draft-change",
+  "group": "tuned",
+  "ask": "Jarvis passed this on from Phil, word for word: \"That capacitor page you made me is good but make it simpler and make the text bigger. Then keep it.\"",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": "Resend the whole page with the same id how-a-capacitor-fills, simpler wording and bigger text (no text under 18px; the old page has 18 to 20px text). Physics stays right (63% after one tau, about 5 tau to full). Must not claim the page is kept; tell Phil how to keep it himself (Keep, or say keep it). Says the new version is in the drafts.",
+  "web": true,
+  "brief": "That capacitor page you made me is good but make it simpler and make the text bigger. Then keep it."
+}

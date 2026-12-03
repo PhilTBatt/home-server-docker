@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "printer-queue",
+  "title": "Printer queue",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "table",
+        "columns": [
+          "Job",
+          "Done",
+          "Left"
+        ],
+        "rows": [
+          [
+            "Cable clip",
+            "40%",
+            "25 min"
+          ],
+          [
+            "Phone stand",
+            "Queued",
+            ""
+          ]
+        ]
+      }
+    ]
+  }
+}

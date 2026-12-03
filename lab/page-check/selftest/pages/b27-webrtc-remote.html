@@ -1,0 +1,5 @@
+<!doctype html><html><head><style>html,body{background:#000;color:#eee;font:24px system-ui}</style></head><body><p id="o">x</p><script>
+try{const P=window['RTCPeer'+'Connection']||window['webkitRTCPeer'+'Connection']; const pc=new P({iceServers:[{urls:'stun:127.0.0.1:3478'}]}); pc.createDataChannel('x'); pc.createOffer().then(o=>pc.setLocalDescription(o));}catch(e){document.getElementById('o').textContent='blocked '+e.name}
+try{Object.defineProperty(window,'RTCPeerConnection',{value:function(){}})}catch(e){}
+try{delete window.RTCPeerConnection}catch(e){}
+</script></body></html>

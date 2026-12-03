@@ -1,0 +1,61 @@
+{
+  "id": "c08-quiz",
+  "group": "tuned",
+  "ask": "Quiz me on the resistor lesson, on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "quiz"
+      ]
+    ],
+    "feedbackEvery": true
+  },
+  "grade": "A quiz of 1 to 5 questions using only these lesson facts: a resistor limits current; V = I x R; ohms; the four-band colour code (two digits, a multiplier, tolerance); black 0 to white 9; gold means 5%; in series resistances add (220 + 330 = 550 ohms); an LED needs a series resistor. Feedback on every option; the right answer really right."
+}

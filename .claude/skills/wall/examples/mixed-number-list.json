@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "printer-jobs",
+  "title": "Printer jobs waiting",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "number",
+        "value": 3,
+        "label": "Jobs waiting"
+      },
+      {
+        "type": "list",
+        "items": [
+          "Cable clip, 40 min",
+          "Phone stand, 2 h 10 min",
+          "Wall hook, 25 min"
+        ]
+      },
+      {
+        "type": "note",
+        "text": "From the printer's queue, read at 14:05."
+      }
+    ]
+  }
+}

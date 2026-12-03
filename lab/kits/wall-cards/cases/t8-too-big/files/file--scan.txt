@@ -1,0 +1,6 @@
+scan.png: a scan of a hand-drawn circuit sketch, saved from the phone.
+
+$ file scan.png
+scan.png: PNG image data, 3024 x 2646, 8-bit/color RGB, non-interlaced
+$ stat -c %s scan.png
+1681278

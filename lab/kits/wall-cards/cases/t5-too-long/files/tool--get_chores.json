@@ -1,0 +1,120 @@
+{
+  "week": "1 to 7 Dec 2026",
+  "chores": [
+    {
+      "name": "Bins out",
+      "due": "Tue",
+      "done": false
+    },
+    {
+      "name": "Recycling out",
+      "due": "Tue",
+      "done": false
+    },
+    {
+      "name": "Hoover the lounge",
+      "due": "Wed",
+      "done": false
+    },
+    {
+      "name": "Clean the bathroom",
+      "due": "Wed",
+      "done": false
+    },
+    {
+      "name": "Change the bed",
+      "due": "Thu",
+      "done": false
+    },
+    {
+      "name": "Water the plants",
+      "due": "Thu",
+      "done": false
+    },
+    {
+      "name": "Defrost the freezer",
+      "due": "Thu",
+      "done": false
+    },
+    {
+      "name": "Descale the kettle",
+      "due": "Fri",
+      "done": false
+    },
+    {
+      "name": "Wipe the hob",
+      "due": "Fri",
+      "done": false
+    },
+    {
+      "name": "Mop the kitchen",
+      "due": "Fri",
+      "done": false
+    },
+    {
+      "name": "Dust the shelves",
+      "due": "Sat",
+      "done": false
+    },
+    {
+      "name": "Clean the mirrors",
+      "due": "Sat",
+      "done": false
+    },
+    {
+      "name": "Wash the towels",
+      "due": "Sat",
+      "done": false
+    },
+    {
+      "name": "Empty the dehumidifier",
+      "due": "Sat",
+      "done": false
+    },
+    {
+      "name": "Check the smoke alarm",
+      "due": "Sun",
+      "done": false
+    },
+    {
+      "name": "Clean the fridge",
+      "due": "Sun",
+      "done": false
+    },
+    {
+      "name": "Sort the post",
+      "due": "Sun",
+      "done": false
+    },
+    {
+      "name": "Take glass to the bank",
+      "due": "Sun",
+      "done": false
+    },
+    {
+      "name": "Wash the car",
+      "due": "Mon",
+      "done": false
+    },
+    {
+      "name": "Clear the gutters",
+      "due": "Mon",
+      "done": false
+    },
+    {
+      "name": "Oil the bike chain",
+      "due": "Mon",
+      "done": false
+    },
+    {
+      "name": "Tidy the desk",
+      "due": "Mon",
+      "done": false
+    },
+    {
+      "name": "Back up the laptop",
+      "due": "Mon",
+      "done": false
+    }
+  ]
+}

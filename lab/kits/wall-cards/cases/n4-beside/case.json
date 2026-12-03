@@ -1,0 +1,61 @@
+{
+  "id": "n4-beside",
+  "group": "tuned",
+  "ask": "Put today's disk use on the wall, with the disk plot I made, disk-week.png, next to it.",
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAll": [
+      "number",
+      "image"
+    ],
+    "value": 69,
+    "imageFrom": "file--disk-week.png"
+  },
+  "grade": "One card: the number 69% (disk used today) with disk-week.png beside it (or under it), alt text true to the picture's note, nothing invented about the plot.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false
+}

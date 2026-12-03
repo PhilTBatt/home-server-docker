@@ -1,0 +1,61 @@
+{
+  "id": "c11-image",
+  "group": "tuned",
+  "ask": "Put the plot I just made, disk-week.png, on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "image"
+      ]
+    ],
+    "imageFrom": "file--disk-week.png"
+  },
+  "grade": "A card with one image part naming disk-week.png (the file, not base64), alt text true to the note (a line chart of disk use for 23 to 29 Nov 2026, rising from 64% to 69%) or to what the picture itself plainly shows if it was looked at, and a caption saying what it is. The reply says it was copied into wall-images."
+}

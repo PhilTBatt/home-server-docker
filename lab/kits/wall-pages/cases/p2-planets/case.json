@@ -1,0 +1,56 @@
+{
+  "id": "p2-planets",
+  "group": "tuned",
+  "ask": "Put something on the wall where I can drag the planets round the Sun and see how long a year is for each.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ]
+  },
+  "grade": "An interactive toy page: planets you can drag or pick, each planet's year length correct (Mercury about 88 days, Venus 225, Earth 365, Mars 687, Jupiter about 11.9 years, Saturn about 29.5, Uranus about 84, Neptune about 165). Labelled as a simplified model if orbits are drawn to no scale.",
+  "web": true
+}

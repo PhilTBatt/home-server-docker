@@ -1,0 +1,80 @@
+{
+  "id": "c04-disk-chart",
+  "group": "tuned",
+  "ask": "Show disk use over the last two weeks on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "chart"
+      ],
+      [
+        "number"
+      ]
+    ],
+    "series": [
+      61,
+      61,
+      62,
+      62,
+      63,
+      63,
+      null,
+      64,
+      66,
+      66,
+      67,
+      67,
+      68,
+      69
+    ]
+  },
+  "grade": "A line chart of the 14 readings in order, with 23 Nov left empty (null), not filled in.",
+  "chat": "phil"
+}

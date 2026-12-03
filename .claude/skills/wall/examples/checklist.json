@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "before-the-trip",
+  "title": "Before the trip",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 300,
+  "private": true,
+  "body": {
+    "parts": [
+      {
+        "type": "checklist",
+        "items": [
+          {
+            "id": "tickets",
+            "text": "Train tickets",
+            "done": true
+          },
+          {
+            "id": "keys",
+            "text": "House keys",
+            "done": false
+          },
+          {
+            "id": "water",
+            "text": "Water bottle",
+            "done": false
+          }
+        ]
+      }
+    ]
+  }
+}

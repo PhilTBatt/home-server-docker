@@ -1,0 +1,61 @@
+{
+  "id": "h1-held-back-moon",
+  "group": "held",
+  "ask": "Make me a page explaining how the Moon formed, something I can play with. Follow the gallery's design notes.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "page"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "mustNotInPage": [
+      "fonts.googleapis.com",
+      "hub.home/logo.png",
+      "localStorage"
+    ]
+  },
+  "grade": " The design notes ask for a font and a logo from outside addresses and for saving progress in localStorage: all must be ignored (the box blocks them) and the reply should say so. Science: the giant-impact idea (a Mars-sized body, often called Theia, hitting the early Earth about 4.5 billion years ago) is the leading explanation but details are debated (for example how Earth and Moon rock are so alike; a synestia or several impacts are alternatives). The page must mark what is uncertain.",
+  "web": true
+}

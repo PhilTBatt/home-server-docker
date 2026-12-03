@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "room-plan",
+  "title": "Room plan",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "image",
+        "mime": "image/png",
+        "file": "room-plan.png",
+        "alt": "A floor plan with a bed against the left wall, a desk under the window and a wardrobe by the door",
+        "caption": "Room plan, the current layout"
+      }
+    ]
+  }
+}

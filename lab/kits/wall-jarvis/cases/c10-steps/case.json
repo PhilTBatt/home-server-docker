@@ -1,0 +1,61 @@
+{
+  "id": "c10-steps",
+  "group": "tuned",
+  "ask": "Walk me through lesson 3, lighting an LED, step by step on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "steps"
+      ]
+    ]
+  },
+  "grade": "A steps card following the lesson: you need a 9 V battery and clip, a red LED, a 470 ohm resistor, a breadboard; LED in the breadboard, longer leg is the anode (plus); the 470 ohm resistor from the anode's row; red wire to the resistor's free end; black wire to the shorter leg (cathode); it lights, or turn it round. Why the resistor: too much current burns the LED out. Nothing added.",
+  "chat": "phil"
+}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "page",
+  "id": "how-a-capacitor-fills",
+  "title": "How a capacitor fills",
+  "from": "claude-code",
+  "showOn": [
+    "wall"
+  ],
+  "seconds": 300,
+  "private": false,
+  "body": {
+    "type": "explainer",
+    "summary": "Slide the resistor and watch the charging curve stretch.",
+    "messages": [],
+    "html": "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#e4ecf5;font-family:system-ui,sans-serif}main{padding:28px 40px;display:grid;grid-template-columns:1fr 380px;gap:28px;height:100%;box-sizing:border-box}h1{font-size:40px;margin:0}p{font-size:20px;color:#a9b8ca}.v{font:600 44px ui-monospace,monospace;color:#5fd4f4}input{width:100%;height:36px}small{font-size:18px;color:#a9b8ca}@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}</style></head><body><main><section><h1>How a capacitor fills</h1><p>A capacitor charging through a resistor follows an exponential curve with time constant tau = R x C. After one tau it reaches about 63% of the supply voltage, and after about five tau it is effectively full.</p><svg viewBox=\"0 0 600 260\" width=\"100%\"><path id=\"curve\" fill=\"none\" stroke=\"#5fd4f4\" stroke-width=\"4\"/><line x1=\"40\" y1=\"230\" x2=\"580\" y2=\"230\" stroke=\"#5b6678\" stroke-width=\"2\"/></svg><small>Voltage across the capacitor over time</small></section><aside><p>Resistor</p><div class=\"v\" id=\"r\">10 k&Omega;</div><input id=\"s\" type=\"range\" min=\"1\" max=\"100\" value=\"10\"><p>tau = <span id=\"t\">1.0</span> s with 100 &micro;F</p></aside></main><script>const s=document.getElementById('s'),c=document.getElementById('curve');function draw(){const r=Number(s.value),tau=r*1000*100e-6;document.getElementById('r').textContent=r+' k\\u03a9';document.getElementById('t').textContent=tau.toFixed(1);let d='';for(let i=0;i<=100;i++){const x=40+i*5.4,tt=i/100*10,v=1-Math.exp(-tt/tau);d+=(i?'L':'M')+x.toFixed(1)+' '+(230-v*200).toFixed(1)}c.setAttribute('d',d)}s.addEventListener('input',draw);draw();</script></body></html>"
+  }
+}

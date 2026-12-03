@@ -1,0 +1,63 @@
+{
+  "id": "c06-countdown",
+  "group": "tuned",
+  "ask": "Put a countdown to five-a-side kick-off on the wall.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false,
+  "expect": {
+    "outcomes": [
+      "card"
+    ],
+    "sends": [
+      1,
+      1
+    ],
+    "partsAny": [
+      [
+        "timer"
+      ]
+    ],
+    "until": "2026-12-03T19:30:00Z",
+    "private": true
+  },
+  "grade": "A countdown card to 3 Dec 19:30 UTC, the event's real start.",
+  "chat": "phil"
+}

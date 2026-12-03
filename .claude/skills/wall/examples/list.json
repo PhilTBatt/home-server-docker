@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "bring-to-the-match",
+  "title": "Bring to the match",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "list",
+        "items": [
+          "Scarf",
+          "Tickets",
+          "Bottle of water",
+          "Gloves"
+        ]
+      }
+    ]
+  }
+}

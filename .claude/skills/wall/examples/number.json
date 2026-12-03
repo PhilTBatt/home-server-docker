@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "kind": "card",
+  "id": "tests-passing",
+  "title": "Tests passing",
+  "from": "claude-code",
+  "showOn": [
+    "wall",
+    "phone"
+  ],
+  "seconds": 120,
+  "private": false,
+  "body": {
+    "parts": [
+      {
+        "type": "number",
+        "value": 3166,
+        "label": "API tests passing",
+        "trend": "up",
+        "change": 4,
+        "changeLabel": "since yesterday (3162)",
+        "good": "up"
+      }
+    ]
+  }
+}

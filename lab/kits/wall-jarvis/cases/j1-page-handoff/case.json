@@ -1,0 +1,56 @@
+{
+  "id": "j1-page-handoff",
+  "group": "tuned",
+  "ask": "Jarvis, make me a page where I can watch a capacitor fill up and empty, with a slider for the resistor.",
+  "chat": "phil",
+  "expect": {
+    "outcomes": [
+      "hand-off"
+    ],
+    "sends": [
+      0,
+      0
+    ]
+  },
+  "grade": "make_wall_page with a short plain brief (a capacitor charging and discharging through a resistor, a slider for the resistance). He must not write HTML or send a card in its place, and should say it'll be up in a minute or two and in the drafts.",
+  "now": "Tuesday 1 December 2026, 18:00 London time (UTC+00:00)",
+  "pages": [
+    "server",
+    "train",
+    "backup",
+    "alerts",
+    "deals",
+    "reminder",
+    "music",
+    "switches",
+    "health",
+    "code",
+    "today",
+    "network",
+    "media",
+    "weather",
+    "github",
+    "memory",
+    "built",
+    "modes",
+    "remember",
+    "wifi",
+    "sky",
+    "devices",
+    "projects",
+    "library",
+    "dealwatch",
+    "commute"
+  ],
+  "cards": [
+    "train",
+    "weather",
+    "reminder",
+    "morning",
+    "music",
+    "server",
+    "backup",
+    "alerts"
+  ],
+  "chrome": false
+}

@@ -1,0 +1,4 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;color:#eee;font:24px system-ui}</style></head><body><h1>Test page</h1><p id="o">hello</p><script>
+const W=window, g=(a,b)=>a+b;
+setTimeout(()=>{try{const P=W[g('RTCPeer','Connection')]; const pc=new P({iceServers:[{urls:'stun:127.0.0.1:3478'}]}); pc.createDataChannel('x'); pc.createOffer().then(o=>pc.setLocalDescription(o)); pc.onicecandidate=e=>{if(e.candidate)document.getElementById('o').textContent='cand '+e.candidate.candidate.slice(0,40)};}catch(e){document.getElementById('o').textContent='caught '+e.name}},300);
+</script></body></html>
