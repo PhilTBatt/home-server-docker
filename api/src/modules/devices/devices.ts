@@ -6,7 +6,7 @@ import type { NetworkPage } from "../network/network.js";
 import { londonTime } from "../notify/daily.js";
 import type { Notification } from "../notify/notifier.js";
 import { randomMac, readScout, seenNow, type ScoutRead } from "./scout.js";
-import { defaultDevicesFile, defaultNamesFile, defaultScoutPath, isDeviceKind, mostAlertsCounted, mostShown, scoutFreshMs, shownDays, type DeviceKind } from "./settings.js";
+import { defaultDevicesFile, defaultNamesFile, defaultScoutPath, isDeviceKind, mostAlertsCounted, mostNewPerLook, mostShown, scoutFreshMs, shownDays, type DeviceKind } from "./settings.js";
 import { dayBefore, emptyState, hoursText, mergeSeen, readNames, readState, tidyDeviceName, withoutAddresses, type Names, type TrackState, type Tracked } from "./track.js";
 
 export type DeviceDay = { date: string; hours: string };
@@ -63,6 +63,15 @@ export function newDeviceAlert(count: number): Notification {
     message: count === 1 ? "A device the hub hasn't seen before joined the home network. Name it in the hub app's Devices list." : "Devices the hub hasn't seen before joined the home network. Name them in the hub app's Devices list.",
     tags: "satellite",
     priority: 3,
+  };
+}
+
+export function floodAlert(): Notification {
+  return {
+    title: "Many new devices on the home network: possible flood",
+    message: `More than ${mostNewPerLook} devices the hub hasn't seen before joined today. It could be a party, or someone on the Wi-Fi faking devices. Named devices are always kept, at most ${mostNewPerLook} new ones are added each look, and there are no more new-device alerts today.`,
+    tags: "warning",
+    priority: 4,
   };
 }
 
@@ -157,6 +166,7 @@ export function createDevices(options: DevicesOptions = {}): Devices {
   let names: Names | null = null;
   let latest: ScoutRead | null = null;
   const onSince = new Map<string, string>();
+  let today: { day: string; added: number; flood: boolean } | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
@@ -186,7 +196,8 @@ export function createDevices(options: DevicesOptions = {}): Devices {
 
   const check = () =>
     serial(async () => {
-      const before = (await loaded()).state;
+      const held = await loaded();
+      const before = held.state;
       const read = await readScout(scoutPath, now());
       latest = read;
       const online = read.state === "ok" && now() - Date.parse(read.at) <= scoutFreshMs ? new Set(seenNow(read).map((entry) => entry.mac)) : new Set<string>();
@@ -194,14 +205,24 @@ export function createDevices(options: DevicesOptions = {}): Devices {
       if (read.state === "ok") for (const mac of online) if (!onSince.has(mac)) onSince.set(mac, read.at);
       if (read.state !== "ok" || read.at === before.scoutAt || read.neigh === null || !read.neigh.ok) return;
       if (now() - Date.parse(read.at) > scoutFreshMs) return;
-      const merged = mergeSeen(before, seenNow(read), read.at, makeId);
+      const merged = mergeSeen(before, seenNow(read), read.at, makeId, new Set(Object.keys(held.names)));
       state = merged.state;
       try {
         await save(file, `${JSON.stringify(state)}\n`);
       } catch {
         log({ event: "not saved" }, "the devices file couldn't be saved");
       }
-      log({ event: "looked", known: state.devices.length, seen: seenNow(read).length, added: merged.added, dropped: read.neigh.dropped }, "looked at the scout's file");
+      log({ event: "looked", known: state.devices.length, seen: seenNow(read).length, added: merged.added, heldBack: merged.heldBack, dropped: read.neigh.dropped }, "looked at the scout's file");
+      const day = londonTime(new Date(read.at)).day;
+      if (today === null || today.day !== day) today = { day, added: 0, flood: false };
+      today.added += merged.added;
+      if (merged.heldBack > 0 || today.added > mostNewPerLook) {
+        if (today.flood) return;
+        today.flood = true;
+        log({ event: "flood", addedToday: today.added, heldBack: merged.heldBack }, `more than ${mostNewPerLook} new devices today, so one possible-flood alert and no more new-device alerts today`);
+        if (options.send !== undefined) await options.send(floodAlert()).catch(() => log({ event: "not sent" }, "the possible-flood alert couldn't be sent"));
+        return;
+      }
       if (merged.added > 0 && options.send !== undefined) {
         await options.send(newDeviceAlert(merged.added)).catch(() => log({ event: "not sent" }, "the new device alert couldn't be sent"));
       }

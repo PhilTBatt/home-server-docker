@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { NetworkPage } from "../network/network.js";
 import type { Notification } from "../notify/notifier.js";
-import { createDevices, devicesPage, newDeviceAlert, scoutView, unnamed, type DevicesFacts, type DevicesPage } from "./devices.js";
+import { createDevices, devicesPage, floodAlert, newDeviceAlert, scoutView, unnamed, type DevicesFacts, type DevicesPage } from "./devices.js";
 import { readScoutText, scoutWhys } from "./scout.js";
-import { deviceKinds, mostShown } from "./settings.js";
+import { deviceKinds, mostShown, mostTracked } from "./settings.js";
 import { mergeSeen, emptyState } from "./track.js";
 
 const dirs: string[] = [];
@@ -323,4 +323,60 @@ test("forgetting the device history clears every device's hours online but keeps
   await tracker.check();
   assert.deepEqual(sent, []);
   assert.equal((await tracker.history?.())?.days, 2, "hours are noted again from now");
+});
+
+function madeUp(count: number, from = 0) {
+  return Array.from({ length: count }, (_, n) => {
+    const i = n + from;
+    return { ip: `192.168.50.${(i % 200) + 50}`, mac: `02:00:00:00:${(i >> 8).toString(16).padStart(2, "0")}:${(i & 255).toString(16).padStart(2, "0")}`, state: "reachable" };
+  });
+}
+
+async function look(scoutPath: string, clock: { now: number }, at: string, seen: { ip: string; mac: string; state: string }[], tracker: { check(): Promise<void> }) {
+  await writeFile(scoutPath, scoutFile(at, seen));
+  clock.now = Date.parse(at) + 30_000;
+  await tracker.check();
+}
+
+test("a flood sends one possible-flood alert, with no name or address in it, and no more new-device alerts that London day", async () => {
+  const { clock, sent, logs, scoutPath, tracker } = await setUp(Date.parse("2026-11-29T12:00:30.000Z"));
+  await look(scoutPath, clock, "2026-11-29T12:00:00Z", [phone], tracker);
+  await look(scoutPath, clock, "2026-11-29T12:05:00Z", [phone, ...madeUp(250)], tracker);
+  assert.deepEqual(sent, [floodAlert()]);
+  assert.doesNotMatch(JSON.stringify(sent), /192\.168|02:00|da:a1/);
+  assert.deepEqual(logs.filter(([facts]) => facts.event === "flood").map(([facts]) => facts), [{ event: "flood", addedToday: 16, heldBack: 234 }]);
+  assert.equal(logs.filter(([facts]) => facts.event === "looked").at(-1)?.[0].heldBack, 234);
+  for (const minute of ["10", "15", "20"]) await look(scoutPath, clock, `2026-11-29T12:${minute}:00Z`, [phone, ...madeUp(250)], tracker);
+  await look(scoutPath, clock, "2026-11-29T12:25:00Z", [phone, box], tracker);
+  assert.deepEqual(sent, [floodAlert()], "nothing more that day, not even for one real new device");
+  await look(scoutPath, clock, "2026-11-30T00:05:00Z", [phone, box, { ...telly, state: "reachable" }], tracker);
+  assert.deepEqual(sent, [floodAlert(), newDeviceAlert(1)], "the next London day starts afresh");
+});
+
+test("a few new devices at a time are alerted as before, until more than 16 have come in one day", async () => {
+  const { clock, sent, scoutPath, tracker } = await setUp(Date.parse("2026-11-29T12:00:30.000Z"));
+  await look(scoutPath, clock, "2026-11-29T12:00:00Z", [phone], tracker);
+  for (const [minute, count] of [["05", 5], ["10", 10], ["15", 15], ["20", 20]] as const) await look(scoutPath, clock, `2026-11-29T12:${minute}:00Z`, [phone, ...madeUp(count)], tracker);
+  assert.deepEqual(sent, [newDeviceAlert(5), newDeviceAlert(5), newDeviceAlert(5), floodAlert()]);
+});
+
+test("the possible-flood alert says what's happening and what the hub does about it, in fixed words", () => {
+  assert.deepEqual(floodAlert(), {
+    title: "Many new devices on the home network: possible flood",
+    message: "More than 16 devices the hub hasn't seen before joined today. It could be a party, or someone on the Wi-Fi faking devices. Named devices are always kept, at most 16 new ones are added each look, and there are no more new-device alerts today.",
+    tags: "warning",
+    priority: 4,
+  });
+});
+
+test("a device Phil named is kept through a flood that fills the list, and still has its name when it comes back", async () => {
+  const { clock, scoutPath, tracker } = await setUp(Date.parse("2026-11-20T12:00:30.000Z"));
+  await look(scoutPath, clock, "2026-11-20T12:00:00Z", [phone, box, ...madeUp(mostTracked - 2, 1000)], tracker);
+  const id = (await tracker.page(false)).devices.find((device) => device.ip === box.ip)?.id;
+  assert.ok(id !== undefined);
+  assert.equal(await tracker.name(id, "Xbox", "console"), "ok");
+  for (let n = 0; n < 25; n++) await look(scoutPath, clock, new Date(Date.parse("2026-11-29T12:00:00Z") + n * 300_000).toISOString().replace(".000", ""), [phone, ...madeUp(16, n * 16)], tracker);
+  await look(scoutPath, clock, "2026-11-29T15:00:00Z", [phone, box], tracker);
+  const page = await tracker.page(false);
+  assert.deepEqual(page.devices.filter((device) => device.ip === box.ip).map((device) => [device.id, device.name, device.named]), [[id, "Xbox", true]]);
 });

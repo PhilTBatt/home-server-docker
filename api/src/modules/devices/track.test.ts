@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mostTracked } from "./settings.js";
+import { mostNewPerLook, mostTracked } from "./settings.js";
 import { dayBefore, emptyState, holdsAddress, hoursText, mergeSeen, readNames, readState, tidyDeviceName, withoutAddresses, type TrackState } from "./track.js";
 
 function ids(): () => string {
@@ -56,10 +56,10 @@ test("the timeline marks each London hour a device was seen, and keeps 14 days",
 test("at most 300 devices are kept, the ones seen longest ago dropped first", () => {
   const make = ids();
   const many = Array.from({ length: mostTracked + 10 }, (_, i) => ({ ip: `10.0.${Math.floor(i / 250)}.${(i % 250) + 1}`, mac: `aa:bb:cc:00:${(i >> 8).toString(16).padStart(2, "0")}:${(i & 255).toString(16).padStart(2, "0")}`, state: "reachable" as const }));
-  const first = mergeSeen(emptyState, many.slice(0, 10), "2026-11-29T11:00:00.000Z", make).state;
-  const { state } = mergeSeen(first, many.slice(10), "2026-11-29T12:00:00.000Z", make);
+  const first = mergeSeen(emptyState, many.slice(10), "2026-11-29T11:00:00.000Z", make).state;
+  const { state } = mergeSeen(first, many.slice(0, 10), "2026-11-29T12:00:00.000Z", make);
   assert.equal(state.devices.length, mostTracked);
-  assert.ok(state.devices.every((device) => device.lastSeen === "2026-11-29T12:00:00.000Z"));
+  assert.equal(state.devices.filter((device) => device.lastSeen === "2026-11-29T12:00:00.000Z").length, 10, "the newest are kept");
 });
 
 test("an id already used is never given again", () => {
@@ -158,4 +158,43 @@ test("the address stripper takes out IPv6 addresses too, whole or shortened, wit
     assert.equal(withoutAddresses(kept), kept, kept);
     assert.equal(holdsAddress(kept), false, kept);
   }
+});
+
+function fakes(count: number, from = 0) {
+  return Array.from({ length: count }, (_, n) => {
+    const i = n + from;
+    return { ip: `192.168.50.${(i % 250) + 2}`, mac: `02:00:00:00:${(i >> 8).toString(16).padStart(2, "0")}:${(i & 255).toString(16).padStart(2, "0")}`, state: "reachable" as const };
+  });
+}
+
+test("a look adds at most 16 devices it hasn't seen before, in the order seen, and holds the rest back for later looks", () => {
+  const make = ids();
+  const first = mergeSeen(emptyState, [phone], "2026-11-29T12:00:00.000Z", make).state;
+  const flood = fakes(40);
+  const second = mergeSeen(first, [phone, ...flood], "2026-11-29T12:05:00.000Z", make);
+  assert.equal(mostNewPerLook, 16);
+  assert.deepEqual([second.added, second.heldBack, second.state.devices.length], [16, 24, 17]);
+  assert.deepEqual(new Set(second.state.devices.map((device) => device.mac)), new Set([phone.mac, ...flood.slice(0, 16).map((entry) => entry.mac)]));
+  const third = mergeSeen(second.state, [phone, ...flood], "2026-11-29T12:10:00.000Z", make);
+  assert.deepEqual([third.added, third.heldBack, third.state.devices.length], [16, 8, 33]);
+  assert.ok(third.state.devices.every((device) => device.lastSeen === "2026-11-29T12:10:00.000Z"), "devices already known are still updated when new ones are held back");
+});
+
+test("the first look learns every device whatever the count, since nothing is new then", () => {
+  const { state, added, heldBack } = mergeSeen(emptyState, fakes(40), "2026-11-29T12:00:00.000Z", ids());
+  assert.deepEqual([state.devices.length, added, heldBack], [40, 0, 0]);
+});
+
+test("named devices are kept first, so a flood of made-up devices can't push out one that's switched off, such as the console", () => {
+  const make = ids();
+  let state = mergeSeen(emptyState, [box, ...fakes(mostTracked - 1, 1000)], "2026-11-20T12:00:00.000Z", make).state;
+  const xbox = state.devices.find((device) => device.mac === box.mac);
+  assert.ok(xbox !== undefined);
+  const named = new Set([xbox.id]);
+  for (let look = 0; look < 30; look++) state = mergeSeen(state, fakes(mostNewPerLook, look * mostNewPerLook), `2026-11-29T12:${String(look).padStart(2, "0")}:00.000Z`, make, named).state;
+  assert.equal(state.devices.length, mostTracked);
+  assert.ok(state.devices.some((device) => device.id === xbox.id), "the named console is still there");
+  let unnamed = mergeSeen(emptyState, [box, ...fakes(mostTracked - 1, 1000)], "2026-11-20T12:00:00.000Z", ids()).state;
+  for (let look = 0; look < 30; look++) unnamed = mergeSeen(unnamed, fakes(mostNewPerLook, look * mostNewPerLook), `2026-11-29T12:${String(look).padStart(2, "0")}:00.000Z`, make).state;
+  assert.ok(!unnamed.devices.some((device) => device.mac === box.mac), "without its name it would have gone");
 });

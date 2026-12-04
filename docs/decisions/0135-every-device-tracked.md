@@ -1,7 +1,7 @@
 # 0135. Every device, tracked
 
 - Date: 2026-11-29
-- Status: accepted
+- Status: accepted; since patch 185 named devices are kept first, a look adds at most 16 new devices, and a flood sends one alert a day (the 30 Nov security review, LAN-1)
 
 ## Context
 Phil asked for the hub to keep a record of every device on the home network: when each was first and last seen, whether it's here now, a new device buzzing his phone, and his own names for them. The network page (record 0101) can't do it: AdGuard only sees devices that use it for DNS, and most devices at home ask the router instead. Seeing them all needs something that looks at the home network itself. The API runs in a container on Docker's own network, where the home network's neighbour table can't be seen.

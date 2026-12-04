@@ -1,7 +1,7 @@
 import { unseenCharacters } from "../../unseen.js";
 import { londonTime } from "../notify/daily.js";
 import { privateIpv4, validMac, type ScoutEntry } from "./scout.js";
-import { isDeviceId, isDeviceKind, keptDays, mostNameLength, mostTracked, type DeviceKind } from "./settings.js";
+import { isDeviceId, isDeviceKind, keptDays, mostNameLength, mostNewPerLook, mostTracked, type DeviceKind } from "./settings.js";
 
 export type Tracked = { id: string; mac: string; ip: string; firstSeen: string; lastSeen: string; days: Record<string, number> };
 export type TrackState = { scoutAt: string | null; looked: boolean; devices: Tracked[] };
@@ -26,15 +26,20 @@ export function hoursText(mask: number | undefined): string {
   return text;
 }
 
-export function mergeSeen(state: TrackState, seen: ScoutEntry[], scoutAt: string, makeId: () => string): { state: TrackState; added: number } {
+export function mergeSeen(state: TrackState, seen: ScoutEntry[], scoutAt: string, makeId: () => string, named: ReadonlySet<string> = new Set()): { state: TrackState; added: number; heldBack: number } {
   const { day, hour } = londonTime(new Date(scoutAt));
   const oldest = dayBefore(day, keptDays - 1);
   const byMac = new Map(state.devices.map((device) => [device.mac, { ...device, days: { ...device.days } }]));
   const ids = new Set(state.devices.map((device) => device.id));
   let added = 0;
+  let heldBack = 0;
   for (const entry of seen) {
     let device = byMac.get(entry.mac);
     if (device === undefined) {
+      if (state.looked && added >= mostNewPerLook) {
+        heldBack++;
+        continue;
+      }
       let id = makeId();
       while (ids.has(id)) id = makeId();
       ids.add(id);
@@ -47,8 +52,8 @@ export function mergeSeen(state: TrackState, seen: ScoutEntry[], scoutAt: string
     device.days[day] = (device.days[day] ?? 0) | (1 << hour);
   }
   const devices = [...byMac.values()].map((device) => ({ ...device, days: Object.fromEntries(Object.entries(device.days).filter(([date]) => date >= oldest)) }));
-  devices.sort((a, b) => (a.lastSeen < b.lastSeen ? 1 : a.lastSeen > b.lastSeen ? -1 : 0));
-  return { state: { scoutAt, looked: true, devices: devices.slice(0, mostTracked) }, added: state.looked ? added : 0 };
+  devices.sort((a, b) => Number(named.has(b.id)) - Number(named.has(a.id)) || (a.lastSeen < b.lastSeen ? 1 : a.lastSeen > b.lastSeen ? -1 : 0));
+  return { state: { scoutAt, looked: true, devices: devices.slice(0, mostTracked) }, added: state.looked ? added : 0, heldBack };
 }
 
 export function readState(text: string): TrackState | null {

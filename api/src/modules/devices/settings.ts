@@ -10,6 +10,7 @@ export type DeviceKind = (typeof deviceKinds)[number];
 export const checkEveryMs = 60_000;
 export const scoutFreshMs = 12 * 60_000;
 export const mostTracked = 300;
+export const mostNewPerLook = 16;
 export const mostShown = 60;
 export const keptDays = 14;
 export const shownDays = 7;
