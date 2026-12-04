@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { access, constants, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findProgram, guardCommand, guardFile, guardSeconds, helperEnv, killAfterMs, noGuard, noProgram, runReader, tokens } from "./look-up-claude.js";
+import { findProgram, guardCommand, guardFile, guardSeconds, helperEnv, killAfterMs, noGuard, noProgram, runReader, searchedName, tokens } from "./look-up-claude.js";
 import { answerMostBytes, briefMost, noPageNumbers, pagesPerDay, type PageFailure, type PageHelper, type PageNumbers, type PageRun } from "./wall-page.js";
 
 export const pageTools = ["Skill", "Read", "Glob", "Grep"];
@@ -34,8 +34,8 @@ export function pageDeniedFor(web: boolean): string[] {
   return web ? [...pageDenied] : [...pageDenied, ...pageWebTools];
 }
 
-export function pagesLine(problem: string | null, web: boolean): string {
-  return problem === null ? `Wall pages: on, written by Claude Code on your Claude plan (${pageModel}) from a brief of at most ${briefMost} characters, one at a time and at most ${pagesPerDay} a day, ${web ? "searching the web through the look-ups' address guard" : "with no web search"}. They go up on the wall and into your drafts.` : `Wall pages: on, but they won't work, so he hasn't got make_wall_page. ${problem}`;
+export function pagesLine(problem: string | null, web: boolean, onlyResults = false): string {
+  return problem === null ? `Wall pages: on, written by Claude Code on your Claude plan (${pageModel}) from a brief of at most ${briefMost} characters, one at a time and at most ${pagesPerDay} a day, ${web ? `searching the web through the look-ups' address guard${onlyResults ? ", opening only the sites its own searches found" : ""}` : "with no web search"}. They go up on the wall and into your drafts.` : `Wall pages: on, but they won't work, so he hasn't got make_wall_page. ${problem}`;
 }
 
 async function plainFile(path: string): Promise<boolean> {
@@ -52,8 +52,8 @@ export async function pagesProblem(web: boolean, skill = pageSkillDir, guard = g
   return null;
 }
 
-export function pageSettings(node: string, guard: string, web: boolean): string {
-  return JSON.stringify({ permissions: { blockReadsOutsideWorkingDirectories: true }, ...(web ? { hooks: { PreToolUse: [{ matcher: "WebFetch", hooks: [{ type: "command", command: guardCommand(node, guard), timeout: guardSeconds }] }] } } : {}) });
+export function pageSettings(node: string, guard: string, web: boolean, searched?: string): string {
+  return JSON.stringify({ permissions: { blockReadsOutsideWorkingDirectories: true }, ...(web ? { hooks: { PreToolUse: [{ matcher: "WebFetch", hooks: [{ type: "command", command: guardCommand(node, guard, searched), timeout: guardSeconds }] }] } } : {}) });
 }
 
 export function pageArgs(model: string, settings: string, web: boolean): string[] {
@@ -130,7 +130,7 @@ function count(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-export type PageReader = { line(raw: string): "go" | "stop"; cut(why: PageFailure): void; finish(exit: number | null): PageRun };
+export type PageReader = { line(raw: string): "go" | "stop"; cut(why: PageFailure): void; finish(exit: number | null): PageRun; found(): string[] };
 
 export function pageReader(web = false): PageReader {
   const numbers: PageNumbers = { ...noPageNumbers };
@@ -142,6 +142,7 @@ export function pageReader(web = false): PageReader {
   let finished = false;
   let written = 0;
   return {
+    found: () => looked.found(),
     line(raw) {
       if (failed !== null) return "stop";
       if (raw.trim() === "") return "go";
@@ -207,7 +208,7 @@ export function pageReader(web = false): PageReader {
   };
 }
 
-export type PageHelperSettings = { credential: Record<string, string>; model?: string; program?: string | null; node?: string; guard?: string; skill?: string; path?: string; killAfterMs?: number; graceMs?: number; folder?: () => Promise<string>; web?: boolean };
+export type PageHelperSettings = { credential: Record<string, string>; model?: string; program?: string | null; node?: string; guard?: string; skill?: string; path?: string; killAfterMs?: number; graceMs?: number; folder?: () => Promise<string>; web?: boolean; onlyResults?: boolean };
 
 export function pageEnv(credential: Record<string, string>, root: string, path: string): Record<string, string> {
   return { ...helperEnv(credential, join(root, "home"), path), CLAUDE_CODE_TMPDIR: join(root, "tmp") };
@@ -235,8 +236,16 @@ export function claudePageHelper(settings: PageHelperSettings): PageHelper {
       for (const folder of ["home", "work", "tmp"]) await mkdir(join(root, folder), { mode: 0o700 });
       if (!(await copySkill(settings.skill ?? pageSkillDir, join(work, ".claude", "skills", "wall")))) return failed("no skill");
       if (signal.aborted) return failed("stopped");
+      const searched = web && settings.onlyResults === true ? join(root, searchedName) : undefined;
+      if (searched !== undefined) {
+        try {
+          writeFileSync(searched, "", { mode: 0o600 });
+        } catch {
+          return failed("no site list");
+        }
+      }
       return await new Promise<PageRun>((resolve) => {
-        const child = spawn(program, pageArgs(settings.model ?? pageModel, pageSettings(settings.node ?? process.execPath, guard, web), web), { cwd: work, env: pageEnv(settings.credential, root, settings.path ?? process.env.PATH ?? ""), stdio: ["pipe", "pipe", "pipe"], detached: true });
+        const child = spawn(program, pageArgs(settings.model ?? pageModel, pageSettings(settings.node ?? process.execPath, guard, web, searched), web), { cwd: work, env: pageEnv(settings.credential, root, settings.path ?? process.env.PATH ?? ""), stdio: ["pipe", "pipe", "pipe"], detached: true });
         const group = (kill: NodeJS.Signals) => {
           try {
             if (child.pid === undefined) return;
@@ -254,6 +263,7 @@ export function claudePageHelper(settings: PageHelperSettings): PageHelper {
         let partial = "";
         let ending = false;
         let settled = false;
+        let written = 0;
         let hard: NodeJS.Timeout | undefined;
         let backstop: NodeJS.Timeout | undefined;
         let exited: NodeJS.Timeout | undefined;
@@ -290,6 +300,16 @@ export function claudePageHelper(settings: PageHelperSettings): PageHelper {
             if (reader.line(raw) === "stop") {
               stop();
               return;
+            }
+            if (searched !== undefined && reader.found().length !== written) {
+              written = reader.found().length;
+              try {
+                writeFileSync(searched, reader.found().join("\n"), { mode: 0o600 });
+              } catch {
+                reader.cut("no site list");
+                stop();
+                return;
+              }
             }
           }
           if (Buffer.byteLength(partial, "utf8") > lineMostBytes) {

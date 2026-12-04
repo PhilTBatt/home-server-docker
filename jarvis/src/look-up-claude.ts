@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { access, constants, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,7 +28,11 @@ export type ClaudeHelperSettings = {
   path?: string;
   killAfterMs?: number;
   folder?: () => Promise<string>;
+  onlyResults?: boolean;
 };
+
+export const searchedName = ".searched-sites";
+export const sitesNotWritten = "the list of sites its searches found couldn't be written, so the look-up was stopped";
 
 export function programNames(platform: string, arch: string, musl: boolean): string[] {
   const base = "claude-agent-sdk";
@@ -63,12 +67,12 @@ function quoted(text: string): string {
   return `'${text.replaceAll("'", "'\\''")}'`;
 }
 
-export function guardCommand(node: string, guard: string): string {
-  return `${quoted(node)} ${quoted(guard)} || exit 2`;
+export function guardCommand(node: string, guard: string, searched?: string): string {
+  return `${quoted(node)} ${quoted(guard)}${searched === undefined ? "" : ` ${quoted(searched)}`} || exit 2`;
 }
 
-export function helperSettings(node: string, guard: string): string {
-  return JSON.stringify({ hooks: { PreToolUse: [{ matcher: "WebFetch", hooks: [{ type: "command", command: guardCommand(node, guard), timeout: guardSeconds }] }] } });
+export function helperSettings(node: string, guard: string, searched?: string): string {
+  return JSON.stringify({ hooks: { PreToolUse: [{ matcher: "WebFetch", hooks: [{ type: "command", command: guardCommand(node, guard, searched), timeout: guardSeconds }] }] } });
 }
 
 export function helperArgs(model: string, settings: string): string[] {
@@ -114,19 +118,25 @@ function textOf(content: unknown): string {
   return Array.isArray(content) ? content.map((part) => (typeof part === "object" && part !== null && typeof (part as { text?: unknown }).text === "string" ? (part as { text: string }).text : "")).join("\n") : "";
 }
 
-function linkedSites(text: string): string[] {
-  const start = text.indexOf("Links: [");
-  if (start === -1) return [];
-  const from = start + "Links: ".length;
-  for (let end = text.indexOf("]", from); end !== -1; end = text.indexOf("]", end + 1)) {
-    try {
-      const links: unknown = JSON.parse(text.slice(from, end + 1));
-      if (Array.isArray(links)) return links.flatMap((link) => (typeof link === "object" && link !== null && typeof (link as { url?: unknown }).url === "string" ? [siteOf((link as { url: string }).url)] : [])).filter((site): site is string => site !== null);
-    } catch {
-      continue;
+export function linkedSites(text: string, query: string | null): string[] {
+  const heading = `Web search results for query: "${query ?? ""}"\n\n`;
+  if (query === null || !text.startsWith(heading)) return [];
+  const rest = text.slice(heading.length);
+  const sites: string[] = [];
+  for (const start of rest.matchAll(/(?:^|\n)Links: \[/g)) {
+    const from = start.index + start[0].length - 1;
+    for (let end = rest.indexOf("]", from); end !== -1; end = rest.indexOf("]", end + 1)) {
+      try {
+        const links: unknown = JSON.parse(rest.slice(from, end + 1));
+        if (!Array.isArray(links)) break;
+        sites.push(...links.flatMap((link) => (typeof link === "object" && link !== null && typeof (link as { url?: unknown }).url === "string" ? [siteOf((link as { url: string }).url)] : [])).filter((site): site is string => site !== null));
+        break;
+      } catch {
+        continue;
+      }
     }
   }
-  return [];
+  return sites;
 }
 
 function count(value: unknown): number | null {
@@ -157,11 +167,11 @@ export function safeError(text: string): string {
     .slice(0, 200);
 }
 
-export type RunReader = { line(raw: string): boolean; progress(): LookUpProgress; finish(code: number | null, err: string): Helped };
+export type RunReader = { line(raw: string): boolean; progress(): LookUpProgress; finish(code: number | null, err: string): Helped; found(): string[] };
 
 export function runReader(): RunReader {
   const numbers: HelperNumbers = { ...noNumbers };
-  const searchIds = new Set<string>();
+  const searchIds = new Map<string, string | null>();
   const fetches = new Map<string, string | null>();
   const fetchEnds = new Map<string, boolean>();
   const refusedIds = new Set<string>();
@@ -183,6 +193,7 @@ export function runReader(): RunReader {
     return "found";
   };
   return {
+    found: () => [...new Set(found)],
     line(raw) {
       if (raw.trim() === "") return false;
       let line: Record<string, unknown>;
@@ -205,7 +216,8 @@ export function runReader(): RunReader {
           if (block.type !== "tool_use" || typeof block.id !== "string") continue;
           if (block.name === "WebSearch") {
             moved = moved || !searchIds.has(block.id);
-            searchIds.add(block.id);
+            const query = (block.input as { query?: unknown } | null)?.query;
+            searchIds.set(block.id, typeof query === "string" ? query : null);
           } else if (block.name === "WebFetch") {
             const site = typeof (block.input as { url?: unknown } | null)?.url === "string" ? siteOf((block.input as { url: string }).url) : null;
             fetches.set(block.id, site);
@@ -220,7 +232,7 @@ export function runReader(): RunReader {
         for (const block of blocksOf(line)) {
           if (block.type !== "tool_result" || typeof block.tool_use_id !== "string") continue;
           if (searchIds.has(block.tool_use_id)) {
-            const sites = linkedSites(textOf(block.content));
+            const sites = linkedSites(textOf(block.content), searchIds.get(block.tool_use_id) ?? null);
             found.push(...sites);
             for (const site of sites) see(site);
             moved = moved || sites.length > 0;
@@ -291,14 +303,36 @@ export function claudeHelper(settings: ClaudeHelperSettings): Helper {
     try {
       if (signal.aborted) return failed("stopped");
       return await new Promise<Helped>((resolve) => {
-        const child = spawn(program, helperArgs(settings.model, helperSettings(settings.node ?? process.execPath, guard)), { cwd: home, env: helperEnv(settings.credential, home, settings.path ?? process.env.PATH ?? ""), stdio: ["pipe", "pipe", "pipe"] });
+        const searched = settings.onlyResults === true ? join(home, searchedName) : undefined;
+        if (searched !== undefined) {
+          try {
+            writeFileSync(searched, "", { mode: 0o600 });
+          } catch {
+            resolve(failed(sitesNotWritten));
+            return;
+          }
+        }
+        const child = spawn(program, helperArgs(settings.model, helperSettings(settings.node ?? process.execPath, guard, searched)), { cwd: home, env: helperEnv(settings.credential, home, settings.path ?? process.env.PATH ?? ""), stdio: ["pipe", "pipe", "pipe"] });
         child.stdin.on("error", () => {});
         child.stdin.end(question);
         const reader = runReader();
         let partial = "";
         let err = "";
+        let written = 0;
+        let unwritten = false;
         const take = (raw: string) => {
-          if (!reader.line(raw) || signal.aborted || progress === undefined) return;
+          const moved = reader.line(raw);
+          if (searched !== undefined && !unwritten && reader.found().length !== written) {
+            written = reader.found().length;
+            try {
+              writeFileSync(searched, reader.found().join("\n"), { mode: 0o600 });
+            } catch {
+              unwritten = true;
+              stop();
+              return;
+            }
+          }
+          if (!moved || signal.aborted || progress === undefined) return;
           try {
             progress(reader.progress());
           } catch {
@@ -327,7 +361,7 @@ export function claudeHelper(settings: ClaudeHelperSettings): Helper {
           take(partial);
           partial = "";
           const read = reader.finish(code, err);
-          done(signal.aborted ? { ...read, answer: null, error: "stopped" } : read);
+          done(unwritten ? { ...read, answer: null, error: sitesNotWritten } : signal.aborted ? { ...read, answer: null, error: "stopped" } : read);
         });
       });
     } finally {

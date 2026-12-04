@@ -1,12 +1,13 @@
-import { addressOf, privateAddress, privatePlace, twinsOf } from "./web-guard-rules.js";
+import { addressOf, privateAddress, privatePlace, siteOf, twinsOf } from "./web-guard-rules.js";
 
 export const guardWithinMs = 3_000;
 export const guardedTool = "WebFetch";
 export const notChecked = "That request couldn't be checked, so it isn't done.";
 export const notResolved = "Where that address leads couldn't be checked, so it isn't opened.";
+export const notInResults = "Only pages on the sites this run's own searches found are opened.";
 export const guardAllows = JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "The address guard checked it." } });
 
-export type GuardDeps = { resolve: (host: string) => Promise<string[]>; withinMs?: number };
+export type GuardDeps = { resolve: (host: string) => Promise<string[]>; withinMs?: number; searched?: () => Promise<string[]> };
 
 function urlIn(raw: string): string | null {
   let input: unknown;
@@ -27,6 +28,11 @@ export async function guardVerdict(raw: string, deps: GuardDeps): Promise<string
   if (url === null) return notChecked;
   const address = addressOf(url);
   if ("refused" in address) return address.refused;
+  if (deps.searched !== undefined) {
+    const site = siteOf(url);
+    const sites: string[] = await deps.searched().catch(() => []);
+    if (site === null || !sites.includes(site)) return notInResults;
+  }
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), deps.withinMs ?? guardWithinMs);

@@ -156,10 +156,10 @@ try {
   const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
   const pagesOn = config.pages === true && pagesWhy === null;
   const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn) : null;
-  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb }), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
+  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
-  const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken } });
+  const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
   const webHelper = anyHelper === undefined ? undefined : lookingOnWall(config.lockdown === true ? lockedHelper(anyHelper, () => lockdownWatch?.shut() ?? true) : anyHelper, shown);
   const lookUpLog =
     (webHelper === undefined && pageMaker?.web !== true) || !config.webLog
@@ -168,6 +168,7 @@ try {
           append: (text) => appendPrivate(lookUpLogFile, text, lookUpLogCap),
           now: () => new Date(),
           warn,
+          onlyResults: config.foundOnly === true,
         });
   const guestDir = config.guest ? await mkdtemp(join(tmpdir(), "jarvis-guest-")) : null;
   const guestSetup: ChatSetup = { chats: "fresh", history: [], earlierQuestions: null, problem: null, failureHint: null };
@@ -188,11 +189,11 @@ try {
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);
-      await logged.log?.lookUp(lookUpNumbers(mode, config.webBy, looked, guest));
+      await logged.log?.lookUp(lookUpNumbers(mode, config.webBy, looked, guest, config.foundOnly === true));
     };
     const recordPage = async (looked: LookedUp) => {
       await lookUpLog?.("page", "claude", looked);
-      await logged.log?.lookUp(lookUpNumbers("page", "claude", looked));
+      await logged.log?.lookUp(lookUpNumbers("page", "claude", looked, false, config.foundOnly === true));
     };
     const afterOutside = config.webAfterOutside === undefined ? undefined : { afterOutside: config.webAfterOutside, startOutside: setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0) };
     const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal, ...afterOutside }) : undefined;
@@ -268,7 +269,7 @@ try {
   if (config.persona !== null) process.stdout.write(`${personaLine(config.persona, persona)}\n`);
   if (config.intro) process.stdout.write(`${introLine(intro)}\n`);
   if (config.canvas === true) process.stdout.write(`${wallRulesLine(wallRules)}\n`);
-  if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb)}\n`);
+  if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb, config.foundOnly === true)}\n`);
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);

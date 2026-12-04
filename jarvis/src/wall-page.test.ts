@@ -72,7 +72,7 @@ test("JARVIS_PAGES_WEB is off unless on, needs JARVIS_PAGES, refuses anything el
   for (const value of ["yes", "On", "auto"]) assert.throws(() => readConfig({ ...pages, JARVIS_PAGES_WEB: value }), { message: `JARVIS_PAGES_WEB must be on or off, not "${value}"` }, value);
   assert.equal(switchesOf(readConfig(base)).JARVIS_PAGES_WEB, "off");
   assert.equal(switchesOf(readConfig({ ...pages, JARVIS_PAGES_WEB: "on" })).JARVIS_PAGES_WEB, "on");
-  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 57);
+  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 58);
 });
 
 test("make_wall_page is his only with the switch on: one in-process server and one allowed tool for the Agent SDK, one tool for the plain API engine, and nothing else changes", () => {
@@ -115,14 +115,15 @@ test("a guest chat never gets the tool, its server or its line, and he reads the
   assert.match(jarvisSource, /createPageMaker\(\{ .*, guest: \(\) => guestNow, note: noteLine, /, "his code checks guest mode before it sends");
   assert.match(jarvisSource, /pageMaker\?\.close\(\);/);
   assert.match(jarvisSource, /const pagesWhy = config\.pages === true \? await pagesProblem\(pagesWeb\) : null;/);
-  assert.match(jarvisSource, /claudePageHelper\(\{ credential: \{ \[planToken\]: config\.webToken \}, web: pagesWeb \}\)/);
+  assert.match(jarvisSource, /claudePageHelper\(\{ credential: \{ \[planToken\]: config\.webToken \}, web: pagesWeb, \.\.\.\(pagesWeb && config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\)/, "JARVIS_WEB_FOUND_ONLY narrows the page helper's pages as it does the look-ups'");
+  assert.match(jarvisSource, /pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true\)/);
   assert.match(jarvisSource, /note: noteLine, \.\.\.\(pagesWeb \? \{ web: true as const \} : \{\}\) \}\)/, "the maker searches only with JARVIS_PAGES_WEB on");
 });
 
 test("with JARVIS_PAGES_WEB on, each page is recorded where and how look-ups are: in the look-up log with JARVIS_WEB_LOG, and its numbers in the answer log with JARVIS_LOG", () => {
   assert.match(jarvisSource, /const lookUpLog =\s+\(webHelper === undefined && pageMaker\?\.web !== true\) \|\| !config\.webLog/);
-  assert.match(jarvisSource, /const recordPage = async \(looked: LookedUp\) => \{\s+await lookUpLog\?\.\("page", "claude", looked\);\s+await logged\.log\?\.lookUp\(lookUpNumbers\("page", "claude", looked\)\);\s+\};/);
-  assert.match(jarvisSource, /const recordLookUp = async \(mode: LookUpMode, looked: LookedUp\) => \{\s+await lookUpLog\?\.\(mode, config\.webBy, looked, guest\);\s+await logged\.log\?\.lookUp\(lookUpNumbers\(mode, config\.webBy, looked, guest\)\);/, "the look-ups' own record, which the pages' copies");
+  assert.match(jarvisSource, /const recordPage = async \(looked: LookedUp\) => \{\s+await lookUpLog\?\.\("page", "claude", looked\);\s+await logged\.log\?\.lookUp\(lookUpNumbers\("page", "claude", looked, false, config\.foundOnly === true\)\);\s+\};/);
+  assert.match(jarvisSource, /const recordLookUp = async \(mode: LookUpMode, looked: LookedUp\) => \{\s+await lookUpLog\?\.\(mode, config\.webBy, looked, guest\);\s+await logged\.log\?\.lookUp\(lookUpNumbers\(mode, config\.webBy, looked, guest, config\.foundOnly === true\)\);/, "the look-ups' own record, which the pages' copies");
 });
 
 test("his rules offer make_wall_page only with pages on: off, the one line that names it is left out and the file stays the only source of the words", async () => {

@@ -202,3 +202,29 @@ test("a look-up's numbers say whether it followed on and how long the check took
   assert.deepEqual([following.followsOn, following.judgedMs], [true, 512]);
   assert.equal(lookUpLine("ask", "claude", { ...answered, followsOn: true }, at).followsOn, true);
 });
+
+test("with JARVIS_WEB_FOUND_ONLY on, each look-up's numbers and log line say so, and the report keeps those look-ups apart", async () => {
+  assert.equal(lookUpNumbers("ask", "claude", answered, false, true).onlyResults, true);
+  assert.equal("onlyResults" in lookUpNumbers("ask", "claude", answered), false);
+  assert.equal(lookUpLine("ask", "claude", answered, at, false, true).onlyResults, true);
+  const written: string[] = [];
+  await startLookUpLog({ append: async (text) => void written.push(text), now: () => at, warn: () => assert.fail("no warning expected"), onlyResults: true })("auto", "claude", answered);
+  assert.equal(JSON.parse(written[0]).onlyResults, true);
+  assert.ok(isLookUpLine(logged({ onlyResults: true })));
+  assert.equal(isLookUpLine({ ...logged(), onlyResults: false }), false);
+  const report = lookUpReport([logged(), logged({ onlyResults: true }), logged({ onlyResults: true })], table).join("\n");
+  assert.match(report, /ask, claude, found sites only\s+2\b/);
+  assert.match(report, /ask, claude\s+1\b/);
+});
+
+test("Jarvis gives the helpers, the look-up log and the answer log JARVIS_WEB_FOUND_ONLY, the page helper with the web included", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.equal(source.split("config.foundOnly === true").length - 1, 6);
+  assert.match(source, /claudePageHelper\(\{ credential: \{ \[planToken\]: config\.webToken \}, web: pagesWeb, \.\.\.\(pagesWeb && config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\)/);
+  assert.match(source, /lookUpNumbers\("page", "claude", looked, false, config\.foundOnly === true\)/);
+  assert.match(source, /pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true\)/);
+  assert.match(source, /claudeHelper\(\{ model: chatModel, credential: \{ \[planToken\]: config\.webToken \}, \.\.\.\(config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\)/);
+  assert.match(source, /onlyResults: config\.foundOnly === true,\n/);
+  assert.match(source, /lookUpNumbers\(mode, config\.webBy, looked, guest, config\.foundOnly === true\)/);
+});

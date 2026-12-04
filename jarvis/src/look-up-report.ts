@@ -35,6 +35,7 @@ export function isLookUpLine(value: unknown): value is LookUpLogLine {
     [line.steps, line.inputTokens, line.outputTokens, line.costEstimateUsd, line.helperMs, line.startMs].every(wholeOrNull) &&
     [line.credential, line.version, line.error].every(textOrNull) &&
     (line.followsOn === undefined || typeof line.followsOn === "boolean") &&
+    (line.onlyResults === undefined || line.onlyResults === true) &&
     (line.judgedMs === undefined || wholeOrNull(line.judgedMs))
   );
 }
@@ -88,7 +89,10 @@ function counted(values: string[]): string {
 export function lookUpReport(lines: LookUpLogLine[], table: (header: string[], rows: string[][]) => string): string[] {
   if (lines.length === 0) return [];
   const groups = new Map<string, LookUpLogLine[]>();
-  for (const line of lines) groups.set(`${line.mode}, ${line.by}`, [...(groups.get(`${line.mode}, ${line.by}`) ?? []), line]);
+  for (const line of lines) {
+    const label = `${line.mode}, ${line.by}${line.onlyResults === true ? ", found sites only" : ""}`;
+    groups.set(label, [...(groups.get(label) ?? []), line]);
+  }
   const rows = [...groups.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([label, group]) => {

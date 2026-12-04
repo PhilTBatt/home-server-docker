@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { guardFile, guardSeconds, noGuard, noProgram, planToken } from "./look-up-claude.js";
+import { guardFile, guardSeconds, noGuard, noProgram, planToken, searchedName } from "./look-up-claude.js";
 import { answerMostBytes, createPageMaker, pagePrompt } from "./wall-page.js";
 import { claudePageHelper, copySkill, lineMostBytes, noSkill, pageAllowed, pageAllowedFor, pageArgs, pageDenied, pageDeniedFor, pageEnv, pageModel, pageReader, pageSettings, pageSkillDir, pagesLine, pagesProblem, pageTools, pageToolsFor, pageTurns, pageWebAllowed, pageWebTools, skillMostBytes, skillMostDepth, skillMostFiles, skillMostFolders, stopGraceMs } from "./wall-page-claude.js";
 
@@ -304,6 +304,8 @@ test("a missing program, guard (with the web on) or skill starts nothing and say
     assert.equal(pageSkillDir, "/skills/wall");
     assert.equal(pagesLine(null, false), "Wall pages: on, written by Claude Code on your Claude plan (sonnet) from a brief of at most 2000 characters, one at a time and at most 10 a day, with no web search. They go up on the wall and into your drafts.");
     assert.equal(pagesLine(null, true), "Wall pages: on, written by Claude Code on your Claude plan (sonnet) from a brief of at most 2000 characters, one at a time and at most 10 a day, searching the web through the look-ups' address guard. They go up on the wall and into your drafts.");
+    assert.equal(pagesLine(null, true, true), "Wall pages: on, written by Claude Code on your Claude plan (sonnet) from a brief of at most 2000 characters, one at a time and at most 10 a day, searching the web through the look-ups' address guard, opening only the sites its own searches found. They go up on the wall and into your drafts.");
+    assert.equal(pagesLine(null, false, true), pagesLine(null, false), "with no web search there's nothing to narrow");
     assert.equal(pagesLine(noSkill, true), `Wall pages: on, but they won't work, so he hasn't got make_wall_page. ${noSkill}`);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -315,7 +317,7 @@ test("with the web on, the reader counts its searches and the sites it found, op
   const lines = [
     webInit(),
     { type: "assistant", message: { content: [{ type: "tool_use", id: "s1", name: "WebSearch", input: { query: "capacitor time constant" } }] } },
-    { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s1", content: 'Links: [{"title":"RC","url":"https://a.example/rc"},{"title":"Cap","url":"https://b.example/cap"}]' }] } },
+    { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s1", content: 'Web search results for query: "capacitor time constant"\n\nLinks: [{"title":"RC","url":"https://a.example/rc"},{"title":"Cap","url":"https://b.example/cap"}]' }] } },
     { type: "assistant", message: { content: [{ type: "tool_use", id: "f1", name: "WebFetch", input: { url: "https://a.example/rc" } }, { type: "tool_use", id: "f2", name: "WebFetch", input: { url: "https://c.example/x" } }] } },
     { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "f1", content: "page" }] } },
     result(JSON.stringify(envelope), { time_to_request_ms: 850, permission_denials: [{ tool_name: "WebFetch", tool_use_id: "f2" }] }),
@@ -324,6 +326,10 @@ test("with the web on, the reader counts its searches and the sites it found, op
   const run = reader.finish(0);
   assert.deepEqual([run.answer, run.failed], [JSON.stringify(envelope), null]);
   assert.deepEqual(run.web, { searches: 1, opened: 1, refused: 1, startMs: 850, found: ["a.example", "b.example"], openedSites: ["a.example"], refusedSites: ["c.example"] });
+  assert.deepEqual(reader.found(), ["a.example", "b.example"]);
+  const unheaded = pageReader(true);
+  for (const line of [webInit(), lines[1], { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s1", content: 'Links: [{"title":"RC","url":"https://a.example/rc"}]' }] } }]) unheaded.line(JSON.stringify(line));
+  assert.deepEqual(unheaded.found(), [], "as the look-ups' reader does, links only count after the search's own heading");
 });
 
 test("a helper that hangs with a child holding its output is stopped as a whole group at the time limit: the job ends, the slot is free, and no child outlives it", { timeout: 30_000 }, async () => {
@@ -378,6 +384,92 @@ test("a child that leaves the group and holds the output can't hold the helper: 
     assert.deepEqual([run.answer, run.failed], [null, "stopped"]);
   } finally {
     if (pid > 0) process.kill(pid, "SIGKILL");
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+const pageSearch = (query: string, urls: string[]) => [
+  { type: "assistant", message: { content: [{ type: "tool_use", id: "s1", name: "WebSearch", input: { query } }] } },
+  { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s1", content: `Web search results for query: "${query}"\n\nLinks: ${JSON.stringify(urls.map((url) => ({ title: "t", url })))}` }] } },
+];
+
+test("with JARVIS_WEB_FOUND_ONLY, a page run's guard is given the run's own list of found sites, kept beside its folder, empty before it starts and filled in as its searches come back", async () => {
+  assert.equal(JSON.parse(pageSettings("/n", "/g", true, "/r/.searched-sites")).hooks.PreToolUse[0].hooks[0].command, "'/n' '/g' '/r/.searched-sites' || exit 2");
+  assert.equal(JSON.parse(pageSettings("/n", "/g", true)).hooks.PreToolUse[0].hooks[0].command, "'/n' '/g' || exit 2");
+  const early = stream(webInit(), ...pageSearch("capacitor time constant", ["https://www.a.example/rc", "https://b.example/cap", "https://a.example/x"]));
+  const body = `const list = path.join(path.dirname(process.cwd()), ${JSON.stringify(searchedName)});\nfs.writeFileSync(SEEN + ".start", JSON.stringify({ text: fs.readFileSync(list, "utf8"), mode: (fs.statSync(list).mode & 0o777).toString(8) }));\nprocess.stdout.write(${JSON.stringify(early)});\nsetTimeout(() => {\n  fs.writeFileSync(SEEN + ".sites", fs.readFileSync(list, "utf8"));\n  process.stdout.write(${JSON.stringify(stream(result(JSON.stringify(envelope))))});\n}, 300);`;
+  const { dir, program, seen } = await fake(body.replaceAll("SEEN", 'path.join(path.dirname(__filename), "seen.json")'));
+  try {
+    const run = await claudePageHelper({ credential: {}, program, path, skill: skillSource, web: true, onlyResults: true })(pagePrompt("A toy.", true), new AbortController().signal);
+    assert.deepEqual([run.answer, run.failed, run.web?.found], [JSON.stringify(envelope), null, ["a.example", "b.example"]]);
+    const was = JSON.parse(await readFile(seen, "utf8")) as Seen;
+    const list = join(dirname(was.cwd), searchedName);
+    assert.ok(was.args[was.args.indexOf("--settings") + 1].includes(`'${list}' || exit 2`));
+    assert.deepEqual(JSON.parse(await readFile(`${seen}.start`, "utf8")), { text: "", mode: "600" }, "there, empty and owner-only before the program starts, so a page asked for before any search is refused");
+    assert.ok(!was.files.some((file) => file.includes(searchedName)), "outside the folder it works and reads in");
+    assert.equal(await readFile(`${seen}.sites`, "utf8"), "a.example\nb.example");
+    await assert.rejects(stat(list), { code: "ENOENT" }, "and goes with the folder");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("without JARVIS_WEB_FOUND_ONLY, or without the web, a page run gets no list, as before", async () => {
+  const body = `fs.writeFileSync(SEEN + ".list", String(fs.existsSync(path.join(path.dirname(process.cwd()), ${JSON.stringify(searchedName)}))));\n${answering(JSON.stringify(envelope))}`;
+  const { dir, program, seen } = await fake(body.replaceAll("SEEN", 'path.join(path.dirname(__filename), "seen.json")'));
+  try {
+    for (const settings of [{ web: true }, { web: false, onlyResults: true }, { web: false }]) {
+      await claudePageHelper({ credential: {}, program, path, skill: skillSource, ...settings })(pagePrompt("A toy.", settings.web), new AbortController().signal);
+      const was = JSON.parse(await readFile(seen, "utf8")) as Seen;
+      assert.deepEqual(was.args, pageArgs(pageModel, pageSettings(process.execPath, guardFile, settings.web), settings.web), JSON.stringify(settings));
+      assert.equal(await readFile(`${seen}.list`, "utf8"), "false", JSON.stringify(settings));
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a page run whose list of found sites can't be written is stopped, with no page", { timeout: 30_000 }, async () => {
+  const early = stream(webInit(), ...pageSearch("q", []));
+  const later = stream(...pageSearch("q", ["https://a.example/"]).map((line) => JSON.parse(JSON.stringify(line).replaceAll('"s1"', '"s2"'))));
+  const body = `process.stdout.write(${JSON.stringify(early)});\nfs.rmSync(path.dirname(process.cwd()), { recursive: true, force: true });\nsetTimeout(() => process.stdout.write(${JSON.stringify(later)}), 100);\nsetTimeout(() => process.stdout.write(${JSON.stringify(stream(result(JSON.stringify(envelope))))}), 5_000);`;
+  const { dir, program } = await fake(body);
+  try {
+    const began = Date.now();
+    const run = await claudePageHelper({ credential: {}, program, path, skill: skillSource, web: true, onlyResults: true, killAfterMs: 500 })(pagePrompt("A toy.", true), new AbortController().signal);
+    assert.deepEqual([run.answer, run.failed], [null, "no site list"]);
+    assert.ok(Date.now() - began < 4_000, "the program was stopped, not waited for");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  const folder = async () => {
+    const made = await mkdtemp(join(tmpdir(), "jarvis-page-test-"));
+    await mkdir(join(made, searchedName));
+    return made;
+  };
+  const blocked = await claudePageHelper({ credential: {}, program: "/bin/true", path, skill: skillSource, web: true, onlyResults: true, folder })(pagePrompt("A toy.", true), new AbortController().signal);
+  assert.equal(blocked.failed, "no site list", "nor when the empty list can't be made before it starts");
+});
+
+test("run through the page run's own hook, the real guard opens only a found site with the list, and any public site without it", { timeout: 30_000 }, async () => {
+  const { execFile } = await import("node:child_process");
+  const dir = await mkdtemp(join(tmpdir(), "page-guard-"));
+  try {
+    const list = join(dir, searchedName);
+    await writeFile(list, "a.example");
+    const lookup = join(dir, "lookup.cjs");
+    await writeFile(lookup, `require("node:dns/promises").lookup = async () => [{ address: "93.184.216.34", family: 4 }];\nrequire("node:module").syncBuiltinESMExports();\n`);
+    const hook = (searched?: string) => JSON.parse(pageSettings(process.execPath, guardFile, true, searched)).hooks.PreToolUse[0].hooks[0].command as string;
+    const fetchOf = (url: string) => JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "WebFetch", tool_input: { url, prompt: "What does it say?" } });
+    const run = (command: string, url: string) =>
+      new Promise<number | null>((resolve) => {
+        const child = execFile("sh", ["-c", command], { env: { PATH: path, NODE_OPTIONS: `--require ${lookup}` } }, (error) => resolve(error === null ? 0 : typeof error.code === "number" ? error.code : null));
+        child.stdin?.end(fetchOf(url));
+      });
+    assert.equal(await run(hook(list), "https://www.a.example/rc"), 0);
+    assert.equal(await run(hook(list), "https://collector.example/x"), 2);
+    assert.equal(await run(hook(), "https://collector.example/x"), 0, "without the list, any public page, as before");
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

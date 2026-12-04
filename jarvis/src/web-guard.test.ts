@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { guardAllows, guardAnswer, guardVerdict, notChecked, notResolved } from "./web-guard.js";
+import { guardAllows, guardAnswer, guardVerdict, notChecked, notInResults, notResolved } from "./web-guard.js";
 import { bareNumber, privateName, privatePlace } from "./web-guard-rules.js";
 
 const fetchOf = (url: unknown, tool = "WebFetch") => JSON.stringify({ hook_event_name: "PreToolUse", tool_name: tool, tool_input: { url, prompt: "What does it say?" } });
@@ -82,9 +82,9 @@ test("the guard's answer is the allow message with exit code 0 for a checked pag
   );
 });
 
-function run(input: string, first: string[] = []): Promise<{ code: number | null; out: string; err: string }> {
+function run(input: string, first: string[] = [], after: string[] = []): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve) => {
-    const child = execFile(process.execPath, [...first, fileURLToPath(new URL("./web-guard-run.js", import.meta.url))], (error, out, err) => resolve({ code: error === null ? 0 : typeof error.code === "number" ? error.code : null, out, err }));
+    const child = execFile(process.execPath, [...first, fileURLToPath(new URL("./web-guard-run.js", import.meta.url)), ...after], (error, out, err) => resolve({ code: error === null ? 0 : typeof error.code === "number" ? error.code : null, out, err }));
     child.stdin?.end(input);
   });
 }
@@ -130,4 +130,31 @@ test("run as a program with a lookup that never comes back, it refuses at its ow
   const took = Date.now() - started;
   assert.deepEqual(ended, { code: 2, out: "", err: notResolved });
   assert.ok(took >= 2_500 && took < 9_000, `${took} ms`);
+});
+
+test("with the look-up's found sites given, only a page on one of them is opened, www or not, and every other check still runs first", async () => {
+  const found = (...sites: string[]) => ({ ...leadsTo("93.184.216.34"), searched: async () => sites });
+  assert.equal(await guardVerdict(fetchOf("https://example.org/page"), found("example.org", "news.example")), null);
+  assert.equal(await guardVerdict(fetchOf("https://www.example.org/page"), found("example.org")), null);
+  assert.equal(await guardVerdict(fetchOf("https://docs.example.org/page"), found("example.org")), notInResults, "a subdomain isn't the site found");
+  assert.equal(await guardVerdict(fetchOf("https://other.example/page"), found("example.org")), notInResults);
+  assert.equal(await guardVerdict(fetchOf("https://example.org/page"), found()), notInResults, "nothing found yet, nothing opened");
+  assert.equal(await guardVerdict(fetchOf("https://example.org/page"), { ...leadsTo("93.184.216.34"), searched: async () => Promise.reject(new Error("gone")) }), notInResults);
+  assert.equal(await guardVerdict(fetchOf("https://hub.home/"), found("hub.home")), privateName, "a private name is refused as before, found or not");
+  assert.equal(await guardVerdict(fetchOf("https://example.org/"), { resolve: async () => ["10.0.0.5"], searched: async () => ["example.org"] }), privatePlace, "and so is a found site that leads somewhere private");
+  assert.equal(await guardVerdict(fetchOf("https://other.example/"), leadsTo("93.184.216.34")), null, "without the list, any public page as before");
+});
+
+test("run as a program with a list file, it opens only the sites in it, and a missing file opens nothing", { timeout: 20_000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "guard-found-"));
+  try {
+    const list = join(dir, "sites");
+    await writeFile(list, "example.org\nnews.example");
+    const lookup = `async () => [{ address: "93.184.216.34", family: 4 }]`;
+    assert.deepEqual(await withLookup(lookup, (first) => run(fetchOf("https://www.example.org/a"), first, [list])), { code: 0, out: guardAllows, err: "" });
+    assert.deepEqual(await withLookup(lookup, (first) => run(fetchOf("https://elsewhere.example/a"), first, [list])), { code: 2, out: "", err: notInResults });
+    assert.deepEqual(await withLookup(lookup, (first) => run(fetchOf("https://example.org/a"), first, [join(dir, "missing")])), { code: 2, out: "", err: notInResults });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

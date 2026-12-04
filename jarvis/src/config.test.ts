@@ -757,3 +757,11 @@ test("JARVIS_REMINDER_YES is off unless set to lures, which needs the hub's acti
   for (const value of ["on", "Lures", "all"]) assert.throws(() => readConfig({ ...actions, JARVIS_REMINDER_YES: value }), { message: `JARVIS_REMINDER_YES must be off or lures, not "${value}"` });
   assert.throws(() => readConfig({ ...base, JARVIS_REMINDER_YES: "lures" }), { message: "JARVIS_REMINDER_YES is lures, but JARVIS_HUB_ACTIONS is off, and only the actions let him set reminders. Turn that on, or set JARVIS_REMINDER_YES=off" });
 });
+
+test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper", () => {
+  const claude = { ...base, JARVIS_WEB: "ask", JARVIS_WEB_TOKEN: "sk-ant-oat01-not-real" };
+  for (const value of [undefined, "", "off"]) assert.equal("foundOnly" in readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), false);
+  assert.equal(readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: " on " }).foundOnly, true);
+  for (const value of ["yes", "results", "On"]) assert.throws(() => readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), { message: `JARVIS_WEB_FOUND_ONLY must be on or off, not "${value}"` });
+  for (const env of [{ ...base, JARVIS_WEB_FOUND_ONLY: "on" }, { ...claude, JARVIS_WEB_BY: "api", JARVIS_WEB_FOUND_ONLY: "on" }]) assert.throws(() => readConfig(env), { message: "JARVIS_WEB_FOUND_ONLY is on, but it's about the pages the Claude Code helper opens, so it needs JARVIS_WEB on and JARVIS_WEB_BY=claude. Set those, or set JARVIS_WEB_FOUND_ONLY=off" });
+});

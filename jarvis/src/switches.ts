@@ -51,6 +51,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_WALL_BRAIN: onOff(config.wallBrain),
     JARVIS_MUSIC_BARS: onOff(config.musicBars === true),
     JARVIS_WEB: config.web,
+    JARVIS_WEB_FOUND_ONLY: onOff(config.foundOnly === true),
     JARVIS_WEB_LOG: onOff(config.webLog),
     JARVIS_EFFORT: config.effort ?? "off",
     JARVIS_SKIP_THINKING: onOff(config.skipThinking === true),

@@ -76,7 +76,7 @@ export function pagePrompt(brief: string, web: boolean): string {
   return `${pageLead}\n\n<brief>\n${brief}\n</brief>\n\n${pageAsk(web)}`;
 }
 
-export type PageFailure = "no program" | "no guard" | "no skill" | "couldn't start" | "no result" | "no init" | "other tools" | "wrong mode" | "too many steps" | "claude code error" | "too big" | "stopped";
+export type PageFailure = "no program" | "no guard" | "no skill" | "no site list" | "couldn't start" | "no result" | "no init" | "other tools" | "wrong mode" | "too many steps" | "claude code error" | "too big" | "stopped";
 export type PageNumbers = { exit: number | null; steps: number | null; helperMs: number | null; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null; credential: string | null; version: string | null };
 export type PageWeb = { searches: number; opened: number; refused: number; startMs: number | null; found: string[]; openedSites: string[]; refusedSites: string[] };
 export type PageRun = { answer: string | null; failed: PageFailure | null; numbers: PageNumbers; web?: PageWeb };
