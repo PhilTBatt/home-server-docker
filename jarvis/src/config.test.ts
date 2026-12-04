@@ -765,3 +765,9 @@ test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper
   for (const value of ["yes", "results", "On"]) assert.throws(() => readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), { message: `JARVIS_WEB_FOUND_ONLY must be on or off, not "${value}"` });
   for (const env of [{ ...base, JARVIS_WEB_FOUND_ONLY: "on" }, { ...claude, JARVIS_WEB_BY: "api", JARVIS_WEB_FOUND_ONLY: "on" }]) assert.throws(() => readConfig(env), { message: "JARVIS_WEB_FOUND_ONLY is on, but it's about the pages the Claude Code helper opens, so it needs JARVIS_WEB on and JARVIS_WEB_BY=claude. Set those, or set JARVIS_WEB_FOUND_ONLY=off" });
 });
+
+test("JARVIS_SAID_ALOUD is off unless set to on, and anything else stops Jarvis", () => {
+  for (const value of [undefined, "", "off", " off "]) assert.equal(readConfig({ ...base, JARVIS_SAID_ALOUD: value }).saidAloud, undefined, JSON.stringify(value));
+  assert.equal(readConfig({ ...base, JARVIS_SAID_ALOUD: " on " }).saidAloud, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_SAID_ALOUD: "yes" }), /JARVIS_SAID_ALOUD must be on or off, not "yes"/);
+});

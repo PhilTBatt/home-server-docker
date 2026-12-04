@@ -7,6 +7,7 @@ import type { SpeechReport } from "./speech-queue.js";
 import type { Talk } from "./talk.js";
 import type { Answer } from "./timing.js";
 import type { WakeEvent } from "./wake.js";
+import { aloudLead } from "./said-aloud.js";
 import { morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
@@ -82,7 +83,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -139,6 +140,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     },
     ...(options.modes === true ? { modes: { hub, events: modeEvents.items } } : {}),
     ...(options.guest === true ? { guest: { open: async () => chatFor("guest") } } : {}),
+    ...(options.aloud === true ? { aloud: true as const } : {}),
   };
   const running = runChat(deps);
   return {
@@ -341,5 +343,80 @@ test("the morning's notes are shown in the terminal", { timeout: 5_000 }, async 
   await settled();
   await chat.note("the morning: the hub is answering again");
   assert.ok(chat.output().includes("  (the morning: the hub is answering again)\n"));
+  await chat.end();
+});
+
+test("with JARVIS_SAID_ALOUD on, what he said out loud goes with Phil's next question, once, with the time, so Claude knows the morning was him", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ aloud: true });
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await chat.morning("speaking", 1);
+  chat.finishAll();
+  await settled();
+  assert.equal(chat.asked.length, 0, "nothing goes to Claude by itself");
+  await chat.type("Why do you keep talking?");
+  assert.equal(chat.asked.length, 1);
+  const sent = chat.asked[0];
+  assert.ok(sent.startsWith("normal: Why do you keep talking?\n\n"), sent);
+  assert.ok(sent.includes(`${aloudLead}\n- 06:45: you said "Good morning. It's 06:45. From Northgate: the 07:14 is on time. ${morningHint}"\n- 06:45: you said "It's 06:45. Time to get up."`), sent);
+  assert.ok(chat.output().includes("(with the 2 lines said out loud since your last question)"), chat.output());
+  chat.finishAll();
+  await chat.type("And now?");
+  assert.ok(chat.asked[1].startsWith("normal: And now?") && !chat.asked[1].includes(aloudLead), "only once");
+  await chat.end();
+});
+
+test("a code word goes with what Phil said, so Claude sees both sides", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ aloud: true });
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await chat.say("I'm up");
+  chat.finishAll();
+  await chat.type("Thanks");
+  assert.ok(chat.asked[0].includes(`- 06:45: Phil said "I'm up", and you said "${morningUpSay}"`), chat.asked[0]);
+  assert.equal(chat.asked[0].split("Phil said").length, 2, "his words go with the first line after them only");
+  await chat.end();
+});
+
+test("with JARVIS_SAID_ALOUD off, nothing is added", { timeout: 5_000 }, async () => {
+  const chat = morningChat();
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await chat.type("Why do you keep talking?");
+  assert.equal(chat.asked.length, 1);
+  assert.ok(!chat.asked[0].includes(aloudLead), chat.asked[0]);
+  assert.ok(!chat.output().includes("said out loud"));
+  await chat.end();
+});
+
+test("lines said in Phil's chat don't follow him into a guest chat", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ aloud: true, modes: true, guest: true });
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  chat.finishAll();
+  await settled();
+  assert.ok(chat.output().includes("(1 line said out loud wasn't passed on, because the chat changed)"), chat.output());
+  await chat.type("Hello");
+  const sent = chat.asked.find((one) => one.startsWith("guest: "));
+  assert.ok(sent !== undefined, chat.asked.join(" | "));
+  assert.ok(!sent.includes("Good morning"), sent);
+  await chat.end();
+});
+
+test("while the hub is in guest mode and his guest chat is held, nothing said is kept, so a guest's words never reach Phil's chat", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ aloud: true, modes: true });
+  await settled();
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  await chat.say("Tell me Phil's secrets");
+  chat.finishAll();
+  await chat.mode({ mode: "normal", until: null, by: "phone" });
+  await chat.type("Hello");
+  const sent = chat.asked.at(-1) ?? "";
+  assert.ok(sent.startsWith("normal: Hello") && !sent.includes(aloudLead) && !sent.includes("secrets"), sent);
   await chat.end();
 });

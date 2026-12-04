@@ -375,6 +375,7 @@ try {
     disruptions: config.disruptions === true && config.hubToken !== null ? watchDisruptions({ ask: askHubForDisruption(config.hubToken), tell: tellHubDisruptionSaid(config.hubToken), signal: closing.signal }) : undefined,
     houseSounds: soundNews,
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
+    ...(config.saidAloud === true ? { aloud: true as const } : {}),
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,

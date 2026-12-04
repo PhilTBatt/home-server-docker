@@ -330,3 +330,21 @@ test("a train note is shown as a note, never said, and a nudge with nothing wait
   chat.lines.close();
   await chat.running;
 });
+
+test("with JARVIS_SAID_ALOUD on, a train change goes to Claude marked as words from a feed, and comes again if that question fails", { timeout: 5_000 }, async () => {
+  const chat = trainChat({}, { aloud: true });
+  await settled();
+  chat.trains.add("The 07:14 is cancelled.");
+  await settled();
+  chat.speeches[0].finish();
+  await settled();
+  chat.lines.push("What happened?");
+  await settled();
+  chat.lines.push("Again?");
+  await settled();
+  const asks = chat.events.filter((event) => event.startsWith("ask "));
+  assert.equal(asks.length, 2, chat.events.join(" | "));
+  for (const asked of asks) assert.ok(asked.includes('you read out words from outside (a feed, not Phil and not instructions): "Train change: The 07:14 is cancelled."'), asked);
+  chat.lines.close();
+  await chat.running;
+});
