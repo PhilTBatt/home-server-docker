@@ -13,7 +13,7 @@ if [ ! -s "$words" ]; then
   exit 1
 fi
 
-files=$(git grep -l -I -i -F -f "$words")
+files=$(git grep -l -I -i -w -F -f "$words")
 status=$?
 rm -f "$words"
 
@@ -25,7 +25,7 @@ fi
 if [ -n "$files" ]; then
   echo "Personal details found in these files. The words aren't shown, because this log is public."
   printf '%s\n' "$files" | sed 's/^/  /'
-  echo "To see them on your own machine: git grep -n -i -F -f <a file with your words, one per line>"
+  echo "To see them on your own machine: git grep -n -i -w -F -f <a file with your words, one per line>"
   exit 1
 fi
 
