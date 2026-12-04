@@ -1,6 +1,7 @@
 // @ts-check
 import { leavesText, trainState } from "./wall-logic.js";
 import { diagnosticsEveryMs, diagnosticsRunning } from "./wall-diagnostics.js";
+import { reachWorking } from "./wall-reach.js";
 
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
@@ -261,7 +262,7 @@ export function framesASecond(frames, now) {
   return frames.filter((at) => now - at < 1000).length;
 }
 
-export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "departures", "map", "trams", "trainrun", "railradar"];
+export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "departures", "map", "trams", "trainrun", "railradar", "reach"];
 export const phoneEveryMs = 3_000;
 export const detailEveryMs = 30_000;
 export const trainRowsShown = 4;
@@ -274,6 +275,7 @@ export const detailKeptMs = 2 * detailEveryMs;
  */
 export function detailEvery(id, details) {
   if (id === "diagnostics" && diagnosticsRunning(details)) return diagnosticsEveryMs;
+  if (id === "reach" && reachWorking(details)) return phoneEveryMs;
   return id === "phone" || id === "built" || id === "map" || id === "trainrun" ? phoneEveryMs : detailEveryMs;
 }
 

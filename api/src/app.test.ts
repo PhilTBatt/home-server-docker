@@ -3533,3 +3533,29 @@ test("with RAIL_RADAR off its routes are 404s and the page isn't listed; on with
   assert.equal((await noMap.inject({ method: "GET", url: "/rail-radar", headers: goodHeader })).statusCode, 200, "the radar needs no wall");
   assert.ok(!(await noMap.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "railradar"), "the page needs the map");
 });
+
+test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the stand-in, the hub's token reads times and names with no position, and the wall gets positions only while the page is open and the map is on", async () => {
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const mapOn = { ...config, wall: { ...config.wall, preact: true as const, map: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config: mapOn, wallSources: sources });
+  assert.equal((await off.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404);
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "reach"));
+  const reach = { time: "08:00", from: "home" as const, work: null, standIn: true };
+  const on = await buildRealApp({ logger: false, config: { ...mapOn, reach }, wallSources: sources });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().reach, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/reach", ...auth })).statusCode, 401);
+  const read = await on.inject({ method: "GET", url: "/reach", headers: goodHeader });
+  assert.deepEqual([read.statusCode, read.json().standIn, read.json().state, read.json().from], [200, true, "ready", "home"]);
+  assert.ok(read.json().stations.length > 0);
+  assert.doesNotMatch(read.body, /55\.\d|"origin"|"lon"|"lat"/, "no position in the reply");
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/reach", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "reach", by: "words" } })).statusCode, 200);
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/reach", ...wall })).json().details;
+  assert.deepEqual([details.kind, details.guest, details.state, details.origin], ["reach", false, "ready", [1.612, 55.206]]);
+  const noMap = await buildRealApp({ logger: false, config: { ...mapOn, wall: { ...mapOn.wall, map: undefined }, reach }, wallSources: sources });
+  assert.equal((await noMap.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 200, "the map needs no wall");
+  assert.ok(!(await noMap.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "reach"), "the page needs the map");
+  const noSearch = await buildRealApp({ logger: false, config: { ...mapOn, trainExplorer: { ...mapOn.trainExplorer, journeys: undefined }, reach }, wallSources: sources });
+  assert.equal((await noSearch.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404, "it needs the journey search");
+});

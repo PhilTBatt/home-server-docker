@@ -536,3 +536,8 @@ test("the rail radar adds nothing to his live facts, so nothing asks Realtime Tr
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("get_rail_radar"));
   assert.ok(!liveFacts(all).includes("get_rail_radar"));
 });
+
+test("how far in an hour adds nothing to his live facts, so nothing asks Realtime Trains in the background; he reads it only when asked, through get_reach_map", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("get_reach_map"));
+  assert.ok(!liveFacts(all).includes("get_reach_map"));
+});

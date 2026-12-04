@@ -382,3 +382,15 @@ export function isTrainRunDrawer(views) {
 export function isRailRadarDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawRailRadar?: unknown }} */ (views).drawRailRadar) === "function" && typeof (/** @type {{ forgetRailRadar?: unknown }} */ (views).forgetRailRadar) === "function";
 }
+
+/**
+ * @typedef {{ drawReach: (box: HTMLElement, page: import("./wall-reach.js").ReachPage) => void, forgetReach: (box: HTMLElement) => void }} ReachDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is ReachDrawer}
+ */
+export function isReachDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawReach?: unknown }} */ (views).drawReach) === "function" && typeof (/** @type {{ forgetReach?: unknown }} */ (views).forgetReach) === "function";
+}

@@ -2,7 +2,7 @@ import type { RttClient } from "../rtt/client.js";
 import { londonClockOf, londonDayOf, londonLocalMs, minutesOfClock } from "../rtt/clock.js";
 import { findStation, leftOf } from "../trainexplorer/explorer.js";
 import { readDay, stationTextPattern } from "../trainexplorer/run.js";
-import { minuteMs, optionsAfter, optionsBy, prepareTimetable, scanEarliest, type Journey, type ScanRules } from "./csa.js";
+import { minuteMs, optionsAfter, optionsBy, prepareTimetable, scanEarliest, type Connection, type Footpath, type Journey, type ScanRules } from "./csa.js";
 import { createGatherer, seenStop, tripKey, type GatherFacts, type Gathered, type Gatherer, type SeenStop, type TrainConnection } from "./gather.js";
 
 export const spanHours = 3;
@@ -36,7 +36,7 @@ export type Searched = { stations: PlaceView[]; reads: number; most: number; sam
 export type JourneysView = { at: string; day: string; mode: "after" | "by"; time: string; from: PlaceView; to: PlaceView; via: PlaceView | null; changeMinutes: number; options: JourneyOption[]; searched: Searched; misses: readonly string[]; standIn: boolean; credit: string; left: { minute: number; hour: number; day: number } };
 export type SoonTrain = { departs: string; expected: string | null; late: number | null; platform: string | null; confirmed: boolean; headcode: string | null; origin: string; destination: string; gap: number; ok: boolean; tight: boolean };
 export type SoonView = { at: string; day: string; station: PlaceView; after: string; changeMinutes: number; trains: SoonTrain[]; standIn: boolean; credit: string; left: { minute: number; hour: number; day: number } };
-export type SearchExtra = { avoidTrips?: readonly string[]; avoidStations?: readonly string[]; mostReads?: number; count?: number };
+export type SearchExtra = { avoidTrips?: readonly string[]; avoidStations?: readonly string[]; mostReads?: number; count?: number; footpaths?: readonly Footpath[]; mostTrips?: number };
 export type JourneySearch = {
   client: RttClient;
   gatherer: Gatherer;
@@ -192,8 +192,8 @@ export function planJourneys(gathered: Pick<Gathered, "connections">, from: stri
   return found.slice(0, mostOptions);
 }
 
-export function reachFrom(gathered: Pick<Gathered, "connections" | "names">, from: string, at: number, changeMinutes: number, extra: SearchExtra = {}): Map<string, { name: string; arrives: number; trips: number }> {
-  const scan = scanEarliest(prepareTimetable(gathered.connections), from, at, { changeMs: changeMinutes * minuteMs, mostTrips, avoidTrips: new Set(extra.avoidTrips ?? []), avoidStations: new Set(extra.avoidStations ?? []) });
+export function reachFrom(gathered: { connections: readonly Connection[]; names: ReadonlyMap<string, string> }, from: string, at: number, changeMinutes: number, extra: SearchExtra = {}): Map<string, { name: string; arrives: number; trips: number }> {
+  const scan = scanEarliest(prepareTimetable(gathered.connections), from, at, { changeMs: changeMinutes * minuteMs, mostTrips: extra.mostTrips ?? mostTrips, footpaths: extra.footpaths, avoidTrips: new Set(extra.avoidTrips ?? []), avoidStations: new Set(extra.avoidStations ?? []) });
   const all = new Map<string, { name: string; arrives: number; trips: number }>();
   for (const [code, reached] of scan.reached()) if (code !== from) all.set(code, { name: gathered.names.get(code) ?? code, ...reached });
   return all;

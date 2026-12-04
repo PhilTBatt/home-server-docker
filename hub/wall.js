@@ -13,7 +13,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -29,6 +29,7 @@ import { geoPageView, readGeoPage } from "./wall-geo.js";
 import { marksHead } from "./wall-geo-marks.js";
 import { readTramRadarPage, tramRadarView } from "./wall-tram-radar.js";
 import { radarWaiting, readRadarPage } from "./wall-railradar.js";
+import { reachKeyOf, reachWaiting, readReachPage } from "./wall-reach.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -136,6 +137,7 @@ fullPages.push("rt-shown");
 fullPages.push("geo-shown");
 fullPages.push("tmr-shown");
 fullPages.push("rr-shown");
+fullPages.push("rch-shown");
 fullPages.push("pz-shown");
 fullPages.push("cv-shown");
 fullPages.push("cp-shown");
@@ -823,6 +825,7 @@ function showCard(now) {
   const geoShown = showGeo(open, now);
   const tramsShown = showTramRadar(open, now);
   const radarShown = showRailRadar(open, now);
+  const reachShown = showReach(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
@@ -853,7 +856,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -6046,6 +6049,37 @@ function showTramRadar(open, now) {
   waiting.hidden = drawer !== null;
   setText(waiting, drawer === null ? tramRadarWaiting : "");
   if (drawer !== null) drawer.drawTramRadar(byId("tmr-body"), tramRadarView(read));
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showReach(open, now) {
+  const box = byId("rch-page");
+  const read = open?.page.id === "reach" ? readReachPage(detailsShown(detail, "reach", Date.now())) : null;
+  const shown = open !== null && read !== null;
+  stage.classList.toggle("rch-shown", shown);
+  box.hidden = !shown;
+  const loaded = preactPages.loaded("wall-reach-view");
+  if (open === null || read === null) {
+    if (box.dataset.shown !== undefined && isReachDrawer(loaded)) loaded.forgetReach(byId("rch-body"));
+    delete box.dataset.shown;
+    return false;
+  }
+  setText(byId("rch-by"), byLine(open.page.by) || "On the wall");
+  byId("rch-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-reach-view");
+  const drawer = isReachDrawer(views) ? views : null;
+  const key = `${drawer === null ? "plain" : "preact"} ${reachKeyOf(read)}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const waiting = byId("rch-waiting");
+  waiting.hidden = drawer !== null;
+  setText(waiting, drawer === null ? reachWaiting : "");
+  if (drawer !== null) drawer.drawReach(byId("rch-body"), read);
   return true;
 }
 

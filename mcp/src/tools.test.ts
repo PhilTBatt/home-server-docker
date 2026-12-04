@@ -10,6 +10,7 @@ import { tramRadarReadTools } from "./tram-radar-tools.js";
 import { trainShareTools } from "./train-share-tools.js";
 import { trainReadTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
+import { reachPath, reachReadTools } from "./reach-tools.js";
 
 type Reply = {
   id: number;
@@ -203,7 +204,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -339,7 +340,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -2103,4 +2104,18 @@ test("get_rail_radar and get_rail_stations ask GET /rail-radar and /rail-station
   assert.deepEqual(api.calls, ["GET /rail-radar", "GET /rail-stations"]);
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
   for (const name of railRadarReadTools) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`), name);
+});
+
+test("get_reach_map asks GET /reach, from home or work only, says it never gives a position, that names are untrusted, what it can miss and its switch, and is allowed ahead for Claude Code", async () => {
+  const api = fakeApi({ state: "ready" });
+  const { listTools, callTool } = await connect(api, false);
+  const tools = await listTools();
+  const reach = tools.find((one) => one.name === "get_reach_map");
+  for (const words of [/never gives a position/, /untrusted text/, /REACH_MAP is off/, /standIn is true: say they're made up/, /working/, /quicker than shown/, /guest: true/]) assert.match(reach?.description ?? "", words);
+  await callTool("get_reach_map", {});
+  await callTool("get_reach_map", { from: "work" });
+  assert.deepEqual(api.calls, ["GET /reach", "GET /reach?from=work"]);
+  assert.equal(reachPath({ from: "home" }), "/reach?from=home");
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
+  for (const name of reachReadTools) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`), name);
 });
