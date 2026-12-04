@@ -1,7 +1,7 @@
 # 0171. A lab notebook
 
 - Date: 2026-11-30
-- Status: proposed
+- Status: proposed; since patch 196 the hub keeps only the parts a picture needs (an allow list), so metadata in an APP0 thumbnail or an odd segment goes too (the 2 Dec review, OUT-3)
 
 ## Context
 Phil wants every board, print, simulation and experiment logged with photos and notes on a timeline, searchable by Jarvis and sent to the brain's inbox (patch 154). It's the first time the hub takes photos from the phone and keeps them, and the first upload route that isn't sound: a new store of personal data and a new kind of file on disk. Phone photos carry Exif, which often holds where the photo was taken and the phone's make and model. This is security-sensitive.

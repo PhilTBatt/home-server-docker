@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildApp } from "../../app.js";
 import { readConfig, type Config } from "../../config.js";
 import type { Modes } from "../modes/modes.js";
-import { madeJpeg } from "../notebook/stand-in.js";
+import { madeJpeg, segment } from "../notebook/stand-in.js";
 import { posterSecurity } from "../mediapage/routes.js";
 import { createJarvisDesk, type JarvisDesk } from "../wall/jarvis.js";
 import { limits, partTypes } from "./format.js";
@@ -137,6 +137,24 @@ test("a picture goes up cleaned: the wall and the phone name it by address, neve
   assert.ok(cleanPngBytes.equals(madePng({ width: 4, height: 3 })), "the PNG is the picture with every other chunk gone");
   const cleanJpegBytes = (await app.inject({ method: "GET", url: "/canvas/picture/claude-code/room-plan/1?v=1", cookies: login })).rawPayload;
   assert.ok(cleanJpegBytes.equals(madeJpeg({ width: 5, height: 2, exif: false })), "the JPEG went through the notebook's cleanJpeg");
+});
+
+test("a card's JPEG goes through the notebook's allow list (patch 177): a phone's picture with Exif and a colour profile is taken, and only the frame, its tables, a plain JFIF header and the scan come back, with a JFIF thumbnail, a JFXX header and an odd segment dropped", async () => {
+  const app = await built();
+  const plain = madeJpeg({ width: 5, height: 2, exif: false });
+  const withExif = madeJpeg({ width: 5, height: 2 });
+  const profile = segment(0xe2, Buffer.from("ICC_PROFILE\u0000\u0001\u0001made-up phone profile", "latin1"));
+  const phone = Buffer.concat([withExif.subarray(0, 20), profile, withExif.subarray(20)]);
+  const thumbnail = segment(0xe0, Buffer.concat([Buffer.from("JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0001\u0001", "latin1"), Buffer.from([0x47, 0x50, 0x53])]));
+  const odd = Buffer.concat([plain.subarray(0, 2), thumbnail, segment(0xe0, Buffer.from("JFXX\u0000\u0013made-up phone", "latin1")), segment(0xfd, Buffer.from("made-up phone", "latin1")), plain.subarray(20)]);
+  for (const [n, bytes, left] of [[1, phone, plain], [2, odd, Buffer.concat([plain.subarray(0, 2), plain.subarray(20)])]] as const) {
+    const sent = await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card({}, [image(Buffer.from(bytes))]) });
+    assert.equal(sent.statusCode, 200, String(n));
+    const got = await app.inject({ method: "GET", url: `/canvas/picture/claude-code/room-plan/0?v=${n}`, headers: hub });
+    assert.equal(got.statusCode, 200, String(n));
+    assert.doesNotMatch(got.rawPayload.toString("latin1"), /Exif|GPS|ICC_PROFILE|JFXX|made-up/, String(n));
+    assert.ok(got.rawPayload.equals(left), String(n));
+  }
 });
 
 test("a step's picture is cleaned and named by address too, inside its step", async () => {

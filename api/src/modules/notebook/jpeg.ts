@@ -5,8 +5,12 @@ export type CleanPhoto = { bytes: Buffer; width: number; height: number; dropped
 
 const startOfFrame = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
 
-export function droppedMarker(marker: number): boolean {
-  return (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
+const tables = new Set([0xc4, 0xcc, 0xdb, 0xdd]);
+const jfif = Buffer.from("JFIF\u0000", "latin1");
+
+export function keptSegment(marker: number, body: Buffer): boolean {
+  if (startOfFrame.has(marker) || tables.has(marker)) return true;
+  return marker === 0xe0 && body.length === 16 && body.subarray(2, 7).equals(jfif) && body[14] === 0 && body[15] === 0;
 }
 
 function scanEnd(input: Buffer, from: number): number {
@@ -40,7 +44,12 @@ export function cleanJpeg(input: Buffer): CleanPhoto | null {
       return { bytes: Buffer.concat(kept), width, height, dropped };
     }
     if (marker === 0x00 || marker === 0xd8) return null;
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+    if (marker === 0x01) {
+      dropped++;
+      at = next + 1;
+      continue;
+    }
+    if (marker >= 0xd0 && marker <= 0xd7) {
       kept.push(Buffer.from([0xff, marker]));
       at = next + 1;
       continue;
@@ -64,8 +73,8 @@ export function cleanJpeg(input: Buffer): CleanPhoto | null {
       at = close;
       continue;
     }
-    if (droppedMarker(marker)) dropped++;
-    else kept.push(Buffer.from([0xff, marker]), input.subarray(next + 1, end));
+    if (keptSegment(marker, input.subarray(next + 1, end))) kept.push(Buffer.from([0xff, marker]), input.subarray(next + 1, end));
+    else dropped++;
     at = end;
   }
   return null;

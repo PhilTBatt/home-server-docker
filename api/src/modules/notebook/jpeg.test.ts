@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanJpeg, droppedMarker, mostPhotoBytes, mostPhotoSide } from "./jpeg.js";
+import { cleanJpeg, keptSegment, mostPhotoBytes, mostPhotoSide } from "./jpeg.js";
 import { madeJpeg, segment } from "./stand-in.js";
 
 
@@ -23,11 +23,25 @@ test("a JPEG with nothing to drop comes back byte for byte", () => {
   assert.ok(clean !== null && clean.bytes.equals(input) && clean.dropped === 0);
 });
 
-test("every APP1 to APP15 segment and COM is dropped, and APP0 and the tables are kept", () => {
-  assert.equal(droppedMarker(0xe0), false);
-  for (let marker = 0xe1; marker <= 0xef; marker++) assert.equal(droppedMarker(marker), true, marker.toString(16));
-  assert.equal(droppedMarker(0xfe), true);
-  for (const marker of [0xdb, 0xc4, 0xc0, 0xc2, 0xdd, 0xda]) assert.equal(droppedMarker(marker), false, marker.toString(16));
+const plainJfif = Buffer.from("\u0000\u0010JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000", "latin1");
+
+test("only what a picture needs is kept: the frame, its tables and a plain JFIF header; every other segment is dropped", () => {
+  for (const marker of [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf, 0xc4, 0xcc, 0xdb, 0xdd]) assert.equal(keptSegment(marker, Buffer.alloc(8)), true, marker.toString(16));
+  assert.equal(keptSegment(0xe0, plainJfif), true, "a plain JFIF header");
+  const dropped = [0x02, 0x40, 0xbf, 0xc8, 0xdc, 0xde, 0xdf, 0xf0, 0xf7, 0xfd, 0xfe];
+  for (let marker = 0xe1; marker <= 0xef; marker++) dropped.push(marker);
+  for (const marker of dropped) assert.equal(keptSegment(marker, Buffer.alloc(8)), false, marker.toString(16));
+});
+
+test("APP0 is kept only as the 16-byte JFIF header with no thumbnail", () => {
+  const withThumbnail = Buffer.from(plainJfif);
+  withThumbnail[14] = 1;
+  withThumbnail[15] = 1;
+  const longer = Buffer.concat([plainJfif, Buffer.from("GPS 53.0000 -2.0000", "latin1")]);
+  longer.writeUInt16BE(longer.length, 0);
+  const jfxx = Buffer.from(plainJfif);
+  jfxx.write("JFXX\u0000", 2, "latin1");
+  for (const [label, body] of [["a thumbnail", withThumbnail], ["more after the header", longer], ["a JFXX extension", jfxx]] as const) assert.equal(keptSegment(0xe0, body), false, label);
 });
 
 test("anything that isn't a whole JPEG is refused", () => {
@@ -63,6 +77,18 @@ test("the picture ends at its first end-of-image: an Exif block, a second pictur
   for (const [label, bytes] of cases) assert.equal(cleanJpeg(bytes), null, label);
   const clean = cleanJpeg(good);
   assert.ok(clean !== null && clean.bytes.equals(good), "one whole picture still comes back byte for byte");
+});
+
+test("metadata hidden in APP0, an odd segment or a TEM marker is dropped, and the picture still comes back whole", () => {
+  const good = madeJpeg({ exif: false });
+  const at = 2 + 18;
+  const thumbnail = Buffer.concat([Buffer.from("JFXX\u0000\u0013", "latin1"), Buffer.from("Exif GPS 53.0000 -2.0000 made-up phone", "latin1")]);
+  const input = Buffer.concat([good.subarray(0, at), segment(0xe0, thumbnail), segment(0x02, Buffer.from("GPS made-up phone", "latin1")), segment(0xfd, Buffer.from("made-up phone", "latin1")), Buffer.from([0xff, 0x01]), good.subarray(at)]);
+  const clean = cleanJpeg(input);
+  assert.ok(clean !== null);
+  assert.equal(clean.dropped, 4);
+  assert.doesNotMatch(clean.bytes.toString("latin1"), /Exif|GPS|made-up phone|JFXX/);
+  assert.ok(clean.bytes.equals(good), "what's left is the plain picture, byte for byte");
 });
 
 test("between the scans of a progressive picture the tables are kept and any Exif or comment is dropped", () => {
