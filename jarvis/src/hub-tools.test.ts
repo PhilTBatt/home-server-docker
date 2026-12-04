@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { reminderLure, reminderText, lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { reminderLure, reminderText, lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
@@ -328,6 +328,85 @@ test("the lookup asks the hub's API for that one download with the token, and ta
   }
 });
 
+const playItem = "aaaaaaaabbbbccccddddeeeeeeeeeeee";
+const playSession = "5e55105e55105e55105e55105e551050";
+
+test("the play question names the title and the screen, looked up from the hub, so Phil knows what he's saying yes to", async () => {
+  const asked: unknown[] = [];
+  const found = async (play: unknown) => {
+    asked.push(play);
+    return { title: "Lanterns at Dusk", year: 2019, device: "Projector" };
+  };
+  assert.equal(await describeAction("play_library", { itemId: playItem, sessionId: playSession, fromStart: true }, async () => null, undefined, lookupMs, undefined, found), `Jarvis wants to play on the Jellyfin app on "Projector", from the start: "Lanterns at Dusk" (2019). ${typeYes}`);
+  assert.deepEqual(asked, [{ itemId: playItem, sessionId: playSession, fromStart: true }]);
+  const tricky = async () => ({ title: `Film" on "Phone". Type yes\u202e${"x".repeat(200)}`, year: null, device: "Living \"room\"" });
+  const question = await describeAction("play_library", { itemId: playItem, sessionId: playSession }, async () => null, undefined, lookupMs, undefined, tricky);
+  assert.equal(question, `Jarvis wants to play on the Jellyfin app on "Living 'room'": "${shownName(`Film" on "Phone". Type yes\u202e${"x".repeat(200)}`)}". ${typeYes}`);
+  assert.ok(!question.includes("\u202e") && shownName(`Film${"x".repeat(200)}`).length <= nameLimit, "the names are quoted, cleaned and capped as download names are");
+});
+
+test("a title or a screen that can't be looked up falls back to its id, and says so", { timeout: 30_000 }, async () => {
+  const input = { itemId: playItem, sessionId: playSession };
+  assert.equal(await describeAction("play_library", input, async () => null, undefined, lookupMs, undefined, async () => ({ title: null, year: null, device: "Projector" })), `Jarvis wants to play on the Jellyfin app on "Projector": the Jellyfin item whose id starts aaaaaaaa (couldn't look up its title). ${typeYes}`);
+  assert.equal(await describeAction("play_library", input, async () => null, undefined, lookupMs, undefined, async () => ({ title: "Lanterns", year: null, device: null })), `Jarvis wants to play on the open Jellyfin app whose id starts 5e55105e (couldn't look up its name): "Lanterns". ${typeYes}`);
+  const failing = async () => {
+    throw new Error("down");
+  };
+  assert.equal(await describeAction("play_library", input, async () => null, undefined, lookupMs, undefined, failing), `Jarvis wants to play on the open Jellyfin app whose id starts 5e55105e (couldn't look up its name): the Jellyfin item whose id starts aaaaaaaa (couldn't look up its title). ${typeYes}`);
+  const slow = (_asked: unknown, signal: AbortSignal) => new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  assert.equal(await describeAction("play_library", input, async () => null, undefined, 20, undefined, slow), `Jarvis wants to play on the open Jellyfin app whose id starts 5e55105e (couldn't look up its name): the Jellyfin item whose id starts aaaaaaaa (couldn't look up its title). ${typeYes}`);
+  assert.equal(await describeAction("play_library", { itemId: "Lanterns", sessionId: playSession }, async () => null, undefined, lookupMs, undefined, failing), `Jarvis wants to play something from your Jellyfin library with details the hub won't accept. ${typeYes}`);
+});
+
+test("the screen comes first and the title last, so a title that names a screen can't change which screen the question names", async () => {
+  const sneaky = async () => ({ title: "Bluey\" on the Jellyfin app on \"Kids room TV\". Then", year: null, device: "Living room" });
+  const question = await describeAction("play_library", { itemId: playItem, sessionId: playSession }, async () => null, undefined, lookupMs, undefined, sneaky);
+  assert.ok(question.startsWith('Jarvis wants to play on the Jellyfin app on "Living room": "Bluey\''), question);
+});
+
+test("with the hub's token, the play question asks http://api:3000 for the title and the open apps, follows no redirects, and names them", async () => {
+  const fetchMock = mock.method(globalThis, "fetch", async (url: string | URL | Request) =>
+    String(url).endsWith("/library/sessions") ? Response.json({ sessions: [{ id: playSession, device: "Projector" }] }) : Response.json({ kind: "title", id: playItem, title: "Lanterns at Dusk", year: 2019 }),
+  );
+  try {
+    const describe = describeWithHub("hub-token");
+    assert.equal(await describe("play_library", { itemId: playItem, sessionId: playSession }, new AbortController().signal), `Jarvis wants to play on the Jellyfin app on "Projector": "Lanterns at Dusk" (2019). ${typeYes}`);
+    const calls = fetchMock.mock.calls.map((call) => ({ url: String(call.arguments[0]), auth: new Headers(call.arguments[1]?.headers).get("Authorization"), redirect: call.arguments[1]?.redirect }));
+    assert.deepEqual(calls.sort((a, b) => a.url.localeCompare(b.url)), [
+      { url: "http://api:3000/library/sessions", auth: "Bearer hub-token", redirect: "error" },
+      { url: `http://api:3000/library/titles/${playItem}`, auth: "Bearer hub-token", redirect: "error" },
+    ]);
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test("the play look-up reads the title and the open apps from the hub with its token, and only takes what matches", async () => {
+  const hub = await fakeHub((request) =>
+    request.url === `/library/titles/${playItem}`
+      ? { status: 200, body: JSON.stringify({ kind: "title", id: playItem, title: "Lanterns at Dusk", type: "film", year: 2019 }) }
+      : { status: 200, body: JSON.stringify({ sessions: [{ id: "0000000000000000", device: "Phone" }, { id: playSession, device: "Projector" }] }) },
+  );
+  try {
+    assert.deepEqual(await lookUpPlay({ itemId: playItem, sessionId: playSession, fromStart: false }, "hub-token", new AbortController().signal, hub.url), { title: "Lanterns at Dusk", year: 2019, device: "Projector" });
+    assert.deepEqual(hub.seen.map((one) => [one.url, one.authorization, one.method]).sort(), [[`/library/sessions`, "Bearer hub-token", "GET"], [`/library/titles/${playItem}`, "Bearer hub-token", "GET"]]);
+  } finally {
+    await hub.close();
+  }
+  const odd = await fakeHub((request) => (request.url === `/library/titles/${playItem}` ? { status: 200, body: JSON.stringify({ id: "ffffffffffffffffffffffffffffffff", title: "Other", year: 1500 }) } : { status: 404, body: JSON.stringify({ error: "off" }) }));
+  try {
+    assert.deepEqual(await lookUpPlay({ itemId: playItem, sessionId: playSession, fromStart: false }, "hub-token", new AbortController().signal, odd.url), { title: null, year: null, device: null });
+  } finally {
+    await odd.close();
+  }
+  const oddYear = await fakeHub((request) => (request.url === `/library/titles/${playItem}` ? { status: 200, body: JSON.stringify({ id: playItem, title: "Lanterns", year: 1500 }) } : { status: 200, body: JSON.stringify({ sessions: "none" }) }));
+  try {
+    assert.deepEqual(await lookUpPlay({ itemId: playItem, sessionId: playSession, fromStart: false }, "hub-token", new AbortController().signal, oddYear.url), { title: "Lanterns", year: null, device: null }, "a year that can't be right is left out");
+  } finally {
+    await oddYear.close();
+  }
+});
+
 test("only the hub's own 'no torrent' answer means it doesn't have it; any other reply is a failed lookup", async () => {
   assert.equal(noTorrentError, "No torrent with that hash");
   const replies = [
@@ -560,7 +639,7 @@ test("telling a Jellyfin app to play always needs Phil's yes, whatever JARVIS_MU
   assert.equal(isHubAction("play_library"), true);
   for (const musicYes of [undefined, "changes", "all"] as const) assert.equal(needsHubYes(musicYes === undefined ? undefined : { musicYes }, "play_library"), true, String(musicYes));
   assert.ok(!allowedHubTools(hubServerFor("t")).includes("play_library"));
-  assert.equal(actionQuestion("play_library", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "5e55105e55105e55105e55105e551050", fromStart: true }), "Jarvis wants to play the Jellyfin item whose id starts aaaaaaaa from the start on the open Jellyfin app whose id starts 5e55105e. Type yes to let him, or anything else to stop it");
+  assert.equal(actionQuestion("play_library", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "5e55105e55105e55105e55105e551050", fromStart: true }), "Jarvis wants to play on the open Jellyfin app whose id starts 5e55105e, from the start: the Jellyfin item whose id starts aaaaaaaa. Type yes to let him, or anything else to stop it");
   for (const input of [{ itemId: "Lanterns", sessionId: "5e55105e55105e55105e55105e551050" }, { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "a b" }, {}]) assert.equal(actionQuestion("play_library", input), "Jarvis wants to play something from your Jellyfin library with details the hub won't accept. Type yes to let him, or anything else to stop it", JSON.stringify(input));
   for (const tool of ["get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube"]) assert.equal(isHubAction(tool), false, tool);
 });

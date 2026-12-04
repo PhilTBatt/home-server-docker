@@ -315,12 +315,45 @@ export function lookUpAfterOutsideText(input: unknown): string {
   return `look this up on the web, after reading something from outside the house in this chat: ${shown}. Those words leave the server`;
 }
 
-export function libraryPlayText(input: unknown): string {
+export type PlayAsk = { itemId: string; sessionId: string; fromStart: boolean };
+
+export function playAsk(input: unknown): PlayAsk | null {
   const fields = fieldsOf(input);
   const item = typeof fields.itemId === "string" && /^[0-9a-f]{32}$/.test(fields.itemId) ? fields.itemId : null;
   const session = typeof fields.sessionId === "string" && /^[0-9A-Za-z-]{8,64}$/.test(fields.sessionId) ? fields.sessionId : null;
-  if (item === null || session === null || (fields.fromStart !== undefined && typeof fields.fromStart !== "boolean")) return "play something from your Jellyfin library with details the hub won't accept";
-  return `play the Jellyfin item whose id starts ${item.slice(0, 8)}${fields.fromStart === true ? " from the start" : ""} on the open Jellyfin app whose id starts ${session.slice(0, 8)}`;
+  if (item === null || session === null || (fields.fromStart !== undefined && typeof fields.fromStart !== "boolean")) return null;
+  return { itemId: item, sessionId: session, fromStart: fields.fromStart === true };
+}
+
+export type PlayFound = { title: string | null; year: number | null; device: string | null };
+
+export function playQuestion(asked: PlayAsk, found: PlayFound | null): string {
+  const title = found?.title === null || found?.title === undefined || shownName(found.title) === "" ? null : shownName(found.title);
+  const device = found?.device === null || found?.device === undefined || shownName(found.device) === "" ? null : shownName(found.device);
+  const what = title === null ? `the Jellyfin item whose id starts ${asked.itemId.slice(0, 8)}${found === null ? "" : " (couldn't look up its title)"}` : `"${title}"${found?.year === null || found?.year === undefined ? "" : ` (${String(found.year)})`}`;
+  const where = device === null ? `the open Jellyfin app whose id starts ${asked.sessionId.slice(0, 8)}${found === null ? "" : " (couldn't look up its name)"}` : `the Jellyfin app on "${device}"`;
+  return `play on ${where}${asked.fromStart ? ", from the start" : ""}: ${what}`;
+}
+
+export function libraryPlayText(input: unknown): string {
+  const asked = playAsk(input);
+  return asked === null ? "play something from your Jellyfin library with details the hub won't accept" : playQuestion(asked, null);
+}
+
+export type PlayLookup = (asked: PlayAsk, signal: AbortSignal) => Promise<PlayFound>;
+
+export async function lookUpPlay(asked: PlayAsk, token: string, signal: AbortSignal, url = hubApiUrl): Promise<PlayFound> {
+  const headers = { Authorization: `Bearer ${token}` };
+  const [titleAnswer, sessionsAnswer] = await Promise.all([
+    fetch(`${url}/library/titles/${asked.itemId}`, { headers, redirect: "error", signal }).then(async (response) => (response.ok ? fieldsOf(await response.json().catch(() => null)) : {})).catch(() => ({}) as Record<string, unknown>),
+    fetch(`${url}/library/sessions`, { headers, redirect: "error", signal }).then(async (response) => (response.ok ? fieldsOf(await response.json().catch(() => null)) : {})).catch(() => ({}) as Record<string, unknown>),
+  ]);
+  const title = titleAnswer.id === asked.itemId && typeof titleAnswer.title === "string" && titleAnswer.title.length <= 400 ? titleAnswer.title : null;
+  const year = title !== null && typeof titleAnswer.year === "number" && Number.isInteger(titleAnswer.year) && titleAnswer.year >= 1870 && titleAnswer.year <= 2200 ? titleAnswer.year : null;
+  const sessions = Array.isArray(sessionsAnswer.sessions) ? sessionsAnswer.sessions : [];
+  const session = sessions.map(fieldsOf).find((one) => one.id === asked.sessionId);
+  const device = session !== undefined && typeof session.device === "string" && session.device.length <= 400 ? session.device : null;
+  return { title, year, device };
 }
 
 export type Download = { name: string; percent: number };
@@ -373,7 +406,13 @@ async function withLimit<T>(ask: (signal: AbortSignal) => Promise<T>, signal: Ab
     .finally(() => clearTimeout(timer));
 }
 
-export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup): Promise<string> {
+export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup): Promise<string> {
+  if (name === "play_library") {
+    const asked = playAsk(input);
+    if (asked === null || findPlay === undefined) return actionQuestion(name, input);
+    const found = await withLimit((stop) => findPlay(asked, stop), signal, ms);
+    return `Jarvis wants to ${playQuestion(asked, found ?? { title: null, year: null, device: null })}. ${typeYes}`;
+  }
   if (name === "request_media") {
     const asked = mediaAsk(input);
     if (asked === null || findMedia === undefined) return actionQuestion(name, input);
@@ -403,7 +442,7 @@ export async function describeAction(name: string, input: unknown, lookup: Looku
 }
 
 export function describeWithHub(token: string): (tool: string, input: unknown, signal: AbortSignal) => Promise<string> {
-  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal));
+  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal));
 }
 
 export function withHubToken(env: Record<string, string | undefined>, hub: HubServer | undefined): Record<string, string | undefined> {

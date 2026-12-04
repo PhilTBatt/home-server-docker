@@ -65,13 +65,13 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     return reply.headers(noStore).send(await library.shelves(false));
   });
 
-  app.get<{ Querystring: { q?: string } }>("/search", async (request, reply) => {
+  app.get<{ Querystring: { q?: string } }>("/search", { logLevel: "warn" }, async (request, reply) => {
     if (library === undefined) return reply.code(404).send(libraryOff);
     const query = readQuery(request.query.q);
     if (query === null) return reply.code(400).send(badQuery);
     try {
       const found = await library.search(query);
-      request.log.info({ library: { found: found.items.length, dropped: found.dropped } }, "searched the library");
+      app.log.info({ library: { found: found.items.length, dropped: found.dropped } }, "searched the library");
       return reply.headers(noStore).send({ items: found.items });
     } catch (error) {
       const answer = failed(error);
@@ -158,13 +158,18 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     return reply.headers(noStore).send(await library.youtube());
   });
 
-  app.get<{ Querystring: { q?: string } }>("/youtube/search", async (request, reply) => {
+  app.get<{ Querystring: { q?: string } }>("/youtube/search", { logLevel: "warn" }, async (request, reply) => {
     if (library === undefined || !options.youtube) return reply.code(404).send(library === undefined ? libraryOff : youtubeOff);
     const query = readQuery(request.query.q);
     if (query === null) return reply.code(400).send(badQuery);
-    const answer = await library.youtubeSearch(query);
-    if ("why" in answer) return reply.code(answer.searchesLeft === 0 ? 429 : 502).send({ error: answer.why, searchesLeft: answer.searchesLeft });
-    return reply.headers(noStore).send(answer);
+    try {
+      const answer = await library.youtubeSearch(query);
+      if ("why" in answer) return reply.code(answer.searchesLeft === 0 ? 429 : 502).send({ error: answer.why, searchesLeft: answer.searchesLeft });
+      return reply.headers(noStore).send(answer);
+    } catch (error) {
+      const answer = failed(error);
+      return reply.code(answer.code).send(answer.body);
+    }
   });
 
   app.post("/show", { bodyLimit: bodyMostBytes }, async (request, reply) => {

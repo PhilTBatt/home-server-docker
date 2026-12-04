@@ -151,6 +151,25 @@ test("show puts a real title on the wall through the wall's own page, and is ref
   assert.equal((await app.inject({ method: "POST", url: "/library/show", payload: { itemId: "x" } })).statusCode, 400);
 });
 
+test("what Phil or Jarvis searches for never reaches the API's log, in the library or on YouTube", async () => {
+  const { library } = standLibrary();
+  const lines: string[] = [];
+  const app = await appWith({ library, youtube: true }, lines);
+  assert.equal((await app.inject({ method: "GET", url: "/library/search?q=private%20film%20words" })).statusCode, 200);
+  await app.inject({ method: "GET", url: "/library/youtube/search?q=private%20video%20words" });
+  await app.inject({ method: "GET", url: "/library/sessions" });
+  assert.ok(lines.some((line) => line.includes("/library/sessions")), "other library routes still log as usual");
+  assert.ok(lines.some((line) => line.includes('"found"') && line.includes("searched the library")), "the search's counts are still logged");
+  assert.ok(!/private|words/.test(lines.join("")), "the words aren't logged");
+  const failing = standLibrary({ youtubeSearch: async () => {
+    throw new Error("boom");
+  } }).library;
+  const quiet: string[] = [];
+  const reply = await (await appWith({ library: failing, youtube: true }, quiet)).inject({ method: "GET", url: "/library/youtube/search?q=private%20video%20words" });
+  assert.equal(reply.statusCode >= 500, true);
+  assert.ok(!/private|words/.test(quiet.join("")), "not even when YouTube's search throws");
+});
+
 test("YouTube's search is capped, and says so with a 429", async () => {
   const { library } = standLibrary({ youtubeSearch: async () => ({ why: "the hub's 50 YouTube searches for today are used up", searchesLeft: 0 }) });
   const reply = await (await appWith({ library, youtube: true })).inject({ method: "GET", url: "/library/youtube/search?q=dinosaurs" });

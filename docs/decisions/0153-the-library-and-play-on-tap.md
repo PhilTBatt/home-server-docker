@@ -1,7 +1,7 @@
 # 0153. The library: all of Jellyfin, play on tap, YouTube and play on the phone
 
 - Date: 2026-11-30
-- Status: accepted
+- Status: accepted; since patch 197 Jarvis's yes question names the title and the screen, looked up from the hub as a download's name is (never from Claude's words), falling back to the ids, and the library's and YouTube's searches are kept out of the API's log (the 2 Dec review, OUT-4 and OUT-5)
 
 ## Context
 Phil asked for his whole Jellyfin library on the wall and the phone ("hook into it and just display everything it has already... click on and play whatever you click on"), with YouTube linked in too (round 9's MediaShelf board, look A the poster wall and look B the title page). On 30 November he said yes to YouTube and to playing on the phone: "set it up and we deal with security later when we get to it". So this patch builds all of it, every part behind its own switch, off by default, and this record says plainly what each part risks. This is security-sensitive: a new credential for Jellyfin, a hub route that makes another device start playing, a new outside connection (YouTube's Data API, with an API key) and the hub passing video through to the phone.
