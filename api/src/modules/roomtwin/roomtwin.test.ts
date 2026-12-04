@@ -110,6 +110,27 @@ test("Jarvis and Claude only replace their own drafts that aren't how the room i
   assert.deepEqual(await twin.add({ name: "x", items: [], devices: [], projector: null, replace: "1a2b3c4d" }, "ai"), { result: "not yours", id: null }, "not once it's how the room is");
 });
 
+test("a first draft from Jarvis or Claude stays a draft: it isn't how the room is now or what the wall shows, and Phil's own first layout still is", async () => {
+  const { twin } = await stand();
+  assert.deepEqual(await twin.add({ name: "Idea", items: [item], devices: [], projector: null }, "ai"), { result: "ok", id: "0a1b2c3d" });
+  let page = await twin.page(false);
+  assert.deepEqual([page.current, page.shown, page.layouts[0].current, page.layouts[0].shown, page.counts.drafts], [null, null, false, false, 1]);
+  assert.deepEqual(await twin.add({ name: "Idea two", items: [], devices: [], projector: null, replace: "0a1b2c3d" }, "ai"), { result: "ok", id: "0a1b2c3d" }, "so it can still replace it");
+  assert.deepEqual((await twin.add({ name: "Now", items: [], devices: [], projector: null }, "app")).result, "ok");
+  page = await twin.page(false);
+  const now = page.layouts.find((layout) => layout.name === "Now");
+  assert.deepEqual([page.current, page.shown], [now?.id, now?.id]);
+});
+
+test("copying a suggestion into a room with no real layout yet makes a draft too, so only a fresh layout or a pick becomes how the room is", async () => {
+  const { twin } = await stand();
+  await twin.add({ name: "Idea", items: [item], devices: [], projector: null }, "ai");
+  const copied = await twin.add({ name: "Idea copy", from: "0a1b2c3d" }, "app");
+  assert.equal(copied.result, "ok");
+  const page = await twin.page(false);
+  assert.deepEqual([page.current, page.shown, page.layouts.find((layout) => layout.id === copied.id)?.by], [null, null, "app"]);
+});
+
 test("up to eight layouts, then full", async () => {
   const { twin } = await stand();
   const results = [];

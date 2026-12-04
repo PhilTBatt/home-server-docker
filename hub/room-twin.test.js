@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { beamLines, footprint, surfaceWords, freeId, itemKinds, itemSizes, keepInside, layoutBody, moveTo, newItem, newPart, newProjector, placeDevice, readRoomTwinPage, readRoomWallPage, roomWallView, sceneOf, snap, turned, unplaced, unsaved, wholeFrom, without } from "./room-twin.js";
+import { beamLines, openingLayout, newLayoutName, footprint, surfaceWords, freeId, itemKinds, itemSizes, keepInside, layoutBody, moveTo, newItem, newPart, newProjector, placeDevice, readRoomTwinPage, readRoomWallPage, roomWallView, sceneOf, snap, turned, unplaced, unsaved, wholeFrom, without } from "./room-twin.js";
 
 /** @typedef {import("./room-twin.js").Layout} Layout */
 
@@ -118,6 +118,7 @@ test("the wall's view says the room's size, which layout, the beam and the devic
   assert.deepEqual([draft.layout, draft.lines.slice(1), draft.guest], ["Suggested by Jarvis or Claude: Now", ["1 device placed.", "2 items poke past a wall."], "Guest mode"]);
   assert.match(roomWallView({ kind: "room", guest: false, room: null, layout: null, layouts: 0, devices: "off" }, { guestNow: false }).empty, /Set the room's size/);
   assert.match(roomWallView({ kind: "room", guest: false, room, layout: null, layouts: 0, devices: "off" }, { guestNow: false }).empty, /Add a layout/);
+  assert.match(roomWallView({ kind: "room", guest: false, room, layout: null, layouts: 1, devices: "off" }, { guestNow: false }).empty, /Pick a layout to show/, "with only a suggestion, the wall says to pick one");
 });
 
 test("the room page is its own file, served with the policy: a module script from the build, no inline script or style, rp- classes only", () => {
@@ -146,4 +147,26 @@ test("the wall's room page uses rt- classes only, its own stage word, and nothin
   const others = ["wall.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.rt-/, "no other wall styles use rt-");
   for (const size of css.match(/font-size:\s*(\d+)px/g) ?? []) assert.ok(Number(size.replace(/\D/g, "")) >= 14, size);
+});
+
+test("the phone opens the layout it had, else the shown one, else how the room is, else the first, so a lone suggestion still opens", () => {
+  const one = (id) => ({ id });
+  const page = (shown, current, ids) => /** @type {any} */ ({ shown, current, layouts: ids.map(one) });
+  assert.equal(openingLayout(page("b", "a", ["a", "b", "c"]), "c"), "c");
+  assert.equal(openingLayout(page("b", "a", ["a", "b"]), "gone"), "b");
+  assert.equal(openingLayout(page(null, "a", ["a", "b"]), null), "a");
+  assert.equal(openingLayout(page(null, null, ["s"]), null), "s");
+  assert.equal(openingLayout(page(null, null, []), null), null);
+});
+
+test("a new layout is named for how the room is now until one is, then it's just a new layout, even after a suggestion or a copy", () => {
+  assert.equal(newLayoutName(/** @type {any} */ ({ current: null, layouts: [] })), "How it is now");
+  assert.equal(newLayoutName(/** @type {any} */ ({ current: null, layouts: [{ id: "s" }] })), "How it is now");
+  assert.equal(newLayoutName(/** @type {any} */ ({ current: "a", layouts: [{ id: "a" }] })), "New layout");
+});
+
+test("the phone's page uses these, so what's tested is what it does", () => {
+  const source = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
+  assert.match(source, /const id = openingLayout\(read, keep\);/);
+  assert.match(source, /\{ name: newLayoutName\(page\), items: \[\]/);
 });

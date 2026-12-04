@@ -206,7 +206,8 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
         let id = newId();
         while (map.layouts.some((layout) => layout.id === id)) id = newId();
         const layouts = [...map.layouts, { id, by, ...read }];
-        const current = map.current ?? id;
+        const copied = typeof body === "object" && body !== null && "from" in body;
+        const current = map.current ?? (by === "app" && !copied ? id : null);
         const result = await write({ ...map, layouts, current, shown: map.shown ?? current }, { event: "added", by, layouts: layouts.length, items: read.items.length }, "a layout was added to the 3D room");
         return { result, id: result === "ok" ? id : null };
       });

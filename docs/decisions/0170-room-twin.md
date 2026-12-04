@@ -1,7 +1,7 @@
 # 0170. The room in 3D: three.js in the browser, and drafts only for the AI
 
 - Date: 2026-11-30
-- Status: accepted
+- Status: accepted; since patch 198 a first draft from the AI in an empty room stays a draft, rather than becoming how the room is now and what the wall shows (the 2 Dec review of 111 to 156, OUT-6)
 
 ## Context
 Patch 153 adds a 3D twin of Phil's room, built by hand from his measurements, so he can try layouts and see where the projector's picture lands before moving anything (Phil: "handy for room design"). Drawing in 3D needs a 3D library, a new package; Phil said yes to three.js (30 Nov, answer 15). The projector's chip is the weakest screen in the house, so where it runs matters. Phil also wants Jarvis to help design layouts, which means the AI writing something for the first time in this module.

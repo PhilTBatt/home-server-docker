@@ -394,6 +394,24 @@ export function sceneOf(room, layout, options = {}) {
 }
 
 /**
+ * @param {RoomTwinPage} page
+ * @param {string | null} keep
+ * @returns {string | null}
+ */
+export function openingLayout(page, keep) {
+  if (keep !== null && page.layouts.some((layout) => layout.id === keep)) return keep;
+  return page.shown ?? page.current ?? page.layouts[0]?.id ?? null;
+}
+
+/**
+ * @param {RoomTwinPage} page
+ * @returns {string}
+ */
+export function newLayoutName(page) {
+  return page.current === null ? "How it is now" : "New layout";
+}
+
+/**
  * @param {RoomWallPage} page
  * @param {{ guestNow: boolean }} options
  * @returns {RoomWallView}
@@ -403,7 +421,7 @@ export function roomWallView(page, options) {
   const layout = page.layout;
   const title = page.room === null ? "No room yet" : `${metres(page.room.width)} by ${metres(page.room.depth)}, ${metres(page.room.height)} high`;
   if (page.room === null || layout === null) {
-    return { title, layout: "", lines: [], scene: null, empty: page.room === null ? "Set the room's size in the hub app's Room in 3D page to build it." : "Add a layout in the hub app's Room in 3D page to fill the room.", guest: guest ? "Guest mode" : "", note: roomNote };
+    return { title, layout: "", lines: [], scene: null, empty: page.room === null ? "Set the room's size in the hub app's Room in 3D page to build it." : page.layouts > 0 ? "Pick a layout to show in the hub app's Room in 3D page." : "Add a layout in the hub app's Room in 3D page to fill the room.", guest: guest ? "Guest mode" : "", note: roomNote };
   }
   const lines = beamLines(layout, page.room).slice(0, 4);
   const placed = layout.devices.length;

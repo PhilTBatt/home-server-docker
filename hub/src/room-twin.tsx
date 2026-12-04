@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { beamLines, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
+import { beamLines, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
 import { placeLabels } from "./room-labels.js";
 import { createRoomScene, type RoomScene } from "./room-scene.js";
 
@@ -274,7 +274,7 @@ function App() {
     const read = readRoomTwinPage(reply.json);
     if (!reply.ok || read === null) return setStatus({ text: "The room couldn't be read.", bad: true });
     setPage(read);
-    const id = read.layouts.some((layout) => layout.id === keep) ? keep : (read.shown ?? read.current);
+    const id = openingLayout(read, keep);
     const layout = read.layouts.find((one) => one.id === id) ?? null;
     setChosen(layout?.id ?? null);
     setDraft(layout);
@@ -340,7 +340,7 @@ function App() {
             ))}
           </select>
         </label>
-        <button type="button" disabled={page.layouts.length >= mostLayouts} onClick={() => void act("POST", "/layouts", { name: page.layouts.length === 0 ? "How it is now" : "New layout", items: [], devices: [], projector: null }, "Added a layout.")}>
+        <button type="button" disabled={page.layouts.length >= mostLayouts} onClick={() => void act("POST", "/layouts", { name: newLayoutName(page), items: [], devices: [], projector: null }, "Added a layout.")}>
           New layout
         </button>
         <button type="button" disabled={layout === null || page.layouts.length >= mostLayouts} onClick={() => layout !== null && void act("POST", "/layouts", { name: `${layout.name.slice(0, 24)} copy`, from: layout.id }, "Copied it as a new draft.")}>
