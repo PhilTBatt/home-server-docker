@@ -52,6 +52,7 @@ import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, n
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
+import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs } from "./wall-glow.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
 import { goodnightNote, goodnightView, isGoodnightPage } from "./wall-goodnight.js";
@@ -170,6 +171,7 @@ const fps = byId("fps");
 const wandListen = byId("wd-listen");
 const wandDrop = byId("wd-drop");
 const wandLand = byId("wd-land");
+const glow = createGlow(byId(glowLayerId));
 
 /** @type {{ picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, speakingAt: number, seq: number, pictureFailures: number, jarvisFailures: number, arrival: string | null, arrivalUntil: number, lastItems: WallItem[] | null, pose: string | null, loggedOut: boolean, running: AbortController | null, signKey: string, signAt: number, resting: boolean, wokeAt: number, arrivedSeen: number | null, arrivedAt: number, flies: import("./wall-fireflies.js").FireflyView[], fliesKey: string, nextKey: string, lookUpKey: string }} */
 const state = { picture: null, pictureAt: 0, jarvis: null, jarvisAt: 0, speakingAt: -Infinity, seq: -1, pictureFailures: 0, jarvisFailures: 0, arrival: null, arrivalUntil: 0, lastItems: null, pose: null, loggedOut: false, running: null, signKey: "", signAt: Date.now(), resting: false, wokeAt: -Infinity, arrivedSeen: null, arrivedAt: -Infinity, flies: [], fliesKey: "", nextKey: "", lookUpKey: "" };
@@ -4674,6 +4676,7 @@ export function render() {
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
     caption.style.setProperty("--voice", words.colour);
   }
+  glow.see({ level: touching ? null : glowLevelOf(picture), speaking: state.jarvis?.activity === "speaking", page: pages.opened?.page.id ?? null, mode: picture?.mode ?? null, hidden: document.hidden, bedtime: picture?.phase === "bedtime", fitting: document.body.classList.contains("fitting"), still: stillNow(stillMotion.matches, picture) });
   topTick();
 }
 
@@ -5433,6 +5436,9 @@ document.addEventListener("visibilitychange", () => void castAwakeAgain());
 byId("cv-box").addEventListener("load", () => {
   if (canvasNow.card !== null) fitCanvas(byId("cv-box"), document.body.classList.contains("captioned"));
 }, true);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) glow.hush();
+});
 document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement === null) void stopCast();
 });
@@ -5463,6 +5469,7 @@ function start() {
   if (!touching) void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
   if (!touching) void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
   void followSkyBack(running.signal);
+  if (!touching) void followGlow({ signal: running.signal, on: () => glowLevelOf(state.picture) !== null && !document.hidden, ask: (address, signal) => fetch(address, { cache: "no-store", signal: limited(signal, glowLimitMs) }), refused, pause, take: glow.take });
 }
 
 function showLogin() {

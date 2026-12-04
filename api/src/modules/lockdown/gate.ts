@@ -83,6 +83,7 @@ export function lockedPicture(picture: WallPicture): LockedPicture {
     playing: null,
     morning: null,
     ...(picture.lowPower === true ? { lowPower: true as const } : {}),
+    ...(picture.glow === undefined ? {} : { glow: picture.glow }),
     lockdown: true,
   };
 }

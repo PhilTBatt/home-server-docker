@@ -49,6 +49,7 @@ import { readDayMap, type DayMapSettings } from "./modules/daymap/settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
 import { defaultLibraryUrl, readChannels, readGenres, validJellyfinToken, validJellyfinUser, validYoutubeKey, type LibrarySettings } from "./modules/library/settings.js";
 import { defaultStops, readStops, tourStops, type TourStop } from "./modules/wall/show-mum.js";
+import { glowLevels, type GlowLevel } from "./modules/wall/glow.js";
 
 export type Features = {
   alerts: boolean;
@@ -135,6 +136,7 @@ export type WallSettings = {
   cast?: true;
   pins?: true;
   roomTwin?: true;
+  glow?: GlowLevel;
 };
 
 export type CatchUpSettings = {
@@ -485,6 +487,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (readChoice("WALL_MODE_LOOKS", ["off", "on"] as const, false) === "on") wall.modeLooks = true;
   if (readChoice("WALL_REMEMBER", ["off", "on"] as const, false) === "on") wall.remember = true;
   if (readChoice("WALL_LOW_POWER", ["off", "on"] as const, false) === "on") wall.lowPower = true;
+  const glow = readChoice("WALL_GLOW", glowLevels, false);
+  if (glow !== "off") wall.glow = glow;
+  if (wall.glow !== undefined && !features.wall) notAllowed.push("WALL_GLOW (dim or on needs WALL=on too)");
   if (readChoice("WALL_PREACT", ["off", "on"] as const, false) === "on") wall.preact = true;
   if (readChoice("WALL_PAGE_SETS", ["off", "on"] as const, false) === "on") wall.pageSets = true;
   if (wall.pageSets === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_PAGE_SETS (on needs WALL=on and WALL_PREACT=on too)");

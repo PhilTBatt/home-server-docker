@@ -1,0 +1,52 @@
+.wg-glow {
+  --wg-c: #5fd4f4;
+  --wg-peak: 0.7;
+  --wg-w: 64px;
+  --wg-b: 64px;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(to right, var(--wg-c), 30%, transparent) left top / var(--wg-w) 100% no-repeat,
+    linear-gradient(to left, var(--wg-c), 30%, transparent) right top / var(--wg-w) 100% no-repeat,
+    linear-gradient(to bottom, var(--wg-c), 30%, transparent) left top / 100% var(--wg-w) no-repeat,
+    linear-gradient(to top, var(--wg-c), 30%, transparent) left bottom / 100% var(--wg-b) no-repeat;
+  will-change: opacity;
+}
+
+.wg-glow[hidden] {
+  display: none;
+}
+
+body.captioned .wg-glow {
+  --wg-b: 0px;
+}
+
+.wg-glow.wg-pulse {
+  animation: wg-pulse 1.8s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.wg-glow.wg-still {
+  opacity: var(--wg-peak);
+}
+
+@keyframes wg-pulse {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: var(--wg-peak);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-glow.wg-pulse {
+    animation: none;
+    opacity: var(--wg-peak);
+  }
+}
