@@ -380,6 +380,7 @@ try {
     ...(config.saidAloud === true ? { aloud: true as const } : {}),
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
+    ...(config.missed === true ? { missed: { hubTools: config.hubToken !== null } } : {}),
     ...(config.volumes === true
       ? {
           volumes: {

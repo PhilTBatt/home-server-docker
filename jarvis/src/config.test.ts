@@ -795,3 +795,9 @@ test("JARVIS_VOLUMES is off unless set to on, and anything else stops Jarvis", (
   assert.equal(readConfig({ ...base, JARVIS_VOLUMES: " on " }).volumes, true);
   assert.throws(() => readConfig({ ...base, JARVIS_VOLUMES: "loud" }), /JARVIS_VOLUMES must be on or off, not "loud"/);
 });
+
+test("JARVIS_MISSED is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).missed, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_MISSED: "on" }).missed, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_MISSED: "yes" }), /JARVIS_MISSED must be on or off, not "yes"/);
+});
