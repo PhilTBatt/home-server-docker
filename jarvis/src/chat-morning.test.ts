@@ -83,7 +83,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -141,6 +141,8 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     ...(options.modes === true ? { modes: { hub, events: modeEvents.items } } : {}),
     ...(options.guest === true ? { guest: { open: async () => chatFor("guest") } } : {}),
     ...(options.aloud === true ? { aloud: true as const } : {}),
+    ...(options.follows === undefined ? {} : { followUp: { seconds: 6, ask: (seconds?: number) => void options.follows?.push(seconds ?? null), gapMs: 0 } }),
+    ...(options.listen === undefined ? {} : { morningListen: options.listen }),
   };
   const running = runChat(deps);
   return {
@@ -440,4 +442,23 @@ test("stop before he's started saying morning isn't the morning's: it goes on as
   await chat.say("Stop");
   assert.deepEqual(chat.told, []);
   await chat.end();
+});
+
+test("with JARVIS_MORNING_LISTEN set, he listens that long after a morning line, and as long as any follow-up without it", { timeout: 5_000 }, async () => {
+  const longer: (number | null)[] = [];
+  const chat = morningChat({ listen: 15, follows: longer });
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(longer, [15]);
+  await chat.end();
+  const usual: (number | null)[] = [];
+  const plain = morningChat({ follows: usual });
+  await settled();
+  await plain.morning("speaking", 0);
+  plain.finishAll();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(usual, [null]);
+  await plain.end();
 });

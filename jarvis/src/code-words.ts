@@ -25,6 +25,10 @@ function asked(words: string): string {
   return words.replace(new RegExp(`^(?:(?:${askingWords}) )+`), "").replace(/ for me$/, "");
 }
 
+export function onlyAddressed(text: string): boolean {
+  return /\S/.test(text) && address.test(text) && text.replace(address, "").replace(/[\s,.!?]+/g, "") === "" && /\b(?:hey|hi)\b|vis\b/i.test(text);
+}
+
 export function requestIn(text: string): string {
   return asked(trimmed(text.replace(/[\u2018\u2019]/g, "'").replace(address, "")));
 }

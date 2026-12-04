@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import { logLine, type LogContext, type Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
+import { onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
 import { earsStoppedWhy, hubOffNote } from "./code-words.js";
 import { foundNothing, lookingUp, lookUpFailed, noNumbers, noQuestion, withEarlier, type Earlier, type Helped, type Helper, type LookedUp } from "./look-up.js";
 import { followOnMs, followOnNote, type FollowOnCheck, type FollowVerdict } from "./look-up-follow.js";
@@ -1578,6 +1578,68 @@ test("with the timings on, a wake's time to take the recording is logged with wh
   const context: LogContext = { engine: "sdk", thinking: null, model: "m", chats: "fresh", lengthHints: "note", hubTools: "off", hubActions: "off", sessionNotes: "off", voice: "off", kokoroSpeed: 1, speechStart: "sentence", speechStop: "now", speechBundle: "off", spokenStyle: "off", persona: "off", liveFacts: "off" };
   const line = logLine(context, "c", 1, new Date("2026-11-29T12:00:00Z"), { answer: { text: "Ten past nine.", firstWordsMs: 400, totalMs: 900 }, heard: { recordedMs: 3400, textMs: 950, wake: true, wakeMs: 180.4 } });
   assert.deepEqual(line.heard, { recordedMs: 3400, textMs: 950, wake: true, wakeMs: 180 });
+  chat.lines.close();
+  await chat.running;
+});
+
+test("a follow-up that hears only Hey Jarvis keeps listening for the rest instead of asking Claude, at most twice in a row, without counting as a follow-up", { timeout: 5_000 }, async () => {
+  assert.equal(relistensInARow, 2);
+  const chat = followChat({ "What's the time?": said("Ten past nine."), "What's the weather?": said("Dry."), "Hey Jarvis.": said("Yes?") });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
+  await pause(20);
+  assert.deepEqual(chat.asks, ["ask"]);
+  chat.wake.push({ kind: "wake", id: 5, follow: true });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: earsDone("Hey, Jarvis."), textMs: 400 });
+  await pause(20);
+  assert.ok(chat.output().includes(`(${onlyAddressedNote})`), chat.output());
+  assert.deepEqual(chat.asks, ["ask", "ask"], "listening again straight away");
+  assert.equal(chat.recorded.length, 1, "nothing went to Claude");
+  chat.wake.push({ kind: "wake", id: 6, follow: true });
+  await settled();
+  chat.wake.push({ kind: "done", id: 6, answer: earsDone("What's the weather?"), textMs: 700 });
+  await pause(20);
+  assert.ok(chat.output().includes("Jarvis: Dry."), chat.output());
+  assert.equal(chat.recorded.length, 2);
+  for (const id of [7, 8, 9]) {
+    chat.wake.push({ kind: "wake", id, follow: true });
+    await settled();
+    chat.wake.push({ kind: "done", id, answer: earsDone("Hey Jarvis."), textMs: 400 });
+    await pause(20);
+  }
+  assert.equal(chat.output().split(onlyAddressedNote).length - 1, 3, "once, then twice in a row, and no more");
+  assert.ok(chat.output().includes("Jarvis: Yes?"), "the third in a row goes to Claude as before");
+  chat.lines.close();
+  await chat.running;
+});
+
+test("the count of bare Hey Jarvises starts again with each new follow-up, even after one that heard nothing", { timeout: 5_000 }, async () => {
+  const chat = followChat({ "What's the time?": said("Ten past nine."), "And the date?": said("The third.") });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
+  await pause(20);
+  for (const id of [5, 6]) {
+    chat.wake.push({ kind: "wake", id, follow: true });
+    await settled();
+    chat.wake.push({ kind: "done", id, answer: earsDone("Hey Jarvis."), textMs: 400 });
+    await pause(20);
+  }
+  chat.wake.push({ kind: "wake", id: 7, follow: true });
+  await settled();
+  chat.wake.push({ kind: "done", id: 7, answer: unheardDone(7), textMs: 0 });
+  await pause(20);
+  chat.wake.push({ kind: "wake", id: 8 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 8, answer: earsDone("And the date?"), textMs: 700 });
+  await pause(20);
+  chat.wake.push({ kind: "wake", id: 9, follow: true });
+  await settled();
+  chat.wake.push({ kind: "done", id: 9, answer: earsDone("Hey Jarvis."), textMs: 400 });
+  await pause(20);
+  assert.equal(chat.output().split(onlyAddressedNote).length - 1, 3, chat.output());
   chat.lines.close();
   await chat.running;
 });

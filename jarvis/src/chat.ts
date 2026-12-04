@@ -4,7 +4,7 @@ import { speechNotes, type AnswerSpeech } from "./answer-speech.js";
 import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, questionsOffNote, questionsWord, readQuestions, type BrainQuestions, type QuestionsRun } from "./brain-questions.js";
 import { explaining, type ExplainAction } from "./explain.js";
 import type { DogThing } from "./dog-words.js";
-import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { clockReply, codeWordIn, onlyAddressed, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import type { ShowControl } from "./show-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
@@ -145,6 +145,9 @@ export const followGapMs = 500;
 export const followUpsInARow = 5;
 export const followLimitNote = `that's ${followUpsInARow} follow-ups in a row, so say Hey Jarvis to ask again`;
 
+export const relistensInARow = 2;
+export const onlyAddressedNote = "heard only Hey Jarvis, so still listening for the rest";
+
 export function followListeningNote(seconds: number): string {
   return `listening for a follow-up, no Hey Jarvis needed: start within ${seconds} seconds and it sends when you stop, or press Enter on an empty line to send it now, or type anything else to drop it`;
 }
@@ -218,7 +221,8 @@ export type ChatDeps = {
   ready?: (yes: boolean) => void;
   chime?: () => void;
   interrupt?: () => void;
-  followUp?: { seconds: number; ask(): void; gapMs?: number };
+  followUp?: { seconds: number; ask(seconds?: number): void; gapMs?: number };
+  morningListen?: number;
   codeWords?: CodeWordActions;
   projectorWords?: boolean;
   dogWords?: boolean;
@@ -266,7 +270,7 @@ export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
 }
 
-type ChatState = { lastRequestTokens: number | null; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null };
+type ChatState = { lastRequestTokens: number | null; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number };
 
 function sounds(state: ChatState, speech: AnswerSpeech | null): void {
   if (speech === null || state.sounding.has(speech)) return;
@@ -841,7 +845,7 @@ export async function* readied<T>(inputs: AsyncIterable<T>, ready?: (yes: boolea
   }
 }
 
-function openFollow(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | null = null): void {
+function openFollow(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | null = null, seconds?: number): void {
   state.followLookUp = null;
   const follow = deps.followUp;
   if (follow === undefined) return;
@@ -850,6 +854,7 @@ function openFollow(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | nul
     return;
   }
   state.followLookUp = afterLookUp;
+  state.relistens = 0;
   const turn = state.turn;
   const speech = state.speech;
   state.followsComing++;
@@ -859,7 +864,8 @@ function openFollow(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | nul
       await new Promise((resolve) => setTimeout(resolve, follow.gapMs ?? followGapMs));
       if (state.turn !== turn) return;
       state.followTurn = turn;
-      follow.ask();
+      state.followSeconds = seconds ?? follow.seconds;
+      follow.ask(seconds);
     } finally {
       state.followsComing--;
     }
@@ -887,6 +893,14 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   deps.wall?.heard(deps.voices === undefined ? heardWords : { ...heardWords, voice: heardVoice });
   const voice = deps.voices === undefined ? undefined : sent.heard.voice;
   if (voice !== undefined) deps.write(`  (${voiceNote(voice)})\n`);
+  if (sent.heard.follow === true && deps.followUp !== undefined && onlyAddressed(sent.heard.text) && state.relistens < relistensInARow) {
+    state.relistens++;
+    deps.write(`  (${onlyAddressedNote})\n`);
+    state.followTurn = state.turn;
+    deps.followUp.ask(state.followSeconds ?? undefined);
+    return "go";
+  }
+  state.relistens = 0;
   const afterLookUp = sent.heard.follow === true ? state.followLookUp : null;
   state.followLookUp = null;
   if (state.lockdownAsked !== null && deps.lockdown !== undefined) {
@@ -1709,7 +1723,7 @@ async function onMorning(deps: ChatDeps, state: ChatState, event: MorningEvent):
     .catch(() => {})
     .then(() => morning.loud(null))
     .catch(() => {});
-  openFollow(deps, state);
+  openFollow(deps, state, null, deps.morningListen);
   deps.prompt();
 }
 
@@ -2096,7 +2110,7 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
     state.wakeMs = event.wakeMs;
     state.following = follow;
     state.button = event.button === true;
-    deps.write(`  (${follow ? followListeningNote(deps.followUp?.seconds ?? 0) : state.button ? buttonListeningNote : wakeListeningNote})\n`);
+    deps.write(`  (${follow ? followListeningNote(state.followSeconds ?? deps.followUp?.seconds ?? 0) : state.button ? buttonListeningNote : wakeListeningNote})\n`);
     if (!follow && event.cut !== true) deps.chime?.();
     deps.prompt();
     return "go";
@@ -2354,7 +2368,7 @@ async function finishQuestions(deps: ChatDeps, state: ChatState): Promise<void> 
 
 export async function runChat(deps: ChatDeps): Promise<void> {
   let current = deps;
-  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null };
+  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0 };
   const base = deps;
   current.write(`${greeting}\n`);
   if (overCap(current, state.lastRequestTokens)) current.write(`  (${capReachedNote(current.lengthCap)})\n`);

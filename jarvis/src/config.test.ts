@@ -771,3 +771,13 @@ test("JARVIS_SAID_ALOUD is off unless set to on, and anything else stops Jarvis"
   assert.equal(readConfig({ ...base, JARVIS_SAID_ALOUD: " on " }).saidAloud, true);
   assert.throws(() => readConfig({ ...base, JARVIS_SAID_ALOUD: "yes" }), /JARVIS_SAID_ALOUD must be on or off, not "yes"/);
 });
+
+test("JARVIS_MORNING_LISTEN is off unless it's 2 to 20 whole seconds, and needs the morning and follow-ups", () => {
+  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_MORNING: "on", JARVIS_EARS: "wake", EARS_TOKEN: "an-ears-token", JARVIS_FOLLOW_UP: "6" };
+  for (const value of [undefined, "", "off"]) assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: value }).morningListen, undefined, JSON.stringify(value));
+  assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: " 15 " }).morningListen, 15);
+  assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: "20" }).morningListen, 20);
+  for (const value of ["1", "21", "7.5", "ten"]) assert.throws(() => readConfig({ ...ready, JARVIS_MORNING_LISTEN: value }), /JARVIS_MORNING_LISTEN must be off or a whole number of seconds from 2 to 20/, value);
+  assert.throws(() => readConfig({ ...ready, JARVIS_MORNING: "off", JARVIS_MORNING_LISTEN: "15" }), /needs JARVIS_MORNING=on and JARVIS_FOLLOW_UP set/);
+  assert.throws(() => readConfig({ ...ready, JARVIS_FOLLOW_UP: "off", JARVIS_MORNING_LISTEN: "15" }), /needs JARVIS_MORNING=on and JARVIS_FOLLOW_UP set/);
+});

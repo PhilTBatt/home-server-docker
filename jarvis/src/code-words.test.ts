@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
+import { onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
 
 const stillOpen = new Set<() => unknown>();
 
@@ -806,4 +806,9 @@ test("with the diagnostics page listed, run diagnostics opens it, and run the su
   for (const said of ["Jarvis, run diagnostics.", "Run the diagnostics", "Can you run a full diagnostic?", "Show me the diagnostics on the wall"]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "diagnostics" }, said);
   for (const said of ["Run the suites", "Run the tests", "What needs me on the server?", "Run diagnostics on the printer"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("Run diagnostics"), null, "and without the pages it's Claude's, as before");
+});
+
+test("a bare Hey Jarvis, however Whisper writes it, is only being addressed; anything with a request after it, or an okay, isn't", () => {
+  for (const said of ["Hey, Jarvis.", "Hey Jarvis", "Jarvis.", "Hey.", "Hi Jarvis!", "  hey jarvis ?"]) assert.equal(onlyAddressed(said), true, said);
+  for (const said of ["Hey Jarvis, what's the time?", "Okay.", "OK", "Alright.", "", "   ", "Oh my god.", "Jarvis stop", "Hey there"]) assert.equal(onlyAddressed(said), false, said);
 });
