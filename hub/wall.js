@@ -85,6 +85,7 @@ import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, is
 import { isClaudePageDrawer } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
+import { showPin } from "./wall-pin-show.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -4658,6 +4659,7 @@ export function render() {
   followDetails(now);
   showCard(now);
   showSetShow(now);
+  showPin(state.jarvis, pages.opened, now);
   followFling(now);
   showZoom();
   touchControl?.show();

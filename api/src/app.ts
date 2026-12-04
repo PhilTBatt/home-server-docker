@@ -186,6 +186,8 @@ import { calendarPage, wallCalendarDays } from "./modules/wall/calendar.js";
 import { mail as mailRoutes } from "./modules/google/mail-routes.js";
 import { mailPage } from "./modules/wall/mail.js";
 import { createSlideShow, setsPage } from "./modules/wall/sets.js";
+import { createPins } from "./modules/wall/pin.js";
+import { pinRoutes } from "./modules/wall/pin-routes.js";
 import { builtPage, createBuiltPages, keptAsPages, type BuiltCard, type BuiltPages } from "./modules/wall/built.js";
 import { builtRoutes } from "./modules/wall/built-routes.js";
 import { createSpend, type Spend } from "./modules/spend/spend.js";
@@ -723,6 +725,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   };
   const desk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(desk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
+  const wallPins = features.wall && options.config.wall.pins === true ? createPins({ desk, mode: wallMode, leave: leaveNudge === undefined ? undefined : (at) => leaveNudge.view(at), show: slideShow, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), log: (facts, line) => app.log.info(facts, line) }) : undefined;
   const choresOn = features.chores && options.chores !== undefined;
   const diagnostics = options.config.diagnostics?.on === true ? (options.diagnostics ?? createDiagnostics({
     offer: choresOn,
@@ -751,7 +754,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
       return diagnosticsPage(diagnostics.since(open === null ? now : now - open.ageMs), false);
     };
   }
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}) };
   app.register(canvasRoutes, { prefix: "/canvas", ...canvasOptions, pages: pagesWiring });
@@ -759,6 +762,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   app.register(claudePageWallRoutes, { prefix: "/wall/claudepage", pages: pagesWiring, desk, guest: () => guestNow(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   if (claudePagesStore !== undefined) app.register(pageBoxRoutes, { store: claudePagesStore, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   app.register(canvasWallRoutes, { prefix: "/wall/canvas", ...canvasOptions, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
+  app.register(pinRoutes, { prefix: "/wall/pin", pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(wand, { on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });

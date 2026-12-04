@@ -197,7 +197,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -333,7 +333,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {

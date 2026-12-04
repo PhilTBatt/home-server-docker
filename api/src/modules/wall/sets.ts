@@ -20,6 +20,7 @@ export const mostGapSeconds = 600;
 export const gapSecondsUsually = 20;
 export const mostShowPages = 30;
 export const mostShowMinutes = 60;
+export const mostLoopMinutes = 720;
 export const showRefreshMs = 60_000;
 export const notInShows: readonly string[] = ["sets", "pages"];
 export const upNextCount = 3;
@@ -31,7 +32,7 @@ export type ShowAsk = { sets: string[]; pages: string[]; gapSeconds: number; ord
 export type ShowEnd = "finished" | "stopped" | "time" | "taken over" | "nothing left";
 export type ShowPage = { id: string; title: string };
 export type UpNextPage = ShowPage & { position: number };
-export type ShowView = { name: string; sets: string[]; page: ShowPage; position: number; count: number; upNext: UpNextPage[]; gapSeconds: number; order: ShowOrder; held: "paused" | "stay" | null; leftSeconds: number | null; minutesLeft: number; by: ShowBy };
+export type ShowView = { name: string; sets: string[]; page: ShowPage; position: number; count: number; upNext: UpNextPage[]; gapSeconds: number; order: ShowOrder; held: "paused" | "stay" | null; leftSeconds: number | null; minutesLeft: number; by: ShowBy; loop?: true };
 export type SetView = { id: string; name: string; say: readonly string[]; pages: (ShowPage & { private: boolean })[]; skipped: number };
 
 const askFields = ["sets", "pages", "gapSeconds", "order", "count", "minutes", "by"];
@@ -121,13 +122,15 @@ export function shuffled<T>(list: readonly T[], random: () => number): T[] {
   return out;
 }
 
-type Running = { name: string; sets: string[]; order: string[]; orderWord: ShowOrder; gapMs: number; count: number; position: number; stepAt: number; endsAt: number; lengthMs: number; held: "paused" | "stay" | null; leftMs: number; by: ShowBy; current: string };
+type Running = { name: string; sets: string[]; order: string[]; orderWord: ShowOrder; gapMs: number; count: number; position: number; stepAt: number; endsAt: number; lengthMs: number; held: "paused" | "stay" | null; leftMs: number; by: ShowBy; current: string; loop: boolean };
+export type ShowPace = { gapSeconds: number | null; loop: boolean | null };
 
 export type SlideShow = {
   start(ask: ShowAsk, usable: (id: string) => boolean, at: number): { started: ShowView } | { refused: string };
   control(what: ShowControl, hidden: (id: string) => boolean, at: number): ShowView | "ended" | null;
   tick(hidden: (id: string) => boolean, at: number): void;
   takenOver(at: number): void;
+  pace(change: ShowPace, hidden: (id: string) => boolean, at: number): ShowView | null;
   view(hidden: (id: string) => boolean, at: number): ShowView | null;
   lastEnd(): ShowEnd | null;
 };
@@ -156,7 +159,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
   const settle = (running: Running, hidden: (id: string) => boolean, at: number, step: 1 | -1) => {
     let tries = 0;
     while (hidden(pageAt(running, running.position)) && tries < running.order.length) {
-      const next = running.position + step;
+      const next = running.loop ? (running.position + step + running.count) % running.count : running.position + step;
       if (next < 0 || next >= running.count) break;
       running.position = next;
       tries++;
@@ -183,6 +186,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
       while (at - running.stepAt >= running.gapMs) {
         running.position++;
         running.stepAt += running.gapMs;
+        if (running.position >= running.count && running.loop) running.position = 0;
         if (running.position >= running.count) return end("finished", at, true);
       }
     }
@@ -193,9 +197,11 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
     const running = show;
     if (running === null) return null;
     const upNext: UpNextPage[] = [];
-    for (let position = running.position + 1; position < running.count && upNext.length < upNextCount; position++) {
-      const id = pageAt(running, position);
-      if (!hidden(id)) upNext.push({ id, title: titleOf(id), position: position + 1 });
+    for (let step = 1; step < running.count && upNext.length < upNextCount; step++) {
+      const position = running.position + step;
+      if (position >= running.count && !running.loop) break;
+      const id = pageAt(running, position % running.count);
+      if (!hidden(id)) upNext.push({ id, title: titleOf(id), position: (position % running.count) + 1 });
     }
     const left = running.held === null ? Math.max(0, running.gapMs - (at - running.stepAt)) : null;
     return {
@@ -211,6 +217,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
       leftSeconds: left === null ? null : Math.ceil(left / 1000),
       minutesLeft: Math.max(0, Math.ceil((running.endsAt - at) / 60_000)),
       by: running.by,
+      ...(running.loop ? { loop: true as const } : {}),
     };
   };
 
@@ -221,7 +228,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
       const order = ask.order === "shuffled" ? shuffled(listed, random) : listed;
       const count = Math.min(mostShowPages, ask.count ?? order.length);
       if (show !== null) end("stopped", at, false);
-      show = { name: nameOfAsk(ask), sets: ask.sets, order, orderWord: ask.order, gapMs: ask.gapSeconds * 1000, count, position: 0, stepAt: at, endsAt: at + ask.minutes * 60_000, lengthMs: ask.minutes * 60_000, held: null, leftMs: 0, by: ask.by, current: order[0] };
+      show = { name: nameOfAsk(ask), sets: ask.sets, order, orderWord: ask.order, gapMs: ask.gapSeconds * 1000, count, position: 0, stepAt: at, endsAt: at + ask.minutes * 60_000, lengthMs: ask.minutes * 60_000, held: null, leftMs: 0, by: ask.by, current: order[0], loop: false };
       ended = null;
       desk.openPage(order[0], deskBy(ask.by), at);
       log({ show: { started: true, pages: order.length, count, gapSeconds: ask.gapSeconds, minutes: ask.minutes, shuffled: ask.order === "shuffled", by: ask.by } }, "a slideshow started");
@@ -236,6 +243,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
         return "ended";
       }
       if (what === "next") {
+        if (running.position + 1 >= running.count && running.loop) running.position = -1;
         if (running.position + 1 >= running.count) {
           end("finished", at, true);
           return "ended";
@@ -264,6 +272,28 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
     tick,
     takenOver(at) {
       end("taken over", at, false);
+    },
+    pace(change, hidden, at) {
+      tick(hidden, at);
+      const running = show;
+      if (running === null) return null;
+      if (change.gapSeconds !== null) {
+        running.gapMs = between(Math.round(change.gapSeconds), leastGapSeconds, mostGapSeconds) * 1000;
+        running.leftMs = Math.min(running.leftMs, running.gapMs);
+      }
+      if (change.loop === true && !running.loop) {
+        running.loop = true;
+        running.count = running.order.length;
+        running.position = running.position % running.count;
+        running.lengthMs = mostLoopMinutes * 60_000;
+        running.endsAt = at + running.lengthMs;
+      } else if (change.loop === false && running.loop) {
+        running.loop = false;
+        running.lengthMs = mostShowMinutes * 60_000;
+        running.endsAt = Math.min(running.endsAt, at + running.lengthMs);
+      }
+      tick(hidden, at);
+      return show === null ? null : view(hidden, at);
     },
     view(hidden, at) {
       tick(hidden, at);

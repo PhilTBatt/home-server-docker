@@ -12,6 +12,7 @@ import type { WeatherTop } from "./weather.js";
 import { keptAsPages, keptIds, type BuiltPages } from "./built.js";
 import { gapSecondsUsually, leastGapSeconds, mostGapSeconds, mostShowMinutes, mostShowPages, notShowable, readShowAsk, readShowControl, setsView, showBys, showControls, type SlideShow } from "./sets.js";
 import { projectPageIds, type ProjectPages, type ProjectRef } from "./projects-r9.js";
+import type { Pins } from "./pin.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
@@ -63,7 +64,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -75,9 +76,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const show = options.show;
   const deskNow = () => {
     show?.tick(hidden, now());
+    options.pins?.tick(now());
     return desk.view(now());
   };
-  const withShow = <T extends object>(view: T) => (show === undefined ? view : { ...view, show: show.view(hidden, now()) });
+  const withShow = <T extends object>(view: T) => ({ ...view, ...(show === undefined ? {} : { show: show.view(hidden, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }) });
   const shownView = () => {
     const view = deskNow();
     const privateNow = privateIds.filter(hidden);

@@ -37,6 +37,9 @@
       "mcp__hub__start_slideshow",
       "mcp__hub__control_slideshow",
       "mcp__hub__show_page_on_wall",
+      "mcp__hub__pin_wall_page",
+      "mcp__hub__let_go_wall_page",
+      "mcp__hub__pace_slideshow",
       "mcp__hub__play_library",
       "mcp__hub__search_youtube",
       "mcp__hub__set_deckbuilder_card"
@@ -44,6 +47,7 @@
     "allow": [
       "mcp__hub__get_status",
       "mcp__hub__get_page_sets",
+      "mcp__hub__get_wall_pin",
       "mcp__hub__get_alerts",
       "mcp__hub__get_features",
       "mcp__hub__get_downloads",

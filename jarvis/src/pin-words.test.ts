@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { backWords, keepWords, pointedWords, type WallPageWords } from "./code-words.js";
+import { readConfig } from "./config.js";
+import { factsWiring, liveFacts } from "./live-facts.js";
+import { fasterWords, letGoWords, loopWords, nothingOpenSay, noPinSay, noShowSay, pinAction, pinBoundsSay, pinsOffNote, pinWordIn, slowerWords } from "./pin-words.js";
+import { goOnWords, nextWords, pauseWords, previousWords, stayWords, stopWords } from "./show-words.js";
+import { everyBoundsSay } from "./voice-more.js";
+
+const pages: WallPageWords[] = [
+  { id: "weather", title: "The weather", say: ["show me the weather", "what's the weather doing"], private: false },
+  { id: "train", title: "Your trains", say: ["show me my trains", "show me the trains"], private: false },
+  { id: "sky", title: "The night sky", say: ["show me the sky"], private: false },
+];
+const signal = new AbortController().signal;
+
+async function standIn(answer: (request: IncomingMessage, body: string) => { status: number; body: unknown }) {
+  const seen: string[] = [];
+  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      seen.push(`${request.method} ${request.url}${body === "" ? "" : ` ${body}`}`);
+      const reply = answer(request, body);
+      response.writeHead(reply.status, { "content-type": "application/json" });
+      response.end(JSON.stringify(reply.body));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+}
+
+test("keep this up, for a while, by a page's name, and the trains till I leave are caught, with Jarvis's name or fillers, or as the last sentence", () => {
+  assert.deepEqual(pinWordIn("Jarvis, keep this up.", pages, false), { kind: "keep", page: null });
+  assert.deepEqual(pinWordIn("Leave it on the wall please", pages, false), { kind: "keep", page: null });
+  assert.deepEqual(pinWordIn("Pin this page", pages, false), { kind: "keep", page: null });
+  assert.deepEqual(pinWordIn("Don't go back", pages, false), { kind: "keep", page: null });
+  assert.deepEqual(pinWordIn("Keep this up for 10 minutes", pages, false), { kind: "for", page: null, minutes: 10 });
+  assert.deepEqual(pinWordIn("keep it up for an hour and a half", pages, false), { kind: "for", page: null, minutes: 90 });
+  assert.deepEqual(pinWordIn("keep it up for 2.5 hours", pages, false), { kind: "for", page: null, minutes: 150 });
+  assert.deepEqual(pinWordIn("Keep the weather up", pages, false), { kind: "keep", page: "weather" });
+  assert.deepEqual(pinWordIn("Keep the sky on the wall for twenty minutes", pages, false), { kind: "for", page: "sky", minutes: 20 });
+  assert.deepEqual(pinWordIn("Keep the trains up till I leave.", pages, false), { kind: "leave" });
+  assert.deepEqual(pinWordIn("Show me my trains until I go", null, false), { kind: "leave" });
+  assert.deepEqual(pinWordIn("Right, breakfast. Keep the trains up till I leave.", pages, false), { kind: "leave" });
+  assert.deepEqual(pinWordIn("Let it go", pages, false), { kind: "let go" });
+  assert.deepEqual(pinWordIn("Unpin it.", pages, false), { kind: "let go" });
+  assert.deepEqual(pinWordIn("keep this up for 13 hours", pages, false), { kind: "for", page: null, minutes: 780 }, "caught, so the bounds are said rather than Claude guessing");
+});
+
+test("questions, unknown pages, named pages without the page list, and everything else aren't pin words", () => {
+  for (const said of ["Can you keep this up?", "Keep the dinosaurs up", "Keep the weather up?", "keep going", "keep it", "Show me the weather for 10 minutes", "What's the weather doing", "keep up the good work", "let's go", "Leave it"]) assert.equal(pinWordIn(said, pages, true), null, said);
+  assert.equal(pinWordIn("Keep the weather up", null, false), null, "a page by name needs the page list");
+});
+
+test("no pin word is any of the slideshow's, the built page's, back's or the wand's own words, so those still do what they did", () => {
+  for (const words of [...keepWords, ...stayWords, ...backWords, ...pointedWords, ...nextWords, ...previousWords, ...pauseWords, ...goOnWords, ...stopWords]) assert.equal(pinWordIn(words, pages, true), null, words);
+  for (const words of [...letGoWords]) assert.deepEqual(pinWordIn(words, pages, true), { kind: "let go" }, words);
+});
+
+test("loops and speed are only caught with page sets, for the running show or a set by name", () => {
+  assert.equal(pinWordIn("Loop it", pages, false), null);
+  assert.equal(pinWordIn("Faster", pages, false), null);
+  for (const words of loopWords) assert.deepEqual(pinWordIn(words, pages, true), { kind: "loop", sets: null, gapSeconds: null, shuffled: false }, words);
+  for (const words of fasterWords) assert.deepEqual(pinWordIn(words, pages, true), { kind: "speed", change: "faster" }, words);
+  for (const words of slowerWords) assert.deepEqual(pinWordIn(words, pages, true), { kind: "speed", change: "slower" }, words);
+  assert.deepEqual(pinWordIn("Change pages every 30 seconds", pages, true), { kind: "speed", gapSeconds: 30 });
+  assert.deepEqual(pinWordIn("auto advance every two minutes", pages, true), { kind: "speed", gapSeconds: 120 });
+  assert.deepEqual(pinWordIn("Every 45 seconds", pages, true), { kind: "speed", gapSeconds: 45 });
+  assert.deepEqual(pinWordIn("Loop the network pages", pages, true), { kind: "loop", sets: ["network"], gapSeconds: null, shuffled: false });
+  assert.deepEqual(pinWordIn("Show me cool stuff every 10 seconds on a loop", pages, true), { kind: "loop", sets: ["visual"], gapSeconds: 10, shuffled: false });
+  assert.equal(pinWordIn("Loop the dinosaurs", pages, true), null);
+});
+
+test("keeping up asks the hub's pin route and says what happened, the fallback and the hub's refusals in plain words", async () => {
+  const replies: Array<{ status: number; body: unknown }> = [
+    { status: 200, body: { pin: { id: "sky", how: "keep" } } },
+    { status: 200, body: { pin: { id: "sky", how: "for" } } },
+    { status: 200, body: { pin: { id: "train", how: "leave", leave: "nudge" } } },
+    { status: 200, body: { pin: { id: "train", how: "leave", leave: "fallback" } } },
+    { status: 409, body: { error: "nothing" } },
+    { status: 403, body: { error: "private" } },
+    { status: 404, body: { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL=on, in api/.env" } },
+    { status: 200, body: { letGo: true } },
+    { status: 409, body: { error: "none" } },
+  ];
+  const hub = await standIn(() => replies.shift() ?? { status: 500, body: {} });
+  try {
+    assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "Keeping it up till you say back." });
+    assert.deepEqual(await pinAction("t", { kind: "for", page: "sky", minutes: 90 }, signal, hub.url), { say: "Keeping it up for 1 hours and 30 minutes." });
+    assert.deepEqual(await pinAction("t", { kind: "leave" }, signal, hub.url), { say: "I'll keep the trains up till you leave." });
+    assert.match((await pinAction("t", { kind: "leave" }, signal, hub.url)).say, /no leave nudge to follow today, so I'll keep the trains up for half an hour/);
+    assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: nothingOpenSay });
+    assert.deepEqual(await pinAction("t", { kind: "keep", page: "sky" }, signal, hub.url), { say: "That page is private while guests are here." });
+    assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "I couldn't keep that up.", note: pinsOffNote });
+    assert.match((await pinAction("t", { kind: "let go" }, signal, hub.url)).say, /two minutes/);
+    assert.deepEqual(await pinAction("t", { kind: "let go" }, signal, hub.url), { say: noPinSay });
+    assert.deepEqual(hub.seen.slice(0, 3), ['POST /wall/pin {"how":"keep","by":"words"}', 'POST /wall/pin {"how":"for","page":"sky","minutes":90,"by":"words"}', 'POST /wall/pin {"how":"leave","by":"words"}']);
+    assert.equal(hub.seen[7], 'POST /wall/pin/off {"by":"words"}');
+    const before = hub.seen.length;
+    assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes: 0 }, signal, hub.url), { say: pinBoundsSay });
+    assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes: 721 }, signal, hub.url), { say: pinBoundsSay });
+    assert.equal(hub.seen.length, before, "out of bounds never reaches the hub");
+    assert.match((await pinAction(null, { kind: "keep", page: null }, signal, hub.url)).note ?? "", /JARVIS_HUB_TOOLS/);
+  } finally {
+    await hub.close();
+  }
+});
+
+test("faster halves the show's gap and slower doubles it within 5 seconds to 10 minutes, a loop of a set starts the show then loops it, and no show says so", async () => {
+  let gap = 20;
+  const hub = await standIn((request, body) => {
+    if (request.url === "/wall/sets") return { status: 200, body: { show: { gapSeconds: gap } } };
+    if (request.url === "/wall/show") return { status: 200, body: { show: { name: "Network", gapSeconds: 20 } } };
+    const asked = JSON.parse(body) as { gapSeconds?: number; loop?: boolean };
+    if (asked.gapSeconds !== undefined) gap = asked.gapSeconds;
+    return { status: 200, body: { show: { name: "Network", gapSeconds: gap, ...(asked.loop === true ? { loop: true } : {}) } } };
+  });
+  try {
+    assert.deepEqual(await pinAction("t", { kind: "speed", change: "faster" }, signal, hub.url), { say: "Every 10 seconds now." });
+    assert.deepEqual(await pinAction("t", { kind: "speed", change: "faster" }, signal, hub.url), { say: "Every 5 seconds now." });
+    assert.deepEqual(await pinAction("t", { kind: "speed", change: "faster" }, signal, hub.url), { say: "Every 5 seconds now." }, "never under 5 seconds");
+    assert.deepEqual(await pinAction("t", { kind: "speed", change: "slower" }, signal, hub.url), { say: "Every 10 seconds now." });
+    assert.deepEqual(await pinAction("t", { kind: "speed", gapSeconds: 120 }, signal, hub.url), { say: "Every 2 minutes now." });
+    assert.deepEqual(await pinAction("t", { kind: "speed", gapSeconds: 3 }, signal, hub.url), { say: everyBoundsSay });
+    assert.deepEqual(await pinAction("t", { kind: "loop", sets: ["network"], gapSeconds: null, shuffled: false }, signal, hub.url), { say: "Looping the Network set, 2 minutes apart." });
+    assert.ok(hub.seen.includes('POST /wall/show {"sets":["network"],"by":"words"}'));
+    assert.equal(hub.seen.at(-1), 'POST /wall/pin/pace {"loop":true,"by":"words"}');
+  } finally {
+    await hub.close();
+  }
+  const none = await standIn((request) => (request.url === "/wall/sets" ? { status: 200, body: { show: null } } : { status: 409, body: { error: "No slideshow is running" } }));
+  try {
+    assert.deepEqual(await pinAction("t", { kind: "speed", change: "slower" }, signal, none.url), { say: noShowSay });
+    assert.deepEqual(await pinAction("t", { kind: "loop", sets: null, gapSeconds: null, shuffled: false }, signal, none.url), { say: noShowSay });
+  } finally {
+    await none.close();
+  }
+});
+
+test("JARVIS_WALL_PINS is off unless on, needs the hub's tools, and its live fact is there only with it on and ears, never in a guest chat", () => {
+  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" };
+  assert.equal("wallPins" in readConfig({ ...base }), false);
+  assert.equal("wallPins" in readConfig({ ...base, JARVIS_WALL_PINS: "off" }), false);
+  assert.equal(readConfig({ ...base, JARVIS_WALL_PINS: "on" }).wallPins, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_WALL_PINS: "yes" }), /JARVIS_WALL_PINS must be on or off/);
+  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_WALL_PINS: "on" }), /JARVIS_WALL_PINS is on, but kept pages live in the hub/);
+  const config = { ...readConfig({ ...base, JARVIS_WALL_PINS: "on" }), ears: "wake" as const };
+  const on = liveFacts(factsWiring(config, { voice: "off", guest: false, hubOn: true, atHub: null }).input);
+  assert.match(on, /keep the trains up till I leave/);
+  assert.match(on, /get_wall_pin/);
+  assert.doesNotMatch(liveFacts(factsWiring(config, { voice: "off", guest: true, hubOn: true, atHub: null }).input), /keep the trains up/);
+  assert.doesNotMatch(liveFacts(factsWiring({ ...readConfig(base), ears: "wake" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /keep the trains up/);
+  assert.doesNotMatch(liveFacts(factsWiring({ ...config, ears: "off" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /keep the trains up/, "he can't say them without ears");
+});

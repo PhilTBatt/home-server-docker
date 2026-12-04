@@ -17,7 +17,7 @@ import { diagnosticsEveryMs, diagnosticsRunning } from "./wall-diagnostics.js";
  */
 
 export const pageShownMs = 120_000;
-export const pageLongestMs = 600_000;
+export const pageLongestMs = 43_200_000;
 export const bubbleReach = 28;
 export const trailMs = 450;
 export const trailMost = 6;

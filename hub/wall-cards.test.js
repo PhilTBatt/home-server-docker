@@ -55,7 +55,7 @@ test("a page the hub opened for its own length lasts that long, and its bar is o
   assert.equal(stillOpen(opened({ shownMs: 600_000 }, 0), 300_000) !== null, true, "still open long after two minutes");
   assert.equal(stillOpen(opened({ shownMs: 30_000 }, 0), 30_000), null);
   assert.ok(isPageView(view({ page: { id: "server", title: "The server", by: "words", ageMs: 0, shownMs: 600_000 } })));
-  for (const shownMs of [0, -1, 600_001, Number.NaN, Number.POSITIVE_INFINITY, /** @type {never} */ ("30000")]) assert.equal(isPageView(view({ page: { id: "server", title: "The server", by: "words", ageMs: 0, shownMs } })), false, String(shownMs));
+  for (const shownMs of [0, -1, 43_200_001, Number.NaN, Number.POSITIVE_INFINITY, /** @type {never} */ ("30000")]) assert.equal(isPageView(view({ page: { id: "server", title: "The server", by: "words", ageMs: 0, shownMs } })), false, String(shownMs));
 });
 
 test("what the hub says is checked before it's used", () => {

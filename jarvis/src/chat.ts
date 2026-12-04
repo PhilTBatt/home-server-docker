@@ -43,6 +43,7 @@ import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { spokenOf, type WakeEvent } from "./wake.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
+import type { PinWords } from "./pin-words.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const questionTimeoutMs = 120_000;
@@ -223,6 +224,7 @@ export type ChatDeps = {
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  pins?: PinWords;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
@@ -1022,6 +1024,14 @@ async function onHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { o
     state.turn++;
     await hush(deps, state);
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.tvs(tvWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const pinWord = state.questions === null && deps.pins !== undefined ? deps.pins.wordIn(sent.heard.text) : null;
+  if (pinWord !== null && deps.pins !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.pins.act(pinWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);

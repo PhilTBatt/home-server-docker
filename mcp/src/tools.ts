@@ -4,6 +4,7 @@ import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
 import { withPictures } from "./pictures.js";
 import { registerSpotifyActions, registerSpotifyReads } from "./spotify-tools.js";
 import { registerStationTools } from "./station-tools.js";
+import { registerPinActions, registerPinRead } from "./pin-tools.js";
 
 type ReadTool = {
   name: string;
@@ -1060,6 +1061,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   if (wallPages) server.registerTool(showLibraryTitleTool.name, { description: showLibraryTitleTool.description, inputSchema: libraryShowInput }, async ({ itemId }) => asText(await post("/library/show", { itemId, by: "jarvis" })));
   if (places) server.registerTool(placesTool.name, { description: placesTool.description }, async () => asText(await get(placesTool.path)));
   if (places) server.registerTool(dayMapTool.name, { description: dayMapTool.description, inputSchema: dayMapInput }, async ({ day }) => asText(await get(`${dayMapTool.path}?day=${day ?? "today"}`)));
+  registerPinRead(server, get);
   server.registerTool(wrappedTool.name, { description: wrappedTool.description }, async () => asText(await get(wrappedPath(places))));
   if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (wallPages && pageSets) registerSlideshow(server, post, "jarvis");
@@ -1222,5 +1224,6 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   );
   registerSpotifyActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");
+  if (!wallPages) registerPinActions(server, post);
   return server;
 }
