@@ -197,8 +197,8 @@ function tokenError(body: unknown): string | null {
 export type SignInStatus = { signedIn: boolean; scopes: string[] | null; signedInAt: string | null; refreshedAt: string | null; signingIn: boolean; problem: string | null };
 
 export type SpotifyAuth = {
-  startSignIn(): { url: string; expiresAt: string };
-  finishSignIn(answer: { code?: string; state: string; error?: string }): Promise<{ signedIn: true; scopes: string[] }>;
+  startSignIn(who?: string): { url: string; expiresAt: string };
+  finishSignIn(answer: { code?: string; state: string; error?: string }, who?: string): Promise<{ signedIn: true; scopes: string[] }>;
   signOut(): Promise<void>;
   status(): Promise<SignInStatus>;
   accessToken(): Promise<string>;
@@ -223,7 +223,7 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
   const random = options.random ?? randomBytes;
   const log = options.log ?? (() => undefined);
   const ms = options.ms ?? accountsMs;
-  let pending: { state: string; verifier: string; expiresAt: number } | null = null;
+  let pending: { state: string; verifier: string; expiresAt: number; who: string } | null = null;
   let saved: SavedSignIn | null = null;
   let loaded = false;
   let problem: string | null = null;
@@ -300,20 +300,21 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
   }
 
   return {
-    startSignIn() {
+    startSignIn(who = "") {
       const verifier = newVerifier(random);
       const state = newState(random);
       const expiresAt = now() + signInMs;
       if (pending !== null) log("spotify: a sign-in that was waiting was replaced by a new one");
-      pending = { state, verifier, expiresAt };
+      pending = { state, verifier, expiresAt, who };
       log(`spotify: a sign-in was started, waiting ${signInMs / 60_000} minutes for Spotify's answer`);
       return { url: signInUrl(options.settings, state, challengeFor(verifier)), expiresAt: new Date(expiresAt).toISOString() };
     },
 
-    async finishSignIn(answer) {
+    async finishSignIn(answer, who = "") {
       const waiting = pending;
-      if (waiting === null || !sameText(answer.state, waiting.state)) {
-        log(`spotify: an answer to a sign-in was refused: ${waiting === null ? "no sign-in was waiting" : "its state didn't match"}`);
+      if (waiting === null || !sameText(answer.state, waiting.state) || !sameText(who, waiting.who)) {
+        if (waiting !== null && sameText(answer.state, waiting.state)) pending = null;
+        log(`spotify: an answer to a sign-in was refused: ${waiting === null ? "no sign-in was waiting" : !sameText(answer.state, waiting.state) ? "its state didn't match" : "it came from another login"}`);
         throw new SpotifyProblem(400, "That answer isn't for the sign-in the hub is waiting for: start again from the Spotify page");
       }
       if (now() > waiting.expiresAt) {

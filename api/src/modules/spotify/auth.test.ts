@@ -319,3 +319,18 @@ test("the sign-in asks for recently played only with DAY_MAP_MUSIC on, so with i
   assert.deepEqual(scopesFor({ ...settings, recent: true }), [...spotifyScopes, "user-read-recently-played"]);
   assert.ok(new URL(signInUrl({ ...settings, recent: true }, "s", "c")).searchParams.get("scope")?.split(" ").includes("user-read-recently-played"));
 });
+
+test("an answer is only taken from the login that started the sign-in, and one from another login cancels it", async () => {
+  const { auth, spotify, lines } = await setUp(() => grantReply("access-one", "refresh-one"));
+  const state = stateOf(auth.startSignIn("login one").url);
+  await assert.rejects(auth.finishSignIn({ code: "c", state }, "login two"), problem(400, "That answer isn't for the sign-in the hub is waiting for: start again from the Spotify page"));
+  assert.ok(lines.includes("spotify: an answer to a sign-in was refused: it came from another login"));
+  await assert.rejects(auth.finishSignIn({ code: "c", state }, "login one"), problem(400, /isn't for the sign-in/), "the stolen state is burnt, so even the right login has to start again");
+  assert.equal(spotify.seen.length, 0);
+  const again = stateOf(auth.startSignIn("login one").url);
+  await assert.rejects(auth.finishSignIn({ code: "c", state: `${again}x` }, "login two"), problem(400, /isn't for the sign-in/));
+  assert.deepEqual(await auth.finishSignIn({ code: "c", state: again }, "login one"), { signedIn: true, scopes: (await auth.status()).scopes });
+  const plain = stateOf(auth.startSignIn().url);
+  await auth.finishSignIn({ code: "c", state: plain });
+  assert.equal(spotify.seen.length, 2, "with no logins at all, both sides are the same empty login, as before");
+});

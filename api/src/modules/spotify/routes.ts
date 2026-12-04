@@ -1,9 +1,10 @@
-import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type { Features } from "../../config.js";
 import { SpotifyProblem, type SpotifyAuth } from "./auth.js";
 import { libraryMost, playlistAddMost, playlistsMost, repeatModes, searchDefault, searchMost, searchTypes, type RepeatMode, type SearchType, type SpotifyClient } from "./client.js";
 
 export const switchedOffError = "Spotify is switched off";
+export const spotifyGuest = { error: "Spotify sign-in is refused while the hub is in guest mode: switch guest mode off first" };
 export const queryMost = 200;
 export const seekMostMs = 24 * 60 * 60 * 1000;
 
@@ -74,11 +75,13 @@ async function answer(reply: FastifyReply, work: () => Promise<unknown>): Promis
 
 export type SpotifyParts = { auth: SpotifyAuth; client: SpotifyClient };
 
-export const spotify: FastifyPluginAsync<{ features: Features; spotify?: SpotifyParts }> = async (app, options) => {
+export const spotify: FastifyPluginAsync<{ features: Features; spotify?: SpotifyParts; guest?: () => boolean; sessionOf?: (request: FastifyRequest) => Promise<string> }> = async (app, options) => {
   const parts = options.features.spotify ? options.spotify : undefined;
+  const sessionOf = async (request: FastifyRequest) => (options.sessionOf === undefined ? "" : options.sessionOf(request));
 
-  app.addHook("onRequest", async (_request, reply) => {
+  app.addHook("onRequest", async (request, reply) => {
     if (parts === undefined) return reply.code(404).send({ error: switchedOffError });
+    if (request.method === "POST" && (request.routeOptions.url?.endsWith("/sign-in") || request.routeOptions.url?.endsWith("/callback")) && options.guest?.() === true) return reply.code(403).send(spotifyGuest);
   });
 
   app.addHook("preValidation", async (request) => {
@@ -89,7 +92,7 @@ export const spotify: FastifyPluginAsync<{ features: Features; spotify?: Spotify
 
   app.get("/status", async (_request, reply) => answer(reply, () => use().auth.status()));
 
-  app.post("/sign-in", async (_request, reply) => answer(reply, async () => use().auth.startSignIn()));
+  app.post("/sign-in", async (request, reply) => answer(reply, async () => use().auth.startSignIn(await sessionOf(request))));
 
   app.post<{ Body: { code?: string; state: string; error?: string } }>(
     "/callback",
@@ -103,7 +106,7 @@ export const spotify: FastifyPluginAsync<{ features: Features; spotify?: Spotify
         ["state"],
       ),
     },
-    async (request, reply) => answer(reply, () => use().auth.finishSignIn(request.body)),
+    async (request, reply) => answer(reply, async () => use().auth.finishSignIn(request.body, await sessionOf(request))),
   );
 
   app.post("/sign-out", async (_request, reply) =>

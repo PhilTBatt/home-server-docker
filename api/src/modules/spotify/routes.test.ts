@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { SpotifyProblem, type SpotifyAuth } from "./auth.js";
 import type { SpotifyClient } from "./client.js";
-import { readPage, readSearch, spotify, switchedOffError, type SpotifyParts } from "./routes.js";
+import { readPage, readSearch, spotify, spotifyGuest, switchedOffError, type SpotifyParts } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const trackUri = "spotify:track:4iV5W9uYEdYUVa79Axb7Rh";
@@ -248,4 +248,32 @@ test("anything else that goes wrong is a 500 that gives nothing away", async () 
   const { parts } = fakeParts(new Error("refresh-token-abc leaked in a message"));
   const reply = await buildApp(allOn, parts).inject({ method: "POST", url: "/spotify/next" });
   assert.deepEqual([reply.statusCode, reply.json()], [500, { error: "Something went wrong talking to Spotify" }]);
+});
+
+test("the sign-in and its callback carry the login that asked, and both are refused in guest mode while the rest still work", async () => {
+  const seen: (string | undefined)[] = [];
+  const { parts } = fakeParts();
+  const auth: SpotifyAuth = { ...parts.auth, startSignIn: (who) => (seen.push(`start ${who}`), parts.auth.startSignIn()), finishSignIn: async (answer, who) => (seen.push(`finish ${who}`), parts.auth.finishSignIn(answer)) };
+  let guest = false;
+  const app = Fastify();
+  app.register(spotify, { prefix: "/spotify", features: allOn, spotify: { ...parts, auth }, guest: () => guest, sessionOf: async (request) => String(request.headers["x-session"] ?? "none") });
+  assert.equal((await app.inject({ method: "POST", url: "/spotify/sign-in", headers: { "x-session": "one" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/spotify/callback", headers: { "x-session": "two" }, payload: { state: "abc", code: "def" } })).statusCode, 200);
+  assert.deepEqual(seen, ["start one", "finish two"]);
+  guest = true;
+  for (const [url, payload] of [["/spotify/sign-in", undefined], ["/spotify/callback", { state: "abc", code: "def" }]] as const) {
+    const reply = await app.inject({ method: "POST", url, headers: { "x-session": "one" }, ...(payload === undefined ? {} : { payload }) });
+    assert.deepEqual([reply.statusCode, reply.json()], [403, spotifyGuest], url);
+  }
+  assert.equal(seen.length, 2);
+  assert.equal((await app.inject({ method: "GET", url: "/spotify/status" })).statusCode, 200, "reading still works");
+  assert.equal((await app.inject({ method: "POST", url: "/spotify/sign-out" })).statusCode, 200, "and signing out, which only removes");
+});
+
+test("the app gives Spotify the same login lookup and guest check as Google", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../../src/app.ts", import.meta.url), "utf8");
+  assert.match(source, /app\.register\(spotify, \{ prefix: "\/spotify", features: options\.config\.features, spotify: spotifyParts, guest: \(\) => guestNow\(\), sessionOf: signInSession \}\);/);
+  assert.match(source, /app\.register\(googleRoutes, \{ prefix: "\/google", auth: googleParts\?\.auth, guest: guestNow, sessionOf: signInSession \}\);/);
+  assert.equal(source.split("const signInSession = ").length - 1, 1);
 });

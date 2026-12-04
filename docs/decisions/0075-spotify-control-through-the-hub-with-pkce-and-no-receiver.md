@@ -1,7 +1,7 @@
 # 0075. Spotify control through the hub, signed in with PKCE, with no receiver on the server
 
 - Date: 2026-11-27
-- Status: accepted
+- Status: accepted; since patch 186 the sign-in is tied to the login that started it and refused in guest mode, as Google's is (the 30 Nov security review, OAUTH-KEYS-1)
 
 ## Context
 I have Spotify Premium and wanted to control it from the hub and Jarvis: music on any device I ask, with Spotify's full capabilities. I'll make the developer app and sign in myself. Replacing Spotify is ruled out, so this works with it.

@@ -146,7 +146,7 @@ export function createCalendar(options: CalendarOptions): Calendar {
         options.auth.forgetAccess(id);
         continue;
       }
-      if (answer.status === 403) throw new GoogleProblem(403, `Google refused to share ${accountName(id)}'s calendar: sign in again and tick the calendar box`);
+      if (answer.status === 403) throw new GoogleProblem(403, `Google refused to share ${accountName(id)}'s calendar: sign out, then sign in again and tick the calendar box`);
       if (answer.status === 429) throw new GoogleProblem(429, "Google asked the hub to slow down");
       if (answer.status !== 200) throw new GoogleProblem(502, `Google's calendar answered ${answer.status}`);
       const read = readEvents(answer.body, id);
@@ -165,7 +165,7 @@ export function createCalendar(options: CalendarOptions): Calendar {
     const events: CalendarEvent[] = [];
     for (const account of accounts) {
       if (!account.scopes.includes(calendarScope)) {
-        states.push({ id: account.id, label: account.label, state: "no-access", why: `${accountName(account.id)} was signed in without the calendar: sign in again and tick the calendar box`, more: false });
+        states.push({ id: account.id, label: account.label, state: "no-access", why: `${accountName(account.id)} was signed in without the calendar: sign out, then sign in again and tick the calendar box`, more: false });
         continue;
       }
       const started = now();

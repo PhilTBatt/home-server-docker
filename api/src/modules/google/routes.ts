@@ -5,6 +5,10 @@ import { googleAccountIds, type GoogleAccountId } from "./settings.js";
 
 export const googleOff = { error: "Google sign-in is switched off: set GOOGLE_CALENDAR, GMAIL or LIBRARY_YOUTUBE_SUBS to on in api/.env" };
 export const googleGuest = { error: "Google sign-in is refused while the hub is in guest mode: switch guest mode off first" };
+
+export function alreadySignedIn(id: GoogleAccountId): { error: string } {
+  return { error: `The ${id === "a" ? "first" : "second"} Google account is already signed in: sign it out first, which asks Google to cancel its old sign-in, then sign in again` };
+}
 export const calendarOff = { error: "The calendar is switched off: set GOOGLE_CALENDAR to on in api/.env" };
 
 async function answer(reply: FastifyReply, work: () => Promise<unknown>): Promise<unknown> {
@@ -36,6 +40,7 @@ export const google: FastifyPluginAsync<{ auth?: GoogleAuth; guest?: () => boole
       answer(reply, async () => {
         const label = readLabel(request.body.label);
         if (label === undefined) return reply.code(400).send({ error: "label must be up to 20 letters, digits, spaces, dashes or apostrophes, like Home or Work" });
+        if ((await use().status()).accounts.some((one) => one.id === request.body.account && one.signedIn)) return reply.code(409).send(alreadySignedIn(request.body.account));
         return use().startSignIn(request.body.account, label, await sessionOf(request));
       }),
   );

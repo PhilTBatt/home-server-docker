@@ -9,7 +9,7 @@ test("the API's real mail page is accepted and drawn as one count per account, t
   const page = readMailPage(fixture);
   assert.ok(page !== null);
   const view = mailView(page);
-  assert.deepEqual(view.tiles, [{ id: "a", name: "Home", count: "3", words: "unread emails", state: "ok" }, { id: "b", name: "Work", count: "", words: "Sign in again to add Gmail", state: "no-access" }]);
+  assert.deepEqual(view.tiles, [{ id: "a", name: "Home", count: "3", words: "unread emails", state: "ok" }, { id: "b", name: "Work", count: "", words: "Sign out and in again to add Gmail", state: "no-access" }]);
   assert.deepEqual([view.total, view.problem, view.guest], ["", "", ""]);
   assert.equal(view.note, "Counts only, from the inbox. Read-only, from Gmail at 08:00.");
 });

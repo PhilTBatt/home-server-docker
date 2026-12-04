@@ -77,7 +77,7 @@ export function mailView(page) {
   if (page.guest) return { tiles: [], total: "", problem: "", guest: "Private while guests are here", note: "" };
   const tiles = page.accounts.map((one) => {
     const name = one.label ?? (one.id === "a" ? "First account" : "Second account");
-    if (one.state === "no-access") return { id: one.id, name, count: "", words: "Sign in again to add Gmail", state: one.state };
+    if (one.state === "no-access") return { id: one.id, name, count: "", words: "Sign out and in again to add Gmail", state: one.state };
     if (one.state === "failed" || one.unread === null) return { id: one.id, name, count: "", words: "Couldn't be read just now", state: "failed" };
     return { id: one.id, name, count: countText(one.unread), words: one.unread === 0 ? "Nothing unread" : one.unread === 1 ? "unread email" : "unread emails", state: one.state };
   });

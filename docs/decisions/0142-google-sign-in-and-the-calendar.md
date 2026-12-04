@@ -1,7 +1,7 @@
 # 0142. Google sign-in and the calendar
 
 - Date: 2026-11-29
-- Status: accepted
+- Status: accepted; since patch 186 an account that's signed in must be signed out before it's signed in again, so its old sign-in is cancelled at Google (the 30 Nov security review, OAUTH-KEYS-2)
 
 ## Context
 Phil asked for his Google calendar on the hub: on the home-day morning page, a "show my calendar" wall page, the phone app, and Jarvis answering "what's on today?". The Gmail patch after this one reads email with the same sign-in, so the sign-in is built once, for up to two Google accounts. It's a new outside connection with access to his Google accounts, so it's security-sensitive.

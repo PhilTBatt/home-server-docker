@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isMailReply, mailCard, mailWhen } from "./mail-card.js";
 
-const reply = JSON.parse('{"source":{"state":"ok","why":null},"at":"2026-11-30T08:00:00.000Z","accounts":[{"id":"a","label":"Home","state":"ok","why":null,"unread":3,"more":1,"messages":[{"from":"Corner Shop","subject":"Your order","at":"2026-11-30T07:59:00.000Z"},{"from":"hub@example.org","subject":"Hello there","at":"2026-11-29T07:00:00.000Z"}]},{"id":"b","label":"Work","state":"no-access","why":"the second Google account was signed in without Gmail: sign in again to add Gmail","unread":null,"more":0,"messages":[]}]}');
+const reply = JSON.parse('{"source":{"state":"ok","why":null},"at":"2026-11-30T08:00:00.000Z","accounts":[{"id":"a","label":"Home","state":"ok","why":null,"unread":3,"more":1,"messages":[{"from":"Corner Shop","subject":"Your order","at":"2026-11-30T07:59:00.000Z"},{"from":"hub@example.org","subject":"Hello there","at":"2026-11-29T07:00:00.000Z"}]},{"id":"b","label":"Work","state":"no-access","why":"the second Google account was signed in without Gmail: sign out, then sign in again and tick the Gmail box","unread":null,"more":0,"messages":[]}]}');
 const now = Date.parse("2026-11-30T08:00:30Z");
 
 test("the API's reply is accepted; the card shows the first account unless the other is chosen, with a tab and a count for each", () => {
@@ -15,7 +15,7 @@ test("the API's reply is accepted; the card shows the first account unless the o
   assert.deepEqual([first.more, first.problem, first.empty, first.addGmail], ["+ 1 more unread", "", "", false]);
   const second = mailCard(reply, "b", now);
   assert.deepEqual([second.chosen, second.lines, second.addGmail], ["b", [], true]);
-  assert.match(second.problem, /sign in again to add Gmail$/);
+  assert.match(second.problem, /sign out, then sign in again and tick the Gmail box$/);
 });
 
 test("an empty inbox, no accounts and a missing chosen account read plainly", () => {
@@ -70,4 +70,13 @@ test("the card refuses the same characters the API takes out (api/src/unseen.ts)
   const api = classOf(readFileSync(new URL("../api/src/unseen.ts", import.meta.url), "utf8"), /export const unseenCharacters = \/(\[[^\]]+\])\+\/gu;/);
   const card = classOf(readFileSync(new URL("./mail-card.js", import.meta.url), "utf8"), /const hidden = \/(\[[^\]]+\])\/u;/);
   assert.equal(card, api);
+});
+
+test("the Google page never tells a signed-in account just to sign in again, since the API refuses that until it's signed out", () => {
+  const source = readFileSync(new URL("./google.js", import.meta.url), "utf8");
+  const line = source.split("\n").find((one) => one.includes("const missing = "));
+  assert.ok(line !== undefined);
+  const said = [...line.matchAll(/"([^"]*)"|`([^`]*)`/g)].map((found) => found[1] ?? found[2]).filter((words) => words.includes("sign in again"));
+  assert.equal(said.length, 4);
+  for (const words of said) assert.match(words, /sign out, then sign in again and tick (the Gmail|the YouTube|every) box$/, words);
 });

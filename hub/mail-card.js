@@ -92,5 +92,5 @@ export function mailCard(reply, wanted, now) {
   const lines = chosenAccount.messages.map((one) => ({ from: one.from ?? "(No sender)", subject: one.subject ?? "(No subject)", when: mailWhen(one.at, now) }));
   const problem = chosenAccount.state === "ok" ? "" : (chosenAccount.why ?? "This account couldn't be read just now");
   const empty = chosenAccount.state === "ok" && chosenAccount.unread === 0 ? "Nothing unread in the inbox." : "";
-  return { tabs, chosen: chosenAccount.id, lines, more: chosenAccount.more > 0 ? `+ ${chosenAccount.more} more unread` : "", problem, empty, addGmail: chosenAccount.state === "no-access" && !/sign out/.test(chosenAccount.why ?? "") };
+  return { tabs, chosen: chosenAccount.id, lines, more: chosenAccount.more > 0 ? `+ ${chosenAccount.more} more unread` : "", problem, empty, addGmail: chosenAccount.state === "no-access" && /tick the Gmail box$/.test(chosenAccount.why ?? "") };
 }

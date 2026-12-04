@@ -15,7 +15,7 @@ export const channelNameMost = 40;
 export const titleMost = 100;
 
 export function youtubeRefused(status: number, signedIn = false): string {
-  if (signedIn && status === 401) return "YouTube refused the Google sign-in (401): sign in again on google.html";
+  if (signedIn && status === 401) return "YouTube refused the Google sign-in (401): sign out and in again on google.html";
   if (signedIn && status === 403) return "YouTube refused (403): quota used up, or the sign-in lacks YouTube";
   if (status === 400 || status === 401) return `YouTube refused the hub's key (${status}): check YOUTUBE_API_KEY`;
   if (status === 403) return "YouTube refused (403): the key's daily quota may be used up";

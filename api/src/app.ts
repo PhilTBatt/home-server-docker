@@ -403,8 +403,9 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   app.register(projector, { prefix: "/projector", features: options.config.features, projector: options.config.features.projector ? options.projector : undefined, tvs: options.config.projectorTvs === undefined ? undefined : { list: options.tvs ?? [], open: options.config.projectorTvs.open } });
   app.register(chores, { prefix: "/chores", features: options.config.features, chores: options.config.features.chores ? options.chores : undefined });
   app.register(sessions, { prefix: "/sessions", features: options.config.features, sessions: options.config.features.sessions ? options.sessions : undefined });
+  const signInSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? (request.caller === "jarvis" ? "token jarvis" : "token") : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
   const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line))) : undefined;
-  app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts });
+  app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts, guest: () => guestNow(), sessionOf: signInSession });
   app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand });
   const officeDays = options.config.officeDays === undefined ? undefined : options.office;
   app.register(officeRoutes, { prefix: "/office-days", office: officeDays, trainDays: options.config.features.trainAlerts ? options.config.trainAlerts.days : undefined });
@@ -546,8 +547,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   const projectsBrain = projectsReader !== undefined && options.config.projectsBrain?.on === true ? (options.projectsBrain ?? createBrainSearch()) : undefined;
   app.register(projectBrain, { prefix: "/projects", projects: projectsReader, brain: projectsBrain, guestNow: () => guestNow(), log: (facts) => app.log.info({ projectBrain: facts }, "searched the brain for a project") });
   const projectPages = projectsReader !== undefined && options.config.wall.projectsR9 === true ? createProjectPages(() => projectsReader.read().projects, wallPages.flatMap((page) => page.say)) : undefined;
-  const googleSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? "token" : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
-  app.register(googleRoutes, { prefix: "/google", auth: googleParts?.auth, guest: guestNow, sessionOf: googleSession });
+  app.register(googleRoutes, { prefix: "/google", auth: googleParts?.auth, guest: guestNow, sessionOf: signInSession });
   app.register(calendarRoutes, { prefix: "/calendar", calendar: googleParts?.calendar });
   const calendarReader = googleParts?.calendar;
   const morningR9 = features.morning && options.config.wall.preact === true && options.config.wall.morningR9 === true;
