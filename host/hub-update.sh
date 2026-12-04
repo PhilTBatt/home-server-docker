@@ -30,7 +30,12 @@ if ! git merge-base --is-ancestor "$before" "$after"; then
   exit 1
 fi
 
-changed=$(git diff --name-only "$before" "$after")
+changed=$(git -c core.quotePath=false diff --name-only --no-renames "$before" "$after")
+if grep -q '^"' <<< "$changed" || LC_ALL=C grep -q '[^ -~]' <<< "$changed"; then
+  echo "Stopped: nothing was changed. A changed file's name has something other than plain letters, digits, spaces and punctuation in it (a tab, a quote mark git has to escape, an accent or a control character), so it can't be shown safely:"
+  LC_ALL=C grep -e '^"' -e '[^ -~]' <<< "$changed" | cat -v | sed 's/^/  /'
+  exit 1
+fi
 
 npm_in() {
   echo "docker run --rm -u node -v $PWD/$1:/app -w /app node:26-alpine npm $2"
@@ -43,7 +48,9 @@ if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose rest
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(npm_in mcp test)" "docker compose build mcp"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if grep -qx -e 'WALL_PREACT=on' -e 'ROOM_TWIN=on' api/.env 2> /dev/null && git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ ! -d hub/dist ]; }; then steps+=("bash host/hub-build.sh"); fi
-installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-')
+installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-' | grep -v '\.test\.')
+mapfile -t ignored < <(git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A "$before" "$after" | git check-ignore --no-index --stdin)
+links=$(git -c core.quotePath=false diff --raw --no-renames --no-abbrev "$before" "$after" | awk '$2 == "120000" { sub(/^[^\t]*\t/, ""); print }')
 always_on=no
 if tmux -L jarvis has-session -t jarvis 2> /dev/null; then always_on=yes; fi
 
@@ -63,6 +70,34 @@ destination() {
     host/*.service | host/*.timer | host/*.path) echo "/etc/systemd/system/${1#host/}" ;;
   esac
 }
+
+watched=()
+shown=()
+shown_host=()
+claude_files=()
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  if [[ "$file" =~ (^|/)(\.claude/|(CLAUDE|AGENTS)(\.local)?\.md$) ]]; then
+    watched+=("$file")
+    claude_files+=("$file")
+    continue
+  fi
+  if grep -qxF -- "$file" <<< "$links" || [[ "$file" =~ (^|/)\.gitattributes$ ]]; then
+    watched+=("$file")
+    shown+=("$file")
+    continue
+  fi
+  if [[ "$file" =~ ^(api|mcp|jarvis|ears|hub)/ ]] && [[ ! "$file" =~ (^|/)(Dockerfile[^/]*|\.dockerignore)$ ]]; then continue; fi
+  if [[ "$file" =~ ^(docs|lab|\.github)/ ]] || [ "$file" = .gitleaksignore ]; then continue; fi
+  if [[ "$file" =~ \.md$ ]]; then continue; fi
+  if [[ "$file" =~ ^host/ ]] && [ -n "$(destination "$file")" ]; then continue; fi
+  watched+=("$file")
+  if [[ "$file" =~ ^host/ ]]; then
+    [[ "$file" =~ \.test\.|\.example\. ]] || shown_host+=("$file")
+  elif [[ "$file" =~ (^|/)(([^/]*[-.])?compose([-.][^/]*)?\.ya?ml|Dockerfile[^/]*|\.dockerignore|Caddyfile|\.mcp\.json|\.gitignore)$ ]]; then
+    shown+=("$file")
+  fi
+done <<< "$changed"
 
 install_command() {
   case "$1" in
@@ -88,6 +123,10 @@ print_installs() {
   for file in $installs; do by_hand "$file"; done
 }
 
+show_change() {
+  git --no-pager -c core.quotePath=false diff --text --no-color --no-renames "$before" "$after" -- "${@/#/:(literal)}" | cat -v
+}
+
 offer_installs() {
   [ -z "$installs" ] && return
   local reload=no timers=()
@@ -95,12 +134,13 @@ offer_installs() {
     if [ -z "$(destination "$file")" ] || [ "$file" = host/daemon.json ]; then
       echo
       echo "Changed: $file. This one isn't installed by the script:"
+      show_change "$file"
       by_hand "$file"
       continue
     fi
     echo
     echo "Changed: $file"
-    git --no-pager diff "$before" "$after" -- "$file"
+    show_change "$file"
     read -r -p "Install it to $(destination "$file")? [y/N] " answer || answer=""
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       echo "Skipped. To install it later: $(install_command "$file")"
@@ -129,8 +169,17 @@ offer_installs() {
   fi
 }
 
+warn_strays() {
+  local strays
+  strays=$(git -c core.quotePath=false ls-files --others -- ':(glob)**/CLAUDE*.md' ':(glob)**/AGENTS*.md' ':(glob)**/.claude/**' | grep -vxE 'CLAUDE\.local\.md|\.claude/settings\.local\.json|\.claude/scheduled_tasks\.json|\.claude/worktrees/[^/]+/|.*node_modules/.*')
+  [ -n "$strays" ] || return
+  echo
+  echo "Warning: these Claude Code files aren't in git, so nothing from GitHub made them, and Claude Code reads them when it works in their folder. A container that can write there could have. Read them, and delete any you didn't make:"
+  sed 's/^/  /' <<< "$strays" | cat -v
+}
+
 echo "New on GitHub:"
-git log --oneline "$before..$after"
+git --no-pager log --oneline "$before..$after" | cat -v
 echo
 if [ ${#steps[@]} -eq 0 ]; then
   echo "Nothing needs rebuilding."
@@ -150,13 +199,58 @@ if [ "$always_on" = yes ] && grep -qE '^(jarvis/package-lock\.json$|mcp/)' <<< "
   [ "$dry_run" = yes ] || exit 1
 fi
 
+if [ ${#ignored[@]} -gt 0 ]; then
+  echo
+  echo "Stopped: nothing was changed. GitHub's new commits add files your .gitignore keeps out, which would replace your own copies (settings like .env):"
+  printf '  %s\n' "${ignored[@]}"
+  exit 1
+fi
+
+warn_strays
+if [ ${#watched[@]} -gt 0 ]; then
+  echo
+  echo "These aren't only code that runs inside the containers, so it shows you their changes and asks before updating:"
+  printf '  %s\n' "${watched[@]}"
+fi
+
 if [ "$dry_run" = yes ]; then
   echo
   echo "Dry run: your files weren't changed and nothing was run."
   exit 0
 fi
 
-git merge --ff-only --quiet "$after" || exit 1
+if [ ${#watched[@]} -gt 0 ]; then
+  echo
+  git --no-pager diff --stat "$before" "$after"
+  echo
+  for file in "${watched[@]}"; do
+    grep -qxF -- "$file" < <(printf '%s\n' "${shown[@]}" "${shown_host[@]}" "${claude_files[@]}") && continue
+    echo "Named, not shown line by line, as nothing runs it by itself: $file (read it with: git diff ${before:0:7} ${after:0:7} -- '$file')"
+  done
+  if [ ${#claude_files[@]} -gt 0 ]; then
+    echo
+    echo "What Claude Code reads (instructions, skills, settings):"
+    show_change "${claude_files[@]}"
+  fi
+  if [ ${#shown_host[@]} -gt 0 ]; then
+    echo
+    echo "Host scripts and settings (they run as you, or as root once installed):"
+    show_change "${shown_host[@]}"
+  fi
+  if [ ${#shown[@]} -gt 0 ]; then
+    echo
+    echo "What decides what runs as root in effect (compose files, Dockerfiles, the Caddyfile, links, .mcp.json, .gitignore, .gitattributes):"
+    show_change "${shown[@]}"
+  fi
+  read -r -p "Update to this? [y/N] " answer || answer=""
+  if [ "$answer" != y ] && [ "$answer" != Y ]; then
+    echo "Stopped: nothing was changed. To read every change first: git diff ${before:0:7} ${after:0:7}"
+    exit 1
+  fi
+fi
+
+git merge --ff-only --no-overwrite-ignore --quiet "$after" || exit 1
+trap warn_strays EXIT
 for i in "${!steps[@]}"; do
   echo
   echo "Running: ${steps[$i]}"
