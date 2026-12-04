@@ -18,3 +18,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-03 JARVIS_SHORT_SPOKEN: When a screen shows my answer, I say the short version and put the detail on the screen.
 - 2026-12-03 JARVIS_SAY_AGAIN: If you miss what I said, say "say that again".
 - 2026-12-03 JARVIS_JOURNAL: Ask me what I just did, and say undo that to put it back.
+- 2026-12-03 JARVIS_JOURNAL: If I get it wrong, say "no, I meant" and I'll put back what I changed first.
