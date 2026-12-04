@@ -1,4 +1,5 @@
 import { createNetworkCollector, type NetworkFacts, type TramNetwork } from "./network.js";
+import { placeWaysOf, type PlaceWay } from "./places.js";
 import type { StopPair } from "./settings.js";
 
 export type Lines = (name: string) => AsyncIterable<string> | null;
@@ -7,7 +8,7 @@ export type Service = { days: string; start: string; end: string; plus: string[]
 
 export type TimetableWay = { from: string; to: string; found: { from: number; to: number }; trams: [string, number, string][] };
 
-export type Timetable = { version: 1; built: string; services: Record<string, Service>; out: TimetableWay | null; home: TimetableWay | null; stops: string[]; trips: number; network?: TramNetwork };
+export type Timetable = { version: 1; built: string; services: Record<string, Service>; out: TimetableWay | null; home: TimetableWay | null; stops: string[]; trips: number; network?: TramNetwork; places?: PlaceWay[] };
 
 export const mostServices = 5_000;
 export const mostTramsAWay = 60_000;
@@ -84,9 +85,9 @@ function dateOf(value: string): string | null {
   return /^\d{8}$/.test(value) ? value : null;
 }
 
-type Call = { trip: string; stop: string; sequence: number; minutes: number };
+type Call = { trip: string; stop: string; sequence: number; minutes: number; arrives: number };
 
-export async function buildTimetable(lines: Lines, stops: { out: StopPair | null; home: StopPair | null }, now: Date, network = false, told?: (facts: NetworkFacts) => void): Promise<Timetable> {
+export async function buildTimetable(lines: Lines, stops: { out: StopPair | null; home: StopPair | null; places?: readonly string[] }, now: Date, network = false, told?: (facts: NetworkFacts) => void): Promise<Timetable> {
   const collector = network ? createNetworkCollector() : null;
   const tramRoutes = new Set<string>();
   for await (const [route, type] of records(need(lines, "routes.txt"), ["route_id", "route_type"])) {
@@ -105,7 +106,7 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
     if (id !== "") names.set(id, { name, parent });
     collector?.stop(id, name, parent, lat, lon);
   }
-  const wanted = [stops.out, stops.home].flatMap((pair) => (pair === null ? [] : [pair.from, pair.to])).map((name) => name.toLowerCase());
+  const wanted = [...[stops.out, stops.home].flatMap((pair) => (pair === null ? [] : [pair.from, pair.to])), ...(stops.out === null ? [] : (stops.places ?? []))].map((name) => name.toLowerCase());
   const keyOf = (id: string): string | null => {
     const stop = names.get(id);
     if (stop === undefined) return null;
@@ -132,7 +133,7 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
     const minutes = minutesOf(departure) ?? minutesOf(arrival);
     if (collector !== null && minutes !== null) collector.call(trip, stop, sequence, minutes);
     if (key === null || key === undefined) continue;
-    if (minutes !== null) calls.push({ trip, stop: key, sequence, minutes });
+    if (minutes !== null) calls.push({ trip, stop: key, sequence, minutes, arrives: minutesOf(arrival) ?? minutes });
   }
   const byTrip = new Map<string, Call[]>();
   for (const call of calls) {
@@ -179,6 +180,7 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
     for (const service of mapped.services) used.add(service);
     told?.(mapped.facts);
   }
+  const places = stops.out === null || stops.places === undefined ? undefined : placeWaysOf(byTrip, stops.out.from, stops.places, (trip) => trips.get(trip)?.service ?? "", destinationOf, (name) => [...keys].filter(([, key]) => key === name).length, used);
   if (used.size > mostServices) throw new Error("the timetable has more services than the hub keeps");
   const services: Record<string, Service> = {};
   const calendar = lines("calendar.txt");
@@ -202,5 +204,5 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
   }
   if (calendar === null && dates === null) throw new Error("the timetable has no calendar");
   const stopNames = [...new Set([...tramStops].map(stationName))].filter((name) => name !== "").sort((a, b) => a.localeCompare(b)).slice(0, mostStops);
-  return { version: 1, built: now.toISOString(), services, out, home, stops: stopNames, trips: trips.size, ...(mapped === null ? {} : { network: mapped.network }) };
+  return { version: 1, built: now.toISOString(), services, out, home, stops: stopNames, trips: trips.size, ...(mapped === null ? {} : { network: mapped.network }), ...(places === undefined ? {} : { places }) };
 }

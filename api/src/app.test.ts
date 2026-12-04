@@ -3559,3 +3559,35 @@ test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the 
   const noSearch = await buildRealApp({ logger: false, config: { ...mapOn, trainExplorer: { ...mapOn.trainExplorer, journeys: undefined }, reach }, wallSources: sources });
   assert.equal((await noSearch.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404, "it needs the journey search");
 });
+
+test("when to leave needs LEAVE_PLANNER: off, its routes are 404s and the phone isn't offered it; on, the hub's token plans from the tram timetable and the journey search and sets the nudge's train for the day, and the wall's token can't", async () => {
+  const { createLeaveNudge } = await import("./modules/trains/leave.js");
+  const { dayAfter, londonDayOf } = await import("./modules/rtt/clock.js");
+  const every = Array.from({ length: 130 }, (_, step): [string, number, number, string] => ["ALL", 300 + step * 10, 315 + step * 10, "Far End"]);
+  const timetable = { version: 1 as const, built: new Date().toISOString(), services: { ALL: { days: "1111111", start: "20200101", end: "20991231", plus: [], minus: [] } }, out: null, home: null, stops: [], trips: 1, places: [{ to: "Example Quay", found: 1, trams: every }] };
+  const tramTimetable = { refresh: async () => false, view: async () => Promise.reject(new Error("unused")), stops: async () => [], timetable: async () => timetable };
+  const nudge = createLeaveNudge({ nudge: true, train: "07:14", walk: 12, spare: 5, link: null }, { days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], send: async () => undefined });
+  const base = { ...config, trainAlerts: { ...config.trainAlerts, start: 0, end: 23 * 60 }, leave: { nudge: true, train: "07:14", walk: 12, spare: 5, link: null }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const }, tramTimetable: { url: "https://odata.tfgm.com/x.zip", change: 8, out: { from: "Example Square", to: "Example Quay" }, home: { from: "Example Quay", to: "Example Square" }, places: ["Example Quay"] } };
+  const off = await buildRealApp({ logger: false, config: base, leave: nudge, tramTimetable });
+  assert.equal((await off.inject({ method: "GET", url: "/leave-plan", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().leavePlan, undefined);
+  const on = await buildRealApp({ logger: false, config: { ...base, leavePlan: { places: [{ name: "Work", stop: "Example Quay", walk: 4 }] } }, leave: nudge, tramTimetable });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().leavePlan, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, {}]) assert.equal((await on.inject({ method: "GET", url: "/leave-plan/when?place=Work&arrive=09:00&day=tomorrow", ...auth })).statusCode, 401);
+  const plan = await on.inject({ method: "GET", url: "/leave-plan/when?place=Work&arrive=09:00&day=tomorrow", headers: goodHeader });
+  assert.equal(plan.statusCode, 200);
+  assert.deepEqual([plan.json().found, plan.json().tram.departs, plan.json().standIn, plan.json().nudge.settable, plan.json().train.legs[0].from.code], [true, "08:40", true, false, "XAC"], "the stand-in plans between its own stations, never TRAINS_FROM's, and can't set the nudge");
+  const set = await on.inject({ method: "POST", url: "/leave-plan/set", headers: goodHeader, payload: { place: "Work", arrive: "09:00", day: "tomorrow", by: "jarvis" } });
+  assert.equal(set.statusCode, 409);
+  assert.deepEqual(nudge.chosen(new Date()), []);
+  const { createJourneySearch } = await import("./modules/journeys/search.js");
+  const { createRttClient } = await import("./modules/rtt/client.js");
+  const { createRttStandIn } = await import("./modules/rtt/stand-in.js");
+  const keyed = createJourneySearch(createRttClient({ standIn: false, token: "made-up-rtt-token-0123456789", tokenKind: "access" }, { fetcher: createRttStandIn(Date.now) }));
+  const live = await buildRealApp({ logger: false, config: { ...base, trains: { ...config.trains, from: "XAC", to: "XGL" }, leavePlan: { places: [{ name: "Work", stop: "Example Quay", walk: 4 }] } }, leave: nudge, tramTimetable, journeySearch: keyed });
+  const setLive = await live.inject({ method: "POST", url: "/leave-plan/set", headers: goodHeader, payload: { place: "Work", arrive: "09:00", day: "tomorrow", by: "jarvis" } });
+  assert.equal(setLive.statusCode, 200);
+  assert.deepEqual(nudge.chosen(new Date()), [{ day: dayAfter(londonDayOf(Date.now()), 1), train: setLive.json().plan.nudge.train }]);
+  const noAlerts = await buildRealApp({ logger: false, config: { ...base, leavePlan: { places: [{ name: "Work", stop: "Example Quay", walk: 4 }] }, features: { ...base.features, trainAlerts: false } }, leave: nudge, tramTimetable });
+  assert.equal((await noAlerts.inject({ method: "GET", url: "/leave-plan", headers: goodHeader })).statusCode, 404, "no train alerts, no nudge, nothing to set");
+});

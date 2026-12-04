@@ -12,6 +12,7 @@ import { registerTrainReads, registerTrainWall } from "./train-tools.js";
 import { registerTrainWatch } from "./train-watch-tools.js";
 import { registerRailRadarReads } from "./rail-radar-tools.js";
 import { registerReachReads } from "./reach-tools.js";
+import { registerLeavePlanActions, registerLeavePlanReads } from "./leave-plan-tools.js";
 
 type ReadTool = {
   name: string;
@@ -1072,6 +1073,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerTrainShareReads(server, get);
   registerRailRadarReads(server, get);
   registerReachReads(server, get);
+  registerLeavePlanReads(server, get);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
   if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
   if (wallPages && voiceMore) server.registerTool(wallBackTool.name, { description: wallBackTool.description }, async () => asText(await post("/wall/page/back", { by: "jarvis" })));
@@ -1244,6 +1246,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
     async ({ id }) => asText(await remove(`/countdowns/${id}`)),
   );
   registerSpotifyActions(server, post);
+  registerLeavePlanActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");
   if (!wallPages) registerPinActions(server, post);
   if (!wallPages) registerMapTools(server, post, "claude", places);

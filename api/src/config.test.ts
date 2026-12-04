@@ -1959,3 +1959,22 @@ test("REACH_MAP is left out unless set to on, isn't a switch chore, needs the jo
   assert.throws(() => readConfig({ ...complete, ...on, REACH_TIME: "8am" }), /REACH_TIME/);
   for (const name of ["REACH_MAP"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });
+
+test("LEAVE_PLANNER is left out unless on, isn't a switch chore, needs the nudge, the journey search and the tram timetable, and gives the tram timetable its places' stops", () => {
+  const needs = { LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
+  const off = readConfig({ ...complete, ...needs });
+  assert.ok(!("leavePlan" in off));
+  assert.equal(off.tramTimetable?.places, undefined, "off, the timetable keeps what it kept before");
+  assert.ok(!("leavePlan" in readConfig({ ...complete, ...needs, LEAVE_PLANNER: "off", LEAVE_PLACES: "Work=Far End" })));
+  const on = readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End+4,Gym=Top End" });
+  assert.deepEqual(on.leavePlan, { places: [{ name: "Work", stop: "Far End", walk: 4 }, { name: "Gym", stop: "Top End", walk: 0 }] });
+  assert.deepEqual(on.tramTimetable?.places, ["Far End", "Top End"]);
+  assert.equal(Object.keys(on.features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("LEAVE_PLANNER"));
+  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on" }), { message: "Missing settings in api/.env: LEAVE_PLACES" });
+  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "maybe" }), /must be on or off: LEAVE_PLANNER/);
+  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_NUDGE: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs LEAVE_NUDGE=on/);
+  assert.throws(() => readConfig({ ...complete, ...needs, TRAIN_JOURNEYS: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAIN_JOURNEYS=on/);
+  assert.throws(() => readConfig({ ...complete, ...needs, TRAM_TIMETABLE: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAM_TIMETABLE=on/);
+  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=<Far End>" }), /LEAVE_PLACES \(up to 8 places/);
+});

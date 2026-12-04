@@ -4473,3 +4473,90 @@ dialog::backdrop {
 #tsh-again[hidden] {
   display: none;
 }
+
+.lpl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lpl-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lpl-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+#lpl-place {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+#lpl-found[hidden],
+#lpl-set[hidden] {
+  display: none;
+}
+
+.lpl-head {
+  margin: 12px 0 6px;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.lpl-steps,
+.lpl-chosen {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.lpl-step {
+  display: grid;
+  grid-template-columns: 3.4em 1fr;
+  gap: 8px;
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.lpl-at {
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.lpl-leave,
+.lpl-arrive {
+  border-left-color: var(--accent);
+  font-weight: 700;
+}
+
+.lpl-train,
+.lpl-tram {
+  border-left-color: var(--yellow);
+}
+
+.lpl-change {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+#lpl-set,
+.lpl-clear {
+  min-height: 44px;
+}
+
+.lpl-chosen-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}

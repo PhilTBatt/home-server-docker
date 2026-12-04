@@ -405,6 +405,31 @@
           </div>
         </section>
 
+        <section id="lpl-card" class="card" aria-labelledby="lpl-heading" hidden>
+          <h2 id="lpl-heading" class="card-label">When do I need to leave?</h2>
+          <form id="lpl-form" class="lpl-form">
+            <label for="lpl-place">Where</label>
+            <select id="lpl-place"></select>
+            <div class="lpl-row">
+              <label for="lpl-time">Be there by</label>
+              <input id="lpl-time" type="time" step="60" value="09:00">
+              <label class="lpl-check"><input id="lpl-tomorrow" type="checkbox"> Tomorrow</label>
+            </div>
+            <button type="submit">Work it out</button>
+          </form>
+          <p id="lpl-status" class="small" aria-live="polite"></p>
+          <div id="lpl-found" hidden>
+            <p id="lpl-head" class="lpl-head"></p>
+            <ol id="lpl-steps" class="lpl-steps"></ol>
+            <p id="lpl-nudge" class="small"></p>
+            <button id="lpl-set" type="button" hidden></button>
+            <p id="lpl-note" class="small"></p>
+            <p id="lpl-credit" class="small"></p>
+          </div>
+          <p id="lpl-usual" class="small"></p>
+          <ul id="lpl-chosen" class="lpl-chosen"></ul>
+        </section>
+
         <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
           <h2 id="party-heading" class="card-label">Party mode</h2>
           <p id="party-summary" class="small">Loading...</p>

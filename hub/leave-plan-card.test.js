@@ -1,0 +1,78 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { chosenView, isPlacesReply, isPlanReply, londonDay, planAskOf, planView } from "./leave-plan-card.js";
+
+/** @returns {import("./leave-plan-card.js").PlanReply} */
+function sample() {
+  return {
+    place: "Work",
+    day: "2026-03-10",
+    dayWord: "today",
+    arrive: "09:00",
+    found: true,
+    why: null,
+    leaveHome: "07:16",
+    steps: [
+      { at: "07:16", kind: "leave", text: "Leave home: 12 minutes to walk, then 5 minutes to spare" },
+      { at: "07:28", kind: "station", text: "At Alpha Central" },
+      { at: "07:33", kind: "train", text: "The 07:33 to Hotel Halt, platform 1" },
+      { at: "07:42", kind: "change", text: "Change at Bravo Junction: 5 minutes (you need 5), tight" },
+      { at: "07:47", kind: "train", text: "The 07:35 to Echo Bridge, platform 5, expected 07:47" },
+      { at: "08:00", kind: "off", text: "Into Golf Lane" },
+      { at: "08:40", kind: "tram", text: "The scheduled 08:40 tram from Example Square towards Far End: 40 minutes to change (you need 8)" },
+      { at: "08:55", kind: "stop", text: "At Example Quay" },
+      { at: "08:59", kind: "arrive", text: "At Work after a 4-minute walk, 1 minute early" },
+    ],
+    nudge: { settable: true, why: null, train: "07:33", set: false, chosen: null },
+    credit: "Train times from Realtime Trains (realtimetrains.co.uk)",
+    standIn: true,
+    tram: { stale: false },
+  };
+}
+
+test("a plan reads as one headline, the steps in order, and what the nudge can do with it, saying the trams are scheduled (the credit already says when the trains are made up)", () => {
+  const view = planView(sample());
+  assert.equal(view.head, "Leave at 07:16 for Work by 09:00 today");
+  assert.deepEqual(view.lines.map((line) => line.kind), ["leave", "station", "train", "change", "train", "off", "tram", "stop", "arrive"]);
+  assert.equal(view.nudge, "The leave-now nudge can follow the 07:33 today instead of your usual train.");
+  assert.deepEqual([view.canSet, view.setLabel], [true, "Buzz me for the 07:33"]);
+  assert.equal(view.note, "Trams are TfGM's timetable, not live.");
+  assert.match(planView({ ...sample(), tram: { stale: true } }).note, /over two weeks old/);
+  const set = planView({ ...sample(), nudge: { settable: true, why: null, train: "07:33", set: true, chosen: "07:33" } });
+  assert.deepEqual([set.nudge, set.canSet], ["The leave-now nudge is set to the 07:33 today.", false]);
+  const refused = planView({ ...sample(), dayWord: "tomorrow", nudge: { settable: false, why: "The leave-now nudge only runs on office days in TRAIN_ALERT_DAYS, and that day isn't one", train: "07:33", set: false, chosen: null } });
+  assert.deepEqual([refused.head, refused.canSet], ["Leave at 07:16 for Work by 09:00 tomorrow", false]);
+  assert.match(refused.nudge, /^The nudge can't take it: The leave-now nudge only runs on office days/);
+  const none = planView({ ...sample(), found: false, why: "No scheduled tram gets to Example Quay by then", leaveHome: null, steps: [] });
+  assert.deepEqual([none.head, none.lines, none.nudge, none.canSet], ["Work by 09:00 today: nothing found", [], "No scheduled tram gets to Example Quay by then", false]);
+  const other = planView({ ...sample(), nudge: { settable: true, why: null, train: "07:48", set: false, chosen: "07:33" } });
+  assert.match(other.nudge, /instead of the 07:33/);
+});
+
+test("replies are checked before drawing: places, chosen days, plan fields and step kinds", () => {
+  assert.equal(isPlanReply(sample()), true);
+  for (const bad of [{ ...sample(), leaveHome: "7:16" }, { ...sample(), steps: [{ at: "07:16", kind: "teleport", text: "x" }] }, { ...sample(), nudge: { settable: "yes" } }, { ...sample(), found: true, steps: [] }, { ...sample(), dayWord: "monday" }, null]) assert.equal(isPlanReply(bad), false, JSON.stringify(bad)?.slice(0, 60));
+  assert.equal(isPlacesReply({ places: [{ name: "Work", stop: "Example Quay", walk: 4 }], chosen: [{ day: "2026-03-10", train: "07:33" }] }), true);
+  for (const bad of [{ places: [] }, { places: [{ name: "Work" }], chosen: [] }, { places: [], chosen: [{ day: "2026-03-10", train: "7:33" }] }]) assert.equal(isPlacesReply(bad), false, JSON.stringify(bad));
+});
+
+test("the ask needs a place and a time; the chosen days each get their own way back to the usual train; today is London's day", () => {
+  assert.deepEqual(planAskOf({ place: "Work", arrive: "09:00", tomorrow: true }), { place: "Work", arrive: "09:00", day: "tomorrow" });
+  assert.equal(planAskOf({ place: "", arrive: "09:00", tomorrow: false }), "Pick a place.");
+  assert.equal(planAskOf({ place: "Work", arrive: "", tomorrow: false }), "Pick when you need to be there.");
+  assert.deepEqual(chosenView([], "2026-03-10"), { empty: "The nudge follows your usual train.", rows: [] });
+  assert.deepEqual(chosenView([{ day: "2026-03-10", train: "07:33" }, { day: "2026-03-11", train: "07:48" }], "2026-03-10"), { empty: "", rows: [{ day: "today", text: "Today: the nudge follows the 07:33." }, { day: "tomorrow", text: "Tomorrow: the nudge follows the 07:48." }] });
+  assert.equal(londonDay(new Date("2026-07-01T23:30:00Z")), "2026-07-02", "half eleven UTC in summer is already tomorrow in London");
+});
+
+test("the card is on the Home tab, hidden until the hub says it's on, with its classes all lpl-", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /<section id="lpl-card" class="card" aria-labelledby="lpl-heading" hidden>/);
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  const ours = css.slice(css.indexOf(".lpl-form"));
+  assert.ok([...ours.matchAll(/^\.([a-z0-9-]+)/gm)].every((match) => match[1].startsWith("lpl-")));
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /showLeavePlan\(features\.leavePlan === true\);/);
+});

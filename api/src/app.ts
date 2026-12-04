@@ -61,6 +61,8 @@ import { createReach, pageWaitMs, type Reach } from "./modules/reach/reach.js";
 import { reachRoutes } from "./modules/reach/routes.js";
 import { tramLegsOf } from "./modules/reach/trams.js";
 import { reachPage } from "./modules/reach/view.js";
+import { leavePlanRoutes } from "./modules/leaveplan/routes.js";
+import { leavePlannerFor } from "./modules/leaveplan/wire.js";
 import { expiry } from "./modules/expiry/routes.js";
 import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
@@ -805,6 +807,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   const journeySearch = trainExplorer === undefined || explorerSettings?.journeys !== true ? undefined : (options.journeySearch ?? createJourneySearch(trainExplorer.client, { changeMinutes: options.config.trains.journey?.walk, log: (facts) => app.log.info({ trainJourneys: facts }, "the journey search") }));
   app.register(journeyRoutes, { prefix: "/train-explorer/journeys", search: journeySearch, openWall: openTrainPage });
   const explorerWallPage = trainExplorer === undefined ? undefined : createTrainPage(trainExplorer, journeySearch);
+  app.register(leavePlanRoutes, { prefix: "/leave-plan", planner: leavePlannerFor(options.config, journeySearch, tramTimetable, leaveNudge, (facts) => app.log.info({ leavePlan: facts }, "when to leave")) });
   if (explorerWall && explorerWallPage !== undefined) pageDetails.trainrun = async () => explorerWallPage(guestNow());
   const trainShare = trainExplorer === undefined || options.config.trainShare === undefined ? undefined : createTrainShare(trainExplorer, { view: options.config.trainShare.view, taps: shareTaps, ways: boardWaysFor({ trains: options.config.trains, alerts: options.config.trainAlerts, home: options.config.trainWatch?.home ?? null }), log: (facts) => app.log.info({ trainShare: facts }, "share my train") });
   app.register(trainShareRoutes, { prefix: "/train-share", share: trainShare, guest: () => guestNow() });

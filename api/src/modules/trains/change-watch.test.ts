@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
 import type { AlertSettings } from "./alerts.js";
-import { changeWatch, chooseWatch, createChangeWatch, createOnBoard, followBoarded, pickBoarded, readLeaves, tapKeptMs, type Boarded, type WatchKept } from "./change-watch.js";
+import { changeWatch, chooseWatch, usualOf, createChangeWatch, createOnBoard, followBoarded, pickBoarded, readLeaves, tapKeptMs, type Boarded, type WatchKept } from "./change-watch.js";
 import { journeysFrom, type FirstLeg, type JourneyBoards, type SecondLeg } from "./journeys.js";
 
 const settings: AlertSettings = { days: ["mon", "wed"], start: 8 * 60, end: 8 * 60 + 40, reminder: 7 * 60 + 45 };
@@ -144,4 +144,16 @@ test("the 06:58 repro: a tap with no train named starts the walk's length after 
   assert.equal(pickBoarded(inside, at("06:58"), tap, undefined, 12)?.leaves, "07:14", "without LEAVE_TRAIN, the first he can walk to");
   assert.equal(pickBoarded(inside, at("06:58"), tap, "07:29", 0)?.leaves, "07:29", "the usual train wins over an earlier one he could reach");
   assert.equal(pickBoarded(inside, at("07:05"), { at: 0, minutes: at("07:05"), leaves: null }, "07:14", 12)?.leaves, "07:29", "too late for the usual: the next he can reach");
+});
+
+test("the usual train can be a setting or asked each time, so the change watch follows a train the leave planner chose for the day", () => {
+  assert.equal(usualOf(undefined), undefined);
+  assert.equal(usualOf("08:03"), "08:03");
+  let chosen = "08:03";
+  const follow = () => chosen;
+  assert.equal(usualOf(follow), "08:03");
+  chosen = "07:45";
+  assert.equal(usualOf(follow), "07:45");
+  const inside = journeysFrom(boards([first("07:45", "07:54"), first("08:03", "08:12")]), 3, at("07:30"), 10).journeys;
+  assert.equal(pickBoarded(inside, at("08:05"), null, usualOf(follow))?.leaves, "07:45", "with no tap he's taken to be on the chosen train");
 });

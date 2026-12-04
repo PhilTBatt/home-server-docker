@@ -114,12 +114,18 @@ export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: numb
   return { lines, cancelled: false, boarded: { ...boarded, platform: leg.platform ?? boarded.platform }, done: false };
 }
 
-export function changeWatch(settings: AlertSettings, boards: () => Promise<JourneyBoards>, walk: number, onBoard: OnBoard, clock: () => Date = () => new Date(), usual?: string, walkTo = 0): Watch<JourneyBoards, WatchKept> {
+export type UsualTrain = string | (() => string | undefined);
+
+export function usualOf(usual: UsualTrain | undefined): string | undefined {
+  return typeof usual === "function" ? usual() : usual;
+}
+
+export function changeWatch(settings: AlertSettings, boards: () => Promise<JourneyBoards>, walk: number, onBoard: OnBoard, clock: () => Date = () => new Date(), usual?: UsualTrain, walkTo = 0): Watch<JourneyBoards, WatchKept> {
   const base = journeyWatch(settings, boards, walk);
   const insideOf = (seen: JourneyBoards, now: number) => journeysFrom(seen, walk, now, alertRows).journeys.filter((journey) => inWindow(firstOf(journey), settings));
   const boardOn = (seen: JourneyBoards, kept: JourneyKept, now: number, tap: Tap | null): Boarded | null => {
     const inside = insideOf(seen, now);
-    const chosen = pickBoarded(inside, now, tap, usual, walkTo);
+    const chosen = pickBoarded(inside, now, tap, usualOf(usual), walkTo);
     if (chosen === null) return null;
     const key = trainKeys(inside.map(firstOf))[inside.indexOf(chosen)];
     const link = kept.links.get(key);
@@ -164,7 +170,7 @@ export function changeWatch(settings: AlertSettings, boards: () => Promise<Journ
   };
 }
 
-export function createChangeWatch(options: AlertHooks & { boards: () => Promise<JourneyBoards>; walk: number; onBoard: OnBoard; clock?: () => Date; usual?: string; walkTo?: number }) {
+export function createChangeWatch(options: AlertHooks & { boards: () => Promise<JourneyBoards>; walk: number; onBoard: OnBoard; clock?: () => Date; usual?: UsualTrain; walkTo?: number }) {
   return createAlerts({ ...options, watch: changeWatch(options.settings, options.boards, options.walk, options.onBoard, options.clock, options.usual, options.walkTo) });
 }
 

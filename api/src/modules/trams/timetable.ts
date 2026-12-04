@@ -5,6 +5,7 @@ import { clockText, londonNow } from "../trains/alerts.js";
 import type { Tram, TramBoard, TramsView } from "./board.js";
 import { buildTimetable, mostServiceDates, type Service, type Timetable, type TimetableWay } from "./gtfs.js";
 import { isNetwork, type NetworkFacts } from "./network.js";
+import { isPlaceWays, samePlaces } from "./places.js";
 import type { StopPair, TimetableSettings } from "./settings.js";
 import { entryLines, entryNamed, zipEntries } from "./zip.js";
 
@@ -50,7 +51,7 @@ function isWay(value: unknown): value is TimetableWay | null {
 
 export function isTimetable(value: unknown): value is Timetable {
   if (!isObject(value) || value.version !== 1 || typeof value.built !== "string" || !Number.isFinite(Date.parse(value.built)) || !isObject(value.services) || !Array.isArray(value.stops) || typeof value.trips !== "number") return false;
-  return Object.values(value.services).every(isService) && isWay(value.out) && isWay(value.home) && value.stops.every((one) => typeof one === "string") && (value.network === undefined || isNetwork(value.network));
+  return Object.values(value.services).every(isService) && isWay(value.out) && isWay(value.home) && value.stops.every((one) => typeof one === "string") && (value.network === undefined || isNetwork(value.network)) && (value.places === undefined || isPlaceWays(value.places));
 }
 
 function samePair(way: TimetableWay | null, pair: StopPair | null): boolean {
@@ -58,8 +59,8 @@ function samePair(way: TimetableWay | null, pair: StopPair | null): boolean {
   return way.from.toLowerCase() === pair.from.toLowerCase() && way.to.toLowerCase() === pair.to.toLowerCase();
 }
 
-export function matches(timetable: Timetable, settings: Pick<TimetableSettings, "out" | "home" | "network">): boolean {
-  return samePair(timetable.out, settings.out) && samePair(timetable.home, settings.home) && (timetable.network !== undefined) === (settings.network === true);
+export function matches(timetable: Timetable, settings: Pick<TimetableSettings, "out" | "home" | "network" | "places">): boolean {
+  return samePair(timetable.out, settings.out) && samePair(timetable.home, settings.home) && (timetable.network !== undefined) === (settings.network === true) && samePlaces(timetable.places, settings.places);
 }
 
 function compact(day: string): string {
@@ -180,7 +181,7 @@ export async function download(settings: Pick<TimetableSettings, "url">, file: s
   return bytes;
 }
 
-export async function readZip(file: string, settings: Pick<TimetableSettings, "out" | "home" | "network">, now: Date, told?: (facts: NetworkFacts) => void): Promise<Timetable> {
+export async function readZip(file: string, settings: Pick<TimetableSettings, "out" | "home" | "network" | "places">, now: Date, told?: (facts: NetworkFacts) => void): Promise<Timetable> {
   const entries = await zipEntries(file);
   return buildTimetable(
     (name) => {
@@ -243,7 +244,7 @@ export function createTramTimetable(options: { settings: TimetableSettings; dir?
       await chmod(temporary, 0o600);
       await rename(temporary, file);
       tried = { at: now.getTime(), failed: null };
-      options.log?.info?.({ step: "downloaded", bytes, trips: timetable.trips, out: timetable.out?.trams.length ?? 0, home: timetable.home?.trams.length ?? 0, ms: Math.round(clock() - started) }, "tram timetable downloaded");
+      options.log?.info?.({ step: "downloaded", bytes, trips: timetable.trips, out: timetable.out?.trams.length ?? 0, home: timetable.home?.trams.length ?? 0, ...(timetable.places === undefined ? {} : { places: timetable.places.length }), ms: Math.round(clock() - started) }, "tram timetable downloaded");
       return true;
     } catch (error) {
       tried = { at: now.getTime(), failed: reasonOf(error) };
