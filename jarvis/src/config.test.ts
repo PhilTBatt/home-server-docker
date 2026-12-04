@@ -825,3 +825,9 @@ test("JARVIS_SHORT_SPOKEN is off unless set to on, and anything else stops Jarvi
   assert.equal(readConfig({ ...base, JARVIS_SHORT_SPOKEN: "on" }).shortSpoken, true);
   assert.throws(() => readConfig({ ...base, JARVIS_SHORT_SPOKEN: "short" }), /JARVIS_SHORT_SPOKEN must be on or off, not "short"/);
 });
+
+test("JARVIS_SAY_AGAIN is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).sayAgain, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_SAY_AGAIN: "on" }).sayAgain, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_SAY_AGAIN: "twice" }), /JARVIS_SAY_AGAIN must be on or off, not "twice"/);
+});

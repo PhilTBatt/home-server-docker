@@ -88,7 +88,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; cantDo?: CantDo[]; reply?: string; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -152,6 +152,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     ...(options.follows === undefined ? {} : { followUp: { seconds: 6, ask: (seconds?: number) => void options.follows?.push(seconds ?? null), gapMs: 0 } }),
     ...(options.listen === undefined ? {} : { morningListen: options.listen }),
     ...(options.missed === true ? { missed: { hubTools: true } } : {}),
+    ...(options.sayAgain === true ? { sayAgain: true as const } : {}),
     ...(options.cantDo === undefined ? {} : { cantDo: { add: async (entry: CantDo) => void options.cantDo?.push(entry), all: async () => [...(options.cantDo ?? [])], clear: async () => void options.cantDo?.splice(0) } }),
     ...(options.news === undefined ? {} : { whatsNew: { things: options.news.things, unseen: () => options.news?.things.filter((thing) => !seenNews.has(thing.text)) ?? [], markSeen: async (said: readonly NewThing[]) => void (options.news && (options.news.told++, said.forEach((thing) => seenNews.add(thing.text)))), events: whatsNewNews.items } }),
     ...(options.due === undefined ? {} : { reminders: { news: { events: reminderNews.items, take: () => options.due?.splice(0) ?? [] }, hub: { answer: async () => {} } } }),
@@ -646,5 +647,26 @@ test("nothing goes on the can't-do list in guest mode", { timeout: 5_000 }, asyn
   await settled();
   await chat.type("Open the garage");
   assert.equal(kept.length, 0);
+  await chat.end();
+});
+
+test("with JARVIS_SAY_AGAIN on, \"say that again\" repeats the last thing he said, his own line or Claude's answer, without asking Claude", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ sayAgain: true, reply: "The bins go out tonight." });
+  await settled();
+  await chat.say("Hey Jarvis, say that again");
+  assert.ok(chat.output().includes("Jarvis: I haven't said anything yet.\n"), chat.output());
+  chat.finishAll();
+  await chat.morning("speaking", 1);
+  chat.finishAll();
+  await chat.say("Pardon?");
+  assert.equal(chat.output().split("From Northgate: the 07:14 is on time.").length, 3, "the morning line, then again");
+  chat.finishAll();
+  await chat.type("When are the bins?");
+  chat.finishAll();
+  await chat.say("Say that again");
+  chat.finishAll();
+  await chat.say("Say that again");
+  assert.equal(chat.output().split("The bins go out tonight.").length, 4, "the answer, then twice more");
+  assert.equal(chat.asked.length, 1, "only the real question went to Claude");
   await chat.end();
 });
