@@ -142,6 +142,8 @@ print(services["caddy"]["environment"].get("LOCATION_LAN"), repr(services["api"]
   rm -rf "$try"
 fi
 
+check "the hub's https site never compresses, so the map's file is read in exact byte ranges" "0" "$(grep -cE '^[[:space:]]*encode' <<< "$secure")"
+check "and the map's own folder isn't hidden, so the file and its fonts are served" "0" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cE ' map( |$)| tiles( |$)| fonts( |$)')"
 check "api.home still answers on plain http for the server's own scripts" "1" "$(grep -cx 'http://api.home, https://api.home {' "$caddyfile")"
 
 sandbox=$(site "https://sandbox.home")

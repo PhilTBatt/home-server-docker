@@ -12,7 +12,7 @@
     "checkJs": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "types": []
+    "types": ["geojson"]
   },
   "include": ["src"]
 }

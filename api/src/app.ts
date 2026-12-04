@@ -148,6 +148,7 @@ import { createHouseMap, type HouseMap } from "./modules/housemap/housemap.js";
 import { houseMapRoutes } from "./modules/housemap/routes.js";
 import { createRoomTwin, type RoomTwin } from "./modules/roomtwin/roomtwin.js";
 import { roomTwinRoutes } from "./modules/roomtwin/routes.js";
+import { mapPage } from "./modules/wall/map-page.js";
 import { createSteam } from "./modules/steam/read.js";
 import { steam } from "./modules/steam/routes.js";
 import type { Steam } from "./modules/steam/types.js";
@@ -725,6 +726,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
     },
     goodnight: goodnightRead === undefined || !features.wall || options.config.wall.preact !== true ? undefined : async () => goodnightRead(new Date()),
     departures: stationWall && stationBoards !== undefined ? async () => departuresWallPage(stationBoards, guestNow(), new Date()) : undefined,
+    map: features.wall && options.config.wall.map === true ? async () => mapPage() : undefined,
     security: async () => securityRead(),
   };
   const desk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);

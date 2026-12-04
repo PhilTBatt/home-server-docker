@@ -5,7 +5,7 @@ How to get files back from the restic backups. The parts marked "tested" were do
 ## What's in a backup
 - `~/docker`, including every `.env` file and Caddy's `caddy/data` (so the HTTPS root certificate comes back too, and devices keep trusting it).
 - `~/hub-memory`, `~/.claude` and `~/.claude.json`.
-- Not media, and not `jellyfin/cache`.
+- Not media, not `jellyfin/cache`, and not the map's file in `hub/map/tiles/`, which can be made again (README, The map).
 
 ## What you need
 - restic: `sudo apt install restic`.

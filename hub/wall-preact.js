@@ -31,6 +31,7 @@ export const preactFolder = "./dist/";
  * @typedef {import("./wall-diagnostics.js").DiagnosticsView} DiagnosticsView
  * @typedef {{ drawDiagnostics: (box: HTMLElement, view: DiagnosticsView) => void, forgetDiagnostics: (box: HTMLElement) => void }} DiagnosticsDrawer
  * @typedef {{ drawRoomTwin: (box: HTMLElement, view: import("./room-twin.js").RoomWallView) => void, forgetRoomTwin: (box: HTMLElement) => void }} RoomDrawer
+ * @typedef {{ drawGeo: (box: HTMLElement, view: import("./wall-geo.js").GeoPageView) => void, forgetGeo: (box: HTMLElement) => void }} GeoDrawer
  * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
@@ -345,4 +346,12 @@ export function isCanvasDrawer(views) {
  */
 export function isClaudePageDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawClaudePage?: unknown }} */ (views).drawClaudePage) === "function" && typeof (/** @type {{ forgetClaudePage?: unknown }} */ (views).forgetClaudePage) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is GeoDrawer}
+ */
+export function isGeoDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawGeo?: unknown }} */ (views).drawGeo) === "function" && typeof (/** @type {{ forgetGeo?: unknown }} */ (views).forgetGeo) === "function";
 }

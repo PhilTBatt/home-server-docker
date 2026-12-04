@@ -99,7 +99,7 @@ test("the page's words go in as text, never as markup", async () => {
 
 test("the build makes one minified ES module per page for es2020 into the git-ignored dist folder, with no source maps, and JSX from Preact's own runtime", () => {
   const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
-  assert.deepEqual(pkg.devDependencies, { esbuild: "0.28.2", preact: "11.2.0", three: "0.187.0" });
+  assert.deepEqual(pkg.devDependencies, { esbuild: "0.28.2", "maplibre-gl": "6.20.0", pmtiles: "4.5.0", preact: "11.2.0", three: "0.187.0" });
   assert.equal("dependencies" in pkg, false);
   for (const name of ["build", "watch"]) {
     const script = pkg.scripts[name];

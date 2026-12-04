@@ -1,0 +1,35 @@
+# 0203. The map base: MapLibre GL JS and a self-hosted Protomaps file, with nothing fetched from outside
+
+- Date: 2026-12-03
+- Status: proposed
+
+## Context
+The trains, the trams, the day map and the planes all want a real map under them. Phil chose MapLibre GL JS with a Protomaps map file of the UK (handoff, 3 Dec: "the dark vector maps are cool ... free forever"), and said yes to the packages `maplibre-gl` and `pmtiles`. A web map normally reaches out to other sites three ways: the tiles, the fonts its labels are drawn with (glyphs), and its icons (a sprite sheet). Protomaps' own examples load fonts and sprites from `protomaps.github.io`, and any of those would tell another site that the hub opened a map, and often which part of it. The hub's pages run under a strict content security policy (record 0084) that allows nothing from another site, no `blob:` and no `eval`. Patch 210 adds the base: one reusable map component and a wall page, `map`, behind `WALL_MAP`, off by default.
+
+## Options considered
+- **Where the tiles come from**: one `.pmtiles` file of the UK on the server's own disk (chosen), made once from Protomaps' daily world build with `pmtiles extract` and read by the browser in byte ranges from Caddy. Not chosen: Protomaps' hosted API (needs a key, and every view goes to them); OpenStreetMap's own tile servers (their usage policy discourages this kind of use, and every view goes to them); Google Maps (ruled out by Phil).
+- **How to make the file**: Phil chose a one-off `docker run --rm protomaps/go-pmtiles:v1.30.1 extract ...` (BSD-3-Clause, Protomaps' own image, distroless, about 15 MB), with `--dry-run` first to show the size, so nothing is installed on the server. That run is the only outside connection, made by hand from the server's shell to `build.protomaps.com`, never by the hub. A ready-made UK file from another site was not chosen: no source as trustworthy as Protomaps' own builds was found.
+- **Where the file lives**: `hub/map/tiles/uk.pmtiles`, git-ignored, so Caddy's existing read-only mount of `hub/` serves it with no compose change and no new mount. A separate folder with its own mount was cleaner but needs Caddy recreated and a compose change for no gain. The backup leaves the folder out (it can be made again), so restic doesn't copy a gigabyte-sized file every night.
+- **Fonts**: three ranges of Noto Sans Medium (Latin, Latin Extended-A, general punctuation; about 270 kB), downloaded once from Protomaps' `basemaps-assets` and committed in `hub/map/fonts/` with their SIL Open Font License. Not chosen: all 256 ranges (about 20 MB for characters a UK map doesn't use); two weights (Regular and Medium); loading them from `protomaps.github.io`. A character outside the three ranges is drawn as nothing.
+- **Icons**: none. The style has no icon or pattern layers, so it has no sprite and MapLibre never asks for one. Protomaps' sprites are MIT-licensed (from tangrams/icons) and can be added the same way later if a page needs icons.
+- **Style layers**: written here (`hub/wall-geo.js`, about 25 layers, the wall's own colours: black sea, thin glowing coast, motorways and railways, bright city names with a black halo) rather than adding `@protomaps/basemaps` 5.7.2 (BSD-3-Clause), a third package that would give about 100 layers in its own colours, which would need overriding anyway to match the wall. The case for it: it follows Protomaps' tile schema exactly as it changes, where the hand-written layers name Protomaps' v4 layers and fields (`earth`, `water`, `roads`, `places`, `kind`, `population_rank`, `min_zoom`...) as they were in December 2026.
+- **The content security policy**: unchanged. MapLibre 6 makes its tile worker from a file (`maplibre-gl-worker.mjs`), which the build copies into `hub/dist/` and the component names with `setWorkerUrl`, so `worker-src 'self'` covers it with no `blob:`. Fonts and tiles are read with `fetch` from the hub (`connect-src 'self'`), and with no sprite there are no images. The rehearsal ran under the policy as a real header and showed no violation and no request to any other host.
+- **Bundling**: through the hub's existing esbuild step (record 0145), with MapLibre and pmtiles in a chunk of their own that is only loaded, by a dynamic `import()`, when a map is actually made. The map page itself costs a few kB before that.
+
+## Decision
+The hub draws maps with MapLibre GL JS 6.20.0 and pmtiles 4.5.0 (both BSD-3-Clause, pinned exactly) from one UK file on its own disk, with its own fonts and no icons, under the unchanged policy. The wall's `map` page needs `WALL_MAP=on` (with `WALL=on` and `WALL_PREACT=on`), off by default.
+
+## Confidence and the case against
+Confident the map makes no outside request: the style has only the hub's own addresses (a test checks every address in it), the policy would block anything else, and the headless rehearsal with the policy saw requests to the hub alone. Less sure how the projector copes: MapLibre needs WebGL, its chunk is about 1.1 MB (300 kB gzipped) plus a 560 kB worker (160 kB gzipped), and Caddy doesn't compress the hub's files, so the first open downloads about 1.7 MB over Wi-Fi; the page draws once and holds still (no animation), at one pixel per pixel, and lets the WebGL context go when it shuts.
+
+The case against:
+- **A big body of outside code on any screen that opens a map.** MapLibre pulls in 25 small packages (MIT, ISC, BSD and one MIT-or-Apache-2.0, none with install scripts). Pinned, installed with `--ignore-scripts`, run only in the browser and only on pages that make a map; the policy still stops it loading or sending anything outside.
+- **WebGL in the wall's browser**, as for the room in 3D (record 0170): a bigger surface than the hub's other pages. Only pages that make a map load it.
+- **The file goes stale.** It's a snapshot of OpenStreetMap on the day it was made; refreshing it is a manual re-run of the same command. Roads and railways change slowly, so the README suggests about twice a year.
+- **The tile schema can change.** A Protomaps build after a major version could rename layers or fields, and the hand-written style would quietly draw less. The extract command names a daily build, and `pmtiles show` prints the schema version, which the steps check.
+
+## Consequences
+- Later patches draw on the map through `createGeoMap` in `hub/src/geo-map.ts` (pins, lines and areas in named overlays, fitted to the file or to the shapes), never by importing MapLibre themselves; a test fails if any other file imports it.
+- Anything that loads tiles, fonts or icons from another site, or loosens the policy for the map (`blob:`, `data:` or another host), needs its own record.
+- Moving MapLibre or pmtiles to another version means changing `hub/package.json` and its lock file, checking the worker file's name still matches, and rehearsing again under the policy.
+- Putting a place of Phil's on the map (home, the office) is a later patch's decision: the base map draws only the file, and no coordinates are in the repo.

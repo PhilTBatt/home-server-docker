@@ -138,6 +138,7 @@ export type WallSettings = {
   pins?: true;
   roomTwin?: true;
   glow?: GlowLevel;
+  map?: true;
 };
 
 export type CatchUpSettings = {
@@ -524,6 +525,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (readChoice("WALL_ROOM_TWIN", ["off", "on"] as const, false) === "on") {
     if (!roomTwinOn || !features.wall || wall.preact !== true) notAllowed.push("WALL_ROOM_TWIN (on needs ROOM_TWIN=on, WALL=on and WALL_PREACT=on too)");
     else wall.roomTwin = true;
+  }
+  if (readChoice("WALL_MAP", ["off", "on"] as const, false) === "on") {
+    if (!features.wall || wall.preact !== true) notAllowed.push("WALL_MAP (on needs WALL=on and WALL_PREACT=on too)");
+    else wall.map = true;
   }
   if (readChoice("WALL_GAME_CARD", ["off", "on"] as const, false) === "on") wall.gameCard = true;
   if (readChoice("WALL_GAMES_R9", ["off", "on"] as const, false) === "on") wall.gamesR9 = true;
