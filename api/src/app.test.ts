@@ -3445,3 +3445,23 @@ test("with TRAIN_EXPLORER off its routes are 404s, the page isn't listed and not
   assert.equal((await noWall.inject({ method: "GET", url: "/train-explorer/run?from=XAC&at=12:33", headers: goodHeader })).statusCode, 200, "the run needs no wall");
   assert.equal((await noWall.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XAC", at: "12:33" } })).statusCode, 404, "putting it up does");
 });
+
+test("the journey search needs TRAIN_JOURNEYS as well as the explorer: off, its routes are 404s and the phone isn't offered it; on, the hub's token searches, the wall's can't, and journeys put up show on the train explorer's page", async () => {
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const preactOn = { ...config, wall: { ...config.wall, preact: true as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const explorerOnly = await buildRealApp({ logger: false, config: { ...preactOn, trainExplorer: { standIn: true, token: "", tokenKind: "access" } }, wallSources: sources });
+  assert.equal((await explorerOnly.inject({ method: "GET", url: "/train-explorer/journeys?from=XAC&to=XGL&leave=12:00", headers: goodHeader })).statusCode, 404);
+  assert.equal((await explorerOnly.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainJourneys, undefined);
+  const on = await buildRealApp({ logger: false, config: { ...preactOn, trainExplorer: { standIn: true, token: "", tokenKind: "access", journeys: true } }, wallSources: sources });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainJourneys, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/train-explorer/journeys?from=XAC&to=XGL&leave=12:00&day=tomorrow", ...auth })).statusCode, 401);
+  const found = await on.inject({ method: "GET", url: "/train-explorer/journeys?from=Alpha%20Central&to=Golf%20Lane&leave=12:00&day=tomorrow", headers: goodHeader });
+  assert.equal(found.statusCode, 200);
+  assert.ok(found.json().options.length > 0 && found.json().options[0].changes === 1);
+  assert.equal((await on.inject({ method: "POST", url: "/train-explorer/journeys/show", ...wall, payload: { from: "XAC", to: "XGL", leave: "12:00", day: "tomorrow" } })).statusCode, 401);
+  const shown = await on.inject({ method: "POST", url: "/train-explorer/journeys/show", headers: goodHeader, payload: { from: "XAC", to: "XGL", leave: "12:00", day: "tomorrow", by: "jarvis" } });
+  assert.equal(shown.statusCode, 200);
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/trainrun", ...wall })).json().details;
+  assert.deepEqual([details.kind, details.state, details.train, details.journeys.from, details.journeys.to, details.journeys.day], ["trainrun", "ok", null, "Alpha Central", "Golf Lane", "tomorrow"]);
+});

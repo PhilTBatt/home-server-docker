@@ -72,6 +72,10 @@ test("RTT's settings: off unless TRAIN_EXPLORER=on, the stand-in only with it on
   assert.deepEqual(readRtt({ TRAIN_EXPLORER: "on", RTT_TOKEN: token, RTT_TOKEN_KIND: "refresh" }).settings, { standIn: false, token, tokenKind: "refresh" });
   assert.deepEqual(readRtt({ TRAIN_EXPLORER: "off", TRAIN_EXPLORER_STANDIN: "on" }).notAllowed, ["TRAIN_EXPLORER_STANDIN (on needs TRAIN_EXPLORER=on too)"]);
   assert.deepEqual(readRtt({ TRAIN_EXPLORER: "yes" }).notAllowed, ["TRAIN_EXPLORER (off or on)"]);
+  assert.deepEqual(readRtt({ TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on" }).settings, { standIn: true, token: "", tokenKind: "access", journeys: true }, "the journey search rides on the explorer's switch");
+  assert.equal("journeys" in (readRtt({ TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "off" }).settings ?? {}), false);
+  assert.deepEqual(readRtt({ TRAIN_JOURNEYS: "on" }).notAllowed, ["TRAIN_JOURNEYS (on needs TRAIN_EXPLORER=on too)"]);
+  assert.deepEqual(readRtt({ TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "yes" }).notAllowed, ["TRAIN_JOURNEYS (off or on)"]);
   assert.deepEqual(readRtt({ TRAIN_EXPLORER: "on", RTT_TOKEN: token, RTT_TOKEN_KIND: "long" }).notAllowed, ["RTT_TOKEN_KIND (access or refresh, as Realtime Trains' portal says you hold)"]);
   const bad = readRtt({ TRAIN_EXPLORER: "on", RTT_TOKEN: "has spaces in it, not a token" });
   assert.equal(bad.settings, null);

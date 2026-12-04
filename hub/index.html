@@ -338,6 +338,54 @@
           </div>
         </section>
 
+        <section id="jny-card" class="card" aria-labelledby="jny-heading" hidden>
+          <h2 id="jny-heading" class="card-label">From A to B</h2>
+          <form id="jny-form" class="jny-form">
+            <label for="jny-from">From (a station's name or code)</label>
+            <input id="jny-from" maxlength="60" autocomplete="off" spellcheck="false">
+            <label for="jny-to">To</label>
+            <input id="jny-to" maxlength="60" autocomplete="off" spellcheck="false">
+            <div class="jny-row">
+              <select id="jny-mode" aria-label="Leaving after or arriving by">
+                <option value="leave">Leaving after</option>
+                <option value="arrive">Arriving by</option>
+              </select>
+              <input id="jny-time" type="time" step="60" aria-label="Time">
+              <label class="jny-check"><input id="jny-tomorrow" type="checkbox"> Tomorrow</label>
+            </div>
+            <div class="jny-row">
+              <label for="jny-change">Minutes to change trains</label>
+              <input id="jny-change" class="jny-minutes" type="number" min="1" max="30" step="1" inputmode="numeric">
+            </div>
+            <div class="jny-buttons">
+              <button type="submit">Find journeys</button>
+              <button id="jny-wall" type="button">On the wall</button>
+            </div>
+          </form>
+          <p id="jny-status" class="small" aria-live="polite"></p>
+          <div id="jny-found" hidden>
+            <p id="jny-head" class="jny-head"></p>
+            <p id="jny-empty" class="small"></p>
+            <div id="jny-options" class="jny-options"></div>
+            <p class="small">Tap a stop to see what else calls there soon.</p>
+            <p id="jny-searched" class="small"></p>
+            <p id="jny-misses" class="small"></p>
+            <p id="jny-credit" class="small jny-credit"></p>
+          </div>
+          <div id="jny-chain" class="jny-chain" hidden>
+            <h3 class="jny-title">Your chain</h3>
+            <ol id="jny-chain-list" class="jny-chain-list"></ol>
+            <ol id="jny-run" class="jny-run"></ol>
+            <button id="jny-chain-clear" type="button">Start again</button>
+          </div>
+          <div id="jny-soon" class="jny-soon" hidden>
+            <h3 id="jny-soon-title" class="jny-title"></h3>
+            <p id="jny-soon-note" class="small"></p>
+            <ol id="jny-soon-list" class="jny-soon-list"></ol>
+            <button id="jny-soon-close" type="button">Close</button>
+          </div>
+        </section>
+
         <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
           <h2 id="party-heading" class="card-label">Party mode</h2>
           <p id="party-summary" class="small">Loading...</p>

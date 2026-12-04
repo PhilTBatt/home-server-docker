@@ -27,7 +27,7 @@ test("an MCP server started by Jarvis himself gets the token and the actions set
 });
 
 test("Jarvis knows the hub's read tools and actions by name, Spotify's among them, and accepts the actions only when they're on", () => {
-  assert.deepEqual(hubReadTools, ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_house_sounds", "get_parts", "get_tvs", "get_goodnight", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", "get_deliveries", "get_page_sets", "get_wall_pin", "get_lockdown", "get_trams", "get_planes", "get_bins", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", "get_lab_notebook", "get_party", "get_station_board", "get_countdowns", "get_screens", "get_tram_radar", "get_train_run", "get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
+  assert.deepEqual(hubReadTools, ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_house_sounds", "get_parts", "get_tvs", "get_goodnight", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", "get_deliveries", "get_page_sets", "get_wall_pin", "get_lockdown", "get_trams", "get_planes", "get_bins", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", "get_lab_notebook", "get_party", "get_station_board", "get_countdowns", "get_screens", "get_tram_radar", "get_train_run", "get_journeys", "get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicReadTools, ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicControls, ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer", "party_skip_vote"]);
   assert.deepEqual(hubMusicChanges, ["spotify_playlist_add", "spotify_save"]);
@@ -493,17 +493,17 @@ test("run_chore for a switch says which of the hub's switches, which way, and th
 test("with the wall's pages on, the hub's MCP server is told to give open_wall_page, and show_cards only with the hub's built pages on too; neither needs a yes or is an action", () => {
   const paged = { ...hubServerFor("t"), wallPages: true };
   const built = { ...paged, builtPages: true };
-  assert.deepEqual(hubWallTools, ["open_wall_page", "show_library_title", "show_station_board", "show_train_run"]);
+  assert.deepEqual(hubWallTools, ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys"]);
   assert.deepEqual(hubBuiltTools, ["show_cards"]);
   assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
   assert.deepEqual(actionsEnv(built), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on" });
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false, builtPages: true }), { MCP_ACTIONS: "off" }, "built pages mean nothing without the wall's pages");
   assert.deepEqual(hubServerEnv({ ...hubServerFor("t", true), wallPages: true }), { API_TOKEN: "t", MCP_ACTIONS: "on", MCP_WALL_PAGES: "on" });
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false }), { MCP_ACTIONS: "off" }, "off, the server isn't told at all, so it uses its own default, off");
-  assert.deepEqual(allowedHubTools(paged), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run"]);
-  assert.deepEqual(allowedHubTools(built), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_cards"]);
-  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, builtPages: true }), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_cards", ...hubNoYesTools, ...hubActionTools]);
-  for (const tool of ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_cards"]) {
+  assert.deepEqual(allowedHubTools(paged), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys"]);
+  assert.deepEqual(allowedHubTools(built), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_cards"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, builtPages: true }), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_cards", ...hubNoYesTools, ...hubActionTools]);
+  for (const tool of ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_cards"]) {
     assert.equal(isHubAction(tool), false, tool);
     assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);
   }
@@ -516,11 +516,11 @@ test("with voice more on, open_wall_page_for and wall_back come only with the wa
   assert.deepEqual(actionsEnv(more), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on" });
   assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }, "off, the server isn't told");
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), voiceMore: true }), { MCP_ACTIONS: "off" }, "nothing without the wall's pages");
-  assert.deepEqual(allowedHubTools(more), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "open_wall_page_for", "wall_back"]);
+  assert.deepEqual(allowedHubTools(more), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "open_wall_page_for", "wall_back"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t"), voiceMore: true }), hubReadTools);
-  assert.deepEqual(allowedHubTools(paged), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run"]);
-  assert.deepEqual(hubWallToolsFor({ wallPages: true, builtPages: true, voiceMore: true }), ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_cards", "open_wall_page_for", "wall_back"]);
-  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, voiceMore: true }), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "open_wall_page_for", "wall_back", ...hubNoYesTools, ...hubActionTools]);
+  assert.deepEqual(allowedHubTools(paged), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys"]);
+  assert.deepEqual(hubWallToolsFor({ wallPages: true, builtPages: true, voiceMore: true }), ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_cards", "open_wall_page_for", "wall_back"]);
+  assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, voiceMore: true }), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "open_wall_page_for", "wall_back", ...hubNoYesTools, ...hubActionTools]);
   for (const tool of hubVoiceMoreTools) {
     assert.equal(isHubAction(tool), false, tool);
     assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);
@@ -825,8 +825,11 @@ test("Jarvis gives the hub's server settings JARVIS_REMINDER_YES, which both eng
 });
 
 test("the train explorer's tools come from their own list: get_train_run is a read tool Jarvis may use with nothing asked, and show_train_run only with the wall's pages, never an action", () => {
-  assert.deepEqual(trainReadTools, ["get_train_run"]);
-  assert.deepEqual(trainWallTools, ["show_train_run"]);
+  assert.deepEqual(trainReadTools, ["get_train_run", "get_journeys"]);
+  assert.deepEqual(trainWallTools, ["show_train_run", "show_journeys"]);
+  assert.ok(hubReadTools.includes("get_journeys"));
+  assert.ok(!allowedHubTools(hubServerFor("t")).includes("show_journeys"));
+  assert.ok(allowedHubTools({ ...hubServerFor("t"), wallPages: true }).includes("show_journeys"));
   assert.ok(hubReadTools.includes("get_train_run"));
   assert.ok(!allowedHubTools(hubServerFor("t")).includes("show_train_run"));
   assert.ok(allowedHubTools({ ...hubServerFor("t"), wallPages: true }).includes("show_train_run"));

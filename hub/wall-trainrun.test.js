@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { firstShown, isTrainRunPage, lateWords, mostRows, platformOf, rowHeight, rowTop, trainRunView } from "./wall-trainrun.js";
+import { firstShown, isJourneysWall, isTrainRunPage, journeyColumn, lateWords, mostRows, platformOf, rowHeight, rowTop, trainRunView } from "./wall-trainrun.js";
 
 /**
  * @param {string} name
@@ -126,4 +126,72 @@ test("nothing asked yet gives a hint, a failure its short reason, and a cancelle
   assert.deepEqual(trainRunView(samplePage({ train: { ...train, cancelled: true } })).chips[1], { text: "cancelled", tone: "warm" });
   assert.deepEqual(trainRunView(samplePage({ train: { ...train, late: 9 } })).chips[1], { text: "9 min late", tone: "warm" });
   assert.equal(trainRunView(samplePage({ weather: null })).weather, "");
+});
+
+/** @returns {import("./wall-trainrun.js").JourneysWall} */
+function sampleJourneys() {
+  /**
+   * @param {string} departs
+   * @param {string} arrives
+   * @param {Partial<import("./wall-trainrun.js").WallOption>} [fields]
+   * @returns {import("./wall-trainrun.js").WallOption}
+   */
+  const option = (departs, arrives, fields = {}) => ({
+    departs,
+    arrives,
+    minutes: 32,
+    changes: 1,
+    legs: [
+      { headcode: "2A12", from: "Alpha Central", to: "Bravo Junction", departs, arrives: "08:27", expectedDeparts: "08:19", expectedArrives: "08:28", platform: "1", destination: "Hotel Halt" },
+      { headcode: "1C40", from: "Bravo Junction", to: "Golf Lane", departs: "08:35", arrives, expectedDeparts: "08:38", expectedArrives: null, platform: "5", destination: "Echo Bridge" },
+    ],
+    checks: [{ at: "Bravo Junction", minutes: 10, need: 5, ok: true, tight: false }],
+    fastest: false,
+    fewest: false,
+    tight: false,
+    gone: false,
+    ...fields,
+  });
+  return { mode: "after", time: "08:00", day: "today", from: "Alpha Central", to: "Golf Lane", changeMinutes: 5, options: [option("08:18", "08:48", { fastest: true }), option("08:48", "09:18", { checks: [{ at: "Bravo Junction", minutes: 6, need: 5, ok: true, tight: true }], tight: true }), option("09:18", "09:48")], more: 1, searched: "Searched 4 stations (Alpha Central, Golf Lane, Bravo Junction, Echo Bridge) with 5 reads of Realtime Trains, at most 6 a search" };
+}
+
+test("journeys on the train page are checked strictly: three options at most, two trains each, a change check between them", () => {
+  const page = { ...samplePage({ train: null, stops: [], where: null, weather: null, reasons: 0 }), journeys: sampleJourneys() };
+  assert.ok(isTrainRunPage(page));
+  assert.ok(isJourneysWall(sampleJourneys()));
+  assert.equal(isTrainRunPage({ ...page, journeys: null }), false, "ok with no train needs journeys");
+  const journeys = sampleJourneys();
+  const bad = [{ ...journeys, options: [...journeys.options, journeys.options[0]] }, { ...journeys, mode: "soon" }, { ...journeys, options: [{ ...journeys.options[0], checks: [] }] }, { ...journeys, options: [{ ...journeys.options[0], legs: [...journeys.options[0].legs, journeys.options[0].legs[0]], checks: [...journeys.options[0].checks, journeys.options[0].checks[0]] }] }, { ...journeys, searched: "x".repeat(241) }, { ...journeys, options: [{ ...journeys.options[0], legs: [{ ...journeys.options[0].legs[0], headcode: "<b>" }, journeys.options[0].legs[1]] }] }];
+  for (const one of bad) assert.equal(isTrainRunPage({ ...page, journeys: one }), false, JSON.stringify(one).slice(0, 80));
+});
+
+test("journeys on the wall: a column an option, each train between its stops and each change against the minutes needed, coloured enough, tight or too short", () => {
+  const view = trainRunView({ ...samplePage({ train: null, stops: [], where: null, weather: null, reasons: 0 }), journeys: sampleJourneys() });
+  assert.equal(view.kicker, "Alpha Central to Golf Lane");
+  assert.equal(view.title, "Leaving after 08:00 today");
+  assert.deepEqual(view.chips, [{ text: "changes need 5 min", tone: "plain" }, { text: "Stand-in trains", tone: "accent" }]);
+  assert.equal(view.rows.length, 0);
+  assert.equal(view.dot, null);
+  assert.equal(view.journeys?.columns.length, 3);
+  assert.equal(view.journeys?.more, "1 more on the phone");
+  const column = journeyColumn(sampleJourneys().options[0]);
+  assert.equal(column.title, "08:18 → 08:48");
+  assert.equal(column.sub, "32 min · 1 change");
+  assert.deepEqual(column.tags, [{ text: "fastest", tone: "mint" }]);
+  assert.deepEqual(column.rows, [
+    { kind: "stop", time: "08:18", expected: "08:19", name: "Alpha Central", platform: "Plat 1" },
+    { kind: "train", text: "2A12 · to Hotel Halt" },
+    { kind: "stop", time: "08:27", expected: "08:28", name: "Bravo Junction", platform: "" },
+    { kind: "change", text: "Change at Bravo Junction: 10 min, need 5", tone: "mint" },
+    { kind: "stop", time: "08:35", expected: "08:38", name: "Bravo Junction", platform: "Plat 5" },
+    { kind: "train", text: "1C40 · to Echo Bridge" },
+    { kind: "stop", time: "08:48", expected: "", name: "Golf Lane", platform: "" },
+  ]);
+  assert.deepEqual(journeyColumn(sampleJourneys().options[1]).rows.find((row) => row.kind === "change"), { kind: "change", text: "Change at Bravo Junction: 6 min, need 5", tone: "yellow" });
+  assert.deepEqual(journeyColumn({ ...sampleJourneys().options[0], checks: [{ at: "Bravo Junction", minutes: 3, need: 5, ok: false, tight: false }] }).rows.find((row) => row.kind === "change"), { kind: "change", text: "Change at Bravo Junction: 3 min, need 5", tone: "warm" });
+  const arrive = trainRunView({ ...samplePage({ train: null, stops: [] }), journeys: { ...sampleJourneys(), mode: "by", time: "07:00", day: "tomorrow", options: [] } });
+  assert.equal(arrive.title, "Arriving by 07:00 tomorrow");
+  assert.equal(arrive.hint, "No journeys found in the three hours searched");
+  assert.notEqual(arrive.key, view.key);
+  assert.equal(trainRunView(samplePage()).journeys, null, "a train's run has no journeys");
 });

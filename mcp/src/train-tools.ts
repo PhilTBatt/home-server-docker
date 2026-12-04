@@ -2,8 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
 
-export const trainReadTools = ["get_train_run"];
-export const trainWallTools = ["show_train_run"];
+export const trainReadTools = ["get_train_run", "get_journeys"];
+export const trainWallTools = ["show_train_run", "show_journeys"];
 
 const station = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 '&.,()-]{1,59}$/);
 
@@ -31,6 +31,39 @@ export const showTrainRunTool = {
   description: `Puts one train's whole run on the screen in Phil's room for two minutes as the train explorer's page (every stop with booked and expected times and platforms, and a dot where it is now), for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. "Show me that train again" reopens it later that day. It only shows. Use it when Phil asks to see or show a train. It takes the same from, at, day and to as get_train_run, checks the train first, and fails the same ways, plus a 403 while the page is private in guest mode and a 404 while the wall or its Preact pages are off.`,
 };
 
+const clockText = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+export const journeysInput = z.object({
+  from: station.describe("Where Phil starts: a station's name or its three-letter code"),
+  to: station.describe("Where he's going: a station's name or its three-letter code"),
+  day: z.enum(["today", "tomorrow"]).optional().describe("today unless Phil says tomorrow"),
+  leave: clockText.optional().describe("Leaving after this time, HH:MM in 24 hours. Give leave or arrive, not both; with neither, today means from now"),
+  arrive: clockText.optional().describe("Arriving by this time, HH:MM in 24 hours (\"by 7\" is 07:00). Give leave or arrive, not both"),
+  via: station.optional().describe("Only if Phil names where to change: that station's name or code"),
+  change: z.number().int().min(1).max(30).optional().describe("Only if Phil says how long he needs to change trains, in minutes; left out, his usual change time"),
+});
+
+export const journeysTool = {
+  name: "get_journeys",
+  description: `Journeys from one station to another, direct or with one change, from Realtime Trains through the hub's own connection search (Realtime Trains doesn't plan journeys itself; with TRAIN_EXPLORER_STANDIN on, made-up trains, and standIn is true: say they're made up). Use it when Phil asks how to get from A to B, leaving after or arriving by a time. options are side by side, sorted by leaving time: departs and arrives (London HH:MM), minutes, changes (0 or 1), fastest, fewest (fewest changes, marked only when they differ), tight (a change with two spare minutes or fewer), gone (already left) and legs, each one train with headcode, operator, destination, and from and to (name, code, booked and expected times, late, platform, confirmed). checks are the changes: at, arrives, departs, minutes to change, need (Phil's change minutes), ok, spare, bookedMinutes and bookedOk (the same on the timetable's times) and platforms. searched says which stations were read and how many reads it took (searched.note is a plain sentence to pass on when it matters); misses says what this search can't see: changes only at the stations searched, one change at most, no walks between stations and no trams yet. An empty options list means nothing found in the three hours searched, not that there's no way. credit must be passed on when you show it. ${untrusted} Each new search uses up to six of the free plan's reads (a repeat within two minutes uses none), so don't search again just to check. ${fails.replace("a 404 with nearest (up to four trains leaving near that time, each with departs and to) when no train leaves then, ", "").replace("TRAIN_EXPLORER)", "TRAIN_JOURNEYS, which needs TRAIN_EXPLORER)")}`,
+  path: "/train-explorer/journeys",
+};
+
+export const showJourneysTool = {
+  name: "show_journeys",
+  description: "Puts journeys from one station to another on the screen in Phil's room for two minutes, on the train explorer's page: up to three options side by side, each train with its times and platform and each change with its minutes against his change time, for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. It only shows. Use it when Phil asks to see or show journeys. It takes the same from, to, day, leave or arrive, via and change as get_journeys, searches first, and fails the same ways, plus a 403 while the page is private in guest mode and a 404 while the wall or its Preact pages are off.",
+};
+
+export function journeysQuery(input: z.infer<typeof journeysInput>): Record<string, string> {
+  const query: Record<string, string> = { from: input.from, to: input.to };
+  if (input.day !== undefined) query.day = input.day;
+  if (input.leave !== undefined) query.leave = input.leave;
+  if (input.arrive !== undefined) query.arrive = input.arrive;
+  if (input.via !== undefined) query.via = input.via;
+  if (input.change !== undefined) query.change = String(input.change);
+  return query;
+}
+
 function asText(data: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
 }
@@ -44,8 +77,17 @@ export function trainRunPath(input: z.infer<typeof trainRunInput>): string {
 
 export function registerTrainReads(server: McpServer, get: ApiGet): void {
   server.registerTool(trainRunTool.name, { description: trainRunTool.description, inputSchema: trainRunInput }, async (input) => asText(await get(trainRunPath(input))));
+  server.registerTool(journeysTool.name, { description: journeysTool.description, inputSchema: journeysInput }, async (input) => {
+    if (input.leave !== undefined && input.arrive !== undefined) return { isError: true, content: [{ type: "text" as const, text: "Give leave or arrive, not both" }] };
+    return asText(await get(`${journeysTool.path}?${new URLSearchParams(journeysQuery(input)).toString()}`));
+  });
 }
 
 export function registerTrainWall(server: McpServer, post: ApiPost): void {
   server.registerTool(showTrainRunTool.name, { description: showTrainRunTool.description, inputSchema: trainRunInput }, async (input) => asText(await post("/train-explorer/show", { from: input.from, at: input.at, ...(input.day === undefined ? {} : { day: input.day }), ...(input.to === undefined ? {} : { to: input.to }), by: "jarvis" })));
+  server.registerTool(showJourneysTool.name, { description: showJourneysTool.description, inputSchema: journeysInput }, async (input) => {
+    if (input.leave !== undefined && input.arrive !== undefined) return { isError: true, content: [{ type: "text" as const, text: "Give leave or arrive, not both" }] };
+    const query = journeysQuery(input);
+    return asText(await post("/train-explorer/journeys/show", { ...query, ...(input.change === undefined ? {} : { change: input.change }), by: "jarvis" }));
+  });
 }

@@ -7,6 +7,7 @@ import type { BrainTools } from "./brain-tools.js";
 import { connectOverStdio, hubStartMs, startHubTools, withHubTools, type HubConnection } from "./hub-client.js";
 import { hubProblemNote, needsHubYes } from "./hub-tools.js";
 import { createLookUpTool, withLookUp } from "./look-up-tool.js";
+import { trainWallTools } from "./train-tools.js";
 import { hubActionToolNames, hubReadToolNames, standInHubFile, type HubCall } from "./stand-in-hub.js";
 
 const server = { command: "node", args: ["/mcp/dist/server.js"], token: "hub-token" };
@@ -219,7 +220,7 @@ test("on the plain engine, open_wall_page is taken only with the wall's pages on
     const log = join(dir, "calls.jsonl");
     const hub = await startHubTools({ command: process.execPath, args: [standInHubFile, log], token: "hub-token", wallPages: true, builtPages: true }, () => assert.fail("no note expected"), connectOverStdio, 10_000);
     stillOpen.add(() => hub?.close());
-    assert.deepEqual(hub?.definitions.map((tool) => tool.name), [...hubReadToolNames, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_cards"]);
+    assert.deepEqual(hub?.definitions.map((tool) => tool.name), [...hubReadToolNames, "open_wall_page", "show_library_title", "show_station_board", ...trainWallTools, "show_cards"]);
     await hub?.run("open_wall_page", { page: "server" });
     await hub?.close();
     const calls = (await readFile(log, "utf8")).trim().split("\n").map((line) => JSON.parse(line) as HubCall);

@@ -1,4 +1,5 @@
 import { createKeptPage } from "../rtt/kept-page.js";
+import type { JourneysWall } from "../journeys/page.js";
 import type { RunView, TrainExplorer } from "./explorer.js";
 import { failure } from "./routes.js";
 import type { RunStop, RunWhere } from "./run.js";
@@ -19,6 +20,7 @@ export type TrainRunPage = {
   weather: { text: string; note: string; wet: boolean; credit: string } | null;
   reasons: number;
   credit: string | null;
+  journeys: JourneysWall | null;
 };
 
 export function pageStop(stop: RunStop): PageStop {
@@ -40,7 +42,7 @@ export function pageStop(stop: RunStop): PageStop {
 }
 
 export function trainRunPage(view: RunView | null, standIn: boolean, why: string | null = null): TrainRunPage {
-  if (view === null) return { kind: "trainrun", state: why === null ? "none" : "failed", why: why === null ? null : why.slice(0, mostWhy), standIn, train: null, stops: [], where: null, weather: null, reasons: 0, credit: null };
+  if (view === null) return { kind: "trainrun", state: why === null ? "none" : "failed", why: why === null ? null : why.slice(0, mostWhy), standIn, train: null, stops: [], where: null, weather: null, reasons: 0, credit: null, journeys: null };
   return {
     kind: "trainrun",
     state: "ok",
@@ -52,6 +54,7 @@ export function trainRunPage(view: RunView | null, standIn: boolean, why: string
     weather: view.weather === null ? null : { text: view.weather.text, note: view.weather.note, wet: view.weather.wet, credit: view.weather.credit },
     reasons: view.reasons.length,
     credit: view.credit,
+    journeys: null,
   };
 }
 

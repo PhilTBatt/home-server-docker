@@ -33,6 +33,7 @@ export type TrainExplorer = {
   stations(text: string): Promise<RttStop[]>;
   show(ask: RunAsk): void;
   shown(): RunAsk | null;
+  shownAt(): number | null;
 };
 export type ExplorerOptions = { now?: () => number; forecast?: () => ForecastRead | null; platforms?: PlatformMemory; log?: (facts: ExplorerFacts) => void };
 
@@ -50,19 +51,21 @@ export function matchStations(stops: readonly RttStop[], text: string): RttStop[
   return stops.filter((one) => plainName(one.name).includes(wanted));
 }
 
+export async function findStation(client: RttClient, text: string): Promise<{ code: string; name: string | null }> {
+  if (isCode(text)) return { code: text.toUpperCase(), name: null };
+  const found = matchStations(await client.stops(), text);
+  if (found.length === 0) throw new ExplorerError("station-unknown", "Realtime Trains has no station by that name");
+  if (found.length > 1) throw new ExplorerError("station-ambiguous", "More than one station has that name: say which", found.slice(0, mostChoices).map((one) => one.name));
+  return found[0];
+}
+
 export function createTrainExplorer(client: RttClient, options: ExplorerOptions = {}): TrainExplorer {
   const now = options.now ?? Date.now;
   const platforms = options.platforms ?? createPlatformMemory({ log: (facts) => options.log?.(facts) });
   const resolved = new Map<string, { identity: string; date: string; departsMs: number }>();
-  let shownAsk: { ask: RunAsk; day: string } | null = null;
+  let shownAsk: { ask: RunAsk; day: string; at: number } | null = null;
 
-  const station = async (text: string): Promise<{ code: string; name: string | null }> => {
-    if (isCode(text)) return { code: text.toUpperCase(), name: null };
-    const found = matchStations(await client.stops(), text);
-    if (found.length === 0) throw new ExplorerError("station-unknown", "Realtime Trains has no station by that name");
-    if (found.length > 1) throw new ExplorerError("station-ambiguous", "More than one station has that name: say which", found.slice(0, mostChoices).map((one) => one.name));
-    return found[0];
-  };
+  const station = (text: string) => findStation(client, text);
 
   return {
     client,
@@ -121,11 +124,14 @@ export function createTrainExplorer(client: RttClient, options: ExplorerOptions 
       return matchStations(await client.stops(), text).slice(0, mostChoices * 2);
     },
     show(ask) {
-      shownAsk = { ask, day: londonDayOf(now()) };
+      shownAsk = { ask, day: londonDayOf(now()), at: now() };
     },
     shown() {
       if (shownAsk === null || shownAsk.day !== londonDayOf(now())) return null;
       return shownAsk.ask;
+    },
+    shownAt() {
+      return shownAsk === null || shownAsk.day !== londonDayOf(now()) ? null : shownAsk.at;
     },
   };
 }

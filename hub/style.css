@@ -4292,3 +4292,141 @@ dialog::backdrop {
 .txc-credit {
   color: var(--muted);
 }
+
+.jny-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jny-row,
+.jny-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jny-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.jny-minutes {
+  width: 5em;
+}
+
+#jny-mode {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+#jny-found[hidden],
+#jny-chain[hidden],
+#jny-soon[hidden] {
+  display: none;
+}
+
+.jny-head {
+  margin: 12px 0 6px;
+  font-weight: 700;
+}
+
+.jny-options {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 6px;
+}
+
+.jny-option {
+  flex: 0 0 min(78%, 300px);
+  scroll-snap-align: start;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--raised);
+}
+
+.jny-gone {
+  opacity: 0.55;
+}
+
+.jny-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-family: var(--mono);
+}
+
+.jny-sub,
+.jny-tags {
+  margin: 2px 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.jny-tags {
+  color: var(--yellow);
+}
+
+.jny-lines,
+.jny-chain-list,
+.jny-run,
+.jny-soon-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.jny-line,
+.jny-run-row,
+.jny-soon-row {
+  margin: 4px 0;
+}
+
+.jny-pick {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.jny-train {
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--accent);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.jny-change,
+.jny-chain-line {
+  font-size: 0.85rem;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.jny-ok {
+  color: var(--mint);
+}
+
+.jny-tight {
+  color: var(--yellow);
+}
+
+.jny-short {
+  color: var(--warm);
+}
+
+.jny-chain,
+.jny-soon {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.jny-credit {
+  color: var(--muted);
+}

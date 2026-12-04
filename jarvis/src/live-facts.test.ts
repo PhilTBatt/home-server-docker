@@ -528,5 +528,6 @@ test("with look-ups off and pages with the web on, his facts say make_wall_page 
 test("the train explorer adds nothing to his live facts, so nothing asks Realtime Trains in the background; he reads a train only when asked, through get_train_run, and puts one up with show_train_run", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("get_train_run"));
   assert.ok(!liveFacts(all).includes("get_train_run"));
+  assert.ok(!liveFacts(all).includes("get_journeys") && !liveFacts(all).includes("Realtime Trains"), "nor does the journey search");
   assert.ok(!liveFacts(all).includes("Realtime Trains"));
 });

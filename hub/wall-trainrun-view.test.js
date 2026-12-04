@@ -143,3 +143,44 @@ test("every style is an object of pixel strings, never a string, and words go in
     for (const value of Object.values(/** @type {Record<string, unknown>} */ (node.props.style))) assert.match(String(value), /^-?\d+(?:\.\d+)?px$/);
   }
 });
+
+/** @returns {import("./wall-trainrun.js").JourneysWall} */
+function sampleJourneys() {
+  /**
+   * @param {string} departs
+   * @param {string} arrives
+   * @param {Partial<import("./wall-trainrun.js").WallOption>} [fields]
+   * @returns {import("./wall-trainrun.js").WallOption}
+   */
+  const option = (departs, arrives, fields = {}) => ({
+    departs,
+    arrives,
+    minutes: 32,
+    changes: 1,
+    legs: [
+      { headcode: "2A12", from: "Alpha Central", to: "Bravo Junction", departs, arrives: "08:27", expectedDeparts: "08:19", expectedArrives: "08:28", platform: "1", destination: "Hotel Halt" },
+      { headcode: "1C40", from: "Bravo Junction", to: "Golf Lane", departs: "08:35", arrives, expectedDeparts: "08:38", expectedArrives: null, platform: "5", destination: "Echo Bridge" },
+    ],
+    checks: [{ at: "Bravo Junction", minutes: 10, need: 5, ok: true, tight: false }],
+    fastest: false,
+    fewest: false,
+    tight: false,
+    gone: false,
+    ...fields,
+  });
+  return { mode: "after", time: "08:00", day: "today", from: "Alpha Central", to: "Golf Lane", changeMinutes: 5, options: [option("08:18", "08:48", { fastest: true }), option("08:48", "09:18", { checks: [{ at: "Bravo Junction", minutes: 6, need: 5, ok: true, tight: true }], tight: true }), option("09:18", "09:48")], more: 1, searched: "Searched 4 stations (Alpha Central, Golf Lane, Bravo Junction, Echo Bridge) with 5 reads of Realtime Trains, at most 6 a search" };
+}
+
+test("journeys draw side by side: a column an option with its times, trains and change checks, the search note, and none of the run's list or boxes", async () => {
+  const drawn = await scene({ ...samplePage({ train: null, stops: [], where: null, weather: null, reasons: 0 }), journeys: sampleJourneys() });
+  assert.equal(withClass(drawn, "tx-kicker")[0].text, "Alpha Central to Golf Lane");
+  assert.equal(withClass(drawn, "tx-jn-col").length, 3);
+  assert.deepEqual(withClass(drawn, "tx-jn-time").map((one) => one.text), ["08:18 → 08:48", "08:48 → 09:18", "09:18 → 09:48"]);
+  assert.deepEqual(withClass(drawn, "tx-jn-change").map((one) => one.text), ["Change at Bravo Junction: 10 min, need 5", "Change at Bravo Junction: 6 min, need 5", "Change at Bravo Junction: 10 min, need 5"]);
+  assert.deepEqual(withClass(drawn, "tx-jn-change").map((one) => String(one.props.class)), ["tx-jn-change tx-tone-mint", "tx-jn-change tx-tone-yellow", "tx-jn-change tx-tone-mint"]);
+  assert.equal(withClass(drawn, "tx-jn-train").length, 6);
+  assert.match(withClass(drawn, "tx-jn-searched")[0].text, /^Searched 4 stations/);
+  assert.equal(withClass(drawn, "tx-jn-more")[0].text, "1 more on the phone");
+  for (const gone of ["tx-row", "tx-dot", "tx-box", "tx-line", "tx-hint"]) assert.equal(withClass(drawn, gone).length, 0, gone);
+  for (const node of all(drawn)) assert.equal(typeof node.props.style === "string", false);
+});

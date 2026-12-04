@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { rowHeight, type RunRow, type TrainRunView } from "../wall-trainrun.js";
+import { rowHeight, type JourneyColumn, type JourneysWallView, type RunRow, type TrainRunView } from "../wall-trainrun.js";
 
 const drawn = new WeakSet<HTMLElement>();
 
@@ -23,6 +23,57 @@ function Row({ row }: { row: RunRow }) {
   );
 }
 
+function Column({ column }: { column: JourneyColumn }) {
+  return (
+    <article class={column.gone ? "tx-jn-col tx-jn-gone" : "tx-jn-col"}>
+      <span class="tx-jn-time">{column.title}</span>
+      <span class="tx-jn-sub">{column.sub}</span>
+      <div class="tx-jn-tags">
+        {column.tags.map((tag) => (
+          <span key={tag.text} class={`tx-chip tx-tone-${tag.tone}`}>
+            {tag.text}
+          </span>
+        ))}
+      </div>
+      <ol class="tx-jn-rows">
+        {column.rows.map((row, i) =>
+          row.kind === "stop" ? (
+            <li key={i} class="tx-jn-stop">
+              <span class="tx-jn-at">{row.time}</span>
+              <span class="tx-jn-name">{row.name}</span>
+              <span class="tx-jn-note">{[row.expected === "" ? "" : `exp ${row.expected}`, row.platform].filter((one) => one !== "").join(" · ")}</span>
+            </li>
+          ) : row.kind === "train" ? (
+            <li key={i} class="tx-jn-train">
+              {row.text}
+            </li>
+          ) : (
+            <li key={i} class={`tx-jn-change tx-tone-${row.tone}`}>
+              {row.text}
+            </li>
+          ),
+        )}
+      </ol>
+    </article>
+  );
+}
+
+function Journeys({ journeys }: { journeys: JourneysWallView }) {
+  return (
+    <>
+      <div class="tx-jn-cols">
+        {journeys.columns.map((column, i) => (
+          <Column key={`${i}-${column.title}`} column={column} />
+        ))}
+      </div>
+      <p class="tx-jn-searched">
+        {journeys.note}
+        {journeys.more === "" ? null : <span class="tx-jn-more">{journeys.more}</span>}
+      </p>
+    </>
+  );
+}
+
 export function TrainRunScene({ view }: { view: TrainRunView }) {
   return (
     <div class={`tx-scene tx-state-${view.state}`}>
@@ -37,7 +88,12 @@ export function TrainRunScene({ view }: { view: TrainRunView }) {
           ))}
         </div>
       </header>
-      {view.state !== "ok" ? (
+      {view.journeys !== null ? (
+        <>
+          {view.hint === "" ? null : <p class="tx-hint">{view.hint}</p>}
+          <Journeys journeys={view.journeys} />
+        </>
+      ) : view.state !== "ok" ? (
         <p class="tx-hint">{view.hint}</p>
       ) : (
         <>

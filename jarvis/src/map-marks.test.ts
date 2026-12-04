@@ -27,9 +27,9 @@ test("the map's tools come only with the wall's pages and the hub's map marks, t
   assert.deepEqual(actionsEnv(marked), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_MAP_MARKS: "on" });
   assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), mapMarks: true }), { MCP_ACTIONS: "off" }, "nothing without the wall's pages");
-  assert.deepEqual(allowedHubTools(marked), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_on_map", "clear_map"]);
+  assert.deepEqual(allowedHubTools(marked), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_on_map", "clear_map"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t"), mapMarks: true }), hubReadTools);
-  assert.deepEqual(hubWallToolsFor({ wallPages: true, mapMarks: false }), ["open_wall_page", "show_library_title", "show_station_board", "show_train_run"]);
+  assert.deepEqual(hubWallToolsFor({ wallPages: true, mapMarks: false }), ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys"]);
   for (const tool of hubMapTools) {
     assert.equal(isHubAction(tool), false, tool);
     assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);

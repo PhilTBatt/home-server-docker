@@ -39,6 +39,7 @@ const shownSources = {
   bins: (config: Config) => config.bins !== undefined,
   countdowns: (config: Config) => config.countdowns?.on === true,
   trainExplorer: (config: Config) => config.trainExplorer !== undefined,
+  trainJourneys: (config: Config) => config.trainExplorer?.journeys === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

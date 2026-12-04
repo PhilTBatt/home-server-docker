@@ -245,7 +245,7 @@ test("usual platforms show where none is confirmed yet, from earlier days' confi
 test("the wall page gets names, times, platforms and the dot, a count of reasons and never their words; nothing asked shows a hint, a failure a short reason", async () => {
   const now = at(8 * 60 + 50);
   const explorer = createTrainExplorer(standInClient(() => now), { now: () => now, platforms: memoryPlatforms() });
-  assert.deepEqual(await explorerPage(explorer, false), { kind: "trainrun", state: "none", why: null, standIn: true, train: null, stops: [], where: null, weather: null, reasons: 0, credit: null });
+  assert.deepEqual(await explorerPage(explorer, false), { kind: "trainrun", state: "none", why: null, standIn: true, train: null, stops: [], where: null, weather: null, reasons: 0, credit: null, journeys: null });
   explorer.show({ from: "XAC", at: "08:33", day, to: "XEB" });
   const page = await explorerPage(explorer, false);
   assert.equal(page.state, "ok");

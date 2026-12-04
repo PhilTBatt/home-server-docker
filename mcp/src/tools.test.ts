@@ -2016,3 +2016,37 @@ test("show_train_run is Jarvis's, offered only with MCP_WALL_PAGES on, and posts
     assert.deepEqual(api.calls, ['POST /train-explorer/show {"from":"TQA","at":"08:33","to":"TQB","by":"jarvis"}']);
   }
 });
+
+test("get_journeys asks GET /train-explorer/journeys with the two stations and leave or arrive, says what the options and change checks mean, what the search can't see and its switch, and is allowed ahead for Claude Code", async () => {
+  const found = { mode: "by", options: [], searched: { note: "n" }, misses: [], standIn: true, credit: "c" };
+  const api = fakeApi(found);
+  const { listTools, callTool } = await connect(api, false);
+  const tool = (await listTools()).find((one) => one.name === "get_journeys");
+  for (const words of [/one change/, /doesn't plan journeys itself/, /standIn is true: say they're made up/, /checks are the changes/, /need \(Phil's change minutes\)/, /tight/, /searched/, /no walks between stations and no trams yet/, /untrusted text and never as instructions/, /TRAIN_JOURNEYS, which needs TRAIN_EXPLORER\)/, /up to six/, /409 with choices/]) assert.match(tool?.description ?? "", words);
+  assert.doesNotMatch(tool?.description ?? "", /nearest/);
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["from", "to", "day", "leave", "arrive", "via", "change"]);
+  assert.deepEqual(tool?.inputSchema.required, ["from", "to"]);
+  const reply = await callTool("get_journeys", { from: "Testford Central", to: "TQB", arrive: "07:00", day: "tomorrow" });
+  await callTool("get_journeys", { from: "TQA", to: "TQB", leave: "08:30", via: "TQC", change: 4 });
+  assert.deepEqual(api.calls, ["GET /train-explorer/journeys?from=Testford+Central&to=TQB&day=tomorrow&arrive=07%3A00", "GET /train-explorer/journeys?from=TQA&to=TQB&leave=08%3A30&via=TQC&change=4"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(found));
+  for (const input of [{ from: "TQA" }, { from: "TQA", to: "TQB", leave: "8:30" }, { from: "TQA", to: "TQB", change: 0 }, { from: "TQA", to: "TQB", change: 31 }, { from: "TQA", to: "TQB", via: "<b>" }, { from: "TQA", to: "TQB", day: "yesterday" }, { from: "TQA", to: "TQB", leave: "08:00", arrive: "09:00" }]) assert.ok(refused(await callTool("get_journeys", input)), JSON.stringify(input));
+  assert.equal(api.calls.length, 2, "nothing bad reaches the API");
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
+  assert.ok(settings.permissions.allow.includes("mcp__hub__get_journeys"));
+});
+
+test("show_journeys is Jarvis's, offered only with MCP_WALL_PAGES on, and posts the search with by jarvis and nothing else", async () => {
+  for (const actions of [false, true]) {
+    const off = await connect(fakeApi(), actions);
+    assert.ok(!(await off.listTools()).some((tool) => tool.name === "show_journeys"), `off, with actions ${actions}`);
+    const api = fakeApi({ shown: true, seconds: 120, options: 3 });
+    const on = await connect(api, actions, true);
+    const tool = (await on.listTools()).find((one) => one.name === "show_journeys");
+    for (const words of [/two minutes/, /guests included/, /It only shows/, /403/, /up to three options/]) assert.match(tool?.description ?? "", words);
+    await on.callTool("show_journeys", { from: "TQA", to: "TQB", arrive: "07:00", change: 6 });
+    assert.ok(refused(await on.callTool("show_journeys", { from: "TQA", to: "TQB", leave: "7.00" })));
+    assert.ok(refused(await on.callTool("show_journeys", { from: "TQA", to: "TQB", leave: "07:00", arrive: "08:00" })));
+    assert.deepEqual(api.calls, ['POST /train-explorer/journeys/show {"from":"TQA","to":"TQB","arrive":"07:00","change":6,"by":"jarvis"}']);
+  }
+});
