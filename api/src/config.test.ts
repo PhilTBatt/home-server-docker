@@ -1691,6 +1691,18 @@ test("WATCHERS_TRAINS is left out unless set to on, isn't a switch chore, and ne
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: value }), { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (off or on)" }, value);
 });
 
+test("TRAIN_SHARE is left out unless set to on, isn't a switch chore, needs TRAIN_EXPLORER, and TRAIN_SHARE_VIEW is detailed unless simple", () => {
+  const explorer = { ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" };
+  assert.ok(!("trainShare" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("trainShare" in readConfig({ ...explorer, TRAIN_SHARE: "off", TRAIN_SHARE_VIEW: "simple" })));
+  assert.deepEqual(readConfig({ ...explorer, TRAIN_SHARE: "on" }).trainShare, { view: "detailed" });
+  assert.deepEqual(readConfig({ ...explorer, TRAIN_SHARE: "on", TRAIN_SHARE_VIEW: "simple" }).trainShare, { view: "simple" });
+  assert.ok(!Object.values(switchKeys).includes("TRAIN_SHARE"));
+  assert.throws(() => readConfig({ ...complete, TRAIN_SHARE: "on" }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_SHARE (on needs TRAIN_EXPLORER=on too)" });
+  assert.throws(() => readConfig({ ...explorer, TRAIN_SHARE: "on", TRAIN_SHARE_VIEW: "full" }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_SHARE_VIEW (detailed or simple: which of Realtime Trains' pages the link opens)" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...explorer, TRAIN_SHARE: value }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_SHARE (off or on)" }, value);
+});
+
 test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the week's order, and lets TRAIN_ALERT_DAYS be left out", () => {
   assert.equal("officeDays" in readConfig(complete), false);
   assert.equal("officeDays" in readConfig({ ...complete, OFFICE_DAYS: "" }), false);

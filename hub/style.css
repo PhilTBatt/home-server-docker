@@ -4430,3 +4430,46 @@ dialog::backdrop {
 .jny-credit {
   color: var(--muted);
 }
+
+.tsh-main {
+  width: 100%;
+  min-height: 48px;
+}
+
+#tsh-ready[hidden] {
+  display: none;
+}
+
+.tsh-train {
+  margin: 12px 0 4px;
+  font-size: 1.05rem;
+}
+
+.tsh-url {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.85rem;
+}
+
+.tsh-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tsh-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.tsh-credit {
+  color: var(--muted);
+}
+
+#tsh-again[hidden] {
+  display: none;
+}

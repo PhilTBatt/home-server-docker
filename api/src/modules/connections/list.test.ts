@@ -78,5 +78,5 @@ test("every outside address written in the API's code belongs to a listed connec
     for (const match of text.matchAll(/https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g)) found.set(match[1], path.slice(sourceFolder.length));
   }
   const missed = [...found.entries()].filter(([host]) => isOutside(host) && !/(?:^|\.)example\.(?:org|com|net)$|^(?:www\.)?w3\.org$/.test(host) && !connectionList.some((one) => one.hosts.some((listed) => hostMatches(host, listed))));
-  assert.deepEqual(missed.map(([host]) => host), ["github.com"], "github.com is only the release notes' links the image watcher shows, never asked; for anything else add a line to connectionList in api/src/modules/connections/list.ts");
+  assert.deepEqual(missed.map(([host]) => host).sort(), ["github.com", "www.realtimetrains.co.uk"], "github.com is only the release notes' links the image watcher shows and www.realtimetrains.co.uk only the train pages share my train links to, never asked; for anything else add a line to connectionList in api/src/modules/connections/list.ts");
 });

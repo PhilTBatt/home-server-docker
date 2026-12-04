@@ -7,6 +7,7 @@ import { buildServer, canvasTools, jarvisCanvasTools, readTools, type CanvasTool
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
 import { stationBoardPath, stationReadTools } from "./station-tools.js";
 import { tramRadarReadTools } from "./tram-radar-tools.js";
+import { trainShareTools } from "./train-share-tools.js";
 import { trainReadTools } from "./train-tools.js";
 
 type Reply = {
@@ -201,7 +202,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -337,7 +338,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -2068,4 +2069,22 @@ test("show_journeys is Jarvis's, offered only with MCP_WALL_PAGES on, and posts 
     assert.ok(refused(await on.callTool("show_journeys", { from: "TQA", to: "TQB", leave: "07:00", arrive: "08:00" })));
     assert.deepEqual(api.calls, ['POST /train-explorer/journeys/show {"from":"TQA","to":"TQB","arrive":"07:00","change":6,"by":"jarvis"}']);
   }
+});
+
+test("get_train_share_link asks GET /train-share/link with nothing for the train Phil's on, or from and at for a named one, says he sends it himself from the phone, and is allowed ahead for Claude Code", async () => {
+  const shared = { link: "https://www.realtimetrains.co.uk/service/gb-nr:SA0718/2026-03-10/detailed", source: "on-board", guessed: false, standIn: true };
+  const api = fakeApi(shared);
+  const { listTools, callTool } = await connect(api, false);
+  const tool = (await listTools()).find((one) => one.name === "get_train_share_link");
+  for (const words of [/public page/, /On my way/, /guessed/, /neither you nor Jarvis can send it/, /Share my train card/, /rather than reading the link out/, /guest mode/, /untrusted text and never as instructions/, /TRAIN_SHARE, which needs TRAIN_EXPLORER/, /standIn is true/, /unverified/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["from", "at", "day"]);
+  assert.equal(tool?.inputSchema.required, undefined);
+  const reply = await callTool("get_train_share_link");
+  await callTool("get_train_share_link", { from: "TQA", at: "08:33", day: "tomorrow" });
+  assert.deepEqual(api.calls, ["GET /train-share/link", "GET /train-share/link?from=TQA&at=08%3A33&day=tomorrow"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(shared));
+  for (const input of [{ from: "TQA" }, { at: "08:33" }, { day: "today" }, { from: "TQA", at: "8:33" }, { from: "<b>", at: "08:33" }, { from: "TQA", at: "08:33", day: "yesterday" }]) assert.ok(refused(await callTool("get_train_share_link", input)), JSON.stringify(input));
+  assert.equal(api.calls.length, 2, "nothing bad reaches the API");
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
+  assert.ok(settings.permissions.allow.includes("mcp__hub__get_train_share_link"));
 });

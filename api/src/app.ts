@@ -50,6 +50,9 @@ import { trainExplorerRoutes, type OpenWall } from "./modules/trainexplorer/rout
 import { createJourneySearch, type JourneySearch } from "./modules/journeys/search.js";
 import { journeyRoutes } from "./modules/journeys/routes.js";
 import { createTrainPage } from "./modules/journeys/page.js";
+import { trainShareRoutes } from "./modules/trainshare/routes.js";
+import { createTrainShare } from "./modules/trainshare/share.js";
+import { boardWaysFor, createShareTaps, withShareTap } from "./modules/trainshare/taps.js";
 import { expiry } from "./modules/expiry/routes.js";
 import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
@@ -418,7 +421,8 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   const phoneWatch = createPhoneWatch();
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
   app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined, ...(tramsRead === undefined ? {} : { board: trainBoard }) });
-  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? options.onBoard : undefined });
+  const shareTaps = options.config.trainShare !== undefined && options.config.trainExplorer !== undefined ? createShareTaps() : undefined;
+  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? withShareTap(options.onBoard, shareTaps, options.leave) : undefined });
   const leaveNudge = options.config.features.trainAlerts && options.config.leave?.nudge === true ? options.leave : undefined;
   app.register(leaveRoute, { prefix: "/trains/leave", nudge: leaveNudge, ...(tramsRead === undefined || !options.config.features.trains ? {} : { tram: async (train: string | null) => tramOfTrain(await doctor.trains?.(), train) }) });
   app.register(tramsRoute, { prefix: "/trams", trams: tramsRead, radar: tramRadar, compare: options.config.tramRadar?.from === "live", ...(tramTimetable === undefined ? {} : { stops: () => tramTimetable.stops() }) });
@@ -794,6 +798,8 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   app.register(journeyRoutes, { prefix: "/train-explorer/journeys", search: journeySearch, openWall: openTrainPage });
   const explorerWallPage = trainExplorer === undefined ? undefined : createTrainPage(trainExplorer, journeySearch);
   if (explorerWall && explorerWallPage !== undefined) pageDetails.trainrun = async () => explorerWallPage(guestNow());
+  const trainShare = trainExplorer === undefined || options.config.trainShare === undefined ? undefined : createTrainShare(trainExplorer, { view: options.config.trainShare.view, taps: shareTaps, ways: boardWaysFor({ trains: options.config.trains, alerts: options.config.trainAlerts, home: options.config.trainWatch?.home ?? null }), log: (facts) => app.log.info({ trainShare: facts }, "share my train") });
+  app.register(trainShareRoutes, { prefix: "/train-share", share: trainShare, guest: () => guestNow() });
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}) };

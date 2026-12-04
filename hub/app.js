@@ -27,6 +27,7 @@ import { showBoardCard } from "./board-card.js";
 import { loadDeliveries, showDeliveries } from "./deliveries-card.js";
 import { showTrainExplorer } from "./train-explorer-card.js";
 import { showTrainJourneys } from "./train-journeys-card.js";
+import { showTrainShare } from "./train-share-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -153,6 +154,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [countdowns]
  * @property {boolean} [trainExplorer]
  * @property {boolean} [trainJourneys]
+ * @property {boolean} [trainShare]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
@@ -2542,6 +2544,7 @@ function showHome(features) {
   showDeliveries(features.deliveries === true);
   showTrainExplorer(features.trainExplorer === true);
   showTrainJourneys(features.trainJourneys === true);
+  showTrainShare(features.trainShare === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   commuteCard.hidden = features.commute !== true;

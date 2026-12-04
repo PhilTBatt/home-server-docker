@@ -386,6 +386,25 @@
           </div>
         </section>
 
+        <section id="tsh-card" class="card" aria-labelledby="tsh-heading" hidden>
+          <h2 id="tsh-heading" class="card-label">Share my train</h2>
+          <p class="small">Sends someone Realtime Trains' own page for the train you're on, so they can see when you get in. Nothing else leaves the hub.</p>
+          <button id="tsh-share" type="button" class="tsh-main">Share my train</button>
+          <p id="tsh-status" class="small" aria-live="polite"></p>
+          <div id="tsh-ready" hidden>
+            <p id="tsh-train" class="tsh-train"></p>
+            <p id="tsh-note" class="small"></p>
+            <label for="tsh-url" class="small">The link</label>
+            <input id="tsh-url" class="tsh-url" readonly spellcheck="false">
+            <div class="tsh-buttons">
+              <button id="tsh-again" type="button">Share</button>
+              <button id="tsh-copy" type="button">Copy link</button>
+              <a id="tsh-open" class="tsh-open" target="_blank" rel="noopener noreferrer">Open</a>
+            </div>
+            <p id="tsh-credit" class="small tsh-credit"></p>
+          </div>
+        </section>
+
         <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
           <h2 id="party-heading" class="card-label">Party mode</h2>
           <p id="party-summary" class="small">Loading...</p>

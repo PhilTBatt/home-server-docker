@@ -3486,3 +3486,27 @@ test("with WATCHERS_TRAINS off a train-due watcher is refused as before and the 
   assert.deepEqual(card.map((one: { from: string; at: string; state: string }) => [one.from, one.at, one.state]), [["Alpha Central", "12:33", "watching"]]);
   assert.ok(!("dot" in card[0]));
 });
+
+test("with TRAIN_SHARE off its route is a 404 and the phone's card is hidden; on with the stand-in, On my way names the train to share, the wall's train is next, and the wall's token can't read it", async () => {
+  const { createOnBoard } = await import("./modules/trains/change-watch.js");
+  const { withLeaveTap } = await import("./modules/trains/leave.js");
+  const view = { state: "sent" as const, day: "2026-12-01", usual: "07:18", train: "07:18", expected: "07:18", platform: null, usualCancelled: false, leaveAt: "07:02", lastCall: null, stoppedBy: null, board: "live" as const };
+  const nudge = { see: () => {}, tick: async () => "sent" as const, stop: () => {}, watchHome: () => {}, load: async () => {}, view: () => view, timer: () => null };
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const explorerOn = { ...config, wall: { ...config.wall, preact: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const }, trains: { ...config.trains, from: "XAC", to: "XEB" }, trainAlerts: { ...config.trainAlerts, reminder: 0, start: 1, end: 23 * 60 }, leave: { nudge: true, train: "07:18", walk: 12, spare: 0, link: null } };
+  const off = await buildRealApp({ logger: false, config: explorerOn, onBoard: withLeaveTap(createOnBoard(), nudge), leave: nudge, wallSources: sources });
+  assert.equal((await off.inject({ method: "GET", url: "/train-share/link", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainShare, undefined);
+  const on = await buildRealApp({ logger: false, config: { ...explorerOn, trainShare: { view: "detailed" } }, onBoard: withLeaveTap(createOnBoard(), nudge), leave: nudge, wallSources: sources });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainShare, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await on.inject({ method: "GET", url: "/train-share/link", ...auth })).statusCode, 401);
+  assert.equal((await on.inject({ method: "GET", url: "/train-share/link", headers: goodHeader })).statusCode, 404, "nothing to share yet");
+  assert.equal((await on.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XBJ", at: "12:05" } })).statusCode, 200);
+  const shown = (await on.inject({ method: "GET", url: "/train-share/link", headers: goodHeader })).json();
+  assert.deepEqual([shown.source, shown.train.departs, shown.standIn], ["shown", "12:05", true]);
+  assert.match(shown.link, /^https:\/\/www\.realtimetrains\.co\.uk\/service\/gb-nr:SC1205\/\d{4}-\d{2}-\d{2}\/detailed$/);
+  assert.equal((await on.inject({ method: "POST", url: "/trains/on-board", headers: goodHeader })).statusCode, 200);
+  const boarded = (await on.inject({ method: "GET", url: "/train-share/link", headers: goodHeader })).json();
+  assert.deepEqual([boarded.source, boarded.train.departs, boarded.guessed], ["on-board", "07:18", false]);
+  assert.match(boarded.link, /gb-nr:SA0718\//);
+});
