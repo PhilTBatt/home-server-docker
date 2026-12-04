@@ -92,14 +92,18 @@ in_node() {
   echo "docker run --rm -u node -v $work/server/$1:/app -w /app node:26-alpine npm $2"
 }
 
+mcp_tests() {
+  echo "docker run --rm -u node -v $work/server/mcp:/repo/mcp -v $work/server/.claude/settings.json:/repo/.claude/settings.json:ro -v $work/server/.claude/skills/wall:/repo/.claude/skills/wall:ro -w /repo/mcp node:26-alpine npm test"
+}
+
 fresh_repos
 change mcp/src/server.ts
 output=$(update)
 check "a change in mcp/ rebuilds and tests the copy Jarvis runs, then Claude Code's MCP image" \
   "$(in_node mcp ci)
-$(in_node mcp test)
+$(mcp_tests)
 docker compose build mcp" "$(docker_log)"
-check_has "the steps are listed before they run" "  $(in_node mcp test)" "$output"
+check_has "the steps are listed before they run" "  $(mcp_tests)" "$output"
 
 fresh_repos
 change jarvis/src/chat.ts
@@ -138,7 +142,7 @@ check "with everything changed, each step runs once, the quick ones first" \
 docker compose up --build --wait api
 docker compose restart caddy
 $(in_node mcp ci)
-$(in_node mcp test)
+$(mcp_tests)
 docker compose build mcp
 $(in_node jarvis ci)
 $(in_node jarvis "run engine-check")" "$(docker_log)"
@@ -149,7 +153,7 @@ before=$(git -C "$work/server" rev-parse HEAD)
 output=$(update --dry-run)
 check "a dry run runs nothing" "" "$(docker_log)"
 check "and leaves the files alone" "$before" "$(git -C "$work/server" rev-parse HEAD)"
-check_has "but lists the mcp/ build" "  $(in_node mcp test)" "$output"
+check_has "but lists the mcp/ build" "  $(mcp_tests)" "$output"
 check_has "and the engine check" "  $(in_node jarvis "run engine-check")" "$output"
 
 fresh_repos
@@ -488,7 +492,7 @@ git -C "$work/laptop" push -q 2>/dev/null
 git -C "$work/server" pull -q 2>/dev/null
 change homepage/config/services.yaml host/demo.test.sh host/demo.example.env docker-compose.yaml api/package-lock.json
 output=$(update)
-check "Homepage's settings, a host test and a template ask too, but are named, not shown, since nothing runs them by itself" "Named, not shown line by line, as nothing runs it by itself: homepage/config/services.yaml|Named, not shown line by line, as nothing runs it by itself: host/demo.example.env|Named, not shown line by line, as nothing runs it by itself: host/demo.test.sh" "$(grep -o "Named, not shown line by line, as nothing runs it by itself: [a-z/.-]*" <<< "$output" | sort | paste -sd '|')"
+check "Homepage's settings, a host test and a template ask too, but are named, not shown, since nothing runs them by itself" "Named, not shown line by line, as nothing runs it by itself: homepage/config/services.yaml|Named, not shown line by line, as nothing runs it by itself: host/demo.example.env|Named, not shown line by line, as nothing runs it by itself: host/demo.test.sh" "$(grep -o "Named, not shown line by line, as nothing runs it by itself: [a-z/.-]*" <<< "$output" | LC_ALL=C sort | paste -sd '|')"
 check_has "with the command to read them" "(read it with: git diff " "$output"
 check_has "while compose's change is shown line by line" "+++ b/docker-compose.yaml" "$output"
 if [[ "$output" == *"+++ b/api/package-lock.json"* ]]; then failed=$((failed + 1)); echo "FAIL: a lock file isn't shown line by line"; else passed=$((passed + 1)); fi
@@ -583,7 +587,7 @@ echo planted > "$work/server/.claude/worktrees/plain/CLAUDE.md"
 echo planted > "$work/server/jarvis/.claude/scheduled_tasks.json"
 change api/src/server.ts
 output=$(update)
-warned=$(sed -n "/^Warning: these Claude Code files/,/^[^ ]/p" <<< "$output" | grep '^  ' | sort -u)
+warned=$(sed -n "/^Warning: these Claude Code files/,/^[^ ]/p" <<< "$output" | grep '^  ' | LC_ALL=C sort -u)
 check "Claude Code files that aren't in git, ignored or not, are named in a warning, but not your own at the root, Claude Code's own worktrees and scheduled tasks there, pictures for the wall or a package's; a plain folder where worktrees go is still named" "  .claude/worktrees/plain/CLAUDE.md|  docs/.claude/x.md|  jarvis/.claude/aM-BM-^[b.md|  jarvis/.claude/scheduled_tasks.json|  jarvis/.claude/worktrees/x/CLAUDE.md|  jarvis/CLAUDE.local.md" "$(paste -sd '|' <<< "$warned")"
 check "Claude Code's worktree is a real one, so it's left out because of where it is" "1" "$(git -C "$work/server" worktree list | grep -c '/.claude/worktrees/tidy-fox ')"
 check "before the update and again after it" "2" "$(grep -c '^Warning: these Claude Code files' <<< "$output")"

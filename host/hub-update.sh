@@ -41,11 +41,15 @@ npm_in() {
   echo "docker run --rm -u node -v $PWD/$1:/app -w /app node:26-alpine npm $2"
 }
 
+mcp_test() {
+  echo "docker run --rm -u node -v $PWD/mcp:/repo/mcp -v $PWD/.claude/settings.json:/repo/.claude/settings.json:ro -v $PWD/.claude/skills/wall:/repo/.claude/skills/wall:ro -w /repo/mcp node:26-alpine npm test"
+}
+
 steps=()
 if grep -q '^docker-compose\.yaml$' <<< "$changed"; then steps+=("docker compose up -d"); fi
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose up --build --wait api"); fi
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
-if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(npm_in mcp test)" "docker compose build mcp"); fi
+if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if grep -qx -e 'WALL_PREACT=on' -e 'ROOM_TWIN=on' api/.env 2> /dev/null && git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ ! -d hub/dist ]; }; then steps+=("bash host/hub-build.sh"); fi
 installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-' | grep -v '\.test\.')

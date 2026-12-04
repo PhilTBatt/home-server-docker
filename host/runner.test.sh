@@ -150,7 +150,7 @@ packages() {
 tracked=".gitignore api/package.json api/src/main.ts ears/package.json ears/src/main.ts host/shared.sh jarvis/package.json jarvis/src/main.ts mcp/package.json mcp/src/main.ts "
 
 sent() {
-  tar -tf "$work/stdin.$1" 2> /dev/null | sort | tr '\n' ' '
+  tar -tf "$work/stdin.$1" 2> /dev/null | LC_ALL=C sort | tr '\n' ' '
 }
 
 fresh
