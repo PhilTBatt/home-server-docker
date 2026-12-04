@@ -1,7 +1,7 @@
 # 0092. The hub switches the projector with the Android TV Remote protocol
 
 - Date: 2026-11-28
-- Status: accepted
+- Status: accepted; since patch 188 the worker caps what the projector can send at 256 KB across all of a press's or pairing's sockets, since the heap limit doesn't cover the library's buffers (the 30 Nov review, LAN-2). The review's other half, a memory limit for the API's container, is still to do: it needs a week of the API's real memory use to set
 
 ## Context
 The wall now has a Google TV projector (probably an Aurzen EAZZE D1G), and Phil wants Jarvis and the hub app to switch it on and off. A research report compared the Android TV Remote protocol v2 (what Google's TV remote app uses, no developer mode), adb (full control of the device), Google Cast and HDMI-CEC.

@@ -1,11 +1,14 @@
+import tls from "node:tls";
 import { parentPort, workerData } from "node:worker_threads";
 import { createAndroidRemote, RemoteKeyCode } from "@kud/androidtv-remote";
+import { capTlsConnect, linkMostBytes, linkTooMuch } from "./link-cap.js";
 import { pairingDone, startProblem, type LinkCommand, type LinkEvent, type LinkStart, type PowerKey } from "./link.js";
 
 const port = parentPort;
 if (port === null) throw new Error("The projector's link only runs as a worker");
 const start = workerData as LinkStart;
 const post = (event: LinkEvent) => port.postMessage(event);
+capTlsConnect(linkMostBytes, tls, () => post({ kind: "problem", why: linkTooMuch }));
 const keys: Record<PowerKey, number> = { wake: RemoteKeyCode.KEYCODE_WAKEUP, sleep: RemoteKeyCode.KEYCODE_SLEEP, power: RemoteKeyCode.KEYCODE_POWER };
 const remote = createAndroidRemote(start.host, { cert: start.pairing ?? undefined, service_name: "home-hub", manufacturer: "home-hub", model: "home-hub" });
 let codeTaken = false;
