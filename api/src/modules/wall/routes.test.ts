@@ -8,7 +8,7 @@ import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
 import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff } from "./routes.js";
 import { openOnlyPages, pageIds, pageShownMs } from "./pages.js";
-import { createJarvisSwitches, jarvisSwitchesShape } from "./switchboard.js";
+import { createJarvisSwitches, jarvisSwitchesShape, mostJarvisSwitches } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
@@ -601,6 +601,12 @@ test("Jarvis tells the wall his switches, they come back on the switches page, a
   assert.deepEqual([refused.statusCode, refused.json()], [400, { error: jarvisSwitchesShape }]);
   const big = await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: { "content-type": "application/json" }, payload: JSON.stringify({ switches: { JARVIS_WALL: "on" }, pad: "x".repeat(5000) }) });
   assert.equal(big.statusCode, 413);
+  const names = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`JARVIS_LONGER_NAMES_${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}_AB`, "off"]));
+  assert.equal(Object.keys(names(1))[0].length, 25, "a little longer than his longest name today");
+  const most = await app.inject({ method: "POST", url: "/wall/jarvis/switches", payload: { switches: names(mostJarvisSwitches) } });
+  assert.deepEqual([most.statusCode, most.json()], [200, { count: 100 }], "100 of them fit under the body limit");
+  const over = await app.inject({ method: "POST", url: "/wall/jarvis/switches", payload: { switches: names(mostJarvisSwitches + 1) } });
+  assert.deepEqual([over.statusCode, over.json()], [400, { error: jarvisSwitchesShape }]);
   const off = Fastify();
   await off.register(cookie);
   off.register(wall, { prefix: "/wall", features: { ...allOn, wall: false }, settings });

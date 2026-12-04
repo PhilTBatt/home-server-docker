@@ -72,7 +72,7 @@ test("JARVIS_PAGES_WEB is off unless on, needs JARVIS_PAGES, refuses anything el
   for (const value of ["yes", "On", "auto"]) assert.throws(() => readConfig({ ...pages, JARVIS_PAGES_WEB: value }), { message: `JARVIS_PAGES_WEB must be on or off, not "${value}"` }, value);
   assert.equal(switchesOf(readConfig(base)).JARVIS_PAGES_WEB, "off");
   assert.equal(switchesOf(readConfig({ ...pages, JARVIS_PAGES_WEB: "on" })).JARVIS_PAGES_WEB, "on");
-  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 58);
+  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 59);
 });
 
 test("make_wall_page is his only with the switch on: one in-process server and one allowed tool for the Agent SDK, one tool for the plain API engine, and nothing else changes", () => {
@@ -110,13 +110,13 @@ test("a guest chat never gets the tool, its server or its line, and he reads the
   assert.match(jarvisSource, /pages: guest \|\| pageMaker === undefined \? undefined : pageServer\(pageMaker, recordPage, pageGate\)/);
   assert.match(jarvisSource, /factsChange: withPageLine\(.*, guest \? undefined : pageMaker\),/);
   assert.match(jarvisSource, /const pagesOn = config\.pages === true && pagesWhy === null;/);
-  assert.match(jarvisSource, /const wallRules = config\.canvas === true \? rulesFor\(await readWallRules\(\), pagesOn\) : null;/);
+  assert.match(jarvisSource, /const wallRules = config\.canvas === true \? rulesFor\(await readWallRules\(\), pagesOn, pagesOn && better\) : null;/);
   assert.match(jarvisSource, /pageMaker = pagesOn && config\.hubToken !== null && config\.webToken !== null \? createPageMaker\(/);
   assert.match(jarvisSource, /createPageMaker\(\{ .*, guest: \(\) => guestNow, note: noteLine, /, "his code checks guest mode before it sends");
   assert.match(jarvisSource, /pageMaker\?\.close\(\);/);
   assert.match(jarvisSource, /const pagesWhy = config\.pages === true \? await pagesProblem\(pagesWeb\) : null;/);
   assert.match(jarvisSource, /claudePageHelper\(\{ credential: \{ \[planToken\]: config\.webToken \}, web: pagesWeb, \.\.\.\(pagesWeb && config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\)/, "JARVIS_WEB_FOUND_ONLY narrows the page helper's pages as it does the look-ups'");
-  assert.match(jarvisSource, /pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true\)/);
+  assert.match(jarvisSource, /pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true, better\)/);
   assert.match(jarvisSource, /note: noteLine, \.\.\.\(pagesWeb \? \{ web: true as const \} : \{\}\) \}\)/, "the maker searches only with JARVIS_PAGES_WEB on");
 });
 
@@ -128,11 +128,11 @@ test("with JARVIS_PAGES_WEB on, each page is recorded where and how look-ups are
 
 test("his rules offer make_wall_page only with pages on: off, the one line that names it is left out and the file stays the only source of the words", async () => {
   const rules = await readWallRules(realRules.pathname);
-  assert.equal(rulesFor(rules, true), rules);
+  assert.equal(rulesFor(rules, true, true), rules);
   const off = rulesFor(rules, false);
   assert.ok(!off.includes("make_wall_page"));
   assert.equal(rules.split("\n").filter((line) => line.includes("make_wall_page")).length, 1, "the file names it on one line only");
-  assert.equal(off.split("\n").length, rules.split("\n").length - 1);
+  assert.equal(off.split("\n").length, rulesFor(rules, true).split("\n").length - 1);
   assert.match(rules.split("\n").find((line) => line.includes("make_wall_page")) ?? "", /^3\. \*\*A page\*\* .*call `make_wall_page` with a short brief in plain words/);
   assert.ok(off.startsWith("# Things on the wall\n\nYou can put cards on Phil's wall and in his phone app with `show_on_wall`."));
   for (const kept of ["## Which one", "2. **A card**", "## Rules that always hold", "## The envelope", "## What you say"]) assert.ok(off.includes(kept), kept);

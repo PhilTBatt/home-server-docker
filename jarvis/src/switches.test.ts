@@ -49,7 +49,7 @@ test("a setting with choices sends its choice, and anything that's a name, a num
   for (const secret of [key, "hub-token-secret", "ears-token-secret", "butler", "5"]) assert.ok(!sent.includes(`"${secret}"`) && !sent.includes(secret === "5" ? '"5"' : secret), secret);
   for (const value of Object.values(switches)) assert.match(value, /^[a-z]{1,12}$/);
   for (const name of Object.keys(switches)) assert.match(name, /^JARVIS_[A-Z_]{2,30}$/);
-  assert.ok(Object.keys(switches).length <= 60);
+  assert.ok(Object.keys(switches).length <= 100, "the hub takes at most 100");
 });
 
 test("the hub is told with his token, as JSON, and its answers are read in plain words", async () => {

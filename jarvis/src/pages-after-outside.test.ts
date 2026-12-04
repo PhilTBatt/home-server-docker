@@ -92,7 +92,7 @@ for (const [name, run] of Object.entries(engines)) {
 
 test("Jarvis gives his pages their own outside-text watch only when look-ups are off, the setting is on, pages search the web and the chat isn't a guest's; the chat, the answer log and the page tool use it", () => {
   assert.match(jarvisSource, /const afterOutside = config\.webAfterOutside === undefined \? undefined : \{ afterOutside: config\.webAfterOutside, startOutside: setup\.chats === "resume" && \(setup\.history\.length > 0 \|\| setup\.earlierQuestions !== 0\) \};/);
-  assert.match(jarvisSource, /createLookUpTool\(\{ helper: webHelper, now, record: \(looked\) => recordLookUp\("auto", looked\), closing: closing\.signal, \.\.\.afterOutside \}\)/, "the look-up tool's settings are as before");
+  assert.match(jarvisSource, /createLookUpTool\(\{ helper: webHelper, now, record: \(looked\) => recordLookUp\("auto", looked\), closing: closing\.signal, \.\.\.afterOutside, \.\.\.\(guest \|\| betterLookUps === undefined \? \{\} : \{ better: betterLookUps \}\) \}\)/, "the look-up tool's settings are as before");
   assert.match(jarvisSource, /const pagesOutside = lookUpTool === undefined && afterOutside !== undefined && !guest && pageMaker\?\.web === true \? createOutsideWatch\(afterOutside\) : undefined;/);
   assert.match(jarvisSource, /const outsideText = lookUpTool \?\? pagesOutside;/);
   assert.match(jarvisSource, /const pageGate = afterOutside === undefined \? undefined : outsideText\?\.page;/);

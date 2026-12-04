@@ -4,7 +4,7 @@ import { access, constants, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeF
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findProgram, guardCommand, guardFile, guardSeconds, helperEnv, killAfterMs, noGuard, noProgram, runReader, searchedName, tokens } from "./look-up-claude.js";
-import { answerMostBytes, briefMost, noPageNumbers, pagesPerDay, type PageFailure, type PageHelper, type PageNumbers, type PageRun } from "./wall-page.js";
+import { answerMostBytes, briefMost, noPageNumbers, pagesPerDay, type BetterPages, type PageFailure, type PageHelper, type PageNumbers, type PageRun } from "./wall-page.js";
 
 export const pageTools = ["Skill", "Read", "Glob", "Grep"];
 export const pageWebTools = ["WebSearch", "WebFetch"];
@@ -12,6 +12,7 @@ export const pageAllowed = ["Skill"];
 export const pageWebAllowed = ["WebSearch"];
 export const pageDenied = ["Bash", "Write", "Edit", "NotebookEdit", "mcp__*", "Read(//proc/**)", "Read(//sys/**)", "Read(//brain/**)", "Read(//notes/**)", "Read(//app/**)", "Read(//mcp/**)", "Read(//home/**)", "Read(//skills/**)"];
 export const pageModel = "sonnet";
+export const betterModel = "opus";
 export const pageTurns = 12;
 export const pageSkillDir = "/skills/wall";
 export const skillMostFiles = 64;
@@ -34,8 +35,8 @@ export function pageDeniedFor(web: boolean): string[] {
   return web ? [...pageDenied] : [...pageDenied, ...pageWebTools];
 }
 
-export function pagesLine(problem: string | null, web: boolean, onlyResults = false): string {
-  return problem === null ? `Wall pages: on, written by Claude Code on your Claude plan (${pageModel}) from a brief of at most ${briefMost} characters, one at a time and at most ${pagesPerDay} a day, ${web ? `searching the web through the look-ups' address guard${onlyResults ? ", opening only the sites its own searches found" : ""}` : "with no web search"}. They go up on the wall and into your drafts.` : `Wall pages: on, but they won't work, so he hasn't got make_wall_page. ${problem}`;
+export function pagesLine(problem: string | null, web: boolean, onlyResults = false, better = false): string {
+  return problem === null ? `Wall pages: on, written by Claude Code on your Claude plan (${pageModel}${better ? `, or ${betterModel} for a better page when you ask for one, which can take up to 15 minutes` : ""}) from a brief of at most ${briefMost} characters, one at a time and at most ${pagesPerDay} a day, ${web ? `searching the web through the look-ups' address guard${onlyResults ? ", opening only the sites its own searches found" : ""}` : "with no web search"}. They go up on the wall and into your drafts.` : `Wall pages: on, but they won't work, so he hasn't got make_wall_page. ${problem}`;
 }
 
 async function plainFile(path: string): Promise<boolean> {
@@ -209,6 +210,10 @@ export function pageReader(web = false): PageReader {
 }
 
 export type PageHelperSettings = { credential: Record<string, string>; model?: string; program?: string | null; node?: string; guard?: string; skill?: string; path?: string; killAfterMs?: number; graceMs?: number; folder?: () => Promise<string>; web?: boolean; onlyResults?: boolean };
+
+export function betterPages(settings: Omit<PageHelperSettings, "model">): BetterPages {
+  return { helper: claudePageHelper({ ...settings, model: betterModel }), models: { quick: pageModel, better: betterModel } };
+}
 
 export function pageEnv(credential: Record<string, string>, root: string, path: string): Record<string, string> {
   return { ...helperEnv(credential, join(root, "home"), path), CLAUDE_CODE_TMPDIR: join(root, "tmp") };

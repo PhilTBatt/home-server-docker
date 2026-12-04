@@ -63,7 +63,7 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () =>
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export type PausableTimeout<T> = { promise: Promise<T>; pause(): void; resume(): void };
+export type PausableTimeout<T> = { promise: Promise<T>; pause(): void; resume(): void; remaining(): number };
 
 export type Clock = { now: () => number; set: (run: () => void, ms: number) => unknown; clear: (timer: unknown) => void };
 
@@ -100,6 +100,10 @@ export function withPausableTimeout<T>(promise: Promise<T>, ms: number, onTimeou
     resume() {
       if (settled || timer !== undefined) return;
       start();
+    },
+    remaining() {
+      if (settled) return 0;
+      return timer === undefined ? left : Math.max(0, left - (clock.now() - since));
     },
   };
 }

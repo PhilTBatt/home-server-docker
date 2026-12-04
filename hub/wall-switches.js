@@ -3,6 +3,7 @@
 export const switchGroups = ["hub", "hand", "jarvis"];
 export const flippings = ["on", "chores-off", "off"];
 export const flipShownMs = 6000;
+export const mostSwitchRows = 100;
 
 /**
  * @typedef {{ key: string, label: string, on: boolean, value: string, flip: string | null }} SwitchRow
@@ -37,7 +38,7 @@ function isRow(row) {
 export function isSwitchboard(value) {
   if (!isObject(value) || value.kind !== "switches" || !flippings.includes(String(value.flipping)) || !Array.isArray(value.groups) || value.groups.length !== switchGroups.length) return false;
   if (!(value.jarvisAgeMs === null || (typeof value.jarvisAgeMs === "number" && Number.isFinite(value.jarvisAgeMs) && value.jarvisAgeMs >= 0))) return false;
-  return value.groups.every((group, i) => isObject(group) && group.id === switchGroups[i] && Array.isArray(group.rows) && group.rows.length <= 60 && group.rows.every(isRow));
+  return value.groups.every((group, i) => isObject(group) && group.id === switchGroups[i] && Array.isArray(group.rows) && group.rows.length <= mostSwitchRows && group.rows.every(isRow));
 }
 
 /**

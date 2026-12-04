@@ -323,7 +323,7 @@ export function reminderText(input: unknown): string {
 export function lookUpAfterOutsideText(input: unknown): string {
   const question = typeof input === "object" && input !== null ? (input as { question?: unknown }).question : null;
   const shown = typeof question === "string" ? `\u201c${question.replace(/\s+/g, " ").trim().slice(0, questionCap).replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no question";
-  return `look this up on the web, after reading something from outside the house in this chat: ${shown}. Those words leave the server`;
+  return `look this up on the web${fieldsOf(input).quality === "better" ? ", a better look-up on Opus that can take up to a minute and a half" : ""}, after reading something from outside the house in this chat: ${shown}. Those words leave the server`;
 }
 
 export type PlayAsk = { itemId: string; sessionId: string; fromStart: boolean };
@@ -496,5 +496,5 @@ export function pageAfterOutsideText(input: unknown): string {
   const whole = brief.replace(/\s+/g, " ").trim();
   const start = shownStart(whole);
   const more = start.length < whole.length;
-  return `have Claude Code make a page for the wall, searching the web with words from its brief, after reading something from outside the house in this chat. The brief${more ? ` is ${whole.length} characters, and starts` : " is"} \u201c${start.replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}${more ? "\u2026" : ""}\u201d. Those words leave the server`;
+  return `have Claude Code make a page for the wall${fieldsOf(input).quality === "better" ? ", a better page on Opus that can take up to fifteen minutes" : ""}, searching the web with words from its brief, after reading something from outside the house in this chat. The brief${more ? ` is ${whole.length} characters, and starts` : " is"} \u201c${start.replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}${more ? "\u2026" : ""}\u201d. Those words leave the server`;
 }

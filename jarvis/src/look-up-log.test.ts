@@ -220,10 +220,10 @@ test("with JARVIS_WEB_FOUND_ONLY on, each look-up's numbers and log line say so,
 test("Jarvis gives the helpers, the look-up log and the answer log JARVIS_WEB_FOUND_ONLY, the page helper with the web included", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.equal(source.split("config.foundOnly === true").length - 1, 6);
+  assert.equal(source.split("config.foundOnly === true").length - 1, 8, "the better page helper and the better look-up helper, with JARVIS_BETTER, get it as the quick ones do");
   assert.match(source, /claudePageHelper\(\{ credential: \{ \[planToken\]: config\.webToken \}, web: pagesWeb, \.\.\.\(pagesWeb && config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\)/);
   assert.match(source, /lookUpNumbers\("page", "claude", looked, false, config\.foundOnly === true\)/);
-  assert.match(source, /pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true\)/);
+  assert.match(source, /pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true, better\)/);
   assert.match(source, /claudeHelper\(\{ model: chatModel, credential: \{ \[planToken\]: config\.webToken \}, \.\.\.\(config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\)/);
   assert.match(source, /onlyResults: config\.foundOnly === true,\n/);
   assert.match(source, /lookUpNumbers\(mode, config\.webBy, looked, guest, config\.foundOnly === true\)/);

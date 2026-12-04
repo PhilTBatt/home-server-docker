@@ -12,6 +12,7 @@ export type LookUpNumbers = {
   by: WebBy;
   guest?: true;
   onlyResults?: true;
+  model?: string;
   ended: Ended;
   ms: number;
   questionChars: number;
@@ -66,6 +67,7 @@ export function lookUpNumbers(mode: LookUpMode, by: WebBy, looked: LookedUp, gue
     by,
     ...(guest ? { guest: true as const } : {}),
     ...(onlyResults ? { onlyResults: true as const } : {}),
+    ...(looked.model === undefined ? {} : { model: looked.model }),
     ended: looked.ended,
     ms: looked.ms,
     questionChars: looked.question.length,

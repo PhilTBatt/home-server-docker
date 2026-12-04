@@ -22,9 +22,11 @@ export async function readWallRules(path = wallRulesFile, read: (path: string) =
 }
 
 export const pageToolInRules = "`make_wall_page`";
+export const betterInRules = '`quality: "better"`';
 
-export function rulesFor(rules: string, pages: boolean): string {
-  return pages ? rules : rules.split("\n").filter((line) => !line.includes(pageToolInRules)).join("\n");
+export function rulesFor(rules: string, pages: boolean, better = false): string {
+  const kept = better ? rules : rules.split("\n").filter((line) => !line.includes(betterInRules)).join("\n");
+  return pages ? kept : kept.split("\n").filter((line) => !line.includes(pageToolInRules)).join("\n");
 }
 
 export function withWallRules(system: string, rules: string | null): string {

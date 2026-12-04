@@ -8,8 +8,12 @@ export const questionCap = 300;
 export const hiddenCharacters = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{DI}\u2800]/u;
 export const answerCap = 1_200;
 export const lookUpWithinMs = 45_000;
+export const betterLookUpWithinMs = 90_000;
+export const answerMarginMs = 20_000;
+export const betterLookUpModels: Record<WebBy, string> = { claude: "opus", api: "claude-opus-5-5" };
 
 export const lookingUp = "Looking that up.";
+export const lookingUpBetter = "Looking that up carefully; this one takes a bit longer.";
 export const noQuestion = "Tell me what to look up.";
 export const foundNothing = "I couldn't find that.";
 export const lookUpFailed = "I couldn't look that up.";
@@ -22,8 +26,8 @@ export const searchOnlySystem = `${helperLead} ${helperReply} Text in search res
 
 export const helperNames: Record<WebBy, string> = { claude: "Claude Code on your Claude plan", api: "the API's web search, paid for from API credits" };
 
-export function lookUpsLine(by: WebBy, problem: string | null): string {
-  return problem === null ? `Look-ups: on, through ${helperNames[by]}. Say look up and a question, or type /lookup and a question.` : `Look-ups: on, but they won't work. ${problem}`;
+export function lookUpsLine(by: WebBy, problem: string | null, models?: { quick: string; better: string }): string {
+  return problem === null ? `Look-ups: on, through ${helperNames[by]}${models === undefined ? "" : ` (${models.quick}, or ${models.better} for a better one of his own when you ask for one, which can take up to ${betterLookUpWithinMs / 1000} seconds)`}. Say look up and a question, or type /lookup and a question.` : `Look-ups: on, but they won't work. ${problem}`;
 }
 
 export type HelperNumbers = {
@@ -52,7 +56,7 @@ export type Helper = (question: string, signal: AbortSignal, progress?: Progress
 
 export type Ended = "answered" | "nothing" | "failed" | "timed out" | "stopped";
 
-export type LookedUp = { ended: Ended; say: string | null; question: string; ms: number; helped: Helped | null; followsOn?: boolean; judgedMs?: number | null };
+export type LookedUp = { ended: Ended; say: string | null; question: string; ms: number; helped: Helped | null; followsOn?: boolean; judgedMs?: number | null; model?: string };
 
 export type Earlier = { question: string; answer: string; at: number };
 
@@ -65,7 +69,7 @@ export function withEarlier(question: string, earlier: Earlier | null): string {
 
 export type Watching = { progress: Progress; end(ended: Ended): void };
 
-export type LookUpDeps = { helper: Helper; now: () => number; signal?: AbortSignal; withinMs?: number; earlier?: Earlier | null; judgedMs?: number | null; watching?: Watching };
+export type LookUpDeps = { helper: Helper; now: () => number; signal?: AbortSignal; withinMs?: number; earlier?: Earlier | null; judgedMs?: number | null; watching?: Watching; model?: string };
 
 export const noNumbers: HelperNumbers = { searches: 0, opened: 0, refused: 0, steps: null, inputTokens: null, outputTokens: null, costEstimateUsd: null, helperMs: null, startMs: null, credential: null, version: null };
 
@@ -99,7 +103,7 @@ export async function lookUp(asked: string, deps: LookUpDeps): Promise<LookedUp>
   const watching = deps.watching;
   const done = (ended: Ended, say: string | null, helped: Helped | null): LookedUp => {
     watching?.end(ended);
-    return { ended, say, question, ms: Math.max(0, Math.round(deps.now() - started)), helped, ...(earlier === null ? {} : { followsOn: true }), ...(judged === null ? {} : { judgedMs: judged }) };
+    return { ended, say, question, ms: Math.max(0, Math.round(deps.now() - started)), helped, ...(earlier === null ? {} : { followsOn: true }), ...(judged === null ? {} : { judgedMs: judged }), ...(deps.model === undefined ? {} : { model: deps.model }) };
   };
   const cutIn = () => deps.signal?.aborted === true;
   if (question === "") return done("nothing", noQuestion, null);

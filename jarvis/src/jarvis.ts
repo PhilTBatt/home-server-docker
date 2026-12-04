@@ -7,7 +7,7 @@ import { clearLine, createInterface, cursorTo } from "node:readline";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { startAgentSession, type AgentSession } from "./agent.js";
 import { answerLogFile, loggingNote, startAnswerLog, type AnswerLog } from "./answer-log.js";
-import { lookUpsLine, type LookedUp } from "./look-up.js";
+import { betterLookUpModels, lookUpsLine, type Helper, type LookedUp } from "./look-up.js";
 import { apiHelper } from "./look-up-api.js";
 import { lookUpServer } from "./look-up-sdk.js";
 import { createLookUpTool, createOutsideWatch, withLookUp } from "./look-up-tool.js";
@@ -53,7 +53,7 @@ import { digestFor, digestLine, withDigest } from "./digest.js";
 import { personaLine, readPersona } from "./persona.js";
 import { readWallRules, rulesFor, wallRulesLine } from "./wall-rules.js";
 import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker } from "./wall-page.js";
-import { claudePageHelper, pagesLine, pagesProblem } from "./wall-page-claude.js";
+import { betterPages, claudePageHelper, pagesLine, pagesProblem } from "./wall-page-claude.js";
 import { pageServer } from "./wall-page-sdk.js";
 import { pricesPerMTok } from "./prices.js";
 import { notesFound, notesLine, readSessionNotes } from "./session-notes.js";
@@ -153,14 +153,18 @@ try {
   const persona = config.persona === null ? null : await readPersona(config.persona);
   const intro = config.intro ? await readIntro() : null;
   const pagesWeb = config.pagesWeb === true;
+  const better = config.better === true;
   const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
   const pagesOn = config.pages === true && pagesWhy === null;
-  const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn) : null;
-  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
+  const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn, pagesOn && better) : null;
+  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
-  const webHelper = anyHelper === undefined ? undefined : lookingOnWall(config.lockdown === true ? lockedHelper(anyHelper, () => lockdownWatch?.shut() ?? true) : anyHelper, shown);
+  const guarded = (helper: Helper) => lookingOnWall(config.lockdown === true ? lockedHelper(helper, () => lockdownWatch?.shut() ?? true) : helper, shown);
+  const webHelper = anyHelper === undefined ? undefined : guarded(anyHelper);
+  const betterHelper = !better || config.web !== "auto" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: betterLookUpModels.api, now, prices: pricesPerMTok[betterLookUpModels.api] }) : config.webToken === null ? undefined : claudeHelper({ model: betterLookUpModels.claude, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
+  const betterLookUps = betterHelper === undefined || webHelper === undefined ? undefined : { helper: guarded(betterHelper), models: { quick: chatModel, better: betterLookUpModels[config.webBy] } };
   const lookUpLog =
     (webHelper === undefined && pageMaker?.web !== true) || !config.webLog
       ? undefined
@@ -179,7 +183,7 @@ try {
     const spoken = voice !== "off" && config.spokenStyle;
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
-    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true });
+    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined });
     const facts = config.liveFacts ? liveFacts(wired.input) : null;
     const relevant = wired.relevant;
     const told = factsTold(atHub);
@@ -196,7 +200,7 @@ try {
       await logged.log?.lookUp(lookUpNumbers("page", "claude", looked, false, config.foundOnly === true));
     };
     const afterOutside = config.webAfterOutside === undefined ? undefined : { afterOutside: config.webAfterOutside, startOutside: setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0) };
-    const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal, ...afterOutside }) : undefined;
+    const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal, ...afterOutside, ...(guest || betterLookUps === undefined ? {} : { better: betterLookUps }) }) : undefined;
     const pagesOutside = lookUpTool === undefined && afterOutside !== undefined && !guest && pageMaker?.web === true ? createOutsideWatch(afterOutside) : undefined;
     const outsideText = lookUpTool ?? pagesOutside;
     const pageGate = afterOutside === undefined ? undefined : outsideText?.page;
@@ -258,6 +262,12 @@ try {
       knownSize: setup.knownSize,
       rememberSize: setup.rememberSize,
       factsChange: withPageLine(withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch), guest ? undefined : pageMaker),
+      philSaid: guest
+        ? undefined
+        : (text: string | null) => {
+            pageMaker?.said(text);
+            lookUpTool?.said(text);
+          },
     };
   };
   const chats = await setUpChats(config.chats, config.engine);
@@ -269,7 +279,7 @@ try {
   if (config.persona !== null) process.stdout.write(`${personaLine(config.persona, persona)}\n`);
   if (config.intro) process.stdout.write(`${introLine(intro)}\n`);
   if (config.canvas === true) process.stdout.write(`${wallRulesLine(wallRules)}\n`);
-  if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb, config.foundOnly === true)}\n`);
+  if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb, config.foundOnly === true, better)}\n`);
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);
@@ -301,7 +311,7 @@ try {
   process.stdout.write(`${chatsLine(chats.chats, chats.earlierQuestions)}\n`);
   if (config.log) process.stdout.write(`${loggingNote}\n`);
   if (spendWatch !== undefined && config.spend !== null) process.stdout.write(`${spendLine(spendWatch.totals(), config.spend)}\n`);
-  if (webHelper !== undefined) process.stdout.write(`${lookUpsLine(config.webBy, config.webBy === "api" ? null : (await findProgram()) === null ? noProgram : existsSync(guardFile) ? null : noGuard)}\n`);
+  if (webHelper !== undefined) process.stdout.write(`${lookUpsLine(config.webBy, config.webBy === "api" ? null : (await findProgram()) === null ? noProgram : existsSync(guardFile) ? null : noGuard, betterLookUps?.models)}\n`);
   if (lookUpLog !== undefined) process.stdout.write(`${lookUpLoggingNote}\n`);
   await runChat({
     ...first,

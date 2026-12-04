@@ -12,6 +12,7 @@ export type Prices = {
 
 export const pricesPerMTok: Record<string, Prices> = {
   "claude-haiku-5-5": { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5, longPromptOver: 100_000, longInput: 0.5, longCacheWrite: 0.625, longCacheRead: 0.05, longOutput: 2.5 },
+  "claude-opus-5-5": { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20, longPromptOver: 100_000, longInput: 4, longCacheWrite: 5, longCacheRead: 0.2, longOutput: 20 },
 };
 
 export type TokenUse = { input: number; cacheWrite: number; cacheRead: number; output: number };

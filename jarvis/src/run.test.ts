@@ -462,3 +462,21 @@ test("resuming after the answer has come does nothing, even if it came while pau
   clock.advance(40);
   assert.equal(gaveUp, 0);
 });
+
+test("what's left of the time counts down, stands still while paused, and is nothing once the answer has come", async () => {
+  const clock = fakeClock();
+  let finish: (value: string) => void = () => {};
+  const timer = withPausableTimeout(new Promise<string>((resolve) => (finish = resolve)), 100, () => {}, clock);
+  assert.equal(timer.remaining(), 100);
+  clock.advance(30);
+  assert.equal(timer.remaining(), 70);
+  timer.pause();
+  clock.advance(500);
+  assert.equal(timer.remaining(), 70);
+  timer.resume();
+  clock.advance(20);
+  assert.equal(timer.remaining(), 50);
+  finish("done");
+  await timer.promise;
+  assert.equal(timer.remaining(), 0);
+});

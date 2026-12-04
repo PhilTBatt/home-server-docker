@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { flipShownMs, howWords, isSwitchboard, switchboardView } from "./wall-switches.js";
+import { flipShownMs, howWords, isSwitchboard, mostSwitchRows, switchboardView } from "./wall-switches.js";
 
 /** @returns {import("./wall-switches.js").Switchboard} */
 function board(reminders = false, jarvis = true) {
@@ -40,7 +41,7 @@ test("the hub's switches page is checked before it's drawn", () => {
     { ...good, groups: [{ id: "hub", rows: [{ ...good.groups[0].rows[0], flip: "rebuild-api" }] }, good.groups[1], good.groups[2]] },
     { ...good, groups: [{ id: "hub", rows: [{ ...good.groups[0].rows[0], label: "" }] }, good.groups[1], good.groups[2]] },
     { ...good, groups: [{ id: "hub", rows: [{ ...good.groups[0].rows[0], on: "yes" }] }, good.groups[1], good.groups[2]] },
-    { ...good, groups: [{ id: "hub", rows: Array.from({ length: 61 }, () => good.groups[0].rows[0]) }, good.groups[1], good.groups[2]] },
+    { ...good, groups: [{ id: "hub", rows: Array.from({ length: mostSwitchRows + 1 }, () => good.groups[0].rows[0]) }, good.groups[1], good.groups[2]] },
   ]) assert.equal(isSwitchboard(bad), false, JSON.stringify(bad)?.slice(0, 120));
 });
 
@@ -79,4 +80,19 @@ test("the words at the bottom say how a switch is flipped, or why nothing is fli
   assert.match(howWords("off"), /^Switch flipping is off \(SWITCHES\), so nothing here is flipped for you/);
   for (const flipping of ["on", "chores-off", "off"]) assert.match(howWords(flipping), /jarvis\/\.env/);
   assert.equal(switchboardView({ ...board(), flipping: "off" }, {}, 0).view.how, howWords("off"));
+});
+
+test("a group of up to 100 rows is read, Jarvis's included, and 101 isn't, the same most the API takes of his switches", () => {
+  const good = board();
+  /** @type {(count: number) => import("./wall-switches.js").SwitchRow[]} */
+  const rows = (count) => Array.from({ length: count }, (_, i) => ({ key: `JARVIS_SWITCH_${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`, label: "a switch", on: i % 2 === 0, value: i % 2 === 0 ? "on" : "off", flip: null }));
+  assert.equal(mostSwitchRows, 100);
+  for (const at of [0, 2]) {
+    const groups = (count) => good.groups.map((group, i) => (i === at ? { ...group, rows: rows(count) } : group));
+    assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows) }), true, `${good.groups[at].id}: 100`);
+    assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows + 1) }), false, `${good.groups[at].id}: 101`);
+  }
+  assert.equal(switchboardView({ ...good, groups: [good.groups[0], good.groups[1], { id: "jarvis", rows: rows(61) }] }, {}, 0).view.panels[1].rows.length, 61, "61 of his switches are drawn, where 60 was the most");
+  const api = readFileSync(new URL("../api/src/modules/wall/switchboard.ts", import.meta.url), "utf8");
+  assert.equal(Number(/^export const mostJarvisSwitches = (\d+);$/m.exec(api)?.[1]), mostSwitchRows, "so the wall draws every switch the hub takes from him");
 });

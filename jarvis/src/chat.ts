@@ -8,7 +8,7 @@ import { clockReply, codeWordIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londo
 import type { ShowControl } from "./show-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
-import { capped, lookingUp, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp, type Watching } from "./look-up.js";
+import { capped, lookingUp, lookingUpBetter, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp, type Watching } from "./look-up.js";
 import { followOnNote, isRecent, type FollowOnCheck } from "./look-up-follow.js";
 import type { LookUpMode } from "./look-up-log.js";
 import { bringsOutsideText, isLookUpTool, lookUpToolName, questionIn, type OutsideWatch } from "./look-up-tool.js";
@@ -226,6 +226,7 @@ export type ChatDeps = {
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
   web?: WebDeps;
+  philSaid?: (text: string | null) => void;
   trains?: TrainNews;
   questions?: BrainQuestions;
   teach?: Teach;
@@ -251,7 +252,7 @@ export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWor
 
 export const neverMindNote = "left there, so nothing was asked";
 
-export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; factsChange?: () => string | null | Promise<string | null> };
+export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; philSaid?: ChatDeps["philSaid"]; outside?: ChatDeps["outside"]; factsChange?: () => string | null | Promise<string | null> };
 
 export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
@@ -556,9 +557,9 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     waiting = asked.catch(() => {});
     return asked;
   };
-  deps.outside?.askPageWith((brief) => confirm(pageToolName, { brief }));
-  deps.web?.tool?.askWith?.((question) => confirm(lookUpToolName, { question }));
-  deps.web?.tool?.askPageWith?.((brief) => confirm(pageToolName, { brief }));
+  deps.outside?.askPageWith((brief, better) => confirm(pageToolName, better === true ? { brief, quality: "better" } : { brief }));
+  deps.web?.tool?.askWith?.((question, better) => confirm(lookUpToolName, better === true ? { question, quality: "better" } : { question }));
+  deps.web?.tool?.askPageWith?.((brief, better) => confirm(pageToolName, better === true ? { brief, quality: "better" } : { brief }));
   const timer = withPausableTimeout(
     deps.session.ask(withSizeLine(withTimeLine(withFactsChange(message, factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
       text: (delta) => {
@@ -570,11 +571,12 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       },
       tool: (name, input) => {
         const action = isHubAction(shortName(name));
+        const better = isLookUpTool(name) && deps.web?.tool?.startsBetter?.(input) === true;
         if (bringsOutsideText(shortName(name))) (deps.web?.tool ?? deps.outside)?.saw?.();
-        if (isLookUpTool(name)) speech?.text(` ${lookingUp} `);
+        if (isLookUpTool(name)) speech?.text(` ${better ? lookingUpBetter : lookingUp} `);
         if (action) speech?.gap();
         else speech?.tool();
-        if (!action) show(`${newLine()}  (${printable(toolNote(name, input))})\n`);
+        if (!action) show(`${newLine()}  (${printable(better ? lookingUpNote(questionIn(input) ?? "", true) : toolNote(name, input))})\n`);
       },
       restart: () => {
         said = "";
@@ -597,6 +599,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     deps.questionTimeoutMs,
     () => deps.session.close(),
   );
+  deps.web?.tool?.timeLeftWith?.(() => timer.remaining());
   let answer: Answer;
   try {
     answer = await timer.promise;
@@ -705,7 +708,7 @@ async function startNewChat(deps: ChatDeps, state: ChatState, guest?: { open(): 
   return { ...deps, ...chat };
 }
 
-async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: Heard): Promise<"answered" | "go" | "stop"> {
+async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: Heard, own: string | null = message): Promise<"answered" | "go" | "stop"> {
   if (heldForGuest(state)) {
     await hush(deps, state);
     deps.write(`  (${guestHeldNote})\n`);
@@ -720,7 +723,11 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
   const wall = deps.wall;
   deps.outside?.allow();
   deps.web?.tool?.allow(heard === undefined || wall === undefined ? undefined : () => wall.lookUp());
-  const outcome = await reply(deps, message, state, heard).finally(() => deps.web?.tool?.block());
+  deps.philSaid?.(own);
+  const outcome = await reply(deps, message, state, heard).finally(() => {
+    deps.web?.tool?.block();
+    deps.philSaid?.(null);
+  });
   sounds(state, state.speech);
   deps.outside?.block();
   if (deps.session.stoppedReason() === null) return outcome === "answered" ? "answered" : "go";
@@ -1057,7 +1064,7 @@ async function onHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { o
       return "go";
     }
   }
-  const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : sent.heard.text, sent.heard);
+  const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : sent.heard.text, sent.heard, voice === undefined || voice.owner ? sent.heard.text : null);
   if (going === "answered" && (sent.heard.wake === true || sent.heard.follow === true || sent.heard.button === true)) openFollow(deps, state);
   return going === "stop" ? "stop" : "go";
 }
@@ -1079,15 +1086,15 @@ async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply): 
 
 export type LookedUpEvent = { kind: "looked up"; id: number; looked: LookedUp };
 
-export type WebDeps = { helper: Helper; now: () => number; record?: (mode: LookUpMode, looked: LookedUp) => Promise<void>; tool?: { allow(watch?: () => Watching): void; block(): void; stop(): void; saw?(): void; askWith?(yes: (question: string) => Promise<boolean>): void; askPageWith?(yes: (brief: string) => Promise<boolean>): void }; followOn?: FollowOnCheck };
+export type WebDeps = { helper: Helper; now: () => number; record?: (mode: LookUpMode, looked: LookedUp) => Promise<void>; tool?: { allow(watch?: () => Watching): void; block(): void; stop(): void; saw?(): void; askWith?(yes: (question: string, better?: boolean) => Promise<boolean>): void; askPageWith?(yes: (brief: string, better?: boolean) => Promise<boolean>): void; startsBetter?(input: unknown): boolean; timeLeftWith?(left: () => number): void }; followOn?: FollowOnCheck };
 
 export const lookUpWord = "/lookup";
 export const lookUpsOffReply: CodeWordReply = { say: "Look-ups are off.", note: "JARVIS_WEB=ask in jarvis/.env turns them on" };
 export const lookUpStoppedNote = "look-up stopped";
 export const lookUpInQuestionsNote = "no look-ups during brain questions: answer the last one, or type skip or never mind, then look it up";
 
-export function lookingUpNote(question: string): string {
-  return `looking up: ${question}`;
+export function lookingUpNote(question: string, better = false): string {
+  return `looking up${better ? " (better)" : ""}: ${question}`;
 }
 
 export function fromWebNote(looked: LookedUp): string {
@@ -1762,7 +1769,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     },
     answered: (got) => (outcome.got = got),
   };
-  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(text, request.pointing)));
+  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(text, request.pointing)), undefined, text);
   const got = outcome.got;
   if (got === null || "error" in got) {
     await tellPhone(deps, () => phone.desk.failed(request.id, got === null ? "Jarvis didn't answer." : `Jarvis couldn't answer: ${got.error}`, signal));
