@@ -617,3 +617,21 @@ test("a look-up after outside text is asked about with its question quoted, cut 
   assert.ok(longest.endsWith('"'.repeat(300) + "\u201d. Those words leave the server."), "so its end is never cut off");
   assert.equal(actionQuestion("look_up", { question: "a" }), `Jarvis wants to look this up on the web, after reading something from outside the house in this chat: \u201ca\u201d. Those words leave the server. ${typeYes}`);
 });
+
+test("every tool Jarvis may use is one the hub's MCP server has, since it now offers him only those by name and a misspelt one would vanish", async (t) => {
+  const { readFile } = await import("node:fs/promises");
+  const { readdir } = await import("node:fs/promises");
+  const folder = new URL("../../mcp/src/", import.meta.url);
+  const { access } = await import("node:fs/promises");
+  if (!(await access(new URL("../package.json", folder)).then(() => true, () => false))) {
+    t.skip("the MCP server isn't beside Jarvis here; this runs where the whole repo is, as in CI and run-tests");
+    return;
+  }
+  const files = (await readdir(folder)).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  const source = (await Promise.all(files.map((file) => readFile(new URL(file, folder), "utf8")))).join("\n");
+  const lists = [...source.matchAll(/export const \w+Tools = \[([^\]]*)\]/g)].flatMap((found) => [...found[1].matchAll(/"([a-z_]+)"/g)]);
+  const named = new Set([...source.matchAll(/name: "([a-z_]+)"/g), ...source.matchAll(/registerTool\(\s*"([a-z_]+)"/g), ...lists].map((found) => found[1]));
+  const everything = { command: "node", args: [], token: "t", actions: true, wallPages: true, builtPages: true, pageSets: true, voiceMore: true, lockdown: true, deckbuilder: true, places: true, canvas: true };
+  assert.ok(named.size > 80, `${named.size} names found`);
+  assert.deepEqual(allowedHubTools(everything).filter((tool) => !named.has(tool)), []);
+});

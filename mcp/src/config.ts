@@ -10,7 +10,10 @@ export type Config = {
   canvas?: "on" | "jarvis";
   pictures?: true;
   pages?: true;
+  only?: ReadonlySet<string>;
 };
+
+export const mostOnlyTools = 300;
 
 export function readConfig(env: Record<string, string | undefined>): Config {
   const apiToken = env.API_TOKEN ?? "";
@@ -24,6 +27,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const canvas = env.MCP_CANVAS?.trim() || "off";
   const pictures = env.MCP_PICTURES?.trim() || "off";
   const pages = env.MCP_PAGES?.trim() || "off";
+  const tools = env.MCP_TOOLS?.trim() ?? "";
+  const only = tools === "" ? [] : tools.split(",").map((name) => name.trim());
   const problems: string[] = [];
 
   if (apiToken === "") problems.push("Missing setting: API_TOKEN");
@@ -39,7 +44,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   else if (pictures === "on" && canvas !== "on") problems.push("MCP_PICTURES on needs MCP_CANVAS=on: Jarvis's copy never reads pictures");
   if (pages !== "on" && pages !== "off") problems.push("MCP_PAGES must be on or off");
   else if (pages === "on" && canvas !== "on") problems.push("MCP_PAGES on needs MCP_CANVAS=on: pages come from Claude Code only");
+  if (only.length > mostOnlyTools || only.some((name) => !/^[a-z][a-z0-9_]{0,63}$/.test(name))) problems.push(`MCP_TOOLS must be up to ${mostOnlyTools} tool names, separated by commas`);
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}), ...(pages === "on" && canvas === "on" ? { pages: true as const } : {}) };
+  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}), ...(pages === "on" && canvas === "on" ? { pages: true as const } : {}), ...(only.length === 0 ? {} : { only: new Set(only) }) };
 }

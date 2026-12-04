@@ -875,8 +875,15 @@ function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Excl
   server.registerTool(canvasTools.answers.name, { description: jarvis ? jarvisCanvasTools.answers : pages ? `${canvasTools.answers.description} ${pageAnswerWords}` : canvasTools.answers.description, inputSchema: answersInput }, async ({ after }) => asText(await get(answersPath(who, after))));
 }
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off", pictureFolder?: string, pages = false): McpServer {
+function onlyTools(server: McpServer, only: ReadonlySet<string>): void {
+  const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => unknown;
+  const kept = (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => (only.has(name) ? register(name, config, handler) : undefined);
+  server.registerTool = kept as unknown as typeof server.registerTool;
+}
+
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off", pictureFolder?: string, pages = false, only?: ReadonlySet<string>): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
+  if (only !== undefined) onlyTools(server, only);
   if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
