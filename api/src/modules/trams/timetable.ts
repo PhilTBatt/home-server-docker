@@ -4,12 +4,13 @@ import { dataDir } from "../modes/setup.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import type { Tram, TramBoard, TramsView } from "./board.js";
 import { buildTimetable, mostServiceDates, type Service, type Timetable, type TimetableWay } from "./gtfs.js";
+import { isNetwork, type NetworkFacts } from "./network.js";
 import type { StopPair, TimetableSettings } from "./settings.js";
 import { entryLines, entryNamed, zipEntries } from "./zip.js";
 
 export type TimetableLog = { info?: (facts: Record<string, number | string>, line: string) => void; warn?: (facts: Record<string, number | string>, line: string) => void };
 
-export type TramTimetable = { refresh(now?: Date): Promise<boolean>; view(now?: Date): Promise<TramsView>; stops(): Promise<string[]> };
+export type TramTimetable = { refresh(now?: Date): Promise<boolean>; view(now?: Date): Promise<TramsView>; stops(): Promise<string[]>; timetable?(): Promise<Timetable> };
 
 export const timetableFolder = "tram-timetable";
 export const timetableFile = "timetable.json";
@@ -49,7 +50,7 @@ function isWay(value: unknown): value is TimetableWay | null {
 
 export function isTimetable(value: unknown): value is Timetable {
   if (!isObject(value) || value.version !== 1 || typeof value.built !== "string" || !Number.isFinite(Date.parse(value.built)) || !isObject(value.services) || !Array.isArray(value.stops) || typeof value.trips !== "number") return false;
-  return Object.values(value.services).every(isService) && isWay(value.out) && isWay(value.home) && value.stops.every((one) => typeof one === "string");
+  return Object.values(value.services).every(isService) && isWay(value.out) && isWay(value.home) && value.stops.every((one) => typeof one === "string") && (value.network === undefined || isNetwork(value.network));
 }
 
 function samePair(way: TimetableWay | null, pair: StopPair | null): boolean {
@@ -57,8 +58,8 @@ function samePair(way: TimetableWay | null, pair: StopPair | null): boolean {
   return way.from.toLowerCase() === pair.from.toLowerCase() && way.to.toLowerCase() === pair.to.toLowerCase();
 }
 
-export function matches(timetable: Timetable, settings: Pick<TimetableSettings, "out" | "home">): boolean {
-  return samePair(timetable.out, settings.out) && samePair(timetable.home, settings.home);
+export function matches(timetable: Timetable, settings: Pick<TimetableSettings, "out" | "home" | "network">): boolean {
+  return samePair(timetable.out, settings.out) && samePair(timetable.home, settings.home) && (timetable.network !== undefined) === (settings.network === true);
 }
 
 function compact(day: string): string {
@@ -179,12 +180,18 @@ export async function download(settings: Pick<TimetableSettings, "url">, file: s
   return bytes;
 }
 
-export async function readZip(file: string, settings: Pick<TimetableSettings, "out" | "home">, now: Date): Promise<Timetable> {
+export async function readZip(file: string, settings: Pick<TimetableSettings, "out" | "home" | "network">, now: Date, told?: (facts: NetworkFacts) => void): Promise<Timetable> {
   const entries = await zipEntries(file);
-  return buildTimetable((name) => {
-    const entry = entryNamed(entries, name);
-    return entry === null ? null : entryLines(file, entry);
-  }, settings, now);
+  return buildTimetable(
+    (name) => {
+      const entry = entryNamed(entries, name);
+      return entry === null ? null : entryLines(file, entry);
+    },
+    settings,
+    now,
+    settings.network === true,
+    told,
+  );
 }
 
 export function createTramTimetable(options: { settings: TimetableSettings; dir?: string; fetcher?: typeof fetch; log?: TimetableLog; clock?: () => number }): TramTimetable {
@@ -225,7 +232,7 @@ export function createTramTimetable(options: { settings: TimetableSettings; dir?
     await mkdir(folder, { recursive: true, mode: 0o700 });
     try {
       const bytes = await download(options.settings, part, options.fetcher);
-      const timetable = await readZip(part, options.settings, now);
+      const timetable = await readZip(part, options.settings, now, (facts) => options.log?.info?.({ step: "network", ...facts }, "tram network kept"));
       const temporary = `${file}.${process.pid}.tmp`;
       const handle = await open(temporary, "w", 0o600);
       try {
@@ -260,6 +267,11 @@ export function createTramTimetable(options: { settings: TimetableSettings; dir?
       const timetable = await load();
       if (timetable === null) throw new Error(tried?.failed === null || tried === null ? notYet : `${notYet}. The last try failed: ${tried.failed}`);
       return viewOfTimetable(timetable, options.settings.change, now, { at: tried === null ? null : new Date(tried.at).toISOString(), failed: tried?.failed ?? null });
+    },
+    async timetable() {
+      const timetable = await load();
+      if (timetable === null) throw new Error(tried?.failed === null || tried === null ? notYet : `${notYet}. The last try failed: ${tried.failed}`);
+      return timetable;
     },
     async stops() {
       const timetable = await load();

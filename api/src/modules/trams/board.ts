@@ -19,19 +19,19 @@ export const staleMs = 10 * 60_000;
 export const mostRowsRead = 5_000;
 export const mostSlots = 4;
 
-const unknownDestinations = ["see tram front", "terminates here", "not in service", "not in use"];
+export const unknownDestinations = ["see tram front", "terminates here", "not in service", "not in use"];
 
-function wholeWait(value: unknown): number | null {
+export function wholeWait(value: unknown): number | null {
   const wait = typeof value === "number" ? value : typeof value === "string" && /^\s*\d{1,3}\s*$/.test(value) ? Number(value) : null;
   return wait !== null && Number.isInteger(wait) && wait >= 0 && wait <= mostWait ? wait : null;
 }
 
-function statusOf(value: unknown): TramStatus {
+export function statusOf(value: unknown): TramStatus {
   const word = typeof value === "string" ? value.trim().toLowerCase() : "";
   return word === "due" || word === "arrived" || word === "departing" ? word : null;
 }
 
-function updatedOf(value: unknown, now: number): number | null {
+export function updatedOf(value: unknown, now: number): number | null {
   if (typeof value !== "string" || value.length > 40 || !/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value)) return null;
   const at = Date.parse(value);
   return Number.isFinite(at) && at <= now + 60_000 ? at : null;
@@ -113,6 +113,14 @@ export async function fetchTrams(settings: TramSettings, signal?: AbortSignal, f
   return viewOf(await askTrams(settings, signal, fetcher, ms), settings, now());
 }
 
+export function createTramsBody(settings: Pick<TramSettings, "url" | "key" | "header">, fetcher: typeof fetch = fetch, keepMs = tramsKeepMs, clock?: () => number): () => Promise<unknown> {
+  return kept((signal) => askTrams(settings, signal, fetcher), keepMs, clock);
+}
+
+export function tramsOfBody(body: () => Promise<unknown>, settings: Pick<TramSettings, "out" | "home" | "change">, now: () => Date = () => new Date()): () => Promise<TramsView> {
+  return async () => viewOf(await body(), settings, now());
+}
+
 export function createTrams(settings: TramSettings, fetcher: typeof fetch = fetch, now: () => Date = () => new Date(), keepMs = tramsKeepMs, clock?: () => number): () => Promise<TramsView> {
-  return kept((signal) => fetchTrams(settings, signal, fetcher, now), keepMs, clock);
+  return tramsOfBody(createTramsBody(settings, fetcher, keepMs, clock), settings, now);
 }

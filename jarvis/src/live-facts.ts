@@ -8,6 +8,7 @@ import { betterAsked } from "./wall-page.js";
 import { stationBoardFact } from "./station-board.js";
 import { pinFact } from "./pin-facts.js";
 import { mapMarksFact, type MapMarksFacts } from "./map-marks.js";
+import { tramRadarFact } from "./tram-radar.js";
 
 export type FactsInput = {
   voice: VoiceMode;
@@ -80,6 +81,8 @@ export function liveFacts(input: FactsInput): string {
   if (input.wallPages === "on" && input.hubTools && input.showCards === true && listedIds.includes("built")) facts.push(`When he asks for something none of those pages answers, such as get me ready for tomorrow, you can make a page with show_cards: a short title and 2 to 6 of the wall's cards by name, which the hub lays out and fills in from its own reads. You choose only the title and the cards, never what they say. It shows for two minutes like a page. ${input.ears === "off" ? "Only his spoken words keep one, and he can't speak to you in this chat, so you can't keep it for him." : "Your own code keeps it on the map of maps when he says keep this page out loud, and forgets one when he says forget the page by its title; you can't keep or forget one yourself, so tell him the words if he asks."}`);
   const boardFact = stationBoardFact(input, listedIds);
   if (boardFact !== null) facts.push(boardFact);
+  const radarFact = tramRadarFact(input, listedIds);
+  if (radarFact !== null) facts.push(radarFact);
   if (input.voiceMore === true && input.ears !== "off") facts.push(`Your own code also catches a few more things said out loud, and you never see them: ${input.wallPages !== undefined && input.wallPages !== "off" ? "a page with how long, such as show me the weather for a minute (10 seconds to ten minutes, then the main page comes back by itself); " : ""}${input.modes === true ? "a mode with how long, such as gaming mode for two hours (a minute to 12 hours), which goes back to normal at its end unless he picks another mode first; " : ""}${input.hubActions === true && input.musicYes === "changes" ? "pause the music, next song and music volume to 30; " : ""}and up to three of his code words joined with and or then, such as projector on and show me the weather, each done in turn by its own rules.`);
   if (input.mapMarks !== undefined && input.wallPages === "on" && input.hubTools) facts.push(mapMarksFact(input.mapMarks));
   if (input.voiceMore === true && input.wallPages === "on" && input.hubTools) facts.push("With open_wall_page_for you can put a page up for as long as he asks, 10 seconds to ten minutes, after which the main page comes back by itself, and wall_back takes an open page down. Neither needs his yes. Anything else he asks for in the same breath still follows its own rules, so a hub action still needs his yes.");

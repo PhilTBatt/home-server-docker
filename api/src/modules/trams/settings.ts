@@ -4,7 +4,7 @@ export type TramSettings = { key: string; url: string; header: string; out: Tram
 
 export type StopPair = { from: string; to: string };
 
-export type TimetableSettings = { url: string; change: number } & ({ out: StopPair; home: StopPair } | { out: null; home: null });
+export type TimetableSettings = { url: string; change: number; network?: true } & ({ out: StopPair; home: StopPair } | { out: null; home: null });
 
 export const defaultTimetableUrl = "https://odata.tfgm.com/opendata/downloads/TfGMgtfsnew.zip";
 

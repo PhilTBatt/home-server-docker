@@ -1,3 +1,4 @@
+import { createNetworkCollector, type NetworkFacts, type TramNetwork } from "./network.js";
 import type { StopPair } from "./settings.js";
 
 export type Lines = (name: string) => AsyncIterable<string> | null;
@@ -6,7 +7,7 @@ export type Service = { days: string; start: string; end: string; plus: string[]
 
 export type TimetableWay = { from: string; to: string; found: { from: number; to: number }; trams: [string, number, string][] };
 
-export type Timetable = { version: 1; built: string; services: Record<string, Service>; out: TimetableWay | null; home: TimetableWay | null; stops: string[]; trips: number };
+export type Timetable = { version: 1; built: string; services: Record<string, Service>; out: TimetableWay | null; home: TimetableWay | null; stops: string[]; trips: number; network?: TramNetwork };
 
 export const mostServices = 5_000;
 export const mostTramsAWay = 60_000;
@@ -85,21 +86,24 @@ function dateOf(value: string): string | null {
 
 type Call = { trip: string; stop: string; sequence: number; minutes: number };
 
-export async function buildTimetable(lines: Lines, stops: { out: StopPair | null; home: StopPair | null }, now: Date): Promise<Timetable> {
+export async function buildTimetable(lines: Lines, stops: { out: StopPair | null; home: StopPair | null }, now: Date, network = false, told?: (facts: NetworkFacts) => void): Promise<Timetable> {
+  const collector = network ? createNetworkCollector() : null;
   const tramRoutes = new Set<string>();
   for await (const [route, type] of records(need(lines, "routes.txt"), ["route_id", "route_type"])) {
     if (tramRouteTypes.has(type)) tramRoutes.add(route);
   }
   if (tramRoutes.size === 0) throw new Error("the timetable has no tram routes");
   const trips = new Map<string, { service: string; headsign: string }>();
-  for await (const [route, service, trip, headsign] of records(need(lines, "trips.txt"), ["route_id", "service_id", "trip_id", "trip_headsign"])) {
+  for await (const [route, service, trip, headsign, shape] of records(need(lines, "trips.txt"), ["route_id", "service_id", "trip_id", "trip_headsign", "shape_id"])) {
     if (!tramRoutes.has(route) || trip === "") continue;
     if (trips.size >= mostTramTrips) throw new Error("the timetable has more tram trips than the hub reads");
     trips.set(trip, { service, headsign });
+    collector?.trip(trip, service, headsign, shape);
   }
   const names = new Map<string, { name: string; parent: string }>();
-  for await (const [id, name, parent] of records(need(lines, "stops.txt"), ["stop_id", "stop_name", "parent_station"])) {
+  for await (const [id, name, parent, lat, lon] of records(need(lines, "stops.txt"), ["stop_id", "stop_name", "parent_station", "stop_lat", "stop_lon"])) {
     if (id !== "") names.set(id, { name, parent });
+    collector?.stop(id, name, parent, lat, lon);
   }
   const wanted = [stops.out, stops.home].flatMap((pair) => (pair === null ? [] : [pair.from, pair.to])).map((name) => name.toLowerCase());
   const keyOf = (id: string): string | null => {
@@ -125,8 +129,9 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
     if (tramStops.size < mostStops * 4) tramStops.add(stop);
     if (!keys.has(stop)) keys.set(stop, keyOf(stop));
     const key = keys.get(stop);
-    if (key === null || key === undefined) continue;
     const minutes = minutesOf(departure) ?? minutesOf(arrival);
+    if (collector !== null && minutes !== null) collector.call(trip, stop, sequence, minutes);
+    if (key === null || key === undefined) continue;
     if (minutes !== null) calls.push({ trip, stop: key, sequence, minutes });
   }
   const byTrip = new Map<string, Call[]>();
@@ -169,6 +174,11 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
   };
   const out = wayOf(stops.out);
   const home = wayOf(stops.home);
+  const mapped = collector === null ? null : await collector.finish(lines);
+  if (mapped !== null) {
+    for (const service of mapped.services) used.add(service);
+    told?.(mapped.facts);
+  }
   if (used.size > mostServices) throw new Error("the timetable has more services than the hub keeps");
   const services: Record<string, Service> = {};
   const calendar = lines("calendar.txt");
@@ -192,5 +202,5 @@ export async function buildTimetable(lines: Lines, stops: { out: StopPair | null
   }
   if (calendar === null && dates === null) throw new Error("the timetable has no calendar");
   const stopNames = [...new Set([...tramStops].map(stationName))].filter((name) => name !== "").sort((a, b) => a.localeCompare(b)).slice(0, mostStops);
-  return { version: 1, built: now.toISOString(), services, out, home, stops: stopNames, trips: trips.size };
+  return { version: 1, built: now.toISOString(), services, out, home, stops: stopNames, trips: trips.size, ...(mapped === null ? {} : { network: mapped.network }) };
 }

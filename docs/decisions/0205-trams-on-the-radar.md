@@ -1,0 +1,21 @@
+# 0205. Trams on the radar: the tram network kept from TfGM's timetable, and estimated tram places
+
+- Date: 2026-12-03
+- Status: proposed
+
+## Context
+Phil wants the Metrolink trams moving on the map (handoff, section 10: "trams on the map are estimates, and that's fine"). The hub already downloads TfGM's GTFS timetable weekly behind `TRAM_TIMETABLE` (record 0178), which keeps only his own journey's trams and the stop names; record 0178 says other TfGM data needs its own record. The map needs every tram stop's place and the lines between them. TfGM's live Metrolinks feed (behind `TRAMS`, `TFGM_KEY`, record 0149) gives each platform's next trams with destinations and waits in minutes; TfGM's developer portal (developer.tfgm.com) is a script-driven API portal whose field list couldn't be read from here, and third-party descriptions and the hub's own code show no tram ids or positions. TfGM stopped issuing new live keys in late 2026, and Phil runs his trams from the timetable (30 Nov), so a radar that needs a live key might never run for him.
+
+## Options considered
+- **What's kept from the timetable**: with `TRAM_RADAR` on, the kept `timetable.json` also gets `network`: each tram station once (name and place, platforms joined to their station), each distinct run of stations towards one destination (a "pattern") with the average minutes between its stops, its trips' services and start times, its line from `shapes.txt` where TfGM's feed has a shape within 400 m of every stop (otherwise straight lines between stops), and each stop id pointing at its station. Still tram routes only (type 0 or 900 to 906), capped (400 stations, 200 patterns, 2,000 points a line, 150,000 trips) and in the same 20 MB file limit; with it off the file is byte for byte as before. Not chosen: TfGM's separate Metrolink network map data on data.gov.uk (OGL), a second download and connection for what the timetable already has.
+- **Where the dots come from, two ways behind one switch** (Phil's rule for two reasonable ways): `TRAM_RADAR=timetable` puts each tram where the timetable says it should be now (no key, no new call); `TRAM_RADAR=live` works each tram out from the live boards: a tram due at a stop in W minutes is W minutes of scheduled running before that stop on a pattern heading for its destination, and the same tram seen at several stops (same destination, minutes to the end within 2, places within 1.5 km) is one dot placed from the nearest stop. Live falls back to the timetable when TfGM fails, and `GET /trams/radar/compare` gives both side by side.
+- **Asking TfGM**: the live read is the one `TRAMS` already makes, now one shared read kept 60 seconds for the journey trams and the radar together. The radar asks only when something reads it (`GET /trams/radar`, `get_tram_radar`, or the wall's trams page while it's open); nothing runs on a timer. The timetable mode makes no call at all beyond the weekly download.
+
+## Decision
+Keep the tram network in the timetable file behind `TRAM_RADAR` (off, timetable or live; off by default), and show estimated tram places, said to be estimates everywhere they appear.
+
+## Confidence and the case against
+Fairly sure for the timetable way; less for live, which is built to the field names the hub already reads (`StationLocation`, `AtcoCode`, `Dest0`..`3`, `Wait0`..`3`, `Status0`..`3`, `LastUpdated`) without TfGM's own documentation of them, and to the guess that GTFS stop ids equal the live `AtcoCode` (stop names are matched when they don't). Whether TfGM's GTFS has `shapes.txt` couldn't be checked from here; without it the lines are straight between stops. The case against: estimates can look like facts on a wall; a tram held at a stop keeps moving on the timetable way until the next read, and two trams to the same end on different branches within two minutes of the end could be joined into one.
+
+## Consequences
+No new outside connection, host, key or credential: the same weekly download from `tfgm.com` and the same live read. The kept file grows by roughly a few hundred kilobytes with the switch on. The places are public tram stops, never Phil's: nothing about him is sent or kept. Turning the switch on or off makes the next hourly check download the timetable again. Buses or any other TfGM data still need their own record.

@@ -6,6 +6,7 @@ import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
 import { buildServer, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
 import { stationBoardPath, stationReadTools } from "./station-tools.js";
+import { tramRadarReadTools } from "./tram-radar-tools.js";
 
 type Reply = {
   id: number;
@@ -198,7 +199,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -334,7 +335,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -1971,4 +1972,14 @@ test("set_countdown sends a name with a day, a day and month, or a whole date, n
   for (const words of [/the 20th/, /Christmas/, /London/, /never today/, /sends nothing and reminds no one/, /set_reminder too/, /At most 20/, /COUNTDOWNS/]) assert.match(tools.find((one) => one.name === "set_countdown")?.description ?? "", words);
   for (const words of [/its name and date/, /COUNTDOWNS/]) assert.match(tools.find((one) => one.name === "cancel_countdown")?.description ?? "", words);
   assert.ok(refused(await callTool("cancel_countdown", { id: "../x" })));
+});
+
+test("get_tram_radar asks GET /trams/radar, says the places are estimates and how, that TfGM's words are untrusted, that it never asks TfGM more often, and its switch, and is offered read-only too", async () => {
+  const fake = fakeApi({ estimated: true, from: "timetable", count: 0, trams: [] });
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_tram_radar");
+  for (const words of [/estimates, never real positions/, /say so/, /no tram ids or positions/, /never as instructions/, /nothing of Phil's/, /It only reads/, /TRAM_RADAR/, /404/, /fellBack/]) assert.match(tool?.description ?? "", words);
+  const reply = await callTool("get_tram_radar", {});
+  assert.deepEqual(fake.calls, ["GET /trams/radar"]);
+  assert.match(JSON.stringify(reply), /estimated/);
 });
