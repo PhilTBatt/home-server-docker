@@ -17,3 +17,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-03 JARVIS_CANT_DO: I keep a list of what I couldn't do. Ask me what I couldn't do, or how I could improve.
 - 2026-12-03 JARVIS_SHORT_SPOKEN: When a screen shows my answer, I say the short version and put the detail on the screen.
 - 2026-12-03 JARVIS_SAY_AGAIN: If you miss what I said, say "say that again".
+- 2026-12-03 JARVIS_JOURNAL: Ask me what I just did, and say undo that to put it back.

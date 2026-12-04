@@ -831,3 +831,9 @@ test("JARVIS_SAY_AGAIN is off unless set to on, and anything else stops Jarvis",
   assert.equal(readConfig({ ...base, JARVIS_SAY_AGAIN: "on" }).sayAgain, true);
   assert.throws(() => readConfig({ ...base, JARVIS_SAY_AGAIN: "twice" }), /JARVIS_SAY_AGAIN must be on or off, not "twice"/);
 });
+
+test("JARVIS_JOURNAL is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).journal, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_JOURNAL: "on" }).journal, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_JOURNAL: "diary" }), /JARVIS_JOURNAL must be on or off, not "diary"/);
+});
