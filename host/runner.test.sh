@@ -227,6 +227,86 @@ printf '%070d\n' 0 > "$work/hub/chores/requests/$id1.job"
 run > /dev/null
 check_has "a request over 64 bytes is refused unread" '"state":"refused","why":"the request was too long"' "$(result "$id1")"
 
+real_stat=$(command -v stat)
+mkdir -p "$work/racebin"
+cat > "$work/racebin/stat" <<FAKE
+#!/bin/bash
+printf '%s\n' "\$*" >> "$work/stat.log"
+"$real_stat" "\$@"
+status=\$?
+for arg in "\$@"; do
+  case "\$arg" in
+    */chores/requests/*.job) rm -f -- "\$arg"; mkfifo -- "\$arg" ;;
+  esac
+done
+exit \$status
+FAKE
+chmod +x "$work/racebin/stat"
+
+fresh
+ask "$id1" rebuild-api
+output=$(RUN_PATH="$work/racebin:$PATH" timeout 20 bash -c "$(declare -f run); work='$work'; script='$script'; run")
+check "a request the API swaps for a pipe after it's picked up can't hang the runner: it reads its own moved copy" "$work/hub :: compose --ansi never up -d --build --wait api" "$(cat "$work/docker.log")"
+check_has "and the job runs as asked" "\"job\":\"rebuild-api\",\"state\":\"done\",\"exit\":0" "$(result "$id1")"
+check "the request is moved out of the API's folder before it's read" "" "$(ls "$work/hub/chores/requests" | grep -v '^\.' )"
+check "and the moved copy is gone afterwards" "" "$(ls -A "$work/hub/chores/results" | grep '^\.request-')"
+check_has "it's checked where the API can't write: the results folder, mounted read-only into the API" "-c %s -- $work/hub/chores/results/.request-$id1" "$(cat "$work/stat.log")"
+rm -f "$work/stat.log"
+
+real_mv=$(command -v mv)
+mkdir -p "$work/racebin2"
+cat > "$work/racebin2/mv" <<FAKE
+#!/bin/bash
+for arg in "\$@"; do
+  case "\$arg" in
+    */chores/requests/*.job) rm -f -- "\$arg"; mkfifo -- "\$arg" ;;
+  esac
+done
+exec "$real_mv" "\$@"
+FAKE
+chmod +x "$work/racebin2/mv"
+
+fresh
+ask "$id1" rebuild-api
+output=$(RUN_PATH="$work/racebin2:$PATH" timeout 20 bash -c "$(declare -f run); work='$work'; script='$script'; run")
+check "a request swapped for a pipe just before it's moved is removed, never read" "" "$(cat "$work/docker.log")"
+check_has "and the runner says so" "removed a request that isn't one" "$output"
+check "with nothing left behind" "" "$(ls -A "$work/hub/chores/results" | grep '^\.request-')"
+
+mkdir -p "$work/racebin3"
+cat > "$work/racebin3/mv" <<FAKE
+#!/bin/bash
+for arg in "\$@"; do
+  case "\$arg" in
+    */chores/requests/*.job) rm -f -- "\$arg"; ln -s "$work/target" "\$arg" ;;
+  esac
+done
+exec "$real_mv" "\$@"
+FAKE
+chmod +x "$work/racebin3/mv"
+
+fresh
+echo rebuild-api > "$work/target"
+ask "$id1" rebuild-api
+output=$(RUN_PATH="$work/racebin3:$PATH" timeout 20 bash -c "$(declare -f run); work='$work'; script='$script'; run")
+check "a request swapped for a link just before it's moved is removed, never followed" "" "$(cat "$work/docker.log")"
+check "and what it pointed to is left alone" "rebuild-api" "$(cat "$work/target")"
+check "with nothing left behind" "" "$(ls -A "$work/hub/chores/results" | grep '^\.request-')"
+
+fresh
+ask "$id1" rebuild-api
+rm -f "$work/hub/chores/requests/$id1.job"
+mkfifo "$work/hub/chores/requests/$id1.job"
+output=$(timeout 20 bash -c "$(declare -f run); work='$work'; script='$script'; run")
+check "a pipe named like a request is set aside, never read" "" "$(cat "$work/docker.log")"
+check "with no result for it" "" "$(ls "$work/hub/chores/results" | grep -v '^\.')"
+
+fresh
+printf 'rebuild-api' > "$work/hub/chores/requests/$id1.job"
+head -c 100000 /dev/zero | tr '\0' 'x' >> "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check_has "a long one-line request is still refused unread" '"state":"refused","why":"the request was too long"' "$(result "$id1")"
+
 fresh
 echo rebuild-api > "$work/hub/chores/requests/abc.job"
 echo rebuild-api > "$work/hub/chores/requests/0123456789ABCDEF.job"
@@ -554,15 +634,16 @@ chmod +x "$work/explain"
 printf 'check disk ok\n' > "$work/hub/chores/requests/$id1.facts"
 ask "$id1" explain
 output=$(HOME_HUB_EXPLAIN="$work/explain" EXPLAIN_LOG="$work/explain.log" run)
-check "explain runs home-hub-explain from the hub's folder with that request's facts" "$work/hub
-$work/hub/chores/requests/$id1.facts
+check "explain runs home-hub-explain from the hub's folder with that request's facts, moved first where the API can't write" "$work/hub
+$work/hub/chores/results/.facts-$id1
 check disk ok" "$(cat "$work/explain.log")"
 check_has "with 5 minutes at most" "\"job\":\"explain\",\"state\":\"done\",\"exit\":0" "$(result "$id1")"
 check_has "and its limit" "\"limitSeconds\":300}" "$(result "$id1")"
 check "its answer is the output" "The server looks fine." "$(cat "$work/hub/chores/results/$id1.out")"
 check "the facts are gone" "" "$(ls -A "$work/hub/chores/requests")"
+check "from both folders" "" "$(ls -A "$work/hub/chores/results" | grep '^\.facts-')"
 check "and Docker isn't asked by the runner itself" "" "$(cat "$work/docker.log")"
-check_has "the installed one is the default, killed after 5 minutes whatever it does" 'timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$requests/$id.facts"' "$(cat "$script")"
+check_has "the installed one is the default, killed after 5 minutes whatever it does" 'timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$results/.facts-$id"' "$(cat "$script")"
 
 fresh
 cat > "$work/explain" <<'FAKE'
@@ -578,8 +659,34 @@ HOME_HUB_EXPLAIN="$work/explain" EXPLAIN_LOG="$work/explain.log" TIMEOUT_LOG="$w
 check "explain goes through timeout with a 10-second kill after 300 seconds" "--kill-after=10
 300
 $work/explain
-$work/hub/chores/requests/$id1.facts" "$(cat "$work/timeout.log")"
+$work/hub/chores/results/.facts-$id1" "$(cat "$work/timeout.log")"
+check "and facts it never removed, as when it's killed, are cleared before the run ends" "" "$(ls -A "$work/hub/chores/results" | grep '^\.facts-')"
 rm -f "$work/bin/timeout"
+
+fresh
+cat > "$work/explain" <<'FAKE'
+#!/bin/bash
+if [ -p "$1" ]; then echo "a pipe" > "$EXPLAIN_LOG"; else echo "not a pipe" > "$EXPLAIN_LOG"; fi
+rm -f -- "$1"
+FAKE
+chmod +x "$work/explain"
+mkfifo "$work/hub/chores/requests/$id1.facts"
+ask "$id1" explain
+HOME_HUB_EXPLAIN="$work/explain" EXPLAIN_LOG="$work/explain.log" timeout 20 bash -c "$(declare -f run); work='$work'; script='$script'; run" > /dev/null
+check "facts the API made a pipe are moved as they are, so home-hub-explain's own check sees the pipe and refuses it" "a pipe" "$(cat "$work/explain.log")"
+check "and the API's folder is left empty" "" "$(ls -A "$work/hub/chores/requests")"
+
+fresh
+ask "$id1" explain
+HOME_HUB_EXPLAIN="$work/explain" EXPLAIN_LOG="$work/explain.log" run > /dev/null
+check_has "with no facts at all, home-hub-explain is still the one to say so" "\"job\":\"explain\"" "$(result "$id1")"
+check "and nothing is left behind" "" "$(ls -A "$work/hub/chores/results" | grep '^\.facts-')"
+
+fresh
+: > "$work/hub/chores/results/.request-$id2"
+: > "$work/hub/chores/results/.facts-$id2"
+run > /dev/null
+check "a moved request or facts file left by a killed run is removed on the next one" "" "$(ls -A "$work/hub/chores/results" | grep -E '^\.(request|facts)-')"
 
 fresh
 printf 'check disk ok\n' > "$work/hub/chores/requests/$id2.facts"

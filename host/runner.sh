@@ -283,7 +283,9 @@ run_job() {
       timeout --kill-after=30 1200 docker compose --ansi never pull --ignore-buildable
       ;;
     explain)
-      timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$requests/$id.facts"
+      rm -rf -- "$results/.facts-$id"
+      mv -f -- "$requests/$id.facts" "$results/.facts-$id" 2> /dev/null
+      timeout --kill-after=10 300 "${HOME_HUB_EXPLAIN:-/usr/local/bin/home-hub-explain}" "$results/.facts-$id"
       ;;
     image-digests)
       digests_job
@@ -315,6 +317,7 @@ tidy_output() {
 
 prune() {
   local old
+  rm -rf -- "$results"/.request-* "$results"/.facts-*
   old=$(cd "$results" && ls -t -- *.json 2>/dev/null | grep -E '^[0-9a-f]{16}\.json$' | tail -n +$((kept_results + 1)))
   for file in $old; do
     rm -f -- "$results/$file" "$results/${file%.json}.out"
@@ -322,22 +325,33 @@ prune() {
 }
 
 handle() {
-  local file="$1" name id job limit started start_seconds status timed_out seconds bytes
+  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes
   name=$(basename -- "$file")
-  if ! [[ "$name" =~ ^[0-9a-f]{16}\.job$ ]] || [ -L "$file" ] || [ ! -f "$file" ]; then
+  if ! [[ "$name" =~ ^[0-9a-f]{16}\.job$ ]]; then
     rm -f -- "$file"
     say "removed a request that isn't one (not a plain file named with 16 hex characters and .job)"
     return
   fi
   id="${name%.job}"
-  if [ "$(stat -c %s -- "$file")" -gt 64 ]; then
-    rm -f -- "$file"
+  held="$results/.request-$id"
+  rm -rf -- "$held"
+  if ! mv -f -- "$file" "$held" 2> /dev/null; then
+    say "request $id was gone before it could be read"
+    return
+  fi
+  if [ -L "$held" ] || [ ! -f "$held" ]; then
+    rm -rf -- "$held"
+    say "removed a request that isn't one (not a plain file named with 16 hex characters and .job)"
+    return
+  fi
+  if [ "$(stat -c %s -- "$held")" -gt 64 ]; then
+    rm -f -- "$held"
     write_result "$id" "{\"id\":\"$id\",\"state\":\"refused\",\"why\":\"the request was too long\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: too long"
     return
   fi
-  job=$(head -n 1 -- "$file" | tr -d '\r')
-  rm -f -- "$file"
+  job=$(head -c 65 -- "$held" | head -n 1 | tr -d '\r')
+  rm -f -- "$held"
   limit=$(limit_for "$job")
   if [ "$limit" = 0 ]; then
     write_result "$id" "{\"id\":\"$id\",\"state\":\"refused\",\"why\":\"that job isn't on the runner's list\",\"endedAt\":\"$(now)\"}"
