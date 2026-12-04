@@ -387,6 +387,7 @@ try {
     ...(config.shortSpoken === true ? { shortSpoken: true as const } : {}),
     ...(config.sayAgain === true ? { sayAgain: true as const } : {}),
     ...(config.journal === true ? { journal: true as const } : {}),
+    ...(config.why === true ? { why: true as const } : {}),
     ...(config.whatsNew === true ? { whatsNew: await loadWhatsNew({ switches: switchesOf(config), signal: closing.signal }) } : {}),
     ...(config.volumes === true
       ? {

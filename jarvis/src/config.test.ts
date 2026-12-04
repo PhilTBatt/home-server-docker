@@ -837,3 +837,9 @@ test("JARVIS_JOURNAL is off unless set to on, and anything else stops Jarvis", (
   assert.equal(readConfig({ ...base, JARVIS_JOURNAL: "on" }).journal, true);
   assert.throws(() => readConfig({ ...base, JARVIS_JOURNAL: "diary" }), /JARVIS_JOURNAL must be on or off, not "diary"/);
 });
+
+test("JARVIS_WHY is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).why, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_WHY: "on" }).why, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_WHY: "because" }), /JARVIS_WHY must be on or off, not "because"/);
+});
