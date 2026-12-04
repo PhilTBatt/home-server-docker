@@ -60,3 +60,8 @@ test("lines from a failed question are put back before any said since, keeping t
   assert.equal(merged.lines[0].said, "Old 6.");
   assert.equal(merged.lines.at(-1)?.said, "New 10.");
 });
+
+test("a code word answered on the phone says so, since it wasn't said in the room", () => {
+  const log = noteAloud(emptyAloud(), "Good morning.", "I'm up", at, false, true);
+  assert.equal(aloudBlock(log), `${aloudLead}\n- 07:55: Phil said "I'm up" on his phone, and you answered there "Good morning."`);
+});

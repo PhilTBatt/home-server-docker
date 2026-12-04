@@ -35,6 +35,7 @@ import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNe
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, emptyAloud, mergeAloud, noteAloud, withAloud, type AloudKind, type AloudLog } from "./said-aloud.js";
+import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, tvDoes, type PhoneWord } from "./phone-words.js";
 import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
@@ -146,6 +147,8 @@ export const followUpsInARow = 5;
 export const followLimitNote = `that's ${followUpsInARow} follow-ups in a row, so say Hey Jarvis to ask again`;
 
 export const relistensInARow = 2;
+export const phoneWordChangedNote = "the code word from the phone wasn't run: what it would do changed while you were answering";
+export const phoneWordNotRunNote = "the code word from the phone couldn't run here, so nothing was done and nothing went to Claude";
 export const onlyAddressedNote = "heard only Hey Jarvis, so still listening for the rest";
 
 export function followListeningNote(seconds: number): string {
@@ -208,6 +211,9 @@ export type ChatDeps = {
   askYes?: (question: string, signal: AbortSignal) => Promise<string | null>;
   answered?: (result: { text: string } | { error: string }) => void;
   fromPhone?: boolean;
+  phoneWords?: true;
+  said?: (line: string) => void;
+  codeWordOnly?: () => void;
   factsChange?: () => string | null | Promise<string | null>;
   outside?: Pick<OutsideWatch, "allow" | "block" | "saw" | "askPageWith">;
   features?: AsyncIterable<FeaturesEvent>;
@@ -1096,6 +1102,10 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     if (word.kind === "look up") counted(sent.heard, state);
     if ((await onCodeWord(deps, state, word, spoken)) === "done") return "go";
   }
+  if (deps.codeWordOnly !== undefined) {
+    deps.codeWordOnly();
+    return "go";
+  }
   counted(sent.heard, state);
   if (afterLookUp !== null && deps.web !== undefined) {
     const started = deps.web.now();
@@ -1120,7 +1130,8 @@ function counted(heard: Heard, state: ChatState): void {
 }
 
 async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply, kind: AloudKind = "own"): Promise<void> {
-  if (deps.aloud === true && kind !== "skip" && state.mode !== "guest" && !state.guest) state.aloud = noteAloud(state.aloud, reply.say, state.hearing, deps.clock?.() ?? new Date(), kind === "outside");
+  if (deps.aloud === true && kind !== "skip" && state.mode !== "guest" && !state.guest) state.aloud = noteAloud(state.aloud, reply.say, state.hearing, deps.clock?.() ?? new Date(), kind === "outside", deps.fromPhone === true);
+  deps.said?.(reply.say);
   state.hearing = null;
   deps.write(`Jarvis: ${printable(reply.say)}\n`);
   if (reply.note !== undefined) deps.write(`  (${printable(reply.note)})\n`);
@@ -1808,6 +1819,8 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   deps.write(`${phonePrefix}${printable(text)}\n`);
   await tellPhone(deps, () => phone.desk.heard(request.id, text, signal));
   state.turn++;
+  const word = deps.phoneWords === true ? phoneWordOf(deps, state, text) : null;
+  if (word !== null) return onPhoneWord(deps, state, phone, request.id, text, word, signal);
   const outcome: { got: { text: string } | { error: string } | null } = { got: null };
   const onPhoneDeps: ChatDeps = {
     ...deps,
@@ -1825,24 +1838,81 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   if (got === null || "error" in got) {
     await tellPhone(deps, () => phone.desk.failed(request.id, got === null ? "Jarvis didn't answer." : `Jarvis couldn't answer: ${got.error}`, signal));
   } else {
-    const answer = got.text.trim() === "" ? phoneEmptySay : got.text;
-    const voice = phone.voice;
-    await tellPhone(deps, () => phone.desk.reply(request.id, answer, voice !== null, signal));
-    if (voice !== null) {
-      let sent = 0;
-      try {
-        const made = await voice(answer, signal, async (wav) => {
-          await phone.desk.voice(request.id, wav, signal, sent);
-          sent++;
-        });
-        if (made === 0) deps.write(`  (${phoneVoiceNote(phoneNothingToSayNote)})\n`);
-      } catch (error) {
-        if (!signal.aborted) deps.write(`  (${printable(sent === 0 ? phoneVoiceNote(reasonOf(error)) : phoneVoiceCutNote(sent, reasonOf(error)))})\n`);
-      }
-      if (sent > 0) await tellPhone(deps, () => phone.desk.voiceDone(request.id, signal));
-      else if (!signal.aborted) await tellPhone(deps, () => phone.desk.noVoice(request.id, signal));
-    }
+    await replyOnPhone(deps, phone, request.id, got.text.trim() === "" ? phoneEmptySay : got.text, signal);
   }
+  if (going === "stop") return "stop";
+  deps.prompt();
+  return "go";
+}
+
+async function replyOnPhone(deps: ChatDeps, phone: NonNullable<ChatDeps["phone"]>, id: string, answer: string, signal: AbortSignal): Promise<void> {
+  const voice = phone.voice;
+  await tellPhone(deps, () => phone.desk.reply(id, answer, voice !== null, signal));
+  if (voice === null) return;
+  let sent = 0;
+  try {
+    const made = await voice(answer, signal, async (wav) => {
+      await phone.desk.voice(id, wav, signal, sent);
+      sent++;
+    });
+    if (made === 0) deps.write(`  (${phoneVoiceNote(phoneNothingToSayNote)})\n`);
+  } catch (error) {
+    if (!signal.aborted) deps.write(`  (${printable(sent === 0 ? phoneVoiceNote(reasonOf(error)) : phoneVoiceCutNote(sent, reasonOf(error)))})\n`);
+  }
+  if (sent > 0) await tellPhone(deps, () => phone.desk.voiceDone(id, signal));
+  else if (!signal.aborted) await tellPhone(deps, () => phone.desk.noVoice(id, signal));
+}
+
+function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord | null {
+  if (deps.lockdown !== undefined && lockdownWordIn(text) !== null) return { not: phoneLockdownSay };
+  const morning = answerToMorning(deps, state, text);
+  if (morning !== null) return { does: morningDoes(morning) };
+  const reminder = answerToReminder(deps, state, text);
+  if (reminder !== null) return { does: reminderDoes(reminder) };
+  if (foundWindow(deps, state) && phoneFoundIn(text)) return { does: "stop ringing your phone" };
+  const mode = spokenModeWord(deps, state, text);
+  if (mode !== null) return modeDoes(mode);
+  if (deps.officeDays !== undefined && officeWordIn(text) !== null) return { does: "change your office days" };
+  const tv = deps.tvs === undefined ? null : tvWordIn(text);
+  if (tv !== null) return { does: tvDoes(tv) };
+  const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
+  if (word !== null) return word.kind === "look up" || (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) ? null : codeWordDoes(word);
+  const more = moreOf(deps, text);
+  if (more !== null) return { does: moreDoes(more) };
+  if (deps.teach !== undefined && teachIn(text)) return { not: phoneTeachSay };
+  return null;
+}
+
+async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, text: string, word: PhoneWord, signal: AbortSignal): Promise<"go" | "stop"> {
+  state.turn++;
+  if ("not" in word) {
+    deps.write(`Jarvis: ${printable(word.not)}\n`);
+    await replyOnPhone(deps, phone, id, word.not, signal);
+    deps.prompt();
+    return "go";
+  }
+  deps.write(`  (${printable(phoneWordNote(word.does))})\n`);
+  const answer = await askOnPhone(phone, id, phoneWordQuestion(text, word.does), signal).catch(() => null);
+  if (signal.aborted) return "go";
+  if (answer === null || answer.trim().toLowerCase() !== "yes") {
+    deps.write(`  (${phoneWordNoNote})\n`);
+    await replyOnPhone(deps, phone, id, answer === null ? phoneWordUnansweredSay : phoneWordNoSay, signal);
+    deps.prompt();
+    return "go";
+  }
+  const now = phoneWordOf(deps, state, text);
+  if (now === null || !("does" in now) || now.does !== word.does) {
+    deps.write(`  (${phoneWordChangedNote})\n`);
+    await replyOnPhone(deps, phone, id, phoneWordChangedSay, signal);
+    deps.prompt();
+    return "go";
+  }
+  const lines: string[] = [];
+  let ran = true;
+  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line) => void lines.push(line), codeWordOnly: () => void (ran = false) };
+  const going = await onHeard(phoneDeps, state, { ok: true, heard: { text, recordedMs: 0, textMs: 0 } }, undefined, null);
+  if (!ran) deps.write(`  (${phoneWordNotRunNote})\n`);
+  await replyOnPhone(deps, phone, id, !ran ? phoneWordNotDoneSay : lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal);
   if (going === "stop") return "stop";
   deps.prompt();
   return "go";

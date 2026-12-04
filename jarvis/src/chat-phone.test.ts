@@ -5,6 +5,8 @@ import type { AnswerSpeech } from "./answer-speech.js";
 import { runChat, type ChatDeps, type NewChat } from "./chat.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
+import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.js";
+import { phoneWordNotDoneSay, phoneFindSay, phoneWordDoneSay, phoneWordNoSay, phoneWordUnansweredSay } from "./phone-words.js";
 import { phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
@@ -96,11 +98,12 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off"> } = {}) {
+function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean } = {}) {
   const records: Outcome[] = [];
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
   const modeEvents = channel<ModeEvent>();
+  const morningNews = channel<MorningEvent>();
   let waiting: PhoneRequest | null = null;
   const asked: string[] = [];
   const spoken: string[] = [];
@@ -122,6 +125,11 @@ function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFail
     ...(options.modesOff === true ? {} : { modes: { hub: modeHub, events: modeEvents.items } }),
     record: async (outcome) => void records.push(outcome),
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
+    ...(options.words === true ? { phoneWords: true as const } : {}),
+    ...(options.pointedOff === true ? { wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), pointed: async () => "wand off" as const }, pageWords: () => [] } : {}),
+    ...(options.aloud === true ? { aloud: true as const } : {}),
+    ...(options.clock === true ? { clock: () => new Date("2026-12-03T06:45:00Z") } : {}),
+    ...(options.morning === undefined ? {} : { morning: { news: { events: morningNews.items }, hub: { answer: async (kind: MorningAnswer) => (options.morning?.push(kind), { phase: kind === "up" ? ("up" as const) : ("snoozed" as const), day: "2026-12-03", at: "06:45", speakSlot: null }) }, loud: async () => {}, sound: async () => {}, train: async () => null, volume: 80 } }),
     phone: {
       news: {
         events: phoneEvents.items,
@@ -169,6 +177,10 @@ function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFail
       phoneEvents.push({ kind: "phone" });
       await settled();
     },
+    async wake() {
+      morningNews.push({ kind: "morning", view: { phase: "speaking", day: "2026-12-03", at: "06:45", speakSlot: 0 } });
+      await settled();
+    },
     async note(line: string) {
       phoneEvents.push({ kind: "phone note", line });
       await settled();
@@ -185,6 +197,7 @@ function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFail
       lines.close();
       phoneEvents.close();
       modeEvents.close();
+      morningNews.close();
       await running;
     },
   };
@@ -450,4 +463,86 @@ test("in guest mode a pointed phone question is refused like any other, before a
   await atHub.record(pointedRecording);
   assert.deepEqual([atHub.hears, atHub.asked], [[], []], "guest mode at the hub refuses it too");
   await atHub.end();
+});
+
+test("with JARVIS_PHONE_WORDS on, a code word from the phone is asked about on the phone first, then run, answered on the phone, never said in the room or sent to Claude", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ words: true, clock: true, heard: "What time is it?", answers: ["yes"] });
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "What time is it?": tell you the time?']]);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "It's 06:45.", true]);
+  assert.deepEqual(chat.asked, [], "nothing to Claude");
+  assert.deepEqual(chat.spoken, [], "nothing in the room");
+  assert.ok(chat.output().includes("(a code word from the phone: asking you there first whether to tell you the time)"), chat.output());
+  await chat.end();
+});
+
+test("a no, or no answer, on the phone runs nothing", { timeout: 5_000 }, async () => {
+  for (const [answers, say] of [[["no"], phoneWordNoSay], [[], phoneWordUnansweredSay]] as const) {
+    const morning: MorningAnswer[] = [];
+    const chat = phoneChat({ words: true, heard: "I'm up", answers: [...answers], morning });
+    await chat.wake();
+    await chat.record();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.deepEqual(chat.calls.filter((call) => call[0] === "ask").map((call) => call[2]), ['Heard "I\'m up": end the morning?']);
+    assert.deepEqual(morning, []);
+    assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, say, true]);
+    assert.deepEqual(chat.asked, []);
+    await chat.end();
+  }
+});
+
+test("I'm up from the phone, with a yes, ends the morning and answers there", { timeout: 5_000 }, async () => {
+  const morning: MorningAnswer[] = [];
+  const chat = phoneChat({ words: true, heard: "I'm up", answers: ["yes"], morning });
+  await chat.wake();
+  const roomLines = chat.spoken.length;
+  await chat.record();
+  assert.deepEqual(morning, ["up"]);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, morningUpSay, true]);
+  assert.equal(chat.spoken.length, roomLines, "the room only heard the morning, not the answer");
+  await chat.end();
+});
+
+test("a code word that makes no sense from the phone says why there, asks nothing, and runs nothing", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ words: true, heard: "Find my phone" });
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), []);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, phoneFindSay, true]);
+  assert.deepEqual(chat.asked, []);
+  await chat.end();
+});
+
+test("with JARVIS_PHONE_WORDS off, a code word from the phone goes to Claude as before", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ clock: true, heard: "What time is it?" });
+  await chat.record();
+  assert.equal(chat.asked.length, 1);
+  assert.ok(chat.asked[0].startsWith(fromPhone("What time is it?")), chat.asked[0]);
+  assert.equal(phoneWordDoneSay, "Done.");
+  await chat.end();
+});
+
+test("with JARVIS_SAID_ALOUD on too, Claude is told the code word was answered on the phone, not in the room", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ words: true, clock: true, aloud: true, heard: "What time is it?", answers: ["yes"] });
+  await chat.record();
+  await chat.type("Thanks");
+  assert.ok(chat.asked[0].includes('- 06:45: Phil said "What time is it?" on his phone, and you answered there "It\'s 06:45."'), chat.asked[0]);
+  await chat.end();
+});
+
+test("with the server's explanation off, \"what's wrong with the server?\" from the phone goes to Claude as before, with nothing asked", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ words: true, heard: "What's wrong with the server?" });
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), []);
+  assert.equal(chat.asked.length, 1);
+  assert.ok(chat.asked[0].startsWith(fromPhone("What's wrong with the server?")), chat.asked[0]);
+  await chat.end();
+});
+
+test("a code word that can't run from here after the yes says so on the phone, and never goes to Claude", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ words: true, heard: "Open that", answers: ["yes"], pointedOff: true });
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask").map((call) => call[2]), ['Heard "Open that": open what the wall\'s pointer is on?']);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, phoneWordNotDoneSay, true]);
+  assert.deepEqual(chat.asked, []);
+  await chat.end();
 });
