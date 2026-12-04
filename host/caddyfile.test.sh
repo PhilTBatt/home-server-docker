@@ -39,7 +39,7 @@ check "no other site names http://hub.home" "1" "$(sites_naming 'http://hub.home
 check "no other site names https://hub.home" "1" "$(sites_naming 'https://hub.home')"
 check "no site names hub.home without a scheme" "0" "$(sites_naming 'hub.home')"
 
-check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholder is LOCATION_LAN's" "{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
+check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
 check "and it's named in three places only: its plain http site, that site's redirect and the hub's https site" "3" "$(grep -cF "$named" "$caddyfile")"
 check "the server's name has a plain http site of its own" "1" "$(grep -cxF "http://$named {" "$caddyfile")"
 check "no other site names it over http" "1" "$(sites_naming "http://$named")"
@@ -154,6 +154,33 @@ check "with that one matcher and no other" "1|0" "$(grep -c '^	@' <<< "$sandbox"
 check "and everything else is a 404" "1" "$(grep -A1 -x '	handle {' <<< "$sandbox" | grep -cx '		respond 404')"
 check "it never sends the hub's headers, whose frame-ancestors 'none' and X-Frame-Options DENY would stop the frame: the API sends the page's own" "0" "$(grep -cE 'header|X-Frame-Options|frame-ancestors|Content-Security-Policy' <<< "$sandbox")"
 check "and it serves no files of its own" "0" "$(grep -cE 'file_server|root ' <<< "$sandbox")"
+
+check "the admin pages' guard for ADMIN_REACH=lan lets every address through" "	@outside_admin not remote_ip 0.0.0.0/0 ::/0
+	respond @outside_admin 403" "$(awk '$0 == "(admin_lan) {" { on = 1; next } on && $0 == "}" { exit } on' "$caddyfile")"
+check "and the one for ADMIN_REACH=tailnet only Tailscale's addresses, by the address Caddy itself sees" "	@outside_admin not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	respond @outside_admin \"Open this over Tailscale\" 403" "$(awk '$0 == "(admin_tailnet) {" { on = 1; next } on && $0 == "}" { exit } on' "$caddyfile")"
+for name in home dns uptime sonarr radarr prowlarr qbit metrics; do
+  check "$name.home starts with the admin guard ADMIN_REACH picks, lan unless it's set" "	import admin_{\$ADMIN_REACH:lan}" "$(site "http://$name.home" | sed -n 2p)"
+done
+check "only those eight sites import it, so the TV keeps Jellyfin and Seerr and the hub and API are unchanged" "8" "$(grep -cxF '	import admin_{$ADMIN_REACH:lan}' "$caddyfile")"
+for name in jellyfin requests; do
+  check "$name.home has no admin guard" "0" "$(site "http://$name.home" | grep -c 'admin_')"
+done
+check "Caddy gets ADMIN_REACH from the top-level .env, lan unless it's set" "1" "$(grep -cxF '      ADMIN_REACH: ${ADMIN_REACH:-lan}' "$repo/docker-compose.yaml")"
+check "and no other service is given it" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /ADMIN_REACH/ { print name }' "$repo/docker-compose.yaml")"
+if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d)
+  cp -r "$repo/docker-compose.yaml" "$repo/compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  reach() {
+    printf 'HUB_HOME=/srv/someone\n%s' "$1" > "$try/.env"
+    (cd "$try" && env -u HUB_HOME -u ADMIN_REACH docker compose config --format json 2> /dev/null) | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["environment"].get("ADMIN_REACH"))'
+  }
+  check "compose, with ADMIN_REACH not in the top-level .env: Caddy gets lan" "lan" "$(reach '')"
+  check "with it empty, the same" "lan" "$(reach $'ADMIN_REACH=\n')"
+  check "with it set to tailnet, Caddy gets tailnet" "tailnet" "$(reach $'ADMIN_REACH=tailnet\n')"
+  rm -rf "$try"
+fi
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

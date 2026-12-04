@@ -1,12 +1,25 @@
+(admin_lan) {
+	@outside_admin not remote_ip 0.0.0.0/0 ::/0
+	respond @outside_admin 403
+}
+
+(admin_tailnet) {
+	@outside_admin not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	respond @outside_admin "Open this over Tailscale" 403
+}
+
 http://home.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy homepage:3000
 }
 
 http://dns.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy adguard:3000
 }
 
 http://uptime.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy kuma:3001
 }
 
@@ -19,22 +32,27 @@ http://requests.home {
 }
 
 http://sonarr.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy sonarr:8989
 }
 
 http://radarr.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy radarr:7878
 }
 
 http://prowlarr.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy prowlarr:9696
 }
 
 http://qbit.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy qbittorrent:8081
 }
 
 http://metrics.home {
+	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy beszel:8090
 }
 
