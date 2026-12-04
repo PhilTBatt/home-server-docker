@@ -61,7 +61,7 @@ test("a home network address counts only when LOCATION_LAN is set, only inside i
 });
 
 test("the API won't start with a bad location setting, and with LOCATION off the config has no location at all", () => {
-  const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+  const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
   assert.equal(readConfig(fewest).location, undefined);
   assert.equal(readConfig({ ...fewest, LOCATION: "off", LOCATION_TOKEN: token }).location, undefined);
   assert.deepEqual(readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token }).location, { on: true, token, keepDays: 90, home: false });
@@ -70,7 +70,7 @@ test("the API won't start with a bad location setting, and with LOCATION off the
   assert.throws(() => readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "192.168.0.0/16" }), /LOCATION_LAN \(in the top-level \.env/);
   assert.throws(() => readConfig({ ...fewest, LOCATION_LAN: "192.168.1.0/24" }), /LOCATION_LAN \(set needs LOCATION=on too\)/);
   assert.deepEqual(readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token, LOCATION_LAN: "10.1.2.0/24" }).location, { on: true, token, keepDays: 90, home: false, lan: "10.1.2." });
-  assert.throws(() => readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: "test-token".repeat(4) , API_TOKEN: "test-token".repeat(4) }), /LOCATION_TOKEN \(a different token/);
+  assert.throws(() => readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: "test-token-0123456789abcdef0123456789".repeat(4) , API_TOKEN: "test-token-0123456789abcdef0123456789".repeat(4) }), /LOCATION_TOKEN \(a different token/);
 });
 
 test("only Tailscale's addresses count as the tailnet, and only the address the nearest proxy wrote is believed", () => {
@@ -374,7 +374,7 @@ test("old trail days are removed by pruneTrail, which the server runs with LOCAT
   const folder = join(await mkdtemp(join(tmpdir(), "location-")), "none");
   assert.equal(await pruneTrail(createLocationStore(folder), 90, start), 0);
   await assert.rejects(stat(folder), "nothing is made");
-  const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+  const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
   assert.equal("locationKeepDays" in readConfig(fewest), false, "unset, the config is as before and the server prunes with the default, 90");
   assert.equal(readConfig({ ...fewest, LOCATION_KEEP_DAYS: "30" }).locationKeepDays, 30);
   assert.equal(readConfig({ ...fewest, LOCATION: "on", LOCATION_TOKEN: token }).locationKeepDays, undefined);

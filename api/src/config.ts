@@ -321,6 +321,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   };
 
   const apiToken = read("API_TOKEN");
+  if (apiToken !== "" && apiToken.length < 32) notAllowed.push("API_TOKEN (32 characters or more, like what openssl rand -hex 32 prints)");
   const qbitApiKey = read("QBIT_API_KEY");
   const jellyfinApiKey = read("JELLYFIN_API_KEY");
   const features = {

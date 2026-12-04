@@ -7,7 +7,7 @@ import { createLocation, type Location } from "./location.js";
 import { locationOff, notHttps, notPositions, notTailnet, notTailnetOrLan, positionsPath } from "./routes.js";
 import type { LocationStore } from "./store.js";
 
-const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
 const token = "location-token-0123456789abcdef0123";
 const on = { LOCATION: "on", LOCATION_TOKEN: token };
 const start = Date.parse("2026-11-30T08:00:00.000Z");
@@ -43,11 +43,11 @@ async function appWith(env: Record<string, string>, more: { config?: (config: Co
 test("with LOCATION off, every location route is a 404 that says how, and the location token opens nothing", async () => {
   const { app } = await appWith({});
   for (const [method, url] of [["POST", positionsPath], ["GET", "/location"], ["GET", "/location/places"]] as const) {
-    const reply = await app.inject({ method, url, headers: { authorization: "Bearer test-token", ...tailnet }, payload: method === "POST" ? fix(start) : undefined });
+    const reply = await app.inject({ method, url, headers: { authorization: "Bearer test-token-0123456789abcdef0123456789", ...tailnet }, payload: method === "POST" ? fix(start) : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, locationOff], url);
   }
   assert.equal((await app.inject({ method: "POST", url: positionsPath, headers: phone, payload: fix(start) })).statusCode, 401);
-  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token" } })).json().location, undefined);
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json().location, undefined);
 });
 
 test("the location token only posts positions, and only as a Bearer header; it reads nothing, and the wall's token can't post", async () => {
@@ -58,13 +58,13 @@ test("the location token only posts positions, and only as a Bearer header; it r
   assert.equal((await app.inject({ method: "POST", url: positionsPath, headers: tailnet, cookies: { hub_token: token }, payload: fix(start) })).statusCode, 401, "never as a cookie");
   assert.equal((await app.inject({ method: "POST", url: positionsPath, headers: { authorization: `Bearer ${fewest.WALL_TOKEN}`, ...tailnet }, payload: fix(start) })).statusCode, 401);
   assert.equal((await app.inject({ method: "POST", url: positionsPath, headers: { authorization: "Bearer wrong-token-0123456789abcdef0123456", ...tailnet }, payload: fix(start) })).statusCode, 401);
-  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token" } })).json().location, true);
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json().location, true);
 });
 
 test("positions are taken only when Caddy says they came over Tailscale: a LAN address, a faked earlier hop or no proxy at all is refused, with the hub's token too", async () => {
   const { app, store } = await appWith(on);
   for (const forwarded of [undefined, "192.168.1.20", "100.64.0.2, 192.168.1.20", "172.18.0.4", "100.128.0.1"]) {
-    for (const authorization of [`Bearer ${token}`, "Bearer test-token"]) {
+    for (const authorization of [`Bearer ${token}`, "Bearer test-token-0123456789abcdef0123456789"]) {
       const reply = await app.inject({ method: "POST", url: positionsPath, headers: { authorization, "x-forwarded-proto": "https", ...(forwarded === undefined ? {} : { "x-forwarded-for": forwarded }) }, payload: fix(start) });
       assert.deepEqual([reply.statusCode, reply.json()], [403, notTailnet], `${String(forwarded)} ${authorization.slice(7, 12)}`);
     }
@@ -108,7 +108,7 @@ test("a Colota post is kept and answered 200 even when its fix is odd, so the ph
 test("the hub's token reads GET /location and GET /location/places, with names and times and never coordinates; the wall's token reads neither", async () => {
   const { app } = await appWith(on);
   await app.inject({ method: "POST", url: positionsPath, headers: phone, payload: [fix(start), fix(start + 60_000)] });
-  const hub = { authorization: "Bearer test-token" };
+  const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
   const view = await app.inject({ method: "GET", url: "/location", headers: hub });
   assert.equal(view.statusCode, 200);
   assert.deepEqual(view.json().here, { id: "home", name: "Example Home", since: "2026-11-30T08:00:00.000Z" });

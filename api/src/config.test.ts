@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readConfig, switchedOff, switchKeys } from "./config.js";
 
 const complete = {
-  API_TOKEN: "test-token",
+  API_TOKEN: "test-token-0123456789abcdef0123456789",
   QBIT_API_KEY: "test-qbit-key",
   JELLYFIN_API_KEY: "test-jellyfin-key",
   ALERTS: "on",
@@ -57,7 +57,7 @@ const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClient
 
 test("reads every setting into its own field", () => {
   assert.deepEqual(readConfig(complete), {
-    apiToken: "test-token",
+    apiToken: "test-token-0123456789abcdef0123456789",
     qbitApiKey: "test-qbit-key",
     jellyfinApiKey: "test-jellyfin-key",
     ntfyTopic: "test-topic",
@@ -125,8 +125,8 @@ test("ignores anything else in the environment", () => {
 });
 
 test("keeps values exactly as given", () => {
-  const config = readConfig({ ...complete, API_TOKEN: " a=b#c " });
-  assert.equal(config.apiToken, " a=b#c ");
+  const config = readConfig({ ...complete, API_TOKEN: " a=b#c 0123456789abcdef0123456789 " });
+  assert.equal(config.apiToken, " a=b#c 0123456789abcdef0123456789 ");
 });
 
 test("a missing setting is named in the error", () => {
@@ -1839,4 +1839,12 @@ test("ROOM_TWIN is off unless set and takes only off or on; WALL_ROOM_TWIN needs
   for (const missing of ["ROOM_TWIN", "WALL", "WALL_PREACT"]) {
     assert.throws(() => readConfig({ ...wallOn, [missing]: "off", WALL_ROOM_TWIN: "on" }), { message: /WALL_ROOM_TWIN \(on needs ROOM_TWIN=on, WALL=on and WALL_PREACT=on too\)/ }, missing);
   }
+});
+
+test("API_TOKEN must be 32 characters or more, whatever they are, so a short one stops the API starting and says why", () => {
+  for (const token of ["x".repeat(31), "short", "0123456789abcdef0123456789abcde"]) assert.throws(() => readConfig({ ...complete, API_TOKEN: token }), { message: /API_TOKEN \(32 characters or more, like what openssl rand -hex 32 prints\)/ }, token);
+  for (const token of ["x".repeat(32), "0123456789abcdef".repeat(4), " spaces and = signs are kept, as they always were "]) assert.equal(readConfig({ ...complete, API_TOKEN: token }).apiToken, token);
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: "" }), { message: /Missing settings in api\/\.env: API_TOKEN/ }, "an empty one is still missing, not short");
+  assert.doesNotThrow(() => readConfig({ ...complete, API_TOKEN: "\u00e9".repeat(32) }), "it counts characters, not bytes");
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: "\u00e9".repeat(16) }), { message: /API_TOKEN \(32 characters or more/ }, "16 characters is short, though they take 32 bytes");
 });

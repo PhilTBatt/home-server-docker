@@ -18,9 +18,9 @@ import { claudePageWallReach } from "../canvas/page-routes.js";
 
 const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
 const wallToken = "test-wall-token-0123456789abcdef0123";
-const env: Record<string, string> = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble" };
-const bearer = { authorization: "Bearer test-token" };
-const cookie = { hub_token: "test-token" };
+const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble" };
+const bearer = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
+const cookie = { hub_token: "test-token-0123456789abcdef0123456789" };
 
 afterEach(() => {
   lockWith(undefined);
@@ -98,7 +98,7 @@ const pin = "246810";
 async function phoneApp(lockdown: Lockdown) {
   const app = await built({ LOCKDOWN: "on" }, { lockdown, sessions: true });
   const logIn = async () => {
-    const reply = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+    const reply = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token-0123456789abcdef0123456789" } });
     const set = reply.cookies.find((one) => one.name === "hub_session");
     assert.ok(set !== undefined);
     return { hub_session: set.value };

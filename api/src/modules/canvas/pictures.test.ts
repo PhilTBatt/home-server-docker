@@ -16,13 +16,13 @@ import { madePng, madeUpDetails, pngChunk } from "./stand-in.js";
 const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
-const env: Record<string, string> = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
+const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
 const cardsOn = { CANVAS: "on", WALL_PREACT: "on" };
 const on = { ...cardsOn, CANVAS_PICTURES: "on" };
-const hub = { authorization: "Bearer test-token" };
+const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const jarvis = { authorization: `Bearer ${jarvisToken}` };
 const wall = { authorization: `Bearer ${wallToken}` };
-const login = { hub_token: "test-token" };
+const login = { hub_token: "test-token-0123456789abcdef0123456789" };
 const examples = new URL("../../../../.claude/skills/wall/examples/", import.meta.url);
 
 type Mode = "normal" | "guest";

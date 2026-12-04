@@ -4,7 +4,7 @@ import { readConfig, switchKeys } from "../../config.js";
 import { readWledUrl } from "./settings.js";
 
 const quiet: Record<string, string | undefined> = {
-  API_TOKEN: "test-token",
+  API_TOKEN: "test-token-0123456789abcdef0123456789",
   QBIT_API_KEY: "test-qbit-key",
   JELLYFIN_API_KEY: "test-jellyfin-key",
   LOGIN_GUARD: "off",

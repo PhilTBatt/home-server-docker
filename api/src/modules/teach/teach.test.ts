@@ -161,7 +161,7 @@ test("withTeachCard adds the card to the picture only when there is one and the 
   assert.equal(withTeachCard(make, undefined), make);
 });
 
-const offEnv: Record<string, string> = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
+const offEnv: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
 
 test("TEACH is left out unless on, needs CATCH_UP=on and TEACH_REPO, which must be one of CATCH_UP_REPOS, and isn't read while off", () => {
   assert.equal(readConfig(offEnv).teach, undefined);
@@ -183,7 +183,7 @@ function fakeCatchUp(): CatchUp {
   return { read: async () => Promise.reject(new Error("not used")), commits: async () => [report(commits.map((commit) => ({ ...commit, at: new Date(Date.now() - 3_600_000).toISOString() })))] };
 }
 
-const hubToken = { authorization: "Bearer test-token" };
+const hubToken = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const wallToken = { authorization: "Bearer test-wall-token-0123456789abcdef0123" };
 
 test("GET /teach/latest needs the hub's token, never the wall's, is a 404 saying how to switch it on while TEACH is off, and the picture has no card then", async () => {

@@ -9,10 +9,10 @@ import { createFootball } from "./read.js";
 import type { Football, FootballMatch, FootballRead } from "./types.js";
 import { createWatchedStore } from "./watched.js";
 
-const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
 const key = "0123456789abcdef0123456789abcdef";
 const on = { ...fewest, FOOTBALL: "on", FOOTBALL_KEY: key, FOOTBALL_TEAM: "1001" };
-const hub = { authorization: "Bearer test-token" };
+const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const wall = { wall_token: fewest.WALL_TOKEN };
 const ours = { id: 1001, name: "Example United FC", short: "Example Utd", tla: "EXU" };
 const them = { id: 1002, name: "Testford Town FC", short: "Testford", tla: "TST" };

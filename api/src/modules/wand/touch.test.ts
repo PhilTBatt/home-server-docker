@@ -11,7 +11,7 @@ import { noPageToSwipe, notSwiped, wand } from "./routes.js";
 import { createWand, gestureWrong, mostZoom, nextPage, readGesture, touchWrong } from "./wand.js";
 
 const wallToken = "test-wall-token-0123456789abcdef0123";
-const env = { API_TOKEN: "test-token", QBIT_API_KEY: "test-qbit-key", JELLYFIN_API_KEY: "test-jellyfin-key", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "test-qbit-key", JELLYFIN_API_KEY: "test-jellyfin-key", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
 
 async function buildApp(options: { touch?: boolean; privatePages?: string[]; mode?: string | null; details?: Partial<Record<string, () => Promise<unknown>>> } = {}) {
   const clock = { at: 1_000_000 };
@@ -40,7 +40,7 @@ test("GET /wall and the phone's features carry touch: true only with WALL_TOUCH 
     const config = readConfig({ ...env, ...more });
     const app = await buildHub({ logger: false, config });
     const picture = (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${wallToken}` } })).json();
-    const features = (await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token" } })).json();
+    const features = (await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json();
     await app.close();
     return { picture, features, shown: featuresShown(config, false) };
   };

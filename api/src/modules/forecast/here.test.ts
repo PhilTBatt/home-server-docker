@@ -46,7 +46,7 @@ function reader(position: () => Position, more: { source?: ForecastSettings["sou
 const at = (where: { lat: number; lon: number }, when = start, place: string | null = null): Position => ({ fix: { ...where, at: when }, place, home: null });
 
 test("FORECAST_HERE is off unless on, needs FORECAST and LOCATION on, and anything else stops start-up", () => {
-  const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+  const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
   const both = { FORECAST: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.01", LOCATION: "on", LOCATION_TOKEN: "location-token-0123456789abcdef0123" };
   assert.equal(readConfig({ ...fewest, ...both }).forecastHere, undefined);
   assert.equal(readConfig({ ...fewest, ...both, FORECAST_HERE: "off" }).forecastHere, undefined);
@@ -204,7 +204,7 @@ test("with both sources, only Open-Meteo is asked for where you are; with the Me
   assert.deepEqual([read.credit, read.forecastFor], ["Contains Met Office data", "here"]);
 });
 
-const fewest = { API_TOKEN: "test-token", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
 const switchedOn = { FORECAST: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.01", LOCATION: "on", LOCATION_TOKEN: "location-token-0123456789abcdef0123" };
 
 function memoryStore(fixLine?: string): LocationStore {
@@ -220,13 +220,13 @@ async function appWith(env: Record<string, string>, location?: Location) {
 
 test("GET /forecast/here is a 404 that says how unless FORECAST_HERE is on, and only then do the features list it", async () => {
   const off = await appWith(switchedOn);
-  const reply = await off.inject({ method: "GET", url: "/forecast/here", headers: { authorization: "Bearer test-token" } });
+  const reply = await off.inject({ method: "GET", url: "/forecast/here", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } });
   assert.deepEqual([reply.statusCode, reply.json()], [404, hereOff]);
-  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token" } })).json().forecastHere, undefined);
+  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json().forecastHere, undefined);
   const none = await appWith({});
-  assert.deepEqual((await none.inject({ method: "GET", url: "/forecast/here", headers: { authorization: "Bearer test-token" } })).json(), forecastOff);
+  assert.deepEqual((await none.inject({ method: "GET", url: "/forecast/here", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json(), forecastOff);
   const on = await appWith({ ...switchedOn, FORECAST_HERE: "on" });
-  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token" } })).json().forecastHere, true);
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json().forecastHere, true);
 });
 
 test("GET /forecast/here takes the hub's token only, never the wall's or the location token, and carries no coordinate", async () => {
@@ -240,7 +240,7 @@ test("GET /forecast/here takes the hub's token only, never the wall's or the loc
     const refused = await app.inject({ method: "GET", url: "/forecast/here", headers: authorization === undefined ? {} : { authorization } });
     assert.equal(refused.statusCode, 401, authorization ?? "no token");
   }
-  const reply = await app.inject({ method: "GET", url: "/forecast/here", headers: { authorization: "Bearer test-token" } });
+  const reply = await app.inject({ method: "GET", url: "/forecast/here", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } });
   assert.deepEqual([reply.statusCode, reply.headers["cache-control"], reply.json().where, reply.json().forecastFor, reply.json().lastSeen], [200, "no-store", "away", "here", new Date(start - minute).toISOString()]);
   for (const digits of ["10.33", "20.41", "3337", "4149"]) assert.ok(!reply.body.includes(digits), digits);
   assert.equal(net.asked.length, 1);

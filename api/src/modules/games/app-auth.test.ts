@@ -6,7 +6,7 @@ import { seatCookie } from "./routes.js";
 
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const env = {
-  API_TOKEN: "test-token",
+  API_TOKEN: "test-token-0123456789abcdef0123456789",
   QBIT_API_KEY: "test-qbit-key",
   JELLYFIN_API_KEY: "test-jellyfin-key",
   ALERTS: "off",
@@ -46,7 +46,7 @@ test("WALL_GAMES is left out unless on, and on needs WALL=on", () => {
 
 test("a seat cookie opens only the game's own routes, the wall's token only reads the game, and only the hub's token starts one", async () => {
   const app = await buildApp({ logger: false, config: readConfig({ ...env, WALL_GAMES: "on" }) });
-  const bearer = { authorization: "Bearer test-token" };
+  const bearer = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
   const wall = { authorization: `Bearer ${wallToken}` };
   assert.equal((await app.inject({ method: "POST", url: "/games/pong" })).statusCode, 401, "no token can't start a game");
   assert.equal((await app.inject({ method: "POST", url: "/games/pong", headers: wall })).statusCode, 401, "nor can the wall's");
@@ -69,7 +69,7 @@ test("a seat cookie opens only the game's own routes, the wall's token only read
     const response = await app.inject({ method, url, cookies, payload: method === "POST" ? { code: "123456" } : undefined });
     assert.equal(response.statusCode, 401, `${method} ${url} with a seat cookie`);
   }
-  assert.equal((await app.inject({ method: "GET", url: "/games/pong/me", cookies: { hub_token: "test-token" } })).statusCode, 401, "the hub's login isn't a seat");
+  assert.equal((await app.inject({ method: "GET", url: "/games/pong/me", cookies: { hub_token: "test-token-0123456789abcdef0123456789" } })).statusCode, 401, "the hub's login isn't a seat");
   assert.equal((await app.inject({ method: "DELETE", url: "/games/pong", headers: bearer })).json().stopped, true);
   assert.equal((await app.inject({ method: "GET", url: "/games/pong/me", cookies })).statusCode, 401, "the seat ended with the game");
   await app.close();
@@ -79,7 +79,7 @@ test("with WALL_GAMES off the routes are 404s, and the wall's read is too, never
   const app = await buildApp({ logger: false, config: readConfig(env) });
   assert.equal((await app.inject({ method: "GET", url: "/wall/pong?after=-1", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 404);
   assert.equal((await app.inject({ method: "POST", url: "/games/pong/join", payload: { code: "123456" } })).statusCode, 404);
-  assert.equal((await app.inject({ method: "POST", url: "/games/pong", headers: { authorization: "Bearer test-token" } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/games/pong", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).statusCode, 404);
   await app.close();
 });
 

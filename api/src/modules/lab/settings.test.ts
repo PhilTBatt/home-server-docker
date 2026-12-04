@@ -7,7 +7,7 @@ import { readSearches } from "../deals/searches.js";
 import { readList } from "../expiry/list.js";
 
 const quiet: Record<string, string | undefined> = {
-  API_TOKEN: "test-token",
+  API_TOKEN: "test-token-0123456789abcdef0123456789",
   QBIT_API_KEY: "test-qbit-key",
   JELLYFIN_API_KEY: "test-jellyfin-key",
   LOGIN_GUARD: "off",
@@ -69,7 +69,7 @@ test("the lab's own settings file is read whole by the API, with lab mode on and
     env[line.slice(0, at)] = line.slice(at + 1);
   }
   assert.ok(!("API_TOKEN" in env), "the lab's token is made on the lab and never kept in the repo");
-  const config = readConfig({ ...env, API_TOKEN: "test-token" });
+  const config = readConfig({ ...env, API_TOKEN: "test-token-0123456789abcdef0123456789" });
   assert.deepEqual(config.lab, { standin: "http://lab-standin.invalid:8080" });
   assert.equal(env.LAB, "on");
   for (const [name, value] of Object.entries(env)) {
