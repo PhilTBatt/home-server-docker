@@ -1,0 +1,16 @@
+# What's new in Jarvis
+
+One line for each thing a patch lets Phil do, newest last, in Jarvis's own words: `- date SWITCH: words`, where the switch is the `jarvis/.env` setting it needs (left out when it needs none). With `JARVIS_WHATS_NEW=on` he tells Phil the ones he hasn't told yet, and only those whose switch is on.
+
+- 2026-12-03 JARVIS_BETTER: Ask me for a better page or look-up and I take longer over it.
+- 2026-12-03 JARVIS_WALL_PINS: You can ask me to keep a page up on the wall, for a while or until you leave.
+- 2026-12-03 JARVIS_BINS: I tell you the evening before the bins go out.
+- 2026-12-03 JARVIS_DISRUPTIONS: I give you a heads-up when there's disruption on your commute, with a way round.
+- 2026-12-03 JARVIS_SAID_ALOUD: I know what I've said out loud, the morning and train changes included, so you can ask me about it.
+- 2026-12-03 JARVIS_MORNING: If you say stop during the morning, I go quiet for five minutes, and you can end or snooze the morning in your own words.
+- 2026-12-03 JARVIS_FOLLOW_UP: If you pause after Hey Jarvis while I'm listening for a follow-up, I keep listening for the rest.
+- 2026-12-03 JARVIS_PHONE_WORDS: My code words work from your phone, once you tap Yes.
+- 2026-12-03 JARVIS_VOLUMES: You can change my volumes by voice, the alarm's too, and turn on quiet mode.
+- 2026-12-03 JARVIS_MISSED: You can ask me what you missed.
+- 2026-12-03 JARVIS_CLOSE_LOOP: When I change something, I say what changed and how to undo it.
+- 2026-12-03 JARVIS_WHATS_NEW: You can ask me what's new, and I'll tell you after each update.

@@ -807,3 +807,9 @@ test("JARVIS_CLOSE_LOOP is off unless set to on, and anything else stops Jarvis"
   assert.equal(readConfig({ ...base, JARVIS_CLOSE_LOOP: "on" }).closeLoop, true);
   assert.throws(() => readConfig({ ...base, JARVIS_CLOSE_LOOP: "maybe" }), /JARVIS_CLOSE_LOOP must be on or off, not "maybe"/);
 });
+
+test("JARVIS_WHATS_NEW is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).whatsNew, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_WHATS_NEW: "on" }).whatsNew, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_WHATS_NEW: "sometimes" }), /JARVIS_WHATS_NEW must be on or off, not "sometimes"/);
+});

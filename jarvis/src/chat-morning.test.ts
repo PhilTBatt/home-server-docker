@@ -10,6 +10,7 @@ import type { WakeEvent } from "./wake.js";
 import { aloudLead } from "./said-aloud.js";
 import { noVolumes, type Volumes } from "./volumes.js";
 import type { DueReminder, ReminderEvent } from "./reminders.js";
+import type { NewThing, WhatsNewEvent } from "./whats-new.js";
 import { morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
@@ -85,11 +86,13 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
   const reminderNews = channel<ReminderEvent>();
+  const whatsNewNews = channel<WhatsNewEvent>();
+  const seenNews = new Set<string>();
   const modeEvents = channel<ModeEvent>();
   const events: string[] = [];
   const asked: string[] = [];
@@ -147,6 +150,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     ...(options.follows === undefined ? {} : { followUp: { seconds: 6, ask: (seconds?: number) => void options.follows?.push(seconds ?? null), gapMs: 0 } }),
     ...(options.listen === undefined ? {} : { morningListen: options.listen }),
     ...(options.missed === true ? { missed: { hubTools: true } } : {}),
+    ...(options.news === undefined ? {} : { whatsNew: { things: options.news.things, unseen: () => options.news?.things.filter((thing) => !seenNews.has(thing.text)) ?? [], markSeen: async (said: readonly NewThing[]) => void (options.news && (options.news.told++, said.forEach((thing) => seenNews.add(thing.text)))), events: whatsNewNews.items } }),
     ...(options.due === undefined ? {} : { reminders: { news: { events: reminderNews.items, take: () => options.due?.splice(0) ?? [] }, hub: { answer: async () => {} } } }),
     ...(options.volumes === undefined ? {} : { volumes: { usual: 80, store: { load: async () => options.volumes?.saved ?? noVolumes, save: async (next: Volumes) => void (options.volumes && (options.volumes.saved = next)) }, set: async (level: number, answers: boolean) => void options.volumes?.levels.push(`${level}${answers ? "" : " alert"}`) } }),
   };
@@ -162,6 +166,10 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     output: () => output,
     async morning(phase: MorningPhase, speakSlot: number | null = null, day = "2026-11-30") {
       news.push({ kind: "morning", view: { phase, day, at: "06:45", speakSlot } });
+      await settled();
+    },
+    async nudge() {
+      whatsNewNews.push({ kind: "whats new" });
       await settled();
     },
     async remind() {
@@ -570,4 +578,35 @@ test("nothing said while the hub is in guest mode is kept for what did I miss", 
   const sent = chat.asked.at(-1) ?? "";
   assert.ok(sent.includes("Phil asks:") && !sent.includes("you said"), sent);
   await chat.end();
+});
+
+test("with JARVIS_WHATS_NEW on, he says what's new once when he's quiet, and \"what's new?\" says it again without Claude", { timeout: 5_000 }, async () => {
+  const news = { things: [{ day: "2026-12-03", needs: null, text: "You can ask me what you missed." }], told: 0 };
+  const chat = morningChat({ news });
+  await settled();
+  await chat.nudge();
+  assert.ok(chat.output().includes("Jarvis: Since my last update: You can ask me what you missed.\n"), chat.output());
+  assert.equal(news.told, 1);
+  chat.finishAll();
+  await chat.nudge();
+  assert.equal(chat.output().split("Since my last update").length, 2, "only once");
+  await chat.say("Hey Jarvis, what's new?");
+  assert.ok(chat.output().includes("Jarvis: Nothing new since you last asked. The latest: You can ask me what you missed.\n"), chat.output());
+  assert.equal(chat.asked.length, 0);
+  await chat.end();
+});
+
+test("what's new isn't said in guest mode or bedtime, and waits", { timeout: 5_000 }, async () => {
+  for (const mode of ["guest", "bedtime"] as const) {
+    const news = { things: [{ day: "2026-12-03", needs: null, text: "You can ask me what you missed." }], told: 0 };
+    const chat = morningChat({ news, modes: true });
+    await settled();
+    await chat.mode({ mode, until: null, by: "phone" });
+    chat.finishAll();
+    await settled();
+    await chat.nudge();
+    assert.ok(!chat.output().includes("Since my last update"), mode);
+    assert.equal(news.told, 0, mode);
+    await chat.end();
+  }
 });

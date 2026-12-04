@@ -51,6 +51,7 @@ import { pinWords } from "./pin-words.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { fileVolumes } from "./volumes.js";
+import { loadWhatsNew } from "./whats-new.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
@@ -381,6 +382,7 @@ try {
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
     ...(config.missed === true ? { missed: { hubTools: config.hubToken !== null } } : {}),
+    ...(config.whatsNew === true ? { whatsNew: await loadWhatsNew({ switches: switchesOf(config), signal: closing.signal }) } : {}),
     ...(config.volumes === true
       ? {
           volumes: {
