@@ -42,6 +42,7 @@ import { barRadius, bars, isWallMusic, musicShown, musicView } from "./wall-musi
 import { barShare, barsLimitMs, barsLive, createBars } from "./wall-bars.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
 import { teachShown, teachView } from "./wall-teach.js";
+import { binColour, binsShown, binsView } from "./wall-bins.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
@@ -4536,6 +4537,34 @@ function showTeach(card, on) {
   setText(byId("teach-say"), view.say);
 }
 
+/**
+ * @param {unknown} card
+ * @param {boolean} on
+ */
+function showBinsCard(card, on) {
+  const box = byId("bins-card");
+  if (box.hidden !== !on) box.hidden = !on;
+  if (!on) return;
+  const view = binsView(/** @type {import("./wall-bins.js").BinsCard} */ (card));
+  setText(byId("bins-card-title"), view.title);
+  const list = byId("bins-card-list");
+  const key = view.bins.join("|");
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(
+      ...view.bins.map((name) => {
+        const chip = document.createElement("span");
+        chip.className = `bins-card-bin bins-card-${binColour(name)}`;
+        chip.textContent = name;
+        return chip;
+      }),
+    );
+  }
+  const note = byId("bins-card-note");
+  setText(note, view.note);
+  if (note.hidden !== (view.note === "")) note.hidden = view.note === "";
+}
+
 export function render() {
   const picture = state.picture;
   const now = Date.now();
@@ -4595,6 +4624,7 @@ export function render() {
   musicBars.set(barsLive({ on: picture?.musicBars === true, musicOn, muted: state.jarvis?.muted ?? null, still: stillNow(stillMotion.matches, picture), hidden: document.hidden }));
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
+  showBinsCard(picture?.bins, binsShown({ bins: picture?.bins, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showGame(picture, now, lookUpOn);
   showSpark(picture, now);
   const spot = jarvisSpot();

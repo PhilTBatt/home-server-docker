@@ -89,6 +89,7 @@ const readPaths: Record<string, string> = {
   get_lockdown: "/lockdown",
   get_trams: "/trams",
   get_planes: "/planes",
+  get_bins: "/bins",
   get_city_growth: "/city/growth",
   get_library_shelves: "/library",
   get_youtube: "/library/youtube",
@@ -1356,6 +1357,18 @@ test("get_trams asks GET /trams, returns it as text, and says what each part mea
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_trams", {});
   assert.deepEqual(fake.calls, ["GET /trams"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_bins asks GET /bins, returns it as text, and says where the days come from, what each part means, that the address is never given, guest mode, its switch and its 404", async () => {
+  const page = { at: "2026-12-07T18:00:00.000Z", updated: "2026-12-07T03:00:00.000Z", stale: false, next: [{ date: "2026-12-08", weekday: "Tue", inDays: 1, bins: ["black bin"] }], tomorrow: ["black bin"], note: null, credit: "Bin days: Leeds City Council", tried: null, failed: null };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_bins");
+  for (const words of [/Leeds City Council/, /Open Government Licence v3\.0/, /GET only/, /every week \(daily from 15 December to 5 January\)/, /tomorrow is the bins going out tonight/, /Christmas/, /address is never given/, /guest: true/, /It only reads/, /BINS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_bins", {});
+  assert.deepEqual(fake.calls, ["GET /bins"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 

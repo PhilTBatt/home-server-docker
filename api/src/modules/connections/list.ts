@@ -24,6 +24,7 @@ export const connectionList: readonly Connection[] = [
   { id: "metoffice", name: "Met Office", hosts: ["metoffice.gov.uk"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("metoffice"), limit: { most: metOfficeLimitPerDay, per: "day" }, expiry: ["met office", "metoffice"] },
   { id: "ebay", name: "eBay", hosts: ["ebay.com", "ebay.co.uk"], switches: ["DEALS"], on: (config) => config.features.deals },
   { id: "hotukdeals", name: "HotUKDeals feed", hosts: ["hotukdeals.com"], switches: ["DEALS"], on: (config) => config.features.deals },
+  { id: "bins", name: "Bin days (Leeds open data)", hosts: ["opendata.leeds.gov.uk"], switches: ["BINS"], on: (config) => config.bins !== undefined },
   { id: "planes", name: "Planes (adsb.lol)", hosts: ["adsb.lol"], switches: ["PLANES"], on: (config) => config.planes !== undefined, limit: { most: planesLimitPerDay, per: "day" } },
   { id: "football", name: "Football (football-data.org)", hosts: ["football-data.org"], switches: ["FOOTBALL"], on: (config) => config.football?.on === true },
   { id: "ntfy", name: "Phone alerts (ntfy)", hosts: ["ntfy.sh"], switches: ["ALERTS", "DAILY_SUMMARY"], on: (config) => config.ntfyTopic !== "" },

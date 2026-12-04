@@ -24,6 +24,7 @@ import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type Alert
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createTrams } from "./modules/trams/board.js";
 import { checkMs as timetableCheckMs, createTramTimetable, firstTryMs as timetableFirstMs, tramsFrom } from "./modules/trams/timetable.js";
+import { checkMs as binsCheckMs, createBins, firstTryMs as binsFirstMs } from "./modules/bins/collections.js";
 import { eveningTramLines, morningTramLines, tramLines } from "./modules/trams/legs.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { chooseWatch, createChangeWatch, createOnBoard } from "./modules/trains/change-watch.js";
@@ -126,6 +127,16 @@ const tramTimetable = config.tramTimetable === undefined
       log: {
         info: (facts, line) => app.log.info({ tramTimetable: facts }, line),
         warn: (facts, line) => app.log.warn({ tramTimetable: facts }, line),
+      },
+    });
+const bins = config.bins === undefined
+  ? undefined
+  : createBins({
+      settings: config.bins,
+      dir: dataDir,
+      log: {
+        info: (facts, line) => app.log.info({ bins: facts }, line),
+        warn: (facts, line) => app.log.warn({ bins: facts }, line),
       },
     });
 const trams = tramsFrom(config.trams === undefined ? undefined : createTrams(config.trams), tramTimetable);
@@ -264,7 +275,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: true, config, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramTimetable, connections });
+const app = await buildApp({ logger: true, config, bins, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramTimetable, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
@@ -365,6 +376,11 @@ if (tramTimetable !== undefined) {
   const refreshTimetable = () => void (shut() ? undefined : tramTimetable.refresh().catch(() => undefined));
   setTimeout(refreshTimetable, timetableFirstMs);
   setInterval(refreshTimetable, timetableCheckMs);
+}
+if (bins !== undefined) {
+  const refreshBins = () => void (shut() ? undefined : bins.refresh().catch(() => undefined));
+  setTimeout(refreshBins, binsFirstMs);
+  setInterval(refreshBins, binsCheckMs);
 }
 if (devices !== undefined) setInterval(() => void (shut() ? undefined : devices.check().catch(() => undefined)), devicesEveryMs);
 if (suggester !== undefined) setInterval(() => void suggester.check(new Date()).catch(() => undefined), suggestTickMs);

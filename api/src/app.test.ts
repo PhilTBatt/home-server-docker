@@ -2084,6 +2084,22 @@ test("with PLANES off GET /planes is a 404 and the window's planes stay null; on
   assert.equal(asked, 2);
 });
 
+test("with BINS off GET /bins is a 404 and the wall's picture has no bin card; on, the hub's token reads it, the wall's can't, the picture gets the evening card and the phone is told it's on", async () => {
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config, wallSources: sources });
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/bins", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/bins/evening", headers: goodHeader })).json()], [404, { error: "Bin days are switched off: set BINS to on in api/.env" }]);
+  assert.ok(!("bins" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json()));
+  const card = { key: "2026-12-08", title: "Bins out tonight", bins: ["Black bin"], line: "The black bin goes out tonight for tomorrow's collection.", note: null };
+  const bins = { refresh: async () => false, view: async () => ({ at: "t", updated: "u", stale: false, next: [], tomorrow: ["black bin"], note: null, credit: "c", tried: null, failed: null }), card: async () => card, evening: async () => ({ due: null, said: null, waiting: "before" as const }), said: async () => false };
+  const on = await buildRealApp({ logger: false, config: { ...config, bins: { premisesUrl: "https://opendata.leeds.gov.uk/a.csv", jobsUrl: "https://opendata.leeds.gov.uk/b.csv", house: "1", street: "Made Up Road", postcode: "ZZ99ZZ", evening: 1080 } }, wallSources: sources, bins });
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/bins", ...auth })).statusCode, 401);
+  const read = await on.inject({ method: "GET", url: "/bins", headers: goodHeader });
+  assert.deepEqual([read.statusCode, read.json().tomorrow], [200, ["black bin"]]);
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall", ...wall })).json().bins, card);
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().bins, true);
+});
+
 test("with WALL_BUILT_PAGES off nothing about built pages shows; on, the hub's token shows and keeps them and the wall's token only reads the open one", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const off = await buildRealApp({ logger: false, config, wallSources: sources });

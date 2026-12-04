@@ -35,6 +35,7 @@ const shownSources = {
   canvasPages: (config: Config) => config.canvas?.pages === true,
   stationBoards: (config: Config) => config.stationBoards !== undefined,
   stationBoardsWall: (config: Config) => config.stationBoards !== undefined && config.features.wall && config.wall.preact === true,
+  bins: (config: Config) => config.bins !== undefined,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

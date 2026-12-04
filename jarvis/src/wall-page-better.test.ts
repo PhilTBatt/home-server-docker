@@ -54,7 +54,7 @@ async function ended(made: ReturnType<typeof createPageMaker>): Promise<PageEnde
   return one;
 }
 
-test("JARVIS_BETTER is off unless on, needs JARVIS_PAGES or JARVIS_WEB=auto, refuses anything else, and is shown with his switches: 59 of them, 60 with JARVIS_SPEAKS_ON, under the hub's 100", () => {
+test("JARVIS_BETTER is off unless on, needs JARVIS_PAGES or JARVIS_WEB=auto, refuses anything else, and is shown with his switches: 60 of them, 61 with JARVIS_SPEAKS_ON, under the hub's 100", () => {
   assert.ok(!("better" in readConfig(pages)));
   assert.ok(!("better" in readConfig({ ...pages, JARVIS_BETTER: "off" })));
   assert.equal(readConfig({ ...pages, JARVIS_BETTER: "on" }).better, true);
@@ -73,7 +73,7 @@ test("JARVIS_BETTER is off unless on, needs JARVIS_PAGES or JARVIS_WEB=auto, ref
   const keys = Object.keys(switchesOf(readConfig({ ...pages, JARVIS_BETTER: "on", JARVIS_VOICE: "kokoro", JARVIS_SPEAKS_ON: "wall" })));
   assert.equal(keys.indexOf("JARVIS_BETTER"), keys.indexOf("JARVIS_WEB_FOUND_ONLY") + 1, "read beside the web settings, since it covers look-ups too");
   assert.ok(keys.includes("JARVIS_SPEAKS_ON"));
-  assert.deepEqual([Object.keys(switchesOf(readConfig(base))).length, keys.length], [59, 60]);
+  assert.deepEqual([Object.keys(switchesOf(readConfig(base))).length, keys.length], [60, 61]);
   assert.ok(keys.length <= 100, String(keys.length));
 });
 

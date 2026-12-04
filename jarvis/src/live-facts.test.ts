@@ -439,6 +439,11 @@ test("planes add nothing to his live facts, so nothing asks the feed in the back
   assert.ok(!liveFacts(all).includes("adsb"));
 });
 
+test("bin days add nothing to his live facts; he reads them through the hub's get_bins tool, and says the evening line only through JARVIS_BINS", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("bin"));
+  assert.ok(!liveFacts(all).includes("get_bins"));
+});
+
 test("football adds nothing to his live facts, so with FOOTBALL off his instructions are as they were; he reads the spoiler-safe view through the hub's get_football tool", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("football"));
   assert.ok(!liveFacts(all).includes("get_football"));

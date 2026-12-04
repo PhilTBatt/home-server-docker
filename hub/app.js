@@ -16,6 +16,7 @@ import { lockdownCard } from "./lockdown-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
+import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { loadParts, showParts } from "./parts-card.js";
 import { loadParty, showParty } from "./party-card.js";
@@ -162,6 +163,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [libraryYoutube]
  * @property {boolean} [libraryWall]
  * @property {boolean} [football]
+ * @property {boolean} [bins]
  * @property {boolean} [dealsPage]
  * @property {boolean} [forecastHere]
  * @property {boolean} [dayMap]
@@ -2518,6 +2520,7 @@ function showHome(features) {
   if (features.cast === true) showCastWays();
   showDogs(features.dogLog === true);
   showFootball(features.football === true);
+  showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true);
   notebookTab.show(features.labNotebook === true);
   if (features.labNotebook !== true && !byId("tab-notebook").hidden) showTab("home");
@@ -2557,6 +2560,7 @@ function refreshHome() {
   }
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.football === true) loadFootball();
+  if (knownFeatures.bins === true) loadBins();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();
   if (knownFeatures.parts === true) loadParts();
   if (knownFeatures.party === true) loadParty();

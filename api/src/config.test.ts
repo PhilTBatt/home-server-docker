@@ -1629,6 +1629,17 @@ test("PARTS and PARTS_DEALS are left out unless set to on, aren't switch chores,
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTS: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTS (off or on)" }, value);
 });
 
+test("BINS is left out unless set to on, isn't a switch chore, and on needs the house, street and postcode, keeping the council's own file addresses unless set", () => {
+  assert.ok(!("bins" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("bins" in readConfig({ ...complete, BINS: "off", BINS_HOUSE: "<" })), "nothing else is read while it's off");
+  assert.deepEqual(readConfig({ ...complete, BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }).bins, { premisesUrl: "https://opendata.leeds.gov.uk/downloads/bins/dm_premises.csv", jobsUrl: "https://opendata.leeds.gov.uk/downloads/bins/dm_jobs.csv", house: "1", street: "Made Up Road", postcode: "ZZ99ZZ", evening: 1080 });
+  assert.equal(Object.keys(readConfig({ ...complete, BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("BINS"));
+  assert.throws(() => readConfig({ ...complete, BINS: "on" }), { message: "Missing settings in api/.env: BINS_HOUSE, BINS_STREET, BINS_POSTCODE" });
+  assert.throws(() => readConfig({ ...complete, BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ", BINS_PREMISES_URL: "https://evil.example/x.csv" }), /BINS_PREMISES_URL \(an https address of a \.csv file on opendata\.leeds\.gov\.uk/);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, BINS: value }), { message: "Settings in api/.env with a value that isn't allowed: BINS (off or on)" }, value);
+});
+
 test("PLANES is left out unless set to on, isn't a switch chore, reads home's place like the sky does and shares it with the forecast, with PLANES_RADIUS_KM and PLANES_KEY optional", () => {
   assert.ok(!("planes" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("planes" in readConfig({ ...complete, PLANES: "off", PLANES_RADIUS_KM: "99" })), "nothing else is read while it's off");
