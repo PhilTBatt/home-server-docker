@@ -9,7 +9,7 @@ const shown: ImageUpdatesView = {
   runningAt: "2026-11-29T10:00:00.000Z",
   runningWhy: null,
   newer: 1,
-  images: [{ service: "jellyfin", image: "jellyfin/jellyfin:latest", running: "sha256:000000000000", latest: "sha256:ffffffffffff", newer: true, why: null, notes: "https://github.com/jellyfin/jellyfin/releases" }],
+  images: [{ service: "jellyfin", image: "jellyfin/jellyfin:latest", running: "sha256:000000000000", latest: "sha256:ffffffffffff", newer: true, pinned: false, why: null, notes: "https://github.com/jellyfin/jellyfin/releases" }],
 };
 
 function fake(): { watch: ImageWatch; updates: string[] } {

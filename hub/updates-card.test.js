@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { imageServices, imageUpdatesFrom, showImageUpdates, updateAnswer, updateQuestion, updatesGroups, updatesSummary } from "./updates-card.js";
+import { imageServices, imageUpdatesFrom, pinnedAction, showImageUpdates, updateAnswer, updateQuestion, updatesGroups, updatesSummary } from "./updates-card.js";
 
-const fixture = {"check":{"state":"ok","why":null,"at":"2026-11-29T10:00:00.000Z","next":"2026-11-30T10:00:00.000Z"},"runningAt":"2026-11-29T10:00:00.000Z","runningWhy":null,"newer":2,"images":[{"service":"adguard","image":"adguard/adguardhome:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/AdguardTeam/AdGuardHome/releases"},{"service":"homepage","image":"ghcr.io/gethomepage/homepage:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/gethomepage/homepage/releases"},{"service":"jellyfin","image":"jellyfin/jellyfin:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"why":null,"notes":"https://github.com/jellyfin/jellyfin/releases"},{"service":"qbittorrent","image":"lscr.io/linuxserver/qbittorrent:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-qbittorrent/releases"},{"service":"prowlarr","image":"lscr.io/linuxserver/prowlarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-prowlarr/releases"},{"service":"sonarr","image":"lscr.io/linuxserver/sonarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"why":null,"notes":"https://github.com/linuxserver/docker-sonarr/releases"},{"service":"radarr","image":"lscr.io/linuxserver/radarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"why":null,"notes":"https://github.com/linuxserver/docker-radarr/releases"},{"service":"byparr","image":"ghcr.io/thephaseless/byparr:latest","running":"sha256:3a3a3a3a3a3a","latest":null,"newer":null,"why":"the registry says too many requests (429): the next daily check tries again","notes":"https://github.com/ThePhaseless/Byparr/releases"},{"service":"seerr","image":"ghcr.io/seerr-team/seerr:latest","running":null,"latest":"sha256:3a3a3a3a3a3a","newer":null,"why":"Not running","notes":"https://github.com/seerr-team/seerr/releases"}]};
+const fixture = {"check":{"state":"ok","why":null,"at":"2026-11-29T10:00:00.000Z","next":"2026-11-30T10:00:00.000Z"},"runningAt":"2026-11-29T10:00:00.000Z","runningWhy":null,"newer":2,"images":[{"service":"adguard","image":"adguard/adguardhome:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"pinned":false,"why":null,"notes":"https://github.com/AdguardTeam/AdGuardHome/releases"},{"service":"homepage","image":"ghcr.io/gethomepage/homepage:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"pinned":false,"why":null,"notes":"https://github.com/gethomepage/homepage/releases"},{"service":"jellyfin","image":"jellyfin/jellyfin:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"pinned":false,"why":null,"notes":"https://github.com/jellyfin/jellyfin/releases"},{"service":"qbittorrent","image":"lscr.io/linuxserver/qbittorrent:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"pinned":false,"why":null,"notes":"https://github.com/linuxserver/docker-qbittorrent/releases"},{"service":"prowlarr","image":"lscr.io/linuxserver/prowlarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"pinned":false,"why":null,"notes":"https://github.com/linuxserver/docker-prowlarr/releases"},{"service":"sonarr","image":"lscr.io/linuxserver/sonarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:9c9c9c9c9c9c","newer":true,"pinned":false,"why":null,"notes":"https://github.com/linuxserver/docker-sonarr/releases"},{"service":"radarr","image":"lscr.io/linuxserver/radarr:latest","running":"sha256:3a3a3a3a3a3a","latest":"sha256:3a3a3a3a3a3a","newer":false,"pinned":false,"why":null,"notes":"https://github.com/linuxserver/docker-radarr/releases"},{"service":"byparr","image":"ghcr.io/thephaseless/byparr:latest","running":"sha256:3a3a3a3a3a3a","latest":null,"newer":null,"pinned":false,"why":"the registry says too many requests (429): the next daily check tries again","notes":"https://github.com/ThePhaseless/Byparr/releases"},{"service":"seerr","image":"ghcr.io/seerr-team/seerr:latest","running":null,"latest":"sha256:3a3a3a3a3a3a","newer":null,"pinned":false,"why":"Not running","notes":"https://github.com/seerr-team/seerr/releases"}]};
 
 const timeOf = (/** @type {string} */ at) => at.slice(11, 16);
 
@@ -25,6 +25,8 @@ test("anything odd is refused whole", () => {
     { ...fixture, images: [{ ...fixture.images[0], running: "sha256:3a3a" }] },
     { ...fixture, images: [{ ...fixture.images[0], image: "adguard/adguardhome:v1" }] },
     { ...fixture, images: [{ ...fixture.images[0], why: "<b>x</b>\u202e" }] },
+    { ...fixture, images: [{ ...fixture.images[0], pinned: "yes" }] },
+    { ...fixture, images: [{ ...fixture.images[0], pinned: undefined }] },
   ];
   for (const reply of bad) assert.equal(imageUpdatesFrom(reply), null, JSON.stringify(reply).slice(0, 80));
 });
@@ -81,4 +83,27 @@ test("each Release notes link is at least 44px tall, so it can be tapped on a ph
   const rule = /\n\.updates-list a \{\n((?:  .*\n)*)\}/.exec(css)?.[1] ?? "";
   assert.match(rule, /  display: inline-flex;\n/);
   assert.match(rule, /  min-height: 44px;\n/);
+});
+
+test("a newer row that's pinned by digest gets the pin's words instead of an Update button; one that isn't keeps its button", async () => {
+  const element = () => {
+    /** @type {any} */
+    const one = { textContent: "", children: /** @type {any[]} */ ([]) };
+    one.append = (/** @type {any[]} */ ...kids) => one.children.push(...kids);
+    one.replaceChildren = (/** @type {any[]} */ ...kids) => (one.children = kids);
+    one.addEventListener = () => undefined;
+    return one;
+  };
+  const parts = { ".updates-summary": element(), ".updates-list": element(), ".updates-rest": element(), ".updates-status": element() };
+  const section = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ hidden: true, querySelector: (/** @type {keyof typeof parts} */ name) => parts[name] }));
+  /** @type {any} */ (globalThis).document = { createElement: element };
+  const reply = { ...fixture, images: fixture.images.map((row) => (row.service === "jellyfin" ? { ...row, pinned: true } : row)) };
+  await showImageUpdates(section, true, { fetch: /** @type {typeof fetch} */ (async () => new Response(JSON.stringify(reply), { status: 200 })), timeOf });
+  const rows = parts[".updates-list"].children;
+  assert.deepEqual(rows.map((/** @type {any} */ item) => item.children.map((/** @type {any} */ part) => part.textContent)), [
+    ["jellyfin", "Release notes", pinnedAction],
+    ["sonarr", "Release notes", "Update"],
+  ]);
+  assert.equal(pinnedAction, "Pinned by digest, so the hub can't update it: move its pin by hand, as README's \"Pinned images\" says.");
+  assert.equal(parts[".updates-summary"].textContent, "Checked 10:00: 2 containers have a newer image.", "a newer build is still told");
 });

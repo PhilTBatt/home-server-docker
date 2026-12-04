@@ -197,10 +197,21 @@ function chore(input: unknown): string {
 
 export const imageServices = ["adguard", "homepage", "jellyfin", "qbittorrent", "prowlarr", "sonarr", "radarr", "byparr", "seerr"];
 
-function container(input: unknown): string {
+function container(input: unknown, pinned = false): string {
   const service = fieldsOf(input).service;
   if (typeof service !== "string" || !imageServices.includes(service)) return "update a container the hub won't accept";
+  if (pinned) return `update the ${service} container, but its image is pinned by digest, so the hub will refuse and nothing changes: the pin has to be moved by hand to update it (README, "Pinned images")`;
   return `update the ${service} container to its newest image, which restarts it (the update-${service} chore)`;
+}
+
+export type PinnedLookup = (service: string, signal: AbortSignal) => Promise<boolean | null>;
+
+export async function lookUpPinned(service: string, token: string, signal: AbortSignal, url = hubApiUrl): Promise<boolean | null> {
+  const response = await fetch(`${url}/image-updates`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal });
+  if (!response.ok) return null;
+  const images = fieldsOf(await response.json().catch(() => null)).images;
+  const row = Array.isArray(images) ? images.map(fieldsOf).find((one) => one.service === service) : undefined;
+  return typeof row?.pinned === "boolean" ? row.pinned : null;
 }
 
 function reminderId(input: unknown): string {
@@ -406,7 +417,13 @@ async function withLimit<T>(ask: (signal: AbortSignal) => Promise<T>, signal: Ab
     .finally(() => clearTimeout(timer));
 }
 
-export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup): Promise<string> {
+export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup, findPinned?: PinnedLookup): Promise<string> {
+  if (name === "update_container") {
+    const service = fieldsOf(input).service;
+    if (typeof service !== "string" || !imageServices.includes(service) || findPinned === undefined) return actionQuestion(name, input);
+    const pinned = await withLimit((stop) => findPinned(service, stop), signal, ms);
+    return `Jarvis wants to ${container(input, pinned === true)}. ${typeYes}`;
+  }
   if (name === "play_library") {
     const asked = playAsk(input);
     if (asked === null || findPlay === undefined) return actionQuestion(name, input);
@@ -442,7 +459,7 @@ export async function describeAction(name: string, input: unknown, lookup: Looku
 }
 
 export function describeWithHub(token: string): (tool: string, input: unknown, signal: AbortSignal) => Promise<string> {
-  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal));
+  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal), (service, lookupSignal) => lookUpPinned(service, token, lookupSignal));
 }
 
 export function withHubToken(env: Record<string, string | undefined>, hub: HubServer | undefined): Record<string, string | undefined> {

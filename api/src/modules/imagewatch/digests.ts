@@ -5,7 +5,7 @@ import { digestPattern, watchedImage } from "./images.js";
 export const defaultDigestsPath = "/chores/results/image-digests.json";
 export const mostDigestsBytes = 8192;
 
-export type Running = { checkedAt: string; running: Record<string, string | null> };
+export type Running = { checkedAt: string; running: Record<string, string | null>; pinned: string[] };
 
 export const digestsWhys = {
   notYet: "The runner hasn't written the running digests yet: is home-hub-runner@<user>.path enabled?",
@@ -37,7 +37,14 @@ export function readRunning(text: string): Running {
     if (digest !== null && (typeof digest !== "string" || !digestPattern.test(digest))) throw new DigestsFailed(digestsWhys.odd);
     running[service] = digest;
   }
-  return { checkedAt: new Date(fields.checkedAt).toISOString(), running };
+  const listed = fields.pinned === undefined ? [] : fields.pinned;
+  if (!Array.isArray(listed)) throw new DigestsFailed(digestsWhys.odd);
+  const pinned: string[] = [];
+  for (const service of listed) {
+    if (typeof service !== "string") throw new DigestsFailed(digestsWhys.odd);
+    if (watchedImage(service) !== null && !pinned.includes(service)) pinned.push(service);
+  }
+  return { checkedAt: new Date(fields.checkedAt).toISOString(), running, pinned };
 }
 
 export async function readDigestsFile(path: string): Promise<Running> {

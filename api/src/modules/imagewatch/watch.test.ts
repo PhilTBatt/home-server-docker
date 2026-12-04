@@ -3,11 +3,11 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { ChoreResult, Chores, Requested } from "../chores/chores.js";
+import { readResult, type ChoreResult, type Chores, type Requested } from "../chores/chores.js";
 import type { Notification } from "../notify/notifier.js";
 import { watchedServices, type WatchedImage } from "./images.js";
 import { RegistryFailed, registryWhys, type Registry } from "./registry.js";
-import { createImageWatch, dayMs, readSaved, retryMs, updatesNotification, watchWhys, type ImageWatch } from "./watch.js";
+import { createImageWatch, dayMs, pinnedWhy, readSaved, retryMs, updateNote, updatesNotification, watchWhys, type ImageWatch } from "./watch.js";
 
 const dirs: string[] = [];
 const old = `sha256:${"0".repeat(64)}`;
@@ -18,7 +18,7 @@ after(async () => {
   for (const dir of dirs) await rm(dir, { recursive: true, force: true });
 });
 
-type Setup = { dir: string; asked: string[]; sent: Notification[]; watch: ImageWatch; running: Record<string, string | null>; latest: Record<string, string>; failing: Set<string>; refuse: boolean; exit: number; writes: boolean };
+type Setup = { dir: string; asked: string[]; sent: Notification[]; watch: ImageWatch; running: Record<string, string | null>; latest: Record<string, string>; failing: Set<string>; refuse: boolean; exit: number; writes: boolean; pinned?: string[] };
 
 async function setUp(): Promise<Setup> {
   const dir = await mkdtemp(join(tmpdir(), "b84-watch-"));
@@ -31,7 +31,7 @@ async function setUp(): Promise<Setup> {
       setup.asked.push(job);
       clock = now;
       if (setup.refuse) return { refused: "busy", status: 409 };
-      if (job === "image-digests" && setup.writes) await writeFile(join(dir, "results", "image-digests.json"), JSON.stringify({ checkedAt: now.toISOString().replace(/\.\d{3}Z$/, "Z"), running: setup.running }));
+      if (job === "image-digests" && setup.writes) await writeFile(join(dir, "results", "image-digests.json"), JSON.stringify({ checkedAt: now.toISOString().replace(/\.\d{3}Z$/, "Z"), running: setup.running, ...(setup.pinned === undefined ? {} : { pinned: setup.pinned }) }));
       return { id: "0123456789abcdef", job, requestedAt: now.toISOString() };
     },
     async result(id): Promise<ChoreResult> {
@@ -58,7 +58,7 @@ test("before any check the view says so, with the first check two minutes after 
   assert.deepEqual(view.check, { state: "never", why: null, at: null, next: "2026-11-29T10:02:00.000Z" });
   assert.equal(view.newer, 0);
   assert.equal(view.images.length, watchedServices.length);
-  assert.deepEqual(Object.keys(view.images[0]), ["service", "image", "running", "latest", "newer", "why", "notes"]);
+  assert.deepEqual(Object.keys(view.images[0]), ["service", "image", "running", "latest", "newer", "pinned", "why", "notes"]);
   assert.equal(view.runningWhy, "The runner hasn't written the running digests yet: is home-hub-runner@<user>.path enabled?");
 });
 
@@ -83,7 +83,7 @@ test("a newer digest tells the phone once, names only the containers, and is sho
   const view = await setup.watch.view(at);
   assert.equal(view.newer, 2);
   const jellyfin = view.images.find((row) => row.service === "jellyfin");
-  assert.deepEqual(jellyfin, { service: "jellyfin", image: "jellyfin/jellyfin:latest", running: `sha256:${"0".repeat(12)}`, latest: `sha256:${"f".repeat(12)}`, newer: true, why: null, notes: "https://github.com/jellyfin/jellyfin/releases" });
+  assert.deepEqual(jellyfin, { service: "jellyfin", image: "jellyfin/jellyfin:latest", running: `sha256:${"0".repeat(12)}`, latest: `sha256:${"f".repeat(12)}`, newer: true, pinned: false, why: null, notes: "https://github.com/jellyfin/jellyfin/releases" });
   await setup.watch.check(new Date(at.getTime() + dayMs));
   assert.equal(setup.sent.length, 1, "the same newer digest is never told twice");
   setup.latest.radarr = fresh;
@@ -168,4 +168,56 @@ test("two checks at once share one run", async () => {
   const setup = await setUp();
   const [one, two] = await Promise.all([setup.watch.check(at), setup.watch.check(at)]);
   assert.deepEqual([one, two, setup.asked.length], ["ok", "ok", 1]);
+});
+
+test("a pinned service still shows a newer build, but the phone hears it must be moved by hand and an update is refused without asking the runner", async () => {
+  const setup = await setUp();
+  setup.pinned = [...watchedServices];
+  setup.latest.jellyfin = fresh;
+  await setup.watch.check(at);
+  assert.deepEqual(setup.sent, [updatesNotification(["jellyfin"], watchedServices)]);
+  assert.equal(setup.sent[0].message, "A newer image for jellyfin. jellyfin is pinned by digest, so the hub can't update it: move its pin by hand, as README's \"Pinned images\" says. The release notes are on the hub's Server tab.");
+  assert.ok(!setup.sent[0].message.includes(updateNote));
+  const view = await setup.watch.view(at);
+  const jellyfin = view.images.find((row) => row.service === "jellyfin");
+  assert.deepEqual([jellyfin?.newer, jellyfin?.pinned], [true, true]);
+  assert.equal(view.newer, 1);
+  setup.asked.length = 0;
+  assert.deepEqual(await setup.watch.update("jellyfin", at), { refused: pinnedWhy("jellyfin"), status: 409 });
+  assert.deepEqual(await setup.watch.update("sonarr", at), { refused: pinnedWhy("sonarr"), status: 409 });
+  assert.deepEqual(setup.asked, []);
+  assert.equal(pinnedWhy("jellyfin"), "jellyfin is pinned by digest: move its pin by hand to update it (README, \"Pinned images\")");
+  assert.ok(watchedServices.every((service) => pinnedWhy(service).length <= 120), "short enough for the hub card's why");
+});
+
+test("with some pinned, the phone hears how to update the others and which must be moved by hand, and the unpinned one updates as before", async () => {
+  const setup = await setUp();
+  setup.pinned = ["sonarr", "radarr"];
+  setup.latest.jellyfin = fresh;
+  setup.latest.sonarr = fresh;
+  setup.latest.radarr = fresh;
+  await setup.watch.check(at);
+  assert.equal(setup.sent[0].message, `Newer images for 3 containers: jellyfin, sonarr, radarr. ${updateNote} sonarr, radarr are pinned by digest, so the hub can't update them: move their pins by hand, as README's "Pinned images" says.`);
+  setup.asked.length = 0;
+  assert.deepEqual(await setup.watch.update("jellyfin", at), { id: "0123456789abcdef", job: "update-jellyfin", requestedAt: at.toISOString() });
+  assert.deepEqual(setup.asked, ["update-jellyfin"]);
+});
+
+test("with nothing pinned, or a digests file from a runner from before pins were listed, the message and rows are as before", async () => {
+  for (const pinned of [[], undefined]) {
+    const setup = await setUp();
+    setup.pinned = pinned;
+    setup.latest.jellyfin = fresh;
+    await setup.watch.check(at);
+    assert.equal(setup.sent[0].message, `A newer image for jellyfin. ${updateNote}`);
+    assert.ok((await setup.watch.view(at)).images.every((row) => row.pinned === false));
+    assert.equal(updatesNotification(["jellyfin"]).message, setup.sent[0].message);
+  }
+});
+
+test("the runner's refusal of a pinned update is read by the API as a refusal, with its exit and its why whole", () => {
+  const id = "0123456789abcdef";
+  const line = `{"id":"${id}","job":"update-qbittorrent","state":"refused","why":"qbittorrent is pinned by digest: move its pin by hand to update it (README, Pinned images)","exit":75,"timedOut":false,"seconds":2,"startedAt":"2026-12-03T10:00:00Z","endedAt":"2026-12-03T10:00:02Z","limitSeconds":1200}`;
+  const read = readResult(id, line);
+  assert.deepEqual([read?.state, read?.job, read?.exit, read?.why], ["refused", "update-qbittorrent", 75, "qbittorrent is pinned by digest: move its pin by hand to update it (README, Pinned images)"]);
 });

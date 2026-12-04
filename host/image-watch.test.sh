@@ -18,6 +18,9 @@ case "$*" in
   "compose --ansi never config --format json api")
     cat "$COMPOSE_JSON"
     ;;
+  "compose --ansi never config --format json")
+    cat "$COMPOSE_ALL"
+    ;;
   "compose --ansi never ps -q "*)
     service="${@: -1}"
     [[ " ${DOCKER_DOWN:-} " == *" $service "* ]] && exit 0
@@ -69,6 +72,18 @@ fresh() {
   touch "$work/docker.log"
   printf 'CHORES=on\nUPDATE_WATCH=%s\n' "${1:-on}" > "$work/hub/api/.env"
   compose_env "{\"CHORES\": \"on\", \"UPDATE_WATCH\": \"${1:-on}\", \"API_TOKEN\": \"tok-zq9x\"}"
+  compose_all ""
+}
+
+compose_all() {
+  local pair service image body=""
+  for pair in $(sed -n 's/^watched_images="\(.*\)"$/\1/p' "$script"); do
+    service="${pair%%=*}"
+    image="${pair#*=}:latest"
+    [[ " $1 " == *" $service "* ]] && image+="@$digest_d"
+    body+="\"$service\": {\"image\": \"$image\"}, "
+  done
+  printf '{"name": "hub", "services": {%s"api": {"environment": {"API_TOKEN": "tok-zq9x"}}, "beszel": {"image": "henrygd/beszel:0.21.2@%s"}}}\n' "$body" "$digest_d" > "$work/compose-all.json"
 }
 
 compose_env() {
@@ -84,13 +99,13 @@ ask() {
 }
 
 run() {
-  (cd "$work" && PATH="$work/bin:$PATH" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" COMPOSE_JSON="$work/compose.json" bash "$script" 2>&1)
+  (cd "$work" && PATH="$work/bin:$PATH" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" COMPOSE_JSON="$work/compose.json" COMPOSE_ALL="$work/compose-all.json" bash "$script" 2>&1)
 }
 
 id1=0123456789abcdef
 digest_d="sha256:$(printf 'd%.0s' $(seq 1 64))"
 
-latest_in_compose=$(for file in "$repo/docker-compose.yaml" "$repo"/compose/*.yaml; do awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /^    image: / && $2 ~ /:latest$/ { print name "=" substr($2, 1, length($2) - 7) }' "$file"; done | sort)
+latest_in_compose=$(for file in "$repo/docker-compose.yaml" "$repo"/compose/*.yaml; do awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /^    image: / && $2 ~ /:latest(@sha256:[0-9a-f]+)?$/ { print name "=" substr($2, 1, index($2, ":latest") - 1) }' "$file"; done | sort)
 untagged=$(for file in "$repo/docker-compose.yaml" "$repo"/compose/*.yaml; do awk '/^    image: / && $2 !~ /:/ { print $2 }' "$file"; done | grep -v -x 'home-hub-jarvis' | paste -sd ' ')
 runner_list=$(sed -n 's/^watched_images="\(.*\)"$/\1/p' "$script" | tr ' ' '\n' | sort)
 api_list=$(sed -n 's/^  { service: "\([a-z0-9-]*\)", image: "\([^"]*\):latest".*/\1=\2/p' "$images_ts" | sort)
@@ -120,8 +135,25 @@ check_has "the digests chore ends well" "\"job\":\"image-digests\",\"state\":\"d
 check_has "and has two minutes" "\"limitSeconds\":120}" "$(cat "$work/hub/chores/results/$id1.json")"
 check "it writes JSON with each service's running digest, from its own repository's line, and null for one not running" "$digest_d $digest_d None 9" "$(python3 -I -c 'import json,sys; d=json.load(sys.stdin); r=d["running"]; print(r["jellyfin"], r["sonarr"], r["seerr"], len(r))' <<< "$written" 2> /dev/null)"
 check_has "with when it looked" "{\"checkedAt\":\"20" "$written"
-check "it only reads: compose config, ps, inspect and image inspect, nothing else" "" "$(grep -v -E '^(compose --ansi never config --format json api|compose --ansi never ps -q [a-z]+|inspect --format \{\{\.Image\}\} 0+7|image inspect --format \{\{range \.RepoDigests\}\}\{\{println \.\}\}\{\{end\}\} sha256:c+)$' "$work/docker.log")"
+check "it only reads: compose config, ps, inspect and image inspect, nothing else" "" "$(grep -v -E '^(compose --ansi never config --format json( api)?|compose --ansi never ps -q [a-z]+|inspect --format \{\{\.Image\}\} 0+7|image inspect --format \{\{range \.RepoDigests\}\}\{\{println \.\}\}\{\{end\}\} sha256:c+)$' "$work/docker.log")"
 check_has "the output counts them" "wrote the running digests: 8 of 9 known" "$(cat "$work/hub/chores/results/$id1.out")"
+check "with nothing pinned it lists none pinned" "[]" "$(python3 -I -c 'import json,sys; print(json.load(sys.stdin)["pinned"])' <<< "$written" 2> /dev/null)"
+
+fresh on
+compose_all "sonarr jellyfin"
+ask "$id1" image-digests
+run > /dev/null
+check "it lists the watched services whose image docker compose config gives pinned by digest, in the list's order, never one off the list (beszel)" "['jellyfin', 'sonarr']" "$(python3 -I -c 'import json,sys; print(json.load(sys.stdin)["pinned"])' < "$work/hub/chores/results/image-digests.json" 2> /dev/null)"
+check_has "and counts them" "9 known, 2 pinned by digest" "$(cat "$work/hub/chores/results/$id1.out")"
+check "and never prints the config" "" "$(grep -l -e tok-zq9x -e '"services"' "$work/hub/chores/results/$id1".* "$work/hub/chores/results/image-digests.json" 2> /dev/null)"
+
+fresh on
+printf 'not json tok-zq9x\n' > "$work/compose-all.json"
+ask "$id1" image-digests
+run > /dev/null
+check_has "when it can't read which images are pinned the digests chore fails" "\"exit\":74" "$(cat "$work/hub/chores/results/$id1.json")"
+check "and writes no digests, rather than ones that say nothing is pinned" "no" "$([ -e "$work/hub/chores/results/image-digests.json" ] && echo yes || echo no)"
+check "and never prints what it read" "" "$(grep -l tok-zq9x "$work/hub/chores/results/$id1".* 2> /dev/null)"
 
 fresh on
 ask "$id1" update-jellyfin
@@ -131,6 +163,45 @@ check "an update pulls that one service's image, then recreates only it, waiting
 compose --ansi never up -d --no-deps --wait jellyfin" "$log"
 check_has "it ends well, with 20 minutes" "\"job\":\"update-jellyfin\",\"state\":\"done\",\"exit\":0" "$(cat "$work/hub/chores/results/$id1.json")"
 check_has "and the digests are written again, so the hub sees the new one" "sha256:eeee" "$(cat "$work/hub/chores/results/image-digests.json")"
+
+fresh on
+compose_all "adguard homepage qbittorrent prowlarr sonarr radarr byparr seerr"
+ask "$id1" update-jellyfin
+DIGEST_CHAR=e run > /dev/null
+log=$(grep -E ' (pull|up) ' "$work/docker.log")
+check "an update for a service that isn't pinned still pulls and recreates only it when the others are pinned" "compose --ansi never pull jellyfin
+compose --ansi never up -d --no-deps --wait jellyfin" "$log"
+check_has "and ends well" "\"job\":\"update-jellyfin\",\"state\":\"done\",\"exit\":0" "$(cat "$work/hub/chores/results/$id1.json")"
+
+fresh on
+compose_all "jellyfin"
+ask "$id1" update-jellyfin
+said=$(run)
+result=$(cat "$work/hub/chores/results/$id1.json")
+check "an update for a service whose image docker compose config gives pinned by digest pulls nothing and recreates nothing" "" "$(grep -E ' (pull|up) ' "$work/docker.log")"
+check "its result is a refusal with a non-zero exit and a why the API keeps whole" "refused 75 True" "$(python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d["state"], d["exit"], len(d["why"]) <= 100)' <<< "$result" 2> /dev/null)"
+check_has "the why says it's pinned and how to move the pin" "\"why\":\"jellyfin is pinned by digest: move its pin by hand to update it (README, Pinned images)\"" "$result"
+check_has "the output says so too, pointing at the README's section" "jellyfin's image is pinned by digest (its image: line has @sha256:), so nothing was pulled and jellyfin wasn't touched
+to update it, move its pin by hand, as README's \"Pinned images\" says" "$(cat "$work/hub/chores/results/$id1.out")"
+check_has "the runner's own line calls it a refusal" "request $id1 refused: jellyfin's image is pinned by digest, so nothing was pulled" "$said"
+check "and the digests are written again, so the hub knows it's pinned" "['jellyfin']" "$(python3 -I -c 'import json,sys; print(json.load(sys.stdin)["pinned"])' < "$work/hub/chores/results/image-digests.json" 2> /dev/null)"
+check "and never prints the config" "" "$(grep -l -e tok-zq9x -e '"services"' "$work/hub/chores/results/$id1".* 2> /dev/null)"
+
+fresh on
+printf 'not json tok-zq9x\n' > "$work/compose-all.json"
+ask "$id1" update-jellyfin
+run > /dev/null
+check "when it can't read which images are pinned an update pulls nothing" "" "$(grep -E ' (pull|up) ' "$work/docker.log")"
+check_has "and fails saying why" "\"state\":\"done\",\"exit\":74" "$(cat "$work/hub/chores/results/$id1.json")"
+check_has "in plain words" "couldn't read the services' images from docker compose config, so jellyfin wasn't touched" "$(cat "$work/hub/chores/results/$id1.out")"
+check "and never prints what it read" "" "$(grep -l tok-zq9x "$work/hub/chores/results/$id1".* 2> /dev/null)"
+
+fresh off
+compose_all "jellyfin"
+ask "$id1" update-jellyfin
+run > /dev/null
+check "with UPDATE_WATCH off a pinned service's update is refused as before, for the watch being off, without reading the images" "" "$(acts)"
+check_has "with the same exit as before" "\"state\":\"done\",\"exit\":71" "$(cat "$work/hub/chores/results/$id1.json")"
 
 fresh on
 ask "$id1" update-jellyfin

@@ -100,7 +100,7 @@ services:
       start_interval: 2s
 
   caddy:
-    image: caddy:2
+    image: caddy:2@sha256:13ba145cba2f3e28fa801994876e4c086d1b95d5aa2a520a734765ffb6b12017
     environment:
       TZ: Europe/London
     cap_drop:

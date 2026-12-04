@@ -1,7 +1,7 @@
 # 0126. An update watcher, with a yes
 
 - Date: 2026-11-29
-- Status: accepted
+- Status: accepted; since patch 200 every watched image is pinned by digest, and the hub refuses to update a pinned one, saying how to move the pin, while the watch still tells the phone when a newer build is out (record 0194)
 
 ## Context
 Nine of the server's containers run from `:latest` images (adguard, homepage, jellyfin, qbittorrent, prowlarr, sonarr, radarr, byparr, seerr), so they only change when someone pulls and recreates them, and Phil doesn't hear when a newer one is out. He asked for a daily check that tells him, links the release notes, and updates one container only after his yes. Two parts of that are security-sensitive: the hub reads two registries on the internet, a new outside connection, and updating a container needs Docker, which only the runner has (record 0073), and the runner's `docker` group makes it as powerful as root.

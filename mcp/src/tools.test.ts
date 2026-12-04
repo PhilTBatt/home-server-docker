@@ -1222,7 +1222,7 @@ test("get_image_updates asks GET /image-updates and says it only reads, what it 
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_image_updates");
-  for (const words of [/:latest/, /pinned images are never on it/, /Once a day/, /without downloading anything/, /release notes/, /goes to Phil's phone once/, /It only reads/, /update_container/, /UPDATE_WATCH, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/:latest/, /images on a version tag, like the speech images and Beszel's, are never on it/, /pinned \(true when the server's compose file pins its image by digest/, /update_container refuses it, and the pin has to be moved by hand, as the README's Pinned images says/, /update one that isn't pinned/, /Once a day/, /without downloading anything/, /release notes/, /goes to Phil's phone once/, /It only reads/, /update_container/, /UPDATE_WATCH, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   const reply = await callTool("get_image_updates", {});
   assert.deepEqual(fake.calls, ["GET /image-updates"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
@@ -1235,7 +1235,7 @@ test("update_container is an action only, takes one container from the fixed lis
   const { listTools, callTool } = await connect(fake, true);
   const tool = (await listTools()).find((one) => one.name === "update_container");
   assert.deepEqual(tool?.inputSchema.required, ["service"]);
-  for (const words of [/one container/, /restarts it/, /needs Phil's yes every time/, /newer: true/, /get_chore/, /UPDATE_WATCH/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/one container/, /restarts it/, /needs Phil's yes every time/, /newer: true/, /isn't pinned \(pinned: false\)/, /One pinned by digest is refused with a 409 that says so, and nothing is pulled/, /moved by hand, as the README's Pinned images says/, /get_chore/, /UPDATE_WATCH/]) assert.match(tool?.description ?? "", words);
   for (const service of ["beszel", "kokoro", "api", "Jellyfin", "jellyfin;ls", "../api", ""]) assert.ok(refused(await callTool("update_container", { service })), service);
   assert.ok(refused(await callTool("update_container", {})));
   assert.deepEqual(fake.calls, []);

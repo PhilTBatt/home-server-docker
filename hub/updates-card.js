@@ -7,6 +7,7 @@
  * @property {string | null} running
  * @property {string | null} latest
  * @property {boolean | null} newer
+ * @property {boolean} pinned
  * @property {string | null} why
  * @property {string} notes
  */
@@ -49,7 +50,7 @@ const isObject = (value) => typeof value === "object" && value !== null && !Arra
  */
 function isRow(row) {
   if (!isObject(row)) return false;
-  return typeof row.service === "string" && imageServices.includes(row.service) && typeof row.image === "string" && row.image.length <= 80 && /^[a-z0-9./-]+:latest$/.test(row.image) && (row.running === null || (typeof row.running === "string" && shortPattern.test(row.running))) && (row.latest === null || (typeof row.latest === "string" && shortPattern.test(row.latest))) && (row.newer === null || typeof row.newer === "boolean") && isWhy(row.why) && typeof row.notes === "string" && notesPattern.test(row.notes);
+  return typeof row.service === "string" && imageServices.includes(row.service) && typeof row.image === "string" && row.image.length <= 80 && /^[a-z0-9./-]+:latest$/.test(row.image) && (row.running === null || (typeof row.running === "string" && shortPattern.test(row.running))) && (row.latest === null || (typeof row.latest === "string" && shortPattern.test(row.latest))) && (row.newer === null || typeof row.newer === "boolean") && typeof row.pinned === "boolean" && isWhy(row.why) && typeof row.notes === "string" && notesPattern.test(row.notes);
 }
 
 /**
@@ -102,6 +103,8 @@ export function updatesGroups(updates) {
 export function updateQuestion(service) {
   return `Update ${service} now? The server pulls its newest image and restarts the container, so ${service} stops for a minute or so.`;
 }
+
+export const pinnedAction = "Pinned by digest, so the hub can't update it: move its pin by hand, as README's \"Pinned images\" says.";
 
 /**
  * @param {number} status
@@ -163,6 +166,13 @@ export async function showImageUpdates(section, on, given = {}) {
       notes.target = "_blank";
       notes.rel = "noopener noreferrer";
       notes.textContent = "Release notes";
+      if (row.pinned) {
+        const held = document.createElement("span");
+        held.className = "small";
+        held.textContent = pinnedAction;
+        item.append(name, notes, held);
+        return item;
+      }
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = "Update";

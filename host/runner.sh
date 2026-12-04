@@ -197,6 +197,19 @@ sys.exit(0 if ok else 1)' > /dev/null 2>&1
   [ "$statuses" = "0 0" ]
 }
 
+pinned_services() {
+  (
+    set -o pipefail
+    timeout --kill-after=5 60 docker compose --ansi never config --format json 2> /dev/null | python3 -I -c 'import json, sys
+try:
+    s = json.load(sys.stdin)["services"]
+    names = [pair.split("=", 1)[0] for pair in sys.argv[1].split()]
+    print(" ".join(n for n in names if type(s.get(n)) is dict and type(s[n].get("image")) is str and "@sha256:" in s[n]["image"]))
+except Exception:
+    sys.exit(1)' "$watched_images" 2> /dev/null
+  )
+}
+
 running_digest() {
   local service="$1" repo id image line
   repo=$(watched_repo "$service") || return 1
@@ -214,7 +227,11 @@ running_digest() {
 }
 
 image_digests() {
-  local pair service digest body="" known=0
+  local pair service digest body="" known=0 pinned list=""
+  pinned=$(pinned_services) || { echo "couldn't read the services' images from docker compose config, so no digests were written"; return 74; }
+  for service in $pinned; do
+    watched_service "$service" > /dev/null && list+="\"$service\","
+  done
   for pair in $watched_images; do
     service="${pair%%=*}"
     if digest=$(running_digest "$service"); then
@@ -224,8 +241,8 @@ image_digests() {
       body+="\"$service\":null,"
     fi
   done
-  printf '{"checkedAt":"%s","running":{%s}}\n' "$(now)" "${body%,}" > "$results/.image-digests.json.tmp" && mv -f "$results/.image-digests.json.tmp" "$results/image-digests.json" || { echo "couldn't write the running digests"; return 72; }
-  echo "wrote the running digests: $known of $(wc -w <<< "$watched_images") known"
+  printf '{"checkedAt":"%s","running":{%s},"pinned":[%s]}\n' "$(now)" "${body%,}" "${list%,}" > "$results/.image-digests.json.tmp" && mv -f "$results/.image-digests.json.tmp" "$results/image-digests.json" || { echo "couldn't write the running digests"; return 72; }
+  echo "wrote the running digests: $known of $(wc -w <<< "$watched_images") known, $(wc -w <<< "$pinned") pinned by digest"
 }
 
 digests_job() {
@@ -234,9 +251,16 @@ digests_job() {
 }
 
 update_job() {
-  local service status
+  local service status pinned
   service=$(watched_service "$1") || { echo "that container isn't on the update watch's list"; return 65; }
   image_gate || return
+  pinned=$(pinned_services) || { echo "couldn't read the services' images from docker compose config, so $service wasn't touched"; return 74; }
+  if [[ " $pinned " == *" $service "* ]]; then
+    echo "$service's image is pinned by digest (its image: line has @sha256:), so nothing was pulled and $service wasn't touched"
+    echo "to update it, move its pin by hand, as README's \"Pinned images\" says"
+    image_digests
+    return 75
+  fi
   echo "pulling the newest image for $service"
   if ! timeout --kill-after=30 900 docker compose --ansi never pull "$service"; then
     echo "the pull failed, so $service wasn't touched"
@@ -325,7 +349,7 @@ prune() {
 }
 
 handle() {
-  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes
+  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes service
   name=$(basename -- "$file")
   if ! [[ "$name" =~ ^[0-9a-f]{16}\.job$ ]]; then
     rm -f -- "$file"
@@ -387,6 +411,12 @@ handle() {
   ( umask 077 && rm -f -- "$results/.$id.out.tmp" && tidy_output "$output" > "$results/.$id.out.tmp" ) && mv -f "$results/.$id.out.tmp" "$results/$id.out"
   bytes=$(wc -c < "$output")
   rm -f -- "$output"
+  if [ "$status" = 75 ] && [[ "$job" =~ ^update-([a-z0-9-]{2,30})$ ]]; then
+    service="${BASH_REMATCH[1]}"
+    write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"$service is pinned by digest: move its pin by hand to update it (README, Pinned images)\",\"exit\":$status,\"timedOut\":false,\"seconds\":$seconds,\"startedAt\":\"$started\",\"endedAt\":\"$(now)\",\"limitSeconds\":$limit}"
+    say "request $id refused: $service's image is pinned by digest, so nothing was pulled"
+    return
+  fi
   write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"done\",\"exit\":$status,\"timedOut\":$timed_out,\"seconds\":$seconds,\"startedAt\":\"$started\",\"endedAt\":\"$(now)\",\"limitSeconds\":$limit}"
   say "request $id: $job ended with exit $status after $seconds seconds (timed out: $timed_out, $bytes bytes of output, the last $output_lines lines kept)"
 }

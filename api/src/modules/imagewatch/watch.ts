@@ -15,7 +15,7 @@ export const choreWaitMs = 3 * 60_000;
 export const choreLookMs = 2_000;
 export const mostStateBytes = 16_384;
 
-export type ImageRow = { service: string; image: string; running: string | null; latest: string | null; newer: boolean | null; why: string | null; notes: string };
+export type ImageRow = { service: string; image: string; running: string | null; latest: string | null; newer: boolean | null; pinned: boolean; why: string | null; notes: string };
 export type CheckState = "ok" | "failed" | "never";
 export type ImageUpdatesView = { check: { state: CheckState; why: string | null; at: string | null; next: string | null }; runningAt: string | null; runningWhy: string | null; newer: number; images: ImageRow[] };
 export type UpdateAsked = Requested | { refused: string; status: 400 | 409 | 500 };
@@ -41,6 +41,16 @@ export const watchWhys = {
 } as const;
 
 export const updateNote = "Open the hub's Server tab to read the release notes and update one at a time, or ask Jarvis. Nothing updates without your yes.";
+export const pinnedNote = "The release notes are on the hub's Server tab.";
+
+export function pinnedWhy(service: string): string {
+  return `${service} is pinned by digest: move its pin by hand to update it (README, "Pinned images")`;
+}
+
+export function pinnedText(services: string[]): string {
+  const one = services.length === 1;
+  return `${services.join(", ")} ${one ? "is" : "are"} pinned by digest, so the hub can't update ${one ? "it" : "them"}: move ${one ? "its pin" : "their pins"} by hand, as README's "Pinned images" says.`;
+}
 
 function emptySaved(): Saved {
   return { checkedAt: null, latest: {}, why: {}, told: {} };
@@ -79,9 +89,11 @@ export function readSaved(text: string): Saved | null {
   return { checkedAt: at === null ? null : new Date(at).toISOString(), latest: digestMap(fields.latest), why: whyMap(fields.why), told: digestMap(fields.told) };
 }
 
-export function updatesNotification(services: string[]): Notification {
+export function updatesNotification(services: string[], pinned: readonly string[] = []): Notification {
   const what = services.length === 1 ? `A newer image for ${services[0]}.` : `Newer images for ${services.length} containers: ${services.join(", ")}.`;
-  return { title: "Container updates", message: `${what} ${updateNote}`, tags: "package" };
+  const held = services.filter((service) => pinned.includes(service));
+  const how = held.length === 0 ? updateNote : held.length === services.length ? `${pinnedText(held)} ${pinnedNote}` : `${updateNote} ${pinnedText(held)}`;
+  return { title: "Container updates", message: `${what} ${how}`, tags: "package" };
 }
 
 function rowsOf(saved: Saved, running: Running | null): ImageRow[] {
@@ -92,7 +104,8 @@ function rowsOf(saved: Saved, running: Running | null): ImageRow[] {
     if (running !== null && runningDigest === null) why = watchWhys.notRunning;
     else if (latest === null && why === null) why = watchWhys.notChecked;
     const newer = runningDigest === null || latest === null ? null : runningDigest !== latest;
-    return { service: image.service, image: image.image, running: shortDigest(runningDigest), latest: shortDigest(latest), newer, why, notes: image.notes };
+    const pinned = running !== null && running.pinned.includes(image.service);
+    return { service: image.service, image: image.image, running: shortDigest(runningDigest), latest: shortDigest(latest), newer, pinned, why, notes: image.notes };
   });
 }
 
@@ -186,7 +199,7 @@ export function createImageWatch(options: { chores: Chores; registry: Registry; 
     let told = 0;
     if (fresh.length > 0) {
       try {
-        await options.send(updatesNotification(fresh));
+        await options.send(updatesNotification(fresh, running.pinned));
         for (const service of fresh) state.told[service] = state.latest[service];
         told = fresh.length;
       } catch {
@@ -230,6 +243,7 @@ export function createImageWatch(options: { chores: Chores; registry: Registry; 
       if (watchedImage(service) === null) return { refused: watchWhys.unknownService, status: 400 };
       const shown = await view(now);
       const row = shown.images.find((one) => one.service === service);
+      if (row?.pinned === true) return { refused: pinnedWhy(service), status: 409 };
       if (row === undefined || row.newer !== true) return { refused: watchWhys.nothingNewer, status: 409 };
       return options.chores.request(updateJobOf(service), now);
     },

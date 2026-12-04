@@ -43,11 +43,17 @@ test("the image jobs are the digests chore and an update for a watched service o
 
 test("a good file gives each watched service's digest, null for one not running, and drops services not on the list", () => {
   const text = JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: { jellyfin: one, sonarr: null, kokoro: one } });
-  assert.deepEqual(readRunning(text), { checkedAt: "2026-11-29T10:00:00.000Z", running: { jellyfin: one, sonarr: null } });
+  assert.deepEqual(readRunning(text), { checkedAt: "2026-11-29T10:00:00.000Z", running: { jellyfin: one, sonarr: null }, pinned: [] });
+});
+
+test("the runner's list of pinned services is kept for watched services only, once each, and a file from before it had one counts none as pinned", () => {
+  const text = JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: { jellyfin: one }, pinned: ["jellyfin", "beszel", "sonarr", "jellyfin", "kokoro"] });
+  assert.deepEqual(readRunning(text).pinned, ["jellyfin", "sonarr"]);
+  assert.deepEqual(readRunning(JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: {} })).pinned, []);
 });
 
 test("anything odd is refused whole", () => {
-  for (const text of ["", "[]", "{}", JSON.stringify({ checkedAt: "yesterday", running: {} }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: [] }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: { jellyfin: "sha256:abc" } }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: { jellyfin: 3 } })]) {
+  for (const text of ["", "[]", "{}", JSON.stringify({ checkedAt: "yesterday", running: {} }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: [] }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: { jellyfin: "sha256:abc" } }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: { jellyfin: 3 } }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: {}, pinned: null }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: {}, pinned: "jellyfin" }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: {}, pinned: { jellyfin: true } }), JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: {}, pinned: ["jellyfin", 3] })]) {
     assert.throws(() => readRunning(text), (error: unknown) => error instanceof DigestsFailed && error.message === digestsWhys.odd, text);
   }
 });
@@ -57,7 +63,7 @@ test("no file says to look at the runner, a link or a big file is refused", asyn
   await assert.rejects(readDigestsFile(join(dir, "none.json")), { message: digestsWhys.notYet });
   const real = join(dir, "real.json");
   await writeFile(real, JSON.stringify({ checkedAt: "2026-11-29T10:00:00Z", running: {} }));
-  assert.deepEqual(await readDigestsFile(real), { checkedAt: "2026-11-29T10:00:00.000Z", running: {} });
+  assert.deepEqual(await readDigestsFile(real), { checkedAt: "2026-11-29T10:00:00.000Z", running: {}, pinned: [] });
   await symlink(real, join(dir, "link.json"));
   await assert.rejects(readDigestsFile(join(dir, "link.json")), { message: digestsWhys.unreadable });
   await writeFile(join(dir, "big.json"), " ".repeat(mostDigestsBytes + 1));

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { reminderLure, reminderText, lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { reminderLure, reminderText, lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
@@ -633,6 +633,54 @@ test("updating a container always needs Phil's yes, names the one container from
   assert.equal(actionQuestion("update_container", { service: "jellyfin" }), "Jarvis wants to update the jellyfin container to its newest image, which restarts it (the update-jellyfin chore). Type yes to let him, or anything else to stop it");
   for (const input of [{ service: "beszel" }, { service: "kokoro" }, { service: "Jellyfin" }, { service: "jellyfin; ls" }, {}, null, "jellyfin"]) assert.equal(actionQuestion("update_container", input), "Jarvis wants to update a container the hub won't accept. Type yes to let him, or anything else to stop it", JSON.stringify(input));
   assert.ok(hubReadTools.includes("get_image_updates"));
+});
+
+test("the update yes looks up whether the container is pinned: a pinned one says the hub will refuse and the pin has to be moved by hand, anything else asks as before", async () => {
+  const before = actionQuestion("update_container", { service: "jellyfin" });
+  const asked: string[] = [];
+  const pinned = (answer: boolean | null) => async (service: string) => (asked.push(service), answer);
+  assert.equal(await describeAction("update_container", { service: "jellyfin" }, async () => null, undefined, lookupMs, undefined, undefined, pinned(true)), `Jarvis wants to update the jellyfin container, but its image is pinned by digest, so the hub will refuse and nothing changes: the pin has to be moved by hand to update it (README, "Pinned images"). ${typeYes}`);
+  assert.deepEqual(asked, ["jellyfin"]);
+  assert.equal(await describeAction("update_container", { service: "jellyfin" }, async () => null, undefined, lookupMs, undefined, undefined, pinned(false)), before);
+  assert.equal(await describeAction("update_container", { service: "jellyfin" }, async () => null, undefined, lookupMs, undefined, undefined, pinned(null)), before);
+  assert.equal(await describeAction("update_container", { service: "jellyfin" }, async () => null, undefined, lookupMs, undefined, undefined, async () => Promise.reject(new Error("down"))), before);
+  assert.equal(await describeAction("update_container", { service: "jellyfin" }, async () => null, undefined, 20, undefined, undefined, () => new Promise(() => undefined)), before, "a hub that doesn't answer in time asks as before");
+  assert.equal(await describeAction("update_container", { service: "jellyfin" }, async () => null), before, "no way to ask the hub");
+  asked.length = 0;
+  for (const input of [{ service: "beszel" }, { service: "Jellyfin" }, {}, null]) assert.equal(await describeAction("update_container", input, async () => null, undefined, lookupMs, undefined, undefined, pinned(true)), actionQuestion("update_container", input), JSON.stringify(input));
+  assert.deepEqual(asked, [], "a container the hub won't accept is never looked up");
+});
+
+test("with the hub's token, the update question asks http://api:3000/image-updates whether it's pinned, following no redirects", async () => {
+  const fetchMock = mock.method(globalThis, "fetch", async () => Response.json({ images: [{ service: "jellyfin", pinned: true }] }));
+  try {
+    const describe = describeWithHub("hub-token");
+    assert.match(await describe("update_container", { service: "jellyfin" }, new AbortController().signal), /^Jarvis wants to update the jellyfin container, but its image is pinned by digest/);
+    const calls = fetchMock.mock.calls.map((call) => ({ url: String(call.arguments[0]), auth: new Headers(call.arguments[1]?.headers).get("Authorization"), redirect: call.arguments[1]?.redirect }));
+    assert.deepEqual(calls, [{ url: "http://api:3000/image-updates", auth: "Bearer hub-token", redirect: "error" }]);
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test("the pin look-up reads GET /image-updates with the hub's token and takes only that container's pinned, true or false", async () => {
+  const hub = await fakeHub(() => ({ status: 200, body: JSON.stringify({ images: [{ service: "sonarr", pinned: false }, { service: "jellyfin", pinned: true }] }) }));
+  try {
+    assert.equal(await lookUpPinned("jellyfin", "hub-token", new AbortController().signal, hub.url), true);
+    assert.equal(await lookUpPinned("sonarr", "hub-token", new AbortController().signal, hub.url), false);
+    assert.equal(await lookUpPinned("radarr", "hub-token", new AbortController().signal, hub.url), null);
+    assert.deepEqual(hub.seen.map((one) => [one.url, one.authorization, one.method]), [["/image-updates", "Bearer hub-token", "GET"], ["/image-updates", "Bearer hub-token", "GET"], ["/image-updates", "Bearer hub-token", "GET"]]);
+  } finally {
+    await hub.close();
+  }
+  for (const [status, body] of [[404, { error: "The update watch is switched off" }], [200, { images: [{ service: "jellyfin", pinned: "yes" }] }], [200, { images: "none" }], [200, null]] as const) {
+    const odd = await fakeHub(() => ({ status, body: JSON.stringify(body) }));
+    try {
+      assert.equal(await lookUpPinned("jellyfin", "hub-token", new AbortController().signal, odd.url), null, JSON.stringify(body));
+    } finally {
+      await odd.close();
+    }
+  }
 });
 
 test("telling a Jellyfin app to play always needs Phil's yes, whatever JARVIS_MUSIC_YES says, and the question names only ids", () => {
