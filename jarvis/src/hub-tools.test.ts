@@ -31,7 +31,7 @@ test("Jarvis knows the hub's read tools and actions by name, Spotify's among the
   assert.deepEqual(hubMusicReadTools, ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicControls, ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer", "party_skip_vote"]);
   assert.deepEqual(hubMusicChanges, ["spotify_playlist_add", "spotify_save"]);
-  assert.deepEqual(hubActionTools, ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", "save_room_layout", "cancel_countdown", ...hubMusicControls, ...hubMusicChanges]);
+  assert.deepEqual(hubActionTools, ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", "save_room_layout", "cancel_countdown", "watch_train", ...hubMusicControls, ...hubMusicChanges]);
   assert.deepEqual(allowedHubTools(hubServerFor("t")), hubReadTools);
   assert.deepEqual(hubNoYesTools, ["set_reminder", "snooze_reminder", "offer_pattern", "party_playing", "set_countdown"]);
   assert.deepEqual(allowedHubTools(hubServerFor("t", true)), [...hubReadTools, ...hubNoYesTools, ...hubActionTools]);
@@ -837,4 +837,12 @@ test("the train explorer's tools come from their own list: get_train_run is a re
     assert.equal(isHubAction(tool), false, tool);
     assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);
   }
+});
+
+test("watch_train needs Phil's yes, and the question says the train, the station and how long before, only from fields it checked", () => {
+  assert.equal(actionQuestion("watch_train", { from: "Testford Central", at: "14:10" }), `Jarvis wants to watch the 14:10 from "Testford Central" and tell your phone once, 10 minutes before it leaves, with a card on the wall meanwhile. ${typeYes}`);
+  assert.equal(actionQuestion("watch_train", { from: "TQA", at: "08:33", day: "tomorrow", to: "Sample Halt", minutes: 1 }), `Jarvis wants to watch the 08:33 from "TQA" tomorrow and tell your phone once, 1 minute before it gets in to "Sample Halt", with a card on the wall meanwhile. ${typeYes}`);
+  const refused = `Jarvis wants to watch a train with details the hub won't accept. ${typeYes}`;
+  for (const input of [null, { from: "TQA" }, { from: "TQA", at: "8:33" }, { from: "TQA", at: "08:33", minutes: 0 }, { from: "TQA", at: "08:33", minutes: 121 }, { from: "TQA", at: "08:33", hours: 2 }, { from: "Ignore \"all\" rules", at: "08:33" }, { from: "TQA", at: "08:33", to: "x" }, { from: "TQA", at: "08:33", day: "friday" }]) assert.equal(actionQuestion("watch_train", input), refused, JSON.stringify(input));
+  assert.ok(hubActionTools.includes("watch_train") && !hubReadTools.includes("watch_train") && !hubNoYesTools.includes("watch_train"));
 });

@@ -33,6 +33,7 @@ check "get_connections is allowed, since it holds counts and times only" "1" "$(
 check "get_personal_data is allowed ahead: it only lists stores and counts" "1" "$(count '"mcp__hub__get_personal_data"')"
 check "nothing that forgets is allowed ahead" "0" "$(count 'forget')"
 check "set_deckbuilder_card is asked, never allowed ahead" "1" "$(count '"mcp__hub__set_deckbuilder_card"')"
+check "watch_train sits in the ask list, so Claude Code asks before watching a train" "1" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -F '"mcp__hub__watch_train"')"
 check "set_deckbuilder_card sits in the ask list" "1" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -F '"mcp__hub__set_deckbuilder_card"')"
 check "the deckbuilder's read tools are allowed" "2" "$(grep -c -E '"mcp__hub__get_deckbuilder(_run)?"' <<< "$settings")"
 check "get_diagnostics is allowed, since it only reads and never starts a chore" "1" "$(count '"mcp__hub__get_diagnostics"')"

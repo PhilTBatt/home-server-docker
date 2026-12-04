@@ -13,6 +13,7 @@
       "mcp__hub__start_download",
       "mcp__hub__add_watcher",
       "mcp__hub__cancel_watcher",
+      "mcp__hub__watch_train",
       "mcp__hub__run_chore",
       "mcp__hub__offer_pattern",
       "mcp__hub__accept_pattern",

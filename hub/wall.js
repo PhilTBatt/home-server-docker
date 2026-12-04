@@ -49,6 +49,7 @@ import { teachShown, teachView } from "./wall-teach.js";
 import { binColour, binsShown, binsView } from "./wall-bins.js";
 import { showDeliveriesCard } from "./wall-deliveries.js";
 import { countdownsShown, drawCountdowns } from "./wall-countdowns.js";
+import { drawTrainWatch, trainWatchShown } from "./wall-trainwatch.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
@@ -4710,6 +4711,7 @@ export function render() {
   showBinsCard(picture?.bins, binsShown({ bins: picture?.bins, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showDeliveriesCard(picture, { opened: pages.opened !== null, resting: state.resting, busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") });
   drawCountdowns(byId("cdw"), picture?.countdowns, countdownsShown({ countdowns: picture?.countdowns, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
+  drawTrainWatch(byId("twc"), picture?.trainWatch, trainWatchShown({ trainWatch: picture?.trainWatch, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showGame(picture, now, lookUpOn);
   showSpark(picture, now);
   const spot = jarvisSpot();

@@ -55,6 +55,8 @@ import type { ExpiryChecker } from "./modules/expiry/checker.js";
 import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/system/doctor.js";
 import { featuresShown } from "./modules/system/shown.js";
 import { watchers } from "./modules/watchers/routes.js";
+import { createTrainFollow, watchReserve, watcherClient } from "./modules/watchers/train.js";
+import { withTrainWatchCard } from "./modules/watchers/train-card.js";
 import type { Watchers } from "./modules/watchers/watchers.js";
 import { catchUpDoctorMs, createCatchUp, type CatchUp } from "./modules/catchup/catchup.js";
 import { catchUp } from "./modules/catchup/routes.js";
@@ -468,7 +470,8 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   const countdownStore = options.config.countdowns?.on === true ? (options.countdowns ?? createCountdowns({ note: (facts, line) => app.log.info({ countdowns: facts }, line) })) : undefined;
   app.register(countdownRoutes, { prefix: "/countdowns", countdowns: countdownStore });
   const counted = withCountdowns(deliveredPicture, countdownStore);
-  const wallPicture = lockdownStore === undefined ? counted : withLockdown(counted, () => lockdownStore.locked());
+  const trainCarded = withTrainWatchCard(counted, options.config.watchTrains === true ? watching : undefined, () => guestNow());
+  const wallPicture = lockdownStore === undefined ? trainCarded : withLockdown(trainCarded, () => lockdownStore.locked());
   const phoneLogin = async (request: FastifyRequest): Promise<string | null> => {
     if (request.headers.authorization !== undefined || loginSessions === undefined) return null;
     const key = await loginSessions.keyOf(request.cookies[sessionCookie]);
@@ -776,6 +779,10 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   }
   const explorerSettings = options.config.trainExplorer;
   const trainExplorer = explorerSettings === undefined ? undefined : (options.trainExplorer ?? createTrainExplorer(explorerClientFor(explorerSettings, { log: (facts) => app.log.info({ rtt: facts }, "asked realtime trains") }), { forecast: forecastReader === undefined ? undefined : () => forecastReader.read(), platforms: createPlatformMemory({ memoryOnly: explorerSettings.standIn, log: (facts) => app.log.warn({ trainExplorer: facts }, "the usual platforms") }), log: (facts) => app.log.info({ trainExplorer: facts }, "the train explorer") }));
+  if (watching !== undefined && trainExplorer !== undefined && options.config.watchTrains === true) {
+    watching.useTrains(createTrainFollow(watcherClient(trainExplorer.client), { log: (facts) => app.log.info({ watchTrain: facts }, "watching a train") }));
+    trainExplorer.client.addReserve?.(watchReserve(() => watching.list()));
+  }
   const explorerWall = trainExplorer !== undefined && features.wall && options.config.wall.preact === true;
   const openTrainPage: OpenWall | undefined = explorerWall ? (by) => {
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("trainrun")) return "private";

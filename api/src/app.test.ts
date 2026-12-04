@@ -3465,3 +3465,24 @@ test("the journey search needs TRAIN_JOURNEYS as well as the explorer: off, its 
   const details = (await on.inject({ method: "GET", url: "/wall/pages/trainrun", ...wall })).json().details;
   assert.deepEqual([details.kind, details.state, details.train, details.journeys.from, details.journeys.to, details.journeys.day], ["trainrun", "ok", null, "Alpha Central", "Golf Lane", "tomorrow"]);
 });
+
+test("with WATCHERS_TRAINS off a train-due watcher is refused as before and the wall's picture has no trainWatch; on with the stand-in, one is added, listed and carded on the wall", async () => {
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const quietSources = { finished: async () => [], disk: async () => ({ freeGB: 50, totalGB: 100 }), answering: { qbittorrent: async () => [], jellyfin: async () => ({}) } };
+  const explorer = { trainExplorer: { standIn: true, token: "", tokenKind: "access" as const } };
+  const ask = { kind: "train-due", from: "Alpha Central", at: "12:33", day: "tomorrow" };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config: { ...config, ...explorer }, wallSources: sources, watchers: createWatchers({ sources: quietSources, send: async () => undefined }) });
+  const refused = await off.inject({ method: "POST", url: "/watchers", headers: goodHeader, payload: ask });
+  assert.deepEqual([refused.statusCode, refused.json()], [400, { error: "kind must be one of download-finished, disk-free-below, service-answering" }]);
+  assert.ok(!("trainWatch" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json()));
+  const on = await buildRealApp({ logger: false, config: { ...config, ...explorer, watchTrains: true }, wallSources: sources, watchers: createWatchers({ sources: quietSources, send: async () => undefined }) });
+  const added = await on.inject({ method: "POST", url: "/watchers", headers: goodHeader, payload: ask });
+  assert.deepEqual([added.statusCode, added.json().kind, added.json().from, added.json().minutes, added.json().standIn], [200, "train-due", "Alpha Central", 10, true]);
+  assert.equal((await on.inject({ method: "POST", url: "/watchers", ...wall, payload: ask })).statusCode, 401, "the wall's token can't add one");
+  const listed = (await on.inject({ method: "GET", url: "/watchers", headers: goodHeader })).json().watchers;
+  assert.deepEqual(listed.map((one: { now: { state: string } }) => one.now.state), ["watching"]);
+  const card = (await on.inject({ method: "GET", url: "/wall", ...wall })).json().trainWatch;
+  assert.deepEqual(card.map((one: { from: string; at: string; state: string }) => [one.from, one.at, one.state]), [["Alpha Central", "12:33", "watching"]]);
+  assert.ok(!("dot" in card[0]));
+});

@@ -1,0 +1,102 @@
+.twc-card {
+  position: absolute;
+  left: 56px;
+  bottom: 16px;
+  width: 360px;
+  border-radius: 14px;
+  border: 1px solid #2a3a52;
+  background: rgba(3, 6, 10, 0.85);
+  box-shadow: 0 0 18px rgba(95, 212, 244, 0.12);
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: opacity 0.3s ease;
+}
+
+.twc-card[hidden] {
+  display: none;
+}
+
+body.captioned .twc-card {
+  opacity: 0;
+}
+
+body.twc-on .teach-card {
+  visibility: hidden;
+}
+
+.twc-more {
+  font-size: 13px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.twc-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.twc-big {
+  flex: 0 0 74px;
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 600;
+  color: #e8f1ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.twc-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: #8aa0bd;
+}
+
+.twc-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.twc-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.twc-line {
+  font-size: 13px;
+  color: #b9c8dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.twc-due .twc-big {
+  color: var(--yellow);
+  text-shadow: 0 0 12px rgba(245, 213, 71, 0.45);
+}
+
+.twc-cancelled .twc-big,
+.twc-cancelled .twc-line {
+  color: var(--warm);
+}
+
+.twc-gone {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twc-card {
+    transition: none;
+  }
+}

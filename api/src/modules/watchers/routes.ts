@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import { readAsked } from "./kinds.js";
+import { addTrainWatch, trainKind } from "./train-routes.js";
 import { idPattern, mostWatchers, type Watchers } from "./watchers.js";
 
 export const bodyLimit = 1024;
@@ -15,6 +16,11 @@ export const watchers: FastifyPluginAsync<{ features: Features; watchers?: Watch
 
   app.post("/", { bodyLimit }, async (request, reply) => {
     if (!options.features.watchers || options.watchers === undefined) return reply.code(404).send(switchedOff);
+    const follow = options.watchers.trains();
+    if (follow !== undefined && typeof request.body === "object" && request.body !== null && (request.body as Record<string, unknown>).kind === trainKind) {
+      const answer = await addTrainWatch(options.watchers, follow, request.body, options.now?.() ?? new Date());
+      return reply.code(answer.code).send(answer.body);
+    }
     const asked = readAsked(request.body);
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
     const added = options.watchers.add(asked, options.now?.() ?? new Date());

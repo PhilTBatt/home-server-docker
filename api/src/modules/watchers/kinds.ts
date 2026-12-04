@@ -1,6 +1,7 @@
 import { couldBeSecret, isPlain } from "../expiry/list.js";
 import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
+import { describeTrain, sameTrain, trainExpiredMessage, trainKey, trainNotification, type TrainReading, type TrainWatch } from "./train.js";
 
 export const kinds = ["download-finished", "disk-free-below", "service-answering"] as const;
 export const services = ["qbittorrent", "jellyfin"] as const;
@@ -8,9 +9,9 @@ export const services = ["qbittorrent", "jellyfin"] as const;
 export type Kind = (typeof kinds)[number];
 export type Service = (typeof services)[number];
 
-export type WatchFor = { kind: "download-finished"; name: string } | { kind: "disk-free-below"; percent: number } | { kind: "service-answering"; service: Service };
+export type WatchFor = { kind: "download-finished"; name: string } | { kind: "disk-free-below"; percent: number } | { kind: "service-answering"; service: Service } | TrainWatch;
 
-export type Asked = { watch: WatchFor; hours: number };
+export type Asked = { watch: WatchFor; hours: number; until?: number };
 
 export type Disk = { freeGB: number; totalGB: number };
 
@@ -18,6 +19,8 @@ export type Readings = {
   finished?: Finished[];
   disk?: Disk;
   answering?: Partial<Record<Service, boolean>>;
+  trains?: Map<string, TrainReading>;
+  at?: number;
 };
 
 export const nameShortest = 2;
@@ -65,18 +68,21 @@ export function sameWatch(a: WatchFor, b: WatchFor): boolean {
   if (a.kind === "download-finished" && b.kind === "download-finished") return a.name.toLowerCase() === b.name.toLowerCase();
   if (a.kind === "disk-free-below" && b.kind === "disk-free-below") return a.percent === b.percent;
   if (a.kind === "service-answering" && b.kind === "service-answering") return a.service === b.service;
+  if (a.kind === "train-due" && b.kind === "train-due") return sameTrain(a, b);
   return false;
 }
 
 export function describe(watch: WatchFor): string {
   if (watch.kind === "download-finished") return `a download matching "${watch.name}" to finish`;
   if (watch.kind === "disk-free-below") return `free disk space to fall below ${watch.percent}%`;
+  if (watch.kind === "train-due") return describeTrain(watch);
   return `${serviceNames[watch.service]} to answer`;
 }
 
 export function sourceOf(watch: WatchFor): string {
   if (watch.kind === "download-finished") return "qBittorrent";
   if (watch.kind === "disk-free-below") return "the disk";
+  if (watch.kind === "train-due") return "Realtime Trains";
   return serviceNames[watch.service];
 }
 
@@ -96,6 +102,7 @@ export function happened(watch: WatchFor, createdAt: number, readings: Readings)
     const free = freePercent(readings.disk);
     return free === null ? null : free < watch.percent;
   }
+  if (watch.kind === "train-due") return readings.trains?.get(trainKey(watch))?.due ?? null;
   const answering = readings.answering?.[watch.service];
   return answering === undefined ? null : answering;
 }
@@ -107,12 +114,14 @@ export function firedNotification(watch: WatchFor, readings: Readings): Notifica
     const free = Math.floor(freePercent(disk) ?? 0);
     return { title: `Home Hub: free disk space below ${watch.percent}%`, message: `Free disk space is down to ${disk.freeGB} of ${disk.totalGB} GB (${free}%), below the ${watch.percent}% you asked about.`, tags: "bell" };
   }
+  if (watch.kind === "train-due") return trainNotification(watch, readings.trains?.get(trainKey(watch)), readings.at ?? Date.now());
   const name = serviceNames[watch.service];
   return { title: `Home Hub: ${name} is answering`, message: `${name} answered the hub's check.`, tags: "bell" };
 }
 
 export function expiredNotification(watch: WatchFor, hours: number, unread: boolean): Notification {
   const span = hours % 24 === 0 ? `${hours / 24} day${hours === 24 ? "" : "s"}` : `${hours} hour${hours === 1 ? "" : "s"}`;
+  if (watch.kind === "train-due") return { title: "Home Hub: stopped watching", message: trainExpiredMessage(watch, unread), tags: "hourglass", priority: 2 };
   const lastCheck = unread ? ` The last check couldn't read ${sourceOf(watch)}.` : "";
   return { title: "Home Hub: stopped watching", message: `Stopped watching for ${describe(watch)}: it didn't happen within ${span}.${lastCheck}`, tags: "hourglass", priority: 2 };
 }

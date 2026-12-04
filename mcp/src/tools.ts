@@ -8,6 +8,7 @@ import { registerPinActions, registerPinRead } from "./pin-tools.js";
 import { registerMapTools } from "./map-tools.js";
 import { registerTramRadarTools } from "./tram-radar-tools.js";
 import { registerTrainReads, registerTrainWall } from "./train-tools.js";
+import { registerTrainWatch } from "./train-watch-tools.js";
 
 type ReadTool = {
   name: string;
@@ -63,7 +64,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_watchers",
-    description: "What the hub is watching for Phil, each to send one notification to his phone when it happens: each watcher's id, kind (download-finished, disk-free-below or service-answering), its name, percent or service, what in plain words, how many hours it lasts, when it was made and when it gives up, its last check (ok is false when the source couldn't be read) and whether it happened but the notification is still waiting to be sent, with the most allowed at once. Watchers are kept in memory, so a restart of the API forgets them. Fails with a 404 while watchers are switched off (WATCHERS).",
+    description: "What the hub is watching for Phil, each to send one notification to his phone when it happens: each watcher's id, kind (download-finished, disk-free-below, service-answering or train-due), its name, percent or service (or for train-due the train: from, at, day, to, stop, side, minutes, booked, and now: its expected time, minutes left, how late, platform, state and dot, where it is by station codes for a map), what in plain words, how many hours it lasts, when it was made and when it gives up, its last check (ok is false when the source couldn't be read) and whether it happened but the notification is still waiting to be sent, with the most allowed at once. Watchers are kept in memory, so a restart of the API forgets them. Fails with a 404 while watchers are switched off (WATCHERS).",
     path: "/watchers",
   },
   {
@@ -1115,6 +1116,8 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
     { description: "Cancels one of the hub's watchers by its id from get_watchers, so it never sends its notification.", inputSchema: watcherIdInput },
     async ({ id }) => asText(await remove(`/watchers/${id}`)),
   );
+
+  registerTrainWatch(server, post);
 
   server.registerTool(
     "run_chore",

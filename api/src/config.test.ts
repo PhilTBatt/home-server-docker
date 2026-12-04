@@ -1678,6 +1678,19 @@ test("TRAIN_EXPLORER is left out unless set to on, isn't a switch chore, needs R
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, TRAIN_EXPLORER: value }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_EXPLORER (off or on)" }, value);
 });
 
+test("WATCHERS_TRAINS is left out unless set to on, isn't a switch chore, and needs WATCHERS=on and TRAIN_EXPLORER=on", () => {
+  const explorer = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" };
+  assert.ok(!("watchTrains" in readConfig({ ...complete, ...explorer, WATCHERS: "on" })), "left out, the config is as it was");
+  assert.ok(!("watchTrains" in readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: "off" })));
+  assert.equal(readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: "on" }).watchTrains, true);
+  assert.equal(Object.keys(readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: "on" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("WATCHERS_TRAINS"));
+  const needs = { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (on needs WATCHERS=on and TRAIN_EXPLORER=on too)" };
+  assert.throws(() => readConfig({ ...complete, ...explorer, WATCHERS: "off", WATCHERS_TRAINS: "on" }), needs);
+  assert.throws(() => readConfig({ ...complete, WATCHERS: "on", WATCHERS_TRAINS: "on" }), needs);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: value }), { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (off or on)" }, value);
+});
+
 test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the week's order, and lets TRAIN_ALERT_DAYS be left out", () => {
   assert.equal("officeDays" in readConfig(complete), false);
   assert.equal("officeDays" in readConfig({ ...complete, OFFICE_DAYS: "" }), false);

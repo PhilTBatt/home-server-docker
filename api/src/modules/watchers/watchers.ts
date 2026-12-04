@@ -3,6 +3,7 @@ import { factWord, type EventSink } from "../events/feed.js";
 import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
 import { ask } from "../system/doctor.js";
+import { mostTrainWatches, trainKey as trainKeyOf, type TrainCard, type TrainFollow, type TrainWatch } from "./train.js";
 import { describe, expiredNotification, firedNotification, happened, services, sameWatch, type Asked, type Disk, type Readings, type Service, type WatchFor } from "./kinds.js";
 
 export type WatcherView = WatchFor & {
@@ -13,12 +14,14 @@ export type WatcherView = WatchFor & {
   expiresAt: string;
   lastCheck: { at: string; ok: boolean } | null;
   waitingToSend: boolean;
+  now?: TrainCard;
 };
 
 export type WatchSources = {
   finished: (signal: AbortSignal) => Promise<Finished[]>;
   disk: () => Promise<Disk>;
   answering: Record<Service, (signal: AbortSignal) => Promise<unknown>>;
+  trains?: TrainFollow;
 };
 
 export type CheckSummary = { fired: number; expired: number; unsent: number; dropped: number };
@@ -30,6 +33,9 @@ export type Watchers = {
   cancel(id: string): boolean;
   list(): WatcherView[];
   run(now: Date): Promise<CheckSummary | "busy" | "nothing watched">;
+  useTrains(follow: TrainFollow | undefined): void;
+  trains(): TrainFollow | undefined;
+  trainCards(now: Date): TrainCard[];
 };
 
 type Entry = {
@@ -52,7 +58,8 @@ function newId(): string {
   return randomBytes(4).toString("hex");
 }
 
-function viewOf(entry: Entry): WatcherView {
+function viewOf(entry: Entry, trains?: TrainFollow): WatcherView {
+  const now = entry.watch.kind === "train-due" && trains !== undefined ? { now: trains.cardFor(entry.watch, Date.now()) } : {};
   return {
     ...entry.watch,
     id: entry.id,
@@ -62,10 +69,15 @@ function viewOf(entry: Entry): WatcherView {
     expiresAt: new Date(entry.expiresAt).toISOString(),
     lastCheck: entry.lastCheck === null ? null : { at: new Date(entry.lastCheck.at).toISOString(), ok: entry.lastCheck.ok },
     waitingToSend: entry.pending !== null,
+    ...now,
   };
 }
 
-async function read(entries: Entry[], sources: WatchSources, waitMs: number): Promise<Readings> {
+function trainsOf(entries: Entry[]): TrainWatch[] {
+  return entries.flatMap((entry) => (entry.pending === null && entry.watch.kind === "train-due" ? [entry.watch] : []));
+}
+
+async function read(entries: Entry[], sources: WatchSources, waitMs: number, now: Date): Promise<Readings> {
   const kinds = new Set(entries.filter((entry) => entry.pending === null).map((entry) => entry.watch.kind));
   const asked = new Set(entries.flatMap((entry) => (entry.pending === null && entry.watch.kind === "service-answering" ? [entry.watch.service] : [])));
   const [finished, disk, ...answers] = await Promise.all([
@@ -73,6 +85,8 @@ async function read(entries: Entry[], sources: WatchSources, waitMs: number): Pr
     kinds.has("disk-free-below") ? ask(() => sources.disk(), waitMs) : null,
     ...services.map((service) => (asked.has(service) ? ask(sources.answering[service], waitMs) : null)),
   ]);
+  const trainWatches = trainsOf(entries);
+  const trains = trainWatches.length > 0 && sources.trains !== undefined ? await sources.trains.read(trainWatches, now.getTime()).catch(() => undefined) : undefined;
   const answering: Partial<Record<Service, boolean>> = {};
   services.forEach((service, index) => {
     const got = answers[index];
@@ -82,11 +96,14 @@ async function read(entries: Entry[], sources: WatchSources, waitMs: number): Pr
     ...(finished !== null && "value" in finished ? { finished: finished.value } : {}),
     ...(disk !== null && "value" in disk ? { disk: disk.value } : {}),
     answering,
+    ...(trains === undefined ? {} : { trains }),
+    at: now.getTime(),
   };
 }
 
 export function createWatchers(options: { sources: WatchSources; send: (notification: Notification) => Promise<void>; makeId?: () => string; waitMs?: number; most?: number; events?: EventSink }): Watchers {
   const entries = new Map<string, Entry>();
+  const sources: WatchSources = { ...options.sources };
   const makeId = options.makeId ?? newId;
   const most = options.most ?? mostWatchers;
   let running = false;
@@ -104,12 +121,13 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
     const summary: CheckSummary = { fired: 0, expired: 0, unsent: 0, dropped: 0 };
     const at = now.getTime();
     const current = [...entries.values()];
-    const readings = await read(current, options.sources, options.waitMs ?? readWaitMs);
+    const readings = await read(current, sources, options.waitMs ?? readWaitMs, now);
     for (const entry of current) {
       if (!entries.has(entry.id)) continue;
       if (entry.pending === null) {
         const seen = happened(entry.watch, entry.createdAt, readings);
-        entry.lastCheck = { at, ok: seen !== null };
+        const train = entry.watch.kind === "train-due" ? readings.trains?.get(trainKeyOf(entry.watch)) : undefined;
+        entry.lastCheck = train === undefined ? { at, ok: seen !== null } : { at: train.askedAt, ok: train.ok };
         if (seen === true) {
           entry.pending = { ...firedNotification(entry.watch, readings), sequence: `watcher-${entry.id}` };
           if (factWord.test(entry.id)) options.events?.post("watcher.fired", { id: entry.id }, now);
@@ -140,18 +158,30 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
       const all = [...entries.values()];
       if (all.some((entry) => sameWatch(entry.watch, asked.watch))) return { refused: "That's already being watched" };
       if (all.length >= most) return { refused: `${most} things are already being watched, the most at once: cancel one first` };
+      if (asked.watch.kind === "train-due" && all.filter((entry) => entry.watch.kind === "train-due").length >= mostTrainWatches) return { refused: `${mostTrainWatches} trains are already being watched, the most at once, to keep inside Realtime Trains' free limits: cancel one first` };
       let id = makeId();
       while (entries.has(id) || !idPattern.test(id)) id = newId();
       const createdAt = now.getTime();
-      const entry: Entry = { id, watch: asked.watch, hours: asked.hours, createdAt, expiresAt: createdAt + asked.hours * hourMs, lastCheck: null, pending: null };
+      const expiresAt = asked.until ?? createdAt + asked.hours * hourMs;
+      const entry: Entry = { id, watch: asked.watch, hours: asked.until === undefined ? asked.hours : Math.max(1, Math.ceil((expiresAt - createdAt) / hourMs)), createdAt, expiresAt, lastCheck: null, pending: null };
       entries.set(id, entry);
-      return { added: viewOf(entry) };
+      return { added: viewOf(entry, sources.trains) };
     },
     cancel(id) {
       return entries.delete(id);
     },
     list() {
-      return [...entries.values()].map(viewOf);
+      return [...entries.values()].map((entry) => viewOf(entry, sources.trains));
+    },
+    useTrains(follow) {
+      sources.trains = follow;
+    },
+    trains() {
+      return sources.trains;
+    },
+    trainCards(now) {
+      const live = [...entries.values()].flatMap((entry) => (entry.watch.kind === "train-due" ? [entry.watch] : []));
+      return sources.trains?.cards(live, now.getTime()) ?? [];
     },
     async run(now) {
       if (running) return "busy";

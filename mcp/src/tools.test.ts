@@ -122,6 +122,7 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   start_download: { args: { hash }, call: `POST /media/downloads/${hash}/start` },
   add_watcher: { args: { kind: "download-finished", name: "alpha beta", hours: 6 }, call: 'POST /watchers {"kind":"download-finished","name":"alpha beta","hours":6}' },
   cancel_watcher: { args: { id: "0a1b2c3d" }, call: "DELETE /watchers/0a1b2c3d" },
+  watch_train: { args: { from: "Testford Central", at: "14:10", minutes: 15 }, call: 'POST /watchers {"kind":"train-due","from":"Testford Central","at":"14:10","minutes":15}' },
   run_chore: { args: { job: "run-tests" }, call: "POST /chores/run-tests" },
   offer_pattern: { args: { key: "bedtime" }, call: 'POST /patterns/offered {"key":"bedtime"}' },
   accept_pattern: { args: { key: "snooze-0a1b2c3d" }, call: 'POST /patterns/accept {"key":"snooze-0a1b2c3d"}' },
@@ -602,6 +603,24 @@ for (const [label, args] of Object.entries({
     assert.deepEqual(fake.calls, []);
   });
 }
+
+test("watch_train takes a station, an HH:MM time and optional day, to and minutes (1 to 120), sends kind train-due, and is only offered with the actions", async () => {
+  const { listTools, callTool } = await connect(fakeApi());
+  const tool = (await listTools()).find((t) => t.name === "watch_train");
+  assert.ok(tool !== undefined);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), ["from", "at", "day", "to", "minutes"]);
+  assert.deepEqual(tool.inputSchema.required, ["from", "at"]);
+  const properties = tool.inputSchema.properties as Record<string, { enum?: string[]; minimum?: number; maximum?: number; type?: string }>;
+  assert.deepEqual([properties.minutes.type, properties.minutes.minimum, properties.minutes.maximum], ["integer", 1, 120]);
+  assert.deepEqual(properties.day.enum, ["today", "tomorrow"]);
+  const fake = fakeApi({ id: "0a1b2c3d" });
+  const second = await connect(fake);
+  await second.callTool("watch_train", { from: "TQA", at: "08:33", day: "tomorrow", to: "Sample Halt" });
+  assert.deepEqual(fake.calls, ['POST /watchers {"kind":"train-due","from":"TQA","at":"08:33","day":"tomorrow","to":"Sample Halt"}']);
+  for (const args of [{ from: "TQA", at: "8.33" }, { from: "TQA", at: "08:33", minutes: 0 }, { from: "TQA", at: "08:33", minutes: 121 }, { from: "<b>", at: "08:33" }, { from: "TQA", at: "08:33", day: "friday" }]) assert.ok(refused(await callTool("watch_train", args)), JSON.stringify(args));
+  const readOnly = await connect(fakeApi(), false);
+  assert.ok(!(await readOnly.listTools()).some((t) => t.name === "watch_train"));
+});
 
 test("add_watcher drops a field it doesn't know rather than passing it on", async () => {
   const fake = fakeApi();
