@@ -39,6 +39,7 @@ export type Location = {
   kept(): Promise<{ days: number; oldest: string | null }>;
   forget(): Promise<void>;
   position(): Promise<Position>;
+  spots(): Promise<Place[]>;
   trail(day: string): Promise<TrailPoint[]>;
   visits(day: string): Promise<NamedVisit[]>;
   home: { arrivals: () => number; departures: () => number };
@@ -452,6 +453,10 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
       const home = read.state === "ok" ? read.places.find((place) => place.id === homeId) : undefined;
       const known = latest ?? kept.anchor;
       return { fix: known === null ? null : { lat: known.lat, lon: known.lon, at: known.at }, place: kept.place.at, home: home === undefined ? null : { lat: home.lat, lon: home.lon, radius: home.radius } };
+    },
+    async spots() {
+      const read = await readPlacesNow();
+      return read.state === "ok" ? read.places.map((place) => ({ ...place })) : [];
     },
     async trail(day) {
       if (!/^\d{4}-\d\d-\d\d$/.test(day)) return [];

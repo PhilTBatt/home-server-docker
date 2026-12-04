@@ -7,6 +7,7 @@ import { phoneTag } from "./phone.js";
 import { betterAsked } from "./wall-page.js";
 import { stationBoardFact } from "./station-board.js";
 import { pinFact } from "./pin-facts.js";
+import { mapMarksFact, type MapMarksFacts } from "./map-marks.js";
 
 export type FactsInput = {
   voice: VoiceMode;
@@ -41,6 +42,7 @@ export type FactsInput = {
   wallPages?: "off" | "words" | "on";
   wallPageIds?: readonly string[] | null;
   showCards?: boolean;
+  mapMarks?: MapMarksFacts;
   pageSets?: "words" | "on";
   voiceMore?: boolean;
 };
@@ -79,6 +81,7 @@ export function liveFacts(input: FactsInput): string {
   const boardFact = stationBoardFact(input, listedIds);
   if (boardFact !== null) facts.push(boardFact);
   if (input.voiceMore === true && input.ears !== "off") facts.push(`Your own code also catches a few more things said out loud, and you never see them: ${input.wallPages !== undefined && input.wallPages !== "off" ? "a page with how long, such as show me the weather for a minute (10 seconds to ten minutes, then the main page comes back by itself); " : ""}${input.modes === true ? "a mode with how long, such as gaming mode for two hours (a minute to 12 hours), which goes back to normal at its end unless he picks another mode first; " : ""}${input.hubActions === true && input.musicYes === "changes" ? "pause the music, next song and music volume to 30; " : ""}and up to three of his code words joined with and or then, such as projector on and show me the weather, each done in turn by its own rules.`);
+  if (input.mapMarks !== undefined && input.wallPages === "on" && input.hubTools) facts.push(mapMarksFact(input.mapMarks));
   if (input.voiceMore === true && input.wallPages === "on" && input.hubTools) facts.push("With open_wall_page_for you can put a page up for as long as he asks, 10 seconds to ten minutes, after which the main page comes back by itself, and wall_back takes an open page down. Neither needs his yes. Anything else he asks for in the same breath still follows its own rules, so a hub action still needs his yes.");
   if (input.trainAlerts) facts.push(`When the hub finds a change to his morning trains, your own code ${input.voice === "off" ? "shows it on screen" : "says it aloud"} once you're quiet. You don't see what it says, so if he asks about it, tell him to ${input.ears === "off" ? "check his phone, where the hub sends it too" : "say train times, or check his phone"}.`);
   if (input.brainQuestions) facts.push(`When he types /questions${input.ears === "off" ? "" : " or says brain questions or any questions for me"}, your own code asks you to find up to two gaps or suspected mistakes in his brain, in a fixed format, then asks him them one at a time and files his answers in his brain's inbox itself. You never write to his brain, and you never raise brain questions unless he asks that way.`);
@@ -111,7 +114,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
 
 export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins">;
 
-export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean }): { input: FactsInput; relevant: HubFeature[] } {
+export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
   const input: FactsInput = {
     voice: chat.voice,
@@ -143,6 +146,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     wallPages: atHub?.wall === false ? "off" : config.wallPages,
     wallPageIds: chat.wallPageIds ?? null,
     showCards: chat.showCards === true,
+    ...(!guest && chat.mapMarks !== undefined ? { mapMarks: chat.mapMarks } : {}),
     ...(!guest && config.officeDays === true ? { officeDays: true } : {}),
     ...(!guest && config.tvs === true && atHub?.projector !== false ? { tvs: true } : {}),
     ...(!guest && config.wallPins === true && hubOn ? { wallPins: true } : {}),

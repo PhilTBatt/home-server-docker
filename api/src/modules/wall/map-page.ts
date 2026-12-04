@@ -1,5 +1,7 @@
-export type MapPage = { kind: "map" };
+import type { MarksDetails } from "./map-marks.js";
 
-export function mapPage(): MapPage {
-  return { kind: "map" };
+export type MapPage = { kind: "map"; marks?: MarksDetails | null };
+
+export function mapPage(marks?: MarksDetails | null): MapPage {
+  return marks === undefined ? { kind: "map" } : { kind: "map", marks };
 }

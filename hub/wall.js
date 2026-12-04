@@ -26,6 +26,7 @@ import { dealWatchView, readDealWatchPage } from "./wall-dealwatch.js";
 import { anglesFor, boardSlots, isShapedWall, outwardOf, ringOf, ringTagView } from "./wall-orbit.js";
 import { readRoomWallPage, roomWallView } from "./room-twin.js";
 import { geoPageView, readGeoPage } from "./wall-geo.js";
+import { marksHead } from "./wall-geo-marks.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -5993,7 +5994,9 @@ function showGeo(open, now) {
     delete box.dataset.shown;
     return false;
   }
-  setText(byId("geo-by"), byLine(open.page.by) || "On the wall");
+  const head = marksHead(read.marks ?? null);
+  setText(byId("geo-by"), head?.by ?? (byLine(open.page.by) || "On the wall"));
+  setText(byId("geo-title"), head?.title ?? "The map");
   byId("geo-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const views = preactPages.viewsFor(state.picture, "wall-geo-view");
   const drawer = isGeoDrawer(views) ? views : null;

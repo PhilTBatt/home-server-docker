@@ -149,6 +149,8 @@ import { houseMapRoutes } from "./modules/housemap/routes.js";
 import { createRoomTwin, type RoomTwin } from "./modules/roomtwin/roomtwin.js";
 import { roomTwinRoutes } from "./modules/roomtwin/routes.js";
 import { mapPage } from "./modules/wall/map-page.js";
+import { createMapMarks } from "./modules/wall/map-marks.js";
+import { mapMarksRoutes } from "./modules/wall/map-marks-routes.js";
 import { createSteam } from "./modules/steam/read.js";
 import { steam } from "./modules/steam/routes.js";
 import type { Steam } from "./modules/steam/types.js";
@@ -597,6 +599,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   app.register(mission, { prefix: "/mission", mission: missionReader });
   app.register(notify, { prefix: "/notify", batcher: options.config.notifyBatch?.on === true ? options.batcher : undefined });
   const updatesRead = updatesReader === undefined ? undefined : () => updatesReader.read();
+  const mapMarks = features.wall && options.config.wall.map === true && options.config.wall.mapMarks === true ? createMapMarks() : undefined;
   const builtStore = features.wall && options.config.wall.builtPages ? (options.builtPages ?? createBuiltPages({ file: options.builtPagesFile, log: (facts, line) => (facts.event === "kept" || facts.event === "forgot" ? app.log.info({ builtPages: facts }, line) : app.log.warn({ builtPages: facts }, line)) })) : undefined;
   const builtShelf = (): BuiltCard[] => {
     const on: Record<BuiltCard, boolean> = { train: shown.trains !== undefined, weather: forecastReader !== undefined && options.config.wall.weather, reminder: shown.reminders !== undefined, morning: shown.morning !== undefined, music: shown.playing !== undefined, deals: shown.deals !== undefined, server: shown.doctor !== undefined, backup: true, alerts: true, notes: shown.notes !== undefined };
@@ -726,7 +729,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
     },
     goodnight: goodnightRead === undefined || !features.wall || options.config.wall.preact !== true ? undefined : async () => goodnightRead(new Date()),
     departures: stationWall && stationBoards !== undefined ? async () => departuresWallPage(stationBoards, guestNow(), new Date()) : undefined,
-    map: features.wall && options.config.wall.map === true ? async () => mapPage() : undefined,
+    map: features.wall && options.config.wall.map === true ? async () => mapPage(mapMarks?.details(Date.now(), guestNow())) : undefined,
     security: async () => securityRead(),
   };
   const desk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
@@ -770,6 +773,7 @@ export async function buildApp(options: { logger: boolean; config: Config; plane
   app.register(canvasWallRoutes, { prefix: "/wall/canvas", ...canvasOptions, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(pinRoutes, { prefix: "/wall/pin", pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
+  app.register(mapMarksRoutes, { prefix: "/wall/map/marks", features: options.config.features, marks: mapMarks, desk, own: locationReader === undefined ? undefined : () => locationReader.spots(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), guest: guestNow });
   app.register(wand, { on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
   app.register(games, { on: features.wall && options.config.wall.games === true, guard: options.config.login.guard });

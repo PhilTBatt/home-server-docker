@@ -132,7 +132,7 @@ test("overlays are named a to z, 0 to 9 and dashes, and each gets its own source
   assert.throws(() => overlayLayers("Bad Name"), /overlay's name/);
   const layers = overlayLayers("trains");
   assert.ok(layers.every((layer) => layer.source === "shapes-trains" && String(layer.id).startsWith("shapes-trains-")));
-  assert.deepEqual(layers.map((layer) => layer.type), ["fill", "line", "line", "line", "circle", "circle", "symbol"]);
+  assert.deepEqual(layers.map((layer) => layer.type), ["fill", "line", "line", "line", "circle", "circle", "symbol", "symbol"]);
   assert.notEqual(overlaySource("trains"), "base");
 });
 

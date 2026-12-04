@@ -1,4 +1,5 @@
 // @ts-check
+import { marksHead, readGeoMarks } from "./wall-geo-marks.js";
 
 export const mapTilesPath = "/map/tiles/uk.pmtiles";
 export const mapFontsPath = "/map/fonts/{fontstack}/{range}.pbf";
@@ -17,6 +18,7 @@ export const labelMost = 40;
 export const overlayNameRule = /^[a-z][a-z0-9-]{0,23}$/;
 export const overlaysMost = 8;
 export const mapMaxZoom = 16;
+export const mapMarksNote = "Nothing outside sees what the map shows.";
 export const mapNote = "OpenStreetMap through Protomaps, served from the hub's own file. Nothing outside sees what the map shows.";
 export const mapStatusWords = {
   loading: "Opening the map",
@@ -34,13 +36,14 @@ const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u20
  * @typedef {{ kind: "pin", at: LngLat, label?: string, tone?: MapTone }} MapPin
  * @typedef {{ kind: "line", path: LngLat[], label?: string, tone?: MapTone }} MapLine
  * @typedef {{ kind: "area", ring: LngLat[], label?: string, tone?: MapTone }} MapArea
- * @typedef {MapPin | MapLine | MapArea} MapShape
+ * @typedef {{ kind: "label", at: LngLat, label: string, tone?: MapTone }} MapLabel
+ * @typedef {MapPin | MapLabel | MapLine | MapArea} MapShape
  * @typedef {[LngLat, LngLat]} MapBounds
- * @typedef {{ type: "Feature", geometry: { type: "Point", coordinates: LngLat } | { type: "LineString", coordinates: LngLat[] } | { type: "Polygon", coordinates: LngLat[][] }, properties: { kind: "pin" | "line" | "area", label: string, tone: MapTone } }} ShapeFeature
+ * @typedef {{ type: "Feature", geometry: { type: "Point", coordinates: LngLat } | { type: "LineString", coordinates: LngLat[] } | { type: "Polygon", coordinates: LngLat[][] }, properties: { kind: "pin" | "label" | "line" | "area", label: string, tone: MapTone } }} ShapeFeature
  * @typedef {{ type: "FeatureCollection", features: ShapeFeature[] }} ShapeCollection
  * @typedef {"loading" | "drawn" | "no-file" | "no-webgl" | "failed"} MapStatus
- * @typedef {{ kind: "map" }} GeoPage
- * @typedef {{ title: string, note: string, attribution: string }} GeoPageView
+ * @typedef {{ kind: "map", marks?: import("./wall-geo-marks.js").GeoMarks | null }} GeoPage
+ * @typedef {{ title: string, note: string, attribution: string, marks?: import("./wall-geo-marks.js").GeoMarks | null }} GeoPageView
  * @typedef {{ minLon: number, minLat: number, maxLon: number, maxLat: number }} FileEdges
  * @typedef {Record<string, unknown>} StyleLayer
  * @typedef {{ version: 8, name: string, glyphs: string, sources: Record<string, { type: "vector", url: string, attribution: string }>, layers: StyleLayer[] }} MapStyle
@@ -95,10 +98,14 @@ function pathOf(value, least) {
  */
 export function shapeFeature(shape) {
   if (!isObject(shape)) return null;
-  const properties = { kind: /** @type {"pin" | "line" | "area"} */ ("pin"), label: cleanLabel(shape.label), tone: toneOf(shape.tone) };
+  const properties = { kind: /** @type {"pin" | "label" | "line" | "area"} */ ("pin"), label: cleanLabel(shape.label), tone: toneOf(shape.tone) };
   if (shape.kind === "pin") {
     if (!isLngLat(shape.at)) return null;
     return { type: "Feature", geometry: { type: "Point", coordinates: [shape.at[0], shape.at[1]] }, properties };
+  }
+  if (shape.kind === "label") {
+    if (!isLngLat(shape.at) || properties.label === "") return null;
+    return { type: "Feature", geometry: { type: "Point", coordinates: [shape.at[0], shape.at[1]] }, properties: { ...properties, kind: "label" } };
   }
   if (shape.kind === "line") {
     const path = pathOf(shape.path, 2);
@@ -282,7 +289,8 @@ export function overlayLayers(overlay) {
     { id: id("line"), type: "line", source, filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colour, "line-width": 2.5 } },
     { id: id("pin-glow"), type: "circle", source, filter: pin, paint: { "circle-color": colour, "circle-opacity": 0.4, "circle-radius": 16, "circle-blur": 1 } },
     { id: id("pin"), type: "circle", source, filter: pin, paint: { "circle-color": colour, "circle-radius": 5, "circle-stroke-color": "#000000", "circle-stroke-width": 2 } },
-    { id: id("label"), type: "symbol", source, filter: ["!=", ["get", "label"], ""], layout: { "text-field": ["get", "label"], "text-font": font, "text-size": 18, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-max-width": 12, "symbol-placement": "point" }, paint: { "text-color": colour, "text-halo-color": "#000000", "text-halo-width": 2.5 } },
+    { id: id("text"), type: "symbol", source, filter: ["==", ["get", "kind"], "label"], layout: { "text-field": ["get", "label"], "text-font": font, "text-size": 20, "text-anchor": "center", "text-max-width": 12, "text-letter-spacing": 0.04 }, paint: { "text-color": colour, "text-halo-color": "#000000", "text-halo-width": 3 } },
+    { id: id("label"), type: "symbol", source, filter: ["all", ["!=", ["get", "label"], ""], ["!=", ["get", "kind"], "label"]], layout: { "text-field": ["get", "label"], "text-font": font, "text-size": 18, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-max-width": 12, "symbol-placement": "point" }, paint: { "text-color": colour, "text-halo-color": "#000000", "text-halo-width": 2.5 } },
   ];
 }
 
@@ -292,7 +300,7 @@ export function overlayLayers(overlay) {
  */
 export function readGeoPage(value) {
   if (!isObject(value) || value.kind !== "map") return null;
-  return { kind: "map" };
+  return "marks" in value ? { kind: "map", marks: readGeoMarks(value.marks) } : { kind: "map" };
 }
 
 /**
@@ -300,7 +308,10 @@ export function readGeoPage(value) {
  * @returns {GeoPageView}
  */
 export function geoPageView(page) {
-  return { title: page.kind === "map" ? "The map" : "", note: mapNote, attribution: mapAttribution };
+  const view = { title: page.kind === "map" ? "The map" : "", note: mapNote, attribution: mapAttribution };
+  if (page.marks === undefined) return view;
+  const head = marksHead(page.marks);
+  return { ...view, note: head === null ? mapNote : `${head.note}. ${mapMarksNote}`, marks: page.marks };
 }
 
 /**

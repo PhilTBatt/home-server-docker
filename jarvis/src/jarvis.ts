@@ -23,6 +23,7 @@ import { chimeFor } from "./chime.js";
 import { openPointed } from "./wand.js";
 import { forgetBuiltPage } from "./built-words.js";
 import { keepShowingPage } from "./claude-page-words.js";
+import { mapMarksOn } from "./map-marks.js";
 import { controlSlideshow, startSlideshow } from "./show-words.js";
 import { builtListed, projectorCodeWords, findPhone, keepPageWords, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList } from "./code-words.js";
 import { fillerFor } from "./filler.js";
@@ -146,7 +147,8 @@ try {
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
   await pageWords?.first(AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)]));
   const builtOn = builtListed(pageWords?.current());
-  const paged = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), ...(config.voiceMore === true ? { voiceMore: true } : {}) };
+  const marksOn = config.wallPages === "on" && pageToken !== null && pageWords?.current()?.some((page) => page.id === "map") === true && (await mapMarksOn(pageToken, AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)])));
+  const paged = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), ...(config.voiceMore === true ? { voiceMore: true } : {}), ...(marksOn ? { mapMarks: true } : {}) };
   const placed = paged === undefined || config.places !== true ? paged : { ...paged, places: true };
   const hub = placed === undefined || config.canvas !== true ? placed : { ...placed, canvas: true };
   const hubNotes: string[] = [];
@@ -185,7 +187,7 @@ try {
     const spoken = voice !== "off" && config.spokenStyle;
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
-    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined });
+    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined });
     const facts = config.liveFacts ? liveFacts(wired.input) : null;
     const relevant = wired.relevant;
     const told = factsTold(atHub);

@@ -5,6 +5,7 @@ import { withPictures } from "./pictures.js";
 import { registerSpotifyActions, registerSpotifyReads } from "./spotify-tools.js";
 import { registerStationTools } from "./station-tools.js";
 import { registerPinActions, registerPinRead } from "./pin-tools.js";
+import { registerMapTools } from "./map-tools.js";
 
 type ReadTool = {
   name: string;
@@ -921,7 +922,7 @@ function onlyTools(server: McpServer, only: ReadonlySet<string>): void {
   server.registerTool = kept as unknown as typeof server.registerTool;
 }
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off", pictureFolder?: string, pages = false, only?: ReadonlySet<string>): McpServer {
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off", pictureFolder?: string, pages = false, only?: ReadonlySet<string>, mapMarks = false): McpServer {
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (only !== undefined) onlyTools(server, only);
   if (lockdown !== undefined) gatedTools(server, lockdown);
@@ -1071,6 +1072,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (wallPages && pageSets) registerSlideshow(server, post, "jarvis");
   if (canvas !== "off") registerCanvas(server, get, post, canvas, pictureFolder, pages);
+  if (wallPages && mapMarks) registerMapTools(server, post, "jarvis", places);
   if (!actions) return server;
 
   server.registerTool(
@@ -1230,5 +1232,6 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerSpotifyActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");
   if (!wallPages) registerPinActions(server, post);
+  if (!wallPages) registerMapTools(server, post, "claude", places);
   return server;
 }

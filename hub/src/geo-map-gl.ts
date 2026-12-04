@@ -115,7 +115,7 @@ export async function openGeoMapGl(box: HTMLElement, options: GeoMapGlOptions): 
     fitTo(to, padding) {
       const bounds = to === "file" ? whole : featuresBounds(to);
       if (bounds === null) return;
-      map.fitBounds(boundsOf(bounds), { padding, animate: false, maxZoom: 13 });
+      map.fitBounds(boundsOf(bounds), { padding, animate: false, maxZoom: 11 });
     },
     remove() {
       map.remove();

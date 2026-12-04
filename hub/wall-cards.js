@@ -274,7 +274,7 @@ export const detailKeptMs = 2 * detailEveryMs;
  */
 export function detailEvery(id, details) {
   if (id === "diagnostics" && diagnosticsRunning(details)) return diagnosticsEveryMs;
-  return id === "phone" || id === "built" ? phoneEveryMs : detailEveryMs;
+  return id === "phone" || id === "built" || id === "map" ? phoneEveryMs : detailEveryMs;
 }
 
 /**

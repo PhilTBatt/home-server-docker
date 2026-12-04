@@ -1,9 +1,10 @@
 import { render } from "preact";
 import { geoStatusLine, type GeoPageView, type MapStatus } from "../wall-geo.js";
+import { placeMarks } from "../wall-geo-marks.js";
 import { createGeoMap, type GeoMap } from "./geo-map.js";
 
 const drawn = new WeakSet<HTMLElement>();
-const maps = new WeakMap<HTMLElement, { map: GeoMap; status: MapStatus; view: GeoPageView }>();
+const maps = new WeakMap<HTMLElement, { map: GeoMap; status: MapStatus; view: GeoPageView; marks: string | null }>();
 
 export function GeoPanel({ view, status }: { view: GeoPageView; status: MapStatus }) {
   const line = geoStatusLine(status);
@@ -28,6 +29,7 @@ export function drawGeo(box: HTMLElement, view: GeoPageView): void {
   render(<GeoPanel view={view} status={held?.status ?? "loading"} />, box);
   if (held !== undefined) {
     held.view = view;
+    held.marks = placeMarks(held.map, view.marks ?? null, held.marks);
     return;
   }
   const canvas = box.querySelector<HTMLElement>(".geo-canvas");
@@ -35,9 +37,10 @@ export function drawGeo(box: HTMLElement, view: GeoPageView): void {
   const one = {
     view,
     status: "loading" as MapStatus,
+    marks: null as string | null,
     map: createGeoMap(canvas, {
       interactive: false,
-      padding: 24,
+      padding: 64,
       onStatus: (status) => {
         if (maps.get(box) !== one) return;
         one.status = status;
@@ -46,6 +49,7 @@ export function drawGeo(box: HTMLElement, view: GeoPageView): void {
     }),
   };
   maps.set(box, one);
+  one.marks = placeMarks(one.map, view.marks ?? null, null);
 }
 
 export function geoMapOf(box: HTMLElement): GeoMap | null {
