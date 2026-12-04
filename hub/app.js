@@ -26,7 +26,7 @@ import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
 import { showBoardCard } from "./board-card.js";
 import { loadDeliveries, showDeliveries } from "./deliveries-card.js";
 import { showTrainExplorer } from "./train-explorer-card.js";
-import { showTrainJourneys } from "./train-journeys-card.js";
+import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js";
 import { showTrainShare } from "./train-share-card.js";
 import { showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
@@ -155,6 +155,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [countdowns]
  * @property {boolean} [trainExplorer]
  * @property {boolean} [trainJourneys]
+ * @property {boolean} [trainDiagram]
  * @property {boolean} [trainShare]
  * @property {boolean} [leavePlan]
  * @property {boolean} [devices]
@@ -2546,6 +2547,7 @@ function showHome(features) {
   showDeliveries(features.deliveries === true);
   showTrainExplorer(features.trainExplorer === true);
   showTrainJourneys(features.trainJourneys === true);
+  showJourneysDiagram(features.trainJourneys === true && features.trainDiagram === true);
   showTrainShare(features.trainShare === true);
   showLeavePlan(features.leavePlan === true);
   todayCard.hidden = features.events !== true;

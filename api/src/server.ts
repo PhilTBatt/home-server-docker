@@ -24,6 +24,7 @@ import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type Alert
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createTramsBody, tramsOfBody } from "./modules/trams/board.js";
 import { checkMs as stationsCheckMs, createRailStations, firstTryMs as stationsFirstMs } from "./modules/railstations/stations.js";
+import { createRouteStations } from "./modules/trainlines/wire.js";
 import { checkMs as timetableCheckMs, createTramTimetable, firstTryMs as timetableFirstMs, tramsFrom } from "./modules/trams/timetable.js";
 import { checkMs as binsCheckMs, createBins, firstTryMs as binsFirstMs } from "./modules/bins/collections.js";
 import { eveningTramLines, morningTramLines, tramLines } from "./modules/trams/legs.js";
@@ -142,6 +143,7 @@ const bins = config.bins === undefined
     });
 const tramsBody = config.trams === undefined ? undefined : createTramsBody(config.trams);
 const railStations = config.railStations === undefined ? undefined : createRailStations({ settings: config.railStations, log: { info: (facts, line) => app.log.info({ railStations: facts }, line), warn: (facts, line) => app.log.warn({ railStations: facts }, line) } });
+const routeStations = createRouteStations(config.trainLines, { log: { info: (facts, line) => app.log.info({ routeStations: facts }, line), warn: (facts, line) => app.log.warn({ routeStations: facts }, line) } });
 const trams = tramsFrom(config.trams === undefined || tramsBody === undefined ? undefined : tramsOfBody(tramsBody, config.trams), tramTimetable);
 const trainChanges = config.features.trainAlerts ? createChangeFeed() : undefined;
 const leaveSettings = config.features.trainAlerts && config.leave?.nudge === true ? config.leave : undefined;
@@ -279,7 +281,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: true, config, bins, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, connections });
+const app = await buildApp({ logger: true, config, bins, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;
@@ -390,6 +392,11 @@ if (railStations !== undefined) {
   const refreshStations = () => void (shut() ? undefined : railStations.refresh().catch(() => undefined));
   setTimeout(refreshStations, stationsFirstMs);
   setInterval(refreshStations, stationsCheckMs);
+}
+if (routeStations !== undefined) {
+  const refreshRoutes = () => void (shut() ? undefined : routeStations.refresh().catch(() => undefined));
+  setTimeout(refreshRoutes, 2 * stationsFirstMs);
+  setInterval(refreshRoutes, stationsCheckMs);
 }
 if (devices !== undefined) setInterval(() => void (shut() ? undefined : devices.check().catch(() => undefined)), devicesEveryMs);
 if (suggester !== undefined) setInterval(() => void suggester.check(new Date()).catch(() => undefined), suggestTickMs);

@@ -18,8 +18,10 @@ const spot = z
   .describe(`A public place's position you are sure of, lon then lat in degrees, inside the map's area (the UK: lon ${mapArea.west} to ${mapArea.east}, lat ${mapArea.south} to ${mapArea.north})`);
 const own = z.strictObject({ place: text(40).describe("One of Phil's own places by its name from get_places, like home") });
 
+const railStation = z.strictObject({ station: text(60).describe("A railway station by its name or three-letter code, like a town's main station: the hub finds where it is from its own station places (with TRAIN_MAP_LINE on); if it says it doesn't know the station, give lon and lat instead") });
+
 function refOf(places: boolean) {
-  return places ? z.union([own, spot]) : spot;
+  return places ? z.union([own, railStation, spot]) : z.union([railStation, spot]);
 }
 
 export function mapInput(places: boolean) {
@@ -46,7 +48,7 @@ export function showOnMapDescription(places: boolean): string {
   const owned = places
     ? "Phil's own places (home, work, anywhere he goes) are given only by name, as { place: name } with a name get_places gives: the hub finds where they are itself. Never give a position for one of his places, even one you think you know."
     : "Phil's own places can't be put on the map here: the places switch is off, so never try to give where his home, work or anywhere he goes is.";
-  return `Puts pins, labels, routes and areas on the map on the screen in Phil's room and opens the map page for two minutes (or seconds), for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. New marks replace the ones before. ${owned} For a public place you name, such as a station, a landmark or a town, give { lon, lat } only when you are sure of them; the hub refuses positions outside the UK, which also catches lon and lat swapped. The hub draws only these shapes, marked as put up by you; the reply has counts only, never a position. Use it when seeing places on a map would help with what Phil asks. It changes nothing else. Fails with a 400 for a mark that isn't right (it says which), a 403 for his own places in guest mode or while the map is private, and a 404 while the map (WALL_MAP) or its marks (WALL_MAP_MARKS) are switched off.`;
+  return `Puts pins, labels, routes and areas on the map on the screen in Phil's room and opens the map page for two minutes (or seconds), for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. New marks replace the ones before. ${owned} For a railway station give { station: name } and the hub finds it; for another public place you name, such as a landmark or a town, give { lon, lat } only when you are sure of them; the hub refuses positions outside the UK, which also catches lon and lat swapped. The hub draws only these shapes, marked as put up by you; the reply has counts only, never a position. Use it when seeing places on a map would help with what Phil asks. It changes nothing else. Fails with a 400 for a mark that isn't right (it says which), a 403 for his own places in guest mode or while the map is private, and a 404 while the map (WALL_MAP) or its marks (WALL_MAP_MARKS) are switched off.`;
 }
 
 export const clearMapDescription = "Takes the marks off the wall's map, leaving the map page as it is. Use it when Phil asks for the pins or lines to go. It changes nothing else. Fails with a 404 while the map's marks are switched off (WALL_MAP_MARKS).";

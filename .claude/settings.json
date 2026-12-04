@@ -122,6 +122,7 @@
       "mcp__hub__get_journeys",
       "mcp__hub__get_train_share_link",
       "mcp__hub__get_rail_radar",
+      "mcp__hub__get_train_lines",
       "mcp__hub__get_rail_stations",
       "mcp__hub__get_reach_map",
       "mcp__hub__get_leave_plan",

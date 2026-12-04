@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chainLines, changeLine, columnOf, disruptionLine, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
+import { chainLines, changeLine, columnOf, disruptionLine, diagramBody, diagramShowPath, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
 
 /**
  * @param {string} code
@@ -145,4 +145,15 @@ test("a journey's disruption line is shown as given, marked when it warns, and l
   assert.deepEqual(disruptionLine(undefined), { disruption: "", warn: false });
   assert.deepEqual(disruptionLine({ state: "warn", line: 4 }), { disruption: "", warn: false });
   assert.deepEqual(disruptionLine({ state: "warn", line: "x".repeat(241) }), { disruption: "", warn: false });
+});
+
+test("On the diagram is hidden unless the hub offers the train diagram, and sends the same ask to the diagram's show route by words, nothing else", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /<button id="jny-diagram" type="button" hidden>On the diagram<\/button>/);
+  const ask = journeyAskOf({ from: "XAC", to: "Golf Lane", mode: "arrive", time: "09:00", day: "tomorrow", change: "6" });
+  assert.ok(typeof ask !== "string");
+  assert.equal(diagramShowPath, "/api/train-lines/show");
+  assert.deepEqual(diagramBody(ask), { view: "diagram", by: "words", journeys: { from: "XAC", to: "Golf Lane", day: "tomorrow", arrive: "09:00", change: "6" } });
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.ok(app.includes("showJourneysDiagram(features.trainJourneys === true && features.trainDiagram === true);"));
 });

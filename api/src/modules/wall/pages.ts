@@ -74,10 +74,12 @@ export const wallPages: readonly WallPage[] = [
   { id: "trainrun", title: "A train's journey", say: ["show me that train again", "show me the train again"] },
   { id: "railradar", title: "Rail radar", say: ["show me the rail radar", "show me the train radar", "show me the trains on the map"] },
   { id: "reach", title: "How far in an hour", say: ["show me how far i can get in an hour", "show me the hour map", "put the hour map on the wall"] },
+  { id: "traindiagram", title: "Train diagram", say: ["show me the train diagram", "show me the diagram", "put the train diagram up"] },
+  { id: "trainmap", title: "Train on the map", say: ["show me the train on the map", "show me where the train is", "show me the train route"] },
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach"];
+export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };
 

@@ -90,7 +90,7 @@ export async function* stopPointsOf(chunks: AsyncIterable<string>): AsyncGenerat
   }
 }
 
-export async function readStations(chunks: AsyncIterable<string>, box: Box, built: Date): Promise<StationsFile> {
+export async function readStations(chunks: AsyncIterable<string>, box: Box, built: Date, most = mostKept, setting = "RAIL_RADAR_BOX"): Promise<StationsFile> {
   const kept = new Map<string, StationPlace>();
   let read = 0;
   let rail = 0;
@@ -107,7 +107,7 @@ export async function readStations(chunks: AsyncIterable<string>, box: Box, buil
     if (one.kind !== "station") continue;
     rail += 1;
     if (kept.has(one.place.code)) continue;
-    if (kept.size >= mostKept) throw new StationsError(`over ${mostKept} stations are in RAIL_RADAR_BOX, so make it smaller`);
+    if (kept.size >= most) throw new StationsError(`over ${most} stations are in ${setting}, so make it smaller`);
     kept.set(one.place.code, one.place);
   }
   if (rail === 0) throw new StationsError("the station file had no stations, so it isn't NaPTAN's shape");

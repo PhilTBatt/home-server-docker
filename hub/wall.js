@@ -13,7 +13,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -30,6 +30,7 @@ import { marksHead } from "./wall-geo-marks.js";
 import { readTramRadarPage, tramRadarView } from "./wall-tram-radar.js";
 import { radarWaiting, readRadarPage } from "./wall-railradar.js";
 import { reachKeyOf, reachWaiting, readReachPage } from "./wall-reach.js";
+import { diagramNote, diagramTitle, linesWaiting, mapTitle, readDiagramPage, readTrainMapPage } from "./wall-trainlines.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
@@ -139,6 +140,7 @@ fullPages.push("geo-shown");
 fullPages.push("tmr-shown");
 fullPages.push("rr-shown");
 fullPages.push("rch-shown");
+fullPages.push("tln-shown");
 fullPages.push("pz-shown");
 fullPages.push("cv-shown");
 fullPages.push("cp-shown");
@@ -827,6 +829,7 @@ function showCard(now) {
   const tramsShown = showTramRadar(open, now);
   const radarShown = showRailRadar(open, now);
   const reachShown = showReach(open, now);
+  const linesShown = showTrainLines(open, now);
   const builtShown = showBuilt(open, now);
   const modesShown = showModes(open, now);
   const rememberShown = showRemember(open, now);
@@ -857,7 +860,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -6082,6 +6085,44 @@ function showReach(open, now) {
   waiting.hidden = drawer !== null;
   setText(waiting, drawer === null ? reachWaiting : "");
   if (drawer !== null) drawer.drawReach(byId("rch-body"), read);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showTrainLines(open, now) {
+  const box = byId("tln-page");
+  const id = open?.page.id ?? null;
+  const got = id === "traindiagram" || id === "trainmap" ? detailsShown(detail, id, Date.now()) : null;
+  const diagram = id === "traindiagram" ? readDiagramPage(got) : null;
+  const map = id === "trainmap" ? readTrainMapPage(got) : null;
+  const shown = open !== null && (diagram !== null || map !== null);
+  stage.classList.toggle("tln-shown", shown);
+  box.hidden = !shown;
+  const loaded = preactPages.loaded("wall-trainlines-view");
+  if (open === null || !shown) {
+    if (box.dataset.shown !== undefined && isTrainLinesDrawer(loaded)) loaded.forgetTrainLines(byId("tln-body"));
+    delete box.dataset.shown;
+    return false;
+  }
+  setText(byId("tln-by"), open.page.by === "words" ? "You said" : byLine(open.page.by) || "On the wall");
+  setText(byId("tln-title"), map !== null ? mapTitle : diagramTitle);
+  byId("tln-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const views = preactPages.viewsFor(state.picture, "wall-trainlines-view");
+  const drawer = isTrainLinesDrawer(views) ? views : null;
+  const at = map?.at ?? diagram?.at ?? 0;
+  const key = `${drawer === null ? "plain" : "preact"} ${id} ${at}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const waiting = byId("tln-waiting");
+  waiting.hidden = drawer !== null;
+  setText(waiting, drawer === null ? linesWaiting : "");
+  box.setAttribute("aria-description", diagram !== null ? diagramNote : "");
+  if (drawer !== null && diagram !== null) drawer.drawTrainDiagram(byId("tln-body"), diagram);
+  if (drawer !== null && map !== null) drawer.drawTrainMap(byId("tln-body"), map);
   return true;
 }
 

@@ -47,10 +47,10 @@ function isBox(value: unknown): value is Box {
   return isObject(value) && ["west", "south", "east", "north"].every((key) => typeof value[key] === "number" && Number.isFinite(value[key]));
 }
 
-export function isStationsFile(value: unknown): value is StationsFile {
+export function isStationsFile(value: unknown, most = mostKept): value is StationsFile {
   if (!isObject(value) || value.version !== 1 || value.source !== "naptan" || typeof value.built !== "string" || !Number.isFinite(Date.parse(value.built)) || !isBox(value.box)) return false;
   if (![value.read, value.rail, value.inactive, value.outside, value.kept].every(isCount)) return false;
-  if (!Array.isArray(value.stations) || value.stations.length > mostKept || value.stations.length !== value.kept || !value.stations.every(isPlace)) return false;
+  if (!Array.isArray(value.stations) || value.stations.length > most || value.stations.length !== value.kept || !value.stations.every(isPlace)) return false;
   return new Set(value.stations.map((one) => one.code)).size === value.stations.length;
 }
 
@@ -63,8 +63,8 @@ function reasonOf(error: unknown): string {
   return error instanceof StationsError ? error.message : "the station file couldn't be read";
 }
 
-export function createRailStations(options: { settings: RailStationsSettings; dir?: string; fetcher?: typeof fetch; log?: StationsLog; clock?: () => number }): RailStations {
-  const folder = join(options.dir ?? dataDir, stationsFolder);
+export function createRailStations(options: { settings: RailStationsSettings; dir?: string; folder?: string; most?: number; setting?: string; fetcher?: typeof fetch; log?: StationsLog; clock?: () => number }): RailStations {
+  const folder = join(options.dir ?? dataDir, options.folder ?? stationsFolder);
   const file = join(folder, stationsFile);
   const part = join(folder, partFile);
   const clock = options.clock ?? Date.now;
@@ -87,7 +87,7 @@ export function createRailStations(options: { settings: RailStationsSettings; di
     } catch {
       return null;
     }
-    if (!isStationsFile(value) || !sameBox(value.box, options.settings.box)) return null;
+    if (!isStationsFile(value, options.most) || !sameBox(value.box, options.settings.box)) return null;
     loaded = { at: changed, file: value, places: placesOf(value) };
     return loaded;
   };
@@ -101,7 +101,7 @@ export function createRailStations(options: { settings: RailStationsSettings; di
     await mkdir(folder, { recursive: true, mode: 0o700 });
     try {
       const bytes = await download(part, options.fetcher);
-      const read = await readStations(fileChunks(part), options.settings.box, now);
+      const read = await readStations(fileChunks(part), options.settings.box, now, options.most, options.setting);
       const temporary = `${file}.${process.pid}.tmp`;
       const handle = await open(temporary, "w", 0o600);
       try {

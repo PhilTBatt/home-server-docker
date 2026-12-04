@@ -35,6 +35,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawGeo: (box: HTMLElement, view: import("./wall-geo.js").GeoPageView) => void, forgetGeo: (box: HTMLElement) => void }} GeoDrawer
  * @typedef {{ drawTramRadar: (box: HTMLElement, view: import("./wall-tram-radar.js").TramRadarView) => void, forgetTramRadar: (box: HTMLElement) => void }} TramRadarDrawer
  * @typedef {{ drawRailRadar: (box: HTMLElement, page: import("./wall-railradar.js").RadarPage) => void, forgetRailRadar: (box: HTMLElement) => void }} RailRadarDrawer
+ * @typedef {{ drawTrainDiagram: (box: HTMLElement, page: import("./wall-trainlines.js").DiagramPage) => void, drawTrainMap: (box: HTMLElement, page: import("./wall-trainlines.js").TrainMapPage) => void, forgetTrainLines: (box: HTMLElement) => void }} TrainLinesDrawer
  * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
@@ -393,4 +394,13 @@ export function isRailRadarDrawer(views) {
  */
 export function isReachDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawReach?: unknown }} */ (views).drawReach) === "function" && typeof (/** @type {{ forgetReach?: unknown }} */ (views).forgetReach) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is TrainLinesDrawer}
+ */
+export function isTrainLinesDrawer(views) {
+  const one = /** @type {{ drawTrainDiagram?: unknown, drawTrainMap?: unknown, forgetTrainLines?: unknown }} */ (views);
+  return typeof views === "object" && views !== null && typeof one.drawTrainDiagram === "function" && typeof one.drawTrainMap === "function" && typeof one.forgetTrainLines === "function";
 }

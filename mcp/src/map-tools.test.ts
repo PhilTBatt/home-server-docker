@@ -111,3 +111,14 @@ test("the tool refuses wrong types, extra fields, too many marks, long or hidden
   assert.ok(refused(await on.callTool("clear_map", { all: true })));
   assert.deepEqual(on.calls, []);
 });
+
+test("a railway station goes by name as { station }, with or without the places switch, for the hub to find; a station with a position or a place too is refused before the hub is asked", async () => {
+  for (const places of [false, true]) {
+    const on = await connect({ places });
+    const tool = (await on.listTools()).find((one) => one.name === "show_on_map");
+    assert.match(tool?.description ?? "", /for a railway station give \{ station: name \}/i);
+    assert.ok(!refused(await on.callTool("show_on_map", { marks: [{ kind: "route", via: [{ station: "Made-up Central" }, { station: "TQB" }], label: "The 08:33" }] })));
+    for (const at of [{ station: "Made-up Central", lon: -1.5, lat: 53.8 }, { station: "" }, { station: "<b>Halt</b>" }]) assert.ok(refused(await on.callTool("show_on_map", { marks: [{ kind: "pin", at }] })), JSON.stringify(at));
+    assert.deepEqual(on.calls, [`POST /wall/map/marks {"by":"claude",${places ? '"places":true,' : ""}"marks":[{"kind":"route","via":[{"station":"Made-up Central"},{"station":"TQB"}],"label":"The 08:33"}]}`]);
+  }
+});

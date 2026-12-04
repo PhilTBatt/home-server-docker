@@ -45,6 +45,7 @@ const shownSources = {
   reach: (config: Config) => config.reach !== undefined,
   leavePlan: (config: Config) => config.leavePlan !== undefined && config.leave?.nudge === true,
   disruptions: (config: Config) => config.disruptions !== undefined,
+  trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall && config.wall.preact === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

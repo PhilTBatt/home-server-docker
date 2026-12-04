@@ -12,6 +12,7 @@ import { trainReadTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
 import { reachPath, reachReadTools } from "./reach-tools.js";
 import { leavePlanActionTools, leavePlanReadTools } from "./leave-plan-tools.js";
+import { trainLinesReadTools } from "./train-lines-tools.js";
 
 type Reply = {
   id: number;
@@ -205,7 +206,7 @@ test("names itself home-hub", async () => {
 test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -341,7 +342,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -2136,4 +2137,32 @@ test("get_disruptions asks GET /disruptions for today or tomorrow, says what the
   assert.equal(api.calls.length, 2);
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
   assert.ok(settings.permissions.allow.includes("mcp__hub__get_disruptions"));
+});
+
+test("get_train_lines reads the diagram or the train map's summary, says the map never gives a position and what reading costs, and is allowed ahead for Claude Code", async () => {
+  const api = fakeApi({ state: "none" });
+  const { listTools, callTool } = await connect(api, false);
+  const tool = (await listTools()).find((one) => one.name === "get_train_lines");
+  for (const words of [/never gives a position/, /untrusted text/, /up to four/, /TRAIN_DIAGRAM or TRAIN_MAP_LINE is off/, /standIn is true/, /It only reads/]) assert.match(tool?.description ?? "", words);
+  await callTool("get_train_lines", { view: "diagram" });
+  await callTool("get_train_lines", { view: "map" });
+  for (const input of [{}, { view: "graph" }, { view: "map", extra: 1 }]) assert.ok(refused(await callTool("get_train_lines", input)), JSON.stringify(input));
+  assert.deepEqual(api.calls, ["GET /train-lines/diagram", "GET /train-lines/map"]);
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
+  for (const name of trainLinesReadTools) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`), name);
+  assert.ok(!(await listTools()).some((one) => one.name === "show_train_lines"), "the wall tool only with MCP_WALL_PAGES");
+});
+
+test("show_train_lines is Jarvis's, offered only with MCP_WALL_PAGES on, posts the view with by jarvis and only the train or journeys given, and refuses both together or journeys on the map", async () => {
+  for (const actions of [false, true]) {
+    const api = fakeApi({ shown: true, view: "diagram", asked: "shown", seconds: 120 });
+    const on = await connect(api, actions, true);
+    const tool = (await on.listTools()).find((one) => one.name === "show_train_lines");
+    for (const words of [/two minutes/, /guests included/, /It only shows/, /403/, /up to three journeys/, /WALL_MAP/]) assert.match(tool?.description ?? "", words);
+    await on.callTool("show_train_lines", { view: "diagram" });
+    await on.callTool("show_train_lines", { view: "map", train: { from: "TQA", at: "08:33" } });
+    await on.callTool("show_train_lines", { view: "diagram", journeys: { from: "TQA", to: "TQB", arrive: "07:00", change: 6 } });
+    for (const input of [{ view: "map", journeys: { from: "TQA", to: "TQB" } }, { view: "diagram", train: { from: "TQA", at: "08:33" }, journeys: { from: "TQA", to: "TQB" } }, { view: "diagram", journeys: { from: "TQA", to: "TQB", leave: "07:00", arrive: "08:00" } }, { view: "diagram", train: { from: "TQA", at: "8:33" } }, { view: "diagram", train: { from: "TQA", at: "08:33", by: "claude" } }, { view: "diagram", by: "claude" }]) assert.ok(refused(await on.callTool("show_train_lines", input)), JSON.stringify(input));
+    assert.deepEqual(api.calls, ['POST /train-lines/show {"view":"diagram","by":"jarvis"}', 'POST /train-lines/show {"view":"map","by":"jarvis","train":{"from":"TQA","at":"08:33"}}', 'POST /train-lines/show {"view":"diagram","by":"jarvis","journeys":{"from":"TQA","to":"TQB","arrive":"07:00","change":6}}']);
+  }
 });

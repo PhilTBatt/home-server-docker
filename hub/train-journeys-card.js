@@ -489,6 +489,41 @@ async function wall() {
   }
 }
 
+export const diagramShowPath = "/api/train-lines/show";
+
+/**
+ * @param {Record<string, string>} ask
+ * @returns {{ view: "diagram", by: "words", journeys: Record<string, string> }}
+ */
+export function diagramBody(ask) {
+  return { view: "diagram", by: "words", journeys: ask };
+}
+
+async function diagram() {
+  const ask = asked();
+  if (ask === null) return;
+  try {
+    const response = await fetch(diagramShowPath, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(diagramBody(ask)) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    say(response.status === 200 ? "They're on the train diagram." : errorText(reply, response.status));
+  } catch {
+    say("The hub didn't answer.");
+  }
+}
+
+let diagramWired = false;
+
+/**
+ * @param {boolean} on
+ */
+export function showJourneysDiagram(on) {
+  part("jny-diagram").hidden = !on;
+  if (!on || diagramWired) return;
+  diagramWired = true;
+  part("jny-diagram").addEventListener("click", () => void diagram());
+}
+
 let wired = false;
 
 /**

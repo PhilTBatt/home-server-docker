@@ -3608,3 +3608,34 @@ test("with DISRUPTIONS off its routes are 404s and features don't list it; on, t
   assert.equal(typeof found.disruption.line, "string");
   await on.close();
 });
+
+test("with TRAIN_DIAGRAM and TRAIN_MAP_LINE off their routes are 404s, the pages aren't listed and stations stay unknown to the map's marks; on with the stand-in, the diagram and the train map open as pages whose details the wall reads only while open", async () => {
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const mapOn = { ...config, wall: { ...config.wall, preact: true as const, map: true as const, mapMarks: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const listed = async (app: Awaited<ReturnType<typeof buildRealApp>>) => (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id).filter((id: string) => id === "traindiagram" || id === "trainmap");
+  const station = { by: "claude", marks: [{ kind: "pin", at: { station: "Golf Lane" } }] };
+  const off = await buildRealApp({ logger: false, config: mapOn, wallSources: sources });
+  for (const url of ["/train-lines/diagram", "/train-lines/map"]) assert.equal((await off.inject({ method: "GET", url, headers: goodHeader })).statusCode, 404, url);
+  assert.equal((await off.inject({ method: "POST", url: "/train-lines/show", headers: goodHeader, payload: { view: "diagram" } })).statusCode, 404);
+  assert.deepEqual(await listed(off), []);
+  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainDiagram, undefined);
+  assert.equal((await off.inject({ method: "POST", url: "/wall/map/marks", headers: goodHeader, payload: station })).statusCode, 400, "no station book with the map line off");
+  const on = await buildRealApp({ logger: false, config: { ...mapOn, trainLines: { diagram: true, map: true, routeBox: null } }, wallSources: sources });
+  assert.deepEqual(await listed(on), ["traindiagram", "trainmap"]);
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainDiagram, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/train-lines/diagram", ...auth })).statusCode, 401);
+  assert.deepEqual((await on.inject({ method: "GET", url: "/train-lines/diagram", headers: goodHeader })).json().state, "none");
+  assert.equal((await on.inject({ method: "GET", url: "/train-lines/map", headers: goodHeader })).json().state, "none");
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/traindiagram", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  const shown = await on.inject({ method: "POST", url: "/train-lines/show", headers: goodHeader, payload: { view: "diagram", by: "jarvis" } });
+  assert.deepEqual([shown.statusCode, shown.json().view], [200, "diagram"]);
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages/traindiagram", ...wall })).json().details.kind, "traindiagram");
+  assert.equal((await on.inject({ method: "POST", url: "/train-lines/show", headers: goodHeader, payload: { view: "map" } })).statusCode, 200);
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/trainmap", ...wall })).json().details;
+  assert.deepEqual([details.kind, details.places], ["trainmap", 8]);
+  assert.equal((await on.inject({ method: "POST", url: "/wall/map/marks", headers: goodHeader, payload: station })).statusCode, 200, "the station book finds the stand-in's station");
+  const noMap = await buildRealApp({ logger: false, config: { ...mapOn, wall: { ...mapOn.wall, map: undefined, mapMarks: undefined }, trainLines: { diagram: true, map: true, routeBox: null } }, wallSources: sources });
+  assert.deepEqual(await listed(noMap), ["traindiagram"], "the train map needs the map");
+  assert.equal((await noMap.inject({ method: "GET", url: "/train-lines/map", headers: goodHeader })).statusCode, 200, "its summary needs no wall");
+});
