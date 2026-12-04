@@ -1022,3 +1022,18 @@ test("JARVIS_EFFORT and JARVIS_SKIP_THINKING reach the request, and with neither
   assert.equal("effort" in plain.requests[0], false);
   assert.equal(plain.requests[0].thinkingOff, false);
 });
+
+test("the plain API engine asks whether a tool needs a yes with the tool's input, so a reminder's words can decide it", async () => {
+  const seen: unknown[] = [];
+  const tools: BrainTools = {
+    definitions: [],
+    needsYes: (name, input) => (seen.push([name, input]), false),
+    async run() {
+      return { content: "ok", isError: false };
+    },
+  };
+  const call = { id: "toolu_1", name: "set_reminder", input: { text: "x.example" } };
+  const { send } = recorder([async () => toolReply([call]), async () => reply("Done.")]);
+  await startApiSession({ ...settings, tools }, send).ask("Remind me");
+  assert.deepEqual(seen, [["set_reminder", { text: "x.example" }]]);
+});

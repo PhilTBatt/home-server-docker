@@ -15,6 +15,7 @@ export function switchesOf(config: Config): Switches {
   return {
     JARVIS_HUB_TOOLS: onOff(config.hubToken !== null),
     JARVIS_HUB_ACTIONS: onOff(config.hubActions),
+    JARVIS_REMINDER_YES: config.reminderYes === true ? "lures" : "off",
     JARVIS_SESSION_NOTES: onOff(config.sessionNotes),
     JARVIS_VOICE: config.voice,
     JARVIS_SPEECH_BUNDLE: onOff(config.speechBundle),

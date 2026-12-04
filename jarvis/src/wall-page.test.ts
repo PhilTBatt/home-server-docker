@@ -72,7 +72,7 @@ test("JARVIS_PAGES_WEB is off unless on, needs JARVIS_PAGES, refuses anything el
   for (const value of ["yes", "On", "auto"]) assert.throws(() => readConfig({ ...pages, JARVIS_PAGES_WEB: value }), { message: `JARVIS_PAGES_WEB must be on or off, not "${value}"` }, value);
   assert.equal(switchesOf(readConfig(base)).JARVIS_PAGES_WEB, "off");
   assert.equal(switchesOf(readConfig({ ...pages, JARVIS_PAGES_WEB: "on" })).JARVIS_PAGES_WEB, "on");
-  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 56);
+  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 57);
 });
 
 test("make_wall_page is his only with the switch on: one in-process server and one allowed tool for the Agent SDK, one tool for the plain API engine, and nothing else changes", () => {
@@ -549,4 +549,15 @@ test("he sends the page to the hub's POST /canvas with his own token as a Bearer
   } finally {
     server.close();
   }
+});
+
+test("the page tool passes a tool's input on to the yes check, so with JARVIS_REMINDER_YES=lures a reminder that looks like a lure still asks on the plain API engine", async () => {
+  const { withHubTools } = await import("./hub-client.js");
+  const { needsHubYes } = await import("./hub-tools.js");
+  const server = { command: "node", args: [], token: "t", actions: true, reminderYes: true };
+  const hubTools = { definitions: [{ name: "set_reminder", description: "", input_schema: {} }], run: async () => ({ content: "", isError: false }), needsYes: (name: string, input?: unknown) => needsHubYes(server, name, input), close: async () => {} };
+  const tools = withPageTool(withHubTools({ definitions: [], run: async () => ({ content: "", isError: false }) }, hubTools), maker().made);
+  assert.equal(tools.needsYes?.("set_reminder", { text: "Pay at http://example.test now" }), true);
+  assert.equal(tools.needsYes?.("set_reminder", { text: "Bins out" }), false);
+  assert.equal(tools.needsYes?.(pageToolName, { brief }), false);
 });

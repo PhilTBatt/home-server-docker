@@ -68,7 +68,7 @@ export async function startHubTools(server: HubServer, warn: (note: string) => v
           return { content: `The hub's tool didn't work: ${reason(error)}`, isError: true };
         }
       },
-      needsYes: (name) => needsHubYes(server, name),
+      needsYes: (name, input) => needsHubYes(server, name, input),
       close: () => open.close(),
     };
   } catch {
@@ -86,6 +86,6 @@ export function withHubTools(brain: BrainTools, hub: HubTools | undefined): Brai
   return {
     definitions: [...brain.definitions, ...hubDefinitions],
     run: (name, input) => (hubNames.has(name) ? hub.run(name, input) : brain.run(name, input)),
-    needsYes: (name) => hubNames.has(name) && hub.needsYes?.(name) === true,
+    needsYes: (name, input) => hubNames.has(name) && hub.needsYes?.(name, input) === true,
   };
 }

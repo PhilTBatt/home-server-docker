@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { reminderLure, reminderText, lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
@@ -634,4 +634,64 @@ test("every tool Jarvis may use is one the hub's MCP server has, since it now of
   const everything = { command: "node", args: [], token: "t", actions: true, wallPages: true, builtPages: true, pageSets: true, voiceMore: true, lockdown: true, deckbuilder: true, places: true, canvas: true };
   assert.ok(named.size > 80, `${named.size} names found`);
   assert.deepEqual(allowedHubTools(everything).filter((tool) => !named.has(tool)), []);
+});
+
+test("a reminder looks like a lure when its words hold a web address, or it's urgent, or it repeats, and each reason is named", () => {
+  for (const text of ["Sign in at https://accounts.example/login", "Go to www.example.org now", "Check accounts-check.example/login", "pay at bank.example", "see HTTP://X.EXAMPLE", "visit shop.example.co.uk"]) assert.deepEqual(reminderLure({ text }), ["it has what looks like a web address in it"], text);
+  for (const text of ["Take the bins out", "Call the bank at 3.30", "Buy 2.5kg of flour", "e.g. the blue one", "Mr. Smith at 10 a.m.", "Ring Mum, then dad", "Pay 12.50 by 3.45pm", "Version 1.2.3 is out", "Back at 9.30. Then lunch"]) assert.deepEqual(reminderLure({ text }), [], text);
+  const lures = [
+    "Sign in again at http://203.0.113.7/login",
+    "Sign in again at 203.0.113.7/login",
+    "Router update at 192.168.0.1:8080",
+    "see http://accounts-check",
+    "accounts-check\u3002example/login",
+    "accounts-check\uff0eexample/login",
+    "accounts-check\uff61example/login",
+    "accounts-check.\u00adexample/login",
+    "accounts-check.\u034fexample/login",
+    "bank.\u0440\u0444/login",
+    "\uff41\uff43\uff43\uff4f\uff55\uff4e\uff54\uff53\uff0e\uff45\uff58\uff41\uff4d\uff50\uff4c\uff45",
+    "\uff37\uff37\uff37\uff0eexample",
+    "Sign in at bank.xn--p1ai/login",
+    "accounts.xn--80asehdb/login",
+    "accounts-check.\u0332example/login",
+    "accounts-check\u2024example/login",
+    "accounts-check\ufe52example/login",
+  ];
+  for (const text of lures) assert.deepEqual(reminderLure({ text }), ["it has what looks like a web address in it"], text);
+  assert.deepEqual(reminderLure({ text: "Pay it", urgent: true, repeat: "daily" }), ["it's urgent, so it gets through bedtime", "it repeats daily"]);
+  assert.deepEqual(reminderLure({ text: "Pay it", urgent: false }), []);
+  for (const input of [null, "text", [], {}]) assert.deepEqual(reminderLure(input), []);
+});
+
+test("the yes question shows the reminder's words cut at 200 characters as the phone counts them, so an address after emoji isn't cut off", () => {
+  const text = `${"\u{1f600}".repeat(100)} sign in at accounts-check.example/login`;
+  const question = reminderText({ text });
+  assert.ok(question.includes("accounts-check.example/login"), question);
+  assert.ok(!question.includes("\ufffd"), "and no half of an emoji is left over");
+  assert.equal([...reminderText({ text: "x".repeat(300) })].filter((one) => one === "x").length, 200);
+});
+
+test("set_reminder needs a yes only with reminderYes on and a lure; the other no-yes tools and the actions are as before", () => {
+  const lure = { text: "x.example/login" };
+  assert.equal(needsHubYes({ musicYes: "changes", reminderYes: true }, "set_reminder", lure), true);
+  assert.equal(needsHubYes({ musicYes: "changes", reminderYes: true }, "set_reminder", { text: "Bins" }), false);
+  assert.equal(needsHubYes({ musicYes: "changes" }, "set_reminder", lure), false);
+  assert.equal(needsHubYes(undefined, "set_reminder", lure), false);
+  assert.equal(needsHubYes({ musicYes: "changes", reminderYes: true }, "snooze_reminder", lure), false);
+  assert.equal(needsHubYes({ musicYes: "changes", reminderYes: true }, "scan_library"), true);
+});
+
+test("the yes question for a reminder shows its words as they'd reach the phone, quoted, hidden characters marked, and why it's asked", () => {
+  assert.equal(reminderText({ text: "Sign in at  x.example/login", urgent: true }), "set a reminder that will reach your phone as \u201cSign in at x.example/login\u201d. Asking because it has what looks like a web address in it, and it's urgent, so it gets through bedtime");
+  assert.equal(reminderText({ text: "Bins\u200b" }), "set a reminder that will reach your phone as \u201cBins\ufffd\u201d");
+  assert.equal(reminderText({}), "set a reminder that will reach your phone as with no words");
+  assert.equal(actionQuestion("set_reminder", { text: "a.example" }), `Jarvis wants to set a reminder that will reach your phone as \u201ca.example\u201d. Asking because it has what looks like a web address in it. ${typeYes}`);
+  assert.ok(phoneQuestion(actionQuestion("set_reminder", { text: '"'.repeat(200), repeat: "weekdays", urgent: true })).length <= 500);
+});
+
+test("Jarvis gives the hub's server settings JARVIS_REMINDER_YES, which both engines read", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.match(source, /const hubFirst = config\.hubToken === null \? undefined : \{ \.\.\.hubServerFor\([^)]*\), \.\.\.\(config\.lockdown === true \? \{ lockdown: true \} : \{\}\), \.\.\.\(config\.reminderYes === true \? \{ reminderYes: true \} : \{\}\) \};/);
 });

@@ -749,3 +749,11 @@ test("JARVIS_SKIP_THINKING is left out unless it's on, with either engine", () =
   }
   for (const value of ["yes", "On", "true"]) assert.throws(() => readConfig({ ...base, JARVIS_ENGINE: "api", JARVIS_SKIP_THINKING: value }), { message: `JARVIS_SKIP_THINKING must be on or off, not "${value}"` });
 });
+
+test("JARVIS_REMINDER_YES is off unless set to lures, which needs the hub's actions", () => {
+  const actions = { ...base, JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
+  for (const value of [undefined, "", "off"]) assert.equal("reminderYes" in readConfig({ ...actions, JARVIS_REMINDER_YES: value }), false);
+  assert.equal(readConfig({ ...actions, JARVIS_REMINDER_YES: " lures " }).reminderYes, true);
+  for (const value of ["on", "Lures", "all"]) assert.throws(() => readConfig({ ...actions, JARVIS_REMINDER_YES: value }), { message: `JARVIS_REMINDER_YES must be off or lures, not "${value}"` });
+  assert.throws(() => readConfig({ ...base, JARVIS_REMINDER_YES: "lures" }), { message: "JARVIS_REMINDER_YES is lures, but JARVIS_HUB_ACTIONS is off, and only the actions let him set reminders. Turn that on, or set JARVIS_REMINDER_YES=off" });
+});

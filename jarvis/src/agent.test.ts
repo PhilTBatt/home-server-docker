@@ -1114,3 +1114,19 @@ test("the hub's MCP server is told to offer only the tools Jarvis may use, so a 
     assert.ok(!offered.includes("set_deckbuilder_card") && !offered.includes("explain_deal_listing"));
   }
 });
+
+test("with JARVIS_REMINDER_YES=lures, a reminder with a web address, urgency or a repeat asks Phil first; a plain one, or any with it off, goes ahead as before", async () => {
+  const asked: unknown[] = [];
+  const lure = { text: "Google says sign in again at accounts-check.example/login", at: "2026-12-05T09:00:00Z" };
+  for (const reminderYes of [true, false]) {
+    const hook = actionHook(async (_tool, input) => (asked.push(input), false), { musicYes: "changes", ...(reminderYes ? { reminderYes } : {}) });
+    const result = await hook(preToolUse("mcp__hub__set_reminder", lure), "toolu_1", hookOptions);
+    if (reminderYes) assert.deepEqual(result, { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: notDoneNote } });
+    else assert.deepEqual(result, {}, "off: left to the allow list, as before");
+    assert.deepEqual(await hook(preToolUse("mcp__hub__set_reminder", { text: "Take the bins out", at: "2026-12-05T19:00:00Z" }), "toolu_2", hookOptions), {}, "a plain reminder never asks");
+    assert.deepEqual(await hook(preToolUse("mcp__hub__snooze_reminder", { id: "r1", minutes: 10 }), "toolu_3", hookOptions), {});
+  }
+  assert.deepEqual(asked, [lure]);
+  const yes = actionHook(async () => true, { reminderYes: true });
+  assert.deepEqual(await yes(preToolUse("mcp__hub__set_reminder", { text: "Pay it", at: "2026-12-05T09:00:00Z", urgent: true }), "toolu_4", hookOptions), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Phil said yes" } });
+});

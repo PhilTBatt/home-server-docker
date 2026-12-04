@@ -29,7 +29,7 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
@@ -60,7 +60,27 @@ export function isHubAction(name: string): boolean {
   return hubActionTools.includes(name);
 }
 
-export function needsHubYes(server: Pick<HubServer, "musicYes"> | undefined, name: string): boolean {
+export function lureText(text: string): string {
+  return text.normalize("NFKC").replace(new RegExp(hiddenCharacters.source, "gu"), "").replace(/[\u3002\uff0e\uff61]/g, ".").replace(/\.\p{M}+/gu, ".");
+}
+
+export function looksLikeAddress(text: string): boolean {
+  const plain = lureText(text);
+  return /https?:|www\./i.test(plain) || /(?<![\p{N}.])\p{N}{1,3}(?:\.\p{N}{1,3}){3}(?![\p{N}])/u.test(plain) || /[\p{L}\p{N}-]\.(?:xn--[\p{L}\p{N}-]+|\p{L}{2,})(?:[/:?#]|(?![\p{L}\p{N}-]))/u.test(plain);
+}
+
+export function reminderLure(input: unknown): string[] {
+  const fields = fieldsOf(input);
+  const text = typeof fields.text === "string" ? fields.text : "";
+  return [
+    ...(looksLikeAddress(text) ? ["it has what looks like a web address in it"] : []),
+    ...(fields.urgent === true ? ["it's urgent, so it gets through bedtime"] : []),
+    ...(typeof fields.repeat === "string" ? [`it repeats ${fields.repeat}`] : []),
+  ];
+}
+
+export function needsHubYes(server: Pick<HubServer, "musicYes" | "reminderYes"> | undefined, name: string, input?: unknown): boolean {
+  if (name === "set_reminder") return server?.reminderYes === true && reminderLure(input).length > 0;
   if (!isHubAction(name)) return false;
   return !hubMusicControls.includes(name) || (server?.musicYes ?? defaultMusicYes) === "all";
 }
@@ -272,6 +292,7 @@ export function actionQuestion(name: string, input: unknown): string {
     party_skip_vote: "vote to skip the song playing at the party (once enough votes are in, it skips)",
     make_wall_page: pageAfterOutsideText(input),
     look_up: lookUpAfterOutsideText(input),
+    set_reminder: reminderText(input),
   };
   if (name === "request_media") {
     const question = mediaText(input);
@@ -279,6 +300,13 @@ export function actionQuestion(name: string, input: unknown): string {
   }
   const music = name.startsWith("spotify_") ? (musicText(name, input) ?? "change Spotify with details the hub won't accept") : undefined;
   return `Jarvis wants to ${what[name] ?? music ?? `use ${name}`}. ${typeYes}`;
+}
+
+export function reminderText(input: unknown): string {
+  const fields = fieldsOf(input);
+  const text = typeof fields.text === "string" ? `\u201c${[...fields.text.replace(/\s+/g, " ").trim()].slice(0, 200).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no words";
+  const why = reminderLure(input);
+  return `set a reminder that will reach your phone as ${text}${why.length === 0 ? "" : `. Asking because ${why.join(", and ")}`}`;
 }
 
 export function lookUpAfterOutsideText(input: unknown): string {

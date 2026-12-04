@@ -187,6 +187,6 @@ export function withLookUp(tools: BrainTools, lookUpTool: LookUpTool | undefined
   return {
     definitions: [...tools.definitions.filter((tool) => tool.name !== lookUpToolName), lookUpToolDefinition],
     run: (name, input) => (name === lookUpToolName ? lookUpTool.run(input) : tools.run(name, input)),
-    needsYes: (name) => tools.needsYes?.(name) === true,
+    needsYes: (name, input) => tools.needsYes?.(name, input) === true,
   };
 }

@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import type { BrainTools } from "./brain-tools.js";
 import { connectOverStdio, hubStartMs, startHubTools, withHubTools, type HubConnection } from "./hub-client.js";
-import { hubProblemNote } from "./hub-tools.js";
+import { hubProblemNote, needsHubYes } from "./hub-tools.js";
+import { createLookUpTool, withLookUp } from "./look-up-tool.js";
 import { hubActionToolNames, hubReadToolNames, standInHubFile, type HubCall } from "./stand-in-hub.js";
 
 const server = { command: "node", args: ["/mcp/dist/server.js"], token: "hub-token" };
@@ -259,6 +260,21 @@ test("combined with the brain tools, only the hub's own actions need a yes, and 
   assert.equal(noAsking.needsYes?.("scan_library"), false);
 });
 
+test("on the plain API engine a reminder's words reach the lure check through both wrappers, so a lure still asks first", () => {
+  const brain: BrainTools = { definitions: [{ name: "read_file", description: "Read.", input_schema: { type: "object" } }], run: async () => ({ content: "", isError: false }) };
+  const server = { reminderYes: true };
+  const hub = {
+    definitions: [{ name: "set_reminder", description: "", input_schema: { type: "object" } }],
+    run: async () => ({ content: "", isError: false }),
+    needsYes: (name: string, input?: unknown) => needsHubYes(server, name, input),
+    close: async () => {},
+  };
+  const lookUp = createLookUpTool({ helper: async () => { throw new Error("not used"); }, now: () => 0 });
+  const tools = withLookUp(withHubTools(brain, hub), lookUp);
+  assert.equal(tools.needsYes?.("set_reminder", { text: "Sign in at accounts-check.example/login" }), true);
+  assert.equal(tools.needsYes?.("set_reminder", { text: "Take the bins out" }), false);
+});
+
 test("over a real pipe with the actions on, the MCP server is started with them and lists all ten", async () => {
   const dir = await mkdtemp(join(tmpdir(), "jarvis-hub-actions-"));
   try {
@@ -290,4 +306,15 @@ test("set_reminder reaches Claude with the MCP server's own schema, wait (office
   const tools = await startHubTools({ ...server, actions: true }, () => assert.fail("no note expected"), async () => lister.connection);
   assert.deepEqual(tools?.definitions.find((tool) => tool.name === "set_reminder")?.input_schema, schema);
   assert.equal(tools?.needsYes?.("set_reminder"), false);
+});
+
+test("the plain API engine's hub tools pass a tool's input to the yes check, so a reminder that looks like a lure asks with JARVIS_REMINDER_YES=lures", async () => {
+  const listed = ["set_reminder", "snooze_reminder"].map((name) => ({ name, inputSchema: { type: "object" } }));
+  const lister = fakeConnection({ listTools: async () => ({ tools: listed }) });
+  const lure = { text: "sign in at accounts-check.example/login" };
+  const plain = { text: "Bins" };
+  const asking = await startHubTools({ ...server, actions: true, reminderYes: true }, () => assert.fail("no note expected"), async () => lister.connection);
+  assert.deepEqual([asking?.needsYes?.("set_reminder", lure), asking?.needsYes?.("set_reminder", plain), asking?.needsYes?.("snooze_reminder", lure)], [true, false, false]);
+  const off = await startHubTools({ ...server, actions: true }, () => assert.fail("no note expected"), async () => lister.connection);
+  assert.equal(off?.needsYes?.("set_reminder", lure), false);
 });

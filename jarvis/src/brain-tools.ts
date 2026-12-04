@@ -15,7 +15,7 @@ export type ToolOutcome = { content: string; isError: boolean; refused?: true };
 export type BrainTools = {
   definitions: ToolDefinition[];
   run(name: string, input: unknown): Promise<ToolOutcome>;
-  needsYes?(name: string): boolean;
+  needsYes?(name: string, input?: unknown): boolean;
 };
 
 export const brainToolDefinitions: ToolDefinition[] = [

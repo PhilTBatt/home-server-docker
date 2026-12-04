@@ -70,12 +70,12 @@ type Pending = {
 
 export const noYesNeeded = "Playback controls don't need Phil's yes";
 
-export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes">): HookCallback {
+export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes">): HookCallback {
   return async (input) => {
     if (input.hook_event_name !== "PreToolUse" || !input.tool_name.startsWith(hubToolPrefix)) return {};
     const tool = input.tool_name.slice(hubToolPrefix.length);
-    if (!isHubAction(tool)) return {};
-    if (!needsHubYes(hub, tool)) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: noYesNeeded } };
+    if (!isHubAction(tool) && !needsHubYes(hub, tool, input.tool_input)) return {};
+    if (!needsHubYes(hub, tool, input.tool_input)) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: noYesNeeded } };
     const yes = await confirm(tool, input.tool_input).catch(() => false);
     return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: yes ? "allow" : "deny", permissionDecisionReason: yes ? "Phil said yes" : notDoneNote } };
   };

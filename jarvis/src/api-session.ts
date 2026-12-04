@@ -200,7 +200,7 @@ export function startApiSession(settings: ApiSettings, send: SendRequest = askDi
           if (closed) throw new Error(closedMessage);
           stats.toolUses++;
           listener.tool?.(call.name, call.input);
-          const yes = settings.tools.needsYes?.(call.name) === true ? ((await listener.confirm?.(call.name, call.input).catch(() => false)) ?? false) : true;
+          const yes = settings.tools.needsYes?.(call.name, call.input) === true ? ((await listener.confirm?.(call.name, call.input).catch(() => false)) ?? false) : true;
           if (closed) throw new Error(closedMessage);
           const outcome: ToolOutcome = yes ? await settings.tools.run(call.name, call.input) : { content: notDoneNote, isError: true, refused: true };
           if (outcome.refused) stats.refusedTools.push(call.name);

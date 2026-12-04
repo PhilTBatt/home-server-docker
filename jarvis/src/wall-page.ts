@@ -303,7 +303,7 @@ export function withPageTool(tools: BrainTools, maker: PageMaker | undefined, re
   return {
     definitions: [...tools.definitions.filter((tool) => tool.name !== pageToolName), pageToolDefinition(maker.web)],
     run: (name, input) => (name === pageToolName ? maker.run(input, record, gate) : tools.run(name, input)),
-    needsYes: (name) => tools.needsYes?.(name) === true,
+    needsYes: (name, input) => tools.needsYes?.(name, input) === true,
   };
 }
 
