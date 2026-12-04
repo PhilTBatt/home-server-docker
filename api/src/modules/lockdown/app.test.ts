@@ -3,14 +3,18 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
-import { buildApp } from "../../app.js";
+import { buildApp, wallTokenRoutes } from "../../app.js";
 import { readConfig, type Config } from "../../config.js";
 import { createLoginSessions } from "../auth/sessions.js";
 import { createChores, choresLockedWhy, holdWaitingChores, pauseChoresWith } from "../chores/chores.js";
 import { clearOnNtfy, lockWith, lockedNtfyWhy, postToNtfy, sendToNtfy } from "../notify/notifier.js";
 import { createLockdown, lockdownPath, type Lockdown } from "./lockdown.js";
 import { noPin, phoneOnly, pinShut, sessionsNeeded, switchedOff, wrongPin, wrongYes } from "./routes.js";
-import { wallLockedOut } from "./gate.js";
+import { lockedWallReads, wallLockedOut } from "./gate.js";
+import { gameWallRead } from "../games/routes.js";
+import { notebookPhotoRead, wallReads } from "../wall/routes.js";
+import { canvasPictureRead, canvasWallReads } from "../canvas/routes.js";
+import { claudePageWallReach } from "../canvas/page-routes.js";
 
 const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
 const wallToken = "test-wall-token-0123456789abcdef0123";
@@ -255,4 +259,61 @@ test("on a lock the chores already waiting for the runner are moved aside, so no
   await lockdown.lock("phone", new Date());
   assert.deepEqual((await readdir(join(dir, "requests"))).sort(), [".held-0123456789abcdef", "0123456789abcdef.facts"]);
   assert.equal(await holdWaitingChores(join(dir, "missing")), 0);
+});
+
+test("while locked the wall's token can't read notebook photos either, by its header or its cookie; the hub's token still can", async () => {
+  const { lockdown } = await madeLockdown();
+  const photo = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const notebook = { photo: async (id: string) => (id === "0123456789abcdef" ? photo : null), list: async () => [], load: async () => undefined };
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on" });
+  const app = await buildApp({ logger: false, config, lockdown, notebook: notebook as never });
+  const url = "/notebook/photos/0123456789abcdef";
+  assert.equal((await app.inject({ method: "GET", url, headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 200, "open, the wall reads it as before");
+  await lockdown.lock("voice", new Date());
+  const header = await app.inject({ method: "GET", url, headers: { authorization: `Bearer ${wallToken}` } });
+  assert.deepEqual([header.statusCode, header.json()], [423, wallLockedOut]);
+  assert.equal((await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } })).statusCode, 423);
+  assert.equal((await app.inject({ method: "GET", url, headers: bearer })).statusCode, 200);
+});
+
+function routesOf(printed: string): [string, string][] {
+  const found: [string, string][] = [];
+  const above: string[] = [];
+  for (const line of printed.split("\n")) {
+    const parts = /^((?:[│ ] {3})*)[├└]── (.*?)(?: \(([A-Z, ]+)\))?$/.exec(line);
+    if (parts === null) continue;
+    above.length = parts[1].length / 4;
+    above.push(parts[2]);
+    for (const method of (parts[3] ?? "").split(", ")) if (method !== "" && method !== "HEAD") found.push([method, above.join("")]);
+  }
+  return found;
+}
+
+test("while locked every route the wall's token can read gets the 423 but GET /wall and GET /wall/jarvis, found by sending it to every route the API has, the cards, pictures and pages from Claude included", async () => {
+  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, gameWallRead])].sort());
+  for (const route of lockedWallReads) assert.ok(wallTokenRoutes.has(route), route);
+  const { lockdown } = await madeLockdown();
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_GAMES: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });
+  const app = await buildApp({ logger: false, config, lockdown, claudePagesFolder: await mkdtemp(join(tmpdir(), "lockdown-pages-")) });
+  await app.ready();
+  const routes = routesOf(app.printRoutes({ commonPrefix: false }));
+  assert.ok(routes.length > 300, `only ${routes.length} routes were read from printRoutes`);
+  const urlOf = (path: string) => path.replace(/:[A-Za-z]+/g, "0").replace(/\*/g, "x");
+  const wall = { authorization: `Bearer ${wallToken}` };
+  const reached = new Set<string>();
+  for (const [method, path] of routes) {
+    const url = urlOf(path);
+    if ((await app.inject({ method: method as never, url })).statusCode !== 401) continue;
+    if ((await app.inject({ method: method as never, url, headers: wall })).statusCode !== 401) reached.add(`${method} ${path.replace(/(.)\/$/, "$1")}`);
+  }
+  assert.deepEqual([...reached].sort(), [...wallTokenRoutes, ...canvasWallReads, canvasPictureRead, ...claudePageWallReach].sort(), "a new route the wall's token can read must be added to wallTokenRoutes or the canvas's lists, and to this test");
+  await lockdown.lock("voice", new Date());
+  for (const route of reached) {
+    const [method, path] = route.split(" ") as [string, string];
+    const header = await app.inject({ method: method as never, url: urlOf(path), headers: wall });
+    const cookied = await app.inject({ method: method as never, url: urlOf(path), cookies: { wall_token: wallToken } });
+    if (lockedWallReads.has(route)) assert.deepEqual([header.statusCode, cookied.statusCode], [200, 200], route);
+    else assert.deepEqual([header.statusCode, header.json(), cookied.statusCode], [423, wallLockedOut, 423], route);
+  }
+  await app.close();
 });

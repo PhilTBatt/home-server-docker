@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
-import { createLockdown, hashPin, lockdownPath, lockedNote, mostWrongPins, mostWrongUndos, pinLockoutMs, readSaved, undoAskMs, undoneNote, unsavedNote } from "./lockdown.js";
+import { createLockdown, hashPin, lockdownPath, lockedNote, mostWrongPins, pinSetNote, mostWrongUndos, pinLockoutMs, readSaved, undoAskMs, undoneNote, unsavedNote } from "./lockdown.js";
 
 const at = new Date("2026-11-30T21:00:00.000Z");
 const pin = "246810";
@@ -95,7 +95,7 @@ test("undo needs a fresh yes asked by the same login, once, within two minutes",
   assert.equal(JSON.parse(await readFile(file, "utf8")).locked, false);
   assert.equal(await lockdown.undo("login a", asked.challenge, pin, at), "not locked");
   await settle();
-  assert.deepEqual(sent.map((one) => one.title), [lockedNote.title, undoneNote.title]);
+  assert.deepEqual(sent.map((one) => one.title), [pinSetNote.title, lockedNote.title, undoneNote.title]);
   assert.equal(undoneNote.urgent, true, "an undo Phil didn't do reaches him at once");
 });
 
@@ -248,4 +248,38 @@ test("a lock while an undo is being saved wins: it stays locked in memory and on
   await locking;
   assert.equal(lockdown.locked(), true);
   assert.equal(JSON.parse(await readFile(file, "utf8")).locked, true);
+});
+
+test("overlapping undo guesses are checked one at a time: once five are wrong, every later one is shut, even the right PIN", async () => {
+  const { lockdown } = await made();
+  await lockdown.load();
+  await lockdown.setPin(pin, null, at);
+  await lockdown.lock("voice", at);
+  const guesses: Promise<string>[] = [];
+  for (let n = 0; n < 20; n++) {
+    const asked = lockdown.askUndo("login a", at);
+    assert.ok(asked !== null);
+    guesses.push(lockdown.undo("login a", asked.challenge, n === 10 ? pin : "999999", at));
+  }
+  const answers = await Promise.all(guesses);
+  assert.deepEqual(answers.slice(0, mostWrongPins), Array(mostWrongPins).fill("wrong pin"));
+  assert.deepEqual(answers.slice(mostWrongPins), Array(20 - mostWrongPins).fill("pin locked out"));
+  assert.equal(lockdown.locked(), true, "the right PIN among them doesn't get through");
+});
+
+test("setting or changing the undo PIN always sends an urgent alert, so a PIN set from someone else's login can't go unseen", async () => {
+  const { lockdown, sent } = await made();
+  await lockdown.load();
+  assert.equal(await lockdown.setPin(pin, null, at), "set");
+  await settle();
+  assert.deepEqual(sent.map((one) => one.title), [pinSetNote.title]);
+  assert.equal(await lockdown.setPin("135790", "000000", at), "wrong pin");
+  await settle();
+  assert.equal(sent.length, 1, "a refused change sends nothing");
+  assert.equal(await lockdown.setPin("135790", pin, at), "set");
+  await settle();
+  assert.deepEqual(sent.map((one) => one.title), [pinSetNote.title, pinSetNote.title]);
+  assert.equal(pinSetNote.urgent, true);
+  assert.equal(pinSetNote.unbatched, true);
+  assert.doesNotMatch(JSON.stringify(sent), /246810|135790/, "never the PIN itself");
 });

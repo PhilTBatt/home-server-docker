@@ -34,6 +34,15 @@ export const lockedNote: Notification = {
   view: { label: "Open the hub", url: appLink },
 };
 
+export const pinSetNote: Notification = {
+  title: "Lockdown undo PIN set",
+  message: "The PIN that undoes a lockdown was just set or changed from a hub login. If that wasn't you, someone has a login to your hub: change the API token and sign every device out.",
+  tags: "key",
+  priority: 4,
+  urgent: true,
+  unbatched: true,
+};
+
 export const unsavedNote = " It couldn't be saved, so a restart of the API would undo it.";
 
 export const undoneNote: Notification = {
@@ -123,6 +132,12 @@ export function createLockdown(options: LockdownOptions): Lockdown {
     queue = next.catch(() => undefined);
     return next;
   };
+  let pinQueue: Promise<unknown> = Promise.resolve();
+  const onePin = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = pinQueue.then(work, work);
+    pinQueue = next.catch(() => undefined);
+    return next;
+  };
   const write = async (next: Saved): Promise<boolean> => {
     try {
       await save(options.file, `${JSON.stringify(next)}\n`);
@@ -137,7 +152,8 @@ export function createLockdown(options: LockdownOptions): Lockdown {
     void options.send(notification).catch(() => log({ event: "not sent" }, "the lockdown alert couldn't be sent"));
   };
   const view = (): LockdownView => ({ locked: state.locked, since: state.since, by: state.by, unreadable, pinSet: state.pin !== null });
-  const checkPin = async (pin: string, now: Date): Promise<"ok" | "wrong pin" | "pin locked out" | "no pin"> => {
+  const checkPin = (pin: string, now: Date): Promise<"ok" | "wrong pin" | "pin locked out" | "no pin"> => onePin(() => checkPinNow(pin, now));
+  const checkPinNow = async (pin: string, now: Date): Promise<"ok" | "wrong pin" | "pin locked out" | "no pin"> => {
     if (now.getTime() < pinsShutUntil) return "pin locked out";
     const kept = state.pin;
     if (kept === null) return "no pin";
@@ -245,6 +261,7 @@ export function createLockdown(options: LockdownOptions): Lockdown {
         if (!(await write({ ...state, pin: made }))) return "not saved";
         state = { ...state, pin: made };
         log({ event: "pin set" }, "the undo PIN was set from the phone");
+        tell(pinSetNote);
         return "set";
       });
     },

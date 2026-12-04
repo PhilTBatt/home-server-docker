@@ -1,7 +1,7 @@
 # 0148. Lockdown
 
 - Date: 2026-11-30
-- Status: accepted; locking with no yes replaced by 0175 while LOCKDOWN_CONFIRM is on
+- Status: accepted; locking with no yes replaced by 0175 while LOCKDOWN_CONFIRM is on; undo PINs are checked one at a time, setting the PIN alerts the phone whenever an ntfy topic is set, and the wall's 423 covers every wall-token route (patch 181)
 
 ## Context
 Phil wanted one move that puts the hub into a safe state at once, for a leaked key, a crowded room or a scare: "Jarvis, lockdown", or a button in the phone app. Undoing it needs a yes from the phone, because a voice in the room could be anyone's. It changes who can reach what, it mutes the microphone from a new place, it adds a new urgent phone alert, and it adds a way for the hub to suggest something on its own, so it's security-sensitive.
