@@ -1,7 +1,7 @@
-export const jarvisLogs = ["answers", "look-ups"] as const;
+export const jarvisLogs = ["answers", "look-ups", "cant-do"] as const;
 export type JarvisLog = (typeof jarvisLogs)[number];
 export type LogSize = { lines: number; bytes: number; oldest: string | null };
-export type JarvisReport = { answers: LogSize | null; lookUps: LogSize | null; forgot: JarvisLog[] };
+export type JarvisReport = { answers: LogSize | null; lookUps: LogSize | null; cantDo?: LogSize | null; forgot: JarvisLog[] };
 export type JarvisLogDesk = {
   report(report: JarvisReport, now: Date): { forget: JarvisLog[] };
   size(log: JarvisLog): { size: LogSize | null; at: string } | null;
@@ -31,17 +31,19 @@ function readSize(value: unknown): LogSize | null | undefined {
 }
 
 export function readReport(body: unknown): JarvisReport | null {
-  if (!isObject(body) || Object.keys(body).sort().join(",") !== "answers,forgot,lookUps") return null;
+  const keys = isObject(body) ? Object.keys(body).sort().join(",") : "";
+  if (!isObject(body) || (keys !== "answers,forgot,lookUps" && keys !== "answers,cantDo,forgot,lookUps")) return null;
   const answers = readSize(body.answers);
   const lookUps = readSize(body.lookUps);
-  if (answers === undefined || lookUps === undefined || !Array.isArray(body.forgot) || body.forgot.length > jarvisLogs.length) return null;
+  const cantDo = "cantDo" in body ? readSize(body.cantDo) : null;
+  if (answers === undefined || lookUps === undefined || cantDo === undefined || !Array.isArray(body.forgot) || body.forgot.length > jarvisLogs.length) return null;
   const forgot: JarvisLog[] = [];
   for (const one of body.forgot) {
     const log = jarvisLogs.find((name) => name === one);
     if (log === undefined || forgot.includes(log)) return null;
     forgot.push(log);
   }
-  return { answers, lookUps, forgot };
+  return { answers, lookUps, ...("cantDo" in body ? { cantDo } : {}), forgot };
 }
 
 export function createJarvisLogDesk(): JarvisLogDesk {
@@ -53,6 +55,8 @@ export function createJarvisLogDesk(): JarvisLogDesk {
       const at = now.toISOString();
       sizes.set("answers", { size: report.answers, at });
       sizes.set("look-ups", { size: report.lookUps, at });
+      if (report.cantDo !== undefined) sizes.set("cant-do", { size: report.cantDo, at });
+      else sizes.delete("cant-do");
       return { forget: jarvisLogs.filter((log) => pending.has(log)) };
     },
     size: (log) => sizes.get(log) ?? null,

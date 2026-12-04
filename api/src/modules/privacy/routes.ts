@@ -11,7 +11,7 @@ export const noStore = { error: "There's no store with that id" };
 export const cantForget = { error: "That store can't be forgotten from here: its card says why" };
 export const stillWaiting = { error: "Jarvis was already asked to forget it: he does at his next report" };
 export const notForgotten = { error: "It couldn't be forgotten: check the API's data folder is there and the API may write to it, then try again" };
-export const reportShape = { error: "Send { answers, lookUps, forgot }: each log's lines, bytes and oldest, or null, and the logs just forgotten" };
+export const reportShape = { error: "Send { answers, lookUps, forgot }, and cantDo if he keeps the can't-do list: each log's lines, bytes and oldest, or null, and the logs just forgotten" };
 
 export const privacy: FastifyPluginAsync<{ stores?: PrivacyStores; forget: boolean; jarvis?: JarvisLogDesk; guest: () => boolean; now?: () => Date }> = async (app, options) => {
   const now = options.now ?? (() => new Date());

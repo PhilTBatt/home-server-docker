@@ -106,3 +106,31 @@ test("the hub's reply is read strictly: only the two logs, and anything else is 
     globalThis.fetch = realFetch;
   }
 });
+
+test("with the can't-do list on, its size goes with the logs and it can be forgotten the same way; without it, the report is as before", async () => {
+  const sent: PrivacyReport[] = [];
+  const forgotten: string[] = [];
+  const notes: string[] = [];
+  const asks: PrivacyLog[][] = [["cant-do"], []];
+  const watch = watchPrivacy({
+    files: { answers: "/made-up/answers.jsonl", "look-ups": "/made-up/look-ups.jsonl", "cant-do": "/made-up/cant-do.jsonl" },
+    size: async (file) => (file.endsWith("cant-do.jsonl") ? { lines: forgotten.length > 0 ? 0 : 3, bytes: forgotten.length > 0 ? 0 : 300, oldest: "2026-12-02T07:00:00.000Z" } : null),
+    forget: async (file) => void forgotten.push(file),
+    send: async (report) => {
+      sent.push(report);
+      return asks.shift() ?? [];
+    },
+    note: (line) => void notes.push(line),
+    everyMs: 60_000,
+  });
+  await watch.told();
+  watch.close();
+  assert.deepEqual(sent[0], { answers: null, lookUps: null, cantDo: { lines: 3, bytes: 300, oldest: "2026-12-02T07:00:00.000Z" }, forgot: [] });
+  assert.deepEqual(forgotten, ["/made-up/cant-do.jsonl"]);
+  assert.deepEqual(notes, ["forgot his can't-do list, after a yes on the phone"]);
+  const plain: PrivacyReport[] = [];
+  const without = watchPrivacy({ files: { answers: "/a", "look-ups": "/b" }, size: async () => null, forget: async () => {}, send: async (report) => (plain.push(report), ["cant-do"]), note: () => {}, everyMs: 60_000 });
+  await without.told();
+  without.close();
+  assert.ok(!("cantDo" in plain[0]), "no new key for a hub or Jarvis without it");
+});

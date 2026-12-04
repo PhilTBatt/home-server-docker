@@ -56,13 +56,19 @@ export const guidesNoForget = "They're your own guide prices from searches.json:
 export const notebookNoForget = "It's your own record of boards, prints and experiments: delete an entry from the Lab tab, and copies sent to the brain stay there";
 export const diaryNoForget = "The diary's notes are in the brain's inbox, and the hub never deletes a note there: file or delete them in the brain yourself";
 
+const jarvisRows: Record<JarvisLog, { id: string; title: string; holds: string; kept: string }> = {
+  answers: { id: "jarvis-answers", title: "Jarvis's answer log", holds: "A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words", kept: "Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)" },
+  "look-ups": { id: "jarvis-look-ups", title: "Jarvis's look-up log", holds: "A line per look-up: the question that was sent, the sites it used and what went wrong; never the answer", kept: "Until it's forgotten; past 1 MB only its newest 500 KB is kept (jarvis/data/look-ups.jsonl)" },
+  "cant-do": { id: "jarvis-cant-do", title: "Jarvis's can't-do list", holds: "A line for each thing he couldn't do, misheard or that failed: when, what you asked in your own words and what he said, cut at 300 characters", kept: "Until it's forgotten here or cleared by voice: it isn't trimmed (jarvis/data/cant-do.jsonl)" },
+};
+
 function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
-  const answers = log === "answers";
+  const row = jarvisRows[log];
   return {
-    id: answers ? "jarvis-answers" : "jarvis-look-ups",
-    title: answers ? "Jarvis's answer log" : "Jarvis's look-up log",
-    holds: answers ? "A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words" : "A line per look-up: the question that was sent, the sites it used and what went wrong; never the answer",
-    kept: answers ? "Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)" : "Until it's forgotten; past 1 MB only its newest 500 KB is kept (jarvis/data/look-ups.jsonl)",
+    id: row.id,
+    title: row.title,
+    holds: row.holds,
+    kept: row.kept,
     place: "jarvis",
     async count() {
       const told = desk.size(log);
@@ -384,6 +390,6 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       },
     });
   }
-  if (jarvis !== undefined) stores.push(jarvisStore(jarvis, "answers"), jarvisStore(jarvis, "look-ups"));
+  if (jarvis !== undefined) stores.push(jarvisStore(jarvis, "answers"), jarvisStore(jarvis, "look-ups"), jarvisStore(jarvis, "cant-do"));
   return stores;
 }

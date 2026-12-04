@@ -52,7 +52,7 @@ import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord,
 import { setVolume } from "./sound-card.js";
 import { fileVolumes } from "./volumes.js";
 import { loadWhatsNew } from "./whats-new.js";
-import { cantDoStore } from "./cant-do.js";
+import { cantDoFile, cantDoStore } from "./cant-do.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
@@ -140,7 +140,7 @@ try {
   const timingsBook = config.timings === true && config.hubToken !== null ? createTimingsBook() : undefined;
   if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
   timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
-  privacyWatch = config.privacy === true && config.hubToken !== null ? watchPrivacy({ files: { answers: answerLogFile, "look-ups": lookUpLogFile }, send: privacyToHub(config.hubToken), note: noteLine }) : undefined;
+  privacyWatch = config.privacy === true && config.hubToken !== null ? watchPrivacy({ files: { answers: answerLogFile, "look-ups": lookUpLogFile, ...(config.cantDo === true ? { "cant-do": cantDoFile } : {}) }, send: privacyToHub(config.hubToken), note: noteLine }) : undefined;
   patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);

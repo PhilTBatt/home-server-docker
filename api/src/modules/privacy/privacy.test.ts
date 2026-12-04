@@ -219,3 +219,21 @@ test("what was played at parties is listed with PARTY on, counted from its own f
   assert.deepEqual([saved.games.length, saved.played], [1, []]);
   assert.equal((await party.view(now)).playing, null);
 });
+
+test("a Jarvis that keeps the can't-do list reports it too, and it's listed and forgotten like his logs; one that doesn't leaves no row", async () => {
+  const { app } = await appWith(forgetting);
+  const report = (body: unknown) => app.inject({ method: "POST", url: "/privacy/jarvis", headers: hub, payload: body as Record<string, unknown> });
+  const rowOf = async () => (await app.inject({ url: "/privacy", headers: hub })).json().stores.find((row: { id: string }) => row.id === "jarvis-cant-do");
+  assert.deepEqual((await report({ answers: null, lookUps: null, forgot: [] })).json(), { forget: [] });
+  assert.equal(await rowOf(), undefined, "not shown for a Jarvis without it");
+  const sizes = { answers: null, lookUps: null, cantDo: { lines: 3, bytes: 300, oldest: "2026-12-02T07:00:00.000Z" }, forgot: [] };
+  assert.deepEqual((await report(sizes)).json(), { forget: [] });
+  const row = await rowOf();
+  assert.deepEqual([row.title, row.items, row.place, row.forget], ["Jarvis's can't-do list", 3, "jarvis", "yes"]);
+  assert.match(row.holds, /in your own words/);
+  const asked = await app.inject({ method: "POST", url: "/privacy/jarvis-cant-do/forget", cookies: phone, payload: { yes: "jarvis-cant-do" } });
+  assert.equal(asked.json().done, "asked");
+  assert.deepEqual((await report(sizes)).json(), { forget: ["cant-do"] });
+  assert.deepEqual((await report({ ...sizes, cantDo: { lines: 0, bytes: 0, oldest: null }, forgot: ["cant-do"] })).json(), { forget: [] });
+  for (const bad of [{ ...sizes, cantDo: { lines: -1, bytes: 0, oldest: null } }, { ...sizes, cantDo: "lots" }, { ...sizes, forgot: ["cant-do", "cant-do"] }]) assert.equal((await report(bad)).statusCode, 400, JSON.stringify(bad));
+});

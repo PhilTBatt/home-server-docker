@@ -4,10 +4,13 @@ import { createInterface } from "node:readline";
 import { hubApiUrl } from "./hub-tools.js";
 import { inTurn } from "./private-file.js";
 
-export const privacyLogs = ["answers", "look-ups"] as const;
+export const privacyLogs = ["answers", "look-ups", "cant-do"] as const;
 export type PrivacyLog = (typeof privacyLogs)[number];
 export type LogSize = { lines: number; bytes: number; oldest: string | null };
-export type PrivacyReport = { answers: LogSize | null; lookUps: LogSize | null; forgot: PrivacyLog[] };
+export type PrivacyReport = { answers: LogSize | null; lookUps: LogSize | null; cantDo?: LogSize | null; forgot: PrivacyLog[] };
+export type PrivacyFiles = { answers: string; "look-ups": string; "cant-do"?: string };
+
+const logNames: Record<PrivacyLog, string> = { answers: "answer log", "look-ups": "look-up log", "cant-do": "can't-do list" };
 export type PrivacySend = (report: PrivacyReport, signal: AbortSignal) => Promise<PrivacyLog[]>;
 export type PrivacyWatch = { told(): Promise<void>; close(): void };
 
@@ -87,7 +90,7 @@ export function privacyToHub(token: string, url = hubApiUrl): PrivacySend {
   };
 }
 
-export function watchPrivacy(options: { files: Record<PrivacyLog, string>; send: PrivacySend; note: (line: string) => void; size?: (file: string) => Promise<LogSize | null>; forget?: (file: string) => Promise<void>; everyMs?: number; timeoutMs?: number }): PrivacyWatch {
+export function watchPrivacy(options: { files: PrivacyFiles; send: PrivacySend; note: (line: string) => void; size?: (file: string) => Promise<LogSize | null>; forget?: (file: string) => Promise<void>; everyMs?: number; timeoutMs?: number }): PrivacyWatch {
   const size = options.size ?? logSize;
   const forget = options.forget ?? forgetLog;
   const closing = new AbortController();
@@ -105,7 +108,8 @@ export function watchPrivacy(options: { files: Record<PrivacyLog, string>; send:
   };
 
   const once = async (): Promise<boolean> => {
-    const report: PrivacyReport = { answers: await measured(options.files.answers), lookUps: await measured(options.files["look-ups"]), forgot };
+    const cantDo = options.files["cant-do"];
+    const report: PrivacyReport = { answers: await measured(options.files.answers), lookUps: await measured(options.files["look-ups"]), ...(cantDo === undefined ? {} : { cantDo: await measured(cantDo) }), forgot };
     let asked: PrivacyLog[];
     try {
       asked = await options.send(report, AbortSignal.any([closing.signal, AbortSignal.timeout(options.timeoutMs ?? privacyTimeoutMs)]));
@@ -120,12 +124,14 @@ export function watchPrivacy(options: { files: Record<PrivacyLog, string>; send:
     failing = null;
     forgot = [];
     for (const log of asked) {
+      const file = options.files[log];
+      if (file === undefined) continue;
       try {
-        await forget(options.files[log]);
+        await forget(file);
         forgot.push(log);
-        options.note(log === "answers" ? "forgot his answer log, after a yes on the phone" : "forgot his look-up log, after a yes on the phone");
+        options.note(`forgot his ${logNames[log]}, after a yes on the phone`);
       } catch {
-        options.note(log === "answers" ? "couldn't forget his answer log; the hub asks again" : "couldn't forget his look-up log; the hub asks again");
+        options.note(`couldn't forget his ${logNames[log]}; the hub asks again`);
       }
     }
     return forgot.length > 0;
