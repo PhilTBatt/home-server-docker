@@ -21,6 +21,7 @@ import { loadParts, showParts } from "./parts-card.js";
 import { loadParty, showParty } from "./party-card.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
+import { showBoardCard } from "./board-card.js";
 import { trainCardShown } from "./office-day.js";
 import { waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -169,6 +170,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [wand]
  * @property {boolean} [touch]
  * @property {boolean} [cast]
+ * @property {boolean} [stationBoards]
  */
 
 /**
@@ -2524,6 +2526,7 @@ function showHome(features) {
   showParty(features.party === true);
   showCanvasCard(features.canvas === true);
   showClaudePages(features.canvasPages === true);
+  showBoardCard(features.stationBoards === true);
   todayCard.hidden = features.events !== true;
   playTimeOn = null;
   commuteCard.hidden = features.commute !== true;

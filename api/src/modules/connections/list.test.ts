@@ -65,6 +65,8 @@ test("with every switch off, every connection says it's off; each one's own swit
   assert.deepEqual(on({ CHORES: "on", UPDATE_WATCH: "on" }), ["dockerhub", "ghcr"]);
   assert.deepEqual(on({ FORECAST: "on", FORECAST_LATITUDE: "51.50", FORECAST_LONGITUDE: "-0.12" }), ["openmeteo"]);
   assert.deepEqual(on({ PLANES: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" }), ["planes"]);
+  assert.deepEqual(on({ STATION_BOARDS: "on", RAIL_DATA_KEY: "made-up-key", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/made-up-board" }), ["trains"], "any station's board uses the train times' connection");
+  assert.ok(connectionList.find((one) => one.id === "trains")?.switches.includes("STATION_BOARDS"));
 });
 
 test("every outside address written in the API's code belongs to a listed connection, so a new one can't be missed", () => {

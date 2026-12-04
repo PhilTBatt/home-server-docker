@@ -68,10 +68,11 @@ export const wallPages: readonly WallPage[] = [
   { id: "party", title: "Party mode", say: ["party mode", "show me party mode", "show me the party", "it's party time"] },
   { id: "canvas", title: "From Claude", say: [] },
   { id: "claudepage", title: "A page from Claude", say: [] },
+  { id: "departures", title: "Departures", say: ["show me the departure board", "show me the departures board", "show me the departures", "show me the station board"] },
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage"];
+export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };
 

@@ -3,6 +3,7 @@ import * as z from "zod";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
 import { withPictures } from "./pictures.js";
 import { registerSpotifyActions, registerSpotifyReads } from "./spotify-tools.js";
+import { registerStationTools } from "./station-tools.js";
 
 type ReadTool = {
   name: string;
@@ -1019,6 +1020,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
     asText(query === undefined ? await get(kind === undefined ? "/notebook" : `/notebook?kind=${kind}`) : await post("/notebook/search", kind === undefined ? { query } : { query, kind })),
   );
   registerSpotifyReads(server, get);
+  registerStationTools(server, get, post, wallPages);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
   if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
   if (wallPages && voiceMore) server.registerTool(wallBackTool.name, { description: wallBackTool.description }, async () => asText(await post("/wall/page/back", { by: "jarvis" })));

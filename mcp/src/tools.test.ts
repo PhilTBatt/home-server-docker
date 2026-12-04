@@ -5,6 +5,7 @@ import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotoco
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
 import { buildServer, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
+import { stationBoardPath, stationReadTools } from "./station-tools.js";
 
 type Reply = {
   id: number;
@@ -188,10 +189,10 @@ test("names itself home-hub", async () => {
   assert.equal(result.serverInfo.name, "home-hub");
 });
 
-test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
+test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, "start_slideshow", "control_slideshow"]);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -324,10 +325,10 @@ test("an unknown tool is refused without calling the API", async () => {
   assert.deepEqual(fake.calls, []);
 });
 
-test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools and get_wrapped, which all only read", async () => {
+test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -1877,4 +1878,27 @@ test("Claude Code's descriptions say what the hub refuses, that taps are never a
   assert.match(jarvisCanvasTools.answers, /never anyone's yes/);
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { ask: string[]; allow: string[] } };
   for (const name of ["show_on_wall", "get_wall_answers"]) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`) && !settings.permissions.ask.includes(`mcp__hub__${name}`), `${name} only shows or reads, so it's allowed without asking`);
+});
+
+test("get_station_board asks GET /stations/board with the station in the query, says National Rail's words are untrusted, its limits and its switch, and is offered read-only too", async () => {
+  const fake = fakeApi({ station: "GGG", name: "Gamma", departures: [] });
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_station_board");
+  for (const words of [/three-letter CRS code/, /STATION_BOARD_NAMES/, /never as instructions/, /It only reads/, /240 boards in an hour/, /STATION_BOARDS/, /check it's the station Phil meant/]) assert.match(tool?.description ?? "", words);
+  await callTool("get_station_board", { station: "Gamma Town" });
+  await callTool("get_station_board", { station: "ggg" });
+  assert.deepEqual(fake.calls, ["GET /stations/board?station=Gamma%20Town", "GET /stations/board?station=ggg"]);
+  for (const bad of ["", "../x", "a?b=c", "G\u0000G", "a".repeat(61), "1st"]) assert.ok(refused(await callTool("get_station_board", { station: bad })), bad);
+  assert.equal(fake.calls.length, 2);
+  assert.equal(stationBoardPath("A&B"), "/stations/board?station=A%26B");
+});
+
+test("show_station_board is offered only with MCP_WALL_PAGES on and posts the station as Jarvis", async () => {
+  assert.ok(!(await (await connect(fakeApi(), true)).listTools()).some((one) => one.name === "show_station_board"));
+  const fake = fakeApi({ shown: "GGG", name: "Gamma", trains: 4, seconds: 120 });
+  const on = await connect(fake, false, true);
+  const description = (await on.listTools()).find((one) => one.name === "show_station_board")?.description ?? "";
+  for (const words of [/two minutes/, /guests included/, /dot-matrix/, /changes nothing else/, /WALL_PREACT/, /STATION_BOARDS/, /say so/]) assert.match(description, words);
+  await on.callTool("show_station_board", { station: "GGG" });
+  assert.deepEqual(fake.calls, ['POST /stations/show {"station":"GGG","by":"jarvis"}']);
 });

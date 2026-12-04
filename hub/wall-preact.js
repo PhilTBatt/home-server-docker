@@ -34,6 +34,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
+ * @typedef {{ drawDepartures: (box: HTMLElement, view: import("./wall-departures.js").DeparturesView) => void, forgetDepartures: (box: HTMLElement) => void }} DeparturesDrawer
  * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
@@ -308,6 +309,14 @@ export function isNotebookDrawer(views) {
  */
 export function isGoodnightDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawGoodnight?: unknown }} */ (views).drawGoodnight) === "function" && typeof (/** @type {{ forgetGoodnight?: unknown }} */ (views).forgetGoodnight) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is DeparturesDrawer}
+ */
+export function isDeparturesDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawDepartures?: unknown }} */ (views).drawDepartures) === "function" && typeof (/** @type {{ forgetDepartures?: unknown }} */ (views).forgetDepartures) === "function";
 }
 
 /**

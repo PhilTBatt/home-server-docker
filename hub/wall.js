@@ -12,7 +12,7 @@ import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -52,6 +52,7 @@ import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
 import { goodnightNote, goodnightView, isGoodnightPage } from "./wall-goodnight.js";
+import { departuresNote, departuresView, isDeparturesPage } from "./wall-departures.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
 import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
@@ -115,6 +116,7 @@ fullPages.push("lb-shown");
 fullPages.push("dw-shown");
 fullPages.push("hm-shown");
 fullPages.push("sm-shown");
+fullPages.push("sbd-shown");
 fullPages.push("gn-shown");
 fullPages.push("msn-shown");
 fullPages.push("rt-shown");
@@ -772,6 +774,7 @@ function showCard(now) {
   const windowShown = showWindow(open, now);
   const mumShown = showMum(open, now);
   const goodnightShown = showGoodnight(open, now);
+  const departuresShown = showDepartures(open, now);
   const playtimeShown = showPlaytime(open, now);
   const projectsShown = showProjects(open, now);
   const calendarShown = showCalendar(open, now);
@@ -791,7 +794,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -4292,6 +4295,36 @@ function showGoodnight(open, now) {
   box.dataset.shown = key;
   drawer.drawGoodnight(byId("gn-scene"), view);
   box.setAttribute("aria-description", goodnightNote);
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showDepartures(open, now) {
+  const box = byId("departures");
+  const got = open?.page.id === "departures" ? detailsShown(detail, "departures", Date.now()) : null;
+  const page = isDeparturesPage(got) ? got : null;
+  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-departures-view");
+  const drawer = isDeparturesDrawer(views) ? views : null;
+  const shown = open !== null && page !== null && drawer !== null;
+  stage.classList.toggle("sbd-shown", shown);
+  box.hidden = !shown;
+  if (!shown || open === null || page === null || drawer === null) {
+    const loaded = preactPages.loaded("wall-departures-view");
+    if (box.dataset.shown !== undefined && isDeparturesDrawer(loaded)) loaded.forgetDepartures(byId("sbd-scene"));
+    delete box.dataset.shown;
+    return false;
+  }
+  setText(byId("sbd-by"), open.page.by === "words" ? "You said" : byLine(open.page.by) || "On the wall");
+  const view = departuresView(page, now);
+  const key = `preact ${view.key}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  drawer.drawDepartures(byId("sbd-scene"), view);
+  box.setAttribute("aria-description", departuresNote);
   return true;
 }
 

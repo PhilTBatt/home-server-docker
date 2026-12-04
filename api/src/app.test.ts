@@ -28,6 +28,7 @@ import type { CalendarRead } from "./modules/google/calendar.js";
 import type { GoogleParts } from "./modules/google/setup.js";
 import { standInSettings } from "./modules/google/stand-in.js";
 import type { Projector } from "./modules/projector/projector.js";
+import { createStationBoards } from "./modules/stations/board.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -3334,4 +3335,38 @@ test("with HOUSE_SOUNDS off, /sounds is a 404 saying how to switch it on and the
   assert.equal((await muted.inject({ method: "GET", url: "/sounds", headers: goodHeader })).json().listening, false);
   desk.report({ activity: "waiting", muted: false, heard: null, said: null, lookUp: null }, Date.now());
   assert.equal((await muted.inject({ method: "POST", url: "/sounds", headers: goodHeader, payload: { label: "doorbell" } })).statusCode, 201);
+});
+
+test("with STATION_BOARDS off /stations is a 404 and the departures page isn't listed; on, any station's board reads with the hub's token, never the wall's, and a show opens the page with that station", async () => {
+  const preactOn = { ...config, wall: { ...config.wall, preact: true as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config: preactOn });
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/stations/board?station=GGG", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/stations", headers: goodHeader })).json()], [404, { error: "Station boards are switched off: set STATION_BOARDS to on in api/.env" }]);
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "departures"));
+  const offFeatures = (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json();
+  assert.ok(!("stationBoards" in offFeatures) && !("stationBoardsWall" in offFeatures));
+  const asked: string[] = [];
+  const fetcher = (async (url: string) => (asked.push(url), new Response(JSON.stringify({ crs: url.includes("/GGG?") ? "GGG" : "AAA", locationName: url.includes("/GGG?") ? "Gamma" : "Alpha", trainServices: [{ std: "08:14", etd: "On time", platform: "2", destination: [{ locationName: "Delta" }], delayReason: "a made-up reason" }] }), { status: 200 }))) as typeof fetch;
+  const settings = { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Gamma Town", crs: "GGG" }], home: "AAA" };
+  const noWall = await buildRealApp({ logger: false, config: { ...config, stationBoards: settings }, stationBoards: createStationBoards(settings, { fetcher }) });
+  assert.equal((await noWall.inject({ method: "POST", url: "/stations/show", headers: goodHeader, payload: { station: "GGG" } })).statusCode, 404, "no Preact, no page");
+  assert.deepEqual((await noWall.inject({ method: "GET", url: "/stations", headers: goodHeader })).json(), { names: [{ name: "Gamma Town", crs: "GGG" }], home: true, wall: false });
+  const on = await buildRealApp({ logger: false, config: { ...preactOn, stationBoards: settings }, stationBoards: createStationBoards(settings, { fetcher }) });
+  const features = (await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json();
+  assert.deepEqual([features.stationBoards, features.stationBoardsWall], [true, true]);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/stations/board?station=GGG", ...auth })).statusCode, 401);
+  const read = await on.inject({ method: "GET", url: "/stations/board?station=gamma%20town", headers: goodHeader });
+  assert.deepEqual([read.statusCode, read.json().name, read.json().departures[0].reason], [200, "Gamma", "a made-up reason"]);
+  assert.ok((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; say: string[] }) => page.id === "departures" && page.say.includes("show me the departure board")));
+  const home = (await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "departures", by: "words" } }));
+  assert.equal(home.statusCode, 200);
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/departures", ...wall })).json().details.name, "Alpha", "opened by its words, it shows home's station");
+  const shown = await on.inject({ method: "POST", url: "/stations/show", headers: goodHeader, payload: { station: "ggg", by: "jarvis" } });
+  assert.deepEqual(shown.json(), { shown: "GGG", name: "Gamma", trains: 1, seconds: 120 });
+  assert.equal((await on.inject({ method: "GET", url: "/wall/jarvis", ...wall })).json().page.id, "departures");
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/departures", ...wall })).json().details;
+  assert.deepEqual([details.kind, details.state, details.name, details.rows], ["departures", "ok", "Gamma", [{ due: "08:14", destination: "Delta", via: null, platform: "2", expected: "On time", cancelled: false }]]);
+  assert.ok(!JSON.stringify(details).includes("made-up reason"), "the wall never gets the board's reasons");
+  assert.equal((await on.inject({ method: "POST", url: "/stations/show", ...wall, payload: { station: "GGG" } })).statusCode, 401, "the wall's token can't put a board up");
+  assert.deepEqual(asked, ["https://api1.raildata.org.uk/test-board/GGG?numRows=10", "https://api1.raildata.org.uk/test-board/AAA?numRows=10"], "each board asked once, then kept");
 });

@@ -9,6 +9,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <title>Home Hub</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="board-card.css">
     <script type="module" src="app.js"></script>
   </head>
   <body>
@@ -108,6 +109,22 @@
         <section id="here-card" class="card" aria-labelledby="here-heading" hidden>
           <h2 id="here-heading" class="card-label">Weather where you are</h2>
           <div id="here-body" aria-live="polite"></div>
+        </section>
+
+        <section id="board-card" class="card" aria-labelledby="board-heading" hidden>
+          <h2 id="board-heading" class="card-label">Any station's board</h2>
+          <form id="board-form" class="board-form">
+            <label for="board-station" class="small">Station code or one of your names</label>
+            <input id="board-station" class="board-input" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button id="board-go" type="submit">Show</button>
+          </form>
+          <div id="board-names" class="board-names"></div>
+          <p id="board-status" class="small" aria-live="polite"></p>
+          <div id="board-shown" class="board-screen" hidden>
+            <div class="board-head"><span id="board-title" class="board-title"></span><span id="board-made" class="board-made"></span></div>
+            <ol id="board-lines" class="board-lines"></ol>
+            <div id="board-notes"></div>
+          </div>
         </section>
 
         <section id="calendar-card" class="card" aria-labelledby="calendar-heading" hidden>

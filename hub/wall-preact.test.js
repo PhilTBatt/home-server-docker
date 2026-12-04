@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -298,4 +298,14 @@ test("the notebook's views file is used only with both of its drawing functions"
 test("the card page's views file is used only with both of its drawing functions", () => {
   assert.equal(isCanvasDrawer({ drawCanvas: () => {}, forgetCanvas: () => {} }), true);
   for (const views of [null, {}, { drawCanvas: () => {} }, { forgetCanvas: () => {} }, { drawCanvas: "x", forgetCanvas: () => {} }, { drawNotebook: () => {}, forgetNotebook: () => {} }]) assert.equal(isCanvasDrawer(views), false);
+});
+
+test("the departures page is drawn only by a file with both of its drawing functions, and has no plain twin", () => {
+  assert.equal(isDeparturesDrawer({ drawDepartures: () => {}, forgetDepartures: () => {} }), true);
+  for (const views of [null, {}, { drawGoodnight: () => {}, forgetGoodnight: () => {} }, { drawDepartures: () => {} }, { forgetDepartures: () => {} }, { drawDepartures: () => {}, forgetDepartures: "x" }]) assert.equal(isDeparturesDrawer(views), false);
+  assert.equal(isViewsName("wall-departures-view"), true);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showDepartures("), wall.indexOf("function showLook("));
+  assert.match(body, /const drawer = isDeparturesDrawer\(views\) \? views : null;/);
+  assert.doesNotMatch(body, /innerHTML|textContent =/, "only the Preact file draws the board");
 });

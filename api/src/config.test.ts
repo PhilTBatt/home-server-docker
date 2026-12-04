@@ -1013,7 +1013,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage, departures\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1847,4 +1847,18 @@ test("API_TOKEN must be 32 characters or more, whatever they are, so a short one
   assert.throws(() => readConfig({ ...complete, API_TOKEN: "" }), { message: /Missing settings in api\/\.env: API_TOKEN/ }, "an empty one is still missing, not short");
   assert.doesNotThrow(() => readConfig({ ...complete, API_TOKEN: "\u00e9".repeat(32) }), "it counts characters, not bytes");
   assert.throws(() => readConfig({ ...complete, API_TOKEN: "\u00e9".repeat(16) }), { message: /API_TOKEN \(32 characters or more/ }, "16 characters is short, though they take 32 bytes");
+});
+
+test("STATION_BOARDS is left out unless set to on, isn't a switch chore, and uses the train times' key and board address with TRAINS_FROM as home's station", () => {
+  assert.ok(!("stationBoards" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("stationBoards" in readConfig({ ...complete, STATION_BOARDS: "off" })));
+  assert.deepEqual(readConfig({ ...complete, STATION_BOARDS: "on", STATION_BOARD_NAMES: "Alpha:AAA,Gamma Town:GGG" }).stationBoards, { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Alpha", crs: "AAA" }, { name: "Gamma Town", crs: "GGG" }], home: "AAA" });
+  assert.deepEqual(readConfig({ ...complete, TRAINS: "off", TRAIN_ALERTS: "off", STATION_BOARDS: "on" }).stationBoards?.names, [], "it doesn't need the train times on");
+  assert.equal(Object.keys(readConfig({ ...complete, STATION_BOARDS: "on" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("STATION_BOARDS"));
+  const { RAIL_DATA_KEY: _key, TRAINS_BOARD_URL: _url, ...noRail } = complete;
+  assert.throws(() => readConfig({ ...noRail, TRAINS: "off", TRAIN_ALERTS: "off", STATION_BOARDS: "on" }), { message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_BOARD_URL" });
+  assert.throws(() => readConfig({ ...noRail, STATION_BOARDS: "on" }), { message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_BOARD_URL" }, "said once, not twice");
+  assert.throws(() => readConfig({ ...complete, STATION_BOARDS: "on", STATION_BOARD_NAMES: "Alpha:aaa" }), /STATION_BOARD_NAMES \(empty, or up to 30 stations as name:CODE/);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, STATION_BOARDS: value }), { message: "Settings in api/.env with a value that isn't allowed: STATION_BOARDS (off or on)" }, value);
 });
