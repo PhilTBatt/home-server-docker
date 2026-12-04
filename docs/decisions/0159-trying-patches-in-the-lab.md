@@ -1,7 +1,7 @@
 # 0159. Trying a batch of patches in the lab, refusing anywhere else
 
 - Date: 2026-11-30
-- Status: accepted
+- Status: accepted; since patch 194 it refuses unless the lab is walled off and has no way to write to GitHub (record 0192)
 
 ## Context
 Phil wants each batch of patches tried on real hardware before the server gets them (ideas doc item 131): a fresh clone at the right commit, the patches applied in order, every suite, the page rehearsals and the performance numbers, with a report in a file, so a patch's steps can say "run it in the lab first". The lab is the old laptop, made ready by record 0158 and `docs/plans/lab-plan.md`. Trying a batch runs code from the patches, including their host tests, as Phil's user with the docker group, which is root on that machine. Run anywhere but the lab, the same command could act on the real stack. This is security-sensitive.

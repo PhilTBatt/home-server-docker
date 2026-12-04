@@ -24,6 +24,55 @@ usage() {
   exit 2
 }
 
+lab_isolation_problem() {
+  local gateway port checked
+  if ! systemctl is-active --quiet lab-guard 2> /dev/null; then
+    echo "the lab's firewall unit, lab-guard, isn't running (the lab plan's step 3)"
+    return
+  fi
+  if ! tailscale status --json --peers=false 2> /dev/null | tr -d '[:space:]' | grep -qF '"Tags":["tag:'; then
+    echo "Tailscale shows no tag on the lab (the lab plan's step 4)"
+    return
+  fi
+  gateway=$(ip -4 route show default 2> /dev/null | awk '{ print $3; exit }')
+  if [[ ! "$gateway" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+    echo "the lab has no default route, so the router can't be checked"
+    return
+  fi
+  checked=0
+  for port in ${HOME_HUB_LAB_ROUTER_PORTS-80 443}; do
+    if [[ ! "$port" =~ ^[0-9]{1,5}$ ]]; then
+      echo "HOME_HUB_LAB_ROUTER_PORTS must be port numbers"
+      return
+    fi
+    checked=$((checked + 1))
+    if timeout 3 bash -c "exec 3<> /dev/tcp/$gateway/$port" 2> /dev/null; then
+      echo "the router answers on port $port, so the firewall isn't keeping the lab off the home network"
+      return
+    fi
+  done
+  [ "$checked" -gt 0 ] || echo "HOME_HUB_LAB_ROUTER_PORTS names no ports, so the router can't be checked"
+}
+
+lab_write_problem() {
+  local name config="${XDG_CONFIG_HOME:-$HOME/.config}"
+  for name in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GIT_ASKPASS SSH_ASKPASS SSH_AUTH_SOCK VSCODE_GIT_IPC_HANDLE GIT_SSH GIT_SSH_COMMAND GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do
+    case "$name=${!name:-}" in
+      *= | GIT_ASKPASS=/bin/false | GIT_ASKPASS=/usr/bin/false | SSH_ASKPASS=/bin/false | SSH_ASKPASS=/usr/bin/false) continue ;;
+    esac
+    echo "$name is set. The lab must have no way to write to GitHub."
+    return
+  done
+  for name in "$HOME/.git-credentials" "$config/git/credentials" "$HOME/.netrc"; do
+    if [ -e "$name" ]; then echo "$name exists. The lab must have no way to write to GitHub."; return; fi
+  done
+  if [ -e "${GH_CONFIG_DIR:-$config/gh}/hosts.yml" ]; then echo "The GitHub CLI has a login here. Run gh auth logout."; return; fi
+  if [ -n "$(git config --includes --get-regexp '^credential\.|^url\..*\.pushinsteadof$|^http\..*extraheader$|^core\.sshcommand$' 2> /dev/null)" ]; then echo "git's settings name a credential helper, a push address, an extra header or an SSH command. The lab must have no way to write to GitHub."; return; fi
+  if git config --includes --get-regexp '^url\..*\.insteadof$' 2> /dev/null | grep -qiE '^url\.[a-z+.-]+://[^/@[:space:]]+@'; then echo "git's settings rewrite an address to one with a name or token in it. The lab must have no way to write to GitHub."; return; fi
+  if git config --get-regexp '^remote\..*\.(push)?url$' 2> /dev/null | grep -qE '://[^/@[:space:]]+@'; then echo "This folder's git remote has a name or token in its address. The lab must have no way to write to GitHub."; return; fi
+  if [ -d "$HOME/.ssh" ] && [ -n "$(grep -rlsI -e 'PRIVATE KEY' "$HOME/.ssh" 2> /dev/null)" ]; then echo "There's a private key in $HOME/.ssh. The lab must have no key that reaches GitHub."; return; fi
+}
+
 keep=no
 batch=""
 for arg in "$@"; do
@@ -56,6 +105,10 @@ names=$(docker ps -a --format '{{.Names}}') || refuse "docker isn't answering"
 for name in $real_names; do
   if grep -qxF "$name" <<< "$names"; then refuse "a container called $name is here, so this looks like the real server"; fi
 done
+problem=$(lab_isolation_problem)
+[ -z "$problem" ] || refuse "this lab isn't kept off the home network: $problem"
+problem=$(lab_write_problem)
+[ -z "$problem" ] || refuse "$problem"
 
 [ -d "$batch" ] || refuse "no batch folder at $batch"
 batch=$(cd "$batch" && pwd)
@@ -249,7 +302,7 @@ if [ -z "$stopped" ]; then
     [[ "$name" =~ ^[a-z0-9-]+\.test\.sh$ ]] || continue
     echo "lab-try: host/$name"
     begun=$(date +%s)
-    (cd "$clone" && env -u HOME_HUB_LAB_MARKER -u HOME_HUB_LAB_MARKER_UID -u HOME_HUB_REAL_ETC -u HOME_HUB_REAL_REPO -u HOME_HUB_LAB_REPORTS -u HOME_HUB_LAB_WORK timeout --kill-after=30 900 bash "host/$name") > "$logs/host-$name.log" 2>&1
+    (cd "$clone" && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 USER="${USER:-}" setsid --wait timeout --kill-after=30 900 bash "host/$name" < /dev/null) > "$logs/host-$name.log" 2>&1
     status=$?
     read -r passed failed < <(grep -oE '^[0-9]+ passed, [0-9]+ failed' "$logs/host-$name.log" | tail -1 | awk '{ print $1, $3 }')
     ok=true
@@ -347,7 +400,7 @@ if [ -n "$perf" ] && [ -z "$stopped" ]; then
   if [ -f "$clone/$perf" ]; then
     echo "lab-try: $perf"
     begun=$(date +%s)
-    (cd "$clone" && timeout --kill-after=30 900 bash "$perf") > "$out/perf.txt" 2>&1
+    (cd "$clone" && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 USER="${USER:-}" setsid --wait timeout --kill-after=30 900 bash "$perf" < /dev/null) > "$out/perf.txt" 2>&1
     perf_json="{\"ran\":true,\"exit\":$?,\"seconds\":$(( $(date +%s) - begun ))}"
   else
     perf_json="{\"ran\":false,\"why\":\"missing\"}"

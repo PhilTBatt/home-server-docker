@@ -94,6 +94,25 @@ fi
 exit 0
 FAKE
 chmod +x "$work/bin/docker" "$work/bin/curl" "$work/bin/fake-chrome"
+cat > "$work/bin/systemctl" <<'FAKE'
+#!/bin/bash
+[ "$*" = "is-active --quiet lab-guard" ] && [ "${FAKE_GUARD:-on}" = on ]
+FAKE
+cat > "$work/bin/tailscale" <<'FAKE'
+#!/bin/bash
+[ "$*" = "status --json --peers=false" ] || exit 1
+if [ "${FAKE_TAGS:-on}" = on ]; then
+  printf '{\n  "Self": {\n    "HostName": "lab",\n    "Tags": [\n      "tag:example-lab"\n    ]\n  }\n}\n'
+else
+  printf '{\n  "Self": {\n    "HostName": "lab"\n  }\n}\n'
+fi
+FAKE
+cat > "$work/bin/ip" <<'FAKE'
+#!/bin/bash
+[ "$*" = "-4 route show default" ] || exit 1
+[ "${FAKE_GATEWAY:-127.0.0.1}" = none ] || echo "default via ${FAKE_GATEWAY:-127.0.0.1} dev eth0 proto dhcp metric 100"
+FAKE
+chmod +x "$work/bin/systemctl" "$work/bin/tailscale" "$work/bin/ip"
 
 src="$work/src"
 mkdir -p "$src"/{api/dist/modules/lab,mcp,jarvis,ears,hub,host,lab/brain,caddy,docs/decisions}
@@ -104,7 +123,13 @@ printf 'LAB=on\nWALL_TOKEN=lab-wall\n' > "$src/lab/api.env"
 echo "# brain" > "$src/lab/brain/README.md"
 echo "# records" > "$src/docs/decisions/README.md"
 printf 'https://hub.home {\n}\n' > "$src/caddy/Caddyfile"
-printf '#!/bin/bash\necho "3 passed, 0 failed"\n' > "$src/host/demo.test.sh"
+cat > "$src/host/demo.test.sh" <<'TEST'
+#!/bin/bash
+env | cut -d= -f1 | sort | paste -sd ' ' > "$HOME/host-test.env"
+readlink /proc/self/fd/0 > "$HOME/host-test.stdin"
+cut -d ' ' -f 6 /proc/$$/stat > "$HOME/host-test.session"
+echo "3 passed, 0 failed"
+TEST
 printf 'line one\n' > "$src/one.txt"
 git -C "$src" init --quiet
 git -C "$src" -c user.name=t -c user.email=t@example.invalid add -A
@@ -140,7 +165,7 @@ run() {
   : > "$DOCKER_LOG"
   CHROME_LOG="$work/chrome-$case_no.log"
   : > "$CHROME_LOG"
-  output=$(env HOME="$home" PATH="$work/bin:$PATH" DOCKER_LOG="$DOCKER_LOG" DOCKER_NAMES="${NAMES_FILE:-$work/none}" CHROME_LOG="$CHROME_LOG" \
+  output=$(cd "$home" && env -u SSH_AUTH_SOCK -u GIT_ASKPASS -u SSH_ASKPASS -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u VSCODE_GIT_IPC_HANDLE -u GIT_SSH -u GIT_SSH_COMMAND -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u XDG_CONFIG_HOME -u GH_CONFIG_DIR GIT_CONFIG_NOSYSTEM=1 HOME_HUB_LAB_ROUTER_PORTS="${ROUTER_PORTS-1}" HOME="$home" PATH="$work/bin:$PATH" DOCKER_LOG="$DOCKER_LOG" DOCKER_NAMES="${NAMES_FILE:-$work/none}" CHROME_LOG="$CHROME_LOG" \
     HOME_HUB_LAB_MARKER="${MARKER:-$work/etc-lab/marker}" HOME_HUB_LAB_MARKER_UID="${MARKER_UID:-$(id -u)}" \
     HOME_HUB_LAB_USER_ID="${USER_ID:-1000}" HOME_HUB_REAL_ETC="$work/no-etc" HOME_HUB_REAL_REPO="$home/docker" \
     HOME_HUB_LAB_CHROME="${CHROME:-/nonexistent/chrome}" ${EXTRA_ENV:-} \
@@ -179,6 +204,10 @@ check_has "with no Chrome the rehearsal says so" '"rehearsal":{"ran":false,"why"
 check_has "with no kit named the kit doesn't run" '"perf":{"ran":false}' "$json"
 check_has "the host's memory is measured" '"hostBefore":{"load1x100":' "$json"
 check "the work folder is removed" "" "$(ls -A "$home/lab-try" 2> /dev/null)"
+check "a host test from the patches gets only HOME, PATH, LANG and USER (and what bash adds)" "HOME LANG PATH PWD SHLVL USER _" "$(cat "$home/host-test.env")"
+check "and no terminal to read from" "/dev/null" "$(cat "$home/host-test.stdin")"
+own_session=$(cut -d ' ' -f 6 /proc/$$/stat)
+check "in a session of its own" "yes" "$([ -s "$home/host-test.session" ] && [ "$(cat "$home/host-test.session")" != "$own_session" ] && echo yes)"
 check "a report page is written" yes "$([ -f "$report_dir/report.md" ] && echo yes)"
 check_has "the page lists the patches" "- 10.patch: applied" "$(cat "$report_dir/report.md")"
 check_has "the page lists the suites" "- api (tests): ok true, tests 7, pass 6, fail 0, cancelled 1, skipped 0" "$(cat "$report_dir/report.md")"
@@ -232,6 +261,66 @@ NAMES_FILE="$work/names-lab" run "$good"
 check "the lab's own containers are fine" 0 "$status"
 EXTRA_ENV="DOCKER_HOST=ssh://example.invalid" run "$good"
 refused "docker pointed somewhere else" "DOCKER_HOST or DOCKER_CONTEXT"
+
+python3 -c 'import socket, time; s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8); print(s.getsockname()[1], flush=True); time.sleep(300)' > "$work/listener.port" &
+listener=$!
+for _ in $(seq 50); do [ -s "$work/listener.port" ] && break; sleep 0.1; done
+open_port=$(cat "$work/listener.port")
+EXTRA_ENV="FAKE_GUARD=off" run "$good"
+refused "a lab whose firewall unit isn't running" "the lab's firewall unit, lab-guard, isn't running"
+EXTRA_ENV="FAKE_TAGS=off" run "$good"
+refused "a lab with no Tailscale tag" "Tailscale shows no tag on the lab"
+EXTRA_ENV="FAKE_GATEWAY=none" run "$good"
+refused "a lab with no route to check" "the lab has no default route"
+ROUTER_PORTS=$open_port run "$good"
+refused "a lab that can reach the router" "the router answers on port $open_port"
+ROUTER_PORTS=eighty run "$good"
+refused "router ports that aren't numbers" "HOME_HUB_LAB_ROUTER_PORTS must be port numbers"
+ROUTER_PORTS=" " run "$good"
+refused "router ports set to nothing, which would skip the check" "HOME_HUB_LAB_ROUTER_PORTS names no ports"
+ROUTER_PORTS="1 $open_port" run "$good"
+refused "any one of the router's ports answering" "the router answers on port $open_port"
+kill "$listener" 2> /dev/null
+EXTRA_ENV="SSH_AUTH_SOCK=/tmp/agent.fake" run "$good"
+refused "an SSH agent the patches could use" "SSH_AUTH_SOCK is set"
+EXTRA_ENV="GIT_ASKPASS=/bin/fake-askpass" run "$good"
+refused "a git login helper, like VS Code's terminal sets" "GIT_ASKPASS is set"
+EXTRA_ENV="VSCODE_GIT_IPC_HANDLE=/tmp/vscode-git.sock" run "$good"
+refused "VS Code's git handle" "VSCODE_GIT_IPC_HANDLE is set"
+EXTRA_ENV="GIT_ASKPASS=/bin/false SSH_ASKPASS=/usr/bin/false" run "$good"
+check "askpass helpers that can only fail are fine" 0 "$status"
+EXTRA_ENV="GIT_SSH_COMMAND=ssh" run "$good"
+refused "an SSH command of its own for git" "GIT_SSH_COMMAND is set"
+mkdir -p "$work/home-$((case_no + 1))"
+printf '[credential]\n\thelper = store\n' > "$work/home-$((case_no + 1))/more.gitconfig"
+printf '[include]\n\tpath = %s\n' "$work/home-$((case_no + 1))/more.gitconfig" > "$work/home-$((case_no + 1))/.gitconfig"
+run "$good"
+refused "a git credential helper brought in by an include" "git's settings name a credential helper"
+mkdir -p "$work/xdg/git"
+touch "$work/xdg/git/credentials"
+EXTRA_ENV="XDG_CONFIG_HOME=$work/xdg" run "$good"
+refused "saved git credentials where XDG_CONFIG_HOME points" "$work/xdg/git/credentials exists"
+rm -rf "$work/xdg"
+mkdir -p "$work/home-$((case_no + 1))"
+printf '[http "https://github.example/"]\n\textraheader = AUTHORIZATION: basic bm90LXJlYWw=\n' > "$work/home-$((case_no + 1))/.gitconfig"
+run "$good"
+refused "an extra header for git's requests" "an extra header"
+mkdir -p "$work/home-$((case_no + 1))"
+printf '[core]\n\tsshCommand = ssh -i /tmp/key\n' > "$work/home-$((case_no + 1))/.gitconfig"
+run "$good"
+refused "an SSH command in git's settings" "an SSH command"
+mkdir -p "$work/home-$((case_no + 1))"
+printf '[url "https://someone:not-a-real-token@github.example/"]\n\tinsteadOf = https://github.example/\n' > "$work/home-$((case_no + 1))/.gitconfig"
+run "$good"
+refused "an address rewritten to one with a token in it" "rewrite an address to one with a name or token"
+git init -q "$work/home-$((case_no + 1))"
+git -C "$work/home-$((case_no + 1))" remote add origin "https://someone:not-a-real-token@example.invalid/repo.git"
+run "$good"
+refused "run from a clone whose remote holds a token" "git remote has a name or token in its address"
+mkdir -p "$work/home-$((case_no + 1))/.ssh"
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nnot a real key\n' > "$work/home-$((case_no + 1))/.ssh/lab"
+run "$good"
+refused "a private key on the lab" "There's a private key in"
 
 run "$work/no-such-batch"
 refused "no batch" "no batch folder"
@@ -298,6 +387,7 @@ check_has "the stand-in's counts are kept" '"counts":{"pages":3,"missing":0,"api
 check_has "the container's memory is read" '"cpuPercent":1,"memoryMb":120' "$json"
 check_has "the kit runs when it's in the clone" '"perf":{"ran":true,"exit":0' "$json"
 check "the kit's output is kept" "3 passed, 0 failed" "$(cat "$report_dir/perf.txt")"
+check "the kit gets the same clean settings as the host tests" "HOME LANG PATH PWD SHLVL USER _|/dev/null" "$(cat "$home/host-test.env")|$(cat "$home/host-test.stdin")"
 check "chrome opened the rehearsal's own address" "http://172.31.131.10:8090/" "$(head -1 "$CHROME_LOG")"
 check_has "chrome is headless at the wall's size" "--headless=new --no-first-run --no-default-browser-check --disable-gpu --disable-extensions" "$(head -1 "$CHROME_LOG.args")"
 check_has "at 1280 by 720" "--window-size=1280,720" "$(head -1 "$CHROME_LOG.args")"
@@ -315,6 +405,13 @@ check "the token never appears in a command" 0 "$(grep -cE '[0-9a-f]{64}' "$DOCK
 check_has "the rehearsal is removed after" "rm -f lab-try-" "$(tail -3 "$DOCKER_LOG")"
 check_has "--keep keeps the work folder" "repo" "$(ls "$home/lab-try/"*)"
 check "the clone has no remote to push to" "" "$(git -C "$(echo "$home/lab-try/"*/repo)" remote)"
+
+for checks in lab_isolation_problem lab_write_problem; do
+  want=$(sed -n "/^$checks() {/,/^}/p" "$script")
+  check "lab-try has $checks" yes "$([ -n "$want" ] && echo yes)"
+  check "lab-ai's $checks is the same as lab-try's" "$want" "$(sed -n "/^$checks() {/,/^}/p" "$here/lab-ai.sh")"
+  check "overnight's $checks is the same as lab-try's" "$want" "$(sed -n "/^$checks() {/,/^}/p" "$here/overnight.sh")"
+done
 
 echo "$passed passed, $failed failed"
 [ "$failed" = 0 ]

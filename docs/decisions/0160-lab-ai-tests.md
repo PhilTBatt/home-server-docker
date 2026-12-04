@@ -1,7 +1,7 @@
 # 0160. The lab's AI tests: skill kits, Jarvis against the lab, and experiments
 
 - Date: 2026-11-30
-- Status: accepted
+- Status: accepted; since patch 194 it refuses unless the lab is walled off and has no way to write to GitHub (record 0192)
 
 ## Context
 Phil wants the lab to test skills and AI features as well as patches (ideas doc item 132): the skill chats' test kits run by `claude -p` with only the skill against made-up inputs, Jarvis in lab mode against the lab's hub and brain, and the experiment runner he said yes to earlier, which runs a fixed set of tasks with a switch each way and compares them, 5 runs each (answers.md item 17). It uses his Claude plan and an Anthropic key, so it must say how many runs and roughly how much usage before it starts, and ask.

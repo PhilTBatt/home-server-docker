@@ -55,6 +55,25 @@ echo "ℹ tests 3"
 exit 0
 FAKE
 chmod +x "$work/bin/docker"
+cat > "$work/bin/systemctl" <<'FAKE'
+#!/bin/bash
+[ "$*" = "is-active --quiet lab-guard" ] && [ "${FAKE_GUARD:-on}" = on ]
+FAKE
+cat > "$work/bin/tailscale" <<'FAKE'
+#!/bin/bash
+[ "$*" = "status --json --peers=false" ] || exit 1
+if [ "${FAKE_TAGS:-on}" = on ]; then
+  printf '{\n  "Self": {\n    "HostName": "lab",\n    "Tags": [\n      "tag:example-lab"\n    ]\n  }\n}\n'
+else
+  printf '{\n  "Self": {\n    "HostName": "lab"\n  }\n}\n'
+fi
+FAKE
+cat > "$work/bin/ip" <<'FAKE'
+#!/bin/bash
+[ "$*" = "-4 route show default" ] || exit 1
+[ "${FAKE_GATEWAY:-127.0.0.1}" = none ] || echo "default via ${FAKE_GATEWAY:-127.0.0.1} dev eth0 proto dhcp metric 100"
+FAKE
+chmod +x "$work/bin/systemctl" "$work/bin/tailscale" "$work/bin/ip"
 
 git -C "$work/source" init --quiet -b main
 git -C "$work/source" config user.name test
@@ -116,11 +135,11 @@ queue() {
 }
 
 run() {
-  (cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/local/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" "$@" bash "$script" 2>&1)
+  (cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/local/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 "$@" bash "$script" 2>&1)
 }
 
 status_of() {
-  (cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/local/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" "$@" bash "$script" > /dev/null 2>&1; echo $?)
+  (cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/local/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 "$@" bash "$script" > /dev/null 2>&1; echo $?)
 }
 
 ran_claude() {
@@ -171,10 +190,26 @@ touch "$work/home/real-stack"
 check_has "containers of the real stack's project make it refuse" "refused (real-server)" "$(run)"
 
 fresh
+queue 205
+python3 -c 'import socket, time; s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8); print(s.getsockname()[1], flush=True); time.sleep(300)' > "$work/listener.port" &
+listener=$!
+for _ in $(seq 50); do [ -s "$work/listener.port" ] && break; sleep 0.1; done
+open_port=$(cat "$work/listener.port")
+check_has "a lab whose firewall unit isn't running refuses" "refused (not-isolated). This lab isn't kept off the home network: the lab's firewall unit, lab-guard, isn't running" "$(run FAKE_GUARD=off)"
+check_has "as does one with no Tailscale tag" "refused (not-isolated)" "$(run FAKE_TAGS=off)"
+check_has "or one that can reach the router" "the router answers on port $open_port" "$(run HOME_HUB_LAB_ROUTER_PORTS=$open_port)"
+kill "$listener" 2> /dev/null
+check "and Claude never ran for any of them" "0" "$(ran_claude)"
+mkdir -p "$work/home/overnight/reports"
+run FAKE_GUARD=off > /dev/null
+check_has "the refusal is the night's report" '"result":"refused","why":"not-isolated"' "$(cat "$work/home/overnight/reports/"*.json)"
+
+fresh
 queue 201
 check_has "a GitHub token in the environment makes it refuse" "refused (write-token)" "$(run GH_TOKEN=x)"
 check_has "GITHUB_TOKEN too" "refused (write-token)" "$(run GITHUB_TOKEN=x)"
 check_has "an SSH agent too" "refused (write-token)" "$(run SSH_AUTH_SOCK=/tmp/agent)"
+check_has "VS Code's git handle too" "refused (write-token)" "$(run VSCODE_GIT_IPC_HANDLE=/tmp/vscode-git.sock)"
 check "and Claude never ran for any of them" "0" "$(ran_claude)"
 fresh
 touch "$work/home/.git-credentials"
@@ -193,6 +228,34 @@ check_has "a GitHub CLI login makes it refuse" "refused (write-token)" "$(run)"
 fresh
 printf '[credential]\n\thelper = store\n' >> "$work/home/.gitconfig"
 check_has "a git credential helper makes it refuse" "refused (write-token)" "$(run)"
+fresh
+printf '[credential]\n\thelper = store\n' > "$work/home/more.gitconfig"
+printf '[include]\n\tpath = %s\n' "$work/home/more.gitconfig" >> "$work/home/.gitconfig"
+check_has "even one brought in by an include" "refused (write-token)" "$(run)"
+fresh
+printf '[url "https://someone:not-a-real-token@github.example/"]\n\tinsteadOf = https://github.example/\n' >> "$work/home/.gitconfig"
+check_has "an address rewritten to one with a token in it" "refused (write-token)" "$(run)"
+fresh
+printf '[http "https://github.example/"]\n\textraheader = AUTHORIZATION: basic bm90LXJlYWw=\n' >> "$work/home/.gitconfig"
+check_has "an extra header for git's requests" "refused (write-token)" "$(run)"
+fresh
+printf '[core]\n\tsshCommand = ssh -i /tmp/key\n' >> "$work/home/.gitconfig"
+check_has "an SSH command in git's settings" "refused (write-token)" "$(run)"
+fresh
+printf '[url "https://github.example/"]\n\tinsteadOf = gh:\n' >> "$work/home/.gitconfig"
+check_lacks "a rewrite with no name or token in it is fine" "refused (write-token)" "$(run)"
+fresh
+check_has "or set through the environment" "refused (write-token). GIT_CONFIG_COUNT is set" "$(run GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=store)"
+check_has "an SSH command of its own too" "refused (write-token). GIT_SSH_COMMAND is set" "$(run 'GIT_SSH_COMMAND=ssh -i /tmp/key')"
+check_has "an askpass that isn't false too" "refused (write-token). GIT_ASKPASS is set" "$(run GIT_ASKPASS=/usr/bin/true)"
+mkdir -p "$work/home/xdg/git"
+touch "$work/home/xdg/git/credentials"
+check_has "and saved credentials where XDG_CONFIG_HOME points" "refused (write-token)" "$(run XDG_CONFIG_HOME="$work/home/xdg")"
+rm -rf "$work/home/xdg"
+mkdir -p "$work/home/gh"
+touch "$work/home/gh/hosts.yml"
+check_has "or a GitHub CLI login where GH_CONFIG_DIR points" "refused (write-token). The GitHub CLI has a login here" "$(run GH_CONFIG_DIR="$work/home/gh")"
+rm -rf "$work/home/gh"
 fresh
 printf '[url "git@github.com:"]\n\tpushInsteadOf = https://github.com/\n' >> "$work/home/.gitconfig"
 check_has "a push address rewritten to SSH makes it refuse" "refused (write-token)" "$(run)"
@@ -337,7 +400,7 @@ check "and stay queued" "214.task" "$(ls "$work/home/overnight/queue")"
 
 fresh
 queue 215
-out=$(cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/local/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" bash "$script" --dry-run 2>&1)
+out=$(cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/local/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 bash "$script" --dry-run 2>&1)
 check_has "a dry run says what it would build" "would build 215" "$out"
 check "and runs nothing" "0" "$(ran_claude)"
 
@@ -362,18 +425,20 @@ run > /dev/null
 mkdir -p "$work/home/overnight/work/218/repo/api"
 echo '{}' > "$work/home/overnight/work/218/repo/api/package.json"
 rm -f "$work/home/docker.log"
-out=$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" bash "$script" test api 2>&1)
+out=$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 bash "$script" test api 2>&1)
 check_has "the tests run in a throwaway container" "ℹ tests 3" "$out"
 log=$(cat "$work/home/docker.log" | grep ' run ')
 check_has "as the image's own user" "--user node" "$log"
 check_has "with no capabilities" "--cap-drop ALL" "$log"
 check_has "and the package read-only" "/work/218/repo/api:/src:ro" "$log"
 check_has "from the image the runner uses" "node:26-alpine" "$log"
+out=$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false bash "$script" test api 2>&1)
+check_has "the tests still run with the askpass helpers overnight gives Claude, which can only fail" "ℹ tests 3" "$out"
 check_lacks "never with Docker's socket" "docker.sock" "$log"
-check_has "the tests can't run outside tonight's copies" "refused (not-work)" "$(cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" bash "$script" test api 2>&1)"
-check "an unknown package is refused" "2" "$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" bash "$script" test anything > /dev/null 2>&1; echo $?)"
+check_has "the tests can't run outside tonight's copies" "refused (not-work)" "$(cd "$work/home" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 bash "$script" test api 2>&1)"
+check "an unknown package is refused" "2" "$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 bash "$script" test anything > /dev/null 2>&1; echo $?)"
 rm "$work/root/etc/home-hub-lab/marker"
-check_has "and the tests refuse off the lab too" "refused (not-lab)" "$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" bash "$script" test api 2>&1)"
+check_has "and the tests refuse off the lab too" "refused (not-lab)" "$(cd "$work/home/overnight/work/218/repo" && env -i HOME="$work/home" PATH="$work/bin:/usr/bin:/bin" OVERNIGHT_ROOT="$work/root" HOME_HUB_LAB_MARKER_UID="$(id -u)" HOME_HUB_LAB_ROUTER_PORTS=1 bash "$script" test api 2>&1)"
 
 unit=$(cat "$here/home-hub-overnight@.service")
 check_has "the unit only starts where the lab's marker is" "ConditionPathExists=/etc/home-hub-lab/marker" "$unit"

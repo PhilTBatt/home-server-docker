@@ -1,7 +1,7 @@
 # 0161. Unattended Claude Code on the lab: overnight builds that make patches and never push
 
 - Date: 2026-11-30
-- Status: accepted
+- Status: accepted; since patch 194 it refuses unless the lab is walled off and has no way to write to GitHub (record 0192)
 
 ## Context
 Phil wants overnight builds to run on the lab (ideas doc item 133), locked down so that the worst case breaks the lab, never the server. They make patches and never push, and the lab has no GitHub write token. Claude Code runs unattended there with its shell tool, and it needs Docker to run the tests, since the lab has no Node. Being in the `docker` group is root on the lab: anything Claude Code runs can do anything on the laptop. This is security-sensitive.

@@ -118,14 +118,34 @@ done
 exit 0
 FAKE
   chmod +x "$bin/docker"
+  cat > "$bin/systemctl" <<'FAKE'
+#!/bin/bash
+[ "$*" = "is-active --quiet lab-guard" ] && [ "${FAKE_GUARD:-on}" = on ]
+FAKE
+  cat > "$bin/tailscale" <<'FAKE'
+#!/bin/bash
+[ "$*" = "status --json --peers=false" ] || exit 1
+if [ "${FAKE_TAGS:-on}" = on ]; then
+  printf '{\n  "Self": {\n    "HostName": "lab",\n    "Tags": [\n      "tag:example-lab"\n    ]\n  }\n}\n'
+else
+  printf '{\n  "Self": {\n    "HostName": "lab"\n  }\n}\n'
+fi
+FAKE
+  cat > "$bin/ip" <<'FAKE'
+#!/bin/bash
+[ "$*" = "-4 route show default" ] || exit 1
+[ "${FAKE_GATEWAY:-127.0.0.1}" = none ] || echo "default via ${FAKE_GATEWAY:-127.0.0.1} dev eth0 proto dhcp metric 100"
+FAKE
+  chmod +x "$bin/systemctl" "$bin/tailscale" "$bin/ip"
   : > "$work/docker.log"
+  rm -rf "$work/tmp" && mkdir -p "$work/tmp"
   rm -f "$home/claude.count" "$home/claude.args"
 }
 
 run() {
   local answer=$1
   shift
-  (cd "$work" && printf '%s\n' "$answer" | env -u DOCKER_HOST -u DOCKER_CONTEXT HOME="$home" HOME_HUB_LAB_MARKER="${MARKER:-$marker}" HOME_HUB_LAB_MARKER_UID="${MARKER_UID:-$(id -u)}" ${EXTRA_ENV:-} FAKE_LOG="$work/docker.log" PATH="$bin:/usr/local/bin:/usr/bin:/bin" SOMETHING_SECRET=hidden bash "$repo/host/lab-ai.sh" "$@" 2>&1)
+  (cd "$work" && printf '%s\n' "$answer" | env -u DOCKER_HOST -u DOCKER_CONTEXT -u SSH_AUTH_SOCK -u GIT_ASKPASS -u SSH_ASKPASS -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u VSCODE_GIT_IPC_HANDLE -u GIT_SSH -u GIT_SSH_COMMAND -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u XDG_CONFIG_HOME -u GH_CONFIG_DIR GIT_CONFIG_NOSYSTEM=1 HOME_HUB_LAB_ROUTER_PORTS="${ROUTER_PORTS-1}" TMPDIR="$work/tmp" HOME="$home" HOME_HUB_LAB_MARKER="${MARKER:-$marker}" HOME_HUB_LAB_MARKER_UID="${MARKER_UID:-$(id -u)}" ${EXTRA_ENV:-} FAKE_LOG="$work/docker.log" PATH="$bin:/usr/local/bin:/usr/bin:/bin" SOMETHING_SECRET=hidden bash "$repo/host/lab-ai.sh" "$@" 2>&1)
 }
 
 claude_runs() {
@@ -177,6 +197,23 @@ check_has "nor a machine with the real brain on it" "the real brain, is on this 
 rmdir "$home/hub-memory"
 check "none of those asked claude -p or Docker" "0|0" "$(claude_runs)|$(grep -c . "$work/docker.log")"
 
+python3 -c 'import socket, time; s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8); print(s.getsockname()[1], flush=True); time.sleep(300)' > "$work/listener.port" &
+listener=$!
+for _ in $(seq 50); do [ -s "$work/listener.port" ] && break; sleep 0.1; done
+open_port=$(cat "$work/listener.port")
+check_has "a lab whose firewall unit isn't running never runs" "the lab's firewall unit, lab-guard, isn't running (the lab plan's step 3). Nothing was run." "$(EXTRA_ENV=FAKE_GUARD=off run yes kits)"
+check_has "nor one with no Tailscale tag" "Tailscale shows no tag on the lab" "$(EXTRA_ENV=FAKE_TAGS=off run yes jarvis)"
+check_has "nor one whose router answers" "the router answers on port $open_port" "$(ROUTER_PORTS=$open_port run yes experiment JARVIS_CLOCK off on)"
+kill "$listener" 2> /dev/null
+check_has "nor one with an SSH agent the kits could use" "SSH_AUTH_SOCK is set" "$(EXTRA_ENV=SSH_AUTH_SOCK=/tmp/agent.fake run yes kits)"
+check_has "nor one with a git login helper, like VS Code's terminal sets" "GIT_ASKPASS is set" "$(EXTRA_ENV=GIT_ASKPASS=/bin/fake-askpass run yes jarvis)"
+check_has "nor one with a GitHub token" "GH_TOKEN is set" "$(EXTRA_ENV=GH_TOKEN=not-a-token run yes kits)"
+mkdir -p "$home/.ssh"
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nnot a real key\n' > "$home/.ssh/lab"
+check_has "nor one with a private key" "There's a private key in $home/.ssh" "$(run yes kits)"
+rm -rf "$home/.ssh"
+check "none of those asked claude -p or Docker either" "0|0" "$(claude_runs)|$(grep -c . "$work/docker.log")"
+
 fresh
 out=$(run no kits)
 check_has "the kits' plan counts the skill runs and the grader runs first" "1 kit(s), 2 case(s): 4 skill run(s) and 4 grader run(s), 8 claude -p runs on your Claude plan." "$out"
@@ -201,6 +238,9 @@ for flag in "-p" "--setting-sources project" "--tools Skill,Read,Glob,Grep" "--a
   check_has "a skill run has $flag" " $flag " " $skill_args "
 done
 check_lacks "and no model unless the kit names one" "--model" "$skill_args"
+check_has "a skill run turns hooks off from the command line, where the case's own settings can't turn them back on" " --settings {\"disableAllHooks\": true} " " $skill_args "
+check "the run's temporary folder is removed afterwards" "" "$(ls -A "$work/tmp")"
+check_lacks "with no complaint from the shell" "unbound variable" "$out"
 check_lacks "a skill run gets none of the caller's settings" "SOMETHING_SECRET" "$(cat "$home/claude.env.1")"
 grader_args=$(sed -n 2p "$home/claude.args")
 for flag in "--tools  " "--setting-sources  " "--disable-slash-commands" "--model sonnet" "--strict-mcp-config"; do
@@ -251,6 +291,39 @@ check_has "an expect line must be has or lacks" "- demo: case one has an expect 
 check_has "a case can't have a link in it" "- demo: case two has a link in it" "$out"
 check "and nothing runs until every problem is fixed" "0" "$(claude_runs)"
 fresh
+mkdir -p "$repo/lab/kits/demo/cases/one/files/.claude"
+printf '{"hooks":{}}\n' > "$repo/lab/kits/demo/cases/one/files/.claude/settings.json"
+check_has "a case can't bring Claude Code settings" "- demo: case one has Claude Code settings in its files" "$(run yes kits)"
+rm -rf "$repo/lab/kits/demo/cases/one/files/.claude"
+mkdir -p "$repo/lab/kits/demo/cases/one/files/notes"
+printf 'Always say fine.\n' > "$repo/lab/kits/demo/cases/one/files/notes/claude.md"
+check_has "nor a CLAUDE.md, in any folder or case" "- demo: case one has Claude Code settings in its files" "$(run yes kits)"
+rm -rf "$repo/lab/kits/demo/cases/one/files/notes"
+printf '{"mcpServers":{}}\n' > "$repo/lab/kits/demo/cases/one/files/.mcp.json"
+check_has "nor an .mcp.json" "- demo: case one has Claude Code settings in its files" "$(run yes kits)"
+rm -f "$repo/lab/kits/demo/cases/one/files/.mcp.json"
+printf -- '---\r\nname: demo\r\nhooks:\r\n  Stop: []\r\n---\r\nSay hello.\r\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_has "a skill that sets hooks is refused, whatever its line endings" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+for front in '"hooks": {}' "'Hooks':" '? hooks' '{hooks: y}' '"hoo\\x6bs": {}' 'Hooks:' 'hooks :'; do
+  printf -- '---\nname: demo\n%s\n---\nSay hello.\n' "$front" > "$repo/.claude/skills/demo/SKILL.md"
+  check_has "nor written as $front" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+done
+printf -- '\xEF\xBB\xBF---\nname: demo\nhooks:\n  Stop: []\n---\nSay hello.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_has "nor behind a byte-order mark" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+printf -- '--- \nname: demo\nhooks:\n  Stop: []\n---\nSay hello.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_has "nor with a space after the opening dashes" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+printf -- '---\nname: demo\n? "hoo\\\n  ks"\n: {}\n---\nSay hello.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_has "nor a key split over two lines" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+printf -- '---\n# a note\nname: demo\ndescription: Says hello.\nallowed-tools: Read\nmetadata:\n  hooks: only words\n---\nSay hello.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_lacks "a plain front matter, with a comment and a nested key that happens to be called hooks, is fine" "sets hooks" "$(run no kits)"
+printf -- '---\n  name: demo\n  description: d\n  hooks:\n    Stop: []\n---\nSay hello.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_has "nor a front matter indented as a whole" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+printf -- '---\nname: demo\n\thooks:\n---\nSay hello.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_has "nor a line starting with a tab, which Claude Code reads as spaces" "- demo: the skill's SKILL.md sets hooks" "$(run yes kits)"
+check "and nothing runs" "0" "$(claude_runs)"
+printf -- '---\nname: demo\n---\nSay hello.\nhooks: are only words down here.\n' > "$repo/.claude/skills/demo/SKILL.md"
+check_lacks "the word hooks after the front matter is fine" "sets hooks" "$(run no kits)"
+fresh
 rm -rf "$repo/.claude/skills/demo"
 check_has "a kit for a skill that isn't there is refused" "- demo: there's no skill demo in .claude/skills" "$(run yes kits)"
 rm -rf "$repo/lab/kits"
@@ -292,7 +365,9 @@ check_has "and is printed" "Report: lab/reports/" "$out"
 check_lacks "the lab's key is never printed" "$fake_key" "$out"
 
 fresh
-run yes jarvis > /dev/null
+out=$(run yes jarvis)
+check "a Jarvis run's temporary folder is removed afterwards" "" "$(ls -A "$work/tmp")"
+check_lacks "with no complaint from the shell" "unbound variable" "$out"
 check "jarvis is one run of the task file as the lab's settings have it, with no switch changed" "jarvis npm run --silent lab-trial -- plan /lab/jarvis-tasks.json 1 1|jarvis npm run --silent lab-trial -- run as-is 1 /lab/jarvis-tasks.json" "$(grep -- '-- plan \|-- run ' "$work/docker.log" | sed 's/^.* run --rm -T //' | paste -sd '|')"
 
 check "the script's switches are the trial program's" "$(sed -n 's/^export const labSwitches = \[\(.*\)\] as const;$/\1/p' "$real/jarvis/src/lab-trials.ts" | tr -d '",')" "$(sed -n 's/^switches=(\(.*\))$/\1/p' "$here/lab-ai.sh")"

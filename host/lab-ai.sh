@@ -33,6 +33,55 @@ setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
 
+lab_isolation_problem() {
+  local gateway port checked
+  if ! systemctl is-active --quiet lab-guard 2> /dev/null; then
+    echo "the lab's firewall unit, lab-guard, isn't running (the lab plan's step 3)"
+    return
+  fi
+  if ! tailscale status --json --peers=false 2> /dev/null | tr -d '[:space:]' | grep -qF '"Tags":["tag:'; then
+    echo "Tailscale shows no tag on the lab (the lab plan's step 4)"
+    return
+  fi
+  gateway=$(ip -4 route show default 2> /dev/null | awk '{ print $3; exit }')
+  if [[ ! "$gateway" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+    echo "the lab has no default route, so the router can't be checked"
+    return
+  fi
+  checked=0
+  for port in ${HOME_HUB_LAB_ROUTER_PORTS-80 443}; do
+    if [[ ! "$port" =~ ^[0-9]{1,5}$ ]]; then
+      echo "HOME_HUB_LAB_ROUTER_PORTS must be port numbers"
+      return
+    fi
+    checked=$((checked + 1))
+    if timeout 3 bash -c "exec 3<> /dev/tcp/$gateway/$port" 2> /dev/null; then
+      echo "the router answers on port $port, so the firewall isn't keeping the lab off the home network"
+      return
+    fi
+  done
+  [ "$checked" -gt 0 ] || echo "HOME_HUB_LAB_ROUTER_PORTS names no ports, so the router can't be checked"
+}
+
+lab_write_problem() {
+  local name config="${XDG_CONFIG_HOME:-$HOME/.config}"
+  for name in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GIT_ASKPASS SSH_ASKPASS SSH_AUTH_SOCK VSCODE_GIT_IPC_HANDLE GIT_SSH GIT_SSH_COMMAND GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do
+    case "$name=${!name:-}" in
+      *= | GIT_ASKPASS=/bin/false | GIT_ASKPASS=/usr/bin/false | SSH_ASKPASS=/bin/false | SSH_ASKPASS=/usr/bin/false) continue ;;
+    esac
+    echo "$name is set. The lab must have no way to write to GitHub."
+    return
+  done
+  for name in "$HOME/.git-credentials" "$config/git/credentials" "$HOME/.netrc"; do
+    if [ -e "$name" ]; then echo "$name exists. The lab must have no way to write to GitHub."; return; fi
+  done
+  if [ -e "${GH_CONFIG_DIR:-$config/gh}/hosts.yml" ]; then echo "The GitHub CLI has a login here. Run gh auth logout."; return; fi
+  if [ -n "$(git config --includes --get-regexp '^credential\.|^url\..*\.pushinsteadof$|^http\..*extraheader$|^core\.sshcommand$' 2> /dev/null)" ]; then echo "git's settings name a credential helper, a push address, an extra header or an SSH command. The lab must have no way to write to GitHub."; return; fi
+  if git config --includes --get-regexp '^url\..*\.insteadof$' 2> /dev/null | grep -qiE '^url\.[a-z+.-]+://[^/@[:space:]]+@'; then echo "git's settings rewrite an address to one with a name or token in it. The lab must have no way to write to GitHub."; return; fi
+  if git config --get-regexp '^remote\..*\.(push)?url$' 2> /dev/null | grep -qE '://[^/@[:space:]]+@'; then echo "This folder's git remote has a name or token in its address. The lab must have no way to write to GitHub."; return; fi
+  if [ -d "$HOME/.ssh" ] && [ -n "$(grep -rlsI -e 'PRIVATE KEY' "$HOME/.ssh" 2> /dev/null)" ]; then echo "There's a private key in $HOME/.ssh. The lab must have no key that reaches GitHub."; return; fi
+}
+
 lab_only() {
   if [ ! -f docker-compose.yaml ] || [ ! -f compose/docker-compose.lab.yaml ]; then
     echo "Run this from the repo's folder on the lab." >&2
@@ -79,6 +128,17 @@ lab_only() {
   fi
   if [ -e "$HOME/hub-memory" ]; then
     echo "~/hub-memory, the real brain, is on this machine, so nothing was run." >&2
+    exit 1
+  fi
+  local problem
+  problem=$(lab_isolation_problem)
+  if [ -n "$problem" ]; then
+    echo "This lab isn't kept off the home network: $problem. Nothing was run." >&2
+    exit 1
+  fi
+  problem=$(lab_write_problem)
+  if [ -n "$problem" ]; then
+    echo "$problem Nothing was run." >&2
     exit 1
   fi
 }
@@ -145,6 +205,10 @@ read_kit() {
     kit_problems+=("$name: there's no skill $skill in .claude/skills, and the kit has no skill/SKILL.md of its own")
     problems=1
   fi
+  if [ -n "${dir:-}" ] && [ -n "$(tr -d '\r' < "$dir/SKILL.md" | sed '1s/^\xEF\xBB\xBF//' | awk 'NR == 1 { if ($0 !~ /^---[[:space:]]*$/) exit; next } /^---[[:space:]]*$/ { exit } /^\t/ { print "no"; exit } /^[[:space:]]*(#|$)/ { next } !keyed { keyed = 1; if ($0 ~ /^[[:space:]]/) { print "no"; exit } } /^[^[:space:]]/ { if ($0 !~ /^[a-z][a-z0-9_-]*:/ || $0 ~ /^hooks:/) { print "no"; exit } }')" ]; then
+    kit_problems+=("$name: the skill's SKILL.md sets hooks, or has a front-matter line that isn't a plain lower-case key, which could hide hooks that would run on the lab outside the four tools")
+    problems=1
+  fi
   if [[ ! "$runs" =~ ^[0-9]{1,2}$ ]] || [ "$runs" -lt 1 ] || [ "$runs" -gt 10 ]; then
     kit_problems+=("$name: KIT_RUNS must be a whole number from 1 to 10")
     problems=1
@@ -180,6 +244,10 @@ read_kit() {
     fi
     if [ -n "$(find "$case" -type l -print -quit)" ]; then
       kit_problems+=("$name: case $id has a link in it, which isn't allowed")
+      problems=1
+    fi
+    if [ -d "$case/files" ] && [ -n "$(find "$case/files" \( -iname .claude -o -iname 'CLAUDE*.md' -o -iname .mcp.json \) -print -quit)" ]; then
+      kit_problems+=("$name: case $id has Claude Code settings in its files (.claude, CLAUDE.md or .mcp.json), which would change what's tested")
       problems=1
     fi
     expect="$case/expect"
@@ -261,7 +329,7 @@ run_kits() {
   ask_yes
   out=$(report_dir kits)
   work=$(mktemp -d) || exit 1
-  trap 'rm -rf "$work"' EXIT
+  trap "rm -rf -- $(printf '%q' "$work")" EXIT
   report="$out/report.md"
   {
     echo "# Skill kits, $(date -u '+%Y-%m-%d %H:%M') UTC"
@@ -283,7 +351,7 @@ run_kits() {
         cp -R "${kit_skill_dirs[$i]}" "$dir/case/.claude/skills/${kit_skills[$i]}"
         [ -d "$case/files" ] && cp -R "$case/files/." "$dir/case/"
         answer="$out/${kit_names[$i]}/$id-$n.txt"
-        (cd "$dir/case" && quiet_env timeout --kill-after=10 "$claude_seconds" "$claude" -p --setting-sources project --tools "Skill,Read,Glob,Grep" --allowedTools "Skill,Read,Glob,Grep" --disallowedTools "mcp__*" --strict-mcp-config --permission-mode dontAsk --no-session-persistence --output-format text ${kit_models[$i]:+--model "${kit_models[$i]}"} < "$OLDPWD/$case/ask.md" > "$OLDPWD/$answer" 2> /dev/null)
+        (cd "$dir/case" && quiet_env timeout --kill-after=10 "$claude_seconds" "$claude" -p --setting-sources project --settings '{"disableAllHooks": true}' --tools "Skill,Read,Glob,Grep" --allowedTools "Skill,Read,Glob,Grep" --disallowedTools "mcp__*" --strict-mcp-config --permission-mode dontAsk --no-session-persistence --output-format text ${kit_models[$i]:+--model "${kit_models[$i]}"} < "$OLDPWD/$case/ask.md" > "$OLDPWD/$answer" 2> /dev/null)
         got=$?
         if [ "$got" -ne 0 ] || [ ! -s "$answer" ]; then
           echo "   claude -p gave no answer (exit $got)"
@@ -338,7 +406,7 @@ run_jarvis() {
   local -a values=("$@")
   jarvis_ready
   work=$(mktemp -d) || exit 1
-  trap 'rm -rf "$work"' EXIT
+  trap "rm -rf -- $(printf '%q' "$work")" EXIT
   echo "Getting the lab and Jarvis ready (no questions yet)..."
   if ! timeout "$container_seconds" "${compose[@]}" run --rm -T jarvis npm run --silent lab-trial -- plan "$tasks" "$runs" "${#values[@]}" > "$work/plan" 2> "$work/err"; then
     echo "Couldn't get Jarvis ready in the lab. The last lines it gave:" >&2

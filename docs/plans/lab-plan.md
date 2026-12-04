@@ -201,6 +201,9 @@ On the lab, once steps 3 and 4 are done:
 - From inside the lab's API container, the internet isn't there: `wget -T 5 https://example.com` fails.
 - The stand-in's counts (`GET /_lab/counts`, from inside the network) list only addresses it answered or couldn't; there's no other way out to count.
 - In Tailscale's admin console, the policy saves with its tests, and the lab shows the tag `tag:example-lab` (your name for it).
+- `tailscale status --json --peers=false | tr -d '[:space:]' | grep -o '"Tags":\[[^]]*\]'` prints the lab's tag, once. That's the check the lab's scripts make before they run anything (record 0192), as your user, not root. More than one line means other machines' tags are in it too, and then the check can't tell the lab's own apart, so it would pass on an untagged lab.
+
+The lab's scripts (`host/lab-try.sh`, `host/lab-ai.sh` and `host/overnight.sh`) refuse to run unless `lab-guard` is running, the lab has a tag, and the router doesn't answer on port 80 or 443 (record 0192). That catches the lab set up out of order, or the table gone after an upgrade. It can't stop a run that's already going: anything running as you is root through Docker and could delete the table. Only the router's guest Wi-Fi or a separate network would make the wall one the lab can't take down; if your router has either, that's worth a look before the lab runs anything every night.
 
 ## Step 8: the lab's marker, and trying a batch of patches (patch 131)
 `bash host/lab-try.sh` (record 0159) tries a batch of patches on the lab and writes a report. It refuses unless the lab's marker says this machine is the lab. Make the marker once, on the lab only, after steps 1 to 7:
@@ -217,10 +220,12 @@ sudo chmod 0644 /etc/home-hub-lab/marker
 
 **Never make this file on the real server.** The script also refuses where `/etc/home-hub` (the backup's settings) or `~/docker/api/.env` exists, or where a container is called `api`, `caddy`, `adguard`, `jellyfin` or `beszel`, so a marker made there by mistake still isn't enough on its own.
 
+**Connect to the lab without your SSH agent, and not from VS Code's terminal.** An agent forwarded to the lab (`ForwardAgent yes`, or `ssh -A`) lets anything running as you there use your key, and VS Code's terminal sets `GIT_ASKPASS` so that git can use VS Code's GitHub sign-in. `host/lab-try.sh`, `host/lab-ai.sh` and `host/overnight.sh` refuse when they see either (record 0192). Use a plain `ssh -a <the lab>` from PowerShell; `-a` turns agent forwarding off even if your SSH config turns it on.
+
 A batch is a folder, for example `~/batches/example`: `batch.env` with `base=` and `from=`, the patch files, and `pages.txt` if you want pages other than `/` and `/wall.html`. Then `bash host/lab-try.sh ~/batches/example`. The report is in `~/lab-reports/`, and the README's "Trying patches in the lab" says what's in it.
 
 - **Chrome for the page rehearsals isn't installed by any patch.** Without it the report says `no-chrome` and everything else still runs. Installing Google Chrome or Chromium on the lab is a new package and needs your yes.
-- **What it reaches:** the clone (GitHub, or nothing with `from=bundle`), Docker Hub for `node:26-alpine` and npm's registry for the installs. Every suite and the rehearsal run with no network. The host tests run on the lab itself as you, with the docker group: that's code from the patches, which is what the lab is for.
+- **What it reaches:** the clone (GitHub, or nothing with `from=bundle`), Docker Hub for `node:26-alpine` and npm's registry for the installs. Every suite and the rehearsal run with no network. The host tests run on the lab itself as you, with the docker group: that's code from the patches, which is what the lab is for. They get only `HOME`, `PATH`, `LANG` and `USER`, and no terminal.
 
 ## Step 9: the AI tests (patch 132)
 `bash host/lab-ai.sh` runs three kinds of test, on the lab only (the AI-tests record in `docs/decisions/`):
