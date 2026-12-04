@@ -1533,6 +1533,55 @@ test("a look-up is allowed for each question he asks and blocked again once it's
   assert.deepEqual(calls, ["stop", "allow", "answering first", "block", "stop", "allow", "answering second", "block", "stop"], "anything he types stops a look-up of Jarvis's own that's still running, and so does the chat ending");
 });
 
+test("a hub tool in a message tells the look-up tool outside text came in; the brain's tools and the look-up itself don't", async () => {
+  const calls: string[] = [];
+  let yes: ((question: string) => Promise<boolean>) | undefined;
+  const tool = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), stop: () => void calls.push("stop"), saw: () => void calls.push("saw"), askWith: (asker: (question: string) => Promise<boolean>) => void (yes = asker) };
+  const prompts: string[] = [];
+  const session = fakeSession({
+    Brain: async (listener) => {
+      listener.tool?.("Read", { file_path: "/brain/index.md" });
+      listener.tool?.("read_file", { path: "a.md" });
+      listener.tool?.("mcp__web__look_up", { question: "x" });
+      listener.tool?.("look_up", { question: "x" });
+      return answer("Fine.", 100, 200);
+    },
+    Mail: async (listener) => {
+      listener.tool?.("mcp__hub__get_mail", {});
+      listener.tool?.("get_calendar", {});
+      const allowed = await yes?.("the weather in Paris");
+      calls.push(`asked ${String(allowed)}`);
+      return answer("Done.", 100, 200);
+    },
+  });
+  const { run } = chat(session, ["Brain", "Mail"], { web: { helper: async () => Promise.reject(new Error("unused")), now: () => 0, tool }, confirm: async (prompt) => (prompts.push(prompt), "yes") });
+  await run();
+  assert.deepEqual(calls.filter((call) => call !== "stop"), ["allow", "block", "allow", "saw", "saw", "asked true", "block"]);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0] ?? "", /Jarvis wants to look this up on the web, after reading something from outside the house in this chat: \u201cthe weather in Paris\u201d\. Those words leave the server\. Type yes/);
+});
+
+test("making a wall page doesn't tell the look-up tool outside text came in, and a page with the web after outside text is asked about with the page's own question", async () => {
+  const calls: string[] = [];
+  let yes: ((brief: string) => Promise<boolean>) | undefined;
+  const tool = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), stop: () => void calls.push("stop"), saw: () => void calls.push("saw"), askWith: () => {}, askPageWith: (asker: (brief: string) => Promise<boolean>) => void (yes = asker) };
+  const prompts: string[] = [];
+  const session = fakeSession({
+    Page: async (listener) => {
+      listener.tool?.("make_wall_page", { brief: "A toy." });
+      listener.tool?.("mcp__pages__make_wall_page", { brief: "A toy." });
+      const allowed = await yes?.("A capacitor toy.");
+      calls.push(`asked ${String(allowed)}`);
+      return answer("Started.", 100, 200);
+    },
+  });
+  const { run } = chat(session, ["Page"], { web: { helper: async () => Promise.reject(new Error("unused")), now: () => 0, tool }, confirm: async (prompt) => (prompts.push(prompt), "no") });
+  await run();
+  assert.deepEqual(calls.filter((call) => call !== "stop"), ["allow", "asked false", "block"]);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0] ?? "", /Jarvis wants to have Claude Code make a page for the wall, searching the web with words from its brief, after reading something from outside the house in this chat\. The brief is \u201cA capacitor toy\.\u201d\. Those words leave the server\. Type yes/);
+});
+
 test("the note for a look-up shows the question, or nothing after the colon when there isn't one", () => {
   assert.equal(toolNote("look_up", { question: "  the   weather in Paris " }), "looking up: the weather in Paris");
   assert.equal(toolNote("mcp__web__look_up", {}), "looking up: ");
@@ -1564,4 +1613,63 @@ test("a change to the hub's switches goes after the question once, before the ti
   });
   await run();
   assert.deepEqual(session.asked, [`Hello\n\n${line}\n\n${time}`, `Again\n\n${time}`]);
+});
+
+test("with look-ups off, the outside-text watch his pages use is told what the look-up tool would be: each message, a hub tool's outside text, and how to ask Phil about a page", async () => {
+  const calls: string[] = [];
+  let yes: ((brief: string) => Promise<boolean>) | undefined;
+  const outside = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), saw: () => void calls.push("saw"), askPageWith: (asker: (brief: string) => Promise<boolean>) => void (yes = asker) };
+  const prompts: string[] = [];
+  const session = fakeSession({
+    Brain: async (listener) => {
+      listener.tool?.("Read", { file_path: "/brain/index.md" });
+      listener.tool?.("read_file", { path: "a.md" });
+      listener.tool?.("make_wall_page", { brief: "A toy." });
+      listener.tool?.("mcp__pages__make_wall_page", { brief: "A toy." });
+      return answer("Fine.", 100, 200);
+    },
+    Mail: async (listener) => {
+      listener.tool?.("mcp__hub__get_mail", {});
+      listener.tool?.("get_calendar", {});
+      const allowed = await yes?.("A capacitor toy.");
+      calls.push(`asked ${String(allowed)}`);
+      return answer("Done.", 100, 200);
+    },
+  });
+  const { run } = chat(session, ["Brain", "Mail"], { outside, confirm: async (prompt) => (prompts.push(prompt), "yes") });
+  await run();
+  assert.deepEqual(calls, ["allow", "block", "allow", "saw", "saw", "asked true", "block"]);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0] ?? "", /Jarvis wants to have Claude Code make a page for the wall, searching the web with words from its brief, after reading something from outside the house in this chat\. The brief is “A capacitor toy\.”\. Those words leave the server\. Type yes/);
+});
+
+test("with look-ups off, a real watch asks about a page with the web once a message after outside text, and a new message asks again", async () => {
+  const { createOutsideWatch, pageAfterOutsideNo, pageAfterOutsideOnce } = await import("./look-up-tool.js");
+  const outside = createOutsideWatch({ afterOutside: "ask" });
+  const results: (string | null)[] = [];
+  const session = fakeSession({
+    Brain: async (listener) => {
+      listener.tool?.("read_file", { path: "a.md" });
+      results.push(await outside.page("A capacitor toy."));
+      return answer("Fine.", 100, 200);
+    },
+    Mail: async (listener) => {
+      listener.tool?.("mcp__hub__get_mail", {});
+      results.push(await outside.page("A capacitor toy."));
+      results.push(await outside.page("Another toy."));
+      return answer("Done.", 100, 200);
+    },
+    Again: async () => {
+      results.push(await outside.page("A third toy."));
+      return answer("Done.", 100, 200);
+    },
+  });
+  const typed = ["yes", "no"];
+  const prompts: string[] = [];
+  const { run } = chat(session, ["Brain", "Mail", "Again"], { outside, confirm: async (prompt) => (prompts.push(prompt), typed.shift() ?? null) });
+  await run();
+  assert.deepEqual(results, [null, null, pageAfterOutsideOnce, pageAfterOutsideNo]);
+  assert.equal(prompts.length, 2);
+  assert.deepEqual(outside.outsideCounts(), { asked: 1, yes: 0, refused: 0 }, "counted for the last message only");
+  assert.equal(await outside.page("After the chat."), pageAfterOutsideOnce, "nobody is asked once the message has ended");
 });

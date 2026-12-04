@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { ChatMode, Engine, HubActionsMode, HubToolsMode, LengthHints, LiveFactsMode, SessionNotesMode, SpeechBundleMode, SpeechStart, SpeechStop, SpokenStyleMode, ThinkingHistory, VoiceMode } from "./config.js";
 import type { Ender } from "./ears-client.js";
 import type { LookUpNumbers } from "./look-up-log.js";
+import type { AfterOutside, OutsideCounts } from "./look-up-tool.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Answer } from "./timing.js";
 
@@ -84,6 +85,7 @@ export type LogContext = {
   persona: string;
   liveFacts: LiveFactsMode;
   guest?: boolean;
+  webAfterOutside?: AfterOutside;
 };
 
 export type LogLine = {
@@ -108,6 +110,7 @@ export type LogLine = {
   persona?: string;
   liveFacts?: LiveFactsMode;
   guest?: true;
+  webAfterOutside?: "ask" | "block";
   ok: boolean;
   error: string | null;
   firstWordsMs: number | null;
@@ -123,6 +126,9 @@ export type LogLine = {
   recovered: boolean | null;
   largestRequestTokens?: number | null;
   refusedTools?: number | null;
+  outsideAsked?: number;
+  outsideYes?: number;
+  outsideRefused?: number;
   spokeFirst?: boolean | null;
   retried?: boolean | null;
   heard?: LoggedHeard;
@@ -135,6 +141,7 @@ export type AnswerLogDeps = {
   chat: string;
   warn: (message: string) => void;
   costSoFar: () => number | null;
+  outside?: () => OutsideCounts;
 };
 
 const errorKinds: [RegExp, string][] = [
@@ -163,7 +170,7 @@ function tidyCost(value: number | null): number | null {
   return value === null ? null : Number(value.toFixed(8));
 }
 
-export function logLine(context: LogContext, chat: string, question: number, at: Date, outcome: Outcome, failedCostUsd: number | null = null): LogLine {
+export function logLine(context: LogContext, chat: string, question: number, at: Date, outcome: Outcome, failedCostUsd: number | null = null, outside?: OutsideCounts): LogLine {
   const answer = "answer" in outcome ? outcome.answer : null;
   const stats = answer?.stats ?? null;
   return {
@@ -185,6 +192,7 @@ export function logLine(context: LogContext, chat: string, question: number, at:
     persona: context.persona,
     liveFacts: context.liveFacts,
     ...(context.guest === true ? { guest: true as const } : {}),
+    ...(context.webAfterOutside === "ask" || context.webAfterOutside === "block" ? { webAfterOutside: context.webAfterOutside } : {}),
     ok: answer !== null,
     error: "error" in outcome ? errorKind(outcome.error) : null,
     firstWordsMs: wholeMs(answer?.firstWordsMs ?? null),
@@ -200,6 +208,7 @@ export function logLine(context: LogContext, chat: string, question: number, at:
     recovered: stats?.recovered ?? null,
     largestRequestTokens: stats?.largestRequestTokens ?? null,
     refusedTools: stats === null ? null : stats.refusedTools.length,
+    ...(outside !== undefined && (context.webAfterOutside === "ask" || context.webAfterOutside === "block") ? { outsideAsked: outside.asked, outsideYes: outside.yes, outsideRefused: outside.refused } : {}),
     spokeFirst: stats?.spokeFirst ?? null,
     retried: stats?.retried ?? null,
     ...(outcome.phone === true ? { phone: true as const } : {}),
@@ -256,7 +265,7 @@ export function startAnswerLog(context: LogContext, deps: AnswerLogDeps): Answer
       const spent = costNow === null ? null : Math.max(0, costNow - (costBefore ?? 0));
       costBefore = costNow;
       if (broken) return;
-      await write(logLine(context, deps.chat, questions, deps.now(), outcome, spent));
+      await write(logLine(context, deps.chat, questions, deps.now(), outcome, spent, deps.outside?.()));
     },
     async rate(rating) {
       if (broken) return "log broken";

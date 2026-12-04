@@ -5,6 +5,7 @@ export const webHelpers = ["claude", "api"] as const;
 export type WebBy = (typeof webHelpers)[number];
 
 export const questionCap = 300;
+export const hiddenCharacters = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{DI}\u2800]/u;
 export const answerCap = 1_200;
 export const lookUpWithinMs = 45_000;
 

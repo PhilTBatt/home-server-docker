@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { phoneQuestion } from "./phone.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
   assert.equal(hubServerFile, "/mcp/dist/server.js");
@@ -603,4 +604,16 @@ test("a vote to skip at the party is a music control, so it asks only with JARVI
   assert.ok(allowedHubTools(hubServerFor("t", true)).includes("party_playing"));
   assert.ok(!allowedHubTools(hubServerFor("t", false)).includes("party_playing"), "only with the hub's actions on");
   assert.equal(actionQuestion("party_skip_vote", {}), `Jarvis wants to vote to skip the song playing at the party (once enough votes are in, it skips). ${typeYes}`);
+});
+
+test("a look-up after outside text is asked about with its question quoted, cut to 300 characters, and the warning that it leaves the server", () => {
+  assert.equal(lookUpAfterOutsideText({ question: "  the   weather \n today " }), "look this up on the web, after reading something from outside the house in this chat: \u201cthe weather today\u201d. Those words leave the server");
+  assert.equal(lookUpAfterOutsideText({ question: "x".repeat(400) }), `look this up on the web, after reading something from outside the house in this chat: \u201c${"x".repeat(300)}\u201d. Those words leave the server`);
+  assert.equal(lookUpAfterOutsideText({}), "look this up on the web, after reading something from outside the house in this chat: with no question. Those words leave the server");
+  assert.equal(lookUpAfterOutsideText({ question: 'say "hi"' }), 'look this up on the web, after reading something from outside the house in this chat: \u201csay "hi"\u201d. Those words leave the server', "quotes inside are shown as they are, not escaped");
+  assert.equal(lookUpAfterOutsideText({ question: "weather\u0007\u200b\u{e0041}\u202e" }), "look this up on the web, after reading something from outside the house in this chat: \u201cweather\ufffd\ufffd\ufffd\ufffd\u201d. Those words leave the server", "anything that can't be seen is shown as a mark, never as nothing");
+  const longest = phoneQuestion(actionQuestion("look_up", { question: '"'.repeat(300) }));
+  assert.ok(longest.length <= 500, `the phone keeps 500 characters of a question, and the longest look-up one is ${longest.length}`);
+  assert.ok(longest.endsWith('"'.repeat(300) + "\u201d. Those words leave the server."), "so its end is never cut off");
+  assert.equal(actionQuestion("look_up", { question: "a" }), `Jarvis wants to look this up on the web, after reading something from outside the house in this chat: \u201ca\u201d. Those words leave the server. ${typeYes}`);
 });

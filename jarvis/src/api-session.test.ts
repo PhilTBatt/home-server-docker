@@ -995,3 +995,19 @@ test("an answer also reports its last request, which can be smaller than its lar
   assert.equal(stats?.lastRequestTokens, 6030);
   assert.deepEqual(sizes, [6030]);
 });
+
+test("a tool is announced before it runs and before the next tool in the same reply runs, which the look-up's rule after outside text relies on", async () => {
+  const events: string[] = [];
+  const tools: BrainTools = {
+    definitions: [],
+    async run(name) {
+      events.push(`run ${name}`);
+      return { content: "ok", isError: false };
+    },
+  };
+  const calendar = { id: "toolu_1", name: "get_calendar", input: {} };
+  const lookUp = { id: "toolu_2", name: "look_up", input: { question: "q" } };
+  const { send } = recorder([async () => toolReply([calendar, lookUp]), async () => toolReply([lookUp]), async () => reply("Done.")]);
+  await startApiSession({ ...settings, tools }, send).ask("Plan my day", { tool: (name) => events.push(`heard ${name}`) });
+  assert.deepEqual(events, ["heard get_calendar", "run get_calendar", "heard look_up", "run look_up", "heard look_up", "run look_up"]);
+});

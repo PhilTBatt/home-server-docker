@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import type { MusicYes } from "./config.js";
+import { hiddenCharacters, questionCap } from "./look-up.js";
 import { tidy } from "./session-notes.js";
 
 export const hubServerFile = "/mcp/dist/server.js";
@@ -269,6 +270,8 @@ export function actionQuestion(name: string, input: unknown): string {
     play_library: libraryPlayText(input),
     save_room_layout: roomLayoutText(input),
     party_skip_vote: "vote to skip the song playing at the party (once enough votes are in, it skips)",
+    make_wall_page: pageAfterOutsideText(input),
+    look_up: lookUpAfterOutsideText(input),
   };
   if (name === "request_media") {
     const question = mediaText(input);
@@ -276,6 +279,12 @@ export function actionQuestion(name: string, input: unknown): string {
   }
   const music = name.startsWith("spotify_") ? (musicText(name, input) ?? "change Spotify with details the hub won't accept") : undefined;
   return `Jarvis wants to ${what[name] ?? music ?? `use ${name}`}. ${typeYes}`;
+}
+
+export function lookUpAfterOutsideText(input: unknown): string {
+  const question = typeof input === "object" && input !== null ? (input as { question?: unknown }).question : null;
+  const shown = typeof question === "string" ? `\u201c${question.replace(/\s+/g, " ").trim().slice(0, questionCap).replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no question";
+  return `look this up on the web, after reading something from outside the house in this chat: ${shown}. Those words leave the server`;
 }
 
 export function libraryPlayText(input: unknown): string {
@@ -384,4 +393,24 @@ export function checkHubServer(file: string, exists: (path: string) => boolean =
 
 export function hubProblemNote(status: string): string {
   return `The hub's tools didn't load (${status}), so in this chat Jarvis can only read the brain`;
+}
+
+export const briefShown = 200;
+
+export function shownStart(text: string): string {
+  let start = "";
+  for (const character of text) {
+    if (start.length + character.length > briefShown) break;
+    start += character;
+  }
+  return start;
+}
+
+export function pageAfterOutsideText(input: unknown): string {
+  const brief = fieldsOf(input).brief;
+  if (typeof brief !== "string") return "have Claude Code make a page for the wall, searching the web, with no brief";
+  const whole = brief.replace(/\s+/g, " ").trim();
+  const start = shownStart(whole);
+  const more = start.length < whole.length;
+  return `have Claude Code make a page for the wall, searching the web with words from its brief, after reading something from outside the house in this chat. The brief${more ? ` is ${whole.length} characters, and starts` : " is"} \u201c${start.replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}${more ? "\u2026" : ""}\u201d. Those words leave the server`;
 }

@@ -908,3 +908,19 @@ test("wake questions are split by how ears was set to end them once both appear:
   assert.equal(isLogLine(line({ heard: { recordedMs: 1, textMs: 1, wake: true, ender: "loudness" } })), true);
   for (const ender of ["Silero", "vad", 1, null, true]) assert.equal(isLogLine({ ...line(), heard: { recordedMs: 1, textMs: 1, wake: true, ender } }), false, JSON.stringify(ender));
 });
+
+test("a line's look-up setting after outside text and its counts are checked: ask or block, and whole numbers from nought", () => {
+  for (const webAfterOutside of ["ask", "block"] as const) assert.equal(isLogLine(line({ webAfterOutside, outsideAsked: 0, outsideYes: 0, outsideRefused: 4 })), true, webAfterOutside);
+  assert.equal(isLogLine(line()), true, "older lines have none");
+  for (const webAfterOutside of ["off", "on", null, 1]) assert.equal(isLogLine({ ...line(), webAfterOutside }), false, String(webAfterOutside));
+  for (const field of ["outsideAsked", "outsideYes", "outsideRefused"]) for (const value of [-1, 1.5, "2", null]) assert.equal(isLogLine({ ...line({ webAfterOutside: "ask" }), [field]: value }), false, `${field} ${String(value)}`);
+});
+
+test("answers are grouped by the look-up setting after outside text, named only when it differs, with each group's asked, yes and refused totals", () => {
+  const lines = [line(), line({ webAfterOutside: "ask", outsideAsked: 1, outsideYes: 1, outsideRefused: 0 }), line({ webAfterOutside: "ask", outsideAsked: 1, outsideYes: 0, outsideRefused: 2 }), line({ webAfterOutside: "block", outsideAsked: 0, outsideYes: 0, outsideRefused: 1 })];
+  assert.deepEqual(groupLines(lines).map((group) => [group.webAfterOutside, group.lines.length]), [["off", 1], ["ask", 2], ["block", 1]]);
+  const report = compareReport({ lines, skipped: 0 });
+  assert.deepEqual(rowOf(report, ""), ["API, keep, look-ups as usual", "API, keep, asks after outside text", "API, keep, no look-up after outside text"]);
+  assert.deepEqual(rowOf(report, "Look-ups and web pages after outside text: asked, yes, refused"), ["-", "2, 1, 2", "0, 0, 1"]);
+  assert.deepEqual(rowOf(compareReport({ lines: [line(), line()], skipped: 0 }), ""), ["API, keep"], "with one setting it isn't named");
+});

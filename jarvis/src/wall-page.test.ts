@@ -72,7 +72,7 @@ test("JARVIS_PAGES_WEB is off unless on, needs JARVIS_PAGES, refuses anything el
   for (const value of ["yes", "On", "auto"]) assert.throws(() => readConfig({ ...pages, JARVIS_PAGES_WEB: value }), { message: `JARVIS_PAGES_WEB must be on or off, not "${value}"` }, value);
   assert.equal(switchesOf(readConfig(base)).JARVIS_PAGES_WEB, "off");
   assert.equal(switchesOf(readConfig({ ...pages, JARVIS_PAGES_WEB: "on" })).JARVIS_PAGES_WEB, "on");
-  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 53);
+  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 54);
 });
 
 test("make_wall_page is his only with the switch on: one in-process server and one allowed tool for the Agent SDK, one tool for the plain API engine, and nothing else changes", () => {
@@ -102,11 +102,11 @@ test("make_wall_page is his only with the switch on: one in-process server and o
   assert.equal(withPageTool(tools, searching.made).definitions[1], pageToolDefinition(true));
   assert.match(pageToolDefinition(true).description, /leaves this server for Claude Code, which may search the web with words from it, so put nothing from the brain/);
   assert.equal(pageToolDescription(true).replace(", which may search the web with words from it", ""), pageToolDescription(false));  const sdk = readFileSync(new URL("../src/wall-page-sdk.ts", import.meta.url), "utf8");
-  assert.match(sdk, /tool\(pageToolName, pageToolDescription\(maker\.web\), \{ brief: z\.string\(\)\.describe\(briefField\) \}, async \(input\) => \{\s+const outcome = await maker\.run\(input, record\);/, "the Agent SDK's copy gives the same words and records the same way");
+  assert.match(sdk, /tool\(pageToolName, pageToolDescription\(maker\.web\), \{ brief: z\.string\(\)\.describe\(briefField\) \}, async \(input\) => \{\s+const outcome = await maker\.run\(input, record, gate\);/, "the Agent SDK's copy gives the same words, records the same way and asks the same gate");
 });
 
 test("a guest chat never gets the tool, its server or its line, and he reads the rules with it only while pages can work", () => {
-  assert.match(jarvisSource, /tools: withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage\),/);
+  assert.match(jarvisSource, /tools: withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage, pageGate\),/);
   assert.match(jarvisSource, /pages: guest \|\| pageMaker === undefined \? undefined : pageServer\(pageMaker, recordPage\)/);
   assert.match(jarvisSource, /factsChange: withPageLine\(.*, guest \? undefined : pageMaker\),/);
   assert.match(jarvisSource, /const pagesOn = config\.pages === true && pagesWhy === null;/);
@@ -187,6 +187,52 @@ test("the lab's page helper kit asks exactly what his code asks, on the same mod
     assert.equal(readFileSync(new URL(`cases/${id}/ask.md`, kit), "utf8"), pagePrompt(spec.brief, false), id);
   }
   assert.match(readFileSync(new URL("kit.conf", kit), "utf8"), new RegExp(`^KIT_MODEL=${pageModel}$`, "m"));
+});
+
+test("with JARVIS_WEB_AFTER_OUTSIDE, a page with the web asks the chat's gate after his own checks pass, and a refusal starts nothing and counts nothing against the day", async () => {
+  const briefs: string[] = [];
+  const gate = async (brief: string) => (briefs.push(brief), "No page: outside text.");
+  const searching = maker({ web: true });
+  assert.deepEqual(await searching.made.run({ brief: `  ${brief}  ` }, undefined, gate), { content: "No page: outside text.", isError: true, refused: true });
+  assert.deepEqual([briefs, searching.asked, searching.made.running()], [[brief], [], false]);
+  const allowed = maker({ web: true, perDay: 1 });
+  assert.deepEqual(await allowed.made.run({ brief }, undefined, async () => null), { content: startedWords, isError: false });
+  await allowed.made.settled();
+  assert.equal(allowed.asked.length, 1);
+  assert.deepEqual(await allowed.made.run({ brief }, undefined, gate), { content: capWords, isError: true }, "the day's cap is checked before he's asked");
+  for (const more of [{}, { shut: () => true }]) {
+    const noWeb = maker(more);
+    let asked = 0;
+    await noWeb.made.run({ brief }, undefined, async () => (asked++, "No."));
+    assert.equal(asked, 0, "a page with no web search is never asked about");
+    await noWeb.made.settled();
+  }
+  let finish: (run: PageRun) => void = () => {};
+  const busy = maker({ web: true, helper: () => new Promise<PageRun>((resolve) => (finish = resolve)) });
+  await busy.made.run({ brief }, undefined, async () => null);
+  let asked = 0;
+  assert.deepEqual(await busy.made.run({ brief }, undefined, async () => (asked++, null)), { content: busyWords, isError: true });
+  assert.equal(asked, 0, "nor while one is being made");
+  finish(ran(JSON.stringify(envelope)));
+  await busy.made.settled();
+  let locked = false;
+  const lockedWhileAsked = maker({ web: true, shut: () => locked });
+  assert.deepEqual(await lockedWhileAsked.made.run({ brief }, undefined, async () => ((locked = true), null)), { content: lockedWords, isError: true });
+  assert.deepEqual(lockedWhileAsked.asked, [], "a lockdown while Phil was being asked still stops it");
+  let other: Promise<unknown> = Promise.resolve();
+  const twice = maker({ web: true });
+  const first = twice.made.run({ brief }, undefined, async () => {
+    other = twice.made.run({ brief: "Another page." }, undefined, async () => null);
+    await other;
+    return null;
+  });
+  assert.deepEqual(await first, { content: busyWords, isError: true }, "one started while Phil was being asked takes the slot");
+  await twice.made.settled();
+  assert.equal(twice.asked.length, 1);
+  const tools: BrainTools = { definitions: [], run: async (name) => ({ content: `ran ${name}`, isError: false }) };
+  const gated = maker({ web: true });
+  assert.deepEqual(await withPageTool(tools, gated.made, undefined, gate).run(pageToolName, { brief }), { content: "No page: outside text.", isError: true, refused: true }, "the plain API engine's copy asks it too");
+  assert.match(jarvisSource, /const pageGate = afterOutside === undefined \? undefined : outsideText\?\.page;/, "only with the setting on, from the chat's own look-up tool or, with look-ups off, its own watch");
 });
 
 test("a good ask starts the page in the background and says so; Jarvis's code sends Claude Code's envelope from jarvis to both screens and nothing else of it changes", async () => {

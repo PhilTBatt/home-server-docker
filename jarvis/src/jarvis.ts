@@ -10,7 +10,7 @@ import { answerLogFile, loggingNote, startAnswerLog, type AnswerLog } from "./an
 import { lookUpsLine, type LookedUp } from "./look-up.js";
 import { apiHelper } from "./look-up-api.js";
 import { lookUpServer } from "./look-up-sdk.js";
-import { createLookUpTool, withLookUp } from "./look-up-tool.js";
+import { createLookUpTool, createOutsideWatch, withLookUp } from "./look-up-tool.js";
 import { claudeHelper, findProgram, guardFile, noGuard, noProgram, planToken } from "./look-up-claude.js";
 import { lookUpLogFile, lookUpLoggingNote, lookUpNumbers, startLookUpLog, type LookUpMode } from "./look-up-log.js";
 import { appendPrivate, lookUpLogCap } from "./private-file.js";
@@ -178,7 +178,7 @@ try {
     const spoken = voice !== "off" && config.spokenStyle;
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
-    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, showCards: hub?.builtPages === true });
+    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true });
     const facts = config.liveFacts ? liveFacts(wired.input) : null;
     const relevant = wired.relevant;
     const told = factsTold(atHub);
@@ -194,7 +194,11 @@ try {
       await lookUpLog?.("page", "claude", looked);
       await logged.log?.lookUp(lookUpNumbers("page", "claude", looked));
     };
-    const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal }) : undefined;
+    const afterOutside = config.webAfterOutside === undefined ? undefined : { afterOutside: config.webAfterOutside, startOutside: setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0) };
+    const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal, ...afterOutside }) : undefined;
+    const pagesOutside = lookUpTool === undefined && afterOutside !== undefined && !guest && pageMaker?.web === true ? createOutsideWatch(afterOutside) : undefined;
+    const outsideText = lookUpTool ?? pagesOutside;
+    const pageGate = afterOutside === undefined ? undefined : outsideText?.page;
     const chat =
       config.engine === "api"
         ? startApiSession({
@@ -204,7 +208,7 @@ try {
             maxTokens: apiMaxTokens,
             timeoutMs: questionTimeoutMs,
             now,
-            tools: withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage),
+            tools: withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate),
             thinkingHistory: config.thinkingHistory,
             history: setup.history,
             save: setup.save,
@@ -213,7 +217,7 @@ try {
     session = chat;
     const log = config.log
       ? startAnswerLog(
-          { engine: config.engine, thinking: config.thinkingHistory, model: chatModel, chats: setup.chats, lengthHints: config.lengthHints, hubTools: hubOn ? "on" : "off", hubActions: hubOn && config.hubActions ? "on" : "off", sessionNotes: !guest && notes !== null && notesFound(notes) ? "on" : "off", voice, kokoroSpeed: config.kokoroSpeed, speechStart: config.speechStart, speechStop: config.speechStop, speechBundle: config.speechBundle ? "on" : "off", spokenStyle: config.spokenStyle ? "on" : "off", persona: config.persona ?? "off", liveFacts: config.liveFacts ? "on" : "off", ...(guest ? { guest: true } : {}) },
+          { engine: config.engine, thinking: config.thinkingHistory, model: chatModel, chats: setup.chats, lengthHints: config.lengthHints, hubTools: hubOn ? "on" : "off", hubActions: hubOn && config.hubActions ? "on" : "off", sessionNotes: !guest && notes !== null && notesFound(notes) ? "on" : "off", voice, kokoroSpeed: config.kokoroSpeed, speechStart: config.speechStart, speechStop: config.speechStop, speechBundle: config.speechBundle ? "on" : "off", spokenStyle: config.spokenStyle ? "on" : "off", persona: config.persona ?? "off", liveFacts: config.liveFacts ? "on" : "off", ...(guest ? { guest: true } : {}), ...(config.webAfterOutside === undefined ? {} : { webAfterOutside: config.webAfterOutside }) },
           {
             append: async (text) => {
               await appendPrivate(answerLogFile, text);
@@ -224,6 +228,7 @@ try {
             chat: randomUUID(),
             warn,
             costSoFar: () => chat.costUsd(),
+            ...(outsideText === undefined ? {} : { outside: () => outsideText.outsideCounts() }),
           },
         )
       : undefined;
@@ -234,6 +239,7 @@ try {
       rate: log?.rate,
       recordNewChat: log?.newChat,
       recordSpeech: log?.speech,
+      outside: pagesOutside,
       web:
         webHelper === undefined
           ? undefined

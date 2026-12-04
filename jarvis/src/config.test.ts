@@ -718,3 +718,20 @@ test("JARVIS_PLACES is left out unless on, needs the hub's tools, and anything e
   assert.throws(() => readConfig({ ...base, JARVIS_PLACES: "on" }), { message: "JARVIS_PLACES is on, but your places come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PLACES=off" });
   assert.throws(() => readConfig({ ...withTools, JARVIS_PLACES: "yes" }), { message: 'JARVIS_PLACES must be on or off, not "yes"' });
 });
+
+test("JARVIS_WEB_AFTER_OUTSIDE is left out unless it's ask or block, which need JARVIS_WEB=auto or JARVIS_PAGES_WEB=on, and anything else stops Jarvis saying what it must be", () => {
+  const auto = { ...base, JARVIS_WEB: "auto", JARVIS_WEB_TOKEN: "fake-plan-token" };
+  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal("webAfterOutside" in readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: value }), false);
+  assert.equal(readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: " ask " }).webAfterOutside, "ask");
+  assert.equal(readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: "block" }).webAfterOutside, "block");
+  for (const value of ["yes", "Ask", "on", "true"]) assert.throws(() => readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: value }), { message: `JARVIS_WEB_AFTER_OUTSIDE must be off, ask or block, not "${value}"` });
+  const pagesWeb = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
+  for (const web of [undefined, "off", "ask"]) {
+    for (const mode of ["ask", "block"]) {
+      assert.throws(() => readConfig({ ...base, JARVIS_WEB: web, JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_WEB_AFTER_OUTSIDE: mode }), { message: `JARVIS_WEB_AFTER_OUTSIDE is ${mode}, but it's about the look-ups he makes himself and the pages Claude Code makes with the web, so it needs JARVIS_WEB=auto or JARVIS_PAGES_WEB=on too. Set one of those, or set JARVIS_WEB_AFTER_OUTSIDE=off` });
+      assert.throws(() => readConfig({ ...pagesWeb, JARVIS_PAGES_WEB: "off", JARVIS_WEB: web, JARVIS_WEB_AFTER_OUTSIDE: mode }), /needs JARVIS_WEB=auto or JARVIS_PAGES_WEB=on too/, "pages without the web aren't enough");
+      assert.equal(readConfig({ ...pagesWeb, JARVIS_WEB: web, JARVIS_WEB_AFTER_OUTSIDE: mode }).webAfterOutside, mode, "pages with the web on their own are");
+    }
+  }
+  assert.equal(readConfig({ ...pagesWeb, JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "block" }).webAfterOutside, "block");
+});

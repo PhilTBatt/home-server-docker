@@ -465,3 +465,45 @@ test("the 3D room adds nothing to his live facts, so with ROOM_TWIN off his inst
   assert.ok(!liveFacts(all).includes("save_room_layout"));
   assert.ok(!liveFacts(all).includes("3D"));
 });
+
+test("with JARVIS_WEB_AFTER_OUTSIDE on, his facts say his look-up asks or is refused for the rest of a chat once outside text has come in, and nothing is said with it off", () => {
+  const ask = liveFacts({ ...all, web: "auto", webAfterOutside: "ask" });
+  assert.ok(ask.includes("Once text from outside the house has come into this chat, from any of your tools but his brain's or from a look-up, then for the rest of the chat your look_up asks him first, showing him the exact question, and he can say no; a new chat starts clean."), ask);
+  const block = liveFacts({ ...all, web: "auto", webAfterOutside: "block" });
+  assert.ok(block.includes("then for the rest of the chat your look_up is refused; a new chat starts clean."), block);
+  for (const input of [{ ...all, web: "auto" as const }, { ...all, web: "ask" as const, webAfterOutside: "ask" as const }]) assert.ok(!liveFacts(input).includes("from outside the house has come into this chat"), JSON.stringify(input));
+  for (const webAfterOutside of ["off", "ask", "block"] as const) {
+    const { input } = factsWiring({ ...wiringConfig, web: "auto", webAfterOutside }, { voice: "kokoro", guest: false, hubOn: true, atHub: null });
+    assert.equal(input.webAfterOutside, webAfterOutside === "off" ? undefined : webAfterOutside, webAfterOutside);
+  }
+  assert.equal("webAfterOutside" in factsWiring(wiringConfig, { voice: "kokoro", guest: false, hubOn: true, atHub: null }).input, false);
+});
+
+test("with JARVIS_PAGES_WEB on too, his facts say make_wall_page doesn't count as outside text and is asked about or refused the same way; off, or in a guest chat, they're as before", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ask = liveFacts({ ...all, web: "auto", webAfterOutside: "ask", pagesWeb: true });
+  assert.ok(ask.includes("from any of your tools but his brain's and make_wall_page, or from a look-up, then for the rest of the chat your look_up asks him first"), ask);
+  assert.ok(ask.includes("a new chat starts clean. The same goes for make_wall_page, since Claude Code may search the web with words from its brief: he's asked first, once in a message, and shown the whole brief, which must then be at most 200 characters (an emoji counts as two), and he can say no."), ask);
+  const block = liveFacts({ ...all, web: "auto", webAfterOutside: "block", pagesWeb: true });
+  assert.ok(block.includes("a new chat starts clean. The same goes for make_wall_page, since Claude Code may search the web with words from its brief: it's refused."), block);
+  assert.equal(liveFacts({ ...all, web: "auto", webAfterOutside: "ask", pagesWeb: false }), liveFacts({ ...all, web: "auto", webAfterOutside: "ask" }));
+  assert.ok(!liveFacts({ ...all, web: "auto", pagesWeb: true }).includes("make_wall_page, since"), "nothing with the setting off");
+  const wired = (guest: boolean, pagesWeb?: boolean) => factsWiring({ ...wiringConfig, web: "auto", webAfterOutside: "ask" }, { voice: "kokoro", guest, hubOn: true, atHub: null, ...(pagesWeb === undefined ? {} : { pagesWeb }) }).input;
+  assert.equal(wired(false, true).pagesWeb, true);
+  for (const input of [wired(true, true), wired(false, false), wired(false)]) assert.equal("pagesWeb" in input, false);
+  assert.match(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"), /factsWiring\(config, \{ .*, pagesWeb: pageMaker\?\.web === true \}\)/, "from the page maker his code made, so only when the tool is really his");
+});
+
+test("with look-ups off and pages with the web on, his facts say make_wall_page is asked about or refused after outside text; with look-ups on they're as before, and with the setting off or no web pages nothing is said", () => {
+  const ask = liveFacts({ ...all, web: "off", webAfterOutside: "ask", pagesWeb: true });
+  assert.ok(ask.includes("Once text from outside the house has come into this chat, from any of your tools but his brain's and make_wall_page, then for the rest of the chat make_wall_page asks him first, once in a message, showing him the whole brief, which must then be at most 200 characters (an emoji counts as two), and he can say no, since Claude Code may search the web with words from its brief; a new chat starts clean."), ask);
+  assert.ok(!ask.includes("look_up"), "he has no look_up to be told about");
+  const block = liveFacts({ ...all, web: "ask", webAfterOutside: "block", pagesWeb: true });
+  assert.ok(block.includes("then for the rest of the chat make_wall_page is refused, since Claude Code may search the web with words from its brief; a new chat starts clean."), block);
+  for (const input of [{ ...all, web: "off" as const, pagesWeb: true }, { ...all, web: "off" as const, webAfterOutside: "ask" as const }, { ...all, web: "ask" as const, webAfterOutside: "block" as const, pagesWeb: false }]) assert.ok(!liveFacts(input).includes("from outside the house has come into this chat"), JSON.stringify(input));
+  const auto = liveFacts({ ...all, web: "auto", webAfterOutside: "ask", pagesWeb: true });
+  assert.equal(auto.split("from outside the house has come into this chat").length - 1, 1, "with look-ups on, the one line that covers both");
+  assert.ok(auto.includes("your look_up asks him first, showing him the exact question, and he can say no; a new chat starts clean. The same goes for make_wall_page"), auto);
+  const { input } = factsWiring({ ...wiringConfig, web: "off", webAfterOutside: "block" }, { voice: "kokoro", guest: false, hubOn: true, atHub: null, pagesWeb: true });
+  assert.deepEqual([input.webAfterOutside, input.pagesWeb], ["block", true]);
+});

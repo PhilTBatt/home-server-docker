@@ -673,3 +673,35 @@ test("a wake word that starts brain questions starts the count of follow-ups in 
   chat.lines.close();
   await chat.running;
 });
+
+test("a hub tool used while finding brain questions tells the look-up tool outside text came in, so it counts for the rest of the chat; the brain's own tools don't", { timeout: 5_000 }, async () => {
+  const calls: string[] = [];
+  const tool = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), stop: () => void calls.push("stop"), saw: () => void calls.push("saw") };
+  const find: Finding = async (listener) => {
+    listener.tool?.("read_file", { path: "people/alpha.md" });
+    listener.tool?.("mcp__hub__get_calendar", {});
+    return { text: both, firstWordsMs: 400, totalMs: 900 };
+  };
+  const chat = questionsChat(find, { web: { helper: async () => Promise.reject(new Error("unused")), now: () => 0, tool } });
+  chat.lines.push("/questions");
+  await settled();
+  assert.deepEqual(calls.filter((call) => call === "saw" || call === "block"), ["block", "saw"]);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("with look-ups off, a hub tool used while finding brain questions tells his pages' outside-text watch, after it's blocked; the brain's own tools don't", { timeout: 5_000 }, async () => {
+  const calls: string[] = [];
+  const outside = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), saw: () => void calls.push("saw"), askPageWith: () => void calls.push("asker") };
+  const find: Finding = async (listener) => {
+    listener.tool?.("read_file", { path: "people/alpha.md" });
+    listener.tool?.("mcp__hub__get_calendar", {});
+    return { text: both, firstWordsMs: 400, totalMs: 900 };
+  };
+  const chat = questionsChat(find, { outside });
+  chat.lines.push("/questions");
+  await settled();
+  assert.deepEqual(calls, ["block", "saw"]);
+  chat.lines.close();
+  await chat.running;
+});

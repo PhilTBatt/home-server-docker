@@ -175,6 +175,7 @@ export function endedNote(ended: PageEnded): string {
 }
 
 export type PageRecord = (looked: LookedUp) => Promise<void>;
+export type PageGate = (brief: string) => Promise<string | null>;
 
 export function pageLookedUp(brief: string, ended: PageEnded): LookedUp {
   const web = ended.web ?? noPageWeb;
@@ -190,7 +191,7 @@ export function pageLookedUp(brief: string, ended: PageEnded): LookedUp {
 
 export type PageMakerDeps = { helper: PageHelper; send: PageSend; now: () => number; today?: () => Date; secrets: readonly string[]; shut?: () => boolean; guest?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; web?: true; lockCheckMs?: number; afterStopMs?: number };
 
-export type PageMaker = { web: boolean; run(input: unknown, record?: PageRecord): Promise<ToolOutcome>; line(): string | null; running(): boolean; settled(): Promise<PageEnded | null>; close(): void };
+export type PageMaker = { web: boolean; run(input: unknown, record?: PageRecord, gate?: PageGate): Promise<ToolOutcome>; line(): string | null; running(): boolean; settled(): Promise<PageEnded | null>; close(): void };
 
 async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal): Promise<PageEnded> {
   const started = deps.now();
@@ -257,7 +258,7 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
   let waiting: string | null = null;
   return {
     web: deps.web === true,
-    async run(input, record) {
+    async run(input, record, gate) {
       const brief = briefOf(input);
       if ("problem" in brief) return { content: brief.problem, isError: true };
       if (deps.shut?.() === true) return { content: lockedWords, isError: true };
@@ -268,6 +269,12 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
         asked = 0;
       }
       if (asked >= (deps.perDay ?? pagesPerDay)) return { content: capWords, isError: true };
+      if (deps.web === true && gate !== undefined) {
+        const refused = await gate(brief.brief);
+        if (refused !== null) return { content: refused, isError: true, refused: true };
+        if (deps.shut?.() === true) return { content: lockedWords, isError: true };
+        if (job !== null) return { content: busyWords, isError: true };
+      }
       asked++;
       waiting = null;
       deps.note?.(startedNote(charactersIn(brief.brief)));
@@ -291,11 +298,11 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
   };
 }
 
-export function withPageTool(tools: BrainTools, maker: PageMaker | undefined, record?: PageRecord): BrainTools {
+export function withPageTool(tools: BrainTools, maker: PageMaker | undefined, record?: PageRecord, gate?: PageGate): BrainTools {
   if (maker === undefined) return tools;
   return {
     definitions: [...tools.definitions.filter((tool) => tool.name !== pageToolName), pageToolDefinition(maker.web)],
-    run: (name, input) => (name === pageToolName ? maker.run(input, record) : tools.run(name, input)),
+    run: (name, input) => (name === pageToolName ? maker.run(input, record, gate) : tools.run(name, input)),
     needsYes: (name) => tools.needsYes?.(name) === true,
   };
 }

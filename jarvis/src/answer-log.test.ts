@@ -568,3 +568,43 @@ test("a question from the phone is marked phone: true in its line, and any other
   assert.equal("phone" in typed, false);
   assert.ok(!JSON.stringify(phone).includes(answered.text), "still no words");
 });
+
+test("each answer notes the look-up rule after outside text only when it's ask or block, so a log line is unchanged with it off", () => {
+  const at = new Date("2026-12-02T01:00:00Z");
+  const failed: Outcome = { error: "no" };
+  assert.equal("webAfterOutside" in logLine(apiKeep, "c", 1, at, failed), false);
+  assert.equal(logLine({ ...apiKeep, webAfterOutside: "ask" }, "c", 1, at, failed).webAfterOutside, "ask");
+  assert.equal(logLine({ ...apiKeep, webAfterOutside: "block" }, "c", 1, at, failed).webAfterOutside, "block");
+  assert.equal("webAfterOutside" in logLine({ ...apiKeep, webAfterOutside: "off" }, "c", 1, at, failed), false);
+});
+
+test("with JARVIS_WEB_AFTER_OUTSIDE on, each answer carries that message's look-ups asked, yes and refused; off, none of them", () => {
+  const counts = { asked: 2, yes: 1, refused: 3 };
+  for (const mode of ["ask", "block"] as const) {
+    const line = logLine({ ...apiKeep, webAfterOutside: mode }, "chat-1", 1, at, { answer: answered }, null, counts);
+    assert.deepEqual([line.outsideAsked, line.outsideYes, line.outsideRefused], [2, 1, 3], mode);
+  }
+  for (const context of [apiKeep, { ...apiKeep, webAfterOutside: "off" as const }]) {
+    const line = logLine(context, "chat-1", 1, at, { answer: answered }, null, counts);
+    for (const field of ["outsideAsked", "outsideYes", "outsideRefused"]) assert.equal(field in line, false, field);
+  }
+  const unset = logLine({ ...apiKeep, webAfterOutside: "ask" }, "chat-1", 1, at, { answer: answered });
+  assert.equal("outsideAsked" in unset, false, "and none without a look-up tool to count them");
+});
+
+test("the log asks for the counts as each answer is written, so they're that message's", async () => {
+  const lines: string[] = [];
+  let counts = { asked: 1, yes: 1, refused: 0 };
+  const log = startAnswerLog({ ...apiKeep, webAfterOutside: "ask" }, { append: async (text) => void lines.push(text), now: () => at, chat: "c", warn: () => {}, costSoFar: () => null, outside: () => counts });
+  await log.record({ answer: answered });
+  counts = { asked: 0, yes: 0, refused: 2 };
+  await log.record({ answer: answered });
+  assert.deepEqual(lines.map((text) => JSON.parse(text)).map((line) => [line.outsideAsked, line.outsideYes, line.outsideRefused]), [[1, 1, 0], [0, 0, 2]]);
+});
+
+test("Jarvis gives the answer log the look-up tool's counts, or with look-ups off his pages' own outside-text watch's, only when he has one", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.match(source, /costSoFar: \(\) => chat\.costUsd\(\),\n\s+\.\.\.\(outsideText === undefined \? \{\} : \{ outside: \(\) => outsideText\.outsideCounts\(\) \}\),/);
+  assert.match(source, /const outsideText = lookUpTool \?\? pagesOutside;/);
+});

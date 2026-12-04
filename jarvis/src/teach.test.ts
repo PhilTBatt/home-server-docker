@@ -266,3 +266,47 @@ test("a reply out of format is said plainly and starts no questions; with teachi
   off.lines.close();
   await off.running;
 });
+
+test("a hub tool used while making the lesson tells the look-up tool outside text came in; the brain's own tools don't", { timeout: 5_000 }, async () => {
+  const calls: string[] = [];
+  const tool = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), stop: () => void calls.push("stop"), saw: () => void calls.push("saw") };
+  const session: AgentSession = {
+    async ask(_question: string, listener: AnswerListener = {}) {
+      listener.tool?.("Read", { file_path: "/brain/index.md" });
+      listener.tool?.("get_projects", {});
+      return { text: lessonReply, firstWordsMs: 1, totalMs: 2 };
+    },
+    readyMs: () => null,
+    costUsd: () => 0,
+    stoppedReason: () => null,
+    close() {},
+  };
+  const chat = lessonChat(lessonReply, patch, { session, web: { helper: async () => Promise.reject(new Error("unused")), now: () => 0, tool } });
+  chat.lines.push("/teach");
+  await settled();
+  assert.deepEqual(calls.filter((call) => call === "saw" || call === "block"), ["block", "saw"]);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("with look-ups off, a hub tool used while making the lesson tells his pages' outside-text watch, after it's blocked; the brain's own tools don't", { timeout: 5_000 }, async () => {
+  const calls: string[] = [];
+  const outside = { allow: () => void calls.push("allow"), block: () => void calls.push("block"), saw: () => void calls.push("saw"), askPageWith: () => void calls.push("asker") };
+  const session: AgentSession = {
+    async ask(_question: string, listener: AnswerListener = {}) {
+      listener.tool?.("Read", { file_path: "/brain/index.md" });
+      listener.tool?.("get_projects", {});
+      return { text: lessonReply, firstWordsMs: 1, totalMs: 2 };
+    },
+    readyMs: () => null,
+    costUsd: () => 0,
+    stoppedReason: () => null,
+    close() {},
+  };
+  const chat = lessonChat(lessonReply, patch, { session, outside });
+  chat.lines.push("/teach");
+  await settled();
+  assert.deepEqual(calls, ["block", "saw"]);
+  chat.lines.close();
+  await chat.running;
+});

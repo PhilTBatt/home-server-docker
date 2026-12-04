@@ -11,7 +11,8 @@ import { createEvents, merged } from "./events.js";
 import { capped, lookingUp, lookUp, noQuestion, questionCap, type Earlier, type Helper, type LookedUp, type Watching } from "./look-up.js";
 import { followOnNote, isRecent, type FollowOnCheck } from "./look-up-follow.js";
 import type { LookUpMode } from "./look-up-log.js";
-import { isLookUpTool, questionIn } from "./look-up-tool.js";
+import { bringsOutsideText, isLookUpTool, lookUpToolName, questionIn, type OutsideWatch } from "./look-up-tool.js";
+import { pageToolName } from "./wall-page.js";
 import { brainDir, type ChatMode, type Config, type OtherVoices, type Engine, type LengthHints, type SpeechStop, type ThinkingHistory } from "./config.js";
 import { actionQuestion, hubToolPrefix, isHubAction } from "./hub-tools.js";
 import type { Prices } from "./prices.js";
@@ -201,6 +202,7 @@ export type ChatDeps = {
   answered?: (result: { text: string } | { error: string }) => void;
   fromPhone?: boolean;
   factsChange?: () => string | null | Promise<string | null>;
+  outside?: Pick<OutsideWatch, "allow" | "block" | "saw" | "askPageWith">;
   features?: AsyncIterable<FeaturesEvent>;
   describe?: (tool: string, input: unknown, signal: AbortSignal) => Promise<string>;
   speak?: (after?: Promise<void>, caption?: (piece: SpokenPiece) => () => void) => AnswerSpeech;
@@ -554,6 +556,9 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     waiting = asked.catch(() => {});
     return asked;
   };
+  deps.outside?.askPageWith((brief) => confirm(pageToolName, { brief }));
+  deps.web?.tool?.askWith?.((question) => confirm(lookUpToolName, { question }));
+  deps.web?.tool?.askPageWith?.((brief) => confirm(pageToolName, { brief }));
   const timer = withPausableTimeout(
     deps.session.ask(withSizeLine(withTimeLine(withFactsChange(message, factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
       text: (delta) => {
@@ -565,6 +570,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       },
       tool: (name, input) => {
         const action = isHubAction(shortName(name));
+        if (bringsOutsideText(shortName(name))) (deps.web?.tool ?? deps.outside)?.saw?.();
         if (isLookUpTool(name)) speech?.text(` ${lookingUp} `);
         if (action) speech?.gap();
         else speech?.tool();
@@ -712,9 +718,11 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
   }
   await hush(deps, state);
   const wall = deps.wall;
+  deps.outside?.allow();
   deps.web?.tool?.allow(heard === undefined || wall === undefined ? undefined : () => wall.lookUp());
   const outcome = await reply(deps, message, state, heard).finally(() => deps.web?.tool?.block());
   sounds(state, state.speech);
+  deps.outside?.block();
   if (deps.session.stoppedReason() === null) return outcome === "answered" ? "answered" : "go";
   if (outcome !== "stopped") deps.write(`${stoppedMessage}\n`);
   return "stop";
@@ -1071,7 +1079,7 @@ async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply): 
 
 export type LookedUpEvent = { kind: "looked up"; id: number; looked: LookedUp };
 
-export type WebDeps = { helper: Helper; now: () => number; record?: (mode: LookUpMode, looked: LookedUp) => Promise<void>; tool?: { allow(watch?: () => Watching): void; block(): void; stop(): void }; followOn?: FollowOnCheck };
+export type WebDeps = { helper: Helper; now: () => number; record?: (mode: LookUpMode, looked: LookedUp) => Promise<void>; tool?: { allow(watch?: () => Watching): void; block(): void; stop(): void; saw?(): void; askWith?(yes: (question: string) => Promise<boolean>): void; askPageWith?(yes: (brief: string) => Promise<boolean>): void }; followOn?: FollowOnCheck };
 
 export const lookUpWord = "/lookup";
 export const lookUpsOffReply: CodeWordReply = { say: "Look-ups are off.", note: "JARVIS_WEB=ask in jarvis/.env turns them on" };
@@ -2056,10 +2064,13 @@ async function startQuestions(deps: ChatDeps, state: ChatState, voice: boolean):
     return "go";
   }
   deps.write(`  (${lookingNote})\n`);
-  deps.web?.tool?.block();
+  (deps.web?.tool ?? deps.outside)?.block();
   const timer = withPausableTimeout(
     deps.session.ask(findInstruction(londonStamp(deps.questions.now?.() ?? new Date()).slice(0, 10)), {
-      tool: (name, input) => deps.write(`  (${printable(toolNote(name, input))})\n`),
+      tool: (name, input) => {
+        if (bringsOutsideText(shortName(name))) (deps.web?.tool ?? deps.outside)?.saw?.();
+        deps.write(`  (${printable(toolNote(name, input))})\n`);
+      },
       note: (text) => deps.write(`  (${printable(text)})\n`),
       confirm: async () => false,
     }),
@@ -2126,10 +2137,13 @@ async function startLesson(deps: ChatDeps, state: ChatState, voice: boolean): Pr
     await sayLine(deps, state, patch);
     return "go";
   }
-  deps.web?.tool?.block();
+  (deps.web?.tool ?? deps.outside)?.block();
   const timer = withPausableTimeout(
     deps.session.ask(lessonInstruction(patch), {
-      tool: (name, input) => deps.write(`  (${printable(toolNote(name, input))})\n`),
+      tool: (name, input) => {
+        if (bringsOutsideText(shortName(name))) (deps.web?.tool ?? deps.outside)?.saw?.();
+        deps.write(`  (${printable(toolNote(name, input))})\n`);
+      },
       note: (text) => deps.write(`  (${printable(text)})\n`),
       confirm: async () => false,
     }),
