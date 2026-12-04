@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pricesPerMTok } from "./prices.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { Outcome, Rating, RateResult } from "./answer-log.js";
-import { apiChatSystem, clockNote, spokenStyle, systemFor, withSpokenStyle, askOnce, questionPrompt, chatModel, chatsLine, chatSystem, confirmMs, commandNote, costLine, heardLines, lengthLineFor, noNewChatNote, refusedNote, retryNote, settingsLine, startLengthNotes, engineLine, exitWords, greeting, notLoggingNote, printable, promptWhileOpen, questionTimeoutMs, restartNote, runChat, stoppedMessage, timingLine, toolNote, looksLikeCommand, lengthHintsFor, startSizeLines, withSizeLine, capNote, capReachedNote, type ChatDeps, type NewChat, type PromptLine } from "./chat.js";
+import { closeLoopRule, apiChatSystem, clockNote, spokenStyle, systemFor, withSpokenStyle, askOnce, questionPrompt, chatModel, chatsLine, chatSystem, confirmMs, commandNote, costLine, heardLines, lengthLineFor, noNewChatNote, refusedNote, retryNote, settingsLine, startLengthNotes, engineLine, exitWords, greeting, notLoggingNote, printable, promptWhileOpen, questionTimeoutMs, restartNote, runChat, stoppedMessage, timingLine, toolNote, looksLikeCommand, lengthHintsFor, startSizeLines, withSizeLine, capNote, capReachedNote, type ChatDeps, type NewChat, type PromptLine } from "./chat.js";
 import type { Answer, AnswerStats } from "./timing.js";
 import { personaFraming } from "./persona.js";
 import { timeLine } from "./code-words.js";
@@ -1672,4 +1672,12 @@ test("with look-ups off, a real watch asks about a page with the web once a mess
   assert.equal(prompts.length, 2);
   assert.deepEqual(outside.outsideCounts(), { asked: 1, yes: 0, refused: 0 }, "counted for the last message only");
   assert.equal(await outside.page("After the chat."), pageAfterOutsideOnce, "nobody is asked once the message has ended");
+});
+
+test("with JARVIS_CLOSE_LOOP on, the rule to say what changed and how to undo it goes after the spoken style and before his notes", () => {
+  const plain = systemFor("Base.", { persona: null, facts: null, spoken: true, notes: [], clock: false });
+  assert.ok(!plain.includes(closeLoopRule));
+  const looped = systemFor("Base.", { persona: null, facts: null, spoken: true, notes: [], clock: false, closeLoop: true });
+  assert.equal(looped, `${plain}\n\n${closeLoopRule}`);
+  for (const words of [/what actually changed/, /how to put it back if one of your tools can/, /don't offer/, /when it last worked/, /try again in a minute/, /Never say something worked unless the tool's answer shows it did/]) assert.match(closeLoopRule, words);
 });

@@ -108,10 +108,16 @@ export function withClock(system: string, on: boolean): string {
   return on ? `${system}\n\n${clockNote}` : system;
 }
 
-export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null };
+export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null; closeLoop?: boolean };
+
+export const closeLoopRule = "Close the loop. After you use a tool to change something (a reminder or timer, the morning, a page or card on the wall, the music, a download, a watcher), end with one short line saying what actually changed, from the tool's answer, with times where it has them (\"Timer set: 10 minutes, ends 18:42.\"), and how to put it back if one of your tools can (\"Say cancel it to undo.\"); if nothing you have can undo it, don't offer. When a tool fails or a source doesn't answer, say which one, what it said, when it last worked if its answer says, and offer to try again in a minute. Never say something worked unless the tool's answer shows it did.";
+
+export function withCloseLoop(system: string, on: boolean): string {
+  return on ? `${system}\n\n${closeLoopRule}` : system;
+}
 
 export function systemFor(base: string, parts: SystemParts): string {
-  return withNotes(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.notes);
+  return withNotes(withCloseLoop(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.closeLoop === true), parts.notes);
 }
 export const engineNames: Record<Engine, string> = {
   sdk: "the Agent SDK",
