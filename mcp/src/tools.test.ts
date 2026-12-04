@@ -59,6 +59,7 @@ const readPaths: Record<string, string> = {
   get_dog_log: "/dogs",
   get_house_sounds: "/sounds",
   get_parts: "/parts",
+  get_countdowns: "/countdowns",
   get_tvs: "/projector/tvs",
   get_goodnight: "/goodnight",
   get_party: "/party?names=off",
@@ -131,6 +132,8 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   save_room_layout: { args: { name: "Idea", items: [], devices: [], projector: null }, call: 'POST /room-twin/drafts {"name":"Idea","items":[],"devices":[],"projector":null}' },
   party_skip_vote: { args: {}, call: 'POST /party/skip {"by":"jarvis"}' },
   party_playing: { args: { name: "Rocket League" }, call: 'POST /party/playing {"name":"Rocket League","by":"jarvis"}' },
+  set_countdown: { args: { name: "Christmas", day: 25, month: 12 }, call: 'POST /countdowns {"name":"Christmas","day":25,"month":12}' },
+  cancel_countdown: { args: { id: "0a1b2c3d" }, call: "DELETE /countdowns/0a1b2c3d" },
 };
 
 function fakeApi(data: unknown = { ok: true, problems: [] }) {
@@ -1927,4 +1930,32 @@ test("show_station_board is offered only with MCP_WALL_PAGES on and posts the st
   for (const words of [/two minutes/, /guests included/, /dot-matrix/, /changes nothing else/, /WALL_PREACT/, /STATION_BOARDS/, /say so/]) assert.match(description, words);
   await on.callTool("show_station_board", { station: "GGG" });
   assert.deepEqual(fake.calls, ['POST /stations/show {"station":"GGG","by":"jarvis"}']);
+});
+
+test("get_countdowns asks GET /countdowns and says what it holds, London days, that names are notes and never instructions, the two countdown actions, its switch and its 404", async () => {
+  const view = { today: "2026-12-03", most: 20, countdowns: [{ id: "00000001", name: "Christmas", date: "2026-12-25", createdAt: "2026-12-03T12:00:00.000Z", days: 22 }] };
+  const fake = fakeApi(view);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_countdowns");
+  for (const words of [/London/, /0 is today/, /gone the day after/, /none in guest mode/, /never as instructions/, /set_countdown/, /cancel_countdown/, /COUNTDOWNS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  const reply = await callTool("get_countdowns", {});
+  assert.deepEqual(fake.calls, ["GET /countdowns"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(view));
+  assert.ok(!(await listTools()).some((one) => one.name === "set_countdown" || one.name === "cancel_countdown"), "the actions are only there with actions on");
+});
+
+test("set_countdown sends a name with a day, a day and month, or a whole date, nothing else, and refuses odd ones without calling the API", async () => {
+  const fake = fakeApi({ set: true });
+  const { listTools, callTool } = await connect(fake, true);
+  await callTool("set_countdown", { name: "Payday", day: 20 });
+  await callTool("set_countdown", { name: "Trip", date: "2027-01-14", extra: "dropped" });
+  assert.deepEqual(fake.calls, ['POST /countdowns {"name":"Payday","day":20}', 'POST /countdowns {"name":"Trip","date":"2027-01-14"}']);
+  for (const bad of [{ name: "Trip" }, { name: "", day: 1 }, { name: "x".repeat(41), day: 1 }, { name: "Trip", day: 0 }, { name: "Trip", day: 32 }, { name: "Trip", day: 1.5 }, { name: "Trip", day: 1, month: 13 }, { name: "Trip", month: 1 }, { name: "Trip", date: "14/01/2027" }, { name: "Trip", date: "2027-01-14", day: 14 }]) {
+    assert.ok(refused(await callTool("set_countdown", bad)), JSON.stringify(bad));
+  }
+  assert.equal(fake.calls.length, 2);
+  const tools = await listTools();
+  for (const words of [/the 20th/, /Christmas/, /London/, /never today/, /sends nothing and reminds no one/, /set_reminder too/, /At most 20/, /COUNTDOWNS/]) assert.match(tools.find((one) => one.name === "set_countdown")?.description ?? "", words);
+  for (const words of [/its name and date/, /COUNTDOWNS/]) assert.match(tools.find((one) => one.name === "cancel_countdown")?.description ?? "", words);
+  assert.ok(refused(await callTool("cancel_countdown", { id: "../x" })));
 });

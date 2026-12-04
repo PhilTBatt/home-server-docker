@@ -3,6 +3,7 @@ import type { MusicYes } from "./config.js";
 import { hiddenCharacters, questionCap } from "./look-up.js";
 import { tidy } from "./session-notes.js";
 import { deliveriesReadTools } from "./deliveries.js";
+import { countdownActionTools, countdownCancelText, countdownNoYesTools, countdownReadTools } from "./countdown-tools.js";
 
 export const hubServerFile = "/mcp/dist/server.js";
 export const hubServerName = "hub";
@@ -11,9 +12,9 @@ export const hubToolPrefix = `mcp__${hubServerName}__`;
 export const hubMusicReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const hubMusicControls = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer", "party_skip_vote"];
 export const hubMusicChanges = ["spotify_playlist_add", "spotify_save"];
-export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_house_sounds", "get_parts", "get_tvs", "get_goodnight", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", ...deliveriesReadTools, "get_page_sets", "get_lockdown", "get_trams", "get_planes", "get_bins", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", "get_lab_notebook", "get_party", "get_station_board", ...hubMusicReadTools];
-export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", "save_room_layout", ...hubMusicControls, ...hubMusicChanges];
-export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern", "party_playing"];
+export const hubReadTools = ["get_status", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_last_patch", "get_patterns", "get_deck", "get_dog_log", "get_house_sounds", "get_parts", "get_tvs", "get_goodnight", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", ...deliveriesReadTools, "get_page_sets", "get_lockdown", "get_trams", "get_planes", "get_bins", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", "get_lab_notebook", "get_party", "get_station_board", ...countdownReadTools, ...hubMusicReadTools];
+export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", "save_room_layout", ...countdownActionTools, ...hubMusicControls, ...hubMusicChanges];
+export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern", "party_playing", ...countdownNoYesTools];
 export const hubWallTools = ["open_wall_page", "show_library_title", "show_station_board"];
 export const hubDeckbuilderTools = ["get_deckbuilder", "get_deckbuilder_run"];
 export const hubNeverTools = ["set_deckbuilder_card"];
@@ -305,6 +306,7 @@ export function actionQuestion(name: string, input: unknown): string {
     make_wall_page: pageAfterOutsideText(input),
     look_up: lookUpAfterOutsideText(input),
     set_reminder: reminderText(input),
+    cancel_countdown: countdownCancelText(input),
   };
   if (name === "request_media") {
     const question = mediaText(input);

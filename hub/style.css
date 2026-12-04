@@ -4128,3 +4128,45 @@ dialog::backdrop {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+.countdowns .countdown-row {
+  align-items: center;
+}
+
+.countdown-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.countdown-name {
+  overflow-wrap: anywhere;
+}
+
+.countdown-left {
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.countdown-left.soon {
+  color: var(--yellow);
+}
+
+.countdown-cancel {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.countdowns-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.countdowns-form > button {
+  align-self: flex-start;
+  margin-top: 6px;
+}

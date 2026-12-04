@@ -254,6 +254,20 @@
           <p id="bins-credit" class="small"></p>
         </section>
 
+        <section id="countdowns-card" class="card" aria-labelledby="countdowns-heading" hidden>
+          <h2 id="countdowns-heading" class="card-label">Countdowns</h2>
+          <ul id="countdowns-list" class="reminders countdowns"></ul>
+          <p id="countdowns-empty" class="small" hidden>Nothing counting down. Name a day below, or ask Jarvis to count down to it.</p>
+          <form id="countdowns-form" class="countdowns-form">
+            <label for="countdowns-name">Count down to</label>
+            <input id="countdowns-name" maxlength="40" autocomplete="off" placeholder="Christmas">
+            <label for="countdowns-date">On</label>
+            <input id="countdowns-date" type="date">
+            <button id="countdowns-add" type="submit">Start counting down</button>
+          </form>
+          <p id="countdowns-status" class="small" aria-live="polite"></p>
+        </section>
+
         <section id="football-card" class="card" aria-labelledby="football-heading" hidden>
           <h2 id="football-heading" class="card-label">Football</h2>
           <p id="football-team" class="small"></p>

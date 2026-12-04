@@ -1,0 +1,64 @@
+.cdw-card {
+  position: absolute;
+  right: 56px;
+  bottom: 16px;
+  max-width: 440px;
+  border-radius: 14px;
+  border: 1px solid #2a3a52;
+  background: rgba(3, 6, 10, 0.85);
+  box-shadow: 0 0 18px rgba(120, 220, 200, 0.12);
+  padding: 8px 16px;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 20px;
+  transition: opacity 0.3s ease;
+}
+
+.cdw-card[hidden] {
+  display: none;
+}
+
+body.captioned .cdw-card {
+  opacity: 0;
+}
+
+.cdw-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 124px;
+}
+
+.cdw-left {
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 600;
+  color: #e8f1ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cdw-unit {
+  font-size: 14px;
+  font-weight: 400;
+  color: #8aa0bd;
+}
+
+.cdw-today .cdw-left {
+  color: var(--mint);
+}
+
+.cdw-name {
+  font-size: 16px;
+  color: #b9c8dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdw-card {
+    transition: none;
+  }
+}

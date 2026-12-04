@@ -15,6 +15,7 @@ import { explainCard } from "./explain-card.js";
 import { lockdownCard } from "./lockdown-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
+import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
@@ -147,6 +148,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [canvas]
  * @property {boolean} [canvasPages]
  * @property {boolean} [deliveries]
+ * @property {boolean} [countdowns]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
  * @property {boolean} [devicesR9]
@@ -2521,6 +2523,7 @@ function showHome(features) {
   castAt = 0;
   if (features.cast === true) showCastWays();
   showDogs(features.dogLog === true);
+  showCountdowns(features.countdowns === true);
   showFootball(features.football === true);
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true);
@@ -2562,6 +2565,7 @@ function refreshHome() {
     loadCastFound();
   }
   if (knownFeatures.dogLog === true) loadDogs();
+  if (knownFeatures.countdowns === true) loadCountdowns();
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.bins === true) loadBins();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();
