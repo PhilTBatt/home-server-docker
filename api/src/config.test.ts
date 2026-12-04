@@ -1002,6 +1002,19 @@ test("more TVs and opening the hub on them are left out unless set, and each nee
   assert.throws(() => readConfig({ ...complete, PROJECTOR_OPEN_HUB: "yes" }), /PROJECTOR_OPEN_HUB \(off or on\)/);
 });
 
+test("SCREEN_PROFILES is left out unless set to a list, isn't a switch chore, needs PROJECTOR, and puts ?screen= on the hub's link only for screens with a profile", () => {
+  assert.equal("screens" in readConfig(complete), false);
+  assert.equal("screens" in readConfig({ ...complete, SCREEN_PROFILES: "off" }), false);
+  assert.ok(!Object.values(switchKeys).includes("SCREEN_PROFILES"));
+  assert.equal(Object.keys(readConfig({ ...complete, SCREEN_PROFILES: "projector:projector:100:lively" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_TVS: "front room@192.168.1.31", SCREEN_PROFILES: "projector:projector:100:lively,front room:tv:55:calm", HUB_HOSTNAME: "example-server" }).screens, { list: [{ id: "projector", kind: "projector", inches: 100, calm: "lively" }, { id: "front-room", kind: "tv", inches: 55, calm: "calm" }], wall: "https://example-server/wall.html" });
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_TVS: "front room@192.168.1.31,den@192.168.1.32", PROJECTOR_OPEN_HUB: "on", SCREEN_PROFILES: "front room:tv:55:calm" }).projectorTvs?.open, { url: "https://hub.home/wall.html", screens: ["front-room"] });
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_OPEN_HUB: "on", SCREEN_PROFILES: "off" }).projectorTvs?.open, { url: "https://hub.home/wall.html" });
+  assert.throws(() => readConfig({ ...complete, PROJECTOR: "off", PROJECTOR_HOST: undefined, SCREEN_PROFILES: "projector:tv:55:calm" }), /SCREEN_PROFILES \(needs PROJECTOR=on too/);
+  assert.throws(() => readConfig({ ...complete, SCREEN_PROFILES: "kitchen:tv:55:calm" }), /Settings in api\/\.env with a value that isn't allowed: SCREEN_PROFILES \(off, or up to 5 screens/);
+  assert.throws(() => readConfig({ ...complete, SCREEN_PROFILES: "on" }), /SCREEN_PROFILES \(off, or up to 5 screens/);
+});
+
 test("EVENTS must be written out, as exactly on or off, and needs no other setting", () => {
   assert.equal(readConfig(complete).features.events, true);
   assert.equal(readConfig({ ...complete, EVENTS: "off" }).features.events, false);

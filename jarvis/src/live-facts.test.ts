@@ -439,6 +439,12 @@ test("deliveries add nothing to his live facts, so with DELIVERIES off his instr
   assert.ok(!liveFacts(all).includes("parcel"));
 });
 
+test("screen profiles add nothing to his live facts, so with SCREEN_PROFILES off his instructions are as they were; he reads them through the hub's get_screens tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("get_screens"));
+  assert.ok(!liveFacts(all).includes("get_screens"));
+  assert.ok(!liveFacts(all).includes("SCREEN_PROFILES"));
+});
+
 test("planes add nothing to his live facts, so nothing asks the feed in the background; he reads them only when asked, through the hub's get_planes tool", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("plane"));
   assert.ok(!liveFacts(all).includes("get_planes"));

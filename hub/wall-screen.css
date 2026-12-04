@@ -1,0 +1,10 @@
+body.sp-screen .login,
+body.sp-screen .wcast,
+body.sp-screen .wcast-note,
+body.sp-screen .fit-open {
+  zoom: var(--sp-zoom, 1);
+}
+
+body.sp-dim .stage {
+  filter: brightness(0.7);
+}

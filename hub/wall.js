@@ -1,5 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
+import { calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
 import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
 import { leaveChip, morningPage, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
@@ -507,6 +508,40 @@ function pause(ms, signal) {
 /** @type {string | null} */
 let unsaved = null;
 
+const screenId = touching ? null : keptScreen();
+
+/**
+ * @returns {string | null}
+ */
+function keptScreen() {
+  let saved = null;
+  try {
+    saved = window.localStorage.getItem(screenKey);
+  } catch {
+    saved = null;
+  }
+  const found = screenIdFrom(window.location.search, saved);
+  try {
+    if (found.save === null) window.localStorage.removeItem(screenKey);
+    else if (found.save !== undefined) window.localStorage.setItem(screenKey, found.save);
+  } catch {
+    return found.id;
+  }
+  return found.id;
+}
+
+/**
+ * @returns {import("./wall-screen.js").ScreenProfile | null}
+ */
+function profileNow() {
+  return profileFor(state.picture, screenId);
+}
+
+function showScreen() {
+  for (const [name, on] of Object.entries(screenClasses(screenId, profileNow()))) document.body.classList.toggle(name, on);
+  if (screenId !== null) document.body.style.setProperty("--sp-zoom", String(overlayZoom(window.innerWidth, window.innerHeight)));
+}
+
 /**
  * @returns {string | null}
  */
@@ -539,7 +574,9 @@ function showFit(corners) {
 
 export function fitStage() {
   if (!setup.hidden) return;
-  showFit(cornersNow());
+  showScreen();
+  if (usesCorners(profileNow())) showFit(cornersNow());
+  else stage.style.transform = flatTransform(window.innerWidth, window.innerHeight);
 }
 
 function buildRays() {
@@ -2601,7 +2638,7 @@ function showWeather(open, now) {
 function drawPointer(now) {
   const showing = pointerShown(pages.movedAt, now) && login.hidden && setup.hidden;
   pointer.hidden = !showing;
-  fitChipBox.hidden = !showing || state.picture?.remote !== true;
+  fitChipBox.hidden = !showing || state.picture?.remote !== true || !usesCorners(profileNow());
   pointer.style.transform = `translate(${pages.point.x}px, ${pages.point.y}px)`;
   const dots = showing ? trailOf(pages.points, now) : [];
   trail.replaceChildren(
@@ -5063,18 +5100,21 @@ async function followPicture(signal) {
       if (refused(response)) return;
       if (!response.ok) throw new Error(`the hub answered ${response.status}`);
       /** @type {WallPicture} */
-      const picture = await response.json();
+      const sent = await response.json();
+      const picture = calmPicture(sent, profileFor(sent, screenId));
       const look = modeLook(picture);
       const shownItems = lookedPicture(picture, look, pages.privateNow).items;
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
       state.lastItems = shownItems;
       const lowBefore = isLowPower(state.picture);
+      const profileBefore = JSON.stringify(profileNow());
       const backBefore = { sky: state.picture?.sky === true, bedtime: state.picture !== null && bedtimeLook(modeLook(state.picture)) };
       state.picture = picture;
       Object.assign(detail, guestUnseen(detail, picture.mode));
       if (guestDrops(canvasNow.card, picture.mode)) dropCanvasCard();
       if (backWakes(backBefore, { sky: picture.sky === true, bedtime: bedtimeLook(look) })) nightBack.wake.abort();
       if (isLowPower(picture) !== lowBefore) lowPowerChanged();
+      if (JSON.stringify(profileNow()) !== profileBefore) fitStage();
       achievements = sparksArrived(achievements, isWallSparks(picture.sparks) ? picture.sparks : null);
       bigTimer.known = picture.bigTimer === true ? rememberTimers(bigTimer.known, picture) : [];
       bigTimer.offsets = picture.bigTimer === true ? offsetsAfter(bigTimer.offsets, picture, Date.now()) : [];
@@ -5587,7 +5627,7 @@ async function stopCast() {
  * @param {string} clockNow
  */
 function showExtraSurfaces(picture, look, now, clockNow) {
-  if (picture === null || !surfacesOn(picture)) return dropSurfaces();
+  if (picture === null || !surfacesOn(picture) || !usesCorners(profileNow())) return dropSurfaces();
   const list = surfacing.draft ?? savedSurfaces();
   const fittingNow = !setup.hidden;
   const looked = lookedPicture(picture, look, pages.privateNow);
@@ -5664,6 +5704,7 @@ function tryCorners(corners) {
 
 function openSetup() {
   if (touching) return;
+  if (!usesCorners(profileNow())) return;
   fitting.corners = cornersNow();
   fitting.before = fitting.corners;
   fitting.picked = null;
@@ -5691,6 +5732,7 @@ function closeSetup() {
 
 function offerSetup() {
   if (touching || !setup.hidden || !login.hidden) return;
+  if (!usesCorners(profileNow())) return;
   fitOpen.hidden = false;
   if (fitting.buttonTimer !== null) clearTimeout(fitting.buttonTimer);
   fitting.buttonTimer = setTimeout(() => (fitOpen.hidden = true), fitButtonMs);

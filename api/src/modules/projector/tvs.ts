@@ -1,6 +1,6 @@
 export type Tv = { id: string; name: string; host: string };
 
-export type TvOpen = { url: string };
+export type TvOpen = { url: string; screens?: readonly string[] };
 
 export type TvSettings = { list: Tv[]; open: TvOpen | null };
 

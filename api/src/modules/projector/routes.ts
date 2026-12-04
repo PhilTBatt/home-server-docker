@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
 import { codePattern, type Projector } from "./projector.js";
 import { projectorTvId, tvIdPattern, type TvOpen } from "./tvs.js";
+import { screenLink } from "../screens/screens.js";
 
 export const projectorOff = { error: "The projector is switched off" };
 export const alreadyBusy = { error: "The hub is already pairing with the projector or sending it a key: wait a moment, then try again" };
@@ -99,7 +100,7 @@ export const projector: FastifyPluginAsync<{ features: Features; projector?: Pro
       const open = tvs?.open ?? null;
       if (open === null) return reply.code(404).send(openHubOff);
       const chosen = tv(request.params.id);
-      const result = await chosen.remote.open(open.url);
+      const result = await chosen.remote.open(screenLink(open.url, chosen.id, open.screens));
       if ("refused" in result) return reply.code(409).send({ error: result.refused });
       return { opened: true };
     });

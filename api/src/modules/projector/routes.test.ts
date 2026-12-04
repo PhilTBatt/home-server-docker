@@ -147,6 +147,14 @@ test("a TV that isn't listed is a 404, and nothing is sent", async () => {
   assert.deepEqual([main.calls, tv.calls], [[], []]);
 });
 
+test("with screen profiles the hub's link names the screen it opens on, only for a screen with a profile, so the wall there takes that profile", async () => {
+  const { app, tv, main } = withTvs({ url: wall, screens: ["spare-room"] });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/open" })).json(), { opened: true });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/projector/open" })).json(), { opened: true });
+  assert.deepEqual(tv.calls, [["open", `${wall}?screen=spare-room`]]);
+  assert.deepEqual(main.calls, [["open", wall]]);
+});
+
 test("opening the hub sends the wall's link built by the hub, to a TV or the projector, and only with PROJECTOR_OPEN_HUB on", async () => {
   const { app, main, tv } = withTvs();
   assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/spare-room/open" })).json(), { opened: true });

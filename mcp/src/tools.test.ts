@@ -61,6 +61,7 @@ const readPaths: Record<string, string> = {
   get_parts: "/parts",
   get_countdowns: "/countdowns",
   get_tvs: "/projector/tvs",
+  get_screens: "/screens",
   get_goodnight: "/goodnight",
   get_party: "/party?names=off",
   get_office_days: "/office-days",
@@ -1306,6 +1307,18 @@ test("get_tvs asks GET /projector/tvs, returns it as text, and says the projecto
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_tvs", {});
   assert.deepEqual(fake.calls, ["GET /projector/tvs"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_screens asks GET /screens, returns it as text, and says what each part means, that only projectors use the corner fit, that it only reads, its switch and its 404", async () => {
+  const page = { screens: [{ id: "front-room", kind: "tv", inches: 55, calm: "calm", name: "front room", fit: "letterbox", screenCm: { width: 122, height: 68 }, smallTextMm: 13.3, paired: true, wallLink: "https://hub.home/wall.html?screen=front-room" }], stage: { width: 1280, height: 720 }, tvBrowsers: "made-up words" };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_screens");
+  for (const words of [/SCREEN_PROFILES/, /projector or tv/, /lively/, /calm/, /dim/, /only on a projector/, /smallTextMm/, /\?screen=/, /It only reads/, /needing PROJECTOR=on/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_screens", {});
+  assert.deepEqual(fake.calls, ["GET /screens"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
