@@ -232,6 +232,9 @@ check "its /tmp, where it writes each recording while it works, is in memory, ne
       - /tmp" "$(grep -A1 '^    tmpfs:$' <<< "$whisper")"
 check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'restart:' <<< "$whisper")"
 check "it has a 1 GiB memory limit, twice what it was measured using" "    mem_limit: 1g" "$(grep '^    mem_limit:' <<< "$whisper")"
+check "its swap limit is a setting, WHISPER_MEMSWAP_LIMIT, read right after it" '    mem_limit: 1g
+    memswap_limit: ${WHISPER_MEMSWAP_LIMIT:-2g}' "$(grep -A1 '^    mem_limit:' <<< "$whisper")"
+check "whose default is twice the memory limit, Docker's own default, so nothing changes until it's set" "$(( 2 * $(grep -o '^    mem_limit: [0-9]*g$' <<< "$whisper" | grep -o '[0-9]*' ) ))" "$(grep -o 'WHISPER_MEMSWAP_LIMIT:-[0-9]*g' <<< "$whisper" | grep -o '[0-9]*g' | tr -d g)"
 check "it's on the ears network and no other" "    networks:
       - ears" "$(grep -A2 '^    networks:$' <<< "$whisper" | grep -e 'networks:' -e '^      - ')"
 check "its healthcheck asks it to describe itself, with its own check" '    healthcheck:

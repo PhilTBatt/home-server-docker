@@ -1843,6 +1843,12 @@ After pulling this patch, set three lines before going live, each in a git-ignor
 
 Then recreate Homepage so it reads its new line: `docker compose up -d --force-recreate homepage`.
 
+Keeping the voice models out of swap (both optional, in the top-level `.env`, read by the compose file):
+- `KOKORO_MEMSWAP_LIMIT` (default `4g`) and `WHISPER_MEMSWAP_LIMIT` (default `2g`) are Docker's `memswap_limit` for Kokoro and Whisper: memory plus swap. The defaults are twice each one's memory limit (2g and 1g), which is what Docker does when it isn't set, so nothing changes until you set them. Set them equal to the memory limits (`KOKORO_MEMSWAP_LIMIT=2g`, `WHISPER_MEMSWAP_LIMIT=1g`) and those two containers can't be pushed into swap at all: something idle gets pushed out instead.
+- Why: on 1 Dec the measurement kit found Kokoro with 760 MB in RAM and 746 MB in swap, and Whisper with 425 MB and 310 MB, while Jarvis's logs had Whisper's p90 at 4.6 s and its worst at 37 s. Pages read back from swap at the start of a spoken answer are the likeliest cause (a guess until compared).
+- Gotcha: a container that can't swap is stopped by the kernel if it needs more than its memory limit. Their peaks on 1 Dec were 1,678 MB and 608 MB, under 2g and 1g. A value below the memory limit is refused by Docker when it starts the container.
+- Recreate them to apply it: `docker compose up -d --wait kokoro` and `bash host/ears.sh stop` then `bash host/ears.sh start`. Compare with the kit's long run while asking Jarvis questions, and with the Jarvis summariser before and after.
+
 - Start everything: `docker compose up -d`
 - Rebuild the API after a change: `docker compose up --build --wait api`
 - Pull from GitHub and rebuild only what changed: `bash host/hub-update.sh`, or `bash host/hub-update.sh --dry-run` to see what it would do. When `mcp/` changes, it also rebuilds the copy Jarvis runs. When Jarvis's packages change (`jarvis/package-lock.json`), it reinstalls them and runs his engine check, since a new Agent SDK brings a new engine. A change to his code alone needs nothing, because he builds himself each time he starts. Close Jarvis before updating: reinstalling packages replaces folders a running chat is using.

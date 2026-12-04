@@ -300,6 +300,7 @@ services:
       ENABLE_WEB_PLAYER: "false"
       API_LOG_LEVEL: ERROR
     mem_limit: 2g
+    memswap_limit: ${KOKORO_MEMSWAP_LIMIT:-4g}
     networks:
       - speech
     healthcheck:
@@ -395,6 +396,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 1g
+    memswap_limit: ${WHISPER_MEMSWAP_LIMIT:-2g}
     networks:
       - ears
     healthcheck:

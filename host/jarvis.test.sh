@@ -774,6 +774,10 @@ check "Kokoro only starts when it's named, never with a plain docker compose up"
       - kokoro" "$(grep -A1 '^    profiles:$' <<< "$kokoro")"
 check "Kokoro never restarts by itself" "0" "$(grep -c 'restart:' <<< "$kokoro")"
 check "Kokoro has a memory limit" "1" "$(grep -c '^    mem_limit: [0-9]*g$' <<< "$kokoro")"
+check "its swap limit is a setting, KOKORO_MEMSWAP_LIMIT, read right after it" '    mem_limit: 2g
+    memswap_limit: ${KOKORO_MEMSWAP_LIMIT:-4g}' "$(grep -A1 '^    mem_limit:' <<< "$kokoro")"
+check "whose default is twice the memory limit, Docker's own default, so nothing changes until it's set" "4" "$(( $(grep -o 'KOKORO_MEMSWAP_LIMIT:-[0-9]*g' <<< "$kokoro" | grep -o '[0-9]*g' | tr -d g) * 1 ))"
+check "and twice exactly" "$(( 2 * $(grep -o '^    mem_limit: [0-9]*g$' <<< "$kokoro" | grep -o '[0-9]*' ) ))" "$(grep -o 'KOKORO_MEMSWAP_LIMIT:-[0-9]*g' <<< "$kokoro" | grep -o '[0-9]*g' | tr -d g)"
 check "Kokoro's healthcheck asks its own health route, inside its own container, every 2 seconds while it starts, which up --wait relies on" '    healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8880/health"]
       interval: 1m
