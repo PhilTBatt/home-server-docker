@@ -314,3 +314,55 @@ test("each spoken answer's speech gets that answer's caption hook, so a typed qu
   await spoken.run();
   assert.ok(spoken.log.includes("caption Bins tonight. 900"), spoken.log.join(" | "));
 });
+
+function sayingSpeech(said: string[]): ChatDeps["speak"] {
+  return () => ({
+    text: (delta: string) => void said.push(delta),
+    gap: () => {},
+    tool: () => {},
+    restart: () => void said.splice(0),
+    end: () => {},
+    stop: () => {},
+    finish: () => false,
+    done: () => Promise.resolve(),
+    report: () => ({ firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: null, longestSilenceMs: null, spoken: 0, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 0, requestedSentences: 0, problem: null, gaveUp: false, tooLong: false, stopped: false }),
+  });
+}
+
+const longAnswer = async (_question: string, listener: AnswerListener) => {
+  for (const piece of ["Your 08:33 is 4 minutes late", "; you'll still make the change.\n", "\nEvery train: 08:33 platform 2, 08:45 platform 16."]) listener.text?.(piece);
+  return "";
+};
+
+test("with JARVIS_SHORT_SPOKEN on and the wall showing his answers, a spoken question gets the headline said and the detail shown", async () => {
+  const said: string[] = [];
+  const { run, log, asked, output } = chat(["/talk", ""], { talk: talkWith(), speak: sayingSpeech(said), shortSpoken: true }, longAnswer);
+  await run();
+  assert.equal(said.join(""), "Your 08:33 is 4 minutes late; you'll still make the change.");
+  assert.ok(log.join("|").includes("Every train: 08:33 platform 2"), "the wall gets it all");
+  assert.ok(asked[0].includes("[From your own code: a screen shows this answer in full."), asked[0]);
+  assert.ok(output().includes("(only the headline was said; the rest is on the screen)"), output());
+});
+
+test("without it, or for a typed question the room's wall shows quietly, everything is said as before", async () => {
+  for (const [lines, overrides] of [[["/talk", ""], { talk: talkWith() }], [["When are the bins?"], { shortSpoken: true as const }]] as const) {
+    const said: string[] = [];
+    const { run, asked } = chat([...lines], { ...overrides, speak: sayingSpeech(said) }, longAnswer);
+    await run();
+    assert.ok(said.join("").includes("Every train"), JSON.stringify(lines));
+    assert.ok(!asked[0].includes("a screen shows this answer"), JSON.stringify(lines));
+  }
+});
+
+test("a blank line before a tool call doesn't cut the real answer short: the cut looks only after the last tool", async () => {
+  const said: string[] = [];
+  const answering = async (_question: string, listener: AnswerListener) => {
+    listener.text?.("Let me check.\n\nOne moment.");
+    listener.tool?.("mcp__hub__get_status", {});
+    for (const piece of [" The server's fine.", "\n\nAll eleven containers are up."]) listener.text?.(piece);
+    return "";
+  };
+  const { run } = chat(["/talk", ""], { talk: talkWith(), speak: sayingSpeech(said), shortSpoken: true }, answering);
+  await run();
+  assert.equal(said.join(""), "Let me check. The server's fine.");
+});

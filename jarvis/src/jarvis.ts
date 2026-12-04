@@ -384,6 +384,7 @@ try {
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
     ...(config.missed === true ? { missed: { hubTools: config.hubToken !== null } } : {}),
     ...(config.cantDo === true ? { cantDo: cantDoStore() } : {}),
+    ...(config.shortSpoken === true ? { shortSpoken: true as const } : {}),
     ...(config.whatsNew === true ? { whatsNew: await loadWhatsNew({ switches: switchesOf(config), signal: closing.signal }) } : {}),
     ...(config.volumes === true
       ? {

@@ -161,6 +161,13 @@ export const phoneWordChangedNote = "the code word from the phone wasn't run: wh
 export const phoneWordNotRunNote = "the code word from the phone couldn't run here, so nothing was done and nothing went to Claude";
 
 export const volumesOffSay = "My volumes are fixed.";
+export const shortSpokenLine = "[From your own code: a screen shows this answer in full. Start with the answer in one or two short sentences, then a blank line, then any detail such as lists, times and platforms. Only the part before the first blank line is said out loud.]";
+export const shortSpokenNote = "only the headline was said; the rest is on the screen";
+
+export function headlineOf(answer: string, on: boolean): string {
+  const cut = on ? answer.indexOf("\n\n") : -1;
+  return cut === -1 ? answer : answer.slice(0, cut);
+}
 export const cantDoOffSay = "I'm not keeping a can't-do list.";
 export const cantDoNotYoursSay = "Only Phil can clear the can't-do list.";
 export const cantDoClearFailedSay = "I couldn't clear the can't-do list.";
@@ -252,6 +259,7 @@ export type ChatDeps = {
   missed?: { hubTools: boolean };
   whatsNew?: WhatsNew;
   cantDo?: CantDoStore;
+  shortSpoken?: true;
   volumes?: { usual: number; store: VolumeStore; set(level: number, answers: boolean): Promise<void> };
   said?: (line: string) => void;
   codeWordOnly?: () => void;
@@ -583,6 +591,17 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   const spoken = { ...(heard === undefined ? {} : { heard }), ...(deps.fromPhone === true ? { phone: true as const } : {}) };
   let streamed = false;
   let said = "";
+  const screen = deps.shortSpoken === true && (deps.fromPhone === true || (heard !== undefined && deps.wall !== undefined));
+  let spokenTo = 0;
+  let cutShort = false;
+  let afterTool = 0;
+  const speak = (whole: string) => {
+    const cut = screen ? whole.indexOf("\n\n", afterTool) : -1;
+    const end = cut !== -1 ? cut : screen && whole.endsWith("\n") ? whole.length - 1 : whole.length;
+    if (cut !== -1) cutShort = true;
+    if (end > spokenTo) speech?.text(whole.slice(spokenTo, end));
+    spokenTo = Math.max(spokenTo, end);
+  };
   let lineEnded = false;
   const show = (text: string) => {
     deps.write(text);
@@ -626,15 +645,18 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   deps.web?.tool?.askWith?.((question, better) => confirm(lookUpToolName, better === true ? { question, quality: "better" } : { question }));
   deps.web?.tool?.askPageWith?.((brief, better) => confirm(pageToolName, better === true ? { brief, quality: "better" } : { brief }));
   const timer = withPausableTimeout(
-    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(withAloud(message, aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
+    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(withAloud(screen ? `${message}\n\n${shortSpokenLine}` : message, aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
       text: (delta) => {
         streamed = true;
         said += delta;
         show(printable(delta));
-        speech?.text(delta);
+        speak(said);
         shown?.text(delta);
       },
       tool: (name, input) => {
+        afterTool = said.length;
+        spokenTo = Math.max(spokenTo, said.length);
+        cutShort = false;
         const action = isHubAction(shortName(name));
         const better = isLookUpTool(name) && deps.web?.tool?.startsBetter?.(input) === true;
         if (bringsOutsideText(shortName(name))) (deps.web?.tool ?? deps.outside)?.saw?.();
@@ -645,12 +667,18 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       },
       restart: () => {
         said = "";
+        spokenTo = 0;
+        afterTool = 0;
+        cutShort = false;
         speech?.restart();
         shown?.restart();
         show(`${newLine()}  (${restartNote})\n`);
       },
       retry: () => {
         said = "";
+        spokenTo = 0;
+        afterTool = 0;
+        cutShort = false;
         speech?.restart();
         shown?.restart();
         show(`${newLine()}  (${retryNote})\n`);
@@ -688,9 +716,10 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   asking.abort();
   if (!streamed) {
     show(printable(answer.text));
-    speech?.text(answer.text);
+    speak(answer.text);
     shown?.text(answer.text);
   }
+  if (cutShort && speech !== null) show(`${newLine()}  (${shortSpokenNote})\n`);
   speech?.end();
   shown?.end(true);
   deps.answered?.({ text: streamed ? said : answer.text });
@@ -1947,7 +1976,7 @@ async function replyOnPhone(deps: ChatDeps, phone: NonNullable<ChatDeps["phone"]
   if (voice === null) return;
   let sent = 0;
   try {
-    const made = await voice(answer, signal, async (wav) => {
+    const made = await voice(headlineOf(answer, deps.shortSpoken === true), signal, async (wav) => {
       await phone.desk.voice(id, wav, signal, sent);
       sent++;
     });

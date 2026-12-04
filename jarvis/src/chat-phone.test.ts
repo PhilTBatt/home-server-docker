@@ -98,7 +98,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean } = {}) {
+function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean } = {}) {
   const records: Outcome[] = [];
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
@@ -126,6 +126,7 @@ function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFail
     record: async (outcome) => void records.push(outcome),
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
+    ...(options.short === true ? { shortSpoken: true as const } : {}),
     ...(options.pointedOff === true ? { wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), pointed: async () => "wand off" as const }, pageWords: () => [] } : {}),
     ...(options.aloud === true ? { aloud: true as const } : {}),
     ...(options.clock === true ? { clock: () => new Date("2026-12-03T06:45:00Z") } : {}),
@@ -544,5 +545,14 @@ test("a code word that can't run from here after the yes says so on the phone, a
   assert.deepEqual(chat.calls.filter((call) => call[0] === "ask").map((call) => call[2]), ['Heard "Open that": open what the wall\'s pointer is on?']);
   assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, phoneWordNotDoneSay, true]);
   assert.deepEqual(chat.asked, []);
+  await chat.end();
+});
+
+test("with JARVIS_SHORT_SPOKEN on, a phone answer's voice is only the headline, and its text is all of it", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ short: true, answering: async () => "Your 08:33 is late.\n\nEvery train: 08:33 platform 2." });
+  await chat.record();
+  assert.ok(chat.asked[0].includes("a screen shows this answer in full"), chat.asked[0]);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "Your 08:33 is late.\n\nEvery train: 08:33 platform 2.", true]);
+  assert.deepEqual(chat.voiced, ["Your 08:33 is late."]);
   await chat.end();
 });
