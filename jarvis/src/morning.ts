@@ -14,6 +14,7 @@ export type MorningAnswer = "up" | "snooze";
 export type MorningWord = MorningAnswer | "stop";
 export type MorningHub = { answer(kind: MorningAnswer, signal: AbortSignal): Promise<MorningView> };
 export type MorningDeps = { news: MorningNews; hub: MorningHub; loud(level: number | null): Promise<void>; sound(): Promise<void>; train(signal: AbortSignal): Promise<string | null>; volume: number };
+export type MorningUsual = () => number;
 export type MorningReply = { status: number; fields: Record<string, unknown> };
 export type MorningWatchDeps = { ask: (signal: AbortSignal) => Promise<MorningReply>; signal: AbortSignal; pollMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void> };
 
@@ -136,14 +137,14 @@ export function firstTrain(token: string, url = hubApiUrl): (signal: AbortSignal
   };
 }
 
-export function morningWiring(options: { token: string; signal: AbortSignal; speaker: Speaker | null; volume: number; setVolume: ((level: number) => Promise<void>) | null; onServer?: (on: boolean) => void; url?: string }): MorningDeps {
+export function morningWiring(options: { token: string; signal: AbortSignal; speaker: Speaker | null; volume: number; setVolume: ((level: number) => Promise<void>) | null; onServer?: (on: boolean) => void; url?: string; usual?: MorningUsual }): MorningDeps {
   const { speaker, volume, setVolume } = options;
   return {
     news: watchMorning({ ask: askHubForMorning(options.token, options.url), signal: options.signal }),
     hub: hubMorning(options.token, options.url),
     loud: async (level) => {
       options.onServer?.(level !== null);
-      await setVolume?.(level ?? volume);
+      await setVolume?.(level ?? options.usual?.() ?? volume);
     },
     sound: async () => {
       if (speaker === null) return;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import { test } from "node:test";
-import { morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
+import { morningWiring, morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
 
 const view = { phase: "speaking", day: "2026-11-30", at: "06:45", speakSlot: 2, upAt: null, by: null, snoozedUntil: null };
 
@@ -109,4 +109,18 @@ test("stop, quiet and the like only quieten the morning, the same as five more m
   assert.equal(morningAnswerOf("stop"), "snooze");
   assert.equal(morningAnswerOf("snooze"), "snooze");
   assert.equal(morningAnswerOf("up"), "up");
+});
+
+test("after a morning line his level goes back to his voice's level as it is now, not the one he started with", async () => {
+  const set: number[] = [];
+  let usual = 55;
+  const wired = morningWiring({ token: "t", signal: new AbortController().signal, speaker: null, volume: 80, setVolume: async (level) => void set.push(level), usual: () => usual });
+  await wired.loud(60);
+  await wired.loud(null);
+  usual = 30;
+  await wired.loud(null);
+  assert.deepEqual(set, [60, 55, 30]);
+  const plain = morningWiring({ token: "t", signal: new AbortController().signal, speaker: null, volume: 80, setVolume: async (level) => void set.push(level) });
+  await plain.loud(null);
+  assert.equal(set.at(-1), 80);
 });

@@ -789,3 +789,9 @@ test("JARVIS_PHONE_WORDS is off unless set to on, anything else stops Jarvis, an
   assert.throws(() => readConfig({ ...ready, JARVIS_PHONE_WORDS: "yes" }), /JARVIS_PHONE_WORDS must be on or off, not "yes"/);
   assert.throws(() => readConfig({ ...ready, JARVIS_PHONE: "off", JARVIS_PHONE_WORDS: "on" }), /needs JARVIS_PHONE=on too/);
 });
+
+test("JARVIS_VOLUMES is off unless set to on, and anything else stops Jarvis", () => {
+  for (const value of [undefined, "", "off"]) assert.equal(readConfig({ ...base, JARVIS_VOLUMES: value }).volumes, undefined, JSON.stringify(value));
+  assert.equal(readConfig({ ...base, JARVIS_VOLUMES: " on " }).volumes, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_VOLUMES: "loud" }), /JARVIS_VOLUMES must be on or off, not "loud"/);
+});

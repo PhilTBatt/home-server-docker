@@ -50,6 +50,7 @@ import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
+import { fileVolumes } from "./volumes.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
@@ -300,6 +301,7 @@ try {
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
   const soundCard = started.card ?? null;
+  const levels = { answers: config.volume };
   shown?.voiced(speaking !== null);
   const talk = earsCall === null ? undefined : startTalk({ call: earsCall, wake: config.ears === "wake" });
   if (talk !== undefined) process.stdout.write(`${printable(await talk.check(starting.signal))}\n`);
@@ -378,7 +380,19 @@ try {
     ...(config.saidAloud === true ? { aloud: true as const } : {}),
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
-    morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on) }), config.officeDays === true ? config.hubToken : null) : undefined,
+    ...(config.volumes === true
+      ? {
+          volumes: {
+            usual: config.volume,
+            store: fileVolumes(),
+            set: async (level: number, answers: boolean) => {
+              if (answers) levels.answers = level;
+              if (soundCard !== null) await setVolume(soundCard, level);
+            },
+          },
+        }
+      : {}),
+    morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
