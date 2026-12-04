@@ -1,7 +1,7 @@
 # 0118. The hub runs the tests every night
 
 - Date: 2026-11-29
-- Status: accepted
+- Status: accepted; the test containers get only tracked files through stdin, with nothing mounted (0187)
 
 ## Context
 Phil wants to know each morning whether everything still passes, without asking. The `run-tests` dev chore (record 0073) already runs the API's, the MCP server's, Jarvis's and ears's suites in throwaway containers on the host, but only when someone asks, and record 0073 says each chore needs his yes first. Running it every night is the hub starting a chore by itself, with nobody asked, and a chore runs through the host runner, which is as powerful as root. So it gets a record.

@@ -1,7 +1,7 @@
 # 0073. Dev chores run from a fixed list by a runner on the host
 
 - Date: 2026-11-27
-- Status: accepted
+- Status: accepted; `run-tests` sends the repo's tracked files in through stdin, with nothing mounted (0187)
 
 ## Context
 I want to ask Jarvis or Claude Code to do the server's routine dev jobs: rebuild the API, run the tests, pull newer images. Each of those needs Docker, and anything that can use Docker can do anything on the server, so it can't be done from inside a container without giving that container the Docker socket, which is effectively root.

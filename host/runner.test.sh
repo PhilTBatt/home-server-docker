@@ -11,6 +11,10 @@ mkdir "$work/bin"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 echo "$PWD :: $*" >> "$DOCKER_LOG"
+if [[ " $* " == *" -i "* ]]; then
+  n=$(find "$(dirname "$DOCKER_LOG")" -maxdepth 1 -name 'stdin.*' | wc -l)
+  cat > "$(dirname "$DOCKER_LOG")/stdin.$n"
+fi
 if [ -n "${DOCKER_LINES:-}" ]; then for i in $(seq 1 "$DOCKER_LINES"); do printf '\033[1mline %s of the output\033[0m\n' "$i"; done; fi
 if [ -n "${DOCKER_SLEEP:-}" ]; then sleep "$DOCKER_SLEEP"; fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then echo "it failed"; exit 3; fi
@@ -67,7 +71,7 @@ check_lacks() {
 }
 
 fresh() {
-  rm -rf "$work/hub" "$work/docker.log" "$work/tmux.log"
+  rm -rf "$work/hub" "$work/docker.log" "$work/tmux.log" "$work"/stdin.*
   mkdir -p "$work/hub/chores/requests" "$work/hub/chores/results" "$work/hub/host"
   touch "$work/docker.log" "$work/tmux.log"
 }
@@ -104,24 +108,93 @@ check "the output is kept beside it" "fake docker ran" "$(cat "$work/hub/chores/
 check_has "the log says what ran and how it ended, in numbers" "request $id1: rebuild-api ended with exit 0 after" "$output"
 check_has "and how many it handled" "handled 1 request(s)" "$output"
 
+packages() {
+  local package
+  git -C "$work/hub" init -q
+  printf '.env\n*/.env\nnode_modules/\ndist/\ndata/\n' > "$work/hub/.gitignore"
+  for package in api mcp jarvis ears; do
+    mkdir -p "$work/hub/$package/src" "$work/hub/$package/node_modules/left-pad" "$work/hub/$package/dist" "$work/hub/$package/data"
+    printf '{"name":"%s"}\n' "$package" > "$work/hub/$package/package.json"
+    printf 'export const x = 1;\n' > "$work/hub/$package/src/main.ts"
+    printf 'SECRET_TOKEN=fake-not-real-0000\n' > "$work/hub/$package/.env"
+    printf 'SECRET_TOKEN=fake-not-real-1111\n' > "$work/hub/$package/.env.local"
+    printf 'SECRET_TOKEN=\n' > "$work/hub/$package/.env.example"
+    printf 'fake-not-real-2222\n' > "$work/hub/$package/data/tokens.json"
+    printf 'built\n' > "$work/hub/$package/dist/main.js"
+    printf 'module\n' > "$work/hub/$package/node_modules/left-pad/index.js"
+  done
+  git -C "$work/hub" add -A
+  git -C "$work/hub" add -f api/.env.local api/.env.example
+  mkdir -p "$work/hub/host"
+  printf 'echo shared\n' > "$work/hub/host/shared.sh"
+  git -C "$work/hub" add host/shared.sh
+  printf 'not added yet\n' > "$work/hub/api/src/untracked.ts"
+}
+
+tracked=".gitignore api/package.json api/src/main.ts ears/package.json ears/src/main.ts host/shared.sh jarvis/package.json jarvis/src/main.ts mcp/package.json mcp/src/main.ts "
+
+sent() {
+  tar -tf "$work/stdin.$1" 2> /dev/null | sort | tr '\n' ' '
+}
+
 fresh
+packages
 ask "$id1" run-tests
 run > /dev/null
 log=$(cat "$work/docker.log")
-check "run-tests runs each package's tests in its own throwaway container" "4" "$(grep -c 'run --rm --init' <<< "$log")"
+check "run-tests runs each package's tests in its own throwaway container" "4" "$(grep -c 'run --rm -i --init' <<< "$log")"
+check "as the image's node user, with every capability dropped and no new privileges" "4" "$(grep -c -- '--user node --cap-drop ALL --security-opt no-new-privileges node:26-alpine' <<< "$log")"
+check_lacks "nothing from the server is mounted into it" " -v " "$log"
+check_lacks "not even read-only" ":/src" "$log"
+check "the package's files go in through stdin, once per package" "4" "$(find "$work" -maxdepth 1 -name 'stdin.*' | wc -l)"
+check "only the files git tracks are sent, the whole repo's so tests can read shared files like host/" "$tracked" "$(sent 0)"
+check "the same for every package" "$tracked$tracked$tracked" "$(sent 1)$(sent 2)$(sent 3)"
 for package in api mcp jarvis ears; do
-  check_has "with $package mounted read-only, so nothing on the server changes" "-v $work/hub/$package:/src:ro node:26-alpine" "$log"
+  check "and $package's tests run in its own folder inside" "1" "$(grep -c "cd \"/tmp/app/\$0\" && npm ci.* $package\$" <<< "$log")"
 done
-check_lacks "never as a writable mount" ":/app" "$log"
-check_has "copying it inside the container, without the server's packages" "--exclude=./node_modules" "$log"
-check_has "or its secrets and data, which npm's install scripts would see" "--exclude=./.env --exclude=\"./.env.*\" --exclude=./data" "$log"
+check_lacks "never the server's .env" ".env " "$(sent 0) $(sent 1) $(sent 2) $(sent 3)"
+check_lacks "nor a .env.something, even one git tracks" ".env.local" "$(sent 0)"
+check_lacks "nor saved data" "data/" "$(sent 0) $(sent 1) $(sent 2) $(sent 3)"
+check_lacks "nor the server's packages or builds" "node_modules" "$(sent 0) $(sent 1) $(sent 2) $(sent 3)"
+check_lacks "nor files git doesn't know about yet" "untracked" "$(sent 0)"
+check "and no secret's value is in anything sent" "0" "$(cat "$work"/stdin.* | grep -ac fake-not-real)"
+check_has "it unpacks the files inside the container" "tar -C /tmp/app -xf -" "$log"
 check_has "each package is named in the output" "== jarvis" "$(cat "$work/hub/chores/results/$id1.out")"
 
 fresh
+packages
 ask "$id1" run-tests
-DOCKER_FAIL="$work/hub/mcp:/src" run > /dev/null
-check_has "a package whose tests fail makes the whole run fail, and the others still run" "\"exit\":3" "$(result "$id1")"
+DOCKER_FAIL='exit $status mcp' run > /dev/null
+check_has "a package whose tests fail makes the whole run fail" "\"exit\":3" "$(result "$id1")"
 check "and the others still run" "4" "$(grep -c 'run --rm' "$work/docker.log")"
+check_has "and are still reported" "== ears" "$(cat "$work/hub/chores/results/$id1.out")"
+
+fresh
+packages
+git -C "$work/hub" update-index --add --cacheinfo "160000,$(printf '%040d' 1),api/vendor"
+mkdir -p "$work/hub/api/vendor"
+printf 'SECRET_TOKEN=fake-not-real-3333\n' > "$work/hub/api/vendor/.env"
+printf 'not tracked\n' > "$work/hub/api/vendor/extra.ts"
+rm -rf "$work/hub/mcp/src/main.ts"
+mkdir -p "$work/hub/mcp/src/main.ts"
+printf 'SECRET_TOKEN=fake-not-real-4444\n' > "$work/hub/mcp/src/main.ts/.env"
+rm -f "$work/hub/ears/src/main.ts"
+ask "$id1" run-tests
+run > /dev/null
+check_has "a tracked folder, like a submodule, goes in as an empty folder" "api/vendor/ " "$(sent 0)"
+check_lacks "never with what's in it" "vendor/.env" "$(sent 0)"
+check_lacks "nor its untracked files" "vendor/extra.ts" "$(sent 0)"
+check_lacks "and a tracked file swapped for a folder doesn't carry the folder in" "main.ts/.env" "$(sent 0)"
+check "and no secret's value is in anything sent" "0" "$(cat "$work"/stdin.* | grep -ac fake-not-real)"
+check_lacks "a tracked file deleted from the folder is left out" "ears/src/main.ts" "$(sent 0)"
+check_has "and the tests still run" "\"exit\":0" "$(result "$id1")"
+
+fresh
+packages
+rm -rf "$work/hub/.git"
+ask "$id1" run-tests
+run > /dev/null
+check_lacks "outside a git repo nothing can be listed, so the run fails" "\"exit\":0" "$(result "$id1")"
 
 fresh
 ask "$id1" pull-images

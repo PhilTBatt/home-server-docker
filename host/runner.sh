@@ -251,6 +251,16 @@ update_job() {
   return "$status"
 }
 
+test_package() {
+  (
+    set -o pipefail
+    git -C "$hub" ls-files -z \
+      | { grep -zvE '(^|/)\.env(\..*)?$' || true; } \
+      | tar -C "$hub" --null --no-recursion -T - --ignore-failed-read -cf - \
+      | timeout --kill-after=30 600 docker run --rm -i --init --user node --cap-drop ALL --security-opt no-new-privileges node:26-alpine sh -c 'mkdir /tmp/app && tar -C /tmp/app -xf - && cd "/tmp/app/$0" && npm ci --no-audit --no-fund > /dev/null 2>&1 && npm test > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped)" /tmp/test.txt; exit $status' "$1"
+  )
+}
+
 write_result() {
   local id="$1" body="$2"
   printf '%s\n' "$body" > "$results/.$id.json.tmp" && mv -f "$results/.$id.json.tmp" "$results/$id.json"
@@ -265,7 +275,7 @@ run_job() {
       local status=0 package
       for package in api mcp jarvis ears; do
         echo "== $package"
-        timeout --kill-after=30 600 docker run --rm --init -v "$hub/$package:/src:ro" node:26-alpine sh -c 'mkdir /tmp/app && tar -C /src --exclude=./node_modules --exclude=./dist --exclude=./.env --exclude="./.env.*" --exclude=./data -cf - . | tar -C /tmp/app -xf - && cd /tmp/app && npm ci --no-audit --no-fund > /dev/null 2>&1 && npm test > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped)" /tmp/test.txt; exit $status' || status=$?
+        test_package "$package" || status=$?
       done
       return "$status"
       ;;
