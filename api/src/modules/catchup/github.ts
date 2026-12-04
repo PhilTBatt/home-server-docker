@@ -1,3 +1,4 @@
+import { lineBreaks, unseenCharacters } from "../../unseen.js";
 import { cleanText } from "../deals/source.js";
 import { formatLondonTime } from "../notify/daily.js";
 
@@ -31,7 +32,6 @@ const ownerPattern = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/;
 const namePattern = /^[A-Za-z0-9._-]{1,100}$/;
 const tokenPattern = /^github_pat_[A-Za-z0-9_]{20,250}$/;
 const shaPattern = /^[0-9a-f]{40}$/;
-const formatCharacters = /[\p{Cf}\u034F\u2800]/gu;
 const recordsCited = /\brecords?\s+(\d{4}(?:(?:,\s*|\s+and\s+)\d{4})*)/gi;
 
 export function recordsIn(message: string): string[] {
@@ -40,7 +40,7 @@ export function recordsIn(message: string): string[] {
 
 function recordsOf(value: unknown): string[] {
   if (typeof value !== "string") return [];
-  return [...new Set(recordsIn(value.slice(0, messageMost * 8).split(/\r\n|\r|\n/)[0].replace(formatCharacters, "")))];
+  return [...new Set(recordsIn(value.slice(0, messageMost * 8).split(/\r\n|\r|\n/)[0].replace(lineBreaks, " ").replace(unseenCharacters, "")))];
 }
 
 export function readRepos(text: string): string[] | null {
@@ -82,7 +82,7 @@ function timeOf(value: unknown): string | null {
 
 export function firstLine(value: unknown): string {
   if (typeof value !== "string") return "(no message)";
-  const line = cleanText(value.slice(0, messageMost * 8).split(/\r\n|\r|\n/)[0].replace(formatCharacters, ""), messageMost);
+  const line = cleanText(value.slice(0, messageMost * 8).split(/\r\n|\r|\n/)[0].replace(lineBreaks, " ").replace(unseenCharacters, ""), messageMost);
   return line === "" ? "(no message)" : line;
 }
 

@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { mediaCallMs, replyMostBytes } from "./ask.js";
 import type { Ask, Coming, Poster } from "./types.js";
 
@@ -51,7 +52,7 @@ export function arrWhys(who: Who): string[] {
 
 export function tidyText(value: unknown, most: number): string {
   if (typeof value !== "string") return "";
-  const flat = value.slice(0, most * 8).replace(/[\p{Cf}\p{Cs}\p{Co}\u034f\u115f\u1160\u2800\u3164\uffa0\ufffc]+/gu, "").replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").trim();
+  const flat = value.slice(0, most * 8).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(unseenCharacters, "").replace(/[\p{Co}\ufffc]+/gu, "").trim();
   let cut = "";
   for (const one of flat) {
     if (cut.length + one.length > most) break;

@@ -44,7 +44,7 @@ test("a body that isn't right is a 400 saying what's allowed, and nothing is set
     [{ ...body, text: "   " }, "text must be 1 to 200 characters of plain text"],
     [{ ...body, text: "x".repeat(201) }, "text must be 1 to 200 characters of plain text"],
     [{ ...body, text: "bad\u0007bell" }, "text must be 1 to 200 characters of plain text"],
-    [{ ...body, text: "hidden‮right" }, "text must be 1 to 200 characters of plain text"],
+    [{ ...body, text: "hidden\u202eright" }, "text must be 1 to 200 characters of plain text"],
     [{ ...body, text: 5 }, "text must be 1 to 200 characters of plain text"],
     [{ ...body, at: "7pm" }, "at must be a time like 2026-01-31T07:00:00Z"],
     [{ ...body, at: "2026-11-27T11:59:59Z" }, "at must be in the future"],

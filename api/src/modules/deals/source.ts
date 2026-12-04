@@ -1,3 +1,4 @@
+import { lineBreaks, unseenCharacters } from "../../unseen.js";
 import type { Search } from "./searches.js";
 
 export type BuyingOption = "FIXED_PRICE" | "AUCTION" | "BEST_OFFER" | "CLASSIFIED_AD";
@@ -128,11 +129,9 @@ export type Source = {
   item?(itemNumber: string): Promise<{ item: ItemRead; calls: number }>;
 };
 
-const unseenCharacters = /[\u00AD\u061C\u115F\u1160\u200B-\u200F\u202A-\u202E\u2060-\u2069\u3164\uFE00-\uFE0F\uFEFF\uFFA0\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
-const controlCharacters = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
 
 export function cleanText(value: unknown, maxLength: number): string {
   if (typeof value !== "string") return "";
-  const tidy = value.slice(0, maxLength * 8).normalize("NFKC").replace(unseenCharacters, "").replace(controlCharacters, " ").replace(/\s+/g, " ").trim();
+  const tidy = value.slice(0, maxLength * 8).normalize("NFKC").replace(lineBreaks, " ").replace(unseenCharacters, "").replace(/\s+/g, " ").trim();
   return [...tidy].slice(0, maxLength).join("").trim();
 }

@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { partWhys, privateIpv4, type PartState } from "../devices/scout.js";
 import { keptTxtKeys, mostHeardDevices, mostServices, mostSsdpTypes, mostTextLength, type Use } from "./settings.js";
 
@@ -19,7 +20,6 @@ export const explorerWhys: Record<string, string> = {
 
 const typePattern = /^_[A-Za-z0-9-]{1,30}\._(?:tcp|udp)$/;
 const ssdpTypePattern = /^[A-Za-z0-9:._-]{1,100}$/;
-const hidden = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -27,7 +27,7 @@ function record(value: unknown): Record<string, unknown> | null {
 
 export function tidyText(value: unknown): string {
   if (typeof value !== "string") return "";
-  return [...value.replace(hidden, "").trim()].slice(0, mostTextLength).join("").trim();
+  return [...value.replace(unseenCharacters, "").trim()].slice(0, mostTextLength).join("").trim();
 }
 
 function count(value: unknown): number | null {

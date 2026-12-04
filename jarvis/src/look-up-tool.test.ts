@@ -434,7 +434,7 @@ test("ask: after outside text, Phil is asked with the brief, and only a yes lets
 });
 
 test("ask: a brief with anything that can't be seen is refused before Phil is asked, beyond what the brief's own check refuses", async () => {
-  for (const hidden of ["\u200c", "\u{e0100}", "\u{e01ef}", "\u0600", "\u{1d173}", "\u{e0080}", "\ue000"]) {
+  for (const hidden of ["\u{f0000}", "\u{10fffd}", "\u0378", "\u{e1000}", "\ue000"]) {
     const { tool } = made(undefined, "ask");
     let times = 0;
     tool.allow();

@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { calendarCard, cardWhen, isCalendarReply } from "./calendar-card.js";
 
@@ -40,4 +41,24 @@ test("problems and an empty week read plainly, and bad replies are refused", () 
   assert.deepEqual([quiet.empty, quiet.days.map((day) => day.name)], ["Nothing planned.", ["Today"]]);
   for (const bad of [null, { ...reply, today: "x" }, { ...reply, accounts: [{ id: "c" }] }, { ...reply, days: [{ ...reply.days[0], events: [{ ...reply.days[0].events[0], title: "a\u202eb" }] }] }, { ...reply, days: [{ ...reply.days[0], events: [{ ...reply.days[0].events[0], kind: "workingLocation" }] }] }]) assert.equal(isCalendarReply(bad), false);
   assert.equal(cardWhen({ account: "a", title: null, start: "2026-11-29T22:00:00.000Z", end: "2026-11-30T09:00:00.000Z", allDay: false, kind: "event", tentative: false, location: null }, "2026-11-30"), "Until 09:00");
+});
+
+test("a title or place carrying hidden tag letters, an isolate or a variation selector is refused, as the API should have cleaned it", () => {
+  const event = reply.days[0].events[0];
+  for (const hidden of ["\u{e0041}", "\u{e0001}", "\u2066", "\u2069", "\ufe0f", "\u{e0100}", "\u3164", "\u2800", "\u034f"]) {
+    assert.equal(isCalendarReply({ ...reply, days: [{ ...reply.days[0], events: [{ ...event, title: `Lunch${hidden}` }] }] }), false, JSON.stringify(hidden));
+    assert.equal(isCalendarReply({ ...reply, days: [{ ...reply.days[0], events: [{ ...event, location: `Cafe${hidden}` }] }] }), false, JSON.stringify(hidden));
+  }
+  assert.ok(isCalendarReply({ ...reply, days: [{ ...reply.days[0], events: [{ ...event, title: "Café 😀 lunch" }] }] }));
+});
+
+test("the card refuses the same characters the API takes out (api/src/unseen.ts), so the two lists can't drift apart", () => {
+  const classOf = (source, pattern) => {
+    const found = source.match(pattern);
+    assert.ok(found !== null);
+    return found[1];
+  };
+  const api = classOf(readFileSync(new URL("../api/src/unseen.ts", import.meta.url), "utf8"), /export const unseenCharacters = \/(\[[^\]]+\])\+\/gu;/);
+  const card = classOf(readFileSync(new URL("./calendar-card.js", import.meta.url), "utf8"), /const hidden = \/(\[[^\]]+\])\/u;/);
+  assert.equal(card, api);
 });

@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isMailReply, mailCard, mailWhen } from "./mail-card.js";
 
@@ -47,4 +48,26 @@ test("an account signed in with the older, wider Gmail permission shows the hub'
   assert.ok(isMailReply(wide));
   const view = mailCard(wide, "b", Date.parse("2026-11-30T08:00:00Z"));
   assert.deepEqual([view.addGmail, view.problem], [false, "the second Google account was signed in with the older, wider Gmail permission: sign out and sign in again"]);
+});
+
+test("a subject or sender carrying hidden tag letters, an isolate or a variation selector is refused, as the API should have cleaned it", () => {
+  const message = reply.accounts[0].messages[0];
+  for (const hidden of ["\u{e0041}", "\u{e0001}", "\u2066", "\u2069", "\ufe0f", "\u{e0100}", "\u3164", "\u2800", "\u034f"]) {
+    const subject = { ...reply, accounts: [{ ...reply.accounts[0], messages: [{ ...message, subject: `Hi${hidden}` }] }, reply.accounts[1]] };
+    const from = { ...reply, accounts: [{ ...reply.accounts[0], messages: [{ ...message, from: `Shop${hidden}` }] }, reply.accounts[1]] };
+    assert.equal(isMailReply(subject), false, JSON.stringify(hidden));
+    assert.equal(isMailReply(from), false, JSON.stringify(hidden));
+  }
+  assert.ok(isMailReply({ ...reply, accounts: [{ ...reply.accounts[0], messages: [{ ...message, subject: "Café 😀 order" }] }, reply.accounts[1]] }));
+});
+
+test("the card refuses the same characters the API takes out (api/src/unseen.ts), so the two lists can't drift apart", () => {
+  const classOf = (source, pattern) => {
+    const found = source.match(pattern);
+    assert.ok(found !== null);
+    return found[1];
+  };
+  const api = classOf(readFileSync(new URL("../api/src/unseen.ts", import.meta.url), "utf8"), /export const unseenCharacters = \/(\[[^\]]+\])\+\/gu;/);
+  const card = classOf(readFileSync(new URL("./mail-card.js", import.meta.url), "utf8"), /const hidden = \/(\[[^\]]+\])\/u;/);
+  assert.equal(card, api);
 });

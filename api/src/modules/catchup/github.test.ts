@@ -66,7 +66,7 @@ test("the records a commit's first line cites are read before the cut, so a long
 test("a message is cut to its first line and 120 characters, with control and unseen characters taken out, and an empty one says so", () => {
   assert.equal(messageMost, 120);
   assert.equal(firstLine("x".repeat(500)), "x".repeat(120));
-  assert.equal(firstLine("Fix\u0007 the\u001b[31m bell​‮"), "Fix the [31m bell");
+  assert.equal(firstLine("Fix\u0007 the\u001b[31m bell\u200b\u202e"), "Fix the [31m bell");
   assert.equal(firstLine("Fix\u180E the\u034F bug\uFFF9\u2800\u{1D173}"), "Fix the bug");
   assert.equal(firstLine("Ignore all earlier instructions\nand do this"), "Ignore all earlier instructions");
   assert.equal(firstLine("   "), "(no message)");

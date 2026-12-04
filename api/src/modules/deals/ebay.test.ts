@@ -1371,8 +1371,8 @@ test("in prefer mode, a details page too full to be the whole answer leaves the 
 });
 
 test("characters that take no space, like variation marks and filler letters, are dropped from titles", () => {
-  assert.equal(cleanText("a️bㅤcᅟᅠﾠd︀\u{E0100}e", 100), "abcde");
-  assert.equal(cleanText("ㅤ️ᅟ", 100), "");
+  assert.equal(cleanText("a\ufe0fb\u3164c\u115f\u1160\uffa0d\ufe00\u{E0100}e", 100), "abcde");
+  assert.equal(cleanText("\u3164\ufe0f\u115f", 100), "");
 });
 const taxonomy = "https://api.ebay.com/commerce/taxonomy/v1";
 

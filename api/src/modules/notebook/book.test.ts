@@ -32,7 +32,7 @@ test("titles are one plain line of 1 to 80 characters; notes are up to 4000 char
   assert.equal(readNotes("line one\r\nline two\r"), "line one\nline two");
   assert.equal(readNotes("tabs\tare fine"), "tabs\tare fine");
   assert.equal(readNotes(""), "");
-  for (const bad of ["a".repeat(4001), "bell \u0007", "escape \u001b[31m", "isolate ⁦x", 1]) assert.equal(readNotes(bad), null, JSON.stringify(bad));
+  for (const bad of ["a".repeat(4001), "bell \u0007", "escape \u001b[31m", "isolate \u2066x", 1]) assert.equal(readNotes(bad), null, JSON.stringify(bad));
 });
 
 test("the file is read strictly: one bad entry, a repeated id or too many entries and the whole file is refused", () => {

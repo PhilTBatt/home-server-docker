@@ -1,6 +1,7 @@
 import type { SourceState } from "../beszel/types.js";
 import { accountName, askGoogle, GoogleProblem, type Fetcher, type GoogleAuth, type GoogleLog } from "./auth.js";
 import { calendarScope, type GoogleAccountId } from "./settings.js";
+import { unseenCharacters } from "../../unseen.js";
 
 export const calendarHost = "www.googleapis.com";
 export const eventsUrl = `https://${calendarHost}/calendar/v3/calendars/primary/events`;
@@ -23,7 +24,6 @@ export type AccountState = { id: GoogleAccountId; label: string | null; state: "
 export type CalendarRead = { source: SourceState; at: string | null; today: string; timeZone: typeof londonZone; accounts: AccountState[]; days: CalendarDay[] };
 export type Calendar = { read(days?: number): Promise<CalendarRead>; held?(): { events: number; at: string | null } | null; forget?(): void };
 
-const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const londonDays = new Intl.DateTimeFormat("en-CA", { timeZone: londonZone, year: "numeric", month: "2-digit", day: "2-digit" });
 const londonParts = new Intl.DateTimeFormat("en-GB", { timeZone: londonZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
@@ -55,7 +55,7 @@ export function londonMidnight(day: string): Date {
 
 export function cleanText(value: unknown, most: number): string | null {
   if (typeof value !== "string") return null;
-  const text = value.replace(hidden, " ").replace(/\s+/g, " ").trim();
+  const text = value.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   if (text === "") return null;
   const characters = [...text];
   return characters.length > most ? `${characters.slice(0, most - 1).join("").trimEnd()}\u2026` : text;

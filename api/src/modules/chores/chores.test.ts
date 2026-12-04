@@ -119,8 +119,8 @@ test("readResult takes only a result for the id asked, and only known jobs, stat
   const id = "0123456789abcdef";
   assert.equal(readResult(id, JSON.stringify({ id: "fedcba9876543210", state: "done" })), null);
   assert.equal(readResult(id, JSON.stringify({ id, state: "exploded" })), null);
-  assert.deepEqual(readResult(id, JSON.stringify({ id, state: "done", job: "rm -rf /", exit: -1, seconds: 1.5, startedAt: "yesterday", why: "a\u0000b‮c" }))?.job, null);
-  const odd = readResult(id, JSON.stringify({ id, state: "done", job: "rm -rf /", exit: -1, seconds: 1.5, startedAt: "yesterday", why: "a\u0000b‮c" }));
+  assert.deepEqual(readResult(id, JSON.stringify({ id, state: "done", job: "rm -rf /", exit: -1, seconds: 1.5, startedAt: "yesterday", why: "a\u0000b\u202ec" }))?.job, null);
+  const odd = readResult(id, JSON.stringify({ id, state: "done", job: "rm -rf /", exit: -1, seconds: 1.5, startedAt: "yesterday", why: "a\u0000b\u202ec" }));
   assert.deepEqual([odd?.exit, odd?.seconds, odd?.startedAt, odd?.why], [null, null, null, "abc"]);
 });
 
@@ -129,7 +129,7 @@ test("outputLines keeps at most 4,000 bytes and 40 lines, with control and hidde
   assert.equal(lines.length, 40);
   assert.equal(lines.at(-1), "line 99");
   assert.ok(Buffer.byteLength(outputLines("x".repeat(10_000)).join("\n")) <= 4_000);
-  assert.deepEqual(outputLines("ok‮hidden​\n"), ["okhidden"]);
+  assert.deepEqual(outputLines("ok\u202ehidden\u200b\n"), ["okhidden"]);
 });
 
 test("a request can't be written when the folder isn't there, and says so", async () => {

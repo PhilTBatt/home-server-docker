@@ -1,7 +1,7 @@
 // @ts-check
 
 export const cardMessagesMost = 15;
-const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
+const hidden = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/u;
 
 /**
  * @typedef {{ from: string | null, subject: string | null, at: string | null }} MailItem

@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import type { SteamRead } from "../steam/types.js";
 import type { XboxRead } from "../xbox/types.js";
 
@@ -11,7 +12,7 @@ export type GameReaders = { steam?: () => SteamRead; xbox?: () => XboxRead; cons
 export const gameNameChars = 80;
 
 function tidy(text: string): string {
-  const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
+  const flat = text.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   const points = [...flat];
   return points.length > gameNameChars ? `${points.slice(0, gameNameChars - 1).join("").trimEnd()}\u2026` : flat;
 }

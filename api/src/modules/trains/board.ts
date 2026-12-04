@@ -1,3 +1,5 @@
+import { unseenCharacters } from "../../unseen.js";
+
 export type JourneySettings = { at: string; walk: number; arrivalsKey: string; arrivalsUrl: string; detailsUrl: string };
 
 export type TrainSettings = { key: string; from: string; to: string; boardUrl: string; journey?: JourneySettings };
@@ -32,7 +34,7 @@ export function text(value: unknown, limit = 120): string | null {
     .replace(/&#(\d{1,6});/g, (_entity, code: string) => String.fromCodePoint(Math.min(Number(code), 0x10ffff)))
     .replace(/&#x([0-9a-f]{1,6});/gi, (_entity, code: string) => String.fromCodePoint(Math.min(parseInt(code, 16), 0x10ffff)))
     .replace(/&([a-z]+);/g, (entity, name: string) => namedEntities[name] ?? entity)
-    .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
+    .replace(unseenCharacters, " ")
     .replace(/ {2,}/g, " ")
     .replace(/ ([.,;:!?])/g, "$1")
     .trim();

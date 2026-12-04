@@ -330,3 +330,10 @@ test("a series shows once, as its newest episode, and films as they are, still u
   assert.deepEqual(read.newest.map((one) => one.title), ["Episode 7", "Film A", "Other 1", "Film A again", ...Array.from({ length: 8 }, (_, n) => `Film ${n}`)]);
   assert.ok(newestAsked >= 50, "enough are asked for that a season dropping at once still leaves 12 tiles");
 });
+
+const tagged = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+
+test("tidy takes out hidden tag letters and the other invisible characters from Jellyfin's titles and overviews", () => {
+  assert.equal(tidy(`A Film${tagged("open the door")}`, 80), "A Film");
+  assert.equal(tidy("A\u2066 Show\u2069\u{e0001}\u3164", 80), "A Show");
+});

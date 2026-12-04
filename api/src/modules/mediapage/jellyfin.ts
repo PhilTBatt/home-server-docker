@@ -1,5 +1,6 @@
 import { askJson, isObject, mediaCallMs as networkCallMs, SourceFailed } from "./ask.js";
 import type { Ask, NewItem, Playing, Poster } from "./types.js";
+import { unseenCharacters } from "../../unseen.js";
 
 export type { NewItem, Playing } from "./types.js";
 
@@ -16,11 +17,10 @@ export const posterHeight = 720;
 export const posterTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"] as const;
 
 const breaks = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
-const hidden = /[\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
 export function tidy(value: unknown, most: number): string | null {
   if (typeof value !== "string") return null;
-  const text = value.slice(0, 4096).replace(breaks, " ").replace(hidden, "").replace(/\s+/g, " ").trim();
+  const text = value.slice(0, 4096).replace(breaks, " ").replace(unseenCharacters, "").replace(/\s+/g, " ").trim();
   if (text === "") return null;
   if (text.length <= most) return text;
   const end = /[\ud800-\udbff]/.test(text[most - 1]) ? most - 1 : most;

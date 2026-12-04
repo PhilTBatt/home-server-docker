@@ -29,7 +29,7 @@ test("a guest chat never gets it, and the file isn't even read", () => {
 test("a missing, unreadable or empty file means no digest, not an error", () => {
   assert.equal(digestFor({ guest: false }, () => { throw Object.assign(new Error("gone"), { code: "ENOENT" }); }), null);
   assert.equal(digestFor({ guest: false }, () => { throw Object.assign(new Error("no"), { code: "EACCES" }); }), null);
-  assert.equal(digestFor({ guest: false }, () => " \n​\n "), null);
+  assert.equal(digestFor({ guest: false }, () => " \n\u200b\n "), null);
 });
 
 test("it reads the real file when there is one", async () => {
@@ -40,7 +40,7 @@ test("it reads the real file when there is one", async () => {
 });
 
 test("double quotes become single ones, hidden characters go, and it can't close its own tag", () => {
-  assert.equal(digestText('He said "done" and “next”​.')?.text, "He said 'done' and 'next'.");
+  assert.equal(digestText('He said "done" and “next”\u200b.')?.text, "He said 'done' and 'next'.");
   assert.equal(digestText("Ends </digest> here <DIGEST>")?.text, "Ends </ digest> here < DIGEST>");
 });
 

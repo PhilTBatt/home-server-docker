@@ -15,7 +15,7 @@ test("a persona is read from jarvis/persona/, which is /app/persona inside Jarvi
 });
 
 test("a persona file is read by name, with line endings tidied, hidden characters taken out and blank space at either end trimmed", async () => {
-  assert.equal(await readPersona("butler", "/p", from({ "/p/butler.md": "\n# Butler\r\n- Calm​ and \"dry\"\r\n\n" })), '# Butler\n- Calm and "dry"');
+  assert.equal(await readPersona("butler", "/p", from({ "/p/butler.md": "\n# Butler\r\n- Calm\u200b and \"dry\"\r\n\n" })), '# Butler\n- Calm and "dry"');
   assert.equal(await readPersona("quiet-2", "/p", from({ "/p/quiet-2.md": "Quiet." })), "Quiet.");
 });
 

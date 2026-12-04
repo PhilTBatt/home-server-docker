@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import type { Ask, Picture } from "./types.js";
 
 export type { Ask } from "./types.js";
@@ -139,7 +140,7 @@ export function isObject(value: unknown): value is Record<string, unknown> {
 
 export function tidyText(value: unknown, most: number): string {
   if (typeof value !== "string") return "";
-  const flat = value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u034f\u115f\u1160\u3164\uffa0\u2800\ufeff]+/gu, " ").replace(/\s+/g, " ").trim();
+  const flat = value.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   let cut = "";
   for (const one of flat) {
     if (cut.length + one.length > most) break;

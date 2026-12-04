@@ -38,7 +38,7 @@ export const limits = {
 
 const banned = "(?:<[A-Za-z/!?]|&[A-Za-z#][A-Za-z0-9]*;|://|\\]\\(|\\*\\*|```|\\p{M}{3,})";
 const hidden =
-  "\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u180E\\u200B\\u200D-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFE00-\\uFE0F\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\u{E0000}-\\u{E007F}";
+  "\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890-\\u0891\\u08E2\\u115F\\u1160\\u17B4-\\u17B5\\u180B-\\u180F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uD800-\\uDFFF\\uFE00-\\uFE0F\\uFEFF\\uFFA0\\uFFF0-\\uFFFB\\u{110BD}\\u{110CD}\\u{13430}-\\u{1343F}\\u{1BCA0}-\\u{1BCA3}\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E0FFF}";
 
 export const linePattern = `^(?=[\\s\\S]*\\S)(?![\\s\\S]*${banned})[^\\u000A${hidden}]*$`;
 export const paraPattern = `^(?=[\\s\\S]*\\S)(?![\\s\\S]*${banned})[^${hidden}]*$`;

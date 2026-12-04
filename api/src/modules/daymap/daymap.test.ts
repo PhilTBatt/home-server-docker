@@ -214,3 +214,7 @@ test("the counts are a personal store: counted by day with the oldest, and forge
   assert.deepEqual(await tally.kept(), { days: 0, oldest: null });
   assert.deepEqual(tally.day("2026-11-30").jarvis.reduce((a, b) => a + b, 0), 0);
 });
+
+test("shortName takes out hidden tag letters and the other invisible characters", () => {
+  assert.equal(shortName(`Gym${String.fromCodePoint(0xe0041)}\u2066\u3164`), "Gym");
+});

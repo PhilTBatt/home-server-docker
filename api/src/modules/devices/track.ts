@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { londonTime } from "../notify/daily.js";
 import { privateIpv4, validMac, type ScoutEntry } from "./scout.js";
 import { isDeviceId, isDeviceKind, keptDays, mostNameLength, mostTracked, type DeviceKind } from "./settings.js";
@@ -154,7 +155,7 @@ export function withoutAddresses(text: string): string {
 }
 
 export function tidyDeviceName(text: string): string {
-  const flat = text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u034f\u2800]+/gu, " ").replace(/\s+/g, " ").trim();
+  const flat = text.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   let cut = "";
   for (const one of flat) {
     if (cut.length + one.length > mostNameLength) break;

@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { askReply, isObject, SourceFailed } from "./ask.js";
 import { seerrTitleUrl, tidy } from "./downloads-requests.js";
 import type { Ask, Found, RequestOutcome } from "./types.js";
@@ -39,7 +40,7 @@ export const requestWhys = {
 export const requestStatuses: Record<number, string> = { 1: "pending", 2: "approved", 3: "declined", 4: "failed", 5: "completed" };
 
 export function tidyText(text: string, most: number): string {
-  const flat = text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u034f\u2800]+/gu, " ").replace(/\s+/g, " ").trim();
+  const flat = text.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   let cut = "";
   for (const one of flat) {
     if (cut.length + one.length > most) break;

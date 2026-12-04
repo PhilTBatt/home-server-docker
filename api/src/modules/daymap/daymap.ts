@@ -6,6 +6,7 @@ import { homeId } from "../location/location.js";
 import type { ProjectsRead } from "../projects/types.js";
 import { drawTrail, legsOf, minuteOf, pointAt, type DrawnPoint } from "./draw.js";
 import { hoursKept, type DayTally } from "./tally.js";
+import { unseenCharacters } from "../../unseen.js";
 
 export type DayChoice = "today" | "yesterday";
 export type StripBand = { row: "where" | "doing"; kind: "home" | "place" | "walk" | "ride" | "gaming"; from: number; to: number; label: string | null };
@@ -60,10 +61,8 @@ export const mostStops = 40;
 export const mostBands = 120;
 export const mostModes = 60;
 
-const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g;
-
 export function shortName(text: string): string {
-  const tidy = text.replace(hidden, " ").replace(/\s+/g, " ").trim();
+  const tidy = text.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   const chars = [...tidy];
   return chars.length > mostNameChars ? `${chars.slice(0, mostNameChars - 1).join("")}…` : tidy;
 }

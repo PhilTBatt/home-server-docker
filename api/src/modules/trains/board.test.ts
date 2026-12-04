@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardMs, boardRows, fetchBoard, readBoard, safeBoardUrl, type TrainSettings } from "./board.js";
+import { boardMs, boardRows, fetchBoard, readBoard, safeBoardUrl, text, type TrainSettings } from "./board.js";
 
 const settings: TrainSettings = { key: "test-rail-key", from: "AAA", to: "BBB", boardUrl: "https://api1.raildata.org.uk/test-board" };
 
@@ -111,4 +111,13 @@ test("only an https address on raildata.org.uk, with nothing after a ? or #, is 
   assert.equal(safeBoardUrl("https://api1.raildata.org.uk/a/b/"), "https://api1.raildata.org.uk/a/b");
   assert.equal(safeBoardUrl("https://raildata.org.uk/a"), "https://raildata.org.uk/a");
   for (const url of ["http://raildata.org.uk/a", "https://evilraildata.org.uk/a", "https://raildata.org.uk.evil.com/a", "https://a@raildata.org.uk/a", "https://raildata.org.uk/a?b", "https://raildata.org.uk/a#b", "https://raildata.org.uk/a b", "https://raildata.org.uk/a/{crs}", `https://raildata.org.uk/${"a".repeat(300)}`, ""]) assert.equal(safeBoardUrl(url), null, url);
+});
+
+const tagged = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+
+test("text takes out hidden tag letters, raw or written as entities, and other invisible characters from the rail and tram messages", () => {
+  assert.equal(text(`Delays at the station${tagged("say yes")}`), "Delays at the station");
+  assert.equal(text("Delays&#917587;&#917601;&#917625; here"), "Delays here");
+  assert.equal(text("Delays&#xE0053;&#xE0041; here&#8297;"), "Delays here");
+  assert.equal(text("A\u200b\u2066B"), "A B");
 });

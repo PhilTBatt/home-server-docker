@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { addressOf, blockedWindowMs, readAdguard, type AdguardRead } from "./adguard.js";
 import { whyOf, type Ask } from "./ask.js";
 import { hubHostnameDefault } from "./hostname.js";
@@ -49,7 +50,7 @@ export function validDomain(text: string): boolean {
 }
 
 export function tidyText(text: string, most: number): string {
-  const flat = text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u034f\u2800]+/gu, " ").replace(/\s+/g, " ").trim();
+  const flat = text.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
   let cut = "";
   for (const one of flat) {
     if (cut.length + one.length > most) break;
