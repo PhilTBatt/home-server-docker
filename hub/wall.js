@@ -43,6 +43,7 @@ import { barShare, barsLimitMs, barsLive, createBars } from "./wall-bars.js";
 import { isWallLookUp, lookUpShown, lookUpView } from "./wall-lookup.js";
 import { teachShown, teachView } from "./wall-teach.js";
 import { binColour, binsShown, binsView } from "./wall-bins.js";
+import { showDeliveriesCard } from "./wall-deliveries.js";
 import { bigTimerShown, bigTimerView, clockOffset, needsLine, offsetsAfter, rememberTimers, ticks as timerTicks, timerSoonSign } from "./wall-timer.js";
 import { isWeatherPage, weatherNote, weatherView } from "./wall-weather.js";
 import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
@@ -4625,6 +4626,7 @@ export function render() {
   if (musicOn && music !== null && picture?.playing) showMusic(picture.playing, music, now - Date.parse(picture.at));
   showTeach(picture?.teach, teachShown({ teach: picture?.teach, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showBinsCard(picture?.bins, binsShown({ bins: picture?.bins, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
+  showDeliveriesCard(picture, { opened: pages.opened !== null, resting: state.resting, busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") });
   showGame(picture, now, lookUpOn);
   showSpark(picture, now);
   const spot = jarvisSpot();

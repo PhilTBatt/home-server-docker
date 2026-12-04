@@ -43,6 +43,7 @@ test("the trams, football and YouTube each have their own line, and the YouTube 
   assert.deepEqual(["tfgm", "football", "youtube"].map((id) => connectionList.find((one) => one.id === id)?.hosts), [["tfgm.com"], ["football-data.org"], ["ytimg.com", "youtube.com"]]);
   assert.ok(connectionList.find((one) => one.id === "google")?.switches.includes("LIBRARY_YOUTUBE"));
   assert.ok(connectionList.find((one) => one.id === "google")?.switches.includes("LIBRARY_YOUTUBE_SUBS"));
+  assert.ok(connectionList.find((one) => one.id === "google")?.switches.includes("DELIVERIES"), "deliveries read Gmail's subjects through the same connection");
   assert.equal(connectionList.filter((one) => one.id === "hotukdeals").length, 1);
 });
 

@@ -3225,6 +3225,39 @@ test("with GMAIL on, the mail page is listed with show me my email, gives unread
   assert.equal((await off.inject({ method: "GET", url: "/mail", headers: goodHeader })).statusCode, 404);
 });
 
+test("with DELIVERIES off nothing changes; on, GET /deliveries is the hub's alone, the wall's picture gets a card for what's coming today, guest mode gets nothing, and the privacy page lists the store", async () => {
+  let mode = "normal";
+  const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+  const now = new Date().toISOString();
+  let reads = 0;
+  const read = { source: { state: "ok" as const, why: null }, at: now, accounts: [{ id: "a" as const, label: "Home", state: "ok" as const, why: null, unread: 2, more: 0, messages: [{ from: "Made-up Sender", subject: "Your Hollin Tea order is out for delivery", at: now }, { from: "Made-up Sender", subject: "Free delivery on all orders", at: now }] }] };
+  const parts: GoogleParts = { auth: createGoogleAuth({ settings: { ...standInSettings, gmail: true }, dir: "/nowhere-b232", fetcher: async () => new Response("", { status: 500 }) }), mail: { read: async () => (reads++, read) } };
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const wall = { authorization: `Bearer ${config.wall.token}` };
+  const dir = await mkdtemp(join(tmpdir(), "deliveries-app-"));
+  const gmail = { ...config, google: { ...standInSettings, gmail: true }, privacy: { on: true as const, forget: false } };
+  const off = await buildRealApp({ logger: false, config: gmail, modes, google: parts, wallSources: sources, deliveriesFile: join(dir, "off.json") });
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/deliveries", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/deliveries", headers: goodHeader })).json()], [404, { error: "Deliveries are switched off: set DELIVERIES to on in api/.env (it needs GMAIL=on)" }]);
+  assert.equal("deliveries" in (await off.inject({ method: "GET", url: "/wall", headers: wall })).json(), false);
+  assert.equal("deliveries" in (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
+  assert.ok(!(await off.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores.some((one: { id: string }) => one.id === "deliveries"));
+  assert.equal(reads, 0, "Gmail isn't asked for deliveries while it's off");
+  const app = await buildRealApp({ logger: false, config: { ...gmail, deliveries: { on: true } }, modes, google: parts, wallSources: sources, deliveriesFile: join(dir, "on.json") });
+  assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().deliveries, true);
+  for (const auth of [{ headers: wall }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/deliveries", ...auth })).statusCode, 401);
+  const list = (await app.inject({ method: "GET", url: "/deliveries", headers: goodHeader })).json();
+  assert.deepEqual(list.deliveries.map((one: { shop: string; status: string; today: boolean }) => [one.shop, one.status, one.today]), [["Hollin Tea", "out", true]]);
+  assert.equal(reads, 1);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall", headers: wall })).json().deliveries, { count: 1, shops: ["Hollin Tea"], more: 0 });
+  const store = (await app.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores.find((one: { id: string }) => one.id === "deliveries");
+  assert.equal(store.items, 1);
+  mode = "guest";
+  assert.equal("deliveries" in (await app.inject({ method: "GET", url: "/wall", headers: wall })).json(), false, "no card in guest mode");
+  const guest = (await app.inject({ method: "GET", url: "/deliveries", headers: goodHeader })).json();
+  assert.deepEqual([guest.guest, guest.deliveries], [true, []]);
+  assert.equal(reads, 1, "still asked at most every 10 minutes");
+});
+
 test("with WALL_PREACT and WALL_LEAVE_R9 both on, the wall's picture gets the leave page and the train page its walk, fallbacks and moves; with either off, both are exactly as before", async () => {
   const due = new Date(Date.now() + 10 * 60_000).toISOString();
   const view = { state: "waiting" as const, day: "2026-12-01", usual: "07:14", train: "07:14", expected: "07:20", platform: "1", usualCancelled: false, leaveAt: "07:08", lastCall: "07:12", stoppedBy: null, board: "live" as const };

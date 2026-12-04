@@ -23,6 +23,7 @@ count() {
 }
 
 check "get_mail isn't allowed ahead, so Claude Code asks before reading email subjects" "0" "$(count '"mcp__hub__get_mail"')"
+check "get_deliveries isn't allowed ahead either, so Claude Code asks before reading what the email subjects say is coming" "0" "$(count '"mcp__hub__get_deliveries"')"
 check "get_calendar is still allowed" "1" "$(count '"mcp__hub__get_calendar"')"
 check "play_library asks before a Jellyfin app is told to play" "1" "$(count '"mcp__hub__play_library"')"
 check "search_youtube asks, since each search spends one of the hub's 50 a day" "1" "$(count '"mcp__hub__search_youtube"')"

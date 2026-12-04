@@ -1792,6 +1792,21 @@ test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.met
   assert.throws(() => readConfig({ ...complete, GMAIL: "yes" }), /GMAIL \(off or on\)/);
 });
 
+test("DELIVERIES is left out unless set to on, isn't a switch chore, and on needs GMAIL=on, adding nothing to the Google sign-in's scopes", () => {
+  const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
+  const secret = "GOCSPX-madeUpSecretForTests01";
+  const gmail = { ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret };
+  assert.ok(!("deliveries" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("deliveries" in readConfig({ ...gmail, DELIVERIES: "off" })));
+  assert.deepEqual(readConfig({ ...gmail, DELIVERIES: "on" }).deliveries, { on: true });
+  assert.deepEqual(readConfig({ ...gmail, DELIVERIES: "on" }).google?.scopes, readConfig(gmail).google?.scopes);
+  assert.deepEqual(readConfig({ ...gmail, DELIVERIES: "on" }).wall.privatePages, readConfig(gmail).wall.privatePages);
+  assert.equal(Object.keys(readConfig({ ...gmail, DELIVERIES: "on" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("DELIVERIES"));
+  assert.throws(() => readConfig({ ...complete, DELIVERIES: "on" }), { message: "Settings in api/.env with a value that isn't allowed: DELIVERIES (on needs GMAIL=on too, since it reads the subjects Gmail already gives the hub)" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...gmail, DELIVERIES: value }), { message: "Settings in api/.env with a value that isn't allowed: DELIVERIES (off or on)" }, value);
+});
+
 test("HUB_HOSTNAME is left out unless set, kept in lower case, and refused unless it's a hostname", () => {
   assert.equal("hubHostname" in readConfig(complete), false);
   assert.equal("hubHostname" in readConfig({ ...complete, HUB_HOSTNAME: "  " }), false);

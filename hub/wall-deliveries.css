@@ -1,0 +1,56 @@
+.dlv-card {
+  position: absolute;
+  left: 56px;
+  top: 116px;
+  max-width: 480px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid #2a3a52;
+  background: rgba(3, 6, 10, 0.85);
+  box-shadow: 0 0 18px rgba(94, 227, 176, 0.18);
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dlv-card[hidden] {
+  display: none;
+}
+
+.dlv-title {
+  font-size: 14px;
+  color: var(--mint);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.dlv-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dlv-shops {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.dlv-more {
+  flex: none;
+  font-size: 14px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.dlv-more[hidden] {
+  display: none;
+}

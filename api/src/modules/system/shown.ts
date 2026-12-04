@@ -13,6 +13,7 @@ const shownSources = {
   projectsR9: (config: Config) => projectsOn(config.projects) && config.wall.projectsR9 === true,
   calendar: (config: Config) => config.google?.calendar === true,
   mail: (config: Config) => config.google?.gmail === true,
+  deliveries: (config: Config) => config.deliveries?.on === true,
   library: (config: Config) => config.library !== undefined,
   libraryPlay: (config: Config) => config.library?.play === true,
   libraryPhone: (config: Config) => config.library?.phone === true,

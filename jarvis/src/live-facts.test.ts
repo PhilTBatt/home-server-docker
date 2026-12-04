@@ -433,6 +433,12 @@ test("trams add nothing to his live facts, so with TRAMS off his instructions ar
   assert.ok(!liveFacts(all).includes("get_trams"));
 });
 
+test("deliveries add nothing to his live facts, so with DELIVERIES off his instructions are as they were and he never brings parcels up unasked; he reads them through the hub's get_deliveries tool", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("deliver"));
+  assert.ok(!liveFacts(all).includes("get_deliveries"));
+  assert.ok(!liveFacts(all).includes("parcel"));
+});
+
 test("planes add nothing to his live facts, so nothing asks the feed in the background; he reads them only when asked, through the hub's get_planes tool", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("plane"));
   assert.ok(!liveFacts(all).includes("get_planes"));

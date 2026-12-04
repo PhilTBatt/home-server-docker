@@ -1,0 +1,43 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { deliveriesView, deliveryLine, isDeliveriesReply, isDelivery } from "./deliveries-card.js";
+
+/** @type {import("./deliveries-card.js").DeliveryShown} */
+const out = { id: "0000000a", shop: "Hollin Tea", ref: "1234", item: "Wool socks", status: "out", day: "2026-12-03", lastDay: null, at: "2026-12-03T08:00:00.000Z", today: true, said: "out for delivery today" };
+/** @type {import("./deliveries-card.js").DeliveriesReply} */
+const reply = { source: { state: "ok", why: null }, at: "2026-12-03T09:00:00.000Z", guest: false, today: "2026-12-03", count: 2, todayCount: 1, deliveries: [out, { ...out, id: "0000000b", shop: null, ref: null, item: null, status: "delivered", today: false, said: "delivered today" }] };
+
+test("the API's reply is checked before it's drawn: odd deliveries or too many refuse the whole reply", () => {
+  assert.ok(isDeliveriesReply(reply));
+  for (const odd of [{ ...out, id: "x" }, { ...out, status: "lost" }, { ...out, ref: "12345" }, { ...out, shop: "x".repeat(31) }, { ...out, shop: "a\u202eb" }, { ...out, item: "a\u0007b" }, { ...out, day: "tomorrow" }, { ...out, today: "yes" }]) assert.equal(isDelivery(odd), false, JSON.stringify(odd));
+  assert.equal(isDeliveriesReply({ ...reply, deliveries: Array.from({ length: 41 }, () => out) }), false);
+  assert.equal(isDeliveriesReply({ error: "Deliveries are switched off" }), false);
+});
+
+test("each line is the shop (or the item, or a parcel), then the words, the item and the order's last 4", () => {
+  assert.deepEqual(deliveryLine(out), { title: "Hollin Tea", detail: "Out for delivery today \u00b7 Wool socks \u00b7 order \u20261234", today: true, delivered: false });
+  assert.deepEqual(deliveryLine({ ...out, shop: null }), { title: "Wool socks", detail: "Out for delivery today \u00b7 order \u20261234", today: true, delivered: false });
+  assert.deepEqual(deliveryLine({ ...out, shop: null, item: null, ref: null, status: "delivered", today: false, said: "delivered today" }), { title: "A parcel", detail: "Delivered today", today: false, delivered: true });
+});
+
+test("the card says how many today and in all, nothing in guest mode, and what's known when the email can't be read", () => {
+  assert.equal(deliveriesView(reply).summary, "1 coming today, 1 on the way in all.");
+  assert.equal(deliveriesView({ ...reply, todayCount: 0 }).summary, "1 on the way.");
+  assert.equal(deliveriesView({ ...reply, deliveries: [] }).summary, "Nothing on its way that your email mentions.");
+  assert.deepEqual(deliveriesView({ ...reply, guest: true, deliveries: [] }), { summary: "Hidden while guests are here.", lines: [], note: "" });
+  assert.match(deliveriesView({ ...reply, source: { state: "failed", why: "Gmail answered 500" } }).note, /^The email couldn't be read just now: Gmail answered 500\. Showing what the hub already knew\.$/);
+});
+
+test("the phone asks for GET /deliveries only when the features list says deliveries, and the card's parts are in index.html with classes of their own", () => {
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(app, /@property \{boolean\} \[deliveries\]/);
+  assert.match(app, /\n  showDeliveries\(features\.deliveries === true\);\n/);
+  assert.match(app, /\n  if \(knownFeatures\.deliveries === true\) loadDeliveries\(\);\n/);
+  for (const id of ["deliveries-card", "deliveries-summary", "deliveries-list", "deliveries-note"]) assert.equal(html.split(`id="${id}"`).length, 2, id);
+  assert.ok(html.includes('<section id="deliveries-card" class="card" aria-labelledby="deliveries-heading" hidden>'));
+  for (const name of ["deliveries-list", "deliveries-item", "deliveries-today", "deliveries-done", "deliveries-title", "deliveries-detail"]) assert.equal(css.split(`.${name} {`).length, 2, name);
+});
