@@ -111,6 +111,7 @@ test("Jarvis reports his two logs' sizes with his token; a yes on the phone asks
   const rows = (await app.inject({ url: "/privacy", headers: hub })).json().stores;
   assert.deepEqual(rows.find((row: { id: string }) => row.id === "jarvis-answers"), { id: "jarvis-answers", title: "Jarvis's answer log", holds: "A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words", kept: "Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)", place: "jarvis", read: "ok", items: 12, unit: "lines", bytes: 3400, oldest: "2026-11-01T09:00:00.000Z", forget: "yes", why: null });
   assert.equal(rows.find((row: { id: string }) => row.id === "jarvis-look-ups").items, 0, "no look-up log yet");
+  assert.equal(rows.find((row: { id: string }) => row.id === "jarvis-look-ups").kept, "Until it's forgotten; past 1 MB only its newest 500 KB is kept (jarvis/data/look-ups.jsonl)");
   const asked = await app.inject({ method: "POST", url: "/privacy/jarvis-answers/forget", cookies: phone, payload: { yes: "jarvis-answers" } });
   assert.equal(asked.json().done, "asked");
   assert.equal(asked.json().row.forget, "waiting");

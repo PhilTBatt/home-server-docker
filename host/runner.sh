@@ -263,7 +263,7 @@ test_package() {
 
 write_result() {
   local id="$1" body="$2"
-  printf '%s\n' "$body" > "$results/.$id.json.tmp" && mv -f "$results/.$id.json.tmp" "$results/$id.json"
+  ( umask 077 && rm -f -- "$results/.$id.json.tmp" && printf '%s\n' "$body" > "$results/.$id.json.tmp" ) && mv -f "$results/.$id.json.tmp" "$results/$id.json"
 }
 
 run_job() {
@@ -384,7 +384,7 @@ handle() {
   timed_out=false
   if [ "$status" = 124 ] || [ "$status" = 137 ]; then timed_out=true; fi
   seconds=$(( $(date +%s) - start_seconds ))
-  tidy_output "$output" > "$results/.$id.out.tmp" && mv -f "$results/.$id.out.tmp" "$results/$id.out"
+  ( umask 077 && rm -f -- "$results/.$id.out.tmp" && tidy_output "$output" > "$results/.$id.out.tmp" ) && mv -f "$results/.$id.out.tmp" "$results/$id.out"
   bytes=$(wc -c < "$output")
   rm -f -- "$output"
   write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"done\",\"exit\":$status,\"timedOut\":$timed_out,\"seconds\":$seconds,\"startedAt\":\"$started\",\"endedAt\":\"$(now)\",\"limitSeconds\":$limit}"

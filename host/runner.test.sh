@@ -81,7 +81,7 @@ ask() {
 }
 
 run() {
-  (cd "$work" && PATH="$work/bin:${RUN_PATH:-$PATH}" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" TMUX_LOG="$work/tmux.log" bash "${RUNNER:-$script}" 2>&1)
+  (umask 022 && cd "$work" && PATH="$work/bin:${RUN_PATH:-$PATH}" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" TMUX_LOG="$work/tmux.log" bash "${RUNNER:-$script}" 2>&1)
 }
 
 result() {
@@ -105,8 +105,24 @@ check "the request is gone once it's read" "" "$(ls "$work/hub/chores/requests")
 check_has "the result says it's done, with its exit code" "\"id\":\"$id1\",\"job\":\"rebuild-api\",\"state\":\"done\",\"exit\":0,\"timedOut\":false,\"seconds\":" "$(result "$id1")"
 check_has "and its time limit" "\"limitSeconds\":900}" "$(result "$id1")"
 check "the output is kept beside it" "fake docker ran" "$(cat "$work/hub/chores/results/$id1.out")"
+check "both are readable by their owner only" "600 600" "$(stat -c %a "$work/hub/chores/results/$id1.json" "$work/hub/chores/results/$id1.out" | tr '\n' ' ' | sed 's/ $//')"
 check_has "the log says what ran and how it ended, in numbers" "request $id1: rebuild-api ended with exit 0 after" "$output"
 check_has "and how many it handled" "handled 1 request(s)" "$output"
+
+fresh
+ask "$id1" rebuild-api
+printf 'old\n' > "$work/hub/chores/results/.$id1.out.tmp"
+chmod 644 "$work/hub/chores/results/.$id1.out.tmp"
+run > /dev/null
+check "half-written output a killed run left readable by everyone doesn't pass its mode on" "600" "$(stat -c %a "$work/hub/chores/results/$id1.out")"
+
+fresh
+ask "$id1" not-a-job
+printf 'old\n' > "$work/hub/chores/results/.$id1.json.tmp"
+chmod 644 "$work/hub/chores/results/.$id1.json.tmp"
+run > /dev/null
+check_has "nor does a half-written result, even when the result is written only once" '"state":"refused"' "$(result "$id1")"
+check "so it's owner-only" "600" "$(stat -c %a "$work/hub/chores/results/$id1.json")"
 
 packages() {
   local package

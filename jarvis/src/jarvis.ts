@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, mkdtemp } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { clearLine, createInterface, cursorTo } from "node:readline";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { startAgentSession, type AgentSession } from "./agent.js";
@@ -13,6 +13,7 @@ import { lookUpServer } from "./look-up-sdk.js";
 import { createLookUpTool, withLookUp } from "./look-up-tool.js";
 import { claudeHelper, findProgram, guardFile, noGuard, noProgram, planToken } from "./look-up-claude.js";
 import { lookUpLogFile, lookUpLoggingNote, lookUpNumbers, startLookUpLog, type LookUpMode } from "./look-up-log.js";
+import { appendPrivate, lookUpLogCap } from "./private-file.js";
 import { speakerParts, startAnswerSpeech, type Speaker } from "./answer-speech.js";
 import { startApiSession } from "./api-session.js";
 import { brainFileExists, fileBrainQuestions } from "./brain-questions.js";
@@ -164,10 +165,7 @@ try {
     (webHelper === undefined && pageMaker?.web !== true) || !config.webLog
       ? undefined
       : startLookUpLog({
-          append: async (text) => {
-            await mkdir(dirname(lookUpLogFile), { recursive: true });
-            await appendFile(lookUpLogFile, text);
-          },
+          append: (text) => appendPrivate(lookUpLogFile, text, lookUpLogCap),
           now: () => new Date(),
           warn,
         });
@@ -218,8 +216,7 @@ try {
           { engine: config.engine, thinking: config.thinkingHistory, model: chatModel, chats: setup.chats, lengthHints: config.lengthHints, hubTools: hubOn ? "on" : "off", hubActions: hubOn && config.hubActions ? "on" : "off", sessionNotes: !guest && notes !== null && notesFound(notes) ? "on" : "off", voice, kokoroSpeed: config.kokoroSpeed, speechStart: config.speechStart, speechStop: config.speechStop, speechBundle: config.speechBundle ? "on" : "off", spokenStyle: config.spokenStyle ? "on" : "off", persona: config.persona ?? "off", liveFacts: config.liveFacts ? "on" : "off", ...(guest ? { guest: true } : {}) },
           {
             append: async (text) => {
-              await mkdir(dirname(answerLogFile), { recursive: true });
-              await appendFile(answerLogFile, text);
+              await appendPrivate(answerLogFile, text);
               spendWatch?.saw(text);
               timingsWatch?.saw(text);
             },

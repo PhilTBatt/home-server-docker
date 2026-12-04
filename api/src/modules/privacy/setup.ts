@@ -62,7 +62,7 @@ function jarvisStore(desk: JarvisLogDesk, log: JarvisLog): PersonalStore {
     id: answers ? "jarvis-answers" : "jarvis-look-ups",
     title: answers ? "Jarvis's answer log" : "Jarvis's look-up log",
     holds: answers ? "A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words" : "A line per look-up: the question that was sent, the sites it used and what went wrong; never the answer",
-    kept: answers ? "Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)" : "Until it's forgotten: the log isn't trimmed (jarvis/data/look-ups.jsonl)",
+    kept: answers ? "Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)" : "Until it's forgotten; past 1 MB only its newest 500 KB is kept (jarvis/data/look-ups.jsonl)",
     place: "jarvis",
     async count() {
       const told = desk.size(log);

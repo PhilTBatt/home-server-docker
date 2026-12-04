@@ -1,7 +1,8 @@
 import { createReadStream } from "node:fs";
-import { stat, truncate } from "node:fs/promises";
+import { rm, stat, truncate } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { hubApiUrl } from "./hub-tools.js";
+import { inTurn } from "./private-file.js";
 
 export const privacyLogs = ["answers", "look-ups"] as const;
 export type PrivacyLog = (typeof privacyLogs)[number];
@@ -46,12 +47,15 @@ export async function logSize(file: string): Promise<LogSize | null> {
   return { lines, bytes, oldest };
 }
 
-export async function forgetLog(file: string): Promise<void> {
-  try {
-    await truncate(file, 0);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
+export function forgetLog(file: string): Promise<void> {
+  return inTurn(file, async () => {
+    await rm(`${file}.trim`, { force: true });
+    try {
+      await truncate(file, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  });
 }
 
 function readForget(body: unknown): PrivacyLog[] | null {

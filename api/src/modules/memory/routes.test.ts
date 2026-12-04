@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
@@ -147,6 +147,7 @@ test("saveNote names the file after the London date and the title, and writes th
   const name = await saveNote(dir, { title: "Test note", text: "# Test\n\nLine two\n" }, lateJulyNight);
   assert.equal(name, "2026-07-02-test-note.md");
   assert.equal(await readFile(join(dir, name), "utf8"), "# Test\n\nLine two\n");
+  assert.equal((await stat(join(dir, name))).mode & 0o777, 0o600, "only its owner can read a note");
 });
 
 test("saveNote never overwrites: a taken name gets -2, then -3", async () => {

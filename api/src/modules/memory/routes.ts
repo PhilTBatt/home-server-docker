@@ -63,7 +63,7 @@ export async function saveNote(dir: string, note: Note, now: Date): Promise<stri
   for (let n = 1; n <= 50; n++) {
     const name = n === 1 ? `${base}.md` : `${base}-${n}.md`;
     try {
-      await writeFile(join(dir, name), note.text, { flag: "wx" });
+      await writeFile(join(dir, name), note.text, { flag: "wx", mode: 0o600 });
       return name;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
