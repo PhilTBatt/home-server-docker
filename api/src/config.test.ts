@@ -1026,7 +1026,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage, departures, map, trams, trainrun\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage, departures, map, trams, trainrun, railradar\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1937,4 +1937,14 @@ test("STATION_BOARDS is left out unless set to on, isn't a switch chore, and use
   assert.throws(() => readConfig({ ...noRail, STATION_BOARDS: "on" }), { message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_BOARD_URL" }, "said once, not twice");
   assert.throws(() => readConfig({ ...complete, STATION_BOARDS: "on", STATION_BOARD_NAMES: "Alpha:aaa" }), /STATION_BOARD_NAMES \(empty, or up to 30 stations as name:CODE/);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, STATION_BOARDS: value }), { message: "Settings in api/.env with a value that isn't allowed: STATION_BOARDS (off or on)" }, value);
+});
+
+test("RAIL_STATIONS and RAIL_RADAR are left out unless set to on, aren't switch chores, and RAIL_RADAR needs the train explorer", () => {
+  assert.ok(!("railStations" in readConfig(complete)) && !("railRadar" in readConfig(complete)), "left out, the config is as it was");
+  const radar = { RAIL_RADAR: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_RADAR_STATIONS: "TQA,TQB" };
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", ...radar }).railRadar, { box: { west: -3, south: 52, east: -2.5, north: 52.3 }, stations: ["TQA", "TQB"], everyMinutes: 10 });
+  assert.deepEqual(readConfig({ ...complete, RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30" }).railStations, { box: { west: -3, south: 52, east: -2.5, north: 52.3 } });
+  assert.throws(() => readConfig({ ...complete, ...radar }), { message: "Settings in api/.env with a value that isn't allowed: RAIL_RADAR (on needs TRAIN_EXPLORER=on too, since it reads Realtime Trains through the train explorer)" });
+  assert.throws(() => readConfig({ ...complete, RAIL_STATIONS: "on" }), { message: "Missing settings in api/.env: RAIL_RADAR_BOX (the area whose stations the hub keeps)" });
+  for (const name of ["RAIL_RADAR", "RAIL_STATIONS"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });

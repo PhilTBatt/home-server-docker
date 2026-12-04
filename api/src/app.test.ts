@@ -3510,3 +3510,26 @@ test("with TRAIN_SHARE off its route is a 404 and the phone's card is hidden; on
   assert.deepEqual([boarded.source, boarded.train.departs, boarded.guessed], ["on-board", "07:18", false]);
   assert.match(boarded.link, /gb-nr:SA0718\//);
 });
+
+test("with RAIL_RADAR off its routes are 404s and the page isn't listed; on with the stand-in, the hub's token reads the radar, the wall's can't, and the wall gets its map details only while the page is open and the map is on", async () => {
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const mapOn = { ...config, wall: { ...config.wall, preact: true as const, map: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config: mapOn, wallSources: sources });
+  assert.equal((await off.inject({ method: "GET", url: "/rail-radar", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/rail-stations", headers: goodHeader })).statusCode, 404);
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "railradar"));
+  const radar = { box: { west: -3, south: 52, east: -2.5, north: 52.3 }, stations: ["TQA", "TQB"], everyMinutes: 10 };
+  const on = await buildRealApp({ logger: false, config: { ...mapOn, railRadar: radar }, wallSources: sources });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().railRadar, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/rail-radar", ...auth })).statusCode, 401);
+  const read = await on.inject({ method: "GET", url: "/rail-radar", headers: goodHeader });
+  assert.deepEqual([read.statusCode, read.json().standIn, read.json().stations.map((one: { code: string }) => one.code)], [200, true, ["XBJ", "XEB"]]);
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/railradar", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "railradar", by: "words" } })).statusCode, 200);
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/railradar", ...wall })).json().details;
+  assert.deepEqual([details.kind, details.standIn, details.stations.length], ["railradar", true, 8]);
+  const noMap = await buildRealApp({ logger: false, config: { ...mapOn, wall: { ...mapOn.wall, map: undefined }, railRadar: radar }, wallSources: sources });
+  assert.equal((await noMap.inject({ method: "GET", url: "/rail-radar", headers: goodHeader })).statusCode, 200, "the radar needs no wall");
+  assert.ok(!(await noMap.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "railradar"), "the page needs the map");
+});

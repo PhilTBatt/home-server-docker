@@ -17,6 +17,7 @@ export const pointsMost = 2000;
 export const labelMost = 40;
 export const overlayNameRule = /^[a-z][a-z0-9-]{0,23}$/;
 export const overlaysMost = 8;
+export const fadeLeast = 0.1;
 export const mapMaxZoom = 16;
 export const mapMarksNote = "Nothing outside sees what the map shows.";
 export const mapNote = "OpenStreetMap through Protomaps, served from the hub's own file. Nothing outside sees what the map shows.";
@@ -33,13 +34,13 @@ const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u20
 /**
  * @typedef {"accent" | "mint" | "warm" | "blue" | "yellow" | "soft"} MapTone
  * @typedef {[number, number]} LngLat
- * @typedef {{ kind: "pin", at: LngLat, label?: string, tone?: MapTone }} MapPin
- * @typedef {{ kind: "line", path: LngLat[], label?: string, tone?: MapTone }} MapLine
- * @typedef {{ kind: "area", ring: LngLat[], label?: string, tone?: MapTone }} MapArea
+ * @typedef {{ kind: "pin", at: LngLat, label?: string, tone?: MapTone, fade?: number }} MapPin
+ * @typedef {{ kind: "line", path: LngLat[], label?: string, tone?: MapTone, fade?: number }} MapLine
+ * @typedef {{ kind: "area", ring: LngLat[], label?: string, tone?: MapTone, fade?: number }} MapArea
  * @typedef {{ kind: "label", at: LngLat, label: string, tone?: MapTone }} MapLabel
  * @typedef {MapPin | MapLabel | MapLine | MapArea} MapShape
  * @typedef {[LngLat, LngLat]} MapBounds
- * @typedef {{ type: "Feature", geometry: { type: "Point", coordinates: LngLat } | { type: "LineString", coordinates: LngLat[] } | { type: "Polygon", coordinates: LngLat[][] }, properties: { kind: "pin" | "label" | "line" | "area", label: string, tone: MapTone } }} ShapeFeature
+ * @typedef {{ type: "Feature", geometry: { type: "Point", coordinates: LngLat } | { type: "LineString", coordinates: LngLat[] } | { type: "Polygon", coordinates: LngLat[][] }, properties: { kind: "pin" | "label" | "line" | "area", label: string, tone: MapTone, fade?: number } }} ShapeFeature
  * @typedef {{ type: "FeatureCollection", features: ShapeFeature[] }} ShapeCollection
  * @typedef {"loading" | "drawn" | "no-file" | "no-webgl" | "failed"} MapStatus
  * @typedef {{ kind: "map", marks?: import("./wall-geo-marks.js").GeoMarks | null }} GeoPage
@@ -84,6 +85,14 @@ function toneOf(value) {
 
 /**
  * @param {unknown} value
+ * @returns {{ fade?: number }}
+ */
+function fadeOf(value) {
+  return typeof value === "number" && Number.isFinite(value) && value < 1 ? { fade: Math.max(fadeLeast, value) } : {};
+}
+
+/**
+ * @param {unknown} value
  * @param {number} least
  * @returns {LngLat[] | null}
  */
@@ -98,7 +107,7 @@ function pathOf(value, least) {
  */
 export function shapeFeature(shape) {
   if (!isObject(shape)) return null;
-  const properties = { kind: /** @type {"pin" | "label" | "line" | "area"} */ ("pin"), label: cleanLabel(shape.label), tone: toneOf(shape.tone) };
+  const properties = { kind: /** @type {"pin" | "label" | "line" | "area"} */ ("pin"), label: cleanLabel(shape.label), tone: toneOf(shape.tone), ...fadeOf(shape.fade) };
   if (shape.kind === "pin") {
     if (!isLngLat(shape.at)) return null;
     return { type: "Feature", geometry: { type: "Point", coordinates: [shape.at[0], shape.at[1]] }, properties };
@@ -282,15 +291,17 @@ export function overlayLayers(overlay) {
   const area = ["==", ["get", "kind"], "area"];
   const line = ["==", ["get", "kind"], "line"];
   const pin = ["==", ["get", "kind"], "pin"];
+  const fade = ["coalesce", ["get", "fade"], 1];
+  const times = (/** @type {number} */ most) => ["*", most, fade];
   return [
-    { id: id("area"), type: "fill", source, filter: area, paint: { "fill-color": colour, "fill-opacity": 0.12 } },
-    { id: id("area-edge"), type: "line", source, filter: area, paint: { "line-color": colour, "line-opacity": 0.8, "line-width": 1.2 } },
-    { id: id("line-glow"), type: "line", source, filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colour, "line-opacity": 0.3, "line-width": 10, "line-blur": 8 } },
-    { id: id("line"), type: "line", source, filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colour, "line-width": 2.5 } },
-    { id: id("pin-glow"), type: "circle", source, filter: pin, paint: { "circle-color": colour, "circle-opacity": 0.4, "circle-radius": 16, "circle-blur": 1 } },
-    { id: id("pin"), type: "circle", source, filter: pin, paint: { "circle-color": colour, "circle-radius": 5, "circle-stroke-color": "#000000", "circle-stroke-width": 2 } },
+    { id: id("area"), type: "fill", source, filter: area, paint: { "fill-color": colour, "fill-opacity": times(0.12) } },
+    { id: id("area-edge"), type: "line", source, filter: area, paint: { "line-color": colour, "line-opacity": times(0.8), "line-width": 1.2 } },
+    { id: id("line-glow"), type: "line", source, filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colour, "line-opacity": times(0.3), "line-width": 10, "line-blur": 8 } },
+    { id: id("line"), type: "line", source, filter: line, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colour, "line-opacity": fade, "line-width": 2.5 } },
+    { id: id("pin-glow"), type: "circle", source, filter: pin, paint: { "circle-color": colour, "circle-opacity": times(0.4), "circle-radius": 16, "circle-blur": 1 } },
+    { id: id("pin"), type: "circle", source, filter: pin, paint: { "circle-color": colour, "circle-opacity": fade, "circle-stroke-opacity": fade, "circle-radius": 5, "circle-stroke-color": "#000000", "circle-stroke-width": 2 } },
     { id: id("text"), type: "symbol", source, filter: ["==", ["get", "kind"], "label"], layout: { "text-field": ["get", "label"], "text-font": font, "text-size": 20, "text-anchor": "center", "text-max-width": 12, "text-letter-spacing": 0.04 }, paint: { "text-color": colour, "text-halo-color": "#000000", "text-halo-width": 3 } },
-    { id: id("label"), type: "symbol", source, filter: ["all", ["!=", ["get", "label"], ""], ["!=", ["get", "kind"], "label"]], layout: { "text-field": ["get", "label"], "text-font": font, "text-size": 18, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-max-width": 12, "symbol-placement": "point" }, paint: { "text-color": colour, "text-halo-color": "#000000", "text-halo-width": 2.5 } },
+    { id: id("label"), type: "symbol", source, filter: ["all", ["!=", ["get", "label"], ""], ["!=", ["get", "kind"], "label"]], layout: { "text-field": ["get", "label"], "text-font": font, "text-size": 18, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-max-width": 12, "symbol-placement": "point" }, paint: { "text-color": colour, "text-opacity": fade, "text-halo-color": "#000000", "text-halo-width": 2.5 } },
   ];
 }
 

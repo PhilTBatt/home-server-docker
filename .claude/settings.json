@@ -119,6 +119,8 @@
       "mcp__hub__get_train_run",
       "mcp__hub__get_journeys",
       "mcp__hub__get_train_share_link",
+      "mcp__hub__get_rail_radar",
+      "mcp__hub__get_rail_stations",
       "mcp__hub__get_play_time",
       "mcp__hub__get_commute",
       "mcp__hub__get_personal_data",

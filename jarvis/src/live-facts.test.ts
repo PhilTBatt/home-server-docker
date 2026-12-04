@@ -531,3 +531,8 @@ test("the train explorer adds nothing to his live facts, so nothing asks Realtim
   assert.ok(!liveFacts(all).includes("get_journeys") && !liveFacts(all).includes("Realtime Trains"), "nor does the journey search");
   assert.ok(!liveFacts(all).includes("Realtime Trains"));
 });
+
+test("the rail radar adds nothing to his live facts, so nothing asks Realtime Trains in the background; he reads it only when asked, through get_rail_radar", () => {
+  assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("get_rail_radar"));
+  assert.ok(!liveFacts(all).includes("get_rail_radar"));
+});

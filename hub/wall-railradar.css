@@ -1,0 +1,201 @@
+.rr-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: rr-in 0.6s ease-out both;
+}
+
+.rr-page[hidden] {
+  display: none;
+}
+
+@keyframes rr-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.stage.rr-shown > .system,
+.stage.rr-shown > .jarvis,
+.stage.rr-shown > .top,
+.stage.rr-shown > .clock,
+.stage.rr-shown > .middle,
+.stage.rr-shown > .morning,
+.stage.rr-shown > .quiet {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.rr-top {
+  position: absolute;
+  left: 32px;
+  top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rr-by {
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.rr-title {
+  font-family: var(--heading);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.rr-body {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 96px;
+  bottom: 20px;
+}
+
+.rr-head {
+  position: absolute;
+  left: 300px;
+  right: 0;
+  top: -84px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+}
+
+.rr-note {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.rr-status,
+.rr-credit {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.rr-status {
+  color: var(--soft);
+}
+
+.rr-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid rgba(94, 227, 176, 0.26);
+  border-radius: 14px;
+  background: #000;
+  box-shadow: 0 0 28px rgba(94, 227, 176, 0.1);
+}
+
+.rr-frame > .rr-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.rr-veil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 260px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.97) 38%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+body.captioned .rr-veil {
+  opacity: 1;
+}
+
+.rr-map-status,
+.rr-empty,
+.rr-waiting {
+  position: absolute;
+  left: 120px;
+  right: 120px;
+  margin: 0;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.45;
+  color: var(--soft);
+}
+
+.rr-map-status {
+  top: 200px;
+}
+
+.rr-empty {
+  top: 120px;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.rr-waiting {
+  top: 330px;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.rr-waiting[hidden] {
+  display: none;
+}
+
+.rr-page .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  margin: 8px !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--muted);
+  font: 13px/1.4 var(--body);
+}
+
+.rr-page .maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.rr-page .maplibregl-ctrl-attrib-button {
+  display: none;
+}
+
+.rr-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 8px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rr-left {
+  display: block;
+  height: 100%;
+  background: var(--mint, #5ee3b0);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-page {
+    animation: none;
+  }
+
+  .rr-left,
+  .rr-veil {
+    transition: none;
+  }
+}

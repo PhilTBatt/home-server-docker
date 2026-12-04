@@ -28,6 +28,7 @@ export const connectionList: readonly Connection[] = [
   { id: "bins", name: "Bin days (Leeds open data)", hosts: ["opendata.leeds.gov.uk"], switches: ["BINS"], on: (config) => config.bins !== undefined },
   { id: "planes", name: "Planes (adsb.lol)", hosts: ["adsb.lol"], switches: ["PLANES"], on: (config) => config.planes !== undefined, limit: { most: planesLimitPerDay, per: "day" } },
   { id: "rtt", name: "Train explorer (Realtime Trains)", hosts: ["rtt.io"], switches: ["TRAIN_EXPLORER"], on: (config) => config.trainExplorer !== undefined && !config.trainExplorer.standIn, limit: { most: rttLimitPerDay, per: "day" }, expiry: ["realtime trains"] },
+  { id: "naptan", name: "Station places (NaPTAN)", hosts: ["naptan.api.dft.gov.uk"], switches: ["RAIL_STATIONS"], on: (config) => config.railStations !== undefined },
   { id: "football", name: "Football (football-data.org)", hosts: ["football-data.org"], switches: ["FOOTBALL"], on: (config) => config.football?.on === true },
   { id: "ntfy", name: "Phone alerts (ntfy)", hosts: ["ntfy.sh"], switches: ["ALERTS", "DAILY_SUMMARY"], on: (config) => config.ntfyTopic !== "" },
   { id: "healthchecks", name: "Healthchecks", hosts: ["hc-ping.com", "healthchecks.io"], switches: ["HEARTBEAT"], on: (config) => config.features.heartbeat },

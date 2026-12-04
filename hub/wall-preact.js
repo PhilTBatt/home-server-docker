@@ -34,6 +34,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawRoomTwin: (box: HTMLElement, view: import("./room-twin.js").RoomWallView) => void, forgetRoomTwin: (box: HTMLElement) => void }} RoomDrawer
  * @typedef {{ drawGeo: (box: HTMLElement, view: import("./wall-geo.js").GeoPageView) => void, forgetGeo: (box: HTMLElement) => void }} GeoDrawer
  * @typedef {{ drawTramRadar: (box: HTMLElement, view: import("./wall-tram-radar.js").TramRadarView) => void, forgetTramRadar: (box: HTMLElement) => void }} TramRadarDrawer
+ * @typedef {{ drawRailRadar: (box: HTMLElement, page: import("./wall-railradar.js").RadarPage) => void, forgetRailRadar: (box: HTMLElement) => void }} RailRadarDrawer
  * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
@@ -372,4 +373,12 @@ export function isTramRadarDrawer(views) {
  */
 export function isTrainRunDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawTrainRun?: unknown }} */ (views).drawTrainRun) === "function" && typeof (/** @type {{ forgetTrainRun?: unknown }} */ (views).forgetTrainRun) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is RailRadarDrawer}
+ */
+export function isRailRadarDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawRailRadar?: unknown }} */ (views).drawRailRadar) === "function" && typeof (/** @type {{ forgetRailRadar?: unknown }} */ (views).forgetRailRadar) === "function";
 }
