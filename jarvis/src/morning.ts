@@ -11,6 +11,7 @@ export type MorningView = { phase: MorningPhase; day: string; at: string; speakS
 export type MorningEvent = { kind: "morning"; view: MorningView } | { kind: "morning note"; line: string };
 export type MorningNews = { events: AsyncIterable<MorningEvent> };
 export type MorningAnswer = "up" | "snooze";
+export type MorningWord = MorningAnswer | "stop";
 export type MorningHub = { answer(kind: MorningAnswer, signal: AbortSignal): Promise<MorningView> };
 export type MorningDeps = { news: MorningNews; hub: MorningHub; loud(level: number | null): Promise<void>; sound(): Promise<void>; train(signal: AbortSignal): Promise<string | null>; volume: number };
 export type MorningReply = { status: number; fields: Record<string, unknown> };
@@ -29,6 +30,7 @@ export const morningOldHubNote = "the morning: this hub doesn't have it yet, so 
 export const morningBackNote = "the morning: the hub is answering again";
 export const morningUpSay = "Good morning.";
 export const morningSnoozeSay = "Five more minutes, then.";
+export const morningStopSay = "All right, quiet. I'll check on you in five minutes, unless you say you're up.";
 export const morningFailedSay = "I couldn't tell the hub.";
 export const morningHint = "Say I'm up, or five more minutes.";
 
@@ -95,13 +97,19 @@ export function hubMorning(token: string, url = hubApiUrl): MorningHub {
 }
 
 const upWords = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "i'm getting up", "im getting up", "i am getting up", "getting up", "i'm up now", "i'm awake now", "good morning", "morning"];
+const stopWords = ["stop", "stop it", "stop that", "stop the alarm", "stop the alarm please", "turn the alarm off", "turn off the alarm", "alarm off", "be quiet", "quiet", "shush", "shh", "shut up", "enough", "that's enough", "stop talking", "stop saying that", "leave me alone"];
 const snoozeWords = ["five more minutes", "5 more minutes", "five more mins", "5 more mins", "five minutes more", "give me five more minutes", "give me five minutes", "just five more minutes", "snooze", "snooze it"];
 
-export function morningAnswerIn(said: string): MorningAnswer | null {
+export function morningAnswerIn(said: string): MorningWord | null {
   const words = requestIn(said).replace(/^(?:ok|okay|alright|all right|yes|yeah) /, "");
   if (upWords.includes(words)) return "up";
   if (snoozeWords.includes(words)) return "snooze";
+  if (stopWords.includes(words)) return "stop";
   return null;
+}
+
+export function morningAnswerOf(word: MorningWord): MorningAnswer {
+  return word === "stop" ? "snooze" : word;
 }
 
 export function morningLevel(volume: number, slot: number): number {

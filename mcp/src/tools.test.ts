@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
-import { buildServer, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
+import { buildServer, morningNotNow, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
 import { stationBoardPath, stationReadTools } from "./station-tools.js";
 import { tramRadarReadTools } from "./tram-radar-tools.js";
@@ -162,14 +162,14 @@ function fakeApi(data: unknown = { ok: true, problems: [] }) {
   return { get, post, remove, calls };
 }
 
-async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, places = false, canvas: CanvasTools = "off") {
+async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remove?: ApiDelete }, actions = true, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, places = false, canvas: CanvasTools = "off", morning = false) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => {
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore, undefined, places, canvas).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore, undefined, places, canvas, undefined, false, undefined, false, morning).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -2165,4 +2165,37 @@ test("show_train_lines is Jarvis's, offered only with MCP_WALL_PAGES on, posts t
     for (const input of [{ view: "map", journeys: { from: "TQA", to: "TQB" } }, { view: "diagram", train: { from: "TQA", at: "08:33" }, journeys: { from: "TQA", to: "TQB" } }, { view: "diagram", journeys: { from: "TQA", to: "TQB", leave: "07:00", arrive: "08:00" } }, { view: "diagram", train: { from: "TQA", at: "8:33" } }, { view: "diagram", train: { from: "TQA", at: "08:33", by: "claude" } }, { view: "diagram", by: "claude" }]) assert.ok(refused(await on.callTool("show_train_lines", input)), JSON.stringify(input));
     assert.deepEqual(api.calls, ['POST /train-lines/show {"view":"diagram","by":"jarvis"}', 'POST /train-lines/show {"view":"map","by":"jarvis","train":{"from":"TQA","at":"08:33"}}', 'POST /train-lines/show {"view":"diagram","by":"jarvis","journeys":{"from":"TQA","to":"TQB","arrive":"07:00","change":6}}']);
   }
+});
+
+test("end_morning and snooze_morning are offered only with MCP_MORNING on, which only Jarvis sets, post by voice, and say when to use each", async () => {
+  for (const actions of [false, true]) {
+    const off = await connect(fakeApi(), actions);
+    const names = (await off.listTools()).map((tool) => tool.name);
+    assert.ok(!names.includes("end_morning") && !names.includes("snooze_morning"), `off, with actions ${actions}`);
+  }
+  const fake = fakeApi({ phase: "speaking" });
+  const { listTools, callTool } = await connect(fake, false, false, false, false, false, false, "off", true);
+  const tools = await listTools();
+  const end = tools.find((one) => one.name === "end_morning");
+  const snooze = tools.find((one) => one.name === "snooze_morning");
+  for (const words of [/I'm up/, /in any words/, /only for Phil himself/, /use snooze_morning instead/, /Needs no yes/, /Only works while the morning is waking him/, /the night before/, /MORNING/]) assert.match(end?.description ?? "", words);
+  for (const words of [/five more minutes/, /5 minutes/, /stop, be quiet/, /only for Phil himself/, /Needs no yes/, /409/, /MORNING/]) assert.match(snooze?.description ?? "", words);
+  assert.deepEqual(end?.inputSchema.properties ?? {}, {});
+  await callTool("end_morning", {});
+  await callTool("snooze_morning", {});
+  assert.deepEqual(fake.calls, ["GET /morning", 'POST /morning/up {"by":"voice"}', "GET /morning", 'POST /morning/snooze {"by":"voice"}']);
+});
+
+test("end_morning and snooze_morning do nothing unless the morning is waking Phil, so nothing read the night before can end his alarm", async () => {
+  for (const phase of ["before", "early", "brightening", "up", "over", "none", 7]) {
+    const fake = fakeApi({ phase });
+    const { callTool } = await connect(fake, false, false, false, false, false, false, "off", true);
+    for (const name of ["end_morning", "snooze_morning"]) {
+      const reply = await callTool(name, {});
+      assert.equal((reply.result as CallResult).content[0].text, JSON.stringify({ refused: morningNotNow(phase) }), `${name} ${phase}`);
+    }
+    assert.deepEqual(fake.calls, ["GET /morning", "GET /morning"], String(phase));
+  }
+  assert.match(morningNotNow("early"), /phase is early/);
+  assert.match(morningNotNow(7), /phase is unknown/);
 });

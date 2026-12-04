@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import { test } from "node:test";
-import { firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
+import { morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
 
 const view = { phase: "speaking", day: "2026-11-30", at: "06:45", speakSlot: 2, upAt: null, by: null, snoozedUntil: null };
 
@@ -101,4 +101,12 @@ test("the first train is the train words' answer for one train, and nothing when
   const off = await standIn(() => ({ status: 404, body: { error: "Train times are switched off" } }));
   assert.equal(await firstTrain("a-token", off.url)(new AbortController().signal), null);
   await off.close();
+});
+
+test("stop, quiet and the like only quieten the morning, the same as five more minutes, so he checks again", () => {
+  for (const said of ["Stop.", "Hey Jarvis, stop the alarm", "Stop the alarm, please", "OK, stop", "Be quiet.", "Shut up", "That's enough", "Turn the alarm off", "Stop talking"]) assert.equal(morningAnswerIn(said), "stop", said);
+  for (const said of ["stop listening", "stop the music", "stop the download", "don't stop"]) assert.equal(morningAnswerIn(said), null, said);
+  assert.equal(morningAnswerOf("stop"), "snooze");
+  assert.equal(morningAnswerOf("snooze"), "snooze");
+  assert.equal(morningAnswerOf("up"), "up");
 });

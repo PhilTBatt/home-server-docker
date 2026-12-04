@@ -141,7 +141,7 @@ try {
   patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
-  const hubFirst = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}), ...(config.reminderYes === true ? { reminderYes: true } : {}) };
+  const hubFirst = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.morning ? { morning: true } : {}) };
   const hubBase = hubFirst === undefined || config.deckbuilder !== true ? hubFirst : { ...hubFirst, deckbuilder: true };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);

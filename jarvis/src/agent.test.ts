@@ -1130,3 +1130,11 @@ test("with JARVIS_REMINDER_YES=lures, a reminder with a web address, urgency or 
   const yes = actionHook(async () => true, { reminderYes: true });
   assert.deepEqual(await yes(preToolUse("mcp__hub__set_reminder", { text: "Pay it", at: "2026-12-05T09:00:00Z", urgent: true }), "toolu_4", hookOptions), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Phil said yes" } });
 });
+
+test("with JARVIS_MORNING on, the Agent SDK may use end_morning and snooze_morning with nothing asked, and the hub's server is told to give them; off, they aren't there or allowed", async () => {
+  const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, morning: true } });
+  assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_MORNING: "on", MCP_TOOLS: allowedHubTools({ ...hub, morning: true }).join(",") }, alwaysLoad: true } });
+  for (const tool of ["mcp__hub__end_morning", "mcp__hub__snooze_morning"]) assert.ok(options.allowedTools?.includes(tool), tool);
+  const plain = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub });
+  assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__end_morning"));
+});

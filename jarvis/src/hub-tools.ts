@@ -31,6 +31,7 @@ export const hubVoiceMoreTools = ["open_wall_page_for", "wall_back"];
 export const hubPlacesTools = ["get_places", "get_day_map"];
 export const hubCanvasTools = ["show_on_wall", "get_wall_answers"];
 export const hubMapTools = ["show_on_map", "clear_map"];
+export const hubMorningTools = ["end_morning", "snooze_morning"];
 export const defaultMusicYes: MusicYes = "changes";
 export const notDoneNote = "Phil didn't say yes, so it wasn't done";
 export const hubApiUrl = "http://api:3000";
@@ -39,14 +40,14 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean; morning?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
 }
 
 export function actionsEnv(server: HubServer): Record<string, string> {
-  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.lockdown === true ? { MCP_LOCKDOWN: "on" } : {}), ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}), ...(server.mapMarks === true ? { MCP_MAP_MARKS: "on" } : {}) } : {}), ...(server.places === true ? { MCP_PLACES: "on" } : {}), ...(server.canvas === true ? { MCP_CANVAS: "jarvis" } : {}) };
+  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.lockdown === true ? { MCP_LOCKDOWN: "on" } : {}), ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}), ...(server.mapMarks === true ? { MCP_MAP_MARKS: "on" } : {}) } : {}), ...(server.places === true ? { MCP_PLACES: "on" } : {}), ...(server.canvas === true ? { MCP_CANVAS: "jarvis" } : {}), ...(server.morning === true ? { MCP_MORNING: "on" } : {}) };
 }
 
 export function hubServerEnv(server: HubServer): Record<string, string> {
@@ -62,7 +63,7 @@ export function hubSwitchedReadTools(server: Pick<HubServer, "deckbuilder" | "ca
 }
 
 export function allowedHubTools(server: HubServer): string[] {
-  const reads = [...hubReadTools, ...hubSwitchedReadTools(server), ...[...hubWallToolsFor(server)], ...(server.places === true ? hubPlacesTools : [])];
+  const reads = [...hubReadTools, ...hubSwitchedReadTools(server), ...[...hubWallToolsFor(server)], ...(server.places === true ? hubPlacesTools : []), ...(server.morning === true ? hubMorningTools : [])];
   return server.actions === true ? [...reads, ...hubNoYesTools, ...hubActionTools] : reads;
 }
 

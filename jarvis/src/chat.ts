@@ -35,7 +35,7 @@ import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNe
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, emptyAloud, mergeAloud, noteAloud, withAloud, type AloudKind, type AloudLog } from "./said-aloud.js";
-import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase } from "./morning.js";
+import { morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
@@ -996,7 +996,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     const alsoMode = told && morningWord === "up" ? spokenModeWord(deps, state, sent.heard.text) : null;
     if (alsoMode === null || alsoMode.kind !== "set mode" || (deps.voices !== undefined && voice === undefined && voiced(sent.heard))) {
       counted(sent.heard, state);
-      if (told) await sayLine(deps, state, { say: morningWord === "up" ? morningUpSay : morningSnoozeSay });
+      if (told) await sayLine(deps, state, { say: morningWord === "up" ? morningUpSay : morningWord === "stop" ? morningStopSay : morningSnoozeSay });
       return "go";
     }
   }
@@ -1650,14 +1650,15 @@ async function onReminderAnswer(deps: ChatDeps, state: ChatState, answer: Remind
   }
 }
 
-function answerToMorning(deps: ChatDeps, state: ChatState, said: string): MorningAnswer | null {
+function answerToMorning(deps: ChatDeps, state: ChatState, said: string): MorningWord | null {
   if (deps.morning === undefined || state.guest || state.morning === null || !wakingPhases.includes(state.morning.phase)) return null;
   const answer = morningAnswerIn(said);
-  if (answer === "snooze" && state.morning.phase !== "speaking" && state.morning.phase !== "snoozed") return null;
+  if (answer !== null && answer !== "up" && state.morning.phase !== "speaking" && state.morning.phase !== "snoozed") return null;
   return answer;
 }
 
-async function tellMorning(deps: ChatDeps, state: ChatState, answer: MorningAnswer): Promise<boolean> {
+async function tellMorning(deps: ChatDeps, state: ChatState, word: MorningWord): Promise<boolean> {
+  const answer = morningAnswerOf(word);
   state.turn++;
   await hush(deps, state);
   const morning = deps.morning;

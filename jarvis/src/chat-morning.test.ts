@@ -8,7 +8,7 @@ import type { Talk } from "./talk.js";
 import type { Answer } from "./timing.js";
 import type { WakeEvent } from "./wake.js";
 import { aloudLead } from "./said-aloud.js";
-import { morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
+import { morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -418,5 +418,26 @@ test("while the hub is in guest mode and his guest chat is held, nothing said is
   await chat.type("Hello");
   const sent = chat.asked.at(-1) ?? "";
   assert.ok(sent.startsWith("normal: Hello") && !sent.includes(aloudLead) && !sent.includes("secrets"), sent);
+  await chat.end();
+});
+
+test("\"Stop the alarm\" while he's saying morning quietens him: the hub is told five more minutes, he says he'll check back, and nothing goes to Claude", { timeout: 5_000 }, async () => {
+  const chat = morningChat();
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await chat.say("Hey Jarvis, stop the alarm");
+  assert.deepEqual(chat.told, ["snooze"]);
+  assert.ok(chat.output().includes(`Jarvis: ${morningStopSay}\n`), chat.output());
+  assert.equal(chat.asked.length, 0);
+  await chat.end();
+});
+
+test("stop before he's started saying morning isn't the morning's: it goes on as usual", { timeout: 5_000 }, async () => {
+  const chat = morningChat();
+  await settled();
+  await chat.morning("sound");
+  await chat.say("Stop");
+  assert.deepEqual(chat.told, []);
   await chat.end();
 });

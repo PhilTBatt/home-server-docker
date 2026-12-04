@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { reminderLure, reminderText, lookUpAfterOutsideText, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
@@ -824,7 +824,7 @@ test("the yes question for a reminder shows its words as they'd reach the phone,
 test("Jarvis gives the hub's server settings JARVIS_REMINDER_YES, which both engines read", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.match(source, /const hubFirst = config\.hubToken === null \? undefined : \{ \.\.\.hubServerFor\([^)]*\), \.\.\.\(config\.lockdown === true \? \{ lockdown: true \} : \{\}\), \.\.\.\(config\.reminderYes === true \? \{ reminderYes: true \} : \{\}\) \};/);
+  assert.match(source, /const hubFirst = config\.hubToken === null \? undefined : \{ \.\.\.hubServerFor\([^)]*\), \.\.\.\(config\.lockdown === true \? \{ lockdown: true \} : \{\}\), \.\.\.\(config\.reminderYes === true \? \{ reminderYes: true \} : \{\}\)(, \.\.\.\([^;]*\))? \};/);
 });
 
 test("the train explorer's tools come from their own list: get_train_run is a read tool Jarvis may use with nothing asked, and show_train_run only with the wall's pages, never an action", () => {
@@ -876,5 +876,19 @@ test("how far in an hour's tool comes from its own list and is a read tool Jarvi
   for (const tool of reachReadTools) {
     assert.ok(hubReadTools.includes(tool), tool);
     assert.ok(!hubActionTools.includes(tool) && !hubNoYesTools.includes(tool) && !hubWallTools.includes(tool), tool);
+  }
+});
+
+test("with JARVIS_MORNING on, the hub's MCP server is told to give end_morning and snooze_morning, which need no yes and don't wait for the hub actions switch; off, neither is told or allowed", () => {
+  const woken = { ...hubServerFor("t"), morning: true };
+  assert.deepEqual(hubMorningTools, ["end_morning", "snooze_morning"]);
+  assert.deepEqual(actionsEnv(woken), { MCP_ACTIONS: "off", MCP_MORNING: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
+  assert.deepEqual(allowedHubTools(woken), [...hubReadTools, ...hubMorningTools]);
+  assert.ok(!allowedHubTools(hubServerFor("t", true)).includes("end_morning"));
+  for (const tool of hubMorningTools) {
+    assert.equal(isHubAction(tool), false, tool);
+    assert.equal(needsHubYes(woken, tool), false, tool);
+    assert.ok(!hubNoYesTools.includes(tool), "not tied to JARVIS_HUB_ACTIONS");
   }
 });

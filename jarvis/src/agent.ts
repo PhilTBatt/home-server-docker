@@ -1,5 +1,5 @@
 import type { HookCallback, McpSdkServerConfigWithInstance, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { actionsEnv, allowedHubTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, withHubToken } from "./hub-tools.js";
+import { actionsEnv, allowedHubTools, hubMorningTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, withHubToken } from "./hub-tools.js";
 import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.js";
 import type { Answer } from "./timing.js";
 import { sdkLookUpTool, webServerName } from "./look-up-tool.js";
@@ -106,7 +106,7 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
             ...(settings.web === undefined ? {} : { [webServerName]: settings.web }),
             ...(settings.pages === undefined ? {} : { [pageServerName]: settings.pages }),
           },
-          allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool])],
+          allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.morning === true ? hubMorningTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool])],
         }),
     ...(settings.hub?.actions === true ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub)], timeout: actionHookSeconds, onFailure: "block" as const }] } } : {}),
   };
