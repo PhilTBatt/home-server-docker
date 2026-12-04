@@ -4474,6 +4474,14 @@ dialog::backdrop {
   display: none;
 }
 
+.jny-disruption:empty {
+  display: none;
+}
+
+.jny-disruption.jny-warn {
+  color: #ffb36b;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

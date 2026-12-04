@@ -1,8 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { disruptionReadTools, registerDisruptionReads } from "./disruption-tools.js";
 
-export const trainReadTools = ["get_train_run", "get_journeys"];
+export const trainReadTools = ["get_train_run", "get_journeys", ...disruptionReadTools];
 export const trainWallTools = ["show_train_run", "show_journeys"];
 
 const station = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 '&.,()-]{1,59}$/);
@@ -45,7 +46,7 @@ export const journeysInput = z.object({
 
 export const journeysTool = {
   name: "get_journeys",
-  description: `Journeys from one station to another, direct or with one change, from Realtime Trains through the hub's own connection search (Realtime Trains doesn't plan journeys itself; with TRAIN_EXPLORER_STANDIN on, made-up trains, and standIn is true: say they're made up). Use it when Phil asks how to get from A to B, leaving after or arriving by a time. options are side by side, sorted by leaving time: departs and arrives (London HH:MM), minutes, changes (0 or 1), fastest, fewest (fewest changes, marked only when they differ), tight (a change with two spare minutes or fewer), gone (already left) and legs, each one train with headcode, operator, destination, and from and to (name, code, booked and expected times, late, platform, confirmed). checks are the changes: at, arrives, departs, minutes to change, need (Phil's change minutes), ok, spare, bookedMinutes and bookedOk (the same on the timetable's times) and platforms. searched says which stations were read and how many reads it took (searched.note is a plain sentence to pass on when it matters); misses says what this search can't see: changes only at the stations searched, one change at most, no walks between stations and no trams yet. An empty options list means nothing found in the three hours searched, not that there's no way. credit must be passed on when you show it. ${untrusted} Each new search uses up to six of the free plan's reads (a repeat within two minutes uses none), so don't search again just to check. ${fails.replace("a 404 with nearest (up to four trains leaving near that time, each with departs and to) when no train leaves then, ", "").replace("TRAIN_EXPLORER)", "TRAIN_JOURNEYS, which needs TRAIN_EXPLORER)")}`,
+  description: `Journeys from one station to another, direct or with one change, from Realtime Trains through the hub's own connection search (Realtime Trains doesn't plan journeys itself; with TRAIN_EXPLORER_STANDIN on, made-up trains, and standIn is true: say they're made up). Use it when Phil asks how to get from A to B, leaving after or arriving by a time. options are side by side, sorted by leaving time: departs and arrives (London HH:MM), minutes, changes (0 or 1), fastest, fewest (fewest changes, marked only when they differ), tight (a change with two spare minutes or fewer), gone (already left) and legs, each one train with headcode, operator, destination, and from and to (name, code, booked and expected times, late, platform, confirmed). checks are the changes: at, arrives, departs, minutes to change, need (Phil's change minutes), ok, spare, bookedMinutes and bookedOk (the same on the timetable's times) and platforms. searched says which stations were read and how many reads it took (searched.note is a plain sentence to pass on when it matters); misses says what this search can't see: changes only at the stations searched, one change at most, no walks between stations and no trams yet. An empty options list means nothing found in the three hours searched, not that there's no way. disruption, only while disruption warnings are on, is a line about disruption at this journey's stations (state clear, warn, failed or unchecked, line, count and bus); its words come from the railway. credit must be passed on when you show it. ${untrusted} Each new search uses up to six of the free plan's reads (a repeat within two minutes uses none), so don't search again just to check. ${fails.replace("a 404 with nearest (up to four trains leaving near that time, each with departs and to) when no train leaves then, ", "").replace("TRAIN_EXPLORER)", "TRAIN_JOURNEYS, which needs TRAIN_EXPLORER)")}`,
   path: "/train-explorer/journeys",
 };
 
@@ -80,7 +81,7 @@ export function registerTrainReads(server: McpServer, get: ApiGet): void {
   server.registerTool(journeysTool.name, { description: journeysTool.description, inputSchema: journeysInput }, async (input) => {
     if (input.leave !== undefined && input.arrive !== undefined) return { isError: true, content: [{ type: "text" as const, text: "Give leave or arrive, not both" }] };
     return asText(await get(`${journeysTool.path}?${new URLSearchParams(journeysQuery(input)).toString()}`));
-  });
+  });  registerDisruptionReads(server, get);
 }
 
 export function registerTrainWall(server: McpServer, post: ApiPost): void {

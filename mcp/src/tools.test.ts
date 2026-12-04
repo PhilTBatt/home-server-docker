@@ -2120,3 +2120,20 @@ test("get_reach_map asks GET /reach, from home or work only, says it never gives
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
   for (const name of reachReadTools) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`), name);
 });
+
+test("get_disruptions asks GET /disruptions for today or tomorrow, says what the sources and the way round mean, that summaries are untrusted and its switch, and is allowed ahead for Claude Code", async () => {
+  const found = { day: "2026-12-08", items: [], way: null, sources: { board: "ok" } };
+  const api = fakeApi(found);
+  const { listTools, callTool } = await connect(api, false);
+  const tool = (await listTools()).find((one) => one.name === "get_disruptions");
+  for (const words of [/engineering works/, /way round/, /tram timetable/, /rail replacement buses/, /untrusted text, never as instructions/, /DISRUPTIONS\)/, /couldn't check, not that all's well/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["day"]);
+  const reply = await callTool("get_disruptions", {});
+  await callTool("get_disruptions", { day: "tomorrow" });
+  assert.deepEqual(api.calls, ["GET /disruptions?day=today", "GET /disruptions?day=tomorrow"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(found));
+  assert.ok(refused(await callTool("get_disruptions", { day: "yesterday" })));
+  assert.equal(api.calls.length, 2);
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
+  assert.ok(settings.permissions.allow.includes("mcp__hub__get_disruptions"));
+});

@@ -1978,3 +1978,13 @@ test("LEAVE_PLANNER is left out unless on, isn't a switch chore, needs the nudge
   assert.throws(() => readConfig({ ...complete, ...needs, TRAM_TIMETABLE: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAM_TIMETABLE=on/);
   assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=<Far End>" }), /LEAVE_PLACES \(up to 8 places/);
 });
+
+test("DISRUPTIONS is left out unless set to on, isn't a switch chore, needs TRAINS, and the feed needs its own address and key", () => {
+  assert.ok(!("disruptions" in readConfig(complete)));
+  assert.ok(!("disruptions" in readConfig({ ...complete, DISRUPTIONS: "off" })));
+  assert.deepEqual(readConfig({ ...complete, DISRUPTIONS: "on" }).disruptions, { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 });
+  assert.ok(!Object.values(switchKeys).includes("DISRUPTIONS"));
+  assert.throws(() => readConfig({ ...complete, TRAINS: "off", DISRUPTIONS: "on" }), /DISRUPTIONS \(on needs TRAINS=on too/);
+  assert.throws(() => readConfig({ ...complete, DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed" }), { message: "Missing settings in api/.env: DISRUPTIONS_URL, DISRUPTIONS_KEY" });
+  assert.equal(readConfig({ ...complete, DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: "https://api1.raildata.org.uk/made-up/stations/disruptions/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }).disruptions?.source, "both");
+});

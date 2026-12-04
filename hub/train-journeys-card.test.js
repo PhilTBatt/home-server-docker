@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chainLines, changeLine, columnOf, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
+import { chainLines, changeLine, columnOf, disruptionLine, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
 
 /**
  * @param {string} code
@@ -137,4 +137,12 @@ test("the card is in the page, hidden until the hub offers it, its classes are i
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.ok(app.includes("showTrainJourneys(features.trainJourneys === true);"));
   for (const file of ["wall.css", "wall-trainrun.css"]) assert.ok(!readFileSync(new URL(`./${file}`, import.meta.url), "utf8").includes(".jny-"), file);
+});
+
+test("a journey's disruption line is shown as given, marked when it warns, and left out when it's missing or odd", () => {
+  assert.deepEqual(disruptionLine({ state: "warn", line: "Engineering works: Line closed" }), { disruption: "Engineering works: Line closed", warn: true });
+  assert.deepEqual(disruptionLine({ state: "clear", line: "No disruption found on this journey's stations." }), { disruption: "No disruption found on this journey's stations.", warn: false });
+  assert.deepEqual(disruptionLine(undefined), { disruption: "", warn: false });
+  assert.deepEqual(disruptionLine({ state: "warn", line: 4 }), { disruption: "", warn: false });
+  assert.deepEqual(disruptionLine({ state: "warn", line: "x".repeat(241) }), { disruption: "", warn: false });
 });

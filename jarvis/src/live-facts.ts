@@ -3,6 +3,7 @@ import { relevantFeatures, type HubFeature, type HubFeatures } from "./hub-featu
 import type { WebMode } from "./look-up.js";
 import type { AfterOutside } from "./look-up-tool.js";
 import { briefShown } from "./hub-tools.js";
+import { disruptionFact } from "./disruption-news.js";
 import { phoneTag } from "./phone.js";
 import { betterAsked } from "./wall-page.js";
 import { stationBoardFact } from "./station-board.js";
@@ -46,6 +47,7 @@ export type FactsInput = {
   mapMarks?: MapMarksFacts;
   pageSets?: "words" | "on";
   voiceMore?: boolean;
+  disruptions?: boolean;
 };
 
 const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper" };
@@ -100,6 +102,7 @@ export function liveFacts(input: FactsInput): string {
   if (input.morning === true && input.ears !== "off") facts.push("On his wake-up mornings your own code wakes him: it says good morning, the time and his first train, then the time again every two minutes, a bit louder each time, until he says I'm up or five more minutes, which it handles itself. You don't see any of that.");
   if (input.tvs === true && input.ears !== "off") facts.push("Your own code also switches the other Android TVs in the house on and off through the hub when he says turn the bedroom TV off (with a TV's name from the hub's settings), and asks a TV to open the hub's wall page when he says open the hub on the bedroom TV or open the hub on the projector, on their own or as the last thing he says. You never see those, and you can't do them yourself; get_tvs lists the TVs.");
   if (input.wallPins === true && input.ears !== "off") facts.push(pinFact(input.pageSets !== undefined));
+  if (input.disruptions === true && input.hubTools) facts.push(disruptionFact);
   if (input.officeDays === true && input.ears !== "off") facts.push("Your own code also changes his office days at the hub when he says I'm going in tomorrow or I'm working from home tomorrow (or today), on their own or as the last thing he says. A change lasts that day only, and on a home day the hub keeps his train alerts and train cards away. You never see those, and you can't change them yourself; get_office_days reads them.");
   if (input.reminders === true) facts.push("When one of the hub's reminders is due, your own code says it aloud, if the mode allows, and then listens for snooze, done or cancel, which it handles itself. You don't see what it says. To set, list or cancel a reminder, use your reminder tools, without asking him yes first. When he says set a timer for some minutes, set it with timer true, which the wall shows as its big countdown if that's switched on there; for remind me in or remind me at, leave timer out.");
   if (input.phone === true) facts.push(`He can also ask you from his phone, by holding a button on his hub page. Those questions come into this chat ending with ${phoneTag} on a line of its own, added by your code. Your answer goes back to his phone as text${input.voice === "off" ? "" : " and in your voice"}, nothing is said in the room, and a yes you need for one is asked on his phone. Your code's spoken words, like a mode's name, note this or find my phone, aren't caught from the phone, so don't tell him to say them: for a mode, tell him to use the mode buttons on his hub page.`);
@@ -115,7 +118,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
   return facts === null ? system : `${system}\n\n${facts}`;
 }
 
-export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins">;
+export type FactsConfig = Pick<Config, "ears" | "followUp" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
 export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
@@ -155,6 +158,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     ...(!guest && config.wallPins === true && hubOn ? { wallPins: true } : {}),
     ...(config.pageSets === undefined || atHub?.wall === false ? {} : { pageSets: config.pageSets }),
     ...(!guest && config.voiceMore === true ? { voiceMore: true } : {}),
+    ...(!guest && config.disruptions === true ? { disruptions: true } : {}),
   };
   const relevant = relevantFeatures({ guest, reminders: config.reminders, hubActions: hubOn && config.hubActions, musicChanges: config.musicYes === "changes", phone: config.phone, wall: config.wall || config.wallPages !== "off", modes: config.modes, trainAlerts: config.trainAlerts, projector: config.projector });
   return { input, relevant };

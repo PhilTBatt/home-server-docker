@@ -125,6 +125,7 @@
       "mcp__hub__get_rail_stations",
       "mcp__hub__get_reach_map",
       "mcp__hub__get_leave_plan",
+      "mcp__hub__get_disruptions",
       "mcp__hub__get_play_time",
       "mcp__hub__get_commute",
       "mcp__hub__get_personal_data",

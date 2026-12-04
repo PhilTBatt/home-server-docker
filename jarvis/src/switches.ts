@@ -43,6 +43,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_PAGES_WEB: onOff(config.pagesWeb === true),
     JARVIS_RECAP_SUNDAY: onOff(config.recapSunday === true),
     JARVIS_BINS: onOff(config.bins === true),
+    JARVIS_DISRUPTIONS: onOff(config.disruptions === true),
     JARVIS_DIGEST: onOff(config.digest),
     JARVIS_PHONE: onOff(config.phone),
     JARVIS_WALL: onOff(config.wall),

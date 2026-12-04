@@ -20,7 +20,7 @@ export const connectionList: readonly Connection[] = [
   { id: "github", name: "GitHub", hosts: ["api.github.com"], switches: ["GITHUB", "CATCH_UP", "PROJECTS"], on: (config) => config.github.on || config.features.catchUp || projectsOn(config.projects) },
   { id: "spotify", name: "Spotify", hosts: ["accounts.spotify.com", "api.spotify.com"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
   { id: "tfgm", name: "Trams (TfGM)", hosts: ["tfgm.com"], switches: ["TRAMS", "TRAM_TIMETABLE"], on: (config) => config.trams !== undefined || config.tramTimetable !== undefined },
-  { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["TRAINS", "TRAIN_ALERTS", "STATION_BOARDS"], on: (config) => config.features.trains || config.features.trainAlerts || config.stationBoards !== undefined, expiry: ["rail data"] },
+  { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["TRAINS", "TRAIN_ALERTS", "STATION_BOARDS", "DISRUPTIONS"], on: (config) => config.features.trains || config.features.trainAlerts || config.stationBoards !== undefined || config.disruptions !== undefined, expiry: ["rail data"] },
   { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },
   { id: "metoffice", name: "Met Office", hosts: ["metoffice.gov.uk"], switches: ["FORECAST"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("metoffice"), limit: { most: metOfficeLimitPerDay, per: "day" }, expiry: ["met office", "metoffice"] },
   { id: "ebay", name: "eBay", hosts: ["ebay.com", "ebay.co.uk"], switches: ["DEALS"], on: (config) => config.features.deals },

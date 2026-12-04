@@ -9,7 +9,7 @@ export const mostChain = 6;
  * @typedef {{ identity: string, date: string, headcode: string | null, operator: string | null, origin: string, destination: string, from: LegEnd, to: LegEnd, minutes: number }} Leg
  * @typedef {{ at: Place, arrives: string, departs: string, minutes: number, need: number, ok: boolean, spare: number, tight: boolean, bookedMinutes: number | null, bookedOk: boolean | null, platforms: { off: string | null, on: string | null } }} Check
  * @typedef {{ departs: string, arrives: string, minutes: number, changes: number, legs: Leg[], checks: Check[], fastest: boolean, fewest: boolean, tight: boolean, gone: boolean }} Option
- * @typedef {{ day: string, mode: "after" | "by", time: string, from: Place, to: Place, via: Place | null, changeMinutes: number, options: Option[], searched: { note: string }, misses: string[], standIn: boolean, credit: string }} JourneysReply
+ * @typedef {{ day: string, mode: "after" | "by", time: string, from: Place, to: Place, via: Place | null, changeMinutes: number, options: Option[], searched: { note: string }, misses: string[], standIn: boolean, credit: string, disruption?: { state: string, line: string } }} JourneysReply
  * @typedef {{ departs: string, expected: string | null, late: number | null, platform: string | null, confirmed: boolean, headcode: string | null, origin: string, destination: string, gap: number, ok: boolean, tight: boolean }} SoonTrain
  * @typedef {{ day: string, station: Place, after: string, changeMinutes: number, trains: SoonTrain[], credit: string }} SoonReply
  * @typedef {{ kind: "stop", place: Place, time: string, after: string, platform: string, side: "on" | "off" }} StopLine
@@ -147,9 +147,18 @@ export function columnOf(option) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {{ disruption: string, warn: boolean }}
+ */
+export function disruptionLine(value) {
+  if (!isObject(value) || typeof value.line !== "string" || typeof value.state !== "string" || [...value.line].length > 240) return { disruption: "", warn: false };
+  return { disruption: value.line, warn: value.state === "warn" };
+}
+
+/**
  * @param {JourneysReply} reply
  * @param {string} dayWord
- * @returns {{ head: string, columns: Column[], empty: string, searched: string, misses: string, credit: string }}
+ * @returns {{ head: string, columns: Column[], empty: string, searched: string, misses: string, credit: string, disruption: string, warn: boolean }}
  */
 export function journeysView(reply, dayWord) {
   const when = reply.mode === "by" ? `arriving by ${reply.time}` : `leaving after ${reply.time}`;
@@ -160,6 +169,7 @@ export function journeysView(reply, dayWord) {
     searched: `${reply.searched.note}. Changes need ${reply.changeMinutes} min.`,
     misses: `Not searched: ${reply.misses.map((one) => one.charAt(0).toLowerCase() + one.slice(1)).join("; ")}.`,
     credit: reply.credit,
+    ...disruptionLine(reply.disruption),
   };
 }
 
@@ -403,6 +413,8 @@ function drawJourneys(reply) {
   part("jny-head").textContent = view.head;
   part("jny-empty").textContent = view.empty;
   part("jny-searched").textContent = view.searched;
+  part("jny-disruption").textContent = view.disruption;
+  part("jny-disruption").classList.toggle("jny-warn", view.warn);
   part("jny-misses").textContent = view.misses;
   part("jny-credit").textContent = view.credit;
   part("jny-options").replaceChildren(

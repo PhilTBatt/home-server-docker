@@ -3591,3 +3591,20 @@ test("when to leave needs LEAVE_PLANNER: off, its routes are 404s and the phone 
   const noAlerts = await buildRealApp({ logger: false, config: { ...base, leavePlan: { places: [{ name: "Work", stop: "Example Quay", walk: 4 }] }, features: { ...base.features, trainAlerts: false } }, leave: nudge, tramTimetable });
   assert.equal((await noAlerts.inject({ method: "GET", url: "/leave-plan", headers: goodHeader })).statusCode, 404, "no train alerts, no nudge, nothing to set");
 });
+
+test("with DISRUPTIONS off its routes are 404s and features don't list it; on, the hub's token reads it, the wall's can't, and a looked-up journey gets a disruption line", async () => {
+  const off = await buildRealApp({ logger: false, config });
+  assert.equal((await off.inject({ method: "GET", url: "/disruptions", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().disruptions, undefined);
+  const settings = { source: "board" as const, url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 };
+  const on = await buildRealApp({ logger: false, config: { ...config, disruptions: settings, trainExplorer: { standIn: true, token: "", tokenKind: "access", journeys: true } }, doctor: { trains: async () => ({ from: "Testford", to: "Madeup", departures: [], buses: 1, messages: [] }) } });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().disruptions, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, {}]) assert.equal((await on.inject({ method: "GET", url: "/disruptions", ...auth })).statusCode, 401);
+  const view = (await on.inject({ method: "GET", url: "/disruptions?day=today", headers: goodHeader })).json();
+  assert.equal(view.sources.board, "ok");
+  assert.equal(view.items[0].bus, true);
+  assert.equal(view.sources.feed, "off");
+  const found = (await on.inject({ method: "GET", url: "/train-explorer/journeys?from=XAC&to=XGL&leave=12:00&day=tomorrow", headers: goodHeader })).json();
+  assert.equal(typeof found.disruption.line, "string");
+  await on.close();
+});
