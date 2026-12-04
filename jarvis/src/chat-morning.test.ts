@@ -11,6 +11,8 @@ import { aloudLead } from "./said-aloud.js";
 import { noVolumes, type Volumes } from "./volumes.js";
 import type { DueReminder, ReminderEvent } from "./reminders.js";
 import type { NewThing, WhatsNewEvent } from "./whats-new.js";
+import type { CantDo } from "./cant-do.js";
+import { clearedCantDoSay } from "./cant-do.js";
 import { morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
@@ -45,13 +47,13 @@ function channel<T>() {
   };
 }
 
-function fakeSession(label: string, asked: string[]): AgentSession {
+function fakeSession(label: string, asked: string[], reply = "OK."): AgentSession {
   let stopped: string | null = null;
   return {
     async ask(question: string, listener: AnswerListener = {}): Promise<Answer> {
       asked.push(`${label}: ${question}`);
-      listener.text?.("OK.");
-      return { text: "OK.", firstWordsMs: 1, totalMs: 2 };
+      listener.text?.(reply);
+      return { text: reply, firstWordsMs: 1, totalMs: 2 };
     },
     readyMs: () => null,
     costUsd: () => 0,
@@ -86,7 +88,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; cantDo?: CantDo[]; reply?: string; train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -113,10 +115,10 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     set: async (mode, until, by) => (modeSets.push(`${mode} ${by}`), { mode, until: until?.toISOString() ?? null, by }),
     schedule: async () => {},
   };
-  const chatFor = (label: string): NewChat => ({ session: fakeSession(label, asked), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] });
+  const chatFor = (label: string): NewChat => ({ session: fakeSession(label, asked, options.reply), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] });
   const deps: ChatDeps = {
     lines: lines.items,
-    session: fakeSession("normal", asked),
+    session: fakeSession("normal", asked, options.reply),
     write: (text) => void (output += text),
     prompt: () => void (output += "You: "),
     questionTimeoutMs: 1000,
@@ -150,6 +152,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     ...(options.follows === undefined ? {} : { followUp: { seconds: 6, ask: (seconds?: number) => void options.follows?.push(seconds ?? null), gapMs: 0 } }),
     ...(options.listen === undefined ? {} : { morningListen: options.listen }),
     ...(options.missed === true ? { missed: { hubTools: true } } : {}),
+    ...(options.cantDo === undefined ? {} : { cantDo: { add: async (entry: CantDo) => void options.cantDo?.push(entry), all: async () => [...(options.cantDo ?? [])], clear: async () => void options.cantDo?.splice(0) } }),
     ...(options.news === undefined ? {} : { whatsNew: { things: options.news.things, unseen: () => options.news?.things.filter((thing) => !seenNews.has(thing.text)) ?? [], markSeen: async (said: readonly NewThing[]) => void (options.news && (options.news.told++, said.forEach((thing) => seenNews.add(thing.text)))), events: whatsNewNews.items } }),
     ...(options.due === undefined ? {} : { reminders: { news: { events: reminderNews.items, take: () => options.due?.splice(0) ?? [] }, hub: { answer: async () => {} } } }),
     ...(options.volumes === undefined ? {} : { volumes: { usual: 80, store: { load: async () => options.volumes?.saved ?? noVolumes, save: async (next: Volumes) => void (options.volumes && (options.volumes.saved = next)) }, set: async (level: number, answers: boolean) => void options.volumes?.levels.push(`${level}${answers ? "" : " alert"}`) } }),
@@ -609,4 +612,39 @@ test("what's new isn't said in guest mode or bedtime, and waits", { timeout: 5_0
     assert.equal(news.told, 0, mode);
     await chat.end();
   }
+});
+
+test("with JARVIS_CANT_DO on, an answer that says he can't is kept with what was asked, read back by his code, and cleared by Phil", { timeout: 5_000 }, async () => {
+  const kept: CantDo[] = [];
+  const chat = morningChat({ cantDo: kept, reply: "I can't stop it from here. That may be the hub's morning." });
+  await settled();
+  await chat.type("Stop saying time to get up");
+  assert.deepEqual(kept.map((entry) => [entry.kind, entry.asked, entry.said]), [["cant", "Stop saying time to get up", "I can't stop it from here."]]);
+  assert.equal(kept[0].at, "2026-11-30T06:45:00.000Z");
+  chat.finishAll();
+  await chat.say("Hey Jarvis, what couldn't you do?");
+  assert.ok(chat.output().includes(`Jarvis: This week, 1 thing I couldn't do: "Stop saying time to get up", once. Ask me how I could improve to talk about fixing them.\n`), chat.output());
+  chat.finishAll();
+  await chat.type("How could you improve?");
+  const improve = chat.asked.at(-1) ?? "";
+  assert.ok(improve.startsWith('normal: Phil asks: "How could you improve?". Below is your own can\'t-do list from the last 30 days'), improve);
+  assert.ok(improve.includes('- once, last 2026-11-30 06:45: Phil asked "Stop saying time to get up", and I couldn\'t do it (you said "I can\'t stop it from here.")'), improve);
+  assert.equal(kept.length, 1, "the made-up question isn't kept, even though the answer says can't");
+  chat.finishAll();
+  await chat.say("Clear the can't-do list");
+  assert.ok(chat.output().includes(`Jarvis: ${clearedCantDoSay}\n`));
+  assert.equal(kept.length, 0);
+  await chat.end();
+});
+
+test("nothing goes on the can't-do list in guest mode", { timeout: 5_000 }, async () => {
+  const kept: CantDo[] = [];
+  const chat = morningChat({ cantDo: kept, modes: true, guest: true, reply: "I can't do that." });
+  await settled();
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  chat.finishAll();
+  await settled();
+  await chat.type("Open the garage");
+  assert.equal(kept.length, 0);
+  await chat.end();
 });

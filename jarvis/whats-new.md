@@ -14,3 +14,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-03 JARVIS_MISSED: You can ask me what you missed.
 - 2026-12-03 JARVIS_CLOSE_LOOP: When I change something, I say what changed and how to undo it.
 - 2026-12-03 JARVIS_WHATS_NEW: You can ask me what's new, and I'll tell you after each update.
+- 2026-12-03 JARVIS_CANT_DO: I keep a list of what I couldn't do. Ask me what I couldn't do, or how I could improve.

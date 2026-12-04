@@ -813,3 +813,9 @@ test("JARVIS_WHATS_NEW is off unless set to on, and anything else stops Jarvis",
   assert.equal(readConfig({ ...base, JARVIS_WHATS_NEW: "on" }).whatsNew, true);
   assert.throws(() => readConfig({ ...base, JARVIS_WHATS_NEW: "sometimes" }), /JARVIS_WHATS_NEW must be on or off, not "sometimes"/);
 });
+
+test("JARVIS_CANT_DO is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).cantDo, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_CANT_DO: "on" }).cantDo, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_CANT_DO: "yes" }), /JARVIS_CANT_DO must be on or off, not "yes"/);
+});
