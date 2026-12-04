@@ -587,3 +587,19 @@ test("the event reader skips blocks with no data line", () => {
   read(": keep-alive\n\nevent: ping\n\n");
   assert.deepEqual(events, []);
 });
+
+test("asks for an effort only when one is given, as output_config's effort, and changes nothing else", async () => {
+  const fetchMock = fakeApi([...opening, textDelta("Hi."), ...closing]);
+  await askDirect(request({ effort: "low" }));
+  assert.deepEqual(JSON.parse(String(fetchMock.mock.calls[0].arguments[1]?.body)), {
+    model: "claude-haiku-5-5",
+    max_tokens: 300,
+    system: "Be brief.",
+    stream: true,
+    messages: [{ role: "user", content: "Hello?" }],
+    output_config: { effort: "low" },
+  });
+  const plain = fakeApi([...opening, textDelta("Hi."), ...closing]);
+  await askDirect(request());
+  assert.equal("output_config" in JSON.parse(String(plain.mock.calls[0].arguments[1]?.body)), false);
+});

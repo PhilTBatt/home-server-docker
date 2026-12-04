@@ -51,6 +51,8 @@ export function switchesOf(config: Config): Switches {
     JARVIS_MUSIC_BARS: onOff(config.musicBars === true),
     JARVIS_WEB: config.web,
     JARVIS_WEB_LOG: onOff(config.webLog),
+    JARVIS_EFFORT: config.effort ?? "off",
+    JARVIS_SKIP_THINKING: onOff(config.skipThinking === true),
     JARVIS_WEB_AFTER_OUTSIDE: config.webAfterOutside ?? "off",
     JARVIS_SPEND: onOff(config.spend !== null),
     JARVIS_EXPLAIN: onOff(config.explain === true),

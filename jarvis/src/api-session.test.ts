@@ -1011,3 +1011,14 @@ test("a tool is announced before it runs and before the next tool in the same re
   await startApiSession({ ...settings, tools }, send).ask("Plan my day", { tool: (name) => events.push(`heard ${name}`) });
   assert.deepEqual(events, ["heard get_calendar", "run get_calendar", "heard look_up", "run look_up", "heard look_up", "run look_up"]);
 });
+
+test("JARVIS_EFFORT and JARVIS_SKIP_THINKING reach the request, and with neither set it's as before", async () => {
+  const { send, requests } = recorder([async () => reply("Hi.")]);
+  await startApiSession({ ...settings, effort: "high", skipThinking: true }, send).ask("Hello?");
+  assert.equal(requests[0].effort, "high");
+  assert.equal(requests[0].thinkingOff, true);
+  const plain = recorder([async () => reply("Hi.")]);
+  await startApiSession(settings, plain.send).ask("Hello?");
+  assert.equal("effort" in plain.requests[0], false);
+  assert.equal(plain.requests[0].thinkingOff, false);
+});

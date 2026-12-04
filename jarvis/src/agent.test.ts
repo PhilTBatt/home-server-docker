@@ -1083,3 +1083,22 @@ test("with JARVIS_PLACES on, the engine may read get_places with nothing asked a
   assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__get_day_map"));
   assert.deepEqual(plain.mcpServers?.hub?.type === "stdio" ? plain.mcpServers.hub.env : null, { MCP_ACTIONS: "off" });
 });
+
+test("JARVIS_EFFORT reaches the Agent SDK's options as effort, and only when it's set", () => {
+  assert.equal(agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, effort: "low" }).effort, "low");
+  assert.equal("effort" in agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {} }), false);
+});
+
+test("Jarvis hands JARVIS_EFFORT and JARVIS_SKIP_THINKING to both engines and to the answer log", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.equal(source.split("...(config.effort === undefined ? {} : { effort: config.effort })").length - 1, 3);
+  assert.equal(source.split("...(config.skipThinking === true ? { skipThinking: true } : {})").length - 1, 3);
+  assert.match(source, /thinkingHistory: config\.thinkingHistory,\n\s+\.\.\.\(config\.effort === undefined \? \{\} : \{ effort: config\.effort \}\),\n\s+\.\.\.\(config\.skipThinking === true \? \{ skipThinking: true \} : \{\}\),/);
+  assert.match(source, /\.\.\.\(guest \? \{ brain: false \} : \{\}\), \.\.\.\(config\.effort === undefined \? \{\} : \{ effort: config\.effort \}\), \.\.\.\(config\.skipThinking === true \? \{ skipThinking: true \} : \{\}\) \}\);/);
+});
+
+test("JARVIS_SKIP_THINKING reaches the Agent SDK's options as thinking disabled, and only when it's on", () => {
+  assert.deepEqual(agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, skipThinking: true }).thinking, { type: "disabled" });
+  for (const skipThinking of [undefined, false]) assert.equal("thinking" in agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, ...(skipThinking === undefined ? {} : { skipThinking }) }), false);
+});

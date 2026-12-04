@@ -1,4 +1,5 @@
 import type { Answer } from "./timing.js";
+import type { Effort } from "./config.js";
 
 export const messagesUrl = "https://api.anthropic.com/v1/messages";
 
@@ -24,6 +25,7 @@ export type DirectRequest = {
   tools?: ToolDefinition[];
   maxTokens: number;
   thinkingOff: boolean;
+  effort?: Effort;
   cache?: boolean;
   now: () => number;
   timeoutMs?: number;
@@ -94,6 +96,7 @@ function requestBody(request: DirectRequest): string {
   };
   if (request.tools !== undefined && request.tools.length > 0) body.tools = request.tools;
   if (request.thinkingOff) body.thinking = { type: "disabled" };
+  if (request.effort !== undefined) body.output_config = { effort: request.effort };
   if (request.cache) body.cache_control = { type: "ephemeral" };
   return JSON.stringify(body);
 }

@@ -1,5 +1,5 @@
 import { logVersion, type LogLine, type LookUpLogLine, type NewChatLine, type Rating, type RatingLine, type SpeechLine } from "./answer-log.js";
-import { chatModes, engines, hubActionsModes, hubToolsModes, kokoroSpeeds, lengthHintModes, liveFactsModes, personaNamePattern, sessionNotesModes, speechBundleModes, speechStarts, speechStops, spokenStyleModes, thinkingHistories, voiceModes, type ChatMode, type Engine, type HubActionsMode, type HubToolsMode, type LengthHints, type LiveFactsMode, type SessionNotesMode, type SpeechBundleMode, type SpeechStart, type SpeechStop, type SpokenStyleMode, type ThinkingHistory, type VoiceMode } from "./config.js";
+import { chatModes, effortChoices, engines, hubActionsModes, hubToolsModes, kokoroSpeeds, lengthHintModes, liveFactsModes, personaNamePattern, sessionNotesModes, speechBundleModes, speechStarts, speechStops, spokenStyleModes, thinkingHistories, voiceModes, type ChatMode, type Effort, type Engine, type HubActionsMode, type HubToolsMode, type LengthHints, type LiveFactsMode, type SessionNotesMode, type SpeechBundleMode, type SpeechStart, type SpeechStop, type SpokenStyleMode, type ThinkingHistory, type VoiceMode } from "./config.js";
 import { isLookUpLine, lookUpReport } from "./look-up-report.js";
 import { afterOutsideModes, type AfterOutside } from "./look-up-tool.js";
 import { seconds, summarise } from "./timing.js";
@@ -26,6 +26,8 @@ export type Group = {
   liveFacts: LiveFactsMode;
   guest: boolean;
   webAfterOutside: AfterOutside;
+  effort: Effort | "default";
+  skipThinking: boolean;
   lines: LogLine[];
 };
 
@@ -82,6 +84,8 @@ export function isLogLine(value: unknown): value is LogLine {
     numberFields.every((field) => isNumberOrNull(line[field])) &&
     laterNumberFields.every((field) => line[field] === undefined || isNumberOrNull(line[field])) &&
     (line.webAfterOutside === undefined || line.webAfterOutside === "ask" || line.webAfterOutside === "block") &&
+    (line.effort === undefined || (line.effort !== "off" && (effortChoices as readonly unknown[]).includes(line.effort))) &&
+    (line.skipThinking === undefined || line.skipThinking === true) &&
     outsideFields.every((field) => line[field] === undefined || (Number.isInteger(line[field]) && (line[field] as number) >= 0)) &&
     (line.recovered === null || typeof line.recovered === "boolean") &&
     (line.spokeFirst === undefined || line.spokeFirst === null || typeof line.spokeFirst === "boolean") &&
@@ -180,14 +184,14 @@ function settingName(engine: Engine, thinking: ThinkingHistory | null): string {
   return thinking === null ? "API" : `API, ${thinking}`;
 }
 
-function order(group: Group): [number, number, string, number, number, number, number, number, number, number, number, number, number, number, string, number, number, number] {
-  return [engines.indexOf(group.engine), group.thinking === null ? -1 : thinkingHistories.indexOf(group.thinking), group.model, chatModes.indexOf(group.chats), lengthHintModes.indexOf(group.lengthHints), hubToolsModes.indexOf(group.hubTools), hubActionsModes.indexOf(group.hubActions), sessionNotesModes.indexOf(group.sessionNotes), voiceModes.indexOf(group.voice), group.kokoroSpeed === null ? -2 : group.kokoroSpeed === "not logged" ? -1 : group.kokoroSpeed, group.speechStart === null ? -1 : speechStarts.indexOf(group.speechStart), group.speechStop === null ? -1 : speechStops.indexOf(group.speechStop), group.speechBundle === null ? -1 : speechBundleModes.indexOf(group.speechBundle), group.spokenStyle === null ? -1 : spokenStyleModes.indexOf(group.spokenStyle), group.persona === "off" ? "" : group.persona, liveFactsModes.indexOf(group.liveFacts), group.guest ? 1 : 0, afterOutsideModes.indexOf(group.webAfterOutside)];
+function order(group: Group): [number, number, string, number, number, number, number, number, number, number, number, number, number, number, string, number, number, number, number, number] {
+  return [engines.indexOf(group.engine), group.thinking === null ? -1 : thinkingHistories.indexOf(group.thinking), group.model, chatModes.indexOf(group.chats), lengthHintModes.indexOf(group.lengthHints), hubToolsModes.indexOf(group.hubTools), hubActionsModes.indexOf(group.hubActions), sessionNotesModes.indexOf(group.sessionNotes), voiceModes.indexOf(group.voice), group.kokoroSpeed === null ? -2 : group.kokoroSpeed === "not logged" ? -1 : group.kokoroSpeed, group.speechStart === null ? -1 : speechStarts.indexOf(group.speechStart), group.speechStop === null ? -1 : speechStops.indexOf(group.speechStop), group.speechBundle === null ? -1 : speechBundleModes.indexOf(group.speechBundle), group.spokenStyle === null ? -1 : spokenStyleModes.indexOf(group.spokenStyle), group.persona === "off" ? "" : group.persona, liveFactsModes.indexOf(group.liveFacts), group.guest ? 1 : 0, afterOutsideModes.indexOf(group.webAfterOutside), group.effort === "default" ? 0 : effortChoices.indexOf(group.effort), group.skipThinking ? 1 : 0];
 }
 
 function compareGroups(a: Group, b: Group): number {
-  const [engineA, thinkingA, modelA, chatsA, hintsA, hubA, actionsA, notesA, voiceA, speedA, startA, stopA, bundleA, styleA, personaA, factsA, guestA, outsideA] = order(a);
-  const [engineB, thinkingB, modelB, chatsB, hintsB, hubB, actionsB, notesB, voiceB, speedB, startB, stopB, bundleB, styleB, personaB, factsB, guestB, outsideB] = order(b);
-  return engineA - engineB || thinkingA - thinkingB || (modelA < modelB ? -1 : modelA > modelB ? 1 : 0) || chatsA - chatsB || hintsA - hintsB || hubA - hubB || actionsA - actionsB || notesA - notesB || voiceA - voiceB || speedA - speedB || startA - startB || stopA - stopB || bundleA - bundleB || styleA - styleB || (personaA < personaB ? -1 : personaA > personaB ? 1 : 0) || factsA - factsB || guestA - guestB || outsideA - outsideB;
+  const [engineA, thinkingA, modelA, chatsA, hintsA, hubA, actionsA, notesA, voiceA, speedA, startA, stopA, bundleA, styleA, personaA, factsA, guestA, outsideA, effortA, skipA] = order(a);
+  const [engineB, thinkingB, modelB, chatsB, hintsB, hubB, actionsB, notesB, voiceB, speedB, startB, stopB, bundleB, styleB, personaB, factsB, guestB, outsideB, effortB, skipB] = order(b);
+  return engineA - engineB || thinkingA - thinkingB || (modelA < modelB ? -1 : modelA > modelB ? 1 : 0) || chatsA - chatsB || hintsA - hintsB || hubA - hubB || actionsA - actionsB || notesA - notesB || voiceA - voiceB || speedA - speedB || startA - startB || stopA - stopB || bundleA - bundleB || styleA - styleB || (personaA < personaB ? -1 : personaA > personaB ? 1 : 0) || factsA - factsB || guestA - guestB || outsideA - outsideB || effortA - effortB || skipA - skipB;
 }
 
 const chatNames: Record<ChatMode, string> = { fresh: "fresh", resume: "resumed" };
@@ -223,8 +227,10 @@ export function groupLines(lines: LogLine[]): Group[] {
     const liveFacts = line.liveFacts ?? "off";
     const guest = line.guest === true;
     const webAfterOutside = line.webAfterOutside ?? "off";
-    const key = JSON.stringify([line.engine, thinking, line.model, chats, lengthHints, hubTools, hubActions, sessionNotes, voice, kokoroSpeed, speechStart, speechStop, speechBundle, spokenStyle, persona, liveFacts, guest, webAfterOutside]);
-    const group = groups.get(key) ?? { label: "", engine: line.engine, thinking, model: line.model, chats, lengthHints, hubTools, hubActions, sessionNotes, voice, kokoroSpeed, speechStart, speechStop, speechBundle, spokenStyle, persona, liveFacts, guest, webAfterOutside, lines: [] };
+    const effort = line.effort ?? "default";
+    const skipThinking = line.skipThinking === true;
+    const key = JSON.stringify([line.engine, thinking, line.model, chats, lengthHints, hubTools, hubActions, sessionNotes, voice, kokoroSpeed, speechStart, speechStop, speechBundle, spokenStyle, persona, liveFacts, guest, webAfterOutside, effort, skipThinking]);
+    const group = groups.get(key) ?? { label: "", engine: line.engine, thinking, model: line.model, chats, lengthHints, hubTools, hubActions, sessionNotes, voice, kokoroSpeed, speechStart, speechStop, speechBundle, spokenStyle, persona, liveFacts, guest, webAfterOutside, effort, skipThinking, lines: [] };
     group.lines.push(line);
     groups.set(key, group);
   }
@@ -243,6 +249,8 @@ export function groupLines(lines: LogLine[]): Group[] {
   const personaSettings = new Set(lines.map((line) => line.persona ?? "off"));
   const factsSettings = new Set(lines.map((line) => line.liveFacts ?? "off"));
   const outsideSettings = new Set(lines.map((line) => line.webAfterOutside ?? "off"));
+  const effortSettings = new Set(lines.map((line) => line.effort ?? "default"));
+  const skipSettings = new Set(lines.map((line) => line.skipThinking === true));
   const label = (group: Group) => {
     const parts = [
       settingName(group.engine, group.thinking),
@@ -261,6 +269,8 @@ export function groupLines(lines: LogLine[]): Group[] {
       ...(factsSettings.size > 1 ? [factsNames[group.liveFacts]] : []),
       ...(group.guest ? ["guests"] : []),
       ...(outsideSettings.size > 1 ? [outsideNames[group.webAfterOutside]] : []),
+      ...(effortSettings.size > 1 ? [group.effort === "default" ? "default effort" : `effort ${group.effort}`] : []),
+      ...(skipSettings.size > 1 ? [group.skipThinking ? "thinking skipped" : "thinking as usual"] : []),
     ];
     const name = parts.join(", ");
     return models.size > 1 ? `${name} (${group.model})` : name;

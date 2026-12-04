@@ -4,6 +4,7 @@ import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.
 import type { Answer } from "./timing.js";
 import { sdkLookUpTool, webServerName } from "./look-up-tool.js";
 import { pageServerName, sdkPageTool } from "./wall-page.js";
+import type { Effort } from "./config.js";
 
 export const closedMessage = "The agent was closed";
 
@@ -23,6 +24,8 @@ export type AgentSettings = {
   web?: McpSdkServerConfigWithInstance;
   pages?: McpSdkServerConfigWithInstance;
   brain?: boolean;
+  effort?: Effort;
+  skipThinking?: boolean;
 };
 
 export const privacyEnv = { DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1" };
@@ -92,6 +95,8 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
     strictMcpConfig: true,
     title: "Jarvis",
     includePartialMessages: true,
+    ...(settings.effort === undefined ? {} : { effort: settings.effort }),
+    ...(settings.skipThinking === true ? { thinking: { type: "disabled" as const } } : {}),
     env: withHubToken({ ...(settings.env ?? process.env), ...privacyEnv, ...(settings.savedChats === undefined ? {} : { CLAUDE_CONFIG_DIR: settings.savedChats }) }, settings.hub),
     ...(settings.hub === undefined && settings.web === undefined && settings.pages === undefined
       ? {}

@@ -72,7 +72,7 @@ test("JARVIS_PAGES_WEB is off unless on, needs JARVIS_PAGES, refuses anything el
   for (const value of ["yes", "On", "auto"]) assert.throws(() => readConfig({ ...pages, JARVIS_PAGES_WEB: value }), { message: `JARVIS_PAGES_WEB must be on or off, not "${value}"` }, value);
   assert.equal(switchesOf(readConfig(base)).JARVIS_PAGES_WEB, "off");
   assert.equal(switchesOf(readConfig({ ...pages, JARVIS_PAGES_WEB: "on" })).JARVIS_PAGES_WEB, "on");
-  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 54);
+  assert.equal(Object.keys(switchesOf(readConfig(base))).length, 56);
 });
 
 test("make_wall_page is his only with the switch on: one in-process server and one allowed tool for the Agent SDK, one tool for the plain API engine, and nothing else changes", () => {
@@ -107,7 +107,7 @@ test("make_wall_page is his only with the switch on: one in-process server and o
 
 test("a guest chat never gets the tool, its server or its line, and he reads the rules with it only while pages can work", () => {
   assert.match(jarvisSource, /tools: withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage, pageGate\),/);
-  assert.match(jarvisSource, /pages: guest \|\| pageMaker === undefined \? undefined : pageServer\(pageMaker, recordPage\)/);
+  assert.match(jarvisSource, /pages: guest \|\| pageMaker === undefined \? undefined : pageServer\(pageMaker, recordPage, pageGate\)/);
   assert.match(jarvisSource, /factsChange: withPageLine\(.*, guest \? undefined : pageMaker\),/);
   assert.match(jarvisSource, /const pagesOn = config\.pages === true && pagesWhy === null;/);
   assert.match(jarvisSource, /const wallRules = config\.canvas === true \? rulesFor\(await readWallRules\(\), pagesOn\) : null;/);

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import type { ChatMode, Engine, HubActionsMode, HubToolsMode, LengthHints, LiveFactsMode, SessionNotesMode, SpeechBundleMode, SpeechStart, SpeechStop, SpokenStyleMode, ThinkingHistory, VoiceMode } from "./config.js";
+import type { ChatMode, Effort, Engine, HubActionsMode, HubToolsMode, LengthHints, LiveFactsMode, SessionNotesMode, SpeechBundleMode, SpeechStart, SpeechStop, SpokenStyleMode, ThinkingHistory, VoiceMode } from "./config.js";
 import type { Ender } from "./ears-client.js";
 import type { LookUpNumbers } from "./look-up-log.js";
 import type { AfterOutside, OutsideCounts } from "./look-up-tool.js";
@@ -86,6 +86,8 @@ export type LogContext = {
   liveFacts: LiveFactsMode;
   guest?: boolean;
   webAfterOutside?: AfterOutside;
+  effort?: Effort;
+  skipThinking?: boolean;
 };
 
 export type LogLine = {
@@ -111,6 +113,8 @@ export type LogLine = {
   liveFacts?: LiveFactsMode;
   guest?: true;
   webAfterOutside?: "ask" | "block";
+  effort?: Effort;
+  skipThinking?: true;
   ok: boolean;
   error: string | null;
   firstWordsMs: number | null;
@@ -193,6 +197,8 @@ export function logLine(context: LogContext, chat: string, question: number, at:
     liveFacts: context.liveFacts,
     ...(context.guest === true ? { guest: true as const } : {}),
     ...(context.webAfterOutside === "ask" || context.webAfterOutside === "block" ? { webAfterOutside: context.webAfterOutside } : {}),
+    ...(context.effort === undefined ? {} : { effort: context.effort }),
+    ...(context.skipThinking === true ? { skipThinking: true as const } : {}),
     ok: answer !== null,
     error: "error" in outcome ? errorKind(outcome.error) : null,
     firstWordsMs: wholeMs(answer?.firstWordsMs ?? null),

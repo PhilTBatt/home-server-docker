@@ -1,7 +1,7 @@
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { BrainTools, ToolOutcome } from "./brain-tools.js";
 import { askDirect, type AssistantBlock, type DirectAnswer, type DirectRequest, type ToolResultBlock, type ToolUseBlock, type Turn } from "./direct.js";
-import type { ThinkingHistory } from "./config.js";
+import type { Effort, ThinkingHistory } from "./config.js";
 import { notDoneNote } from "./hub-tools.js";
 import { answerCost, pricesPerMTok } from "./prices.js";
 import type { Answer, AnswerStats } from "./timing.js";
@@ -18,6 +18,8 @@ export type ApiSettings = {
   now: () => number;
   tools?: BrainTools;
   thinkingHistory?: ThinkingHistory;
+  effort?: Effort;
+  skipThinking?: boolean;
   retryMs?: number;
   history?: Turn[];
   save?: (history: Turn[], size: number | null) => Promise<string | null>;
@@ -131,7 +133,8 @@ export function startApiSession(settings: ApiSettings, send: SendRequest = askDi
         tools: settings.tools?.definitions,
         maxTokens: settings.maxTokens,
         timeoutMs: settings.timeoutMs,
-        thinkingOff: false,
+        thinkingOff: settings.skipThinking === true,
+        ...(settings.effort === undefined ? {} : { effort: settings.effort }),
         cache: true,
         now: settings.now,
         signal: stopping.signal,

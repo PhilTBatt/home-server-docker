@@ -608,3 +608,14 @@ test("Jarvis gives the answer log the look-up tool's counts, or with look-ups of
   assert.match(source, /costSoFar: \(\) => chat\.costUsd\(\),\n\s+\.\.\.\(outsideText === undefined \? \{\} : \{ outside: \(\) => outsideText\.outsideCounts\(\) \}\),/);
   assert.match(source, /const outsideText = lookUpTool \?\? pagesOutside;/);
 });
+
+test("each answer notes the effort and skipped thinking only when they're set, so the summariser can split by them", () => {
+  const at = new Date("2026-12-02T01:00:00Z");
+  const failed: Outcome = { error: "no" };
+  const plain = logLine(apiKeep, "c", 1, at, failed);
+  assert.equal("effort" in plain, false);
+  assert.equal("skipThinking" in plain, false);
+  const set = logLine({ ...apiKeep, effort: "low", skipThinking: true }, "c", 1, at, failed);
+  assert.deepEqual([set.effort, set.skipThinking], ["low", true]);
+  assert.equal("skipThinking" in logLine({ ...apiKeep, skipThinking: false }, "c", 1, at, failed), false);
+});

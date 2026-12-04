@@ -735,3 +735,17 @@ test("JARVIS_WEB_AFTER_OUTSIDE is left out unless it's ask or block, which need 
   }
   assert.equal(readConfig({ ...pagesWeb, JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "block" }).webAfterOutside, "block");
 });
+
+test("JARVIS_EFFORT is left out unless it's low, medium or high, and anything else stops Jarvis saying what it must be", () => {
+  for (const value of [undefined, "", "off", " off "]) assert.equal("effort" in readConfig({ ...base, JARVIS_EFFORT: value }), false);
+  for (const value of ["low", "medium", " high "]) assert.equal(readConfig({ ...base, JARVIS_EFFORT: value }).effort, value.trim());
+  for (const value of ["max", "xhigh", "Low", "on", "adaptive"]) assert.throws(() => readConfig({ ...base, JARVIS_EFFORT: value }), { message: `JARVIS_EFFORT must be off, low, medium or high, not "${value}"` });
+});
+
+test("JARVIS_SKIP_THINKING is left out unless it's on, with either engine", () => {
+  for (const engine of [undefined, "sdk", "api"]) {
+    for (const value of [undefined, "", "off"]) assert.equal("skipThinking" in readConfig({ ...base, JARVIS_ENGINE: engine, JARVIS_SKIP_THINKING: value }), false);
+    assert.equal(readConfig({ ...base, JARVIS_ENGINE: engine, JARVIS_SKIP_THINKING: " on " }).skipThinking, true);
+  }
+  for (const value of ["yes", "On", "true"]) assert.throws(() => readConfig({ ...base, JARVIS_ENGINE: "api", JARVIS_SKIP_THINKING: value }), { message: `JARVIS_SKIP_THINKING must be on or off, not "${value}"` });
+});

@@ -924,3 +924,18 @@ test("answers are grouped by the look-up setting after outside text, named only 
   assert.deepEqual(rowOf(report, "Look-ups and web pages after outside text: asked, yes, refused"), ["-", "2, 1, 2", "0, 0, 1"]);
   assert.deepEqual(rowOf(compareReport({ lines: [line(), line()], skipped: 0 }), ""), ["API, keep"], "with one setting it isn't named");
 });
+
+test("a line's effort and skipped thinking are checked: low, medium or high, and only true", () => {
+  for (const effort of ["low", "medium", "high"] as const) assert.equal(isLogLine(line({ effort })), true, effort);
+  for (const effort of ["off", "max", "Low", null, 1]) assert.equal(isLogLine({ ...line(), effort }), false, String(effort));
+  assert.equal(isLogLine(line({ skipThinking: true })), true);
+  for (const skipThinking of [false, "true", null]) assert.equal(isLogLine({ ...line(), skipThinking }), false, String(skipThinking));
+});
+
+test("answers are grouped by effort and by skipped thinking, each named only when it differs", () => {
+  const lines = [line(), line({ effort: "low" }), line({ effort: "low", skipThinking: true }), line({ effort: "high" })];
+  assert.deepEqual(groupLines(lines).map((group) => [group.effort, group.skipThinking, group.lines.length]), [["default", false, 1], ["low", false, 1], ["low", true, 1], ["high", false, 1]]);
+  assert.deepEqual(rowOf(compareReport({ lines, skipped: 0 }), ""), ["API, keep, default effort, thinking as usual", "API, keep, effort low, thinking as usual", "API, keep, effort low, thinking skipped", "API, keep, effort high, thinking as usual"]);
+  assert.deepEqual(rowOf(compareReport({ lines: [line({ effort: "medium" }), line()], skipped: 0 }), ""), ["API, keep, default effort", "API, keep, effort medium"]);
+  assert.deepEqual(rowOf(compareReport({ lines: [line({ effort: "medium" }), line({ effort: "medium" })], skipped: 0 }), ""), ["API, keep"]);
+});
