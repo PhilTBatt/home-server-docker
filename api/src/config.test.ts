@@ -1026,7 +1026,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage, departures, map, trams\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage, departures, map, trams, trainrun\)/);
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
@@ -1664,6 +1664,18 @@ test("PLANES is left out unless set to on, isn't a switch chore, reads home's pl
   assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST: "on", FORECAST_LATITUDE: "north", FORECAST_LONGITUDE: "2" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
   assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "1", FORECAST_LONGITUDE: "2", PLANES_RADIUS_KM: "100" }), { message: "Settings in api/.env with a value that isn't allowed: PLANES_RADIUS_KM (how far from home to show planes, a whole number of kilometres from 5 to 40, like 20)" });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PLANES: value }), { message: "Settings in api/.env with a value that isn't allowed: PLANES (off or on)" }, value);
+});
+
+test("TRAIN_EXPLORER is left out unless set to on, isn't a switch chore, needs RTT_TOKEN unless TRAIN_EXPLORER_STANDIN is on, and RTT_TOKEN_KIND is access unless set", () => {
+  assert.ok(!("trainExplorer" in readConfig(complete)), "left out, the config is as it was");
+  assert.ok(!("trainExplorer" in readConfig({ ...complete, TRAIN_EXPLORER: "off", TRAIN_EXPLORER_STANDIN: "off", RTT_TOKEN: "made-up-rtt-token-0123456789" })), "nothing else is used while it's off");
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).trainExplorer, { standIn: true, token: "", tokenKind: "access" });
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "off", RTT_TOKEN: "made-up-rtt-token-0123456789", RTT_TOKEN_KIND: "refresh" }).trainExplorer, { standIn: false, token: "made-up-rtt-token-0123456789", tokenKind: "refresh" });
+  assert.equal(Object.keys(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!Object.values(switchKeys).includes("TRAIN_EXPLORER") && !Object.values(switchKeys).includes("TRAIN_EXPLORER_STANDIN"));
+  assert.throws(() => readConfig({ ...complete, TRAIN_EXPLORER: "on" }), { message: "Missing settings in api/.env: RTT_TOKEN (or TRAIN_EXPLORER_STANDIN=on to use the stand-in until the key comes)" });
+  assert.throws(() => readConfig({ ...complete, TRAIN_EXPLORER_STANDIN: "on" }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_EXPLORER_STANDIN (on needs TRAIN_EXPLORER=on too)" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, TRAIN_EXPLORER: value }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_EXPLORER (off or on)" }, value);
 });
 
 test("OFFICE_DAYS is empty by default, so nothing changes; set, it's kept in the week's order, and lets TRAIN_ALERT_DAYS be left out", () => {

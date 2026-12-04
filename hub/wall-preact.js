@@ -28,6 +28,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawMum: (box: HTMLElement, view: MumView) => void, forgetMum: (box: HTMLElement) => void }} MumDrawer
  * @typedef {import("./wall-goodnight.js").GoodnightView} GoodnightView
  * @typedef {{ drawGoodnight: (box: HTMLElement, view: GoodnightView) => void, forgetGoodnight: (box: HTMLElement) => void }} GoodnightDrawer
+ * @typedef {{ drawTrainRun: (box: HTMLElement, view: import("./wall-trainrun.js").TrainRunView) => void, forgetTrainRun: (box: HTMLElement) => void }} TrainRunDrawer
  * @typedef {import("./wall-diagnostics.js").DiagnosticsView} DiagnosticsView
  * @typedef {{ drawDiagnostics: (box: HTMLElement, view: DiagnosticsView) => void, forgetDiagnostics: (box: HTMLElement) => void }} DiagnosticsDrawer
  * @typedef {{ drawRoomTwin: (box: HTMLElement, view: import("./room-twin.js").RoomWallView) => void, forgetRoomTwin: (box: HTMLElement) => void }} RoomDrawer
@@ -363,4 +364,12 @@ export function isGeoDrawer(views) {
  */
 export function isTramRadarDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawTramRadar?: unknown }} */ (views).drawTramRadar) === "function" && typeof (/** @type {{ forgetTramRadar?: unknown }} */ (views).forgetTramRadar) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is TrainRunDrawer}
+ */
+export function isTrainRunDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawTrainRun?: unknown }} */ (views).drawTrainRun) === "function" && typeof (/** @type {{ forgetTrainRun?: unknown }} */ (views).forgetTrainRun) === "function";
 }

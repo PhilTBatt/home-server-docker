@@ -4170,3 +4170,125 @@ dialog::backdrop {
   align-self: flex-start;
   margin-top: 6px;
 }
+
+.txc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.txc-row,
+.txc-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.txc-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+#txc-run[hidden] {
+  display: none;
+}
+
+.txc-title {
+  margin: 12px 0 0;
+  font-size: 1.05rem;
+}
+
+.txc-where {
+  margin: 6px 0;
+  color: var(--yellow);
+}
+
+.txc-stops {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0 0 0 22px;
+  border-left: 2px solid var(--line);
+}
+
+.txc-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 2px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.txc-stop::before {
+  content: "";
+  position: absolute;
+  left: -29px;
+  top: 11px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--ground);
+}
+
+.txc-name {
+  overflow-wrap: anywhere;
+}
+
+.txc-booked,
+.txc-expected {
+  font-family: var(--mono);
+}
+
+.txc-platform {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.txc-past {
+  opacity: 0.55;
+}
+
+.txc-past::before {
+  background: var(--accent);
+}
+
+.txc-asked .txc-name {
+  font-weight: 700;
+}
+
+.txc-cancelled .txc-name,
+.txc-cancelled .txc-booked {
+  text-decoration: line-through;
+  color: var(--warm);
+}
+
+.txc-dot-at::before,
+.txc-dot-after::after {
+  content: "";
+  position: absolute;
+  left: -32px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 10px rgba(245, 213, 71, 0.6);
+  border: none;
+}
+
+.txc-dot-at::before {
+  top: 8px;
+}
+
+.txc-dot-after::after {
+  bottom: -9px;
+}
+
+.txc-credit {
+  color: var(--muted);
+}

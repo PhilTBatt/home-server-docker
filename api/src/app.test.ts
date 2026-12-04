@@ -3419,3 +3419,29 @@ test("with STATION_BOARDS off /stations is a 404 and the departures page isn't l
   assert.equal((await on.inject({ method: "POST", url: "/stations/show", ...wall, payload: { station: "GGG" } })).statusCode, 401, "the wall's token can't put a board up");
   assert.deepEqual(asked, ["https://api1.raildata.org.uk/test-board/GGG?numRows=10", "https://api1.raildata.org.uk/test-board/AAA?numRows=10"], "each board asked once, then kept");
 });
+
+test("with TRAIN_EXPLORER off its routes are 404s, the page isn't listed and nothing is asked; on with the stand-in, the hub's token reads a train's run, the wall's can't, and the wall gets it only while its page is open", async () => {
+  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
+  const preactOn = { ...config, wall: { ...config.wall, preact: true as const } };
+  const wall = { cookies: { wall_token: wallToken } };
+  const off = await buildRealApp({ logger: false, config: preactOn, wallSources: sources });
+  assert.equal((await off.inject({ method: "GET", url: "/train-explorer/run?from=XAC&at=12:33", headers: goodHeader })).statusCode, 404);
+  assert.equal((await off.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XAC", at: "12:33" } })).statusCode, 404);
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "trainrun"));
+  assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainExplorer, undefined);
+  const on = await buildRealApp({ logger: false, config: { ...preactOn, trainExplorer: { standIn: true, token: "", tokenKind: "access" } }, wallSources: sources });
+  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainExplorer, true);
+  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/train-explorer/run?from=XAC&at=12:33", ...auth })).statusCode, 401);
+  const read = await on.inject({ method: "GET", url: "/train-explorer/run?from=Alpha%20Central&at=12:33", headers: goodHeader });
+  assert.deepEqual([read.statusCode, read.json().train.departs, read.json().standIn], [200, "12:33", true]);
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "trainrun"), { id: "trainrun", title: "A train's journey", say: ["show me that train again", "show me the train again"], private: false });
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/trainrun", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  assert.equal((await on.inject({ method: "POST", url: "/train-explorer/show", ...wall, payload: { from: "XAC", at: "12:33" } })).statusCode, 401, "the wall's token can't put a train up");
+  const shown = await on.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XAC", at: "12:33", to: "XEB", by: "jarvis" } });
+  assert.deepEqual([shown.statusCode, shown.json()], [200, { shown: true, seconds: 120 }]);
+  const details = (await on.inject({ method: "GET", url: "/wall/pages/trainrun", ...wall })).json().details;
+  assert.deepEqual([details.kind, details.state, details.train.from, details.train.to, details.stops.length], ["trainrun", "ok", "Alpha Central", "Echo Bridge", 6]);
+  const noWall = await buildRealApp({ logger: false, config: { ...config, trainExplorer: { standIn: true, token: "", tokenKind: "access" } }, wallSources: sources });
+  assert.equal((await noWall.inject({ method: "GET", url: "/train-explorer/run?from=XAC&at=12:33", headers: goodHeader })).statusCode, 200, "the run needs no wall");
+  assert.equal((await noWall.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XAC", at: "12:33" } })).statusCode, 404, "putting it up does");
+});

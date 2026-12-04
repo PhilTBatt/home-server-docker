@@ -1,0 +1,129 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { firstShown, isTrainRunPage, lateWords, mostRows, platformOf, rowHeight, rowTop, trainRunView } from "./wall-trainrun.js";
+
+/**
+ * @param {string} name
+ * @param {Partial<import("./wall-trainrun.js").PageStop>} [fields]
+ * @returns {import("./wall-trainrun.js").PageStop}
+ */
+function stop(name, fields = {}) {
+  return { name, arrive: "08:40", depart: "08:41", expected: "08:41", late: 0, actual: false, platform: "1", confirmed: false, changed: false, usual: null, cancelled: false, asked: null, ...fields };
+}
+
+/**
+ * @param {Partial<import("./wall-trainrun.js").TrainRunPage>} [fields]
+ * @returns {import("./wall-trainrun.js").TrainRunPage}
+ */
+function samplePage(fields = {}) {
+  return {
+    kind: "trainrun",
+    state: "ok",
+    why: null,
+    standIn: true,
+    train: { headcode: "2A57", departs: "08:33", from: "Alpha Central", to: "Echo Bridge", destination: "Hotel Halt", cancelled: false, late: 1 },
+    stops: [
+      stop("Alpha Central", { arrive: null, depart: "08:33", expected: "08:34", late: 1, actual: true, confirmed: true, asked: "from" }),
+      stop("Bravo Junction", { arrive: "08:42", depart: "08:43", expected: "08:44", late: 1, actual: true, platform: "2", confirmed: true }),
+      stop("Charlie Parkway", { arrive: "08:50", depart: "08:51", expected: "08:52", late: 1 }),
+      stop("Delta Road", { arrive: "08:57", depart: "08:58", expected: "08:59", late: 1, usual: "2" }),
+      stop("Echo Bridge", { arrive: "09:06", depart: "09:07", expected: "09:07", late: 1, platform: "3", asked: "to" }),
+      stop("Hotel Halt", { arrive: "09:14", depart: null, expected: null, late: null, cancelled: true }),
+    ],
+    where: { kind: "between", stop: 1, next: 2, fraction: 0.5, reported: true, words: "Between Bravo Junction and Charlie Parkway" },
+    weather: { text: "Raining when you get in at 09:07, 7°C", note: "From home's forecast: the hub doesn't know where stations are yet", wet: true, credit: "Weather data by Open-Meteo.com" },
+    reasons: 1,
+    credit: "Made-up trains from the hub's stand-in for Realtime Trains",
+    ...fields,
+  };
+}
+
+test("the page's details are checked strictly before anything is drawn", () => {
+  assert.equal(isTrainRunPage(samplePage()), true);
+  assert.equal(isTrainRunPage(samplePage({ state: "none", train: null, stops: [], where: null, weather: null, reasons: 0, credit: null })), true);
+  const broken = [
+    null,
+    { ...samplePage(), kind: "train" },
+    { ...samplePage(), state: "maybe" },
+    { ...samplePage(), train: null },
+    { ...samplePage(), stops: samplePage().stops.map((one, i) => (i === 0 ? { ...one, platform: "<b>" } : one)) },
+    { ...samplePage(), stops: samplePage().stops.map((one, i) => (i === 0 ? { ...one, expected: "8:34" } : one)) },
+    { ...samplePage(), stops: samplePage().stops.map((one, i) => (i === 0 ? { ...one, name: "" } : one)) },
+    { ...samplePage(), stops: samplePage().stops.map((one, i) => (i === 0 ? { ...one, asked: "via" } : one)) },
+    { ...samplePage(), stops: Array.from({ length: 61 }, () => samplePage().stops[0]) },
+    { ...samplePage(), where: { kind: "between", stop: 9, next: 2, fraction: 0.5, reported: true, words: "x" } },
+    { ...samplePage(), where: { kind: "flying", stop: 1, next: 2, fraction: 0.5, reported: true, words: "x" } },
+    { ...samplePage(), where: { kind: "between", stop: 1, next: 2, fraction: 1.5, reported: true, words: "x" } },
+    { ...samplePage(), reasons: "1" },
+    { ...samplePage(), weather: { text: 5 } },
+    { ...samplePage(), train: { ...samplePage().train, late: "1" } },
+  ];
+  for (const one of broken) assert.equal(isTrainRunPage(one), false, JSON.stringify(one)?.slice(0, 80));
+});
+
+test("the view lists every stop with booked and expected times and platforms, marks where he gets on and off, and puts the dot between stops by the fraction", () => {
+  const view = trainRunView(samplePage());
+  assert.equal(view.kicker, "The 08:33 from Alpha Central");
+  assert.equal(view.title, "to Hotel Halt");
+  assert.deepEqual(view.chips, [{ text: "2A57", tone: "plain" }, { text: "1 min late", tone: "mint" }, { text: "1 reason given", tone: "yellow" }, { text: "Stand-in trains", tone: "accent" }]);
+  assert.deepEqual(view.rows.map((row) => [row.name, row.booked, row.expected, row.platform, row.platformNote, row.tone, row.asked]), [
+    ["Alpha Central", "08:33", "08:34", "1", "", "past", "from"],
+    ["Bravo Junction", "08:43", "08:44", "2", "", "past", null],
+    ["Charlie Parkway", "08:51", "08:52", "1", "not yet confirmed", "later", null],
+    ["Delta Road", "08:58", "08:59", "1", "usually 2", "later", null],
+    ["Echo Bridge", "09:06", "09:07", "3", "not yet confirmed", "later", "to"],
+    ["Hotel Halt", "09:14", "cancelled", "1", "not yet confirmed", "later", null],
+  ]);
+  assert.deepEqual(view.rows.map((row) => row.y), [0, 1, 2, 3, 4, 5].map((k) => rowTop + k * rowHeight));
+  assert.deepEqual(view.dot, { y: rowTop + rowHeight + rowHeight / 2 + rowHeight / 2, kind: "between" });
+  assert.deepEqual(view.line, { top: rowTop + rowHeight / 2, bottom: rowTop + 5 * rowHeight + rowHeight / 2 });
+  assert.deepEqual([view.where, view.whereNote], ["Between Bravo Junction and Charlie Parkway", "From the railway's reports"]);
+  assert.deepEqual([view.platform, view.platformNote], ["1", "at Alpha Central"]);
+  assert.deepEqual([view.arrive, view.arriveNote], ["09:07", "at Echo Bridge, booked 09:06"]);
+  assert.equal(view.weather, "Raining when you get in at 09:07, 7°C");
+  assert.equal(view.wet, true);
+  assert.deepEqual(view.credits, ["Made-up trains from the hub's stand-in for Realtime Trains", "Weather data by Open-Meteo.com"]);
+  assert.equal(trainRunView(samplePage()).key, view.key, "the same details draw the same key, so nothing is redrawn");
+  assert.notEqual(trainRunView(samplePage({ where: { kind: "between", stop: 1, next: 2, fraction: 0.6, reported: true, words: "Between Bravo Junction and Charlie Parkway" } })).key, view.key, "the dot moving redraws");
+});
+
+test("a long run shows twelve stops around the dot, and says how many are above and below", () => {
+  const stops = Array.from({ length: 22 }, (_, i) => stop(`Stop ${i}`, { asked: i === 2 ? "from" : null }));
+  const page = samplePage({ stops, where: { kind: "at", stop: 10, next: null, fraction: 0, reported: true, words: "At Stop 10" } });
+  const view = trainRunView(page);
+  assert.equal(view.rows.length, mostRows);
+  assert.deepEqual([view.rows[0].name, view.earlier, view.later], ["Stop 7", 7, 3]);
+  assert.equal(view.rows.find((row) => row.name === "Stop 10")?.tone, "here");
+  assert.equal(view.dot?.y, rowTop + 3 * rowHeight + rowHeight / 2);
+  assert.equal(firstShown(22, null, 2), 0);
+  assert.equal(firstShown(22, { kind: "at", stop: 21, next: null, fraction: 0, reported: true, words: "" }, 0), 10);
+  assert.equal(firstShown(8, { kind: "at", stop: 7, next: null, fraction: 0, reported: true, words: "" }, 0), 0);
+  const outside = trainRunView(samplePage({ stops, where: { kind: "waiting", stop: 0, next: null, fraction: 0, reported: false, words: "Not left Stop 0 yet" } }));
+  assert.ok(outside.dot !== null && outside.dot.y === rowTop + rowHeight / 2);
+});
+
+test("platforms: a confirmed one stands alone or says changed, an unconfirmed one says so or names the usual one, and none at all shows the usual one", () => {
+  assert.deepEqual(platformOf(stop("x", { confirmed: true })), { platform: "1", note: "" });
+  assert.deepEqual(platformOf(stop("x", { confirmed: true, changed: true })), { platform: "1", note: "changed" });
+  assert.deepEqual(platformOf(stop("x", { usual: "4" })), { platform: "1", note: "usually 4" });
+  assert.deepEqual(platformOf(stop("x", { usual: "1" })), { platform: "1", note: "not yet confirmed" });
+  assert.deepEqual(platformOf(stop("x", { platform: null, usual: "4" })), { platform: "4", note: "usually" });
+  assert.deepEqual(platformOf(stop("x", { platform: null })), { platform: "–", note: "" });
+  assert.equal(lateWords(null), "on time");
+  assert.equal(lateWords(-1), "1 min early");
+  assert.equal(lateWords(12), "12 min late");
+});
+
+test("nothing asked yet gives a hint, a failure its short reason, and a cancelled or late train says so", () => {
+  const none = trainRunView(samplePage({ state: "none", train: null, stops: [], where: null, weather: null, reasons: 0, credit: null }));
+  assert.equal(none.state, "none");
+  assert.match(none.hint, /show me the 08:33 from/);
+  assert.equal(none.rows.length, 0);
+  const failed = trainRunView(samplePage({ state: "failed", why: "No train leaves there at 08:34", train: null, stops: [], where: null, weather: null, reasons: 0, credit: null, standIn: false }));
+  assert.deepEqual([failed.state, failed.title, failed.hint, failed.chips], ["failed", "Couldn't show that train", "No train leaves there at 08:34", []]);
+  const train = /** @type {import("./wall-trainrun.js").PageTrain} */ (samplePage().train);
+  assert.deepEqual(trainRunView(samplePage({ train: { ...train, cancelled: true } })).chips[1], { text: "cancelled", tone: "warm" });
+  assert.deepEqual(trainRunView(samplePage({ train: { ...train, late: 9 } })).chips[1], { text: "9 min late", tone: "warm" });
+  assert.equal(trainRunView(samplePage({ weather: null })).weather, "");
+});

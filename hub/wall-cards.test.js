@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { detailEvery, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageLengthMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
+import { detailEvery, detailPages, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageLengthMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
 
 /** @type {import("./wall-cards.js").OpenPage} */
 const page = { id: "server", title: "The server", by: "words", ageMs: 0 };
@@ -296,6 +296,11 @@ test("the wall drops them before it draws a page, and remembers which mode each 
 
 test("an open page's details are read again every 30 seconds, and the phone's every 3, so found it shows soon", () => {
   assert.deepEqual([detailEvery("train"), detailEvery("today"), detailEvery("phone")], [30_000, 30_000, 3_000]);
+});
+
+test("the train explorer's page is read every 3 seconds like the phone's, so a train put up while it's open shows at once; the explorer keeps Realtime Trains' read a minute", () => {
+  assert.equal(detailEvery("trainrun"), 3_000);
+  assert.ok(detailPages.includes("trainrun"));
 });
 
 test("details are read again when they're old, for another page, or the mode has changed", () => {

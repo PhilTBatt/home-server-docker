@@ -7,6 +7,7 @@ import { registerStationTools } from "./station-tools.js";
 import { registerPinActions, registerPinRead } from "./pin-tools.js";
 import { registerMapTools } from "./map-tools.js";
 import { registerTramRadarTools } from "./tram-radar-tools.js";
+import { registerTrainReads, registerTrainWall } from "./train-tools.js";
 
 type ReadTool = {
   name: string;
@@ -1063,10 +1064,12 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerSpotifyReads(server, get);
   registerStationTools(server, get, post, wallPages);
   registerTramRadarTools(server, get);
+  registerTrainReads(server, get);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
   if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
   if (wallPages && voiceMore) server.registerTool(wallBackTool.name, { description: wallBackTool.description }, async () => asText(await post("/wall/page/back", { by: "jarvis" })));
   if (wallPages) server.registerTool(showLibraryTitleTool.name, { description: showLibraryTitleTool.description, inputSchema: libraryShowInput }, async ({ itemId }) => asText(await post("/library/show", { itemId, by: "jarvis" })));
+  if (wallPages) registerTrainWall(server, post);
   if (places) server.registerTool(placesTool.name, { description: placesTool.description }, async () => asText(await get(placesTool.path)));
   if (places) server.registerTool(dayMapTool.name, { description: dayMapTool.description, inputSchema: dayMapInput }, async ({ day }) => asText(await get(`${dayMapTool.path}?day=${day ?? "today"}`)));
   registerPinRead(server, get);

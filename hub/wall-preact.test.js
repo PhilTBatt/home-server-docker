@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isTrainRunDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -308,4 +308,14 @@ test("the departures page is drawn only by a file with both of its drawing funct
   const body = wall.slice(wall.indexOf("function showDepartures("), wall.indexOf("function showLook("));
   assert.match(body, /const drawer = isDeparturesDrawer\(views\) \? views : null;/);
   assert.doesNotMatch(body, /innerHTML|textContent =/, "only the Preact file draws the board");
+});
+
+test("the train explorer's page is drawn only by a file with both of its drawing functions, and has no plain twin", () => {
+  assert.equal(isTrainRunDrawer({ drawTrainRun: () => {}, forgetTrainRun: () => {} }), true);
+  for (const views of [null, {}, { drawGoodnight: () => {}, forgetGoodnight: () => {} }, { drawTrainRun: () => {} }, { forgetTrainRun: () => {} }, { drawTrainRun: () => {}, forgetTrainRun: "x" }]) assert.equal(isTrainRunDrawer(views), false);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const body = wall.slice(wall.indexOf("function showTrainRun("), wall.indexOf("function showLook("));
+  assert.match(body, /const drawer = isTrainRunDrawer\(views\) \? views : null;/);
+  assert.match(body, /if \(box\.dataset\.shown !== undefined && isTrainRunDrawer\(loaded\)\) loaded\.forgetTrainRun\(byId\("tx-scene"\)\);/);
+  assert.match(body, /preactPages\.viewsFor\(state\.picture, "wall-trainrun-view"\)/);
 });

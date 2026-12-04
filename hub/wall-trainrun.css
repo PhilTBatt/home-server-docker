@@ -1,0 +1,384 @@
+.tx-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+  background: #000;
+  color: #e4ecf5;
+  overflow: hidden;
+  --tx-line: #1d2b40;
+  --tx-dim: #8a96a8;
+  --tx-glow: rgba(95, 212, 244, 0.55);
+}
+
+.tx-page[hidden] {
+  display: none;
+}
+
+.stage.tx-shown > .system,
+.stage.tx-shown > .jarvis,
+.stage.tx-shown > .top,
+.stage.tx-shown > .clock,
+.stage.tx-shown > .middle,
+.stage.tx-shown > .morning,
+.stage.tx-shown > .quiet,
+.stage.tx-shown > .ns-back {
+  opacity: 0;
+}
+
+.tx-scene-box,
+.tx-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.tx-by {
+  position: absolute;
+  left: 32px;
+  top: 14px;
+  z-index: 2;
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.tx-head {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tx-kicker {
+  font-size: 16px;
+  color: var(--tx-dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 820px;
+}
+
+.tx-chips {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  display: flex;
+  gap: 8px;
+}
+
+.tx-chip {
+  font-size: 15px;
+  padding: 3px 10px;
+  border: 1px solid var(--tx-line);
+  border-radius: 999px;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+
+.tx-tone-mint {
+  color: var(--mint);
+  border-color: rgba(94, 227, 176, 0.5);
+}
+
+.tx-tone-warm {
+  color: var(--warm);
+  border-color: rgba(255, 159, 90, 0.6);
+}
+
+.tx-tone-yellow {
+  color: var(--yellow);
+  border-color: rgba(245, 213, 71, 0.5);
+}
+
+.tx-tone-accent {
+  color: var(--accent);
+  border-color: rgba(95, 212, 244, 0.5);
+}
+
+.tx-hint {
+  position: absolute;
+  left: 32px;
+  right: 420px;
+  top: 150px;
+  margin: 0;
+  font-size: 26px;
+  color: var(--tx-dim);
+  line-height: 1.35;
+}
+
+.tx-columns {
+  position: absolute;
+  left: 64px;
+  top: 122px;
+  width: 776px;
+  height: 20px;
+  font-size: 13px;
+  color: var(--tx-dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tx-columns > span,
+.tx-row > span:not(.tx-stop) {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-col-name,
+.tx-name {
+  left: 40px;
+  width: 340px;
+}
+
+.tx-col-booked,
+.tx-booked {
+  left: 390px;
+  width: 110px;
+}
+
+.tx-col-expected,
+.tx-expected {
+  left: 510px;
+  width: 140px;
+}
+
+.tx-col-platform,
+.tx-platform {
+  left: 660px;
+  width: 140px;
+}
+
+.tx-line {
+  position: absolute;
+  left: 79px;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(95, 212, 244, 0.15), rgba(95, 212, 244, 0.5), rgba(95, 212, 244, 0.15));
+}
+
+.tx-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-row {
+  position: absolute;
+  left: 64px;
+  width: 776px;
+  font-size: 22px;
+  line-height: 32px;
+}
+
+.tx-row > span:not(.tx-stop) {
+  line-height: 32px;
+}
+
+.tx-stop {
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: #000;
+  box-sizing: border-box;
+}
+
+.tx-booked,
+.tx-expected,
+.tx-platform {
+  font-family: var(--mono);
+}
+
+.tx-platform-note {
+  margin-left: 8px;
+  font-family: var(--body);
+  font-size: 14px;
+  color: var(--tx-dim);
+}
+
+.tx-past {
+  opacity: 0.45;
+}
+
+.tx-past .tx-stop {
+  background: var(--accent);
+}
+
+.tx-here .tx-name {
+  color: var(--accent);
+}
+
+.tx-asked .tx-name {
+  font-weight: 700;
+  color: #fff;
+}
+
+.tx-asked .tx-stop {
+  border-color: var(--yellow);
+  width: 14px;
+  height: 14px;
+  left: 8px;
+  top: 9px;
+}
+
+.tx-late .tx-expected {
+  color: var(--warm);
+}
+
+.tx-cancelled .tx-name,
+.tx-cancelled .tx-booked {
+  text-decoration: line-through;
+  color: var(--warm);
+}
+
+.tx-cancelled .tx-expected {
+  color: var(--warm);
+}
+
+.tx-dot {
+  position: absolute;
+  left: 71px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 14px 4px rgba(245, 213, 71, 0.55);
+}
+
+.tx-dot::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 213, 71, 0.6);
+  animation: tx-pulse 2.4s ease-out infinite;
+}
+
+.tx-dot-waiting {
+  background: #000;
+  border: 3px solid var(--yellow);
+  box-sizing: border-box;
+}
+
+@keyframes tx-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.tx-more {
+  position: absolute;
+  left: 104px;
+  top: 540px;
+  font-size: 15px;
+  color: var(--tx-dim);
+}
+
+.tx-side {
+  position: absolute;
+  left: 900px;
+  right: 32px;
+  top: 122px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tx-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--tx-line);
+  border-radius: 14px;
+  box-shadow: inset 0 0 24px rgba(95, 212, 244, 0.06);
+}
+
+.tx-box-kicker {
+  font-size: 13px;
+  color: var(--tx-dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.tx-box-words {
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.tx-box-big {
+  font-family: var(--mono);
+  font-size: 44px;
+  line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 0 14px var(--tx-glow);
+}
+
+.tx-box-note {
+  font-size: 15px;
+  color: var(--tx-dim);
+  line-height: 1.3;
+}
+
+.tx-weather {
+  margin-top: 6px;
+  font-size: 19px;
+  color: var(--mint);
+}
+
+.tx-weather.tx-wet {
+  color: var(--blue);
+}
+
+.tx-credits {
+  position: absolute;
+  right: 32px;
+  bottom: 18px;
+  width: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--tx-dim);
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-page,
+  .tx-page * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

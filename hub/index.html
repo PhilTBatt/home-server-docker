@@ -309,6 +309,35 @@
           <p id="deckbuilder-status" class="small" aria-live="polite"></p>
         </section>
 
+        <section id="txc-card" class="card" aria-labelledby="txc-heading" hidden>
+          <h2 id="txc-heading" class="card-label">Any train</h2>
+          <form id="txc-form" class="txc-form">
+            <label for="txc-from">From (a station's name or code)</label>
+            <input id="txc-from" maxlength="60" autocomplete="off" spellcheck="false">
+            <div class="txc-row">
+              <label for="txc-at">Leaving at</label>
+              <input id="txc-at" type="time" step="60">
+              <label class="txc-check"><input id="txc-tomorrow" type="checkbox"> Tomorrow</label>
+            </div>
+            <label for="txc-to">Getting off at (optional)</label>
+            <input id="txc-to" maxlength="60" autocomplete="off" spellcheck="false">
+            <div class="txc-buttons">
+              <button type="submit">Show the train</button>
+              <button id="txc-wall" type="button">On the wall</button>
+            </div>
+          </form>
+          <p id="txc-status" class="small" aria-live="polite"></p>
+          <div id="txc-run" hidden>
+            <h3 id="txc-title" class="txc-title"></h3>
+            <p id="txc-sub" class="small"></p>
+            <p id="txc-where" class="txc-where"></p>
+            <ol id="txc-stops" class="txc-stops"></ol>
+            <p id="txc-weather" class="small"></p>
+            <p id="txc-reasons" class="small"></p>
+            <p id="txc-credit" class="small txc-credit"></p>
+          </div>
+        </section>
+
         <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
           <h2 id="party-heading" class="card-label">Party mode</h2>
           <p id="party-summary" class="small">Loading...</p>

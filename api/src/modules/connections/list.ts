@@ -10,6 +10,7 @@ export type Connection = { id: string; name: string; hosts: readonly string[]; s
 
 export const metOfficeLimitPerDay = 360;
 export const planesLimitPerDay = 500;
+export const rttLimitPerDay = 1_000;
 
 export const connectionList: readonly Connection[] = [
   { id: "steam", name: "Steam", hosts: ["api.steampowered.com"], switches: ["STEAM"], on: (config) => config.steam?.on === true },
@@ -26,6 +27,7 @@ export const connectionList: readonly Connection[] = [
   { id: "hotukdeals", name: "HotUKDeals feed", hosts: ["hotukdeals.com"], switches: ["DEALS"], on: (config) => config.features.deals },
   { id: "bins", name: "Bin days (Leeds open data)", hosts: ["opendata.leeds.gov.uk"], switches: ["BINS"], on: (config) => config.bins !== undefined },
   { id: "planes", name: "Planes (adsb.lol)", hosts: ["adsb.lol"], switches: ["PLANES"], on: (config) => config.planes !== undefined, limit: { most: planesLimitPerDay, per: "day" } },
+  { id: "rtt", name: "Train explorer (Realtime Trains)", hosts: ["rtt.io"], switches: ["TRAIN_EXPLORER"], on: (config) => config.trainExplorer !== undefined && !config.trainExplorer.standIn, limit: { most: rttLimitPerDay, per: "day" }, expiry: ["realtime trains"] },
   { id: "football", name: "Football (football-data.org)", hosts: ["football-data.org"], switches: ["FOOTBALL"], on: (config) => config.football?.on === true },
   { id: "ntfy", name: "Phone alerts (ntfy)", hosts: ["ntfy.sh"], switches: ["ALERTS", "DAILY_SUMMARY"], on: (config) => config.ntfyTopic !== "" },
   { id: "healthchecks", name: "Healthchecks", hosts: ["hc-ping.com", "healthchecks.io"], switches: ["HEARTBEAT"], on: (config) => config.features.heartbeat },
