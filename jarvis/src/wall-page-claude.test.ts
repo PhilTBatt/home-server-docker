@@ -59,6 +59,18 @@ test("the program is started with only the skill and reading its folder, and the
   for (const flag of ["--bare", "--dangerously-skip-permissions", "--mcp-config", "--add-dir", "--continue", "--resume", "--system-prompt", "--append-system-prompt"]) assert.ok(!args.includes(flag), flag);
 });
 
+test("the skill the helper copies tells the page run to draw every circuit with its circuit kit, copied whole, and keeps the rules on simplified models and ranges", async () => {
+  const pages = await readFile(join(skillSource, "pages.md"), "utf8");
+  assert.match(pages, /\*\*Circuits: always the circuit kit\.\*\* For any circuit diagram, never draw your own symbols: read `examples\/circuit-kit\.js` and copy it whole and unchanged into a `<script>` before your own script\./);
+  assert.match(pages, /`examples\/circuit-led\.html` is a finished page using it\. Section 5 still holds: label the simplified model and give ranges\./);
+  assert.match(pages, /\*\*Simplified models say so\.\*\*/);
+  assert.match(pages, /\*\*Ranges and "about":\*\*/);
+  const kit = await readFile(join(skillSource, "examples", "circuit-kit.js"), "utf8");
+  const gives = kit.trimEnd().split("\n").at(-2) ?? "";
+  for (const name of ["resistor", "led", "battery", "switch", "capacitor", "transistor", "ground", "wire", "junctions", "draw"]) assert.match(gives, new RegExp(`^  return \\{.*\\b${name}\\b`), `the kit gives back ${name}`);
+  assert.ok((await readFile(join(skillSource, "examples", "circuit-led.html"), "utf8")).includes(kit), "the example page carries the kit unchanged");
+});
+
 test("its settings block reads outside the working folder and, with the web on, send every page it opens through the look-ups' address guard, failing closed", () => {
   assert.deepEqual(JSON.parse(pageSettings("/n", "/g", true)), { permissions: { blockReadsOutsideWorkingDirectories: true }, hooks: { PreToolUse: [{ matcher: "WebFetch", hooks: [{ type: "command", command: "'/n' '/g' || exit 2", timeout: guardSeconds }] }] } });
   assert.deepEqual(JSON.parse(pageSettings("/n", "/g", false)), { permissions: { blockReadsOutsideWorkingDirectories: true } });
@@ -69,7 +81,7 @@ test("the skill is copied whole as plain files, never through a link, and a miss
   try {
     const into = join(dir, "into");
     assert.equal(await copySkill(skillSource, into), true);
-    for (const name of ["SKILL.md", "reference.md", "pages.md", "examples/list.json"]) assert.equal(await readFile(join(into, name), "utf8"), await readFile(join(skillSource, name), "utf8"), name);
+    for (const name of ["SKILL.md", "reference.md", "pages.md", "examples/list.json", "examples/circuit-kit.js", "examples/circuit-led.html"]) assert.equal(await readFile(join(into, name), "utf8"), await readFile(join(skillSource, name), "utf8"), name);
     const odd = join(dir, "odd");
     await mkdir(join(odd, "deeper"), { recursive: true });
     await writeFile(join(odd, "SKILL.md"), "skill");
@@ -137,7 +149,7 @@ test("the helper runs the program in a fresh folder holding only the skill, with
     assert.equal(was.input, prompt);
     assert.ok(!was.args.some((arg) => arg.includes("capacitor")), "the brief is never on the command line");
     assert.deepEqual(was.args, pageArgs(pageModel, pageSettings(process.execPath, join(dir, "no-guard.js"), false), false));
-    assert.deepEqual(was.files, ["SKILL.md", "examples/buttons.json", "examples/chart-bar.json", "examples/chart-line.json", "examples/checklist.json", "examples/image.json", "examples/list.json", "examples/mixed-beside.json", "examples/mixed-number-list.json", "examples/number.json", "examples/quiz.json", "examples/steps.json", "examples/table.json", "examples/text.json", "examples/timer.json", "pages.md", "reference.md"].map((name) => `.claude/skills/wall/${name}`).sort());
+    assert.deepEqual(was.files, ["SKILL.md", "examples/buttons.json", "examples/chart-bar.json", "examples/chart-line.json", "examples/checklist.json", "examples/circuit-kit.js", "examples/circuit-led.html", "examples/image.json", "examples/list.json", "examples/mixed-beside.json", "examples/mixed-number-list.json", "examples/number.json", "examples/quiz.json", "examples/steps.json", "examples/table.json", "examples/text.json", "examples/timer.json", "pages.md", "reference.md"].map((name) => `.claude/skills/wall/${name}`).sort());
     assert.ok(/jarvis-page-[^/]+\/work$/.test(was.cwd), was.cwd);
     assert.equal(was.env.HOME, join(dirname(was.cwd), "home"), "its home is beside the folder, never in it");
     assert.equal(was.env.CLAUDE_CODE_TMPDIR, join(dirname(was.cwd), "tmp"), "and its temporary folder, never the one Jarvis's own session uses");

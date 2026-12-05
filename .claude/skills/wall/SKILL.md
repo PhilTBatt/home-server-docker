@@ -13,7 +13,7 @@ The hub has its own live pages: the server, trains, weather, media and downloads
 - Make your own card when no hub page shows what he asked for, or when he asks for something particular: a card, a pick of the data, a comparison, a chart he described or a time range a page doesn't cover, a list from a note, or a file or picture he named.
 
 ## 2. A card, built from parts
-A card is a short title and 1 to 6 **parts** the hub draws with its own code: `heading`, `text`, `note`, `number`, `list`, `table`, `chart` (line or bar), `timer`, `checklist`, `quiz`, `buttons`, `steps` and `image`. Pick the parts the ask needs and nothing more. `reference.md` has every part's fields and limits, exactly: read it before your first card in a session. `examples/` has finished cards.
+A card is a short title and 1 to 6 **parts** the hub draws with its own code: `heading`, `text`, `note`, `number`, `list`, `table`, `chart` (line or bar), `timer`, `checklist`, `quiz`, `buttons`, `steps` and `image`. Pick the parts the ask needs and nothing more. `reference.md` has every part's fields and limits, exactly: read it before your first card in a session. `examples/` has finished cards (and the circuit kit pages use).
 
 | He wants | Parts |
 |---|---|
