@@ -10,7 +10,7 @@ reports=${HOME_HUB_LAB_REPORTS:-$HOME/lab-reports}
 work_top=${HOME_HUB_LAB_WORK:-$HOME/lab-try}
 limit=${HOME_HUB_LAB_LIMIT:-1800}
 subnet_prefix=${HOME_HUB_LAB_SUBNET:-172.31.131}
-node_image=node:26-alpine
+node_image=node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
 marker_text="home-hub-lab"
 real_names="api caddy adguard jellyfin beszel"
 

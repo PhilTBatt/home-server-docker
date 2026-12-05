@@ -38,11 +38,11 @@ if grep -q '^"' <<< "$changed" || LC_ALL=C grep -q '[^ -~]' <<< "$changed"; then
 fi
 
 npm_in() {
-  echo "docker run --rm -u node -v $PWD/$1:/app -w /app node:26-alpine npm $2"
+  echo "docker run --rm -u node -v $PWD/$1:/app -w /app node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 npm $2"
 }
 
 mcp_test() {
-  echo "docker run --rm -u node -v $PWD/mcp:/repo/mcp -v $PWD/.claude/settings.json:/repo/.claude/settings.json:ro -v $PWD/.claude/skills/wall:/repo/.claude/skills/wall:ro -w /repo/mcp node:26-alpine npm test"
+  echo "docker run --rm -u node -v $PWD/mcp:/repo/mcp -v $PWD/.claude/settings.json:/repo/.claude/settings.json:ro -v $PWD/.claude/skills/wall:/repo/.claude/skills/wall:ro -w /repo/mcp node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 npm test"
 }
 
 steps=()

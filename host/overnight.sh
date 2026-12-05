@@ -138,10 +138,10 @@ if [ "$mode" = test ]; then
   [ -d "$repo_dir/.git" ] || refuse not-work "Run the tests from inside one of tonight's copies in $work_root."
   limits=(--rm --init --user node --cap-drop ALL --security-opt no-new-privileges --memory 2g --pids-limit 512)
   if [ "$package" = hub ]; then
-    timeout --kill-after=30 900 docker run "${limits[@]}" -v "$repo_dir:/src:ro" node:26-alpine sh -c 'cd /src && node --test "hub/*.test.js" > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped|cancelled)" /tmp/test.txt; [ "$status" -eq 0 ] || tail -n 40 /tmp/test.txt; exit $status'
+    timeout --kill-after=30 900 docker run "${limits[@]}" -v "$repo_dir:/src:ro" node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 sh -c 'cd /src && node --test "hub/*.test.js" > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped|cancelled)" /tmp/test.txt; [ "$status" -eq 0 ] || tail -n 40 /tmp/test.txt; exit $status'
   else
     [ -f "$repo_dir/$package/package.json" ] || { echo "There's no $package package in this copy." >&2; exit 2; }
-    timeout --kill-after=30 900 docker run "${limits[@]}" -v "$repo_dir/$package:/src:ro" node:26-alpine sh -c 'mkdir /tmp/app && tar -C /src --exclude=./node_modules --exclude=./dist --exclude=./.env --exclude="./.env.*" --exclude=./data -cf - . | tar --no-same-owner -C /tmp/app -xf - && cd /tmp/app && npm ci --no-audit --no-fund > /dev/null 2>&1 && npm test > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped|cancelled)" /tmp/test.txt; [ "$status" -eq 0 ] || tail -n 40 /tmp/test.txt; exit $status'
+    timeout --kill-after=30 900 docker run "${limits[@]}" -v "$repo_dir/$package:/src:ro" node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 sh -c 'mkdir /tmp/app && tar -C /src --exclude=./node_modules --exclude=./dist --exclude=./.env --exclude="./.env.*" --exclude=./data -cf - . | tar --no-same-owner -C /tmp/app -xf - && cd /tmp/app && npm ci --no-audit --no-fund > /dev/null 2>&1 && npm test > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped|cancelled)" /tmp/test.txt; [ "$status" -eq 0 ] || tail -n 40 /tmp/test.txt; exit $status'
   fi
   exit $?
 fi

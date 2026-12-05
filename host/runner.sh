@@ -281,7 +281,7 @@ test_package() {
     git -C "$hub" ls-files -z \
       | { grep -zvE '(^|/)\.env(\..*)?$' || true; } \
       | tar -C "$hub" --null --no-recursion -T - --ignore-failed-read -cf - \
-      | timeout --kill-after=30 600 docker run --rm -i --init --user node --cap-drop ALL --security-opt no-new-privileges node:26-alpine sh -c 'mkdir /tmp/app && tar -C /tmp/app -xf - && cd "/tmp/app/$0" && npm ci --no-audit --no-fund > /dev/null 2>&1 && npm test > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped)" /tmp/test.txt; exit $status' "$1"
+      | timeout --kill-after=30 600 docker run --rm -i --init --user node --cap-drop ALL --security-opt no-new-privileges node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 sh -c 'mkdir /tmp/app && tar -C /tmp/app -xf - && cd "/tmp/app/$0" && npm ci --no-audit --no-fund > /dev/null 2>&1 && npm test > /tmp/test.txt 2>&1; status=$?; grep -E "^(ℹ|#) (tests|pass|fail|skipped)" /tmp/test.txt; exit $status' "$1"
   )
 }
 

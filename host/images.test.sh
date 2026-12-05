@@ -28,7 +28,7 @@ check_has() {
   fi
 }
 
-unpinned_allowed="ears/Dockerfile node:26-trixie-slim"
+unpinned_allowed=""
 
 image_files() {
   git -C "$1" ls-files --cached --others --exclude-standard 2> /dev/null | awk '
@@ -174,6 +174,8 @@ check "every line with an image key in the compose files is read" "$(lines_of co
 check "every FROM line in the Dockerfiles is read" "$(lines_of dockerfile '^[[:space:]]*FROM[[:space:]]' -i)" "$(awk -F '\t' '$1 == "dockerfile" && $4 ~ /^FROM line /' <<< "$found" | grep -c .)"
 check "the compose files have 20 images from a registry and 3 of the repo's own, and the Dockerfiles 7 FROM lines from a registry" "20 3 7" "$(awk -F '\t' '$1 == "compose" && $3 == "pull" { p++ } $1 == "compose" && $3 == "own" { o++ } $1 == "dockerfile" && $3 == "pull" && $4 ~ /^FROM line / { d++ } END { print p + 0, o + 0, d + 0 }' <<< "$found")"
 check "every image pulled from a registry is pinned as name:tag@sha256:<digest>, the tag kept so it reads, apart from the named exceptions, and the same name:tag has one digest everywhere" "" "$(findings "$repo" "$unpinned_allowed")"
+node_pin=$(awk -F '\t' '$3 == "pull" && $5 ~ /^node:26-alpine@/ { sub(/^[^@]*@/, "", $5); print $5; exit }' <<< "$found")
+check "the scripts that run node:26-alpine themselves pin it to the Dockerfiles' digest, so a test or a chore runs on the build the images do" "" "$(git -C "$repo" ls-files 'host/*.sh' | grep -v '\.test\.sh$' | while IFS= read -r file; do grep -oE 'node:26-[a-z]+[^[:space:]"'"'"']*' "$repo/$file" | grep -vxF "node:26-alpine@$node_pin" | sed "s#^#$file #"; done)"
 check "the repo's own images are never pulled: the lab's build of the API and Jarvis's sound image" "compose/docker-compose.lab.yaml lab-standin home-hub-lab-api:lab|compose/docker-compose.lab.yaml api home-hub-lab-api:lab|compose/docker-compose.sound.yaml jarvis home-hub-jarvis" "$(awk -F '\t' '$3 == "own" { print $2 " " $4 " " $5 }' <<< "$found" | paste -sd '|')"
 check "the services built here have no image line to pin" "api ears mcp" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /^    build: / { print name }' "$repo/docker-compose.yaml" | sort | paste -sd ' ')"
 

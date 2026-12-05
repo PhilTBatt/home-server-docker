@@ -1,7 +1,7 @@
 # 0194. Every image from a registry is pinned by its digest
 
 - Date: 2026-12-03
-- Status: accepted (Phil asked, 3 Dec, for the images to be pinned to what the server runs now; on what the update watch does with pinned images he said to go with Claude's pick, which is to keep the pins and have the hub refuse to update a pinned container)
+- Status: accepted (Phil asked, 3 Dec, for the images to be pinned to what the server runs now; on what the update watch does with pinned images he said to go with Claude's pick, which is to keep the pins and have the hub refuse to update a pinned container); since 5 Dec ears's base is pinned too, to the digest Phil's `docker pull` printed on 4 Dec, and the host scripts that run `node:26-alpine` themselves pin it to the Dockerfiles' digest, checked by `host/images.test.sh` (README's own test commands keep the tag)
 
 ## Context
 Nine services ran `:latest` (adguard, homepage, jellyfin, qbittorrent, prowlarr, sonarr, radarr, byparr, seerr), Caddy and Uptime Kuma ran the major-version tag `2`, Beszel's hub ran `0.21.2` with no digest, and the API's, the MCP server's and Jarvis's images were built `FROM node:26-alpine`, as were the lab's Jarvis and its Caddy on `caddy:2`. A tag can be moved to a new build at any time, so any pull (`docker compose pull`, the `pull-images` chore, the update watch's Update, a rebuild, a restore onto a new disk) could bring in a build nobody had looked at, a bad or hijacked one included. Only Beszel's agent (record 0088) and the speech images (Kokoro, Piper, Whisper, openWakeWord) were pinned by version and digest. Record 0126's case against already said pinning every image by digest, with updates as pull requests, would be safer. Phil sent the server's `docker images --digests` on 3 Dec.

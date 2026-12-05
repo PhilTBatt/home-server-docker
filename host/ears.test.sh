@@ -1270,7 +1270,7 @@ for wait_for in x 61 1.5; do
 done
 
 dockerfile="$here/../ears/Dockerfile"
-check "ears's image is built and run on Node 26's slim Debian image, which onnxruntime's ready-made files need" "2" "$(grep -c '^FROM node:26-trixie-slim' "$dockerfile")"
+check "ears's image is built and run on Node 26's slim Debian image, which onnxruntime's ready-made files need" "2" "$(grep -c '^FROM node:26-trixie-slim@sha256:[0-9a-f]\{64\}\( \|$\)' "$dockerfile")"
 check "it builds with npm ci, after copying in the .npmrc that keeps it from fetching onnxruntime's CUDA files, and keeps only this machine's onnxruntime files" "1|after|1|1" "$(grep -c '^RUN npm ci$' "$dockerfile")|$(awk '/^COPY .*\.npmrc/ { copied = NR } /^RUN npm ci$/ { print (copied > 0 && copied < NR) ? "after" : "before" }' "$dockerfile")|$(grep -c 'npm prune --omit=dev' "$dockerfile")|$(grep -c 'rm -rf win32 darwin && find linux -mindepth 1 -maxdepth 1 ! -name \"\$(node -p process.arch)\" -exec rm -rf {} +' "$dockerfile")"
 check "the speech detector's model is downloaded and checked while the image builds, and copied in beside the code" "1|1" "$(grep -c 'node dist/fetch-model-run.js /app/models/silero_vad.onnx' "$dockerfile")|$(grep -c '^COPY --from=build /app/models ./models$' "$dockerfile")"
 check "and so is the voice model, by name, into the same folder" "1" "$(grep -c 'node dist/fetch-model-run.js /app/models/voice-id.onnx voice' "$dockerfile")"

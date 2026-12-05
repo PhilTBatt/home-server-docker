@@ -214,7 +214,7 @@ check_has "the page lists the suites" "- api (tests): ok true, tests 7, pass 6, 
 check "installs reach the registry" 4 "$(grep -c -- '--network bridge .*npm ci' "$DOCKER_LOG")"
 check "tests run with no network" 0 "$(grep -- '--name lab-try-[0-9a-z]*-\(api\|mcp\|jarvis\|ears\|hub\|hub-types\) ' "$DOCKER_LOG" | grep -vc -- '--network none')"
 check "every test container drops its capabilities" 0 "$(grep '^run ' "$DOCKER_LOG" | grep -vc -- '--cap-drop ALL --security-opt no-new-privileges:true')"
-check "tests use the same Node image as the server's steps" 0 "$(grep '^run ' "$DOCKER_LOG" | grep -vc ' node:26-alpine ')"
+check "tests use the same Node image as the server's steps" 0 "$(grep '^run ' "$DOCKER_LOG" | grep -vc ' node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 ')"
 if command -v python3 > /dev/null; then
   check "the report is valid JSON" ok "$(python3 -c 'import json,sys; json.load(open(sys.argv[1])); print("ok")' "$report_dir/report.json" 2>&1)"
 fi
@@ -401,7 +401,7 @@ check_has "with the stand-in's name kept inside it" "--add-host lab-standin.inva
 check_has "with the lab's own settings" "/lab/api.env -e API_TOKEN -e TZ" "$rehearse_line"
 check_lacks "never the real settings" "api/.env " "$rehearse_line"
 check_lacks "no port is published" " -p " "$rehearse_line"
-check "the token never appears in a command" 0 "$(grep -cE '[0-9a-f]{64}' "$DOCKER_LOG")"
+check "the token never appears in a command" 0 "$(sed 's/@sha256:[0-9a-f]\{64\}//g' "$DOCKER_LOG" | grep -cE '[0-9a-f]{64}')"
 check_has "the rehearsal is removed after" "rm -f lab-try-" "$(tail -3 "$DOCKER_LOG")"
 check_has "--keep keeps the work folder" "repo" "$(ls "$home/lab-try/"*)"
 check "the clone has no remote to push to" "" "$(git -C "$(echo "$home/lab-try/"*/repo)" remote)"

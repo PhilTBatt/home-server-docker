@@ -89,11 +89,11 @@ update() {
 }
 
 in_node() {
-  echo "docker run --rm -u node -v $work/server/$1:/app -w /app node:26-alpine npm $2"
+  echo "docker run --rm -u node -v $work/server/$1:/app -w /app node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 npm $2"
 }
 
 mcp_tests() {
-  echo "docker run --rm -u node -v $work/server/mcp:/repo/mcp -v $work/server/.claude/settings.json:/repo/.claude/settings.json:ro -v $work/server/.claude/skills/wall:/repo/.claude/skills/wall:ro -w /repo/mcp node:26-alpine npm test"
+  echo "docker run --rm -u node -v $work/server/mcp:/repo/mcp -v $work/server/.claude/settings.json:/repo/.claude/settings.json:ro -v $work/server/.claude/skills/wall:/repo/.claude/skills/wall:ro -w /repo/mcp node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 npm test"
 }
 
 fresh_repos
