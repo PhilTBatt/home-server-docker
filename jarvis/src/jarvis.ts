@@ -76,6 +76,7 @@ import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wal
 import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
 import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
+import { phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
@@ -93,6 +94,7 @@ const watching = new AbortController();
 let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
 let switchTeller: SwitchesTeller | undefined;
+let phrasesTeller: PhrasesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
 let timingsWatch: TimingsWatch | undefined;
@@ -129,6 +131,8 @@ try {
   };
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
+  const phrasesShown = config.phrases === true ? phrasesNow(switchesOf(config)) : [];
+  phrasesTeller = config.phrases === true && config.hubToken !== null ? tellPhrases({ send: phrasesToHub(config.hubToken), shown: phrasesShown, note: noteLine }) : undefined;
   barsRelay = config.musicBars === true && config.hubToken !== null && config.earsToken !== null ? relayBars({ read: earsLevel(config.earsToken), send: levelToHub(config.hubToken) }) : undefined;
   const soundNews = config.houseSounds === "say" ? houseSoundNews(closing.signal) : undefined;
   soundsRelay = config.houseSounds !== undefined && config.hubToken !== null && config.earsToken !== null ? relaySounds({ read: earsSounds(config.earsToken), send: soundToHub(config.hubToken), kept: soundNews === undefined ? undefined : (label) => soundNews.add(label), note: soundNews === undefined ? noteLine : (line) => soundNews.note(line) }) : undefined;
@@ -394,6 +398,7 @@ try {
     ...(config.journal === true ? { journal: true as const } : {}),
     ...(config.why === true ? { why: true as const } : {}),
     ...(config.whatsNew === true ? { whatsNew: await loadWhatsNew({ switches: switchesOf(config), signal: closing.signal }) } : {}),
+    ...(phrasesTeller === undefined ? {} : { phrases: () => phrasesSay(phrasesShown, phrasesTeller?.told() === true) }),
     ...(config.volumes === true
       ? {
           volumes: {
@@ -429,6 +434,7 @@ try {
   wakeHold?.close();
   wall?.close();
   switchTeller?.close();
+  phrasesTeller?.close();
   brainTeller?.close();
   spendWatch?.close();
   timingsWatch?.close();

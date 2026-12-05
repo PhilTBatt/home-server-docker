@@ -40,6 +40,7 @@ import { keepSaid, missedIn, missedQuestion } from "./missed.js";
 import { cantDoEntry, cantDoIn, cantDoSay, cantDoWordIn, clearedCantDoSay, improveQuestion, type CantDoKind, type CantDoStore } from "./cant-do.js";
 import { claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, tooOld, journalWordIn, kept, mostUndo, nothingToUndoSay, undoQuestion, whatSay, type Done, type JournalWord } from "./journal.js";
 import { newsSay, toSay, whatsNewIn, whatsNewReply, type NewThing, type WhatsNew, type WhatsNewEvent } from "./whats-new.js";
+import { phrasesIn } from "./phrase-words.js";
 import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeStore, type VolumeWord, type Volumes } from "./volumes.js";
 import { louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
@@ -298,6 +299,7 @@ export type ChatDeps = {
   phoneWords?: true;
   missed?: { hubTools: boolean };
   whatsNew?: WhatsNew;
+  phrases?: () => string;
   cantDo?: CantDoStore;
   shortSpoken?: true;
   sayAgain?: true;
@@ -1226,6 +1228,13 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     if (!state.guest && state.mode !== "guest") await markNewsSeen(deps, deps.whatsNew, toSay(unseen));
     return "go";
   }
+  if (state.questions === null && deps.phrases !== undefined && phrasesIn(sent.heard.text)) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, { say: state.guest || heldForGuest(state) ? (state.guest ? notInGuestSay : guestHeldSay) : deps.phrases() });
+    return "go";
+  }
   if (state.questions === null && deps.sayAgain === true && sayAgainIn(sent.heard.text)) {
     counted(sent.heard, state);
     state.turn++;
@@ -2098,6 +2107,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (deps.officeDays !== undefined && officeWordIn(text) !== null) return { does: "change your office days" };
   if (deps.volumes !== undefined && volumeWordIn(text) !== null) return { does: "change my volume" };
   if (deps.whatsNew !== undefined && whatsNewIn(text)) return { does: "tell you what's new in me" };
+  if (deps.phrases !== undefined && phrasesIn(text)) return { does: "tell you some of the things you can say" };
   if (deps.sayAgain === true && sayAgainIn(text)) return { does: "say again what I last said in the room" };
   if (deps.why === true && whyIn(text) && state.lastWhy !== null && state.lastWhy.ask === state.asks) return { does: "tell you why I said what I last said by myself" };
   const journalWord = deps.journal === true ? journalWordIn(text) : null;

@@ -14,11 +14,11 @@ export const lowestLevel = 10;
 export const noVolumes: Volumes = { answers: null, morning: null, alerts: null, quiet: false };
 
 const kindNames: Record<VolumeKind, string> = { answers: "my voice", morning: "the morning", alerts: "reminders and alerts" };
-const quieterWords = ["quieter", "a bit quieter", "speak quieter", "talk quieter", "speak more quietly", "turn yourself down", "turn your voice down", "you're too loud", "too loud", "softer"];
-const louderWords = ["louder", "a bit louder", "speak louder", "talk louder", "speak up", "turn yourself up", "turn your voice up", "i can't hear you", "you're too quiet"];
-const quietOnWords = ["quiet mode", "quiet mode on", "turn on quiet mode", "turn quiet mode on", "go quiet mode"];
-const quietOffWords = ["quiet mode off", "turn off quiet mode", "turn quiet mode off", "normal volume", "back to normal volume"];
-const tellWords = ["what's your volume", "what is your volume", "how loud are you", "what are your volumes", "what volume are you at"];
+export const quieterWords = ["quieter", "a bit quieter", "speak quieter", "talk quieter", "speak more quietly", "turn yourself down", "turn your voice down", "you're too loud", "too loud", "softer"];
+export const louderWords = ["louder", "a bit louder", "speak louder", "talk louder", "speak up", "turn yourself up", "turn your voice up", "i can't hear you", "you're too quiet"];
+export const quietOnWords = ["quiet mode", "quiet mode on", "turn on quiet mode", "turn quiet mode on", "go quiet mode"];
+export const quietOffWords = ["quiet mode off", "turn off quiet mode", "turn quiet mode off", "normal volume", "back to normal volume"];
+export const tellWords = ["what's your volume", "what is your volume", "how loud are you", "what are your volumes", "what volume are you at"];
 const kindWords: [VolumeKind, string][] = [
   ["answers", "(?:your|my|jarvis's)(?: voice)?"],
   ["morning", "(?:the )?(?:alarm|morning|wake up|wake-up)"],

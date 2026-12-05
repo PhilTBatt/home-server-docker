@@ -17,7 +17,7 @@ export const mostKept = 500;
 export const nothingNewSay = "Nothing new since you last asked.";
 
 const linePattern = /^- (\d{4}-\d\d-\d\d)(?: (JARVIS_[A-Z_]+))?: (.+)$/;
-const words = ["what's new", "what is new", "what's new with you", "what's new in you", "what can you do that's new", "what's changed in you", "what have you learned", "anything new"];
+export const words = ["what's new", "what is new", "what's new with you", "what's new in you", "what can you do that's new", "what's changed in you", "what have you learned", "anything new"];
 
 export function readNewThings(text: string, switches: Record<string, string>): NewThing[] {
   return text

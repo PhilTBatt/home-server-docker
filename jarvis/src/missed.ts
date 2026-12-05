@@ -4,7 +4,7 @@ import type { Aloud } from "./said-aloud.js";
 export const missedKeep = 40;
 export const missedHours = 24;
 
-const missedWords = ["what did i miss", "what have i missed", "what've i missed", "did i miss anything", "have i missed anything", "anything i missed", "what happened while i was out", "what happened while i was away", "what happened while i was asleep", "anything happen while i was out", "anything happen while i was away"];
+export const missedWords = ["what did i miss", "what have i missed", "what've i missed", "did i miss anything", "have i missed anything", "anything i missed", "what happened while i was out", "what happened while i was away", "what happened while i was asleep", "anything happen while i was out", "anything happen while i was away"];
 
 export function missedIn(said: string): boolean {
   return missedWords.includes(requestIn(said));

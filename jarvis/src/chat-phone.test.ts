@@ -98,7 +98,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean } = {}) {
+function phoneChat(options: { heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean } = {}) {
   const records: Outcome[] = [];
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
@@ -126,6 +126,7 @@ function phoneChat(options: { heard?: string | Error; voice?: boolean; voiceFail
     record: async (outcome) => void records.push(outcome),
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
+    ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
     ...(options.short === true ? { shortSpoken: true as const } : {}),
     ...(options.journal === true ? { journal: true as const } : {}),
     ...(options.pointedOff === true ? { wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), pointed: async () => "wand off" as const }, pageWords: () => [] } : {}),
@@ -475,6 +476,16 @@ test("with JARVIS_PHONE_WORDS on, a code word from the phone is asked about on t
   assert.deepEqual(chat.asked, [], "nothing to Claude");
   assert.deepEqual(chat.spoken, [], "nothing in the room");
   assert.ok(chat.output().includes("(a code word from the phone: asking you there first whether to tell you the time)"), chat.output());
+  await chat.end();
+});
+
+test("with JARVIS_PHRASES on, \"what can I say?\" from the phone is a code word there too, asked about first, then answered on the phone", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ words: true, phrases: "You can say things like \"never mind\". The full list of 1 is on your phone.", heard: "What can I say?", answers: ["yes"] });
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "What can I say?": tell you some of the things you can say?']]);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "You can say things like \"never mind\". The full list of 1 is on your phone.", true]);
+  assert.deepEqual(chat.asked, [], "nothing to Claude");
+  assert.deepEqual(chat.spoken, [], "nothing in the room");
   await chat.end();
 });
 

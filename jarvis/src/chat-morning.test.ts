@@ -94,7 +94,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -161,6 +161,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     ...(options.listen === undefined ? {} : { morningListen: options.listen }),
     ...(options.missed === true ? { missed: { hubTools: true } } : {}),
     ...(options.sayAgain === true ? { sayAgain: true as const } : {}),
+    ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
     ...(options.journal === true ? { journal: true as const } : {}),
     ...(options.why === true ? { why: true as const } : {}),
     ...(options.bins === undefined ? {} : { bins: { events: binsNews.items, take: () => { const evening = options.bins?.shift(); return evening === undefined ? null : { evening, first: true }; }, said: async () => {} } }),
@@ -618,6 +619,24 @@ test("with JARVIS_WHATS_NEW on, he says what's new once when he's quiet, and \"w
   assert.ok(chat.output().includes("Jarvis: Nothing new since you last asked. The latest: You can ask me what you missed.\n"), chat.output());
   assert.equal(chat.asked.length, 0);
   await chat.end();
+});
+
+test("with JARVIS_PHRASES on, \"what can I say?\" said out loud is answered by his code, never Claude, and refused in guest mode", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ phrases: "You can say things like \"what time is it\". The full list of 3 is on your phone.", modes: true });
+  await settled();
+  await chat.say("Hey Jarvis, what can I say?");
+  assert.ok(chat.output().includes("Jarvis: You can say things like \"what time is it\". The full list of 3 is on your phone.\n"), chat.output());
+  assert.equal(chat.asked.length, 0);
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  await chat.say("What are your code words?");
+  assert.ok(chat.output().includes("guest chats are switched off for me"), chat.output());
+  assert.equal(chat.asked.length, 0);
+  await chat.end();
+  const off = morningChat({});
+  await settled();
+  await off.say("Hey Jarvis, what can I say?");
+  assert.equal(off.asked.length, 1, "with it off, it goes to Claude as before");
+  await off.end();
 });
 
 test("what's new isn't said in guest mode or bedtime, and waits", { timeout: 5_000 }, async () => {

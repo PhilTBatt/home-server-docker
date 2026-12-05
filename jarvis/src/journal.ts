@@ -15,13 +15,14 @@ export const nothingDoneSay = "I haven't changed anything since I started.";
 export const nothingToUndoSay = "There's nothing of mine to undo.";
 export const changingTools = ["set_reminder", "cancel_reminder", "snooze_reminder", "end_morning", "snooze_morning", "add_watcher", "cancel_watcher", "start_download", "stop_download", "scan_library", "run_chore", "request_media", "update_container", "play_library", "accept_pattern", "offer_pattern", "save_room_layout", "party_playing", "party_skip_vote", "open_wall_page", "open_wall_page_for", "wall_back", "show_library_title", "show_cards", "start_slideshow", "control_slideshow", "make_wall_page", "set_countdown", "cancel_countdown", "watch_train", "set_leave_plan", "clear_leave_plan", "show_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_on_map", "clear_map"];
 
-const whatWords = ["what did you just do", "what have you done", "what did you do", "what have you just done", "what did you change", "what have you changed"];
+export const undoThatWords = ["undo", "undo that", "undo it", "undo the last thing", "undo the last one", "undo what you just did", "put it back", "put that back"];
+export const whatWords = ["what did you just do", "what have you done", "what did you do", "what have you just done", "what did you change", "what have you changed"];
 const countWords: Record<string, number> = { two: 2, "2": 2, three: 3, "3": 3, four: 4, "4": 4, five: 5, "5": 5 };
 
 export function journalWordIn(said: string): JournalWord | null {
   const words = requestIn(said);
   if (whatWords.includes(words)) return { kind: "what" };
-  if (["undo", "undo that", "undo it", "undo the last thing", "undo the last one", "undo what you just did", "put it back", "put that back"].includes(words)) return { kind: "undo", count: 1 };
+  if (undoThatWords.includes(words)) return { kind: "undo", count: 1 };
   const many = /^undo the last (two|three|four|five|2|3|4|5)(?: things| changes)?$/.exec(words);
   return many === null ? null : { kind: "undo", count: countWords[many[1]] };
 }

@@ -24,15 +24,15 @@ export function speaksUnprompted(mode: Mode, notice: Notice, urgent = false): bo
 
 export type ModeWord = { kind: "set mode"; mode: Exclude<Mode, "away" | "guest"> } | { kind: "guest on" } | { kind: "guest off" } | { kind: "away"; until: string | null } | { kind: "bedtime at"; at: string } | { kind: "mode for"; mode: "bedtime" | "gaming" | "coding"; seconds: number };
 
-const guestOn = ["guest mode", "guest mode on", "turn on guest mode", "turn guest mode on", "switch to guest mode", "go into guest mode", "start guest mode", "put guest mode on"];
-const guestOff = ["guest mode off", "turn off guest mode", "turn guest mode off", "end guest mode", "stop guest mode", "leave guest mode", "exit guest mode", "switch off guest mode"];
-const bedtime = ["bedtime", "bed time", "bedtime mode", "bed mode", "i'm going to bed", "im going to bed", "i am going to bed", "going to bed", "time for bed"];
-const gaming = ["gaming mode", "game mode", "gaming time"];
-const coding = ["coding mode", "code mode", "coding time"];
-const normal = ["normal mode", "back to normal", "back to normal mode"];
-const back = ["i'm back", "im back", "i am back"];
-const awake = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "good morning", "morning"];
-const away = ["i'm not here", "im not here", "i am not here", "i won't be here", "i'm going out", "im going out", "i'm going away", "im going away", "away mode", "i'm heading out", "i'm off out"];
+export const guestOn = ["guest mode", "guest mode on", "turn on guest mode", "turn guest mode on", "switch to guest mode", "go into guest mode", "start guest mode", "put guest mode on"];
+export const guestOff = ["guest mode off", "turn off guest mode", "turn guest mode off", "end guest mode", "stop guest mode", "leave guest mode", "exit guest mode", "switch off guest mode"];
+export const bedtime = ["bedtime", "bed time", "bedtime mode", "bed mode", "i'm going to bed", "im going to bed", "i am going to bed", "going to bed", "time for bed"];
+export const gaming = ["gaming mode", "game mode", "gaming time"];
+export const coding = ["coding mode", "code mode", "coding time"];
+export const normal = ["normal mode", "back to normal", "back to normal mode"];
+export const back = ["i'm back", "im back", "i am back"];
+export const awake = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "good morning", "morning"];
+export const away = ["i'm not here", "im not here", "i am not here", "i won't be here", "i'm going out", "im going out", "i'm going away", "im going away", "away mode", "i'm heading out", "i'm off out"];
 const awayUntil = /^(?:i'm not here|im not here|i am not here|i won't be here|i'm going out|im going out|i'm going away|im going away|i'm away|im away|away mode|i'm heading out|i'm off out) (?:until|till|til) (.+)$/;
 const bedtimeAt = /^(?:bedtime|bed time|bedtime mode|set bedtime|set bedtime for|set bedtime to|set bed time for|set bed time to) (?:at|from|for) (.+)$/;
 const bedtimeTo = /^(?:set bedtime|set bed time) (?:for|to) (.+)$/;

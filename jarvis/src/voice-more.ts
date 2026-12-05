@@ -77,7 +77,7 @@ export function pageAsked(words: string, pages: readonly WallPageWords[]): strin
   return found === undefined ? null : found.id;
 }
 
-const musicWords: Readonly<Record<MusicMove, readonly string[]>> = {
+export const musicWords: Readonly<Record<MusicMove, readonly string[]>> = {
   pause: ["pause the music", "pause music", "mute the music", "mute music", "stop the music", "stop music", "pause spotify", "mute spotify", "pause the song"],
   play: ["resume the music", "resume music", "unpause the music", "unmute the music", "unmute music", "carry on playing", "resume spotify", "play the music again"],
   next: ["next song", "next track", "skip this song", "skip this track", "skip the song", "skip song", "skip track"],

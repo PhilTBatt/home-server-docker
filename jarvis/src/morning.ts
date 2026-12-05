@@ -98,9 +98,9 @@ export function hubMorning(token: string, url = hubApiUrl): MorningHub {
   };
 }
 
-const upWords = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "i'm getting up", "im getting up", "i am getting up", "getting up", "i'm up now", "i'm awake now", "good morning", "morning"];
-const stopWords = ["stop", "stop it", "stop that", "stop the alarm", "stop the alarm please", "turn the alarm off", "turn off the alarm", "alarm off", "be quiet", "quiet", "shush", "shh", "shut up", "enough", "that's enough", "stop talking", "stop saying that", "leave me alone"];
-const snoozeWords = ["five more minutes", "5 more minutes", "five more mins", "5 more mins", "five minutes more", "give me five more minutes", "give me five minutes", "just five more minutes", "snooze", "snooze it"];
+export const upWords = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "i'm getting up", "im getting up", "i am getting up", "getting up", "i'm up now", "i'm awake now", "good morning", "morning"];
+export const stopWords = ["stop", "stop it", "stop that", "stop the alarm", "stop the alarm please", "turn the alarm off", "turn off the alarm", "alarm off", "be quiet", "quiet", "shush", "shh", "shut up", "enough", "that's enough", "stop talking", "stop saying that", "leave me alone"];
+export const snoozeWords = ["five more minutes", "5 more minutes", "five more mins", "5 more mins", "five minutes more", "give me five more minutes", "give me five minutes", "just five more minutes", "snooze", "snooze it"];
 
 export function morningAnswerIn(said: string): MorningWord | null {
   const words = requestIn(said).replace(/^(?:ok|okay|alright|all right|yes|yeah) /, "");

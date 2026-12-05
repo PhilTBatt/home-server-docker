@@ -15,6 +15,7 @@ import { explainCard } from "./explain-card.js";
 import { lockdownCard } from "./lockdown-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
+import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
 import { loadBins, showBins } from "./bins-card.js";
@@ -2532,6 +2533,7 @@ function showHome(features) {
   castAt = 0;
   if (features.cast === true) showCastWays();
   showDogs(features.dogLog === true);
+  showPhrases(features.phrases === true);
   showCountdowns(features.countdowns === true);
   showFootball(features.football === true);
   showBins(features.bins === true);
@@ -2579,6 +2581,7 @@ function refreshHome() {
     loadCastFound();
   }
   if (knownFeatures.dogLog === true) loadDogs();
+  if (knownFeatures.phrases === true) loadPhrases();
   if (knownFeatures.countdowns === true) loadCountdowns();
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.bins === true) loadBins();

@@ -78,6 +78,7 @@
       "mcp__hub__get_image_updates",
       "mcp__hub__get_spend",
       "mcp__hub__get_timings",
+      "mcp__hub__get_phrases",
       "mcp__hub__get_last_patch",
       "mcp__hub__get_patterns",
       "mcp__hub__get_deck",

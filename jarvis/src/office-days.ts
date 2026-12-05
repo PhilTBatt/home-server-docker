@@ -3,8 +3,8 @@ import { hubApiUrl } from "./hub-tools.js";
 
 export type OfficeWord = { when: "today" | "tomorrow"; office: boolean };
 
-const goingIn = ["i'm going in", "im going in", "i am going in", "i'm going into the office", "im going into the office", "i am going into the office", "i'm going to the office", "i am going to the office", "i'm in the office", "i am in the office", "i'm working in the office", "i am working in the office"];
-const stayingHome = ["i'm working from home", "im working from home", "i am working from home", "i'm wfh", "i am wfh", "i'm not going in", "im not going in", "i am not going in", "i'm not going into the office", "i am not going into the office", "i'm staying home", "i am staying home", "i'm at home", "i am at home"];
+export const goingIn = ["i'm going in", "im going in", "i am going in", "i'm going into the office", "im going into the office", "i am going into the office", "i'm going to the office", "i am going to the office", "i'm in the office", "i am in the office", "i'm working in the office", "i am working in the office"];
+export const stayingHome = ["i'm working from home", "im working from home", "i am working from home", "i'm wfh", "i am wfh", "i'm not going in", "im not going in", "i am not going in", "i'm not going into the office", "i am not going into the office", "i'm staying home", "i am staying home", "i'm at home", "i am at home"];
 
 function wordIn(said: string): OfficeWord | null {
   const request = requestIn(said);
