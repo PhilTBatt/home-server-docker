@@ -375,7 +375,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const needsToken = web !== "off" && webBy === "claude";
   const foundOnly = env.JARVIS_WEB_FOUND_ONLY?.trim() || "off";
   if (foundOnly !== "on" && foundOnly !== "off") throw new Error(`JARVIS_WEB_FOUND_ONLY must be on or off, not "${foundOnly}"`);
-  if (foundOnly === "on" && !needsToken) throw new Error("JARVIS_WEB_FOUND_ONLY is on, but it's about the pages the Claude Code helper opens, so it needs JARVIS_WEB on and JARVIS_WEB_BY=claude. Set those, or set JARVIS_WEB_FOUND_ONLY=off");
+  if (foundOnly === "on" && !needsToken && pagesWeb !== "on") throw new Error("JARVIS_WEB_FOUND_ONLY is on, but it's about the sites Claude Code opens for his look-ups and his pages, so it needs JARVIS_WEB on with JARVIS_WEB_BY=claude, or JARVIS_PAGES_WEB=on. Set one of those, or set JARVIS_WEB_FOUND_ONLY=off");
   const webToken = env.JARVIS_WEB_TOKEN?.trim() || null;
   if (needsToken && webToken === null) throw new Error("Missing setting: JARVIS_WEB_TOKEN (the token claude setup-token prints), which look-ups by Claude Code need");
   if (pages === "on" && webToken === null) throw new Error("Missing setting: JARVIS_WEB_TOKEN (the token claude setup-token prints), which pages by Claude Code need");

@@ -3,8 +3,10 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { readConfig } from "./config.js";
 import { guardFile, guardSeconds, noGuard, noProgram, planToken, searchedName } from "./look-up-claude.js";
 import { answerMostBytes, createPageMaker, pagePrompt } from "./wall-page.js";
+import { notInResults } from "./web-guard.js";
 import { claudePageHelper, copySkill, lineMostBytes, noSkill, pageAllowed, pageAllowedFor, pageArgs, pageDenied, pageDeniedFor, pageEnv, pageModel, pageReader, pageSettings, pageSkillDir, pagesLine, pagesProblem, pageTools, pageToolsFor, pageTurns, pageWebAllowed, pageWebTools, skillMostBytes, skillMostDepth, skillMostFiles, skillMostFolders, stopGraceMs } from "./wall-page-claude.js";
 
 const skillSource = new URL("../../.claude/skills/wall/", import.meta.url).pathname;
@@ -436,6 +438,23 @@ test("without JARVIS_WEB_FOUND_ONLY, or without the web, a page run gets no list
       assert.deepEqual(was.args, pageArgs(pageModel, pageSettings(process.execPath, guardFile, settings.web), settings.web), JSON.stringify(settings));
       assert.equal(await readFile(`${seen}.list`, "utf8"), "false", JSON.stringify(settings));
     }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("with JARVIS_WEB off, JARVIS_PAGES_WEB and JARVIS_WEB_FOUND_ONLY on, a page run's guard still refuses a site its own searches didn't find", async () => {
+  const config = readConfig({ ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_FOUND_ONLY: "on", JARVIS_WEB_TOKEN: "fake-plan-token" });
+  assert.equal(config.web, "off");
+  const pagesWeb = config.pagesWeb === true;
+  const early = stream(webInit(), ...pageSearch("capacitor time constant", ["https://a.example/rc"]));
+  const fetch = JSON.stringify({ tool_name: "WebFetch", tool_input: { url: "https://unfound.example/page" } });
+  const body = `const given = JSON.parse(process.argv[process.argv.indexOf("--settings") + 1]);\nprocess.stdout.write(${JSON.stringify(early)});\nsetTimeout(() => {\n  const hook = given.hooks?.PreToolUse?.[0]?.hooks?.[0]?.command ?? "exit 0";\n  const ran = require("node:child_process").spawnSync("sh", ["-c", hook], { input: ${JSON.stringify(fetch)}, encoding: "utf8" });\n  fs.writeFileSync(SEEN + ".guard", JSON.stringify({ status: ran.status, err: ran.stderr }));\n  process.stdout.write(${JSON.stringify(stream(result(JSON.stringify(envelope))))});\n}, 300);`;
+  const { dir, program, seen } = await fake(body.replaceAll("SEEN", 'path.join(path.dirname(__filename), "seen.json")'));
+  try {
+    const run = await claudePageHelper({ credential: { [planToken]: "fake-plan-token" }, program, path, skill: skillSource, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) })(pagePrompt("A toy.", pagesWeb), new AbortController().signal);
+    assert.deepEqual([run.failed, run.web?.found], [null, ["a.example"]]);
+    assert.deepEqual(JSON.parse(await readFile(`${seen}.guard`, "utf8")), { status: 2, err: notInResults });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
