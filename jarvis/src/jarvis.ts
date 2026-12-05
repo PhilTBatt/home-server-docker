@@ -52,6 +52,7 @@ import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord,
 import { setVolume } from "./sound-card.js";
 import { fileVolumes } from "./volumes.js";
 import { loadWhatsNew } from "./whats-new.js";
+import { cacheLine } from "./cache.js";
 import { cantDoFile, cantDoStore } from "./cant-do.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
@@ -225,10 +226,11 @@ try {
             thinkingHistory: config.thinkingHistory,
             ...(config.effort === undefined ? {} : { effort: config.effort }),
             ...(config.skipThinking === true ? { skipThinking: true } : {}),
+            ...(config.cache === undefined ? {} : { cache: config.cache }),
             history: setup.history,
             save: setup.save,
           })
-        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
+        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
     session = chat;
     const log = config.log
       ? startAnswerLog(
@@ -281,6 +283,7 @@ try {
   const chats = await setUpChats(config.chats, config.engine);
   if (chats.problem !== null) warn(chats.problem);
   process.stdout.write(`${engineLine(config.engine, config.thinkingHistory)}\n`);
+  if (config.cache !== undefined) process.stdout.write(`${cacheLine}\n`);
   process.stdout.write(`${settingsLine(config)}\n`);
   for (const note of hubNotes) warn(note);
   if (notes !== null) process.stdout.write(`${notesLine(notes)}\n`);

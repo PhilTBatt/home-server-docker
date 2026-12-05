@@ -1,5 +1,6 @@
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { BrainTools, ToolOutcome } from "./brain-tools.js";
+import { cachePrices, type LongCache } from "./cache.js";
 import { askDirect, type AssistantBlock, type DirectAnswer, type DirectRequest, type ToolResultBlock, type ToolUseBlock, type Turn } from "./direct.js";
 import type { Effort, ThinkingHistory } from "./config.js";
 import { notDoneNote } from "./hub-tools.js";
@@ -20,6 +21,7 @@ export type ApiSettings = {
   thinkingHistory?: ThinkingHistory;
   effort?: Effort;
   skipThinking?: boolean;
+  cache?: LongCache;
   retryMs?: number;
   history?: Turn[];
   save?: (history: Turn[], size: number | null) => Promise<string | null>;
@@ -93,7 +95,7 @@ function rejectedByApi(error: unknown): boolean {
 export function startApiSession(settings: ApiSettings, send: SendRequest = askDirect): AgentSession {
   const thinkingHistory = settings.thinkingHistory ?? "keep";
   const history: Turn[] = thinkingHistory === "keep" ? [...(settings.history ?? [])] : withoutThinking(settings.history ?? []);
-  const prices = pricesPerMTok[settings.model];
+  const prices = cachePrices(pricesPerMTok[settings.model], settings.cache);
   const stopping = new AbortController();
   let busy = false;
   let closed = false;
@@ -136,6 +138,7 @@ export function startApiSession(settings: ApiSettings, send: SendRequest = askDi
         thinkingOff: settings.skipThinking === true,
         ...(settings.effort === undefined ? {} : { effort: settings.effort }),
         cache: true,
+        ...(settings.cache === undefined ? {} : { cacheTtl: settings.cache }),
         now: settings.now,
         signal: stopping.signal,
         onText: (delta) => listener.text?.(delta),

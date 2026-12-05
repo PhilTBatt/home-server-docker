@@ -1,3 +1,4 @@
+import { cacheControl, type LongCache } from "./cache.js";
 import type { Answer } from "./timing.js";
 import type { Effort } from "./config.js";
 
@@ -27,6 +28,7 @@ export type DirectRequest = {
   thinkingOff: boolean;
   effort?: Effort;
   cache?: boolean;
+  cacheTtl?: LongCache;
   now: () => number;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -97,7 +99,7 @@ function requestBody(request: DirectRequest): string {
   if (request.tools !== undefined && request.tools.length > 0) body.tools = request.tools;
   if (request.thinkingOff) body.thinking = { type: "disabled" };
   if (request.effort !== undefined) body.output_config = { effort: request.effort };
-  if (request.cache) body.cache_control = { type: "ephemeral" };
+  if (request.cache) body.cache_control = cacheControl(request.cacheTtl);
   return JSON.stringify(body);
 }
 

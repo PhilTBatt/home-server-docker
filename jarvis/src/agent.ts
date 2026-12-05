@@ -1,5 +1,6 @@
 import type { HookCallback, McpSdkServerConfigWithInstance, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { actionsEnv, allowedHubTools, hubMorningTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, withHubToken } from "./hub-tools.js";
+import { cacheEnv, cachePrices, type LongCache } from "./cache.js";
 import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.js";
 import type { Answer } from "./timing.js";
 import { sdkLookUpTool, webServerName } from "./look-up-tool.js";
@@ -26,6 +27,7 @@ export type AgentSettings = {
   brain?: boolean;
   effort?: Effort;
   skipThinking?: boolean;
+  cache?: LongCache;
 };
 
 export const privacyEnv = { DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1" };
@@ -97,7 +99,7 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
     includePartialMessages: true,
     ...(settings.effort === undefined ? {} : { effort: settings.effort }),
     ...(settings.skipThinking === true ? { thinking: { type: "disabled" as const } } : {}),
-    env: withHubToken({ ...(settings.env ?? process.env), ...privacyEnv, ...(settings.savedChats === undefined ? {} : { CLAUDE_CONFIG_DIR: settings.savedChats }) }, settings.hub),
+    env: withHubToken({ ...(settings.env ?? process.env), ...privacyEnv, ...cacheEnv(settings.cache), ...(settings.savedChats === undefined ? {} : { CLAUDE_CONFIG_DIR: settings.savedChats }) }, settings.hub),
     ...(settings.hub === undefined && settings.web === undefined && settings.pages === undefined
       ? {}
       : {
@@ -209,7 +211,7 @@ export function startAgentSession(start: StartAgent, settings: AgentSettings): A
   );
   let pending: Pending | null = null;
   let ready: number | null = null;
-  const prices = pricesPerMTok[settings.model];
+  const prices = cachePrices(pricesPerMTok[settings.model], settings.cache);
   let lastTotal: number | null = settings.savedChats === undefined ? 0 : null;
   let cost: number | null = null;
   let stopped: Error | null = null;

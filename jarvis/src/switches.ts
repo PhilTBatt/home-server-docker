@@ -1,3 +1,4 @@
+import { cacheSwitchWord } from "./cache.js";
 import type { Config } from "./config.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { wallOffWhy } from "./wall.js";
@@ -88,6 +89,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_LOG: onOff(config.log),
     JARVIS_ENGINE: config.engine,
     ...(config.speaksOn === undefined ? {} : { JARVIS_SPEAKS_ON: config.speaksOn }),
+    ...(config.cache === undefined ? {} : { JARVIS_CACHE: cacheSwitchWord }),
   };
 }
 
