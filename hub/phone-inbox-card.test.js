@@ -1,0 +1,40 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { emptyWords, inboxLine, isInboxList } from "./phone-inbox-card.js";
+
+const fromTheApi = { most: 20, keptDays: 7, items: [{ id: "0a1b2c3d", from: "jarvis", title: null, text: "The next train is at 08:12.\n\nThen 08:42.", at: "2026-12-05T10:00:00.000Z" }] };
+
+test("the API's list, as GET /inbox gives it, is read, and odd replies are refused", () => {
+  assert.ok(isInboxList(fromTheApi));
+  assert.ok(isInboxList({ ...fromTheApi, items: [], guest: true }));
+  const one = fromTheApi.items[0];
+  for (const odd of [null, [], {}, { ...fromTheApi, items: [{ ...one, id: "X" }] }, { ...fromTheApi, items: [{ ...one, from: "web" }] }, { ...fromTheApi, items: [{ ...one, text: "" }] }, { ...fromTheApi, items: [{ ...one, text: "x".repeat(4001) }] }, { ...fromTheApi, items: [{ ...one, title: "" }] }, { ...fromTheApi, items: [{ ...one, at: "soon" }] }]) {
+    assert.equal(isInboxList(odd), false, JSON.stringify(odd).slice(0, 80));
+  }
+});
+
+test("each item says who sent it and when, and keeps its words and line breaks as they are", () => {
+  const line = inboxLine(/** @type {any} */ (fromTheApi.items[0]));
+  assert.deepEqual([line.heading, line.text], ["From Jarvis", "The next train is at 08:12.\n\nThen 08:42."]);
+  assert.match(line.when, /Sat/);
+  assert.equal(inboxLine(/** @type {any} */ ({ ...fromTheApi.items[0], from: "claude", title: "Notes" })).heading, "Notes (from claude code)");
+  assert.match(emptyWords(/** @type {any} */ (fromTheApi)), /send that to my phone/);
+  assert.equal(emptyWords(/** @type {any} */ ({ ...fromTheApi, guest: true })), "Hidden while the hub's in guest mode.");
+});
+
+test("the words go in only as text, clearing asks first, and the card is wired into the Home tab", () => {
+  const code = readFileSync(new URL("./phone-inbox-card.js", import.meta.url), "utf8");
+  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|\.html\(/.test(code));
+  assert.match(code, /text\.textContent = line\.text;/);
+  assert.match(code, /window\.confirm\("Clear everything in the inbox\?"\)/);
+  assert.match(code, /fetch\("\/api\/inbox", \{ method: "DELETE" \}\)/);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const id of ["inbox-card", "inbox-list", "inbox-empty", "inbox-clear", "inbox-status"]) assert.match(html, new RegExp(`id="${id}"`), id);
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /showInbox\(features\.phoneInbox === true\);/);
+  assert.match(app, /if \(knownFeatures\.phoneInbox === true\) loadInbox\(\);/);
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(style, /\.inbox-text \{[^}]*white-space: pre-wrap;/);
+});

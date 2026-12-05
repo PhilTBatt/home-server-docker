@@ -4,6 +4,7 @@ import type { ReminderAnswer } from "./reminders.js";
 import type { TvWord } from "./tv-words.js";
 import type { MoreWord } from "./voice-more.js";
 import type { MorningWord } from "./morning.js";
+import type { ThatWord } from "./that.js";
 
 export type PhoneWord = { does: string } | { not: string };
 
@@ -51,6 +52,12 @@ export function modeDoes(word: ModeWord): PhoneWord {
 
 export function tvDoes(word: TvWord): string {
   return word.kind === "power" ? `turn ${word.name} ${word.on ? "on" : "off"}` : `open that on ${word.name}`;
+}
+
+export function thatDoes(word: ThatWord): string {
+  if (word === "wall") return "put my last answer on the wall";
+  if (word === "phone") return "send my last answer to your phone's inbox";
+  return "save my last answer to the brain";
 }
 
 export function moreDoes(word: MoreWord): string {

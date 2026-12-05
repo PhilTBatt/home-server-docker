@@ -22,6 +22,7 @@
       "mcp__hub__snooze_reminder",
       "mcp__hub__set_countdown",
       "mcp__hub__cancel_countdown",
+      "mcp__hub__send_to_phone",
       "mcp__hub__spotify_play",
       "mcp__hub__spotify_pause",
       "mcp__hub__spotify_next",

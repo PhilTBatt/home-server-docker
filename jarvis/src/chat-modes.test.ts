@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pinWordIn, type PinWord } from "./pin-words.js";
+import { thatWordIn, type ThatWord } from "./that.js";
 import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
@@ -106,7 +107,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; tvs?: boolean; pins?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -127,6 +128,7 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
   const sessions: Array<AgentSession & { closed: () => boolean }> = [];
   let output = "";
   const hub = fakeHub(options.fail ?? {}, { on: options.off === true });
+  let kept: string | null = null;
   const chatFor = (label: string): NewChat => {
     const session = fakeSession(label, asked);
     sessions.push(session);
@@ -181,6 +183,7 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
     dogWords: options.dogs === true,
     ...(options.tvs === true ? { tvs: async (word: { kind: string; id: string }) => (phone.push(`tv ${word.kind} ${word.id}`), { say: "Done." }) } : {}),
     ...(options.pins === true ? { pins: { wordIn: (said: string) => pinWordIn(said, [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }], true), act: async (word: PinWord) => (phone.push(`pin ${JSON.stringify(word)}`), { say: "Kept." }) } } : {}),
+    ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.lockdown === true ? { lockdown: async (word: "lock" | "undo") => (phone.push(`lockdown ${word}`), { say: word === "lock" ? "Locked down. Only your phone can undo it." : "I can't undo a lockdown. Only your phone can, with a yes." }) } : {}),
     ...(options.lockYes === undefined ? {} : { lockdownYes: { needed: async () => (phone.push("lockdown asked?"), options.lockYes?.needed === true), ...(options.lockYes.ms === undefined ? {} : { ms: options.lockYes.ms }) } }),
@@ -1356,5 +1359,35 @@ test("with JARVIS_WALL_PINS on, keep this up, the trains till I leave, let it go
   await off.say("Keep this up.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("Keep this up."), "with it off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with JARVIS_THAT on, put that on the wall, send that to my phone and save that to the brain act on his last whole answer before any other words, typed or asked go to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, that: true, pins: true, pages: true });
+  await chat.say("Send that to my phone.");
+  assert.deepEqual(chat.phone, ["that phone nothing"]);
+  await chat.say("What's on today?");
+  assert.equal(chat.asked.length, 1);
+  await chat.say("Jarvis, send that to my phone.");
+  await chat.say("Put that on the wall.");
+  await chat.say("Thanks. Save that to the brain.");
+  assert.deepEqual(chat.phone.slice(1), ["that phone normal answer.", "that wall normal answer.", "that brain normal answer."]);
+  assert.equal(chat.spoken.at(-1), "Sent.");
+  assert.equal(chat.asked.length, 1, "none of them reached Claude");
+  await chat.say("Keep this up.");
+  assert.equal(chat.phone.at(-1), 'pin {"kind":"keep","page":null}', "keeping a page up is still the pin word");
+  await chat.say("Can you send that to my phone?");
+  await chat.type("send that to my phone");
+  assert.equal(chat.phone.filter((one) => one.startsWith("that ")).length, 4, "a question and typed words go to Claude");
+  assert.equal(chat.asked.length, 3);
+  await chat.type("/guest");
+  await chat.say("Send that to my phone.");
+  assert.equal(chat.phone.filter((one) => one.startsWith("that ")).length, 4);
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+  const off = modeChat({ modes: true });
+  await off.say("Send that to my phone.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("Send that to my phone."), "with it off, the words go to Claude as before");
   await off.end();
 });

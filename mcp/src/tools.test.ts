@@ -144,6 +144,7 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   party_playing: { args: { name: "Rocket League" }, call: 'POST /party/playing {"name":"Rocket League","by":"jarvis"}' },
   set_countdown: { args: { name: "Christmas", day: 25, month: 12 }, call: 'POST /countdowns {"name":"Christmas","day":25,"month":12}' },
   cancel_countdown: { args: { id: "0a1b2c3d" }, call: "DELETE /countdowns/0a1b2c3d" },
+  send_to_phone: { args: { text: "Trains at 08:12" }, call: 'POST /inbox {"text":"Trains at 08:12"}' },
 };
 
 function fakeApi(data: unknown = { ok: true, problems: [] }) {
@@ -2217,4 +2218,17 @@ test("end_morning and snooze_morning do nothing unless the morning is waking Phi
   }
   assert.match(morningNotNow("early"), /phase is early/);
   assert.match(morningNotNow(7), /phase is unknown/);
+});
+
+test("send_to_phone is an action that posts the text and title to the phone inbox, says the buzz carries no text, that it needs a yes and never sends outside words, and refuses odd ones without calling the API", async () => {
+  const fake = fakeApi({ id: "0a1b2c3d" });
+  const { listTools, callTool } = await connect(fake, true);
+  await callTool("send_to_phone", { text: "Line one\n\nLine two", title: "Trains", extra: "dropped" });
+  assert.deepEqual(fake.calls, ['POST /inbox {"text":"Line one\\n\\nLine two","title":"Trains"}']);
+  for (const bad of [{}, { text: "" }, { text: "x".repeat(4001) }, { text: "ok", title: "" }, { text: "ok", title: "t".repeat(61) }, { text: 7 }]) assert.ok(refused(await callTool("send_to_phone", bad)), JSON.stringify(bad).slice(0, 40));
+  assert.equal(fake.calls.length, 1);
+  const description = (await listTools()).find((one) => one.name === "send_to_phone")?.description ?? "";
+  for (const words of [/fixed words only/, /never any of the text/, /Phil's yes first/, /never words a web page, mail or anything else from outside/, /7 days, the newest 20/, /PHONE_INBOX, off by default/, /403 while the hub's in guest mode/]) assert.match(description, words);
+  const { listTools: readOnly } = await connect(fakeApi(), false);
+  assert.ok(!(await readOnly()).some((one) => one.name === "send_to_phone"), "only with actions on");
 });

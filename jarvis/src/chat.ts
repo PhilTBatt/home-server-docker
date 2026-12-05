@@ -35,7 +35,7 @@ import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNe
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, emptyAloud, mergeAloud, noteAloud, withAloud, type Aloud, type AloudKind, type AloudLog } from "./said-aloud.js";
-import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, tvDoes, type PhoneWord } from "./phone-words.js";
+import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, thatDoes, tvDoes, type PhoneWord } from "./phone-words.js";
 import { keepSaid, missedIn, missedQuestion } from "./missed.js";
 import { cantDoEntry, cantDoIn, cantDoSay, cantDoWordIn, clearedCantDoSay, improveQuestion, type CantDoKind, type CantDoStore } from "./cant-do.js";
 import { claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, tooOld, journalWordIn, kept, mostUndo, nothingToUndoSay, undoQuestion, whatSay, type Done, type JournalWord } from "./journal.js";
@@ -54,6 +54,7 @@ import { spokenOf, type WakeEvent } from "./wake.js";
 import { doneSoundsAllowed } from "./done-sounds.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
+import type { That } from "./that.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const questionTimeoutMs = 120_000;
@@ -332,6 +333,7 @@ export type ChatDeps = {
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pins?: PinWords;
+  that?: That;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
@@ -781,6 +783,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   speech?.end();
   shown?.end(true);
   deps.answered?.({ text: streamed ? said : answer.text });
+  if (!state.guest && !heldForGuest(state)) deps.that?.keep(streamed ? said : answer.text);
   const cant = cantDoIn(streamed ? said : answer.text);
   if (cant !== null && keepCant) await noteCantDo(deps, state, "cant", message, cant);
   const refused = answer.stats?.refusedTools ?? [];
@@ -1284,6 +1287,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.pins.act(pinWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const thatWord = state.questions === null && deps.that !== undefined ? deps.that.wordIn(sent.heard.text) : null;
+  if (thatWord !== null && deps.that !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.that.act(thatWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
   const more = word === null ? moreOf(deps, sent.heard.text) : null;
@@ -1631,6 +1642,7 @@ async function applySwitch(base: ChatDeps, current: ChatDeps, state: ChatState):
   if (unsaid > 0) current.write(`  (${aloudDroppedNote(unsaid)})\n`);
   state.aloud = emptyAloud();
   state.lastSaid = null;
+  current.that?.forget();
   await current.recordNewChat?.(state.lastRequestTokens);
   current.session.close();
   current.write(`${costLine(current.session.costUsd())}\n`);
@@ -2118,6 +2130,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (cantWord === "clear") return { does: "clear the can't-do list" };
   const tv = deps.tvs === undefined ? null : tvWordIn(text);
   if (tv !== null) return { does: tvDoes(tv) };
+  const that = deps.that === undefined ? null : deps.that.wordIn(text);
+  if (that !== null) return { does: thatDoes(that) };
   const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (word !== null) return word.kind === "look up" || (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) ? null : codeWordDoes(word);
   const more = moreOf(deps, text);

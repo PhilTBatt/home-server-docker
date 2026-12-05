@@ -38,6 +38,7 @@ const shownSources = {
   stationBoardsWall: (config: Config) => config.stationBoards !== undefined && config.features.wall && config.wall.preact === true,
   bins: (config: Config) => config.bins !== undefined,
   countdowns: (config: Config) => config.countdowns?.on === true,
+  phoneInbox: (config: Config) => config.phoneInbox?.on === true,
   trainExplorer: (config: Config) => config.trainExplorer !== undefined,
   trainJourneys: (config: Config) => config.trainExplorer?.journeys === true,
   trainShare: (config: Config) => config.trainExplorer !== undefined && config.trainShare !== undefined,

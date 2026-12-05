@@ -8,12 +8,12 @@ export type JournalWord = { kind: "what" } | { kind: "undo"; count: number };
 
 export const journalKeep = 50;
 export const undoMinutes = 15;
-export const oneWayTools = ["end_morning", "request_media", "run_chore", "update_container", "scan_library", "party_skip_vote", "accept_pattern", "offer_pattern", "make_wall_page"];
+export const oneWayTools = ["end_morning", "request_media", "run_chore", "update_container", "scan_library", "party_skip_vote", "accept_pattern", "offer_pattern", "make_wall_page", "send_to_phone"];
 export const mostUndo = 5;
 export const inputChars = 300;
 export const nothingDoneSay = "I haven't changed anything since I started.";
 export const nothingToUndoSay = "There's nothing of mine to undo.";
-export const changingTools = ["set_reminder", "cancel_reminder", "snooze_reminder", "end_morning", "snooze_morning", "add_watcher", "cancel_watcher", "start_download", "stop_download", "scan_library", "run_chore", "request_media", "update_container", "play_library", "accept_pattern", "offer_pattern", "save_room_layout", "party_playing", "party_skip_vote", "open_wall_page", "open_wall_page_for", "wall_back", "show_library_title", "show_cards", "start_slideshow", "control_slideshow", "make_wall_page", "set_countdown", "cancel_countdown", "watch_train", "set_leave_plan", "clear_leave_plan", "show_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_on_map", "clear_map"];
+export const changingTools = ["set_reminder", "cancel_reminder", "snooze_reminder", "end_morning", "snooze_morning", "add_watcher", "cancel_watcher", "start_download", "stop_download", "scan_library", "run_chore", "request_media", "update_container", "play_library", "accept_pattern", "offer_pattern", "save_room_layout", "party_playing", "party_skip_vote", "open_wall_page", "open_wall_page_for", "wall_back", "show_library_title", "show_cards", "start_slideshow", "control_slideshow", "make_wall_page", "set_countdown", "cancel_countdown", "send_to_phone", "watch_train", "set_leave_plan", "clear_leave_plan", "show_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_on_map", "clear_map"];
 
 export const undoThatWords = ["undo", "undo that", "undo it", "undo the last thing", "undo the last one", "undo what you just did", "put it back", "put that back"];
 export const whatWords = ["what did you just do", "what have you done", "what did you do", "what have you just done", "what did you change", "what have you changed"];

@@ -4171,6 +4171,34 @@ dialog::backdrop {
   margin-top: 6px;
 }
 
+.inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.inbox-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.inbox-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox-heading {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inbox-text {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .txc-form {
   display: flex;
   flex-direction: column;
