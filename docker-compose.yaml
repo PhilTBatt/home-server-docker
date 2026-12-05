@@ -382,6 +382,8 @@ services:
       PYTHONPATH: /quiet
       HF_HUB_OFFLINE: "1"
       WYO_WHISPER_INITIAL_PROMPT: ${WHISPER_HINT:-}
+      WYO_WHISPER_CPU_THREADS: ${WHISPER_THREADS:-}
+      WYO_WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-}
     volumes:
       - type: bind
         source: ./whisper/models

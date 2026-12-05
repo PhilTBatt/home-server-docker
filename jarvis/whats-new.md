@@ -21,3 +21,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-03 JARVIS_JOURNAL: If I get it wrong, say "no, I meant" and I'll put back what I changed first.
 - 2026-12-03 JARVIS_WHY: When I say something by myself, ask me why and I'll tell you.
 - 2026-12-05: You can give Whisper a hint sentence with your own words, like my name and your stations, so I mishear them less.
+- 2026-12-05: You can set how many threads Whisper uses, to hear you faster, and see the difference in my timings.

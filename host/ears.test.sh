@@ -215,21 +215,29 @@ check "Python loads the file that quietens its transcript line, and Hugging Face
       PYTHONPATH: /quiet
       HF_HUB_OFFLINE: "1"' "$(grep -A2 '^    environment:$' <<< "$whisper")"
 check "its hint sentence comes from WHISPER_HINT in the top-level .env, empty unless set, which Whisper takes as no prompt" '      WYO_WHISPER_INITIAL_PROMPT: ${WHISPER_HINT:-}' "$(grep '^      WYO_WHISPER_INITIAL_PROMPT:' <<< "$whisper")"
+check "its thread count and beam size come from WHISPER_THREADS and WHISPER_BEAM_SIZE in the top-level .env, empty unless set, which Whisper takes as its own defaults" '      WYO_WHISPER_CPU_THREADS: ${WHISPER_THREADS:-}
+      WYO_WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-}' "$(grep -e '^      WYO_WHISPER_CPU_THREADS:' -e '^      WYO_WHISPER_BEAM_SIZE:' <<< "$whisper")"
+check "and the command line sets neither, since it would win over the environment" "0" "$(grep '^    command:' <<< "$whisper" | grep -c -e 'threads' -e 'beam')"
 check "and no compose file holds a prompt of its own, on the command line or anywhere else" "0" "$(cat "$compose_file" "$here"/../compose/*.yaml | grep -i -e 'initial.prompt' -e 'WHISPER_HINT' | grep -vcxF '      WYO_WHISPER_INITIAL_PROMPT: ${WHISPER_HINT:-}')"
 if [ -z "${EARS_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
   try=$(mktemp -d "$work/compose.XXXXXX")
   cp -r "$compose_file" "$here/../compose" "$try/"
   for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
   whisper_env() {
-    (cd "$try" && env -u WHISPER_HINT HUB_HOME=/srv/someone docker compose --profile ears config --format json 2> /dev/null) | python3 -I -c '
+    (cd "$try" && env -u WHISPER_HINT -u WHISPER_THREADS -u WHISPER_BEAM_SIZE HUB_HOME=/srv/someone docker compose --profile ears config --format json 2> /dev/null) | python3 -I -c '
 import json, sys
-print(repr(json.load(sys.stdin)["services"]["whisper"]["environment"].get("WYO_WHISPER_INITIAL_PROMPT")))'
+environment = json.load(sys.stdin)["services"]["whisper"]["environment"]
+print(" ".join(repr(environment.get(name)) for name in sys.argv[1:]))' "${@:-WYO_WHISPER_INITIAL_PROMPT}"
   }
   check "compose, with WHISPER_HINT unset, gives Whisper an empty prompt" "''" "$(whisper_env)"
   printf 'WHISPER_HINT=\n' > "$try/.env"
   check "and with it empty, the same" "''" "$(whisper_env)"
   printf 'WHISPER_HINT=Jarvis, the hub, Mapleford and Brindle Cross.\n' > "$try/.env"
   check "with a sentence in the top-level .env, Whisper gets it whole, commas and all" "'Jarvis, the hub, Mapleford and Brindle Cross.'" "$(whisper_env)"
+  printf '' > "$try/.env"
+  check "compose, with WHISPER_THREADS and WHISPER_BEAM_SIZE unset, gives Whisper empty values" "'' ''" "$(whisper_env WYO_WHISPER_CPU_THREADS WYO_WHISPER_BEAM_SIZE)"
+  printf 'WHISPER_THREADS=6\nWHISPER_BEAM_SIZE=2\n' > "$try/.env"
+  check "and with them set, their values" "'6' '2'" "$(whisper_env WYO_WHISPER_CPU_THREADS WYO_WHISPER_BEAM_SIZE)"
 fi
 check "its model and that file are mounted read-only, and Docker won't make them if they're missing" "    volumes:
       - type: bind
