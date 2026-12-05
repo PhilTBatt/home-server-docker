@@ -2,7 +2,7 @@
 
 export const pageGroups = [
   { name: "Your day", tone: "yellow", ids: ["train", "weather", "calendar", "mail", "daymap", "map", "trams", "railradar", "reach", "sky", "reminder", "remember", "projects", "notebook", "music", "playtime", "commute", "wrapped", "goodnight", "trainrun", "traindiagram", "trainmap", "party", "departures"] },
-  { name: "The server", tone: "mint", ids: ["server", "growth", "window", "health", "switches", "security", "code", "github", "memory", "connections", "diagnostics", "mission", "backup", "alerts"] },
+  { name: "The server", tone: "mint", ids: ["server", "growth", "window", "health", "switches", "security", "code", "github", "roadmap", "memory", "connections", "diagnostics", "mission", "backup", "alerts"] },
   { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "modes", "mum", "pages", "sets"] },
   { name: "Around the house", tone: "purple", ids: ["phone", "network", "devices", "explorer", "house", "room", "media", "library", "football", "deals", "dealwatch", "wifi"] },
   { name: "Pages Jarvis made", tone: "mint", ids: ["built", "kepta", "keptb", "keptc", "keptd", "kepte", "keptf", "keptg", "kepth", "kepti", "keptj", "keptk", "keptl"] },

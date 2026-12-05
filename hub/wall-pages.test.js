@@ -153,7 +153,8 @@ test("an open folder shows only its own pages, a panel for each section with pag
   assert.deepEqual(view.panels.map((panel) => panel.name), ["Health", "Security", "Code"]);
   assert.ok(view.panels.every((panel) => panel.tone === "mint"));
   assert.deepEqual(view.panels[0].tiles.map((tile) => tile.id), ["server", "health", "memory", "diagnostics", "alerts", "window"]);
-  assert.match(view.summary, /^Server · 13 pages · 13 full pages$/);
+  const shown = view.panels.flatMap((panel) => panel.tiles).length;
+  assert.equal(view.summary, `Server · ${shown} pages · ${shown} full pages`);
   const jarvis = pageMapView(folderMapOf("folderjarvis"));
   assert.equal(jarvis.panels.flatMap((panel) => panel.tiles).find((tile) => tile.id === "pages")?.here, true, "the map of maps is in the Jarvis folder, and says you're here");
   const nothing = pageMapView(folderMapOf("folderday", ["server"]));

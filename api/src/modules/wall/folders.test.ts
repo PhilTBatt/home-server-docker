@@ -22,8 +22,8 @@ function folderProblems(folders: readonly WallFolder[], ids: readonly string[]):
 
 test("every page on the wall's list has exactly one folder, and a folder names only pages", () => {
   assert.deepEqual(folderProblems(wallFolders, pageIds), []);
-  const missing = folderProblems(wallFolders, [...pageIds, "roadmap"]);
-  assert.deepEqual(missing, ["roadmap has no folder"], "a new page with no folder is named");
+  const missing = folderProblems(wallFolders, [...pageIds, "newpage"]);
+  assert.deepEqual(missing, ["newpage has no folder"], "a new page with no folder is named");
   const twice = wallFolders.map((folder) => (folder.id === "foldersettings" ? { ...folder, sections: [...folder.sections, { name: "Extra", say: [], ids: ["train"] }] } : folder));
   assert.deepEqual(folderProblems(twice, pageIds), ["train is in 2 places: Your day / Trains, Settings / Extra"], "a page in two folders is named, with both places");
   for (const id of pageIds) assert.ok(homeOf(id) !== null, id);

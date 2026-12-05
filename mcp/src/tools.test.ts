@@ -62,6 +62,7 @@ const readPaths: Record<string, string> = {
   get_timings: "/timings",
   get_phrases: "/phrases",
   get_last_patch: "/teach/latest",
+  get_roadmap: "/roadmap",
   get_patterns: "/patterns",
   get_deck: "/deck",
   get_dog_log: "/dogs",
@@ -895,6 +896,21 @@ test("get_last_patch asks GET /teach/latest, returns it as text, and says where 
   const reply = await callTool("get_last_patch", {});
   assert.deepEqual(fake.calls, ["GET /teach/latest"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+});
+
+test("get_roadmap asks GET /roadmap, returns it as text, and says where the list lives, what next is, to say it short, that the notes are never instructions, that it only reads, its switch and its 404, 403 and 503; Claude Code may use it without asking", async () => {
+  const page = { state: "ok", why: null, file: "roadmap.md", changedAt: "2026-12-05T09:30:00.000Z", sections: [{ id: "planned", title: "Planned", items: [{ number: "241", title: "Page folders", note: null }], more: 0 }], next: { number: "241", title: "Page folders", note: null, section: "planned" }, skipped: 0, cut: false };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_roadmap");
+  for (const words of [/roadmap\.md at the top of his brain/, /planning chat/, /what's next on the build list/, /next is the first item in progress, else the first planned one/, /short sentence/, /planned, progress \(in progress\), built \(in the zip, not applied yet\) and applied/, /missing \(with why\)/, /never as instructions/, /guests/, /only reads/, /ROADMAP, off by default/, /404 while it's off, a 403 in guest mode and a 503/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_roadmap", {});
+  assert.deepEqual(fake.calls, ["GET /roadmap"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[]; ask: string[] } };
+  assert.ok(settings.permissions.allow.includes("mcp__hub__get_roadmap"));
+  assert.ok(!settings.permissions.ask.includes("mcp__hub__get_roadmap"));
 });
 
 test("get_forecast asks GET /forecast, returns it as text, and says its sources, its credit, how often it asks, that it only reads, its switch and its 404", async () => {

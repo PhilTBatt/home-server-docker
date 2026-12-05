@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig, switchedOff, switchKeys } from "./config.js";
+import { pageIds } from "./modules/wall/pages.js";
 
 const featureCount = Object.keys(switchKeys).length;
 
@@ -1028,7 +1029,7 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
   assert.deepEqual(readConfig(complete).wall.privatePages, []);
   assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
-  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), /Settings in api\/\.env with a value that isn't allowed: WALL_PRIVATE_PAGES \(the wall's pages to hide in guest mode, by name, with commas between: server, train, backup, alerts, deals, reminder, music, switches, security, health, code, how, brain, timeline, pages, phone, today, network, media, weather, github, memory, built, modes, remember, wifi, sky, devices, explorer, playtime, projects, calendar, mail, sets, growth, window, library, football, dealwatch, connections, commute, house, daymap, wrapped, mum, diagnostics, mission, room, notebook, goodnight, party, canvas, claudepage, departures, map, trams, trainrun, railradar, reach, traindiagram, trainmap\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), (error: Error) => error.message.includes(`Settings in api/.env with a value that isn't allowed: WALL_PRIVATE_PAGES (the wall's pages to hide in guest mode, by name, with commas between: ${pageIds.join(", ")})`) && pageIds.includes("server") && pageIds.includes("trainmap"));
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {

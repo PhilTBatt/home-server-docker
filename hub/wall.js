@@ -12,6 +12,7 @@ import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
 import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
+import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
@@ -125,6 +126,7 @@ export const circumference = 2 * Math.PI * 118;
 export const fitButtonMs = 5_000;
 export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "nbw-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "dg-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
+fullPages.push("rm-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
@@ -838,6 +840,7 @@ function showCard(now) {
   const howShown = showHow(open, now);
   const brainShown = showBrain(open, now);
   const timelineShown = showTimeline(open, now);
+  const roadmapShown = showRoadmap(open, now);
   const pagesShown = showPageMap(open, now);
   const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
@@ -885,7 +888,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1609,6 +1612,52 @@ function showTimeline(open, now) {
       note.textContent = mark.note;
       text.append(when, title, note);
       one.append(dot, text);
+      return one;
+    }),
+  );
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showRoadmap(open, now) {
+  const box = byId("roadmap");
+  const got = open?.page.id === "roadmap" ? detailsShown(detail, "roadmap", Date.now()) : null;
+  const shown = open !== null && isRoadmapPage(got);
+  stage.classList.toggle("rm-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isRoadmapPage(got)) return false;
+  setText(byId("rm-by"), byLine(open.page.by) || "On the wall");
+  byId("rm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = roadmapView(got);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("rm-warn", view.tone === "warn");
+  box.classList.toggle("rm-quiet", view.tone === "quiet");
+  setText(byId("rm-headline"), view.headline);
+  setText(byId("rm-sub"), view.sub);
+  setText(byId("rm-note"), view.note);
+  byId("rm-columns").replaceChildren(
+    ...view.columns.map((column) => {
+      const one = made("section", `rm-column rm-c-${column.id}${column.empty ? " rm-none" : ""}`);
+      const head = made("div", "rm-column-head");
+      head.append(line("rm-column-title", column.title), line("rm-column-count", column.count));
+      const list = made("ol", "rm-items");
+      list.append(
+        ...column.items.map((item) => {
+          const row = made("li", "rm-item");
+          if (item.number !== "") row.append(line("rm-number", item.number));
+          row.append(line("rm-item-title", item.title));
+          if (item.note !== "") row.append(line("rm-item-note", item.note));
+          return row;
+        }),
+      );
+      one.append(head, list);
+      if (column.more !== "") one.append(line("rm-more", column.more));
       return one;
     }),
   );

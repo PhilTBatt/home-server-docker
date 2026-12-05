@@ -454,7 +454,8 @@ test("a failed read keeps the last good page and says why with the time it was r
 
 test("the page is wired into the wall: details read, on the map of maps by the code page, its own stage word, out of the pointer's reach, gh- classes only", () => {
   assert.ok(detailPages.includes("github"));
-  assert.deepEqual(pageGroups.find((group) => group.name === "The server")?.ids, ["server", "growth", "window", "health", "switches", "security", "code", "github", "memory", "connections", "diagnostics", "mission", "backup", "alerts"]);
+  const serverIds = pageGroups.find((group) => group.name === "The server")?.ids ?? [];
+  assert.equal(serverIds.indexOf("github"), serverIds.indexOf("code") + 1, "right after the code page");
   const js = readFileSync(`${hubFolder}/wall.js`, "utf8");
   const css = readFileSync(`${hubFolder}/wall.css`, "utf8");
   const html = readFileSync(`${hubFolder}/wall.html`, "utf8");
