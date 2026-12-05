@@ -381,6 +381,7 @@ services:
     environment:
       PYTHONPATH: /quiet
       HF_HUB_OFFLINE: "1"
+      WYO_WHISPER_INITIAL_PROMPT: ${WHISPER_HINT:-}
     volumes:
       - type: bind
         source: ./whisper/models

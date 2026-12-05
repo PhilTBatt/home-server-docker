@@ -214,6 +214,23 @@ check "it loads the model from its folder, in English, never downloading" '    c
 check "Python loads the file that quietens its transcript line, and Hugging Face's library stays offline" '    environment:
       PYTHONPATH: /quiet
       HF_HUB_OFFLINE: "1"' "$(grep -A2 '^    environment:$' <<< "$whisper")"
+check "its hint sentence comes from WHISPER_HINT in the top-level .env, empty unless set, which Whisper takes as no prompt" '      WYO_WHISPER_INITIAL_PROMPT: ${WHISPER_HINT:-}' "$(grep '^      WYO_WHISPER_INITIAL_PROMPT:' <<< "$whisper")"
+check "and no compose file holds a prompt of its own, on the command line or anywhere else" "0" "$(cat "$compose_file" "$here"/../compose/*.yaml | grep -i -e 'initial.prompt' -e 'WHISPER_HINT' | grep -vcxF '      WYO_WHISPER_INITIAL_PROMPT: ${WHISPER_HINT:-}')"
+if [ -z "${EARS_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d "$work/compose.XXXXXX")
+  cp -r "$compose_file" "$here/../compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  whisper_env() {
+    (cd "$try" && env -u WHISPER_HINT HUB_HOME=/srv/someone docker compose --profile ears config --format json 2> /dev/null) | python3 -I -c '
+import json, sys
+print(repr(json.load(sys.stdin)["services"]["whisper"]["environment"].get("WYO_WHISPER_INITIAL_PROMPT")))'
+  }
+  check "compose, with WHISPER_HINT unset, gives Whisper an empty prompt" "''" "$(whisper_env)"
+  printf 'WHISPER_HINT=\n' > "$try/.env"
+  check "and with it empty, the same" "''" "$(whisper_env)"
+  printf 'WHISPER_HINT=Jarvis, the hub, Mapleford and Brindle Cross.\n' > "$try/.env"
+  check "with a sentence in the top-level .env, Whisper gets it whole, commas and all" "'Jarvis, the hub, Mapleford and Brindle Cross.'" "$(whisper_env)"
+fi
 check "its model and that file are mounted read-only, and Docker won't make them if they're missing" "    volumes:
       - type: bind
         source: ./whisper/models
