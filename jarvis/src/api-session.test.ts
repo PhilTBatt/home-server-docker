@@ -395,6 +395,19 @@ test("the listener hears each tool before it runs, with its input", async () => 
   assert.deepEqual(events, ['heard read_file {"path":"index.md"}', "run read_file"]);
 });
 
+test("the listener hears whether each tool worked once it has run, and nothing for a tool Phil said no to", async () => {
+  const { tools } = askingTools();
+  const failing: BrainTools = { ...tools, run: async (name, input) => (name === "read_file" ? { content: "gone", isError: true } : tools.run(name, input)) };
+  const done: [string, boolean][] = [];
+  const { send } = recorder([async () => toolReply([readIndex, scan]), async () => reply("Done.")]);
+  await startApiSession({ ...settings, tools: failing }, send).ask("Scan", { confirm: async () => false, toolDone: (name, ok) => done.push([name, ok]) });
+  assert.deepEqual(done, [["read_file", false]]);
+  const worked: [string, boolean][] = [];
+  const again = recorder([async () => toolReply([scan]), async () => reply("Done.")]);
+  await startApiSession({ ...settings, tools }, again.send).ask("Scan", { confirm: async () => true, toolDone: (name, ok) => worked.push([name, ok]) });
+  assert.deepEqual(worked, [["scan_library", true]]);
+});
+
 test("the whole exchange, tool requests and results included, is kept for the next question", async () => {
   const { tools } = fakeTools();
   const { send, requests } = recorder([async () => toolReply([readIndex]), async () => reply("It covers your life."), async () => reply("Yes.")]);

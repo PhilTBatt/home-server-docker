@@ -11,7 +11,7 @@ export function silence(rate: number, ms: number): Uint8Array {
   return new Uint8Array(samplesFor(rate, ms) * 2);
 }
 
-export function beep(rate: number, hz: number, ms: number): Uint8Array {
+export function beep(rate: number, hz: number, ms: number, peak = beepPeak): Uint8Array {
   const samples = samplesFor(rate, ms);
   if (!Number.isFinite(hz) || hz <= 0 || hz >= rate / 2) throw new Error(`A beep at ${rate} Hz must be above 0 Hz and below ${rate / 2} Hz, not ${hz}`);
   const fade = Math.min(Math.round((rate * fadeMs) / 1000), Math.floor(samples / 2));
@@ -20,7 +20,7 @@ export function beep(rate: number, hz: number, ms: number): Uint8Array {
   for (let i = 0; i < samples; i++) {
     const edge = Math.min(i, samples - 1 - i);
     const gain = fade > 0 && edge < fade ? edge / fade : 1;
-    view.setInt16(i * 2, Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * beepPeak * 32767 * gain), true);
+    view.setInt16(i * 2, Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * peak * 32767 * gain), true);
   }
   return sound;
 }

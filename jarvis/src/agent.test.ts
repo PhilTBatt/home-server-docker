@@ -299,6 +299,25 @@ test("the listener hears each tool Jarvis uses, with its input", async () => {
   ]);
 });
 
+test("the listener hears whether each tool worked, by its own result, and not a subagent's", async () => {
+  const { agent, session } = setup();
+  const done: [string, boolean][] = [];
+  const answer = session.ask("Set a timer", { toolDone: (name, ok) => done.push([name, ok]) });
+  await tick();
+  await agent.emit(
+    assistant([
+      { type: "tool_use", id: "toolu_1", name: "mcp__hub__set_reminder", input: {} },
+      { type: "tool_use", id: "toolu_2", name: "mcp__hub__wall_back", input: {} },
+    ]),
+    { type: "user", parent_tool_use_id: null, message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "ok" }, { type: "tool_result", tool_use_id: "toolu_2", content: "no", is_error: true }] } },
+    { type: "user", parent_tool_use_id: "toolu_1", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_9", content: "ok" }] } },
+    { type: "user", parent_tool_use_id: null, message: { role: "user", content: "plain words" } },
+    success("Done."),
+  );
+  await answer;
+  assert.deepEqual(done, [["mcp__hub__set_reminder", true], ["mcp__hub__wall_back", false]]);
+});
+
 test("the listener doesn't hear a subagent's tools", async () => {
   const { agent, session } = setup();
   const tools: string[] = [];

@@ -35,6 +35,7 @@ export const privacyEnv = { DISABLE_TELEMETRY: "1", DISABLE_ERROR_REPORTING: "1"
 export type AnswerListener = {
   text?: (delta: string) => void;
   tool?: (name: string, input: unknown) => void;
+  toolDone?: (name: string, ok: boolean) => void;
   restart?: () => void;
   retry?: () => void;
   note?: (text: string) => void;
@@ -68,6 +69,7 @@ type Pending = {
   requests: TokenUse[] | null;
   spoke: boolean;
   spokeFirst: boolean | null;
+  toolNames: Map<string, string>;
 };
 
 export const noYesNeeded = "Playback controls don't need Phil's yes";
@@ -188,9 +190,14 @@ function priceByRequest(prices: Prices, requests: TokenUse[] | null, whole: Toke
   return requests.reduce((sum, request) => sum + answerCost(prices, request), 0);
 }
 
-function toolCalls(message: SDKMessage): { name: string; input: unknown }[] {
+function toolCalls(message: SDKMessage): { id: string; name: string; input: unknown }[] {
   if (message.type !== "assistant" || message.parent_tool_use_id !== null) return [];
-  return message.message.content.flatMap((block) => (block.type === "tool_use" ? [{ name: block.name, input: block.input }] : []));
+  return message.message.content.flatMap((block) => (block.type === "tool_use" ? [{ id: block.id, name: block.name, input: block.input }] : []));
+}
+
+function toolResults(message: SDKMessage): { id: string; ok: boolean }[] {
+  if (message.type !== "user" || message.parent_tool_use_id !== null || typeof message.message.content === "string") return [];
+  return message.message.content.flatMap((block) => (block.type === "tool_result" ? [{ id: block.tool_use_id, ok: block.is_error !== true }] : []));
 }
 
 function denials(message: SDKResultMessage): string[] {
@@ -262,7 +269,12 @@ export function startAgentSession(start: StartAgent, settings: AgentSettings): A
     for (const call of toolCalls(message)) {
       if (pending.spokeFirst === null) pending.spokeFirst = pending.spoke;
       pending.toolUses++;
+      pending.toolNames.set(call.id, call.name);
       pending.listener.tool?.(call.name, call.input);
+    }
+    for (const result of toolResults(message)) {
+      const name = pending.toolNames.get(result.id);
+      if (name !== undefined) pending.listener.toolDone?.(name, result.ok);
     }
     if (message.type !== "result") return;
     const usage = message.usage;
@@ -320,7 +332,7 @@ export function startAgentSession(start: StartAgent, settings: AgentSettings): A
       if (stopped !== null) return Promise.reject(stopped);
       if (pending !== null) return Promise.reject(new Error("One question at a time"));
       return new Promise<Answer>((resolve, reject) => {
-        pending = { started: settings.now(), firstWordsMs: null, resolve, reject, listener, rounds: 0, toolUses: 0, largestRequestTokens: null, lastRequestTokens: null, requests: [], spoke: false, spokeFirst: null };
+        pending = { started: settings.now(), firstWordsMs: null, resolve, reject, listener, rounds: 0, toolUses: 0, largestRequestTokens: null, lastRequestTokens: null, requests: [], spoke: false, spokeFirst: null, toolNames: new Map() };
         input.push(question);
       });
     },

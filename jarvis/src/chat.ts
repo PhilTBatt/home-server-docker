@@ -50,6 +50,7 @@ import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, m
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { spokenOf, type WakeEvent } from "./wake.js";
+import { doneSoundsAllowed } from "./done-sounds.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 
@@ -317,6 +318,7 @@ export type ChatDeps = {
   wake?: AsyncIterable<WakeEvent>;
   ready?: (yes: boolean) => void;
   chime?: () => void;
+  doneSounds?: (ok: boolean) => void;
   interrupt?: () => void;
   followUp?: { seconds: number; ask(seconds?: number): void; gapMs?: number };
   morningListen?: number;
@@ -662,6 +664,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   state.speech = speech;
   let waiting: Promise<unknown> = Promise.resolve();
   const asking = new AbortController();
+  const declined = new Set<string>();
   const typedYes = deps.confirm;
   const answerer = deps.askYes ?? (typedYes === undefined ? undefined : (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal));
   const confirm = (tool: string, input: unknown): Promise<boolean> => {
@@ -683,6 +686,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     waiting = asked.catch(() => {});
     return asked.then((yes) => {
       if (!yes) unnote(state, tool);
+      if (!yes) declined.add(shortName(tool));
       return yes;
     });
   };
@@ -710,6 +714,11 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         if (action) speech?.gap();
         else speech?.tool();
         if (!action) show(`${newLine()}  (${printable(better ? lookingUpNote(questionIn(input) ?? "", true) : toolNote(name, input))})\n`);
+      },
+      toolDone: (name, ok) => {
+        const short = shortName(name);
+        if (declined.delete(short) || !(isChangingTool(short) || isHubAction(short))) return;
+        cue(deps, state, ok);
       },
       restart: () => {
         said = "";
@@ -1738,6 +1747,7 @@ async function setMode(deps: ChatDeps, state: ChatState, mode: Mode, until: Date
     state.modeUntil = set.until;
     if (set.mode === "guest" && !state.guest) state.switching = "guest";
     if (set.mode !== "guest" && state.guest) state.switching = "normal";
+    cue(deps, state, true);
     return true;
   } catch (error) {
     if (mode === "guest" && !state.guest) {
@@ -1766,6 +1776,7 @@ async function setMode(deps: ChatDeps, state: ChatState, mode: Mode, until: Date
       return true;
     }
     deps.write(`  (${printable(error instanceof ModesOff ? error.message : `couldn't change the mode: ${error instanceof Error ? error.message : String(error)}`)})\n`);
+    cue(deps, state, false);
     await sayLine(deps, state, { say: modeFailedSay });
     return false;
   }
@@ -1822,9 +1833,11 @@ async function onModeWord(deps: ChatDeps, state: ChatState, word: TypedModeWord,
     }
     try {
       await deps.modes.hub.schedule("bedtime", at, deps.closing ?? new AbortController().signal);
+      cue(deps, state, true);
       await sayLine(deps, state, { say: `Bedtime ${whenSaid(at, now)}.` });
     } catch (error) {
       deps.write(`  (${printable(error instanceof ModesOff ? error.message : `couldn't set bedtime: ${error instanceof Error ? error.message : String(error)}`)})\n`);
+      cue(deps, state, false);
       await sayLine(deps, state, { say: modeFailedSay });
     }
     return;
@@ -1871,9 +1884,11 @@ async function onReminderAnswer(deps: ChatDeps, state: ChatState, answer: Remind
   try {
     await deps.reminders.hub.answer(last.id, answer, deps.closing ?? new AbortController().signal);
     noteDone(deps, state, "code", `answered the reminder ("${answeredSay(answer)}")`, { kind: "none", why: "the hub doesn't keep how the reminder was before" });
+    cue(deps, state, true);
     await sayLine(deps, state, { say: answeredSay(answer) });
   } catch (error) {
     deps.write(`  (${printable(`reminder: ${error instanceof Error ? error.message : String(error)}`)})\n`);
+    cue(deps, state, false);
     await sayLine(deps, state, { say: reminderAnswerFailedSay });
   }
 }
@@ -1896,9 +1911,11 @@ async function tellMorning(deps: ChatDeps, state: ChatState, word: MorningWord):
     const view = await morning.hub.answer(answer, deps.closing ?? new AbortController().signal);
     if (state.morning !== null) state.morning = { ...state.morning, phase: view.phase };
     noteDone(deps, state, "code", answer === "up" ? "ended the morning" : "quietened the morning for five minutes", { kind: "none", why: answer === "up" ? "the hub can't start the morning again today" : "it starts again by itself in five minutes" });
+    cue(deps, state, true);
     return true;
   } catch (error) {
     deps.write(`  (${printable(`the morning: ${error instanceof Error ? error.message : String(error)}`)})\n`);
+    cue(deps, state, false);
     await sayLine(deps, state, { say: morningFailedSay });
     return false;
   }
@@ -2332,6 +2349,10 @@ function noteClaude(deps: ChatDeps, state: ChatState, tool: string, input: unkno
   if (done.undo.kind === "claude") state.lastAskChanges = [...state.lastAskChanges, done];
 }
 
+function cue(deps: ChatDeps, state: ChatState, ok: boolean): void {
+  if (deps.doneSounds !== undefined && doneSoundsAllowed(state.mode, state.guest)) deps.doneSounds(ok);
+}
+
 function noteDone(deps: ChatDeps, state: ChatState, by: Done["by"], what: string, undo: Done["undo"]): void {
   if (deps.journal !== true || state.undoing || state.guest || state.mode === "guest") return;
   state.journal = kept(state.journal, entry(by, what, undo, deps.clock?.() ?? new Date()));
@@ -2343,9 +2364,11 @@ async function onVolumeWord(deps: ChatDeps, state: ChatState, word: VolumeWord):
   if (word.kind === "tell") return tellVolumes(state.volumes, volumes.usual);
   const { volumes: next, say } = applyWord(state.volumes, word, volumes.usual);
   if (next !== state.volumes) noteDone(deps, state, "code", `changed my volumes ("${say}")`, { kind: "volumes", before: state.volumes });
+  const changed = next !== state.volumes;
   state.volumes = next;
   await volumes.store.save(next).catch((error: unknown) => deps.write(`  (${printable(volumeUnsavedNote(reasonOf(error)))})\n`));
   await setLevel(deps, levelFor(next, "answers", volumes.usual));
+  if (changed) cue(deps, state, true);
   return say;
 }
 

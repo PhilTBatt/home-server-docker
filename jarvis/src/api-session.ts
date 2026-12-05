@@ -207,6 +207,7 @@ export function startApiSession(settings: ApiSettings, send: SendRequest = askDi
           if (closed) throw new Error(closedMessage);
           const outcome: ToolOutcome = yes ? await settings.tools.run(call.name, call.input) : { content: notDoneNote, isError: true, refused: true };
           if (outcome.refused) stats.refusedTools.push(call.name);
+          else listener.toolDone?.(call.name, outcome.isError !== true);
           results.push(outcome.isError ? { type: "tool_result", tool_use_id: call.id, content: outcome.content, is_error: true } : { type: "tool_result", tool_use_id: call.id, content: outcome.content });
         }
         next = results;

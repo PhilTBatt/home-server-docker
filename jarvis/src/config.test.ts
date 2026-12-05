@@ -459,6 +459,12 @@ test("anything else in JARVIS_FILLER stops Jarvis and is named, voice on or off"
   }
 });
 
+test("JARVIS_DONE_SOUNDS is off unless set to on, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).doneSounds, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_DONE_SOUNDS: " on " }).doneSounds, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_DONE_SOUNDS: "loud" }), /JARVIS_DONE_SOUNDS must be on or off, not "loud"/);
+});
+
 test("JARVIS_FILLER is checked after JARVIS_SPOKEN_STYLE and before JARVIS_EARS", () => {
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_SPOKEN_STYLE: "word", JARVIS_FILLER: "word" }), { message: 'JARVIS_SPOKEN_STYLE must be on or off, not "word"' });
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_FILLER: "word", JARVIS_EARS: "word" }), { message: 'JARVIS_FILLER must be on or off, not "word"' });

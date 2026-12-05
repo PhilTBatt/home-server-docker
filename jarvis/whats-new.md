@@ -28,3 +28,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05 JARVIS_WALL: With the wall's glow states on, the wall's edge glows while I'm listening, thinking and speaking, so you know I heard you.
 - 2026-12-05: You can have Claude keep my instructions for an hour instead of five minutes, so my first answer after a quiet spell comes quicker, for a bit more each time they are written.
 - 2026-12-05 JARVIS_ASK_FIRST: When I can't tell what you mean, I ask you one short question instead of guessing.
+- 2026-12-05 JARVIS_DONE_SOUNDS: When I change something you hear a soft sound the moment it works, and a different one if it fails.
