@@ -63,6 +63,7 @@ import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
 import { digestFor, digestLine, withDigest } from "./digest.js";
 import { makeIdeasIn, withMakeIdeas } from "./make-ideas.js";
+import { createPageLike, likeFromHub } from "./page-like.js";
 import { personaLine, readPersona } from "./persona.js";
 import { readWallRules, rulesFor, wallRulesLine } from "./wall-rules.js";
 import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker } from "./wall-page.js";
@@ -184,7 +185,7 @@ try {
   const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
   const pagesOn = config.pages === true && pagesWhy === null;
   const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn, pagesOn && better) : null;
-  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
+  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });

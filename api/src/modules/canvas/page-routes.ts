@@ -4,7 +4,7 @@ import { readPageDetails } from "../wall/routes.js";
 import { refusals, sandboxHeaders, wrapPage } from "./box.js";
 import { envelopeProblems, type Envelope } from "./checks.js";
 import { pageStates, tidyEveryMs, type ClaudePages, type Page, type PageState, type Stored } from "./claude-pages.js";
-import { idPattern, limits, pageMessages, senders, type Sender } from "./format.js";
+import { idPattern, limits, linePattern, pageMessages, senders, type Sender } from "./format.js";
 import { pageGuard } from "./guard.js";
 import { mostPerMinute, type Answer, type Canvas } from "./store.js";
 import { errorLines, type FormatError } from "./words.js";
@@ -43,12 +43,16 @@ export const onlyJarvisReplaces = { error: "Only Jarvis replaces a draft, with h
 export const noDraftToReplace = { error: "No draft from Jarvis has that id, so nothing was replaced: a change replaces a draft he made, never makes a new page or changes a kept one" };
 export const draftReadsJarvis = { error: "Only Jarvis reads a draft's page, with his own token, while CANVAS_JARVIS_PAGES is on" };
 export const notServed = "Not found";
+export const likeTakes = { error: "Like takes { like }: this, for the page from Claude on the wall now or else the newest draft, or a draft's or kept page's id or title" };
+export const likeForJarvis = { error: "A page is read as the look for a new one only by Jarvis, while CANVAS_JARVIS_PAGES is on" };
+export const noPageLikeThat = { error: "No draft or kept page has that id or title, and for this, no page from Claude is on the wall and there are no drafts" };
 
 const quiet = { logLevel: "warn" as const };
 const smallBody = 1024;
 const pickSchema = { type: "object", additionalProperties: false, required: ["from", "id", "state"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, state: { enum: [...pageStates] } } };
 const keepSchema = { type: "object", additionalProperties: false, properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
 const draftQuery = { type: "object", additionalProperties: false, required: ["id"], properties: { id: { type: "string", pattern: idPattern } } };
+const likeSchema = { type: "object", additionalProperties: false, required: ["like"], properties: { like: { type: "string", minLength: 1, maxLength: limits.titleLength, pattern: linePattern } } };
 const folderSchema = { type: "object", additionalProperties: false, required: ["from", "id", "folder"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
 
 export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean; folders?: true };
@@ -60,6 +64,31 @@ export function guessOf(one: { page: Page }): string {
 export function folderNamed(id: string): { id: string; title: string } {
   return { id, title: wallFolders.find((folder) => folder.id === id)?.title ?? id };
 }
+export type Liked = { which: "wall" | "draft" | "kept"; one: Stored } | { private: true } | null;
+
+function likeWords(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export function likedPage(pages: PagesWiring, desk: JarvisDesk, like: string, guest: boolean, at: number): Liked {
+  const words = likeWords(like);
+  const listed = pages.store.list(guest, at);
+  if (words === "this") {
+    const showing = pages.store.showing(at);
+    const open = desk.view(at).page;
+    if (showing !== null && open !== null && open.id === claudePageId && !pages.hidden()) return guest && showing.page.private ? { private: true } : { which: "wall", one: showing };
+    const newest = listed.find((one) => one.state === "draft");
+    const draft = newest === undefined ? null : pages.store.find("draft", newest.from, newest.id, at);
+    return draft === null ? null : { which: "draft", one: draft };
+  }
+  const slug = words.replace(/ /g, "-");
+  const matches = (one: { id: string; title: string }) => one.id === slug || likeWords(one.title) === words;
+  const found = [...listed.filter((one) => one.state === "kept"), ...listed.filter((one) => one.state === "draft")].find(matches);
+  if (found === undefined) return guest && pages.store.list(false, at).some(matches) ? { private: true } : null;
+  const one = pages.store.find(found.state, found.from, found.id, at);
+  return one === null ? null : { which: one.state, one };
+}
+
 export type PageAnswer = Extract<Answer, { type: "page" }>;
 type Context = { request: FastifyRequest; reply: FastifyReply; sender: Sender; log: FastifyBaseLogger; canvas: Canvas; pages: PagesWiring; desk: JarvisDesk; guest: () => boolean; takenOver?: (at: number) => void; now: () => number; replacing?: true };
 
@@ -221,6 +250,19 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
       return reply.code(409).send(target === null ? noPageShowing : noSuchDraft);
     }
     return { kept: { from: kept.kept.from, id: kept.kept.id }, count: kept.count, replaced: kept.replaced, already: kept.already, ...(pages.folders === true ? { folder: folderNamed(kept.kept.folder ?? guessOf(kept.kept)) } : {}) };
+  });
+
+  app.post("/like", { bodyLimit: smallBody, attachValidation: true, schema: { body: likeSchema } }, async (request, reply) => {
+    const pages = options.pages as PagesWiring;
+    if (request.caller !== "jarvis" || pages.fromJarvis !== true) return reply.code(403).send(likeForJarvis);
+    if (pages.locked?.() === true) return reply.code(423).send(jarvisPageLocked);
+    if (request.validationError !== undefined) return reply.code(400).send({ ...likeTakes, problems: errorLines(formatErrors(request)) });
+    const liked = likedPage(pages, options.desk, (request.body as { like: string }).like, options.guest(), now());
+    if (liked === null) return reply.code(404).send(noPageLikeThat);
+    if ("private" in liked) return reply.code(403).send(pagePrivateInGuest);
+    const { which, one } = liked;
+    app.log.info({ canvas: { like: which, from: one.from, id: one.id, bytes: Buffer.byteLength(one.page.body.html, "utf8") } }, "a page was read as the look for a new one");
+    return reply.header("cache-control", "no-store").send({ which, from: one.from, id: one.id, state: one.state, html: one.page.body.html });
   });
 
   app.post("/folder", { bodyLimit: smallBody, attachValidation: true, schema: { body: folderSchema } }, async (request, reply) => {

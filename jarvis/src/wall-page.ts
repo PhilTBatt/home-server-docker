@@ -4,6 +4,7 @@ import type { ToolDefinition } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import type { LookedUp } from "./look-up.js";
 import { londonDate } from "./spend.js";
+import type { LikeRef, PageLike } from "./page-like.js";
 
 export const pageToolName = "make_wall_page";
 export const pageServerName = "pages";
@@ -220,15 +221,15 @@ export function pageLookedUp(brief: string, ended: PageEnded): LookedUp {
 
 export type BetterPages = { helper: PageHelper; models: Record<Quality, string> };
 
-export type PageMakerDeps = { helper: PageHelper; send: PageSend; now: () => number; today?: () => Date; secrets: readonly string[]; shut?: () => boolean; guest?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; web?: true; better?: BetterPages; betterWithinMs?: number; lockCheckMs?: number; afterStopMs?: number };
+export type PageMakerDeps = { helper: PageHelper; send: PageSend; now: () => number; today?: () => Date; secrets: readonly string[]; shut?: () => boolean; guest?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; web?: true; better?: BetterPages; like?: PageLike; betterWithinMs?: number; lockCheckMs?: number; afterStopMs?: number };
 
 export type PageHow = { prompt: string; id: string; send?: PageSend };
 export type PageVersion = { brief: string; how: PageHow; counts: boolean; signal: AbortSignal };
 export type VersionStart = { ended: Promise<PageEnded> } | { problem: "locked" | "busy" | "cap" };
 
-export type PageMaker = { web: boolean; better: boolean; said(text: string | null): void; run(input: unknown, record?: PageRecord, gate?: PageGate): Promise<ToolOutcome>; version(wanted: PageVersion): VersionStart; line(): string | null; running(): boolean; settled(): Promise<PageEnded | null>; close(): void };
+export type PageMaker = { web: boolean; better: boolean; like?: PageLike; said(text: string | null): void; run(input: unknown, record?: PageRecord, gate?: PageGate): Promise<ToolOutcome>; version(wanted: PageVersion): VersionStart; line(): string | null; running(): boolean; settled(): Promise<PageEnded | null>; close(): void };
 
-async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal, quality: Quality = "quick", how?: PageHow): Promise<PageEnded> {
+async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal, quality: Quality = "quick", how?: PageHow, like: LikeRef | null = null): Promise<PageEnded> {
   const started = deps.now();
   const stop = new AbortController();
   const better = quality === "better" ? deps.better : undefined;
@@ -252,7 +253,7 @@ async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal
   const givenUp = new Promise<null>((resolve) => stop.signal.addEventListener("abort", () => (backstop = setTimeout(() => resolve(null), deps.afterStopMs ?? afterStopMs)), { once: true }));
   let run: PageRun | null = null;
   try {
-    run = await Promise.race([(better?.helper ?? deps.helper)(how?.prompt ?? pagePrompt(brief, deps.web === true), stop.signal).catch(() => null), givenUp]);
+    run = await Promise.race([(better?.helper ?? deps.helper)(how?.prompt ?? (like === null || deps.like === undefined ? pagePrompt(brief, deps.web === true) : deps.like.prompt(brief, deps.web === true, like)), stop.signal).catch(() => null), givenUp]);
   } finally {
     clearTimeout(timer);
     clearTimeout(backstop);
@@ -272,7 +273,7 @@ async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal
   if ("refused" in read) return ended("refused", { answerBytes });
   if ("unreadable" in read) return ended("unreadable", { answerBytes });
   const pageBytes = Buffer.byteLength(read.page.body.html, "utf8");
-  const envelope = { ...read.page, ...(how === undefined ? {} : { id: how.id }), from: "jarvis", showOn: ["wall", "phone"] };
+  const envelope = { ...(like === null || deps.like === undefined ? read.page : deps.like.own(read.page, like)), ...(how === undefined ? {} : { id: how.id }), from: "jarvis", showOn: ["wall", "phone"] };
   if (holdsSecret(JSON.stringify(envelope), deps.secrets)) return ended("secret", { answerBytes, pageBytes });
   if (deps.shut?.() === true) return ended("locked", { answerBytes, pageBytes });
   if (deps.guest?.() === true) return ended("guest", { answerBytes, pageBytes });
@@ -297,6 +298,7 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
   return {
     web: deps.web === true,
     better: deps.better !== undefined,
+    ...(deps.like === undefined ? {} : { like: deps.like }),
     said: (text) => {
       own = text;
     },
@@ -321,11 +323,15 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
         if (deps.shut?.() === true) return { content: lockedWords, isError: true };
         if (job !== null) return { content: runningBetter ? busyBetterWords : busyWords, isError: true };
       }
+      const like = deps.like === undefined ? null : await deps.like.read(input, closing.signal);
+      if (like !== null && "problem" in like) return { content: like.problem, isError: true };
+      if (job !== null) return { content: runningBetter ? busyBetterWords : busyWords, isError: true };
       asked++;
       waiting = null;
       runningBetter = quality === "better";
       deps.note?.(startedNote(charactersIn(brief.brief), deps.better?.models[quality]));
-      job = makePage(brief.brief, deps, closing.signal, quality).then(async (ended) => {
+      if (like !== null && deps.like !== undefined) deps.note?.(deps.like.note(like));
+      job = makePage(brief.brief, deps, closing.signal, quality, undefined, like).then(async (ended) => {
         job = null;
         waiting = pageLine(ended.outcome, quality === "better");
         deps.note?.(endedNote(ended));
@@ -368,7 +374,7 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
 export function withPageTool(tools: BrainTools, maker: PageMaker | undefined, record?: PageRecord, gate?: PageGate): BrainTools {
   if (maker === undefined) return tools;
   return {
-    definitions: [...tools.definitions.filter((tool) => tool.name !== pageToolName), pageToolDefinition(maker.web, maker.better)],
+    definitions: [...tools.definitions.filter((tool) => tool.name !== pageToolName), maker.like?.define(pageToolDefinition(maker.web, maker.better)) ?? pageToolDefinition(maker.web, maker.better)],
     run: (name, input) => (name === pageToolName ? maker.run(input, record, gate) : tools.run(name, input)),
     needsYes: (name, input) => tools.needsYes?.(name, input) === true,
   };

@@ -14,7 +14,7 @@ import { sandboxHeaders } from "./box.js";
 import { sandboxPolicy } from "./box-policy.js";
 import { createClaudePages, draftKeptMs, keyPattern, type ClaudePages, type Page } from "./claude-pages.js";
 import { pageGuard } from "./guard.js";
-import { claudePageWallReach, claudePagePrivate, draftReadsJarvis, noDraftToReplace, onlyJarvisReplaces, guestPagesDesk, claudePagesOff, hubOrigin, noPageShowing, noSuchDraft, noSuchStoredPage, pageAddress, pageBodyBytes, pageForPhoneOnly, pageNotListed, pageNotOnWall, pagePrivateInGuest, jarvisPageLocked, pagesFromClaudeCode, pageServeRoute, pageTakesNoMessage, pagesReaders, sandboxOrigin, tooManyPages, tooManyPagesKept, wallKeepsShowing } from "./page-routes.js";
+import { claudePageWallReach, claudePagePrivate, draftReadsJarvis, noDraftToReplace, onlyJarvisReplaces, guestPagesDesk, claudePagesOff, hubOrigin, noPageShowing, noSuchDraft, noSuchStoredPage, pageAddress, pageBodyBytes, pageForPhoneOnly, pageNotListed, pageNotOnWall, pagePrivateInGuest, jarvisPageLocked, likeForJarvis, likeTakes, noPageLikeThat, pagesFromClaudeCode, pageServeRoute, pageTakesNoMessage, pagesReaders, sandboxOrigin, tooManyPages, tooManyPagesKept, wallKeepsShowing } from "./page-routes.js";
 import { jarvisNeedsToken, pagesOff } from "./routes.js";
 
 const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
@@ -233,6 +233,61 @@ test("a private page from Jarvis is refused in guest mode, as Claude Code's is",
   assert.deepEqual(await readdir(folder), []);
   mode.now = "normal";
   assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: jarvis, payload: page({ from: "jarvis", private: true }) })).statusCode, 200);
+});
+
+test("like: Jarvis's token reads a page's HTML as the look for a new one, the page on the wall now or the newest draft for this, or a kept page or draft by id or title, only while CANVAS_JARVIS_PAGES is on", async () => {
+  const lines: string[] = [];
+  const desk = createJarvisDesk();
+  const { app } = await built({ ...on, CANVAS_JARVIS_PAGES: "on" }, { desk, logger: { write: (line: string) => void lines.push(line) } });
+  const like = (payload: unknown, headers: Record<string, string> = jarvis) => app.inject({ method: "POST", url: "/canvas/pages/like", headers, payload: payload as Record<string, unknown> });
+  assert.deepEqual([(await like({ like: "this" })).statusCode, (await like({ like: "this" })).json()], [404, noPageLikeThat], "nothing to look like yet");
+  const filling = `${good}<!-- filling -->`;
+  const lesson = `${good}<!-- lesson -->`;
+  assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: jarvis, payload: page({ from: "jarvis", id: "capacitor", title: "Filling a capacitor" }, { html: filling }) })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page({ id: "led-lesson", title: "An LED lesson", showOn: ["phone"] }, { html: lesson }) })).statusCode, 200);
+  const onWall = await like({ like: "this" });
+  assert.deepEqual([onWall.statusCode, onWall.json()], [200, { which: "wall", from: "jarvis", id: "capacitor", state: "draft", html: filling }], "the page on the wall now");
+  assert.equal(onWall.headers["cache-control"], "no-store");
+  desk.closePage(Date.now());
+  assert.deepEqual((await like({ like: "  This " })).json(), { which: "draft", from: "claude-code", id: "led-lesson", state: "draft", html: lesson }, "with nothing on the wall, the newest draft");
+  assert.deepEqual((await like({ like: "filling a  CAPACITOR" })).json().id, "capacitor", "by title, any case and spacing");
+  assert.deepEqual((await like({ like: "LED lesson" })).json().id, "led-lesson", "by id, spaces as dashes");
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/keep", headers: hub, payload: { from: "jarvis", id: "capacitor" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page({ id: "capacitor", title: "Another capacitor" }) })).statusCode, 200);
+  assert.deepEqual((await like({ like: "capacitor" })).json(), { which: "kept", from: "jarvis", id: "capacitor", state: "kept", html: filling }, "a kept page before a draft with the same id");
+  assert.deepEqual([(await like({ like: "a page that isn't there" })).statusCode], [404]);
+  for (const payload of [{}, { like: "" }, { like: "x".repeat(61) }, { like: "this", more: 1 }, { like: "one\nline" }]) {
+    const bad = await like(payload);
+    assert.deepEqual([bad.statusCode, bad.json().error], [400, likeTakes.error], JSON.stringify(payload));
+  }
+  for (const headers of [hub, wall]) assert.notEqual((await like({ like: "this" }, headers)).statusCode, 200);
+  assert.deepEqual((await like({ like: "this" }, hub)).json(), likeForJarvis, "only Jarvis's token");
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/like", cookies: login, payload: { like: "this" } })).statusCode, 403, "not a login");
+  const logged = lines.map((line) => JSON.parse(line) as { canvas?: Record<string, unknown> }).filter((line) => line.canvas?.like !== undefined).map((line) => line.canvas);
+  assert.deepEqual(logged[0], { like: "wall", from: "jarvis", id: "capacitor", bytes: Buffer.byteLength(filling) });
+  for (const hidden of ["Filling", "filling -->", "doctype"]) assert.ok(!lines.join("\n").includes(hidden), hidden);
+  const offApp = (await built(on)).app;
+  const off = await offApp.inject({ method: "POST", url: "/canvas/pages/like", headers: jarvis, payload: { like: "this" } });
+  assert.deepEqual([off.statusCode, off.json()], [403, likeForJarvis], "with CANVAS_JARVIS_PAGES off, no page goes to Jarvis");
+});
+
+test("like: a private page isn't read while the hub is in guest mode, and nothing is read in lockdown", async () => {
+  const mode = { now: "normal" as Mode };
+  const state = { locked: false };
+  const lockdown = { load: async () => {}, locked: () => state.locked, view: () => ({ locked: state.locked }), lock: async () => ({}), undo: async () => ({}) } as unknown as Lockdown;
+  const desk = createJarvisDesk();
+  const { app } = await built({ ...on, CANVAS_JARVIS_PAGES: "on", LOCKDOWN: "on" }, { mode, desk, lockdown });
+  const like = (words: string) => app.inject({ method: "POST", url: "/canvas/pages/like", headers: jarvis, payload: { like: words } });
+  assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: jarvis, payload: page({ from: "jarvis", id: "secret-plan", title: "A private plan", private: true }) })).statusCode, 200);
+  assert.equal((await like("this")).statusCode, 200);
+  mode.now = "guest";
+  assert.deepEqual([(await like("this")).statusCode, (await like("this")).json()], [403, pagePrivateInGuest], "on the wall, private, in guest mode");
+  assert.deepEqual([(await like("secret plan")).statusCode, (await like("a private plan")).json()], [403, pagePrivateInGuest], "named, private, in guest mode");
+  desk.closePage(Date.now());
+  assert.equal((await like("this")).statusCode, 404, "no draft a guest may see");
+  mode.now = "normal";
+  state.locked = true;
+  assert.deepEqual([(await like("secret plan")).statusCode, (await like("secret plan")).json()], [423, jarvisPageLocked]);
 });
 
 test("the hub refuses a page's markup with the scan's words, a page over its size in bytes, and anything off the format, before anything is saved", async () => {

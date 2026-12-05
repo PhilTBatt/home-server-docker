@@ -35,6 +35,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05 JARVIS_WALL_PAGES: With the hub's folders on, the wall's pages are in five folders: say show me the train pages or open the server folder, and keeping a page asks which folder it goes in.
 - 2026-12-05 JARVIS_TAP_ANSWERS: When I ask you something, your phone shows the likely answers as buttons to tap, and the wall shows what you can say.
 - 2026-12-05 JARVIS_HUB_TOOLS: Ask me what's next on the build list, or say show me the build list to see it on the wall.
+- 2026-12-05 JARVIS_PAGE_LIKE: Say make another like this one, about something new, and I'll make a page in the look of the one on the wall, or of a page you name.
 - 2026-12-05 JARVIS_MAKE_IDEAS: Ask me what you can make, from your parts drawer or parts you name, and we'll come up with ideas from simple to wild; pick one and I can make it a page with the circuit and the parts.
 - 2026-12-05 JARVIS_INTERRUPT: Say Hey Jarvis, stop while I'm talking and I stop at once, without answering.
 - 2026-12-05 JARVIS_LATER: Ask me to do something later, like "stop the music in 30 minutes" or "when I'm home, put the music on". I check with you first.

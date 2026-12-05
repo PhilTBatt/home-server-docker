@@ -1,8 +1,10 @@
 import { createSdkMcpServer, tool, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import { likePageServer } from "./page-like-sdk.js";
 import { briefField, pageServerName, pageToolDescription, pageToolName, qualityField, type PageGate, type PageMaker, type PageRecord } from "./wall-page.js";
 
 export function pageServer(maker: PageMaker, record?: PageRecord, gate?: PageGate): McpSdkServerConfigWithInstance {
+  if (maker.like !== undefined) return likePageServer({ ...maker, like: maker.like }, record, gate);
   if (maker.better) {
     return createSdkMcpServer({
       name: pageServerName,
