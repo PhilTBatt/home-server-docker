@@ -8,6 +8,14 @@
 	respond @outside_admin "Open this over Tailscale" 403
 }
 
+(hub_compress_off) {
+}
+
+(hub_compress_on) {
+	@hub_compress not path /map/tiles/* *.pmtiles
+	encode @hub_compress zstd gzip
+}
+
 http://home.home {
 	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy homepage:3000
@@ -104,6 +112,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 	}
 
 	handle {
+		import hub_compress_{$HUB_COMPRESS:off}
 		root * /srv/hub
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json

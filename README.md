@@ -50,6 +50,17 @@ Those pages are reached only through Caddy, by their `.home` names (record 0087)
 
 Gotchas: a device without Tailscale can't open the admin pages at home any more, by design; to undo, remove the line and run step 4 again (the `curl` then prints anything but `403`), and put the DNS rewrites back.
 
+### Smaller downloads for the hub's own files (`HUB_COMPRESS`)
+In plain words: with it on, Caddy squashes the hub's pages and code before sending them, the way a zip file does, and the browser unsquashes them, so a screen opening the hub downloads a lot less (text like JavaScript usually shrinks to a quarter or less). `HUB_COMPRESS` in the top-level `.env` is `off` unless set, or `on`. With `off`, Caddy serves exactly as before. With `on`, `https://hub.home` (and the server's own name) compresses the files it serves from the `hub` folder with zstd or gzip, whichever the browser asks for; Caddy's `encode` only compresses text types (HTML, JavaScript, CSS, JSON, SVG and the like) of 512 bytes or more, so pictures and sounds go as they are. It never compresses `/api` or anything else that goes to the API, nor the map's file (`hub/map/tiles/`, any `.pmtiles`), which the browser reads a few kilobytes at a time by byte ranges. It works like `ADMIN_REACH`: compose hands Caddy the value, and the hub's site imports `hub_compress_off` (nothing) or `hub_compress_on` (`host/caddyfile.test.sh` checks this). Any other value stops Caddy with `File to import not found`, taking every page down until it's fixed, so check the line before recreating Caddy.
+
+Switching it on, from `~/docker` on the server:
+1. Check it isn't in the top-level `.env` yet: `grep -c '^HUB_COMPRESS=' .env` prints `0`.
+2. Add the line `HUB_COMPRESS=on` to the top-level `.env` in VS Code. Check it's exactly that: `grep -cx 'HUB_COMPRESS=on' .env` prints `1`. Then check Caddy reads the file with that value: `docker run --rm -e HUB_COMPRESS=on -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`.
+3. `docker compose up -d caddy` recreates Caddy with it.
+4. Done when: `curl -sk --resolve hub.home:443:127.0.0.1 -H 'Accept-Encoding: gzip' -o /dev/null -D - https://hub.home/app.js | grep -ci '^content-encoding: gzip'` prints `1` (the hub's code comes compressed; `-k` because the server itself doesn't trust Caddy's own certificate, `--resolve` sends it to Caddy on this machine), and `curl -sk --resolve hub.home:443:127.0.0.1 -H 'Accept-Encoding: gzip' -o /dev/null -D - https://hub.home/api/health | grep -ci '^content-encoding'` prints `0` (the API's replies never are).
+
+To undo, remove the line and run step 3 again; the first `curl` then prints `0`.
+
 ## The hub page on the phone
 `hub.home` can be installed on the phone as an app (record 0077): it has a web app manifest (`hub/manifest.webmanifest`) and icons, and opens full screen on its own. Browsers only install, and only give a page the microphone, over https, so use `https://hub.home`, which Caddy serves with a certificate from its own certificate authority (`tls internal`). A phone only trusts that once Caddy's root certificate is installed on it:
 - The certificate goes to a new device privately, never over the network to it (record 0089): `hub.home` serves nothing over plain http, only a redirect to `https://hub.home`, and the https site refuses `/caddy-root.crt` and hides any file of that name.

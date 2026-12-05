@@ -39,7 +39,7 @@ check "no other site names http://hub.home" "1" "$(sites_naming 'http://hub.home
 check "no other site names https://hub.home" "1" "$(sites_naming 'https://hub.home')"
 check "no site names hub.home without a scheme" "0" "$(sites_naming 'hub.home')"
 
-check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
+check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, HUB_COMPRESS's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HUB_COMPRESS:off}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
 check "and it's named in three places only: its plain http site, that site's redirect and the hub's https site" "3" "$(grep -cF "$named" "$caddyfile")"
 check "the server's name has a plain http site of its own" "1" "$(grep -cxF "http://$named {" "$caddyfile")"
 check "no other site names it over http" "1" "$(sites_naming "http://$named")"
@@ -142,7 +142,36 @@ print(services["caddy"]["environment"].get("LOCATION_LAN"), repr(services["api"]
   rm -rf "$try"
 fi
 
-check "the hub's https site never compresses, so the map's file is read in exact byte ranges" "0" "$(grep -cE '^[[:space:]]*encode' <<< "$secure")"
+check "the hub's https site never compresses by itself: no encode is written in it" "0" "$(grep -cE '^[[:space:]]*encode' <<< "$secure")"
+snippet() {
+  awk -v start="($1) {" '$0 == start { on = 1; next } on && $0 == "}" { exit } on' "$caddyfile"
+}
+check "HUB_COMPRESS=off, the default, imports a snippet with nothing in it, so the hub is served exactly as before" "1|" "$(grep -cx '(hub_compress_off) {' "$caddyfile")|$(snippet hub_compress_off)"
+check "HUB_COMPRESS=on imports one that compresses with zstd or gzip, only what isn't the map's file, which is read in exact byte ranges" "	@hub_compress not path /map/tiles/* *.pmtiles
+	encode @hub_compress zstd gzip" "$(snippet hub_compress_on)"
+check "the only encode in the whole file is that one" "1" "$(grep -cE '^[[:space:]]*encode' "$caddyfile")"
+check "the hub's https site imports it once, off unless HUB_COMPRESS is set, as the first line of the handle that serves the hub's files" "		import hub_compress_{\$HUB_COMPRESS:off}|1" "$(grep -A1 -x '	handle {' <<< "$secure" | sed -n 2p)|$(grep -cF 'hub_compress_' <<< "$secure")"
+check "and nothing else in the file imports it, so /api, the API's sites, the sandbox and the admin pages are never compressed" "1" "$(grep -cE '^[[:space:]]*import hub_compress_' "$caddyfile")"
+check "the handle it's in is the file server's, apart from /api, which its own handle_path sends to the API" "1|		file_server {" "$(awk '$0 == "\thandle {" { on = 1 } on { print } on && $0 == "\t}" { exit }' <<< "$secure" | grep -c 'import hub_compress_')|$(awk '$0 == "\thandle {" { on = 1 } on { print } on && $0 == "\t}" { exit }' <<< "$secure" | grep -x '		file_server {')"
+check "and /api/ is in a handle of its own before it, which never imports it" "0" "$(grep -A2 -x '	handle_path /api/\* {' <<< "$secure" | grep -c 'hub_compress')"
+for value in off on; do
+  check "with HUB_COMPRESS=$value, the import names a snippet the file has" "1" "$(grep -cx "($(sed -n 's/^[[:space:]]*import hub_compress_{\$HUB_COMPRESS:off}$/hub_compress_/p' "$caddyfile")$value) {" "$caddyfile")"
+done
+check "Caddy gets HUB_COMPRESS from the top-level .env, off unless it's set" "1" "$(grep -cxF '      HUB_COMPRESS: ${HUB_COMPRESS:-off}' "$repo/docker-compose.yaml")"
+check "and no other service is given it" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /HUB_COMPRESS/ { print name }' "$repo/docker-compose.yaml")"
+if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d)
+  cp -r "$repo/docker-compose.yaml" "$repo/compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  squeeze() {
+    printf 'HUB_HOME=/srv/someone\n%s' "$1" > "$try/.env"
+    (cd "$try" && env -u HUB_HOME -u HUB_COMPRESS docker compose config --format json 2> /dev/null) | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["environment"].get("HUB_COMPRESS"))'
+  }
+  check "compose, with HUB_COMPRESS not in the top-level .env: Caddy gets off" "off" "$(squeeze '')"
+  check "with it empty, the same" "off" "$(squeeze $'HUB_COMPRESS=\n')"
+  check "with it set to on, Caddy gets on" "on" "$(squeeze $'HUB_COMPRESS=on\n')"
+  rm -rf "$try"
+fi
 check "and the map's own folder isn't hidden, so the file and its fonts are served" "0" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cE ' map( |$)| tiles( |$)| fonts( |$)')"
 check "api.home still answers on plain http for the server's own scripts" "1" "$(grep -cx 'http://api.home, https://api.home {' "$caddyfile")"
 
