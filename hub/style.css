@@ -453,6 +453,15 @@ details details {
   color: var(--mint);
 }
 
+.reminders .reminder-tag-later {
+  color: var(--warm);
+}
+
+.reminders .reminder-cancel {
+  padding: 1px 8px;
+  font-size: 0.72rem;
+}
+
 .calendar-days {
   display: flex;
   flex-direction: column;

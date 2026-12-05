@@ -33,6 +33,7 @@ export const hubPlacesTools = ["get_places", "get_day_map"];
 export const hubCanvasTools = ["show_on_wall", "get_wall_answers"];
 export const hubMapTools = ["show_on_map", "clear_map"];
 export const hubMorningTools = ["end_morning", "snooze_morning"];
+export const hubLaterTools = ["set_later"];
 export const defaultMusicYes: MusicYes = "changes";
 export const notDoneNote = "Phil didn't say yes, so it wasn't done";
 export const hubApiUrl = "http://api:3000";
@@ -41,7 +42,7 @@ export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean; morning?: boolean };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean; morning?: boolean; later?: boolean };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
@@ -65,7 +66,7 @@ export function hubSwitchedReadTools(server: Pick<HubServer, "deckbuilder" | "ca
 
 export function allowedHubTools(server: HubServer): string[] {
   const reads = [...hubReadTools, ...hubSwitchedReadTools(server), ...[...hubWallToolsFor(server)], ...(server.places === true ? hubPlacesTools : []), ...(server.morning === true ? hubMorningTools : [])];
-  return server.actions === true ? [...reads, ...hubNoYesTools, ...hubActionTools] : reads;
+  return server.actions === true ? [...reads, ...hubNoYesTools, ...hubActionTools, ...(server.later === true ? hubLaterTools : [])] : reads;
 }
 
 export function isHubAction(name: string): boolean {
@@ -92,6 +93,7 @@ export function reminderLure(input: unknown): string[] {
 }
 
 export function needsHubYes(server: Pick<HubServer, "musicYes" | "reminderYes"> | undefined, name: string, input?: unknown): boolean {
+  if (hubLaterTools.includes(name)) return true;
   if (name === "set_reminder") return server?.reminderYes === true && reminderLure(input).length > 0;
   if (!isHubAction(name)) return false;
   return !hubMusicControls.includes(name) || (server?.musicYes ?? defaultMusicYes) === "all";
@@ -319,6 +321,7 @@ export function actionQuestion(name: string, input: unknown): string {
     make_wall_page: pageAfterOutsideText(input),
     look_up: lookUpAfterOutsideText(input),
     set_reminder: reminderText(input),
+    set_later: laterText(input),
     cancel_countdown: countdownCancelText(input),
     send_to_phone: sendToPhoneText(input),
   };
@@ -335,6 +338,19 @@ export function reminderText(input: unknown): string {
   const text = typeof fields.text === "string" ? `\u201c${[...fields.text.replace(/\s+/g, " ").trim()].slice(0, 200).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no words";
   const why = reminderLure(input);
   return `set a reminder that will reach your phone as ${text}${why.length === 0 ? "" : `. Asking because ${why.join(", and ")}`}`;
+}
+
+export function laterText(input: unknown): string {
+  const fields = fieldsOf(input);
+  const words = typeof fields.request === "string" ? `\u201c${[...fields.request.replace(/\s+/g, " ").trim()].slice(0, 200).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no words";
+  const when = fields.home === true && fields.at === undefined ? "when you get home" : typeof fields.at === "string" && fields.home === undefined && Number.isFinite(Date.parse(fields.at)) ? `at ${laterClock(new Date(Date.parse(fields.at)))}` : "at a time the hub won't accept";
+  const lure = typeof fields.request === "string" && looksLikeAddress(fields.request) ? ". Asking with care: it has what looks like a web address in it" : "";
+  return `do this later, ${when}, without asking you again unless it needs your yes then: ${words}${lure}`;
+}
+
+function laterClock(at: Date): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((part) => [part.type, part.value]));
+  return `${parts.hour}:${parts.minute} on ${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
 export function lookUpAfterOutsideText(input: unknown): string {

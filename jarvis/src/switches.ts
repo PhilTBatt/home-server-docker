@@ -37,6 +37,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_GUEST: onOff(config.guest),
     JARVIS_MODES: onOff(config.modes),
     JARVIS_REMINDERS: onOff(config.reminders),
+    JARVIS_LATER: onOff(config.later === true),
     JARVIS_MORNING: onOff(config.morning),
     JARVIS_VOICES: onOff(config.voices),
     JARVIS_SESSIONS: onOff(config.sessions),

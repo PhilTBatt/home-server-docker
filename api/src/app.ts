@@ -135,6 +135,7 @@ import { network } from "./modules/network/routes.js";
 import { networkOn } from "./modules/network/settings.js";
 import { createWhoHome, homeSources, withArrivals, type WhoHome } from "./modules/whohome/home.js";
 import { reminderWatch } from "./modules/reminders/waits.js";
+import { laterStore } from "./modules/reminders/later.js";
 import { createMedia, type Media } from "./modules/mediapage/page.js";
 import { mediaPageRoutes, type LookUp } from "./modules/mediapage/routes.js";
 import { lookUpSeerr } from "./modules/mediapage/seerr-request.js";
@@ -918,6 +919,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, location: locationReader === undefined || options.config.location === undefined ? undefined : { reader: locationReader, keepDays: options.config.location.keepDays }, commute: commuteLog, dayTally, notebook, party, claudePages: claudePagesStore === undefined ? undefined : { pages: claudePagesStore, offWall: pagesOffWall }, files: options.privacyFiles };
     for (const store of [...personalStores(parts), ...(deliveriesReader === undefined ? [] : [deliveriesStore(deliveriesReader, options.deliveriesFile)]), ...(phoneInbox === undefined ? [] : [inboxStore(phoneInbox, options.phoneInboxFile)]), ...(options.personalStores ?? [])]) privacyStores.add(store);
     if (trainExplorer !== undefined && !trainExplorer.client.standIn) privacyStores.add(platformStore(trainExplorer.platforms));
+    if (options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined) privacyStores.add(laterStore(options.reminders));
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
   return app;

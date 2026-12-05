@@ -18,6 +18,7 @@
       "mcp__hub__offer_pattern",
       "mcp__hub__accept_pattern",
       "mcp__hub__set_reminder",
+      "mcp__hub__set_later",
       "mcp__hub__cancel_reminder",
       "mcp__hub__snooze_reminder",
       "mcp__hub__set_countdown",

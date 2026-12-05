@@ -6,7 +6,7 @@ import { clearOnNtfy, sendToNtfy } from "../notify/notifier.js";
 import type { EventSink } from "../events/feed.js";
 import { createReminders, createReminderStore, type ReminderLog, type Reminders } from "./reminders.js";
 
-export function remindersFor(config: Pick<Config, "ntfyTopic" | "patterns">, modes: Modes | undefined, log: ReminderLog = {}, dir = dataDir, events?: EventSink): Reminders {
+export function remindersFor(config: Pick<Config, "ntfyTopic" | "patterns" | "remindersLater">, modes: Modes | undefined, log: ReminderLog = {}, dir = dataDir, events?: EventSink): Reminders {
   return createReminders({
     store: createReminderStore(join(dir, "reminders.json")),
     send: (notification) => sendToNtfy(config.ntfyTopic, notification),
@@ -15,5 +15,6 @@ export function remindersFor(config: Pick<Config, "ntfyTopic" | "patterns">, mod
     log,
     events,
     snoozeEvents: config.patterns?.on === true,
+    later: config.remindersLater?.on === true,
   });
 }

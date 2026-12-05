@@ -2,7 +2,7 @@ import { errorOf, hubAsk, reasonOf, requestIn } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { pause } from "./wake.js";
 
-export type DueReminder = { id: string; text: string; at: string; late: boolean; urgent: boolean };
+export type DueReminder = { id: string; text: string; at: string; late: boolean; urgent: boolean; later?: { askedAt: string; home: boolean } };
 export type ReminderEvent = { kind: "reminders" } | { kind: "reminders note"; line: string };
 export type ReminderNews = { events: AsyncIterable<ReminderEvent>; take(): DueReminder[] };
 export type DueReply = { status: number; fields: Record<string, unknown> };
@@ -35,11 +35,12 @@ export function dueOf(fields: Record<string, unknown>): { seq: number; due: DueR
   const read: DueReminder[] = [];
   for (const one of due) {
     if (typeof one !== "object" || one === null) return null;
-    const { id, text, at, late, urgent } = one as Record<string, unknown>;
+    const { id, text, at, late, urgent, ask, askedAt, home } = one as Record<string, unknown>;
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof text !== "string" || typeof at !== "string" || Number.isNaN(Date.parse(at))) return null;
+    if (ask !== undefined && (ask !== true || typeof askedAt !== "string" || Number.isNaN(Date.parse(askedAt)))) return null;
     const kept = tidy(text);
     if (kept === "") continue;
-    read.push({ id, text: kept, at, late: late === true, urgent: urgent === true });
+    read.push({ id, text: kept, at, late: late === true, urgent: urgent === true, ...(ask === true ? { later: { askedAt: askedAt as string, home: home === true } } : {}) });
   }
   return { seq, due: read };
 }

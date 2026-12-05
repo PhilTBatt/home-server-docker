@@ -33,7 +33,7 @@ import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js
 import { showTrainShare } from "./train-share-card.js";
 import { showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
-import { waitingReminders } from "./reminder-tags.js";
+import { laterReminders, waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
@@ -218,6 +218,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {string} text
  * @property {string | null} at
  * @property {string | null} snoozedTo
+ * @property {string} [kind]
  */
 
 /**
@@ -3386,13 +3387,15 @@ async function loadReminders() {
   /** @type {ReminderItem[]} */
   const reminders = got.reply.reminders;
   const coming = reminders
+    .filter((reminder) => reminder.kind !== "ask")
     .map((reminder) => ({ text: reminder.text, at: reminder.snoozedTo ?? reminder.at }))
     .filter((reminder) => reminder.at !== null)
     .map((reminder) => ({ text: reminder.text, when: new Date(/** @type {string} */ (reminder.at)) }))
     .sort((a, b) => a.when.getTime() - b.when.getTime())
     .slice(0, 3);
   const waiting = waitingReminders(reminders);
-  if (coming.length === 0 && waiting.length === 0) {
+  const later = laterReminders(reminders);
+  if (coming.length === 0 && waiting.length === 0 && later.length === 0) {
     remindersList.replaceChildren(listItem("Nothing coming up."));
     return;
   }
@@ -3418,7 +3421,44 @@ async function loadReminders() {
       item.append(text, tag);
       return item;
     }),
+    ...later.map((reminder) => {
+      const item = document.createElement("li");
+      item.className = "reminder-waiting reminder-later";
+      const text = document.createElement("span");
+      text.textContent = reminder.text;
+      const tag = document.createElement("span");
+      tag.className = "reminder-tag reminder-tag-later";
+      tag.textContent = reminder.at === null ? reminder.tag : `${reminder.tag} at ${reminderTime(new Date(reminder.at))}`;
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "reminder-cancel";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", () => void cancelLater(reminder.id, cancel));
+      item.append(text, tag, cancel);
+      return item;
+    }),
   );
+}
+
+/**
+ * @param {string} id
+ * @param {HTMLButtonElement} button
+ */
+async function cancelLater(id, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/reminders/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (response.ok || response.status === 404) {
+      await loadReminders();
+      return;
+    }
+    /** @type {ApiError | null} */
+    const body = await response.json().catch(() => null);
+    remindersList.prepend(listItem(`Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`));
+  } catch {
+    remindersList.prepend(listItem("Couldn't reach the API."));
+  }
+  button.disabled = false;
 }
 
 /**
