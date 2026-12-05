@@ -34,6 +34,7 @@ export const morningSnoozeSay = "Five more minutes, then.";
 export const morningStopSay = "All right, quiet. I'll check on you in five minutes, unless you say you're up.";
 export const morningFailedSay = "I couldn't tell the hub.";
 export const morningHint = "Say I'm up, or five more minutes.";
+export const morningGetUpSay = "Time to get up.";
 
 export function morningUnreachableNote(why: string): string {
   return `the morning: couldn't ask the hub (${why}), so trying again every 10 seconds`;
@@ -123,7 +124,7 @@ export function soundLevel(volume: number): number {
 
 export function morningSay(now: Date, first: boolean, train: string | null): string {
   const time = clockReply("time", now).say;
-  return first ? ["Good morning.", time, train, morningHint].filter((part) => part !== null).join(" ") : `${time} Time to get up.`;
+  return first ? ["Good morning.", time, train, morningHint].filter((part) => part !== null).join(" ") : `${time} ${morningGetUpSay}`;
 }
 
 export function morningSound(rate: number): Uint8Array {

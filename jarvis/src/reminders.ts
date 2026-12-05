@@ -149,8 +149,11 @@ export function hubReminders(token: string, url = hubApiUrl): ReminderHub {
   };
 }
 
+export const reminderDoneSay = "Marked as done.";
+export const reminderCancelledSay = "Cancelled.";
+
 export function answeredSay(answer: ReminderAnswer): string {
-  return answer.kind === "snooze" ? `Snoozed for ${answer.minutes === 60 ? "an hour" : answer.minutes % 60 === 0 ? `${answer.minutes / 60} hours` : `${answer.minutes} minute${answer.minutes === 1 ? "" : "s"}`}.` : answer.kind === "done" ? "Marked as done." : "Cancelled.";
+  return answer.kind === "snooze" ? `Snoozed for ${answer.minutes === 60 ? "an hour" : answer.minutes % 60 === 0 ? `${answer.minutes / 60} hours` : `${answer.minutes} minute${answer.minutes === 1 ? "" : "s"}`}.` : answer.kind === "done" ? reminderDoneSay : reminderCancelledSay;
 }
 export const reminderAnswerFailedSay = "I couldn't reach the hub about that reminder.";
 export const guestRemindersNote = "a reminder came in; it isn't said in guest mode";

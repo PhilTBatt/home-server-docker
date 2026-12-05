@@ -25,6 +25,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_LIVE_FACTS: onOff(config.liveFacts),
     JARVIS_FILLER: onOff(config.filler),
     JARVIS_DONE_SOUNDS: onOff(config.doneSounds === true),
+    JARVIS_INSTANT_LINES: onOff(config.instantLines === true),
     JARVIS_EARS: config.ears,
     JARVIS_FOLLOW_UP: onOff(config.followUp !== null),
     JARVIS_TURN_CHECK: onOff(config.turnCheck),

@@ -2,6 +2,7 @@ import type { Speaker } from "./answer-speech.js";
 import { printable } from "./chat.js";
 import type { Config, VoiceMode } from "./config.js";
 import { createKokoro } from "./kokoro.js";
+import { instantEngine } from "./line-cache.js";
 import { createPiper } from "./piper.js";
 import { startPlayer } from "./player.js";
 import { findSoundCard, MicrophonePassedIn, setVolume, soundDir, type SoundCard } from "./sound-card.js";
@@ -35,10 +36,10 @@ export function voiceOffLine(reason: string): string {
   return `Voice: off, so this chat is text only. ${reason}`;
 }
 
-export function voiceParts(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice" | "volume">, signal: AbortSignal, dir = soundDir): VoiceParts {
+export function voiceParts(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice" | "volume" | "instantLines">, signal: AbortSignal, dir = soundDir): VoiceParts {
   const piper = config.voice === "piper";
   return {
-    engine: neverSayingWakePhrase(piper ? createPiper({ voice: config.piperVoice }) : createKokoro({ voice: config.kokoroVoice, speed: config.kokoroSpeed })),
+    engine: neverSayingWakePhrase(instantEngine(config, piper ? createPiper({ voice: config.piperVoice }) : createKokoro({ voice: config.kokoroVoice, speed: config.kokoroSpeed }))),
     voice: piper ? config.piperVoice : config.kokoroVoice,
     volume: config.volume,
     findCard: () => findSoundCard(dir, undefined, voiceStartHint),
@@ -65,7 +66,7 @@ export async function startVoice(parts: VoiceParts): Promise<Voice> {
   }
 }
 
-export async function voiceFor(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice" | "volume">, signal: AbortSignal, write: (line: string) => void, start: (parts: VoiceParts) => Promise<Voice> = startVoice, dir = soundDir): Promise<ChatVoice> {
+export async function voiceFor(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice" | "volume" | "instantLines">, signal: AbortSignal, write: (line: string) => void, start: (parts: VoiceParts) => Promise<Voice> = startVoice, dir = soundDir): Promise<ChatVoice> {
   if (config.voice === "off") return { mode: "off", speaker: null };
   const voice = await start(voiceParts(config, signal, dir));
   write(printable(voice.line));
