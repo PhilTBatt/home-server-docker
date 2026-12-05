@@ -16,6 +16,7 @@ import { lockdownWordIn, lockWords, lockYesIn, lockYesWords, undoWords as lockUn
 import { chainableKinds, chainParts, moreWordIn, musicWords, type MoreWord, type MusicMove } from "./voice-more.js";
 import { teachIn, teachWords } from "./teach.js";
 import { missedIn, missedWords } from "./missed.js";
+import { dayIn, dayWords } from "./day.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { snoozeWordIn } from "./snooze.js";
 import { stopWordIn, stopWords } from "./interrupt.js";
@@ -95,6 +96,7 @@ export const matchers = {
   moreOf: { run: (said) => moreWordIn(said, { pages: examplePages, music: true }), kinds: { "page for": true, music: true, volume: true, set: false } satisfies Record<MoreWord["kind"], boolean> },
   teachIn: { run: (said) => yes("yes", teachIn(said)), kinds: { yes: true } },
   missedOr: { run: (said) => yes("yes", missedIn(said)), kinds: { yes: true } },
+  dayOr: { run: (said) => yes("yes", dayIn(said)), kinds: { yes: true } },
   correctedOr: { run: (said) => yes("yes", correctionIn(said)), kinds: { yes: true } },
   improveOr: { run: (said) => yes("yes", cantDoWordIn(said) === "improve"), kinds: { yes: true } },
 } satisfies Record<string, Matcher>;
@@ -199,6 +201,7 @@ export const phrases: readonly Phrase[] = [
   { id: "music-volume", matcher: "moreOf", kind: "volume", does: "set the music's volume", says: ["set the music volume to 40", "spotify volume 25 percent"], parts: "set the music volume to [a number]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOICE_MORE", "JARVIS_HUB_ACTIONS"], hub: ["SPOTIFY"] },
   { id: "teach", matcher: "teachIn", kind: "yes", does: "teach you the last patch, a question at a time", says: teachWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_TEACH"], hub: ["TEACH"] },
   { id: "what-did-i-miss", matcher: "missedOr", kind: "yes", does: "ask Claude what you missed, with what he said since you last spoke", says: missedWords, phone: "as a question", typed: "his code", switches: ["JARVIS_MISSED"] },
+  { id: "hows-my-day", matcher: "dayOr", kind: "yes", does: "ask Claude for what's happened today and what's left, with what the hub has for today", says: dayWords, phone: "as a question", typed: "to Claude", switches: ["JARVIS_DAY_SUMMARY"] },
   { id: "no-i-meant", matcher: "correctedOr", kind: "yes", does: "tell Claude his last changes, so he puts them right", says: ["no, i meant the other one", "sorry, i meant tomorrow", "not that, i wanted the kitchen light"], parts: "no, I meant [what you meant]", phone: "as a question", typed: "his code", when: "after a request where he changed something", switches: ["JARVIS_JOURNAL"] },
   { id: "how-could-you-improve", matcher: "improveOr", kind: "yes", does: "ask Claude for up to three fixes from the can't-do list", says: improveWords, phone: "as a question", typed: "his code", switches: ["JARVIS_CANT_DO"] },
 ];

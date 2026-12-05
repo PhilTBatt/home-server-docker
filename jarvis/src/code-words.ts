@@ -480,6 +480,13 @@ export async function trainTimes(token: string | null, signal: AbortSignal, url 
   }
 }
 
+export function spokenTrainsOf(fields: Record<string, unknown>, most = spokenTrainsMost): CodeWordReply | null {
+  const journeys = journeysOf(fields);
+  if (journeys !== null) return spokenJourneys(journeys, most);
+  const board = boardOf(fields);
+  return board === null ? null : spokenTrains(board, most);
+}
+
 export type DoctorCheck = { name: string; state: "ok" | "warn" | "problem" | "off"; detail: string; next: string | null };
 
 export type DoctorReport = { summary: string; checks: DoctorCheck[] };

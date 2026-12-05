@@ -51,6 +51,7 @@ import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { thatTracker } from "./that.js";
+import { dayGatherer } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { fileVolumes } from "./volumes.js";
@@ -404,6 +405,7 @@ try {
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
     tapAnswers,
     ...(config.missed === true ? { missed: { hubTools: config.hubToken !== null } } : {}),
+    ...(config.daySummary === true && config.hubToken !== null ? { day: { gather: dayGatherer(config.hubToken) } } : {}),
     ...(config.cantDo === true ? { cantDo: cantDoStore() } : {}),
     ...(config.shortSpoken === true ? { shortSpoken: true as const } : {}),
     ...(config.sayAgain === true ? { sayAgain: true as const } : {}),

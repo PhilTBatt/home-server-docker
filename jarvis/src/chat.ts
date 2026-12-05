@@ -39,7 +39,8 @@ import { isLater, laterDroppedNote, laterNote, laterQuestion, laterVerdict, type
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, emptyAloud, mergeAloud, noteAloud, withAloud, type Aloud, type AloudKind, type AloudLog } from "./said-aloud.js";
 import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, thatDoes, tvDoes, type PhoneWord } from "./phone-words.js";
-import { keepSaid, missedIn, missedQuestion } from "./missed.js";
+import { keepSaid, missedIn, missedQuestion, saidSince } from "./missed.js";
+import { allFailed, dayIn, dayNote, dayQuestion, type DayDeps } from "./day.js";
 import { cantDoEntry, cantDoIn, cantDoSay, cantDoWordIn, clearedCantDoSay, improveQuestion, type CantDoKind, type CantDoStore } from "./cant-do.js";
 import { claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, tooOld, journalWordIn, kept, mostUndo, nothingToUndoSay, undoQuestion, whatSay, type Done, type JournalWord } from "./journal.js";
 import { newsSay, toSay, whatsNewIn, whatsNewReply, type NewThing, type WhatsNew, type WhatsNewEvent } from "./whats-new.js";
@@ -304,6 +305,7 @@ export type ChatDeps = {
   phoneWords?: true;
   tapAnswers?: TapAnswers;
   missed?: { hubTools: boolean };
+  day?: DayDeps;
   whatsNew?: WhatsNew;
   phrases?: () => string;
   cantDo?: CantDoStore;
@@ -1188,6 +1190,17 @@ function missedOr(deps: ChatDeps, state: ChatState, text: string): string {
   return missedQuestion(text, state.spokeAt, state.said, deps.missed.hubTools);
 }
 
+async function dayOr(deps: ChatDeps, state: ChatState, text: string, phil = true): Promise<string> {
+  if (deps.day === undefined || !phil || state.guest || heldForGuest(state) || !dayIn(text)) return text;
+  const now = deps.clock?.() ?? new Date();
+  const parts = await deps.day.gather(now, deps.closing ?? new AbortController().signal).catch(allFailed);
+  deps.write(`  (${dayNote(parts)})\n`);
+  const missed = deps.missed === undefined ? null : saidSince(state.spokeAt, state.said);
+  if (missed !== null) state.aloudCovered = true;
+  state.madeUp = true;
+  return dayQuestion(text, londonStamp(now).slice(11), parts, missed);
+}
+
 async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>, voice: EarsVoice | undefined, afterLookUp: Earlier | null): Promise<"go" | "stop"> {
   const morningWord = state.questions === null ? answerToMorning(deps, state, sent.heard.text) : null;
   if (morningWord !== null) {
@@ -1376,7 +1389,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       return "go";
     }
   }
-  const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : await improveOr(deps, state, correctedOr(deps, state, missedOr(deps, state, sent.heard.text))), sent.heard, voice === undefined || voice.owner ? sent.heard.text : null);
+  const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, missedOr(deps, state, sent.heard.text), deps.voices === undefined || voice?.owner === true))), sent.heard, voice === undefined || voice.owner ? sent.heard.text : null);
   if (going === "answered" && (sent.heard.wake === true || sent.heard.follow === true || sent.heard.button === true)) openFollow(deps, state);
   return going === "stop" ? "stop" : "go";
 }
@@ -2179,7 +2192,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     },
     answered: (got) => (outcome.got = got),
   };
-  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, missedOr(deps, state, text))), request.pointing)), undefined, text);
+  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, missedOr(deps, state, text)))), request.pointing)), undefined, text);
   spoke(deps, state);
   const got = outcome.got;
   if (got === null || "error" in got) {

@@ -821,6 +821,13 @@ test("JARVIS_MISSED is off unless set to on, and anything else stops Jarvis", ()
   assert.throws(() => readConfig({ ...base, JARVIS_MISSED: "yes" }), /JARVIS_MISSED must be on or off, not "yes"/);
 });
 
+test("JARVIS_DAY_SUMMARY is off unless set to on, needs the hub's tools, and anything else stops Jarvis", () => {
+  assert.equal(readConfig(base).daySummary, undefined);
+  assert.equal(readConfig({ ...base, JARVIS_DAY_SUMMARY: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" }).daySummary, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_DAY_SUMMARY: "on" }), /JARVIS_DAY_SUMMARY is on, but your day comes from the hub, so it needs JARVIS_HUB_TOOLS=on too/);
+  assert.throws(() => readConfig({ ...base, JARVIS_DAY_SUMMARY: "yes" }), /JARVIS_DAY_SUMMARY must be on or off, not "yes"/);
+});
+
 test("JARVIS_CLOSE_LOOP is off unless set to on, and anything else stops Jarvis", () => {
   assert.equal(readConfig(base).closeLoop, undefined);
   assert.equal(readConfig({ ...base, JARVIS_CLOSE_LOOP: "on" }).closeLoop, true);

@@ -39,3 +39,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05 JARVIS_LATER: Ask me to do something later, like "stop the music in 30 minutes" or "when I'm home, put the music on". I check with you first.
 - 2026-12-05 JARVIS_SNOOZE: When I say something by myself, say "not now" or "again in an hour" and I'll say it again later.
 - 2026-12-05: You can have Claude Code offered only the hub tools for features that are switched on, so its questions are shorter.
+- 2026-12-05 JARVIS_DAY_SUMMARY: Ask me "how's my day?" and I tell you what's happened today and what's left.
