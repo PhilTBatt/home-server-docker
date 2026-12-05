@@ -11,7 +11,7 @@ cp "$here/hub-mcp.sh" "$work/repo/host/hub-mcp.sh"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$@" > "$DOCKER_ARGS"
-printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\nMCP_PAGES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" "${MCP_PAGES-unset}" > "$DOCKER_ENV"
+printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_HIDE_OFF=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\nMCP_PAGES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_HIDE_OFF-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" "${MCP_PAGES-unset}" > "$DOCKER_ENV"
 FAKE
 chmod +x "$work/bin/docker"
 export DOCKER_ARGS="$work/args" DOCKER_ENV="$work/env"
@@ -48,6 +48,19 @@ check "and read-only still means no actions" "MCP_ACTIONS=off" "$(grep MCP_ACTIO
 printf 'API_TOKEN=test-token\nMCP_PLACES=on # not quite\nXMCP_PLACES=on\n' > "$work/repo/api/.env"
 run > /dev/null
 check "only the exact line MCP_PLACES=on counts" "MCP_PLACES=off" "$(grep MCP_PLACES "$DOCKER_ENV")"
+
+printf 'API_TOKEN=test-token\n' > "$work/repo/api/.env"
+run > /dev/null
+check "without MCP_HIDE_OFF=on in api/.env, Claude Code's MCP server offers every tool, as before" "MCP_HIDE_OFF=off" "$(grep MCP_HIDE_OFF "$DOCKER_ENV")"
+check "and the setting is passed into the container by name" "1" "$(grep -cx 'MCP_HIDE_OFF' "$DOCKER_ARGS")"
+
+printf 'API_TOKEN=test-token\nMCP_HIDE_OFF=on\n' > "$work/repo/api/.env"
+run read-only > /dev/null
+check "with MCP_HIDE_OFF=on, it's on, read-only too" "MCP_HIDE_OFF=on|MCP_ACTIONS=off" "$(grep MCP_HIDE_OFF "$DOCKER_ENV")|$(grep MCP_ACTIONS "$DOCKER_ENV")"
+
+printf 'API_TOKEN=test-token\nMCP_HIDE_OFF=on # not quite\nXMCP_HIDE_OFF=on\n' > "$work/repo/api/.env"
+run > /dev/null
+check "only the exact line MCP_HIDE_OFF=on counts" "MCP_HIDE_OFF=off" "$(grep MCP_HIDE_OFF "$DOCKER_ENV")"
 
 printf 'API_TOKEN=test-token\nCANVAS=on\n' > "$work/repo/api/.env"
 run > /dev/null

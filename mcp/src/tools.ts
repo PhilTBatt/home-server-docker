@@ -974,12 +974,19 @@ function onlyTools(server: McpServer, only: ReadonlySet<string>): void {
   server.registerTool = kept as unknown as typeof server.registerTool;
 }
 
-export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean };
+function hiddenOff(server: McpServer, hidden: ReadonlySet<string>): void {
+  const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => unknown;
+  const shown = (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => (hidden.has(name) ? undefined : register(name, config, handler));
+  server.registerTool = shown as unknown as typeof server.registerTool;
+}
+
+export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean };
 
 export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, options: ServerOptions = {}): McpServer {
-  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, mapMarks = false, morning = false } = options;
+  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, hidden, mapMarks = false, morning = false } = options;
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (only !== undefined) onlyTools(server, only);
+  if (hidden !== undefined) hiddenOff(server, hidden);
   if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
