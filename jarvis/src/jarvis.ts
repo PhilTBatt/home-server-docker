@@ -62,6 +62,7 @@ import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./p
 import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
 import { digestFor, digestLine, withDigest } from "./digest.js";
+import { makeIdeasIn, withMakeIdeas } from "./make-ideas.js";
 import { personaLine, readPersona } from "./persona.js";
 import { readWallRules, rulesFor, wallRulesLine } from "./wall-rules.js";
 import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker } from "./wall-page.js";
@@ -215,7 +216,7 @@ try {
     const told = factsTold(atHub);
     const factsChange = !config.liveFacts || hubSwitches === undefined ? undefined : () => told.line(hubSwitches.latest(), relevant);
     const digest = config.digest ? digestFor({ guest }) : null;
-    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules, closeLoop: config.closeLoop === true && !guest, askFirst: askFirstIn(config, guest), tapAnswers: tapAnswers !== undefined && !guest }), digest);
+    const instructions = (base: string) => withMakeIdeas(withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules, closeLoop: config.closeLoop === true && !guest, askFirst: askFirstIn(config, guest), tapAnswers: tapAnswers !== undefined && !guest }), digest), makeIdeasIn(config, guest));
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);

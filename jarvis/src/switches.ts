@@ -86,6 +86,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_TAP_ANSWERS: onOff(config.tapAnswers === true),
     JARVIS_CLOSE_LOOP: onOff(config.closeLoop === true),
     JARVIS_ASK_FIRST: onOff(config.askFirst === true),
+    JARVIS_MAKE_IDEAS: onOff(config.makeIdeas === true),
     JARVIS_MISSED: onOff(config.missed === true),
     JARVIS_DAY_SUMMARY: onOff(config.daySummary === true),
     JARVIS_VOLUMES: onOff(config.volumes === true),
