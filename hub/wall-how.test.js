@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { agoWords, howView, isHowPage, isTimings, liveOf, reachIds, secsOf, stepIds, timingIds, timingsOf, timingSteps, unaskedOf, wordIds } from "./wall-how.js";
+import { agoWords, howFlipMs, howView, isGroups, isHowPage, isTimings, listingNow, liveOf, mostGroupName, mostGroupSays, mostHowGroups, reachIds, secsOf, stepIds, timingIds, timingsOf, timingSteps, unaskedOf, wordIds } from "./wall-how.js";
 
 /**
  * @typedef {import("./wall-how.js").Part} Part
@@ -322,4 +322,49 @@ function fontSizeOf(css, selector) {
 test("the seconds on each step are at least 14px, to be read from across the room", () => {
   const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
   for (const selector of [".hw-secs"]) assert.ok(fontSizeOf(css, selector) >= 14, `${selector} is at least 14px, to be read across a room`);
+});
+
+/** @type {import("./wall-how.js").GroupPart[]} */
+const groups = [
+  { id: "voice", name: "His voice", says: "Kokoro or Piper, and a volume for each sound", state: "on" },
+  { id: "trains", name: "Trains", says: "Train changes and the leave planner", state: "off" },
+];
+
+test("the groups of everything he has are checked too: at most a page's worth, plain ids, short words, known states, each once, and an older hub page without them still draws", () => {
+  assert.equal(isHowPage({ ...page(), groups }), true);
+  assert.equal(isHowPage(page()), true);
+  assert.equal(isGroups([]), true);
+  const one = groups[0];
+  for (const bad of [
+    "voice",
+    [null],
+    [one, one],
+    [{ ...one, id: "Voice" }],
+    [{ ...one, name: "" }],
+    [{ ...one, name: "x".repeat(mostGroupName + 1) }],
+    [{ ...one, says: "x".repeat(mostGroupSays + 1) }],
+    [{ ...one, says: 5 }],
+    [{ ...one, state: "blocked" }],
+    Array.from({ length: mostHowGroups + 1 }, (_, i) => ({ ...one, id: `g${"abcdefghijklmnopqrstuvwxyz"[i]}` })),
+  ])
+    assert.equal(isHowPage({ ...page(), groups: bad }), false, JSON.stringify(bad).slice(0, 60));
+});
+
+test("the page turns from the drawing to the groups every half minute, starting with the drawing, and only when there are groups", () => {
+  assert.equal(howFlipMs, 30_000);
+  assert.deepEqual([0, howFlipMs - 1, howFlipMs, howFlipMs * 2 - 1, howFlipMs * 2, howFlipMs * 3].map((ms) => listingNow(2, ms)), [false, false, true, true, false, true]);
+  assert.equal(listingNow(0, howFlipMs), false);
+  assert.equal(listingNow(2, -5), false);
+});
+
+test("the view passes the groups' words and states on as they are, and none without them", () => {
+  assert.deepEqual(howView({ ...page(), groups }, "waiting", null).groups, groups);
+  assert.deepEqual(howView(page(), "waiting", null).groups, []);
+});
+
+test("the groups have their box in the page, and their words are at least 14px, to be read from across the room", () => {
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  assert.match(html, /<div id="hw-groups" class="hw-groups"><\/div>/);
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  for (const selector of [".hw-group-name", ".hw-group-says"]) assert.ok(fontSizeOf(css, selector) >= 14, `${selector} is at least 14px`);
 });

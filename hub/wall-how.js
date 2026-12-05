@@ -13,6 +13,10 @@ export const timingIds = ["wake", "recording", "whisper", "claude", "sentence", 
 export const timingSteps = { wake: "wake", recording: "stop", whisper: "whisper", claude: "claude", sentence: "sentences", kokoro: "voice", playback: "speakers" };
 export const mostTimedAnswers = 20;
 export const mostTimingMs = 600_000;
+export const mostHowGroups = 24;
+export const mostGroupName = 24;
+export const mostGroupSays = 120;
+export const howFlipMs = 30_000;
 
 const stepSpots = { mic: [80, 13, "soft"], wake: [208, 14, "mint"], stop: [336, 14, "mint"], whisper: [464, 18, "mint"], words: [592, 14, "yellow"], claude: [720, 43, "accent"], sentences: [864, 14, "soft"], voice: [992, 21, "accent"], speakers: [1136, 13, "soft"] };
 const satSpots = { tools: [560, 200, "yellow"], brain: [720, 160, "purple"], notes: [872, 200, "purple"], lookups: [1032, 168, "blue"], wall: [576, 576, "accent"], phone: [720, 608, "accent"], modes: [864, 576, "blue"], unasked: [1060, 576, "warm"] };
@@ -26,9 +30,10 @@ const guestless = ["tools", "brain", "notes", "phone"];
  * @typedef {{ id: string, state: PartState, value: string | null, blockedBy: string[] }} Part
  * @typedef {{ id: string, ms: number | null, count: number }} StageAverage
  * @typedef {{ averages: { answers: number, stages: StageAverage[], wait: { ms: number | null, count: number } }, ageMs: number, stale: boolean }} Timings
- * @typedef {{ kind: "how", told: boolean, ageMs: number | null, steps: Part[], reach: Part[], words: Part[], timings?: Timings | null }} HowPage
+ * @typedef {{ id: string, name: string, says: string, state: "on" | "off" | "untold" }} GroupPart
+ * @typedef {{ kind: "how", told: boolean, ageMs: number | null, steps: Part[], reach: Part[], words: Part[], groups?: GroupPart[], timings?: Timings | null }} HowPage
  * @typedef {{ id: string, name: string, note: string, x: number, y: number, size: number, tone: string, state: PartState, lit: boolean, muted: boolean, secs?: string }} SpotView
- * @typedef {{ steps: SpotView[], sats: SpotView[], flow: string, pills: { text: string, tone: string }[], note: string }} HowView
+ * @typedef {{ steps: SpotView[], sats: SpotView[], groups: GroupPart[], flow: string, pills: { text: string, tone: string }[], note: string }} HowView
  */
 
 /**
@@ -93,12 +98,45 @@ export function isTimings(value) {
 
 /**
  * @param {unknown} value
+ * @param {number} most
+ * @returns {boolean}
+ */
+function isWords(value, most) {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= most;
+}
+
+/**
+ * @param {unknown} groups
+ * @returns {boolean}
+ */
+export function isGroups(groups) {
+  if (groups === undefined) return true;
+  return (
+    Array.isArray(groups) &&
+    groups.length <= mostHowGroups &&
+    new Set(groups.map((group) => (isObject(group) ? group.id : null))).size === groups.length &&
+    groups.every((group) => isObject(group) && typeof group.id === "string" && /^[a-z]{1,16}$/.test(group.id) && isWords(group.name, mostGroupName) && isWords(group.says, mostGroupSays) && ["on", "off", "untold"].includes(String(group.state)))
+  );
+}
+
+/**
+ * @param {number} groups
+ * @param {number} shownMs
+ * @returns {boolean}
+ */
+export function listingNow(groups, shownMs) {
+  return groups > 0 && Math.floor(Math.max(0, shownMs) / howFlipMs) % 2 === 1;
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is HowPage}
  */
 export function isHowPage(value) {
   return (
     isObject(value) &&
     isTimings(value.timings) &&
+    isGroups(value.groups) &&
     value.kind === "how" &&
     typeof value.told === "boolean" &&
     (value.ageMs === null || (typeof value.ageMs === "number" && Number.isFinite(value.ageMs) && value.ageMs >= 0)) &&
@@ -295,5 +333,6 @@ export function howView(page, pose, mode) {
   ].filter((pill) => pill.text !== "");
   const ears = "He never touches the mic: ears owns it.";
   const note = page.told ? `Drawn from the switches Jarvis last told the hub, and what he's doing now. ${ears}` : `This is how he's built. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_WALL on. ${ears}`;
-  return { steps: stepViews, sats: satViews, flow: live.flow, pills, note };
+  const groups = (page.groups ?? []).map((group) => ({ id: group.id, name: group.name, says: group.says, state: group.state }));
+  return { steps: stepViews, sats: satViews, groups, flow: live.flow, pills, note };
 }

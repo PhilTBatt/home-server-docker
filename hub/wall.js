@@ -9,7 +9,7 @@ import { isSwitchboard, switchboardView } from "./wall-switches.js";
 import { isSecurityPage, securityNote, securityView } from "./wall-security.js";
 import { healthNoteFor, healthView, isHealthPage } from "./wall-health.js";
 import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
-import { howCentre, howView, isHowPage, lineY } from "./wall-how.js";
+import { howCentre, howView, isHowPage, lineY, listingNow } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
@@ -1435,6 +1435,7 @@ function showHow(open, now) {
   if (!shown || open === null || !isHowPage(details)) return false;
   setText(byId("hw-by"), byLine(open.page.by) || "On the wall");
   byId("hw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  box.classList.toggle("listing", listingNow(details.groups?.length ?? 0, open.page.ageMs + Math.max(0, now - open.seenAt)));
   const connected = state.pictureFailures < failuresBeforeLost && state.jarvisFailures < failuresBeforeLost;
   const mode = state.picture?.mode ?? null;
   const pose = poseFor({ jarvis: state.jarvis, connected, mode, phase: state.picture?.phase ?? "daytime" });
@@ -1462,6 +1463,17 @@ function showHow(open, now) {
   );
   byId("hw-steps").replaceChildren(...view.steps.map((spot) => howSpot(spot, "step")));
   byId("hw-sats").replaceChildren(...view.sats.map((spot) => howSpot(spot, "sat")));
+  byId("hw-groups").replaceChildren(
+    ...view.groups.map((group) => {
+      const one = made("div", `hw-group s-${group.state}`);
+      const name = made("span", "hw-group-name");
+      name.textContent = group.name;
+      const says = made("span", "hw-group-says");
+      says.textContent = group.says;
+      one.append(name, says);
+      return one;
+    }),
+  );
   return true;
 }
 

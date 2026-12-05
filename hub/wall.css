@@ -5010,6 +5010,84 @@ body.morning-on .caption {
   transition: transform 1s linear;
 }
 
+.hw-steps,
+.hw-sats,
+.hw-links,
+.hw-line,
+.hw-beam,
+.hw-ask,
+.hw-reply,
+.hw-label {
+  transition: opacity 0.6s ease;
+}
+
+.how.listing .hw-steps,
+.how.listing .hw-sats,
+.how.listing .hw-links,
+.how.listing .hw-line,
+.how.listing .hw-beam,
+.how.listing .hw-ask,
+.how.listing .hw-reply,
+.how.listing .hw-label {
+  opacity: 0;
+}
+
+.hw-groups {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 88px;
+  bottom: 64px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: min-content;
+  gap: 14px 24px;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.how.listing .hw-groups {
+  opacity: 1;
+}
+
+.hw-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 10px;
+  border-left: 2px solid var(--mint);
+}
+
+.hw-group.s-off {
+  border-left-color: #2a3a52;
+}
+
+.hw-group.s-untold {
+  border-left-color: #8a96a8;
+  border-left-style: dashed;
+}
+
+.hw-group-name {
+  font-family: var(--heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hw-group.s-off .hw-group-name {
+  color: var(--muted);
+}
+
+.hw-group-says {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @keyframes hw-ask {
   0% {
     transform: translateX(0);
