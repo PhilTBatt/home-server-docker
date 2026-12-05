@@ -21,6 +21,7 @@ import { thatWordIn, type ThatWord } from "./that.js";
 import { snoozeWordIn } from "./snooze.js";
 import { stopWordIn, stopWords } from "./interrupt.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
+import { pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeStartIn, pageModeStartWords, type PageModeWord } from "./page-mode.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type PhoneWay = "asks first" | "says why" | "as a question" | "to Claude";
@@ -91,6 +92,8 @@ export const matchers = {
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
   conversationWordIn: { run: (said) => named(conversationWordIn(said)), kinds: { start: true, end: true } satisfies Record<ConversationWord, boolean> },
   stopWordIn: { run: (said) => yes("stop", stopWordIn(said)), kinds: { stop: true } },
+  "pageMode.endIn": { run: (said) => named(pageModeEndIn(said)), kinds: { done: true, cancel: true, keep: true } satisfies Record<PageModeWord, boolean> },
+  "pageMode.startIn": { run: (said) => { const found = pageModeStartIn(said); return found === null ? null : { kind: "start", topic: found.topic }; }, kinds: { start: true } },
   codeWordIn: {
     run: (said) => codeWordOf(said),
     kinds: { note: true, phone: true, projector: true, page: true, "keep page": true, "forget page": true, back: true, pointed: true, "never mind": true, trains: true, server: true, explain: true, "stop listening": true, questions: true, time: true, date: true, "look up": true, dogs: true, slideshow: true, "show control": true } satisfies Record<CodeWord["kind"], boolean>,
@@ -164,6 +167,10 @@ export const phrases: readonly Phrase[] = [
   { id: "find-phone", matcher: "codeWordIn", kind: "phone", does: "ring your phone", says: phoneWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["FIND_PHONE"] },
   { id: "projector-on", matcher: "codeWordIn", kind: "projector", is: { on: true }, does: "turn the projector on", says: projectorOnWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PROJECTOR"], hub: ["PROJECTOR"] },
   { id: "projector-off", matcher: "codeWordIn", kind: "projector", is: { on: false }, does: "turn the projector off", says: projectorOffWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PROJECTOR"], hub: ["PROJECTOR"] },
+  { id: "page-mode", matcher: "pageMode.startIn", kind: "start", does: "start page-making mode: he keeps listening, no Hey Jarvis needed, and each thing you say changes the one page", says: pageModeStartWords, parts: "let's make a page about [anything]", phone: "to Claude", typed: "to Claude", switches: ["JARVIS_PAGE_MODE"], hub: ["CANVAS_JARVIS_PAGES"] },
+  { id: "page-mode-done", matcher: "pageMode.endIn", kind: "done", does: "end page-making mode, with keeping the page offered", says: pageModeDoneWords, phone: "to Claude", typed: "to Claude", when: "in page-making mode", switches: ["JARVIS_PAGE_MODE"], hub: ["CANVAS_JARVIS_PAGES"] },
+  { id: "page-mode-cancel", matcher: "pageMode.endIn", kind: "cancel", does: "cancel the change he's making, or end page-making mode", says: pageModeCancelWords, phone: "to Claude", typed: "to Claude", when: "in page-making mode", switches: ["JARVIS_PAGE_MODE"], hub: ["CANVAS_JARVIS_PAGES"] },
+  { id: "page-mode-keep", matcher: "pageMode.endIn", kind: "keep", does: "end page-making mode and keep the page", says: keepWords, phone: "to Claude", typed: "to Claude", when: "in page-making mode", switches: ["JARVIS_PAGE_MODE", "JARVIS_WALL_PAGES"], hub: ["CANVAS_JARVIS_PAGES"] },
   { id: "page", matcher: "codeWordIn", kind: "page", does: "open a page on the wall", says: ["show me the weather", "show me the server", "show me the weather on the wall"], parts: "show me [a page's name], each page's words are on the map of maps", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL"] },
   { id: "keep-page", matcher: "codeWordIn", kind: "keep page", does: "keep the page he made", says: keepWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL_BUILT_PAGES"] },
   { id: "forget-page", matcher: "codeWordIn", kind: "forget page", does: "forget a page he kept", says: ["forget the tomorrow page"], parts: "forget the [kept page's name] page", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL_BUILT_PAGES"] },

@@ -53,6 +53,21 @@ test("the same id from the same sender replaces its draft with a new key, the ol
   assert.equal(pages.list(false, start + 4000).length, 2);
 });
 
+test("a put that only replaces changes a live draft in place and never makes one, revives an old one or touches a kept page", async () => {
+  const dir = await folder();
+  const pages = createClaudePages({ folder: dir });
+  assert.deepEqual(await pages.put(page({ from: "jarvis", id: "jarvis-page-1" }), start, "replace"), { refused: "nothing" });
+  assert.deepEqual(await readdir(dir).catch(() => []), []);
+  await pages.put(page({ from: "jarvis", id: "jarvis-page-1" }), start);
+  const changed = await pages.put(page({ from: "jarvis", id: "jarvis-page-1", title: "Changed" }), start + 1000, "replace");
+  assert.ok("key" in changed && changed.replaced);
+  assert.deepEqual(await readdir(dir), ["draft.jarvis.jarvis-page-1.json"]);
+  assert.deepEqual(await pages.put(page({ from: "jarvis", id: "jarvis-page-1" }), start + 1000 + draftKeptMs, "replace"), { refused: "nothing" }, "a draft past its 7 days isn't brought back");
+  await pages.keep({ from: "jarvis", id: "jarvis-page-1" }, start + 2000);
+  assert.deepEqual(await pages.put(page({ from: "jarvis", id: "jarvis-page-1" }), start + 3000, "replace"), { refused: "nothing" });
+  assert.deepEqual(await readdir(dir), ["kept.jarvis.jarvis-page-1.json"]);
+});
+
 test("at most 30 drafts, the oldest dropped first with its file and key, and at most 30 kept", async () => {
   const dir = await folder();
   const pages = createClaudePages({ folder: dir, makeKey: keys(1) });

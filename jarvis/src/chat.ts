@@ -63,6 +63,7 @@ import { glowState } from "./glow-state.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
+import type { PageMode, PageModeReply } from "./page-mode.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const questionTimeoutMs = 120_000;
@@ -336,6 +337,7 @@ export type ChatDeps = {
   stopWords?: true;
   followUp?: { seconds: number; ask(seconds?: number): void; gapMs?: number };
   conversation?: KeepListening;
+  pageMode?: PageMode;
   morningListen?: number;
   codeWords?: CodeWordActions;
   projectorWords?: boolean;
@@ -1143,6 +1145,7 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   }
   if (!sent.ok) {
     deps.write(`  (${notSentNote(printable(sent.why))})\n`);
+    if (deps.pageMode?.active() === true) await pageQuiet(deps, state);
     return "go";
   }
   deps.write(`${heardPrefix}${printable(sent.heard.text)}\n`);
@@ -1288,6 +1291,11 @@ async function dayOr(deps: ChatDeps, state: ChatState, text: string, phil = true
 }
 
 async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>, voice: EarsVoice | undefined, afterLookUp: Earlier | null): Promise<"go" | "stop"> {
+  if (deps.pageMode?.active() === true) {
+    const pageWord = deps.pageMode.endIn(sent.heard.text);
+    if (pageWord === "keep" || spokenModeWord(deps, state, sent.heard.text) !== null) await pageReply(deps, state, deps.pageMode.stop("word"));
+    else return onPageHeard(deps, state, sent.heard.text, voice);
+  }
   const morningWord = state.questions === null ? answerToMorning(deps, state, sent.heard.text) : null;
   if (morningWord !== null) {
     const told = await tellMorning(deps, state, morningWord);
@@ -1431,6 +1439,16 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await onTalkWord(deps, state, talkWord, voice, voiced(sent.heard));
     return "go";
   }
+  const pageStart = state.questions === null && deps.pageMode !== undefined ? deps.pageMode.startIn(sent.heard.text) : null;
+  if (pageStart !== null && deps.pageMode !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    const refused = state.guest || heldForGuest(state) ? (state.guest ? notInGuestSay : guestHeldSay) : state.mode === "bedtime" ? pageModeBedtimeSay : deps.voices !== undefined && voice?.owner !== true ? pageModeNotYoursSay : null;
+    if (refused !== null) await sayLine(deps, state, { say: refused });
+    else await pageReply(deps, state, await deps.pageMode.start(pageStart.topic));
+    return "go";
+  }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
   if (word === null && deps.stopWords === true && stopWordIn(sent.heard.text)) {
@@ -1486,6 +1504,62 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
   const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, missedOr(deps, state, sent.heard.text), deps.voices === undefined || voice?.owner === true))), sent.heard, voice === undefined || voice.owner ? sent.heard.text : null);
   if (going === "answered" && (sent.heard.wake === true || sent.heard.follow === true || sent.heard.button === true)) openFollow(deps, state);
   return going === "stop" ? "stop" : "go";
+}
+
+export const pageModeBedtimeSay = "It's bedtime, so I won't keep listening for a page now.";
+export const pageModeNotYoursSay = "Only Phil's voice starts page-making mode.";
+
+function pageModeBlocked(state: ChatState): boolean {
+  return state.guest || heldForGuest(state) || state.mode === "bedtime";
+}
+
+async function pageReply(deps: ChatDeps, state: ChatState, reply: PageModeReply): Promise<void> {
+  if (reply.note !== undefined) deps.write(`  (${printable(reply.note)})\n`);
+  if (reply.say !== null) await sayLine(deps, state, { say: reply.say });
+  if (reply.listen) pageListen(deps, state);
+}
+
+function pageListen(deps: ChatDeps, state: ChatState): void {
+  const page = deps.pageMode;
+  if (page === undefined || !page.active()) return;
+  const turn = state.turn;
+  const speech = state.speech;
+  state.followsComing++;
+  void (async () => {
+    try {
+      if (speech !== null) await spokenOf(speech)();
+      await new Promise((resolve) => setTimeout(resolve, deps.followUp?.gapMs ?? followGapMs));
+      if (state.turn !== turn || !page.active()) return;
+      state.followTurn = turn;
+      state.followSeconds = page.listenSeconds;
+      page.listen();
+    } finally {
+      state.followsComing--;
+    }
+  })();
+}
+
+async function pageQuiet(deps: ChatDeps, state: ChatState): Promise<void> {
+  const page = deps.pageMode;
+  if (page === undefined) return;
+  await pageReply(deps, state, pageModeBlocked(state) ? page.stop(state.mode === "bedtime" ? "bedtime" : "guest") : page.silence());
+}
+
+async function pageModeCheck(deps: ChatDeps, state: ChatState): Promise<void> {
+  if (deps.pageMode?.active() === true && pageModeBlocked(state)) await pageReply(deps, state, deps.pageMode.stop(state.mode === "bedtime" ? "bedtime" : "guest"));
+}
+
+async function onPageHeard(deps: ChatDeps & { pageMode?: PageMode }, state: ChatState, text: string, voice: EarsVoice | undefined): Promise<"go"> {
+  const page = deps.pageMode;
+  if (page === undefined) return "go";
+  state.turn++;
+  await hush(deps, state);
+  if (pageModeBlocked(state)) {
+    await pageQuiet(deps, state);
+    return "go";
+  }
+  await pageReply(deps, state, await page.heard(text, deps.voices === undefined || voice?.owner === true));
+  return "go";
 }
 
 function counted(heard: Heard, state: ChatState): void {
@@ -2797,6 +2871,7 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
     deps.interrupt?.();
     deps.write(`  (${noFollowUpNote(printable(event.why))})\n`);
     endTalk(deps, state, "ears");
+    if (deps.pageMode?.active() === true) await pageReply(deps, state, deps.pageMode.stop("unlistenable"));
     deps.prompt();
     return "go";
   }
@@ -2834,6 +2909,11 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
   if (follow && unheard(event.answer) && deps.conversation?.active() === true) {
     deps.conversation.quiet();
     openFollow(deps, state);
+    deps.prompt();
+    return "go";
+  }
+  if (follow && unheard(event.answer) && deps.pageMode?.active() === true) {
+    await pageQuiet(deps, state);
     deps.prompt();
     return "go";
   }
@@ -3163,6 +3243,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         onModeEvent(current, state, input);
         await talkModeCheck(current, state);
         current = await applySwitch(base, current, state);
+        await pageModeCheck(current, state);
         if (state.tellHub) await tellHubGuest(current, state);
         continue;
       }
@@ -3184,6 +3265,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       if (input.kind !== "line") {
         let going = await onWake(current, state, input);
         current = await applySwitch(base, current, state);
+        await pageModeCheck(current, state);
         if (going !== "stop" && state.replay !== null) going = await replayHeard(current, state);
         if (going === "stop") break;
         continue;
@@ -3243,6 +3325,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         await talkModeCheck(current, state);
         state.hearing = null;
         current = await applySwitch(base, current, state);
+        await pageModeCheck(current, state);
         current.prompt();
         continue;
       }
@@ -3285,6 +3368,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       current.prompt();
     }
   } finally {
+    current.pageMode?.close();
     current.web?.tool?.stop();
     state.lookUp?.stop.abort();
     state.lookUp = null;

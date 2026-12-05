@@ -39,6 +39,7 @@ export const cardSchema = envelopeSchemaFor({ kinds: ["card"], parts: cardParts 
 export const pictureCardSchema = envelopeSchemaFor({ kinds: ["card"], parts: partTypes });
 export const cardOrPageSchema = envelopeSchemaFor({ kinds: ["card", "page"], parts: cardParts });
 export const pictureOrPageSchema = envelopeSchemaFor({ kinds: ["card", "page"], parts: partTypes });
+export const pageOnlySchema = envelopeSchemaFor({ kinds: ["page"] });
 export const answerBodySchema = { ...answerSchema, required: ["from", ...(answerSchema.required as string[])], properties: { from: { enum: [...senders] }, ...(answerSchema.properties as Record<string, unknown>) } };
 
 const cardBodyLimit = 256 * 1024;
@@ -123,6 +124,15 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
     const kept = cleaned.pictures.map((one) => ({ type: one.mime === "image/png" ? "png" : "jpeg", bytes: one.bytes.length, width: one.width, height: one.height }));
     app.log.info({ canvas: { from: sender, id: card.id, parts: types, wall: toWall, phone: card.showOn.includes("phone"), replaced: put.replaced, dropped: put.dropped, ...(kept.length === 0 ? {} : { pictures: kept, stripped: cleaned.stripped }) } }, "a card was put up");
     return { shown: { wall: toWall, phone: card.showOn.includes("phone") }, id: card.id, seconds: card.seconds };
+  });
+
+  app.post("/replace", { bodyLimit: pageBodyBytes, attachValidation: true, schema: { body: pageOnlySchema } }, async (request, reply) => {
+    const canvas = options.canvas;
+    if (canvas === undefined) return reply.code(404).send(canvasOff);
+    if (pages === undefined) return reply.code(400).send(pagesOff);
+    const sender = senderOf(request.caller);
+    if (sender === null) return reply.code(403).send(sendersOnly);
+    return takePage({ request, reply, sender, log: app.log, canvas, pages, desk: options.desk, guest: options.guest, takenOver: options.takenOver, now, replacing: true });
   });
 
   app.get("/", quiet, async (request, reply) => {

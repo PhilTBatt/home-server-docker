@@ -65,6 +65,8 @@ import { digestFor, digestLine, withDigest } from "./digest.js";
 import { personaLine, readPersona } from "./persona.js";
 import { readWallRules, rulesFor, wallRulesLine } from "./wall-rules.js";
 import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker } from "./wall-page.js";
+import { createPageMode, draftFromHub, pageListenMs, replaceOnHub, type PageMode } from "./page-mode.js";
+import { glowState } from "./glow-state.js";
 import { betterPages, claudePageHelper, pagesLine, pagesProblem } from "./wall-page-claude.js";
 import { pageServer } from "./wall-page-sdk.js";
 import { pricesPerMTok } from "./prices.js";
@@ -111,6 +113,7 @@ let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
 let soundsRelay: SoundsRelay | undefined;
 let pageMaker: PageMaker | undefined;
+let pageMode: PageMode | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
   if (session === null) {
@@ -327,12 +330,16 @@ try {
   const speeches = new Set<{ stop(): void }>();
   const quieting = config.interrupt === true && shown !== undefined ? quietWall(shown.chat) : undefined;
   const cutIn = stopOnCutIn(speeches, quieting?.cut);
-  const follow = config.followUp === null ? undefined : createFollowAsk();
+  const pageModeOn = config.pageMode === true && pageMaker !== undefined && config.hubToken !== null && earsCall !== null && config.ears === "wake";
+  const follow = config.followUp === null && !pageModeOn ? undefined : createFollowAsk();
   const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: config.turnCheck ? turnCheck({ apiKey: config.apiKey, model: chatModel }) : undefined, speaking: () => hold?.active() ?? false, timed: config.timings === true }), (event) => {
     cutIn(event);
     if (event.kind === "status") shown?.muted(mutedFrom(event.line));
   });
   const followSeconds = config.followUp;
+  const pageModeToken = config.hubToken;
+  const modeMaker = pageMaker;
+  pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: shown?.chat }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, note: noteLine }) : undefined;
   if (hubSwitches !== undefined) process.stdout.write(`${featuresLine(hubSwitches.latest())}\n`);
   const first = open(chats);
   process.stdout.write(`${chatsLine(chats.chats, chats.earlierQuestions)}\n`);
@@ -372,6 +379,7 @@ try {
     doneSounds: config.doneSounds === true && speaking !== null ? doneSoundsFor(speaking) : undefined,
     followUp: wake === undefined || follow === undefined || followSeconds === null ? undefined : { seconds: followSeconds, ask: (seconds?: number) => follow.ask((seconds ?? followSeconds) * 1000) },
     conversation: config.conversation === true && wake !== undefined && follow !== undefined ? conversation() : undefined,
+    pageMode,
     codeWords: { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(config.dogLog === true, config.hubToken) },
     wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: config.wallPages === "on" },
     projectorWords: projectorWiring.projectorWords,
@@ -461,6 +469,7 @@ try {
   lockdownWatch?.close();
   barsRelay?.close();
   soundsRelay?.close();
+  pageMode?.close();
   pageMaker?.close();
   lines.close();
   await hubTools?.close().catch(() => {});

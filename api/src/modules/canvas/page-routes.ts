@@ -39,12 +39,16 @@ export const pageTakesNoMessage = { error: "That page doesn't send that message:
 export const tooManyPages = { error: `At most ${mostPerMinute} cards and pages a minute from each sender: wait a minute and send it again` };
 export const foldersOff = { error: "Folders are switched off: set WALL_FOLDERS=on, with WALL=on, in api/.env" };
 export const noSuchKeptPage = { error: "No kept page has that from and id" };
+export const onlyJarvisReplaces = { error: "Only Jarvis replaces a draft, with his own token, while CANVAS_JARVIS_PAGES is on: it's how page-making mode changes the page he's making" };
+export const noDraftToReplace = { error: "No draft from Jarvis has that id, so nothing was replaced: a change replaces a draft he made, never makes a new page or changes a kept one" };
+export const draftReadsJarvis = { error: "Only Jarvis reads a draft's page, with his own token, while CANVAS_JARVIS_PAGES is on" };
 export const notServed = "Not found";
 
 const quiet = { logLevel: "warn" as const };
 const smallBody = 1024;
 const pickSchema = { type: "object", additionalProperties: false, required: ["from", "id", "state"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, state: { enum: [...pageStates] } } };
 const keepSchema = { type: "object", additionalProperties: false, properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
+const draftQuery = { type: "object", additionalProperties: false, required: ["id"], properties: { id: { type: "string", pattern: idPattern } } };
 const folderSchema = { type: "object", additionalProperties: false, required: ["from", "id", "folder"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
 
 export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean; folders?: true };
@@ -57,7 +61,7 @@ export function folderNamed(id: string): { id: string; title: string } {
   return { id, title: wallFolders.find((folder) => folder.id === id)?.title ?? id };
 }
 export type PageAnswer = Extract<Answer, { type: "page" }>;
-type Context = { request: FastifyRequest; reply: FastifyReply; sender: Sender; log: FastifyBaseLogger; canvas: Canvas; pages: PagesWiring; desk: JarvisDesk; guest: () => boolean; takenOver?: (at: number) => void; now: () => number };
+type Context = { request: FastifyRequest; reply: FastifyReply; sender: Sender; log: FastifyBaseLogger; canvas: Canvas; pages: PagesWiring; desk: JarvisDesk; guest: () => boolean; takenOver?: (at: number) => void; now: () => number; replacing?: true };
 
 export function guestPagesDesk(desk: JarvisDesk, store: ClaudePages | undefined, guest: () => boolean): JarvisDesk {
   if (store === undefined) return desk;
@@ -89,6 +93,7 @@ export async function takePage(context: Context) {
     log.info({ canvas: { refused: why, from: sender, page: true } }, "a page wasn't put up");
     return reply.code(code).send(error);
   };
+  if (context.replacing === true && (sender !== "jarvis" || pages.fromJarvis !== true)) return refuse(403, onlyJarvisReplaces, "replace not from jarvis");
   if (sender !== "claude-code" && pages.fromJarvis !== true) return refuse(403, pagesFromClaudeCode, "page from jarvis");
   if (sender === "jarvis" && pages.locked?.() === true) return refuse(423, jarvisPageLocked, "page from jarvis in lockdown");
   if (request.validationError !== undefined) return refuse(400, { error: "That page doesn't fit the format", problems: errorLines(formatErrors(request)) }, "format");
@@ -101,10 +106,11 @@ export async function takePage(context: Context) {
   if (page.private && context.guest()) return refuse(403, pagePrivateInGuest, "private in guest mode");
   const toWall = page.showOn.includes("wall");
   if (toWall && pages.hidden()) return refuse(403, claudePagePrivate, "page view private in guest mode");
+  if (context.replacing === true && (page.from !== "jarvis" || pages.store.find("draft", "jarvis", page.id, at) === null)) return refuse(404, noDraftToReplace, "no draft to replace");
   if (!canvas.turn(sender, at)) return refuse(429, tooManyPages, "too many");
   const was = pages.store.showing(at);
-  const put = await pages.store.put(page, at);
-  if ("refused" in put) return put.refused === "unreadable" ? refuse(503, pagesUnreadable, "unreadable") : refuse(500, pageNotSaved, "not saved");
+  const put = await pages.store.put(page, at, context.replacing === true ? "replace" : undefined);
+  if ("refused" in put) return put.refused === "unreadable" ? refuse(503, pagesUnreadable, "unreadable") : put.refused === "nothing" ? refuse(404, noDraftToReplace, "no draft to replace") : refuse(500, pageNotSaved, "not saved");
   if (toWall) {
     pages.store.show("draft", page.from, page.id, at);
     context.takenOver?.(at);
@@ -174,6 +180,17 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
     };
     const homed = listed.map((one) => ({ ...one, ...homeOf(one) }));
     return reply.header("cache-control", "no-store").send({ drafts: homed.filter((one) => one.state === "draft"), kept: homed.filter((one) => one.state === "kept"), days: 7, folders: wallFolders.map((folder) => ({ id: folder.id, title: folder.title })) });
+  });
+
+  app.get("/draft", { ...quiet, attachValidation: true, schema: { querystring: draftQuery } }, async (request, reply) => {
+    const pages = options.pages as PagesWiring;
+    if (request.caller !== "jarvis" || pages.fromJarvis !== true) return reply.code(403).send(draftReadsJarvis);
+    if (request.validationError !== undefined) return reply.code(400).send({ error: "Draft takes the id of a draft Jarvis made", problems: errorLines(formatErrors(request)) });
+    if (pages.locked?.() === true) return reply.code(423).send(jarvisPageLocked);
+    const one = pages.store.find("draft", "jarvis", (request.query as { id: string }).id, now());
+    if (one === null) return reply.code(404).send(noSuchDraft);
+    if (options.guest() && one.page.private) return reply.code(403).send(pagePrivateInGuest);
+    return reply.header("cache-control", "no-store").send({ page: one.page });
   });
 
   app.post("/keep", { bodyLimit: smallBody, attachValidation: true, schema: { body: keepSchema } }, async (request, reply) => {

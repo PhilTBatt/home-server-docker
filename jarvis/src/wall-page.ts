@@ -222,9 +222,13 @@ export type BetterPages = { helper: PageHelper; models: Record<Quality, string> 
 
 export type PageMakerDeps = { helper: PageHelper; send: PageSend; now: () => number; today?: () => Date; secrets: readonly string[]; shut?: () => boolean; guest?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; web?: true; better?: BetterPages; betterWithinMs?: number; lockCheckMs?: number; afterStopMs?: number };
 
-export type PageMaker = { web: boolean; better: boolean; said(text: string | null): void; run(input: unknown, record?: PageRecord, gate?: PageGate): Promise<ToolOutcome>; line(): string | null; running(): boolean; settled(): Promise<PageEnded | null>; close(): void };
+export type PageHow = { prompt: string; id: string; send?: PageSend };
+export type PageVersion = { brief: string; how: PageHow; counts: boolean; signal: AbortSignal };
+export type VersionStart = { ended: Promise<PageEnded> } | { problem: "locked" | "busy" | "cap" };
 
-async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal, quality: Quality = "quick"): Promise<PageEnded> {
+export type PageMaker = { web: boolean; better: boolean; said(text: string | null): void; run(input: unknown, record?: PageRecord, gate?: PageGate): Promise<ToolOutcome>; version(wanted: PageVersion): VersionStart; line(): string | null; running(): boolean; settled(): Promise<PageEnded | null>; close(): void };
+
+async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal, quality: Quality = "quick", how?: PageHow): Promise<PageEnded> {
   const started = deps.now();
   const stop = new AbortController();
   const better = quality === "better" ? deps.better : undefined;
@@ -248,7 +252,7 @@ async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal
   const givenUp = new Promise<null>((resolve) => stop.signal.addEventListener("abort", () => (backstop = setTimeout(() => resolve(null), deps.afterStopMs ?? afterStopMs)), { once: true }));
   let run: PageRun | null = null;
   try {
-    run = await Promise.race([(better?.helper ?? deps.helper)(pagePrompt(brief, deps.web === true), stop.signal).catch(() => null), givenUp]);
+    run = await Promise.race([(better?.helper ?? deps.helper)(how?.prompt ?? pagePrompt(brief, deps.web === true), stop.signal).catch(() => null), givenUp]);
   } finally {
     clearTimeout(timer);
     clearTimeout(backstop);
@@ -268,12 +272,12 @@ async function makePage(brief: string, deps: PageMakerDeps, closing: AbortSignal
   if ("refused" in read) return ended("refused", { answerBytes });
   if ("unreadable" in read) return ended("unreadable", { answerBytes });
   const pageBytes = Buffer.byteLength(read.page.body.html, "utf8");
-  const envelope = { ...read.page, from: "jarvis", showOn: ["wall", "phone"] };
+  const envelope = { ...read.page, ...(how === undefined ? {} : { id: how.id }), from: "jarvis", showOn: ["wall", "phone"] };
   if (holdsSecret(JSON.stringify(envelope), deps.secrets)) return ended("secret", { answerBytes, pageBytes });
   if (deps.shut?.() === true) return ended("locked", { answerBytes, pageBytes });
   if (deps.guest?.() === true) return ended("guest", { answerBytes, pageBytes });
   try {
-    const { status, fields } = await deps.send(envelope, closing);
+    const { status, fields } = await (how?.send ?? deps.send)(envelope, closing);
     if (status === 200) return ended("shown", { answerBytes, pageBytes, status });
     if (status === 423) return ended("locked", { answerBytes, pageBytes, status, hub: hubWhy(status, fields) });
     return ended(hubOff(status, fields) ? "hub off" : "hub refused", { answerBytes, pageBytes, status, hub: hubWhy(status, fields) });
@@ -329,6 +333,26 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
         return ended;
       });
       return { content: quality === "better" ? startedBetterWords : startedWords, isError: false };
+    },
+    version(wanted) {
+      if (deps.shut?.() === true) return { problem: "locked" };
+      if (job !== null) return { problem: "busy" };
+      const today = londonDate((deps.today ?? (() => new Date()))());
+      if (today !== day) {
+        day = today;
+        asked = 0;
+      }
+      if (wanted.counts && asked >= (deps.perDay ?? pagesPerDay)) return { problem: "cap" };
+      if (wanted.counts) asked++;
+      runningBetter = false;
+      deps.note?.(startedNote(charactersIn(wanted.brief), deps.better?.models.quick));
+      const ended = makePage(wanted.brief, deps, AbortSignal.any([closing.signal, wanted.signal]), "quick", wanted.how).then((done) => {
+        job = null;
+        deps.note?.(endedNote(done));
+        return done;
+      });
+      job = ended;
+      return { ended };
     },
     line() {
       const one = waiting;

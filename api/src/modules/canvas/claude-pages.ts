@@ -22,7 +22,7 @@ export type Page = Envelope & { kind: "page"; body: PageBody };
 export type Stored = { state: PageState; from: Sender; id: string; made: number; keptAt: number | null; key: string; page: Page; folder?: string };
 export type Showing = { state: PageState; from: Sender; id: string; key: string; at: number; ms: number };
 export type Listed = { state: PageState; from: Sender; id: string; title: string; type: string; summary: string; sources: { title: string; url: string }[]; steps: number | null; messages: string[]; showOn: string[]; seconds: number; private: boolean; made: string; keptAt: string | null; goesAt: string | null; key: string };
-export type PutResult = { key: string; replaced: boolean; dropped: number } | { refused: "not saved" | "unreadable" };
+export type PutResult = { key: string; replaced: boolean; dropped: number } | { refused: "not saved" | "unreadable" | "nothing" };
 export type KeepResult = { kept: Stored; count: number; replaced: boolean; already: boolean } | { refused: "nothing" | "full" | "not saved" | "unreadable" };
 export type ForgetResult = { forgot: Stored; count: number } | { refused: "unknown" | "not saved" | "unreadable" };
 export type RefileResult = { refiled: Stored } | { refused: "unknown" | "not saved" | "unreadable" };
@@ -31,7 +31,7 @@ export type PagesLog = (facts: Record<string, number | string>, line: string) =>
 export type ClaudePages = {
   folder: string;
   load(): Promise<number | null>;
-  put(page: Page, now: number): Promise<PutResult>;
+  put(page: Page, now: number, only?: "replace"): Promise<PutResult>;
   byKey(key: string, now: number): Stored | null;
   find(state: PageState, from: Sender, id: string, now: number): Stored | null;
   list(guest: boolean, now: number): Listed[];
@@ -213,11 +213,12 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
   return {
     folder,
     load: () => inTurn(async () => (await loaded())?.length ?? null),
-    put: (page, now) =>
+    put: (page, now, only) =>
       inTurn(async (): Promise<PutResult> => {
         const pages = await loaded();
         if (pages === null) return { refused: "unreadable" };
         const before = pages.find((one) => same(one, "draft", page.from, page.id));
+        if (only === "replace" && (before === undefined || !live(before, now))) return { refused: "nothing" };
         const fresh: Stored = { state: "draft", from: page.from, id: page.id, made: now, keptAt: null, key: makeKey(), page };
         if (!(await write(fresh))) return { refused: "not saved" };
         const others = pages.filter((one) => one !== before);

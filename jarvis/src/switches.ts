@@ -48,6 +48,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_CANVAS: onOff(config.canvas === true),
     JARVIS_PAGES: onOff(config.pages === true),
     JARVIS_PAGES_WEB: onOff(config.pagesWeb === true),
+    JARVIS_PAGE_MODE: onOff(config.pageMode === true),
     JARVIS_RECAP_SUNDAY: onOff(config.recapSunday === true),
     JARVIS_BINS: onOff(config.bins === true),
     JARVIS_DISRUPTIONS: onOff(config.disruptions === true),
