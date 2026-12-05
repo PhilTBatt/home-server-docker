@@ -74,6 +74,7 @@ import { followOnCheck } from "./look-up-follow.js";
 import { voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createTapAnswers, hubAnswers, type TapAnswers } from "./tap-answers.js";
+import { quietWall } from "./interrupt.js";
 import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wall.js";
 import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
 import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
@@ -321,7 +322,8 @@ try {
   const talk = earsCall === null ? undefined : startTalk({ call: earsCall, wake: config.ears === "wake" });
   if (talk !== undefined) process.stdout.write(`${printable(await talk.check(starting.signal))}\n`);
   const speeches = new Set<{ stop(): void }>();
-  const cutIn = stopOnCutIn(speeches);
+  const quieting = config.interrupt === true && shown !== undefined ? quietWall(shown.chat) : undefined;
+  const cutIn = stopOnCutIn(speeches, quieting?.cut);
   const follow = config.followUp === null ? undefined : createFollowAsk();
   const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: config.turnCheck ? turnCheck({ apiKey: config.apiKey, model: chatModel }) : undefined, speaking: () => hold?.active() ?? false, timed: config.timings === true }), (event) => {
     cutIn(event);
@@ -375,6 +377,7 @@ try {
     questions: config.brainQuestions && config.hubToken !== null ? { exists: brainFileExists(), file: (text, signal) => fileBrainQuestions(text, config.hubToken, signal) } : undefined,
     teach: config.teach === true && config.hubToken !== null ? { latest: (signal) => latestPatch(config.hubToken, signal), file: (text, signal) => fileLesson(text, config.hubToken, signal) } : undefined,
     trains: config.trainAlerts && config.hubToken !== null ? watchTrainChanges({ ask: askHubForChanges(config.hubToken), signal: closing.signal }) : undefined,
+    ...(config.interrupt === true ? { stopWords: true as const } : {}),
     interrupt: () => {
       if (!process.stdout.isTTY) return;
       cursorTo(process.stdout, 0);
@@ -424,7 +427,7 @@ try {
     that: config.that === true ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,
     lockdown: lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
-    wall: shown?.chat,
+    wall: quieting?.chat ?? shown?.chat,
     features: hubSwitches?.events,
     phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
     newChat: async () => {

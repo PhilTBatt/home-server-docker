@@ -29,6 +29,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_EARS: config.ears,
     JARVIS_FOLLOW_UP: onOff(config.followUp !== null),
     JARVIS_TURN_CHECK: onOff(config.turnCheck),
+    JARVIS_INTERRUPT: onOff(config.interrupt === true),
     JARVIS_TRAIN_ALERTS: onOff(config.trainAlerts),
     JARVIS_BRAIN_QUESTIONS: onOff(config.brainQuestions),
     JARVIS_CLOCK: onOff(config.clock),

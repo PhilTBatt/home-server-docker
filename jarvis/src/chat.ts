@@ -53,6 +53,7 @@ import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { spokenOf, type WakeEvent } from "./wake.js";
 import { doneSoundsAllowed } from "./done-sounds.js";
+import { phoneStopSay, stoppedNote, stopWordIn } from "./interrupt.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
@@ -325,6 +326,7 @@ export type ChatDeps = {
   chime?: () => void;
   doneSounds?: (ok: boolean) => void;
   interrupt?: () => void;
+  stopWords?: true;
   followUp?: { seconds: number; ask(seconds?: number): void; gapMs?: number };
   morningListen?: number;
   codeWords?: CodeWordActions;
@@ -1314,6 +1316,12 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
+  if (word === null && deps.stopWords === true && stopWordIn(sent.heard.text)) {
+    state.turn++;
+    await hush(deps, state);
+    deps.write(`  (${stoppedNote})\n`);
+    return "go";
+  }
   const more = word === null ? moreOf(deps, sent.heard.text) : null;
   if (more !== null) {
     counted(sent.heard, state);
@@ -2155,6 +2163,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (that !== null) return { does: thatDoes(that) };
   const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (word !== null) return word.kind === "look up" || (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) ? null : codeWordDoes(word);
+  if (deps.stopWords === true && stopWordIn(text)) return { not: phoneStopSay };
   const more = moreOf(deps, text);
   if (more !== null) return { does: moreDoes(more) };
   if (deps.teach !== undefined && teachIn(text)) return { not: phoneTeachSay };

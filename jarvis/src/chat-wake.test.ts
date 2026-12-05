@@ -5,6 +5,7 @@ import { logLine, type LogContext, type Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
 import { earsStoppedWhy, hubOffNote } from "./code-words.js";
+import { stoppedNote } from "./interrupt.js";
 import { foundNothing, lookingUp, lookUpFailed, noNumbers, noQuestion, withEarlier, type Earlier, type Helped, type Helper, type LookedUp } from "./look-up.js";
 import { followOnMs, followOnNote, type FollowOnCheck, type FollowVerdict } from "./look-up-follow.js";
 import type { EarsAnswer } from "./ears-client.js";
@@ -310,6 +311,39 @@ test("told to hush because another chat took what was said, the chat stops its s
   chat.wake.push({ kind: "hush", id: 10 });
   await settled();
   assert.equal(chat.output(), `${before}You: `);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("with JARVIS_INTERRUPT on, Hey Jarvis, stop after a cut-in stops him and asks nothing, opening no follow-up; with it off the cut-in still stops his speech and stop goes to Claude as before", { timeout: 5_000 }, async () => {
+  for (const on of [true, false]) {
+    const log: string[] = [];
+    const speech = fakeSpeech(log);
+    speech.report().firstSoundMs = 100;
+    const chat = followChat({ "First?": said("A long answer that goes on."), "Hey Jarvis, stop.": said("Stopping.") }, 0, { speak: () => speech, ...(on ? { stopWords: true as const } : {}) });
+    chat.lines.push("First?");
+    await settled();
+    chat.wake.push({ kind: "wake", id: 4, cut: true });
+    await settled();
+    assert.deepEqual(log, ["speech stop"], "the cut-in stops his speech either way");
+    chat.wake.push({ kind: "done", id: 4, answer: earsDone("Hey Jarvis, stop."), textMs: 500 });
+    await pause(20);
+    assert.equal(chat.events.includes("ask Hey Jarvis, stop."), !on, chat.output());
+    assert.equal(chat.output().includes(`${heardPrefix}Hey Jarvis, stop.\n  (${stoppedNote})\n`), on, chat.output());
+    assert.deepEqual(chat.asks, on ? [] : ["ask"], "no follow-up after stop");
+    chat.lines.close();
+    await chat.running;
+  }
+});
+
+test("with JARVIS_INTERRUPT on, a stop said as part of a longer question isn't taken as stop", { timeout: 5_000 }, async () => {
+  const chat = wakeChat({ "Stop. What's the weather?": said("Sunny.") }, [], { stopWords: true });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("Stop. What's the weather?"), textMs: 500 });
+  await pause(20);
+  assert.ok(chat.events.includes("ask Stop. What's the weather?"), chat.output());
+  assert.ok(!chat.output().includes(stoppedNote));
   chat.lines.close();
   await chat.running;
 });

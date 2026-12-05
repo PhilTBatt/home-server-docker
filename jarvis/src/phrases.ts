@@ -17,6 +17,7 @@ import { chainableKinds, chainParts, moreWordIn, musicWords, type MoreWord, type
 import { teachIn, teachWords } from "./teach.js";
 import { missedIn, missedWords } from "./missed.js";
 import { thatWordIn, type ThatWord } from "./that.js";
+import { stopWordIn, stopWords } from "./interrupt.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type PhoneWay = "asks first" | "says why" | "as a question" | "to Claude";
@@ -84,6 +85,7 @@ export const matchers = {
   tvWordIn: { run: (said) => tvWordIn(said), kinds: { power: true, open: true } satisfies Record<TvWord["kind"], boolean> },
   "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
+  stopWordIn: { run: (said) => yes("stop", stopWordIn(said)), kinds: { stop: true } },
   codeWordIn: {
     run: (said) => codeWordOf(said),
     kinds: { note: true, phone: true, projector: true, page: true, "keep page": true, "forget page": true, back: true, pointed: true, "never mind": true, trains: true, server: true, explain: true, "stop listening": true, questions: true, time: true, date: true, "look up": true, dogs: true, slideshow: true, "show control": true } satisfies Record<CodeWord["kind"], boolean>,
@@ -164,6 +166,7 @@ export const phrases: readonly Phrase[] = [
   { id: "that-wall", matcher: "that.wordIn", kind: "wall", does: "put his last answer on the wall as a card", says: ["put that on the wall", "show that on the wall"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT", "JARVIS_CANVAS"], hub: ["CANVAS"] },
   { id: "that-phone", matcher: "that.wordIn", kind: "phone", does: "send his last answer to the phone's inbox", says: ["send that to my phone", "send it to my phone"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT"], hub: ["PHONE_INBOX"] },
   { id: "that-brain", matcher: "that.wordIn", kind: "brain", does: "save his last answer to the brain's inbox", says: ["save that to the brain", "save that in the brain"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT"], hub: ["MEMORY_UPLOAD"] },
+  { id: "stop", matcher: "stopWordIn", kind: "stop", does: "stop him talking, and ask nothing", says: stopWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_INTERRUPT"] },
   { id: "never-mind", matcher: "codeWordIn", kind: "never mind", does: "drop it, with no follow-up", says: neverMindWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "trains", matcher: "codeWordIn", kind: "trains", does: "read the next trains", says: trainWords, parts: "[tell me, check or what are] the trains", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["TRAINS"] },
   { id: "server-check", matcher: "codeWordIn", kind: "server", does: "say the server check", says: serverWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },

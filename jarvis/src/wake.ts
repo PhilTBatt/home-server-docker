@@ -269,10 +269,11 @@ export function spokenOf(speech: { done(): Promise<void> }): () => Promise<void>
   };
 }
 
-export function stopOnCutIn(speeches: Iterable<{ stop(): void }>): (event: WakeEvent) => void {
+export function stopOnCutIn(speeches: Iterable<{ stop(): void }>, also?: () => void): (event: WakeEvent) => void {
   return (event) => {
     if (event.kind !== "hush" && !(event.kind === "wake" && event.cut === true)) return;
     for (const speech of speeches) speech.stop();
+    also?.();
   };
 }
 
