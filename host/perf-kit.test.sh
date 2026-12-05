@@ -71,6 +71,13 @@ cat > "$work/bin/sleep" <<'FAKE'
 now=$(( $(cat "$FAKE_CLOCK") + $1 ))
 echo "$now" > "$FAKE_CLOCK"
 bash "$FAKE_SCENE" $(( (now - FAKE_START) / 5 ))
+if [ -n "${FAKE_SIGNAL_AT:-}" ] && [ "$(( (now - FAKE_START) / 5 ))" = "$FAKE_SIGNAL_AT" ]; then kill "-$FAKE_SIGNAL" "$PPID"; fi
+FAKE
+cat > "$work/bin/sudo" <<'FAKE'
+#!/bin/bash
+echo "sudo $*" >> "$FAKE_CALLS"
+if [ "$1" = -v ]; then exit "${FAKE_SUDO:-0}"; fi
+exec "$@"
 FAKE
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
@@ -88,6 +95,8 @@ echo "iw $*" >> "$FAKE_CALLS"
 step=$(cat "$FAKE_STEP")
 case "$*" in
   dev) [ -n "${FAKE_IW_DEV:-}" ] && printf 'phy#0\n\tInterface %s\n\t\ttype managed\n' "$FAKE_IW_DEV" ;;
+  "dev wlx0 get power_save") [ -f "$FAKE_PS" ] && echo "Power save: $(cat "$FAKE_PS")" ;;
+  "dev wlx0 set power_save on"|"dev wlx0 set power_save off") [ -z "${FAKE_IW_SET_FAIL:-}" ] || exit 1; echo "${*: -1}" > "$FAKE_PS" ;;
   "dev wlx0 link"|"dev wlan7 link") printf 'Connected to 00:00:00:00:00:00 (on wlx0)\n\tSSID: example\n\tsignal: -6%d dBm\n\trx bitrate: 72.2 MBit/s\n\ttx bitrate: 144.4 MBit/s MCS 15\n' "$step" ;;
   *) exit 1 ;;
 esac
@@ -96,7 +105,8 @@ cat > "$work/bin/ping" <<'FAKE'
 #!/bin/bash
 echo "ping $*" >> "$FAKE_CALLS"
 [ "$(cat "$FAKE_STEP")" = 2 ] && exit 1
-echo "64 bytes from ${*: -1}: icmp_seq=1 ttl=64 time=3.$(cat "$FAKE_STEP") ms"
+whole=3; [ "$(cat "$FAKE_PS" 2> /dev/null)" = on ] && whole=40
+echo "64 bytes from ${*: -1}: icmp_seq=1 ttl=64 time=$whole.$(( $(cat "$FAKE_STEP") % 10 )) ms"
 FAKE
 cat > "$work/bin/ip" <<'FAKE'
 #!/bin/bash
@@ -117,7 +127,7 @@ cat > "$work/timings.json" <<'JSON'
 JSON
 echo '{"error":"Jarvis'"'"'s timings are switched off: set TIMINGS to on in api/.env"}' > "$work/timings-off.json"
 
-export FAKE_PROC="$work/proc" FAKE_STEP="$work/step" FAKE_CLOCK="$work/clock" FAKE_SCENE="$work/scene.sh" FAKE_START=$start FAKE_CALLS="$work/calls"
+export FAKE_PS="$work/power-save" FAKE_PROC="$work/proc" FAKE_STEP="$work/step" FAKE_CLOCK="$work/clock" FAKE_SCENE="$work/scene.sh" FAKE_START=$start FAKE_CALLS="$work/calls"
 route=$'default via 192.168.1.1 dev wlx0 proto dhcp src 192.168.1.10 metric 600\n'
 
 kit() {
@@ -142,7 +152,8 @@ check "it changes nothing in the repo" "$before" "$after"
 folder=$(ls -d "$work/results"/*/ | head -n 1)
 check "results go to a folder of their own outside the repo, only for you" "700" "$(stat -c %a "$folder")"
 check "six samples in 30 seconds, one every 5" "6" "$(grep -c $'\tmem_available_mb\t' "$folder/samples.tsv")"
-has "the Wi-Fi interface is found from /sys, not assumed" "Wi-Fi: wlx0" "$output"
+has "the Wi-Fi interface is found from /sys, not assumed, and its power saving read" "Wi-Fi: wlx0, power saving unknown" "$output"
+check "a normal run never sets anything or asks for sudo" "0" "$(grep -cE '^sudo|set power_save' "$FAKE_CALLS")"
 has "CPU's highest, with its time" "CPU busy (%): lowest 50 at 08:00:05, median 50, highest 90 at 08:00:15 (6 samples)" "$output"
 has "memory's lowest, with its time" "Memory available (MB): lowest 512 at 08:00:20, median 1600, highest 1900 at 08:00:05 (6 samples)" "$output"
 has "swap from /proc/meminfo, peak and time, first and last" "Swap used, /proc/meminfo (MB): lowest 110 at 08:00:05, median 135, highest 900 at 08:00:25 (6 samples), first 110, last 160" "$output"
@@ -198,6 +209,71 @@ inside=$(cd "$repo" && echo "$start" > "$FAKE_CLOCK" && PERF_KIT_OUT="$repo/perf
 check "results inside the repo are refused" "exit 2" "$(tail -n 1 <<< "$inside")"
 check "and nothing is made there" "no" "$([ -e "$repo/perf" ] && echo yes || echo no)"
 check "a bad sample gap is refused" "exit 2" "$(cd "$repo" && PERF_KIT_EVERY=0 bash host/perf-kit.sh 30 > /dev/null 2>&1; echo "exit $?")"
+
+power() {
+  echo "$1" > "$FAKE_PS"
+}
+calls() {
+  grep -E '^sudo|power_save' "$FAKE_CALLS" | paste -sd '|'
+}
+
+power on
+output=$(kit "$work/sys" "$work/timings.json" wifi-test 30)
+check "the Wi-Fi test ends well" "exit 0" "$(tail -n 1 <<< "$output")"
+check "it reads power saving, asks sudo once, turns it off, checks, then puts it back and checks" "iw dev wlx0 get power_save|sudo -v|sudo iw dev wlx0 set power_save off|iw dev wlx0 set power_save off|iw dev wlx0 get power_save|sudo iw dev wlx0 set power_save on|iw dev wlx0 set power_save on|iw dev wlx0 get power_save" "$(calls)"
+check "and it's back as it was" "on" "$(cat "$FAKE_PS")"
+has "it says it's back" "perf-kit: power saving on wlx0 is back to on, as it was" "$output"
+has "it measures with it on first" "== Measuring with power saving on" "$output"
+has "both sets of pings side by side" "Ping to the router (ms)
+  power saving on:  lowest 40.1 at 08:00:05, median 40.4, highest 40.6 at 08:00:30 (5 samples)
+  power saving off: lowest 3.7 at 08:00:35, median 3.9, highest 3.9 at 08:00:45 (5 samples)" "$output"
+has "lost pings each way" "Pings lost
+  power saving on:  1 of 6 lost
+  power saving off: 1 of 6 lost" "$output"
+has "the signal each way" "Signal (dBm)" "$output"
+check "no verdict words in the comparison" "0" "$(grep -ciE '\b(good|bad|better|worse|healthy|slow|fast|fine|poor|great|excellent|normal|gain)\b' <<< "$output")"
+folder=$(ls -d "$work/results"/*/ | head -n 1)
+again=$(kit "$work/sys" "$work/timings.json" summary "$(basename "$folder")")
+check "summary prints the comparison again" "$(sed -n '/^== Wi-Fi power saving/,/^Compare/p' <<< "$output")" "$(sed -n '/^== Wi-Fi power saving/,/^Compare/p' <<< "$again")"
+
+for signal in INT TERM HUP; do
+  power on
+  output=$(FAKE_SIGNAL=$signal FAKE_SIGNAL_AT=8 kit "$work/sys" "$work/timings.json" wifi-test 30)
+  check "stopped with $signal while off: it puts power saving back" "on" "$(cat "$FAKE_PS")"
+  check "and the last thing it did was put it back and check" "sudo iw dev wlx0 set power_save on|iw dev wlx0 set power_save on|iw dev wlx0 get power_save" "$(calls | tr '|' '\n' | tail -n 3 | paste -sd '|')"
+done
+check "a Ctrl+C ends it with 130" "exit 130" "$(power on; FAKE_SIGNAL=INT FAKE_SIGNAL_AT=8 kit "$work/sys" "$work/timings.json" wifi-test 30 | tail -n 1)"
+
+power on
+output=$(FAKE_SIGNAL=INT FAKE_SIGNAL_AT=3 kit "$work/sys" "$work/timings.json" wifi-test 30)
+check "stopped before it changed anything: nothing is set" "iw dev wlx0 get power_save|sudo -v" "$(calls)"
+check "and it's still on" "on" "$(cat "$FAKE_PS")"
+
+power off
+output=$(kit "$work/sys" "$work/timings.json" wifi-test 30)
+has "already off: nothing to try" "perf-kit: power saving is already off on wlx0, so there's nothing to try. Nothing changed." "$output"
+check "and nothing is set or asked" "iw dev wlx0 get power_save" "$(calls)"
+
+rm -f "$FAKE_PS"
+output=$(kit "$work/sys" "$work/timings.json" wifi-test 30)
+check "power saving that can't be read: stops" "exit 1" "$(tail -n 1 <<< "$output")"
+check "and nothing is set" "iw dev wlx0 get power_save" "$(calls)"
+
+power on
+output=$(FAKE_SUDO=1 kit "$work/sys" "$work/timings.json" wifi-test 30)
+check "no sudo: stops before measuring" "exit 1" "$(tail -n 1 <<< "$output")"
+check "and nothing is set" "iw dev wlx0 get power_save|sudo -v" "$(calls)"
+
+power on
+output=$(FAKE_IW_SET_FAIL=1 kit "$work/sys" "$work/timings.json" wifi-test 30)
+check "a set that fails stops it" "exit 1" "$(tail -n 1 <<< "$output")"
+has "and says how to put it back when that fails too" "Put it back with: sudo iw dev wlx0 set power_save on" "$output"
+
+output=$(kit "$work/nowifi" "$work/timings.json" wifi-test 30)
+has "not on Wi-Fi: it says so and stops" "perf-kit: this server isn't on Wi-Fi (it has no wireless interface), so there's no power saving to try. Nothing changed." "$output"
+check "and asks nothing of sudo" "0" "$(grep -c '^sudo' "$FAKE_CALLS")"
+check "a Wi-Fi test longer than 7 minutes each way is refused" "exit 2" "$(kit "$work/sys" "$work/timings.json" wifi-test 421 | tail -n 1)"
+check "sudo is only asked once, and used only for the two iw lines" "sudo -v|sudo iw dev \"\$wifi\" set power_save \"\$was\"|sudo iw dev \"\$wifi\" set power_save off" "$(sed 's/echo "[^"]*"//g' "$here/perf-kit.sh" | grep -oE 'sudo (-v|[a-z][^|;&)]*[a-z"])' | LC_ALL=C sort | paste -sd '|')"
 
 check "the kit never assumes an interface name" "0" "$(grep -c 'wlp2s0' "$here/perf-kit.sh")"
 check "the kit holds no fixed address" "0" "$(grep -cE '(^|[^0-9])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9]|$)' "$here/perf-kit.sh")"

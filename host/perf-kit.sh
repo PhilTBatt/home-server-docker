@@ -12,6 +12,7 @@ summariser="$here/perf-kit-summary.awk"
 
 usage() {
   echo "usage: bash host/perf-kit.sh [seconds, 30 to 3600, default 120]" >&2
+  echo "       bash host/perf-kit.sh wifi-test [seconds each way, 30 to 420, default 180]" >&2
   echo "       bash host/perf-kit.sh summary <folder in $top>" >&2
   exit 2
 }
@@ -28,6 +29,11 @@ wifi_interface() {
   if command -v iw > /dev/null; then
     iw dev 2> /dev/null | awk '$1 == "Interface" && $2 ~ /^[A-Za-z0-9_.-]+$/ && length($2) <= 15 { print $2; exit }'
   fi
+}
+
+power_save_of() {
+  command -v iw > /dev/null || return
+  iw dev "$1" get power_save 2> /dev/null | awk '$1 == "Power" && $2 == "save:" && ($3 == "on" || $3 == "off") { print $3; exit }'
 }
 
 gateway_of() {
@@ -160,6 +166,10 @@ read_timings() {
 
 summarise() {
   local folder=$1
+  if [ -f "$folder/samples-off.tsv" ]; then
+    awk -F '\t' -v part=compare -v first="$(cat "$folder/power-save-was" 2> /dev/null)" -f "$summariser" "$folder/samples-as-it-was.tsv" "$folder/samples-off.tsv"
+    return
+  fi
   awk -F '\t' -v part=host -f "$summariser" "$folder/samples.tsv"
   if [ -f "$folder/timings.tsv" ]; then
     awk -F '\t' -v part=timings -v since="$(cat "$folder/started" 2> /dev/null)" -v state="$(cat "$folder/timings-state" 2> /dev/null)" -f "$summariser" "$folder/timings.tsv"
@@ -187,7 +197,7 @@ seconds_of() {
 network_lines() {
   local iface=$1 gateway=$2
   if [ -n "$iface" ]; then
-    echo "Wi-Fi: $iface"
+    echo "Wi-Fi: $iface, power saving ${3:-unknown}"
   else
     echo "Wi-Fi: none (this machine has no wireless interface, so it isn't on Wi-Fi)"
   fi
@@ -202,7 +212,7 @@ run_measure() {
   gateway=$(gateway_of "$iface")
   date -u +%Y-%m-%dT%H:%M:%S > "$folder/started"
   echo "perf-kit: measuring for $seconds seconds, a sample every $every seconds; reads only, changes nothing"
-  network_lines "$iface" "$gateway"
+  network_lines "$iface" "$gateway" "$([ -z "$iface" ] || power_save_of "$iface")"
   echo "Results: $folder"
   measure "$seconds" "$folder/samples.tsv" "$iface" "$gateway"
   state=$(read_timings "$folder/timings.tsv")
@@ -213,10 +223,74 @@ run_measure() {
   echo "Saved in $folder; print this again with: bash host/perf-kit.sh summary $(basename "$folder")"
 }
 
+changed=no
+wifi=""
+was=""
+
+restore() {
+  [ "$changed" = yes ] || return 0
+  changed=no
+  if sudo iw dev "$wifi" set power_save "$was" && [ "$(power_save_of "$wifi")" = "$was" ]; then
+    echo "perf-kit: power saving on $wifi is back to $was, as it was"
+  else
+    echo "perf-kit: couldn't put power saving on $wifi back to $was. Put it back with: sudo iw dev $wifi set power_save $was" >&2
+  fi
+}
+
+run_wifi_test() {
+  local seconds folder gateway now
+  seconds=$(seconds_of "${1:-}" 180 30 420) || exit 2
+  wifi=$(wifi_interface)
+  if [ -z "$wifi" ]; then
+    echo "perf-kit: this server isn't on Wi-Fi (it has no wireless interface), so there's no power saving to try. Nothing changed."
+    exit 0
+  fi
+  command -v iw > /dev/null || { echo "perf-kit: iw isn't installed, so power saving on $wifi can't be read. Nothing changed." >&2; exit 1; }
+  was=$(power_save_of "$wifi")
+  [ -n "$was" ] || { echo "perf-kit: couldn't read power saving on $wifi. Nothing changed." >&2; exit 1; }
+  if [ "$was" = off ]; then
+    echo "perf-kit: power saving is already off on $wifi, so there's nothing to try. Nothing changed."
+    exit 0
+  fi
+  gateway=$(gateway_of "$wifi")
+  folder=$(new_folder) || exit 2
+  date -u +%Y-%m-%dT%H:%M:%S > "$folder/started"
+  echo "$was" > "$folder/power-save-was"
+  echo "perf-kit: trying Wi-Fi power saving off on $wifi: $seconds seconds as it is ($was), then $seconds seconds off, then back to $was"
+  network_lines "$wifi" "$gateway" "$was"
+  echo "Results: $folder"
+  echo "sudo is asked for now, once, for the two iw lines that turn power saving off and back on."
+  trap restore EXIT
+  trap 'restore; exit 130' INT
+  trap 'restore; exit 143' TERM
+  trap 'restore; exit 129' HUP
+  sudo -v || { echo "perf-kit: no sudo, so nothing was measured or changed." >&2; exit 1; }
+  echo "== Measuring with power saving $was"
+  measure "$seconds" "$folder/samples-as-it-was.tsv" "$wifi" "$gateway"
+  changed=yes
+  if ! sudo iw dev "$wifi" set power_save off || [ "$(power_save_of "$wifi")" != off ]; then
+    echo "perf-kit: couldn't turn power saving off on $wifi." >&2
+    restore
+    exit 1
+  fi
+  echo "== Measuring with power saving off"
+  measure "$seconds" "$folder/samples-off.tsv" "$wifi" "$gateway"
+  restore
+  trap - EXIT INT TERM HUP
+  echo
+  summarise "$folder"
+  echo
+  echo "Saved in $folder; print this again with: bash host/perf-kit.sh summary $(basename "$folder")"
+}
+
 case "${1:-}" in
+  wifi-test)
+    [ "$#" -le 2 ] || usage
+    run_wifi_test "${2:-}"
+    ;;
   summary)
     [ "$#" = 2 ] && [[ "$2" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || usage
-    [ -f "$top/$2/samples.tsv" ] || { echo "perf-kit: no run called $2 in $top" >&2; exit 2; }
+    [ -f "$top/$2/samples.tsv" ] || [ -f "$top/$2/samples-off.tsv" ] || { echo "perf-kit: no run called $2 in $top" >&2; exit 2; }
     summarise "$top/$2"
     ;;
   "" | [0-9]*)

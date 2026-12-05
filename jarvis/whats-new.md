@@ -23,3 +23,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05: You can give Whisper a hint sentence with your own words, like my name and your stations, so I mishear them less.
 - 2026-12-05: You can set how many threads Whisper uses, to hear you faster, and see the difference in my timings.
 - 2026-12-05: You can measure the server for a couple of minutes with the measuring kit, and it prints the numbers in the terminal when it's done.
+- 2026-12-05: The measuring kit can try the Wi-Fi with power saving off for a few minutes, then put it back as it was, and show you both.

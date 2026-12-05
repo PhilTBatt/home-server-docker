@@ -111,7 +111,37 @@ function print_timings(    n, s, i, during, total, all, label) {
   print "  (times are when each answer was logged, in UTC)"
 }
 
+function compare_line(key, label,    on, off) {
+  on = spread("as-it-was" SUBSEP key)
+  off = spread("off" SUBSEP key)
+  if (on == "" && off == "") return
+  printf "%s\n", label
+  printf "  power saving %-4s %s\n", first ":", on == "" ? "no readings" : on
+  printf "  power saving %-4s %s\n", "off:", off == "" ? "no readings" : off
+}
+
+function lost_line(side, label,    i, lost) {
+  lost = 0
+  for (i = 1; i <= counts[side SUBSEP "ping_lost"]; i++) lost += values[side SUBSEP "ping_lost", i]
+  printf "  power saving %-4s %d of %d lost\n", label ":", lost, counts[side SUBSEP "ping_lost"] + 0
+}
+
+function print_compare() {
+  printf "== Wi-Fi power saving, %s (as it was) and off, side by side\n", first
+  compare_line("ping_ms", "Ping to the router (ms)")
+  print "Pings lost"
+  lost_line("as-it-was", first)
+  lost_line("off", "off")
+  compare_line("wifi_signal_dbm", "Signal (dBm)")
+  compare_line("wifi_tx_mbit", "Sending rate (Mbit/s)")
+  compare_line("wifi_rx_mbit", "Receiving rate (Mbit/s)")
+  compare_line("cpu_busy_percent", "CPU busy (%)")
+  print "Compare the medians and the highest: a few minutes can be noisy, so try it twice before making it permanent."
+}
+
 part == "host" && NF == 4 && $4 ~ /^-?[0-9.]+$/ { add($3, $4, $2) }
+
+part == "compare" && NF == 4 && $4 ~ /^-?[0-9.]+$/ { add((FILENAME ~ /samples-off\.tsv$/ ? "off" : "as-it-was") SUBSEP $3, $4, $2) }
 
 part == "timings" && NF == 8 {
   answers++
@@ -130,4 +160,5 @@ part == "timings" && NF == 8 {
 END {
   if (part == "host") print_host()
   if (part == "timings") print_timings()
+  if (part == "compare") print_compare()
 }
