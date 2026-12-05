@@ -28,7 +28,7 @@ import { controlSlideshow, startSlideshow } from "./show-words.js";
 import { builtListed, projectorCodeWords, findPhone, keepPageWords, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList } from "./code-words.js";
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
-import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor } from "./chat.js";
+import { apiChatSystem, guestChatSystem, apiMaxTokens, askFirstIn, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor } from "./chat.js";
 import { brainDir, readConfig, type VoiceMode } from "./config.js";
 import { earsCaller, guestDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
@@ -198,7 +198,7 @@ try {
     const told = factsTold(atHub);
     const factsChange = !config.liveFacts || hubSwitches === undefined ? undefined : () => told.line(hubSwitches.latest(), relevant);
     const digest = config.digest ? digestFor({ guest }) : null;
-    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules, closeLoop: config.closeLoop === true && !guest }), digest);
+    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules, closeLoop: config.closeLoop === true && !guest, askFirst: askFirstIn(config, guest) }), digest);
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);

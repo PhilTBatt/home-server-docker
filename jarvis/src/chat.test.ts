@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pricesPerMTok } from "./prices.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { Outcome, Rating, RateResult } from "./answer-log.js";
-import { closeLoopRule, apiChatSystem, clockNote, spokenStyle, systemFor, withSpokenStyle, askOnce, questionPrompt, chatModel, chatsLine, chatSystem, confirmMs, commandNote, costLine, heardLines, lengthLineFor, noNewChatNote, refusedNote, retryNote, settingsLine, startLengthNotes, engineLine, exitWords, greeting, notLoggingNote, printable, promptWhileOpen, questionTimeoutMs, restartNote, runChat, stoppedMessage, timingLine, toolNote, looksLikeCommand, lengthHintsFor, startSizeLines, withSizeLine, capNote, capReachedNote, type ChatDeps, type NewChat, type PromptLine } from "./chat.js";
+import { closeLoopRule, askFirstRule, askFirstIn, apiChatSystem, clockNote, spokenStyle, systemFor, withSpokenStyle, askOnce, questionPrompt, chatModel, chatsLine, chatSystem, confirmMs, commandNote, costLine, heardLines, lengthLineFor, noNewChatNote, refusedNote, retryNote, settingsLine, startLengthNotes, engineLine, exitWords, greeting, notLoggingNote, printable, promptWhileOpen, questionTimeoutMs, restartNote, runChat, stoppedMessage, timingLine, toolNote, looksLikeCommand, lengthHintsFor, startSizeLines, withSizeLine, capNote, capReachedNote, type ChatDeps, type NewChat, type PromptLine } from "./chat.js";
 import type { Answer, AnswerStats } from "./timing.js";
 import { personaFraming } from "./persona.js";
 import { timeLine } from "./code-words.js";
@@ -1680,4 +1680,18 @@ test("with JARVIS_CLOSE_LOOP on, the rule to say what changed and how to undo it
   const looped = systemFor("Base.", { persona: null, facts: null, spoken: true, notes: [], clock: false, closeLoop: true });
   assert.equal(looped, `${plain}\n\n${closeLoopRule}`);
   for (const words of [/what actually changed/, /how to put it back if one of your tools can/, /don't offer/, /when it last worked/, /try again in a minute/, /Never say something worked unless the tool's answer shows it did/]) assert.match(closeLoopRule, words);
+});
+
+test("with JARVIS_ASK_FIRST on, the rule to ask one short question instead of guessing goes after the close-the-loop rule and before his notes, and never in a guest chat", () => {
+  const parts = { persona: null, facts: null, spoken: true, notes: [], clock: false, closeLoop: true };
+  const plain = systemFor("Base.", parts);
+  assert.ok(!plain.includes(askFirstRule));
+  assert.equal(systemFor("Base.", { ...parts, askFirst: false }), plain);
+  assert.equal(systemFor("Base.", { ...parts, askFirst: true }), `${plain}\n\n${askFirstRule}`);
+  const noted = systemFor("Base.", { ...parts, askFirst: true, notes: [{ name: "docker", place: "~/docker", text: "- A made-up note", lines: 1, cut: false }] });
+  assert.ok(noted.indexOf(askFirstRule) > noted.indexOf(closeLoopRule));
+  for (const words of [/one short question/, /Never more than one question/, /Don't ask when the meaning is clear/, /cheap to undo/]) assert.match(askFirstRule, words);
+  assert.equal(askFirstIn({ askFirst: true }, false), true);
+  assert.equal(askFirstIn({ askFirst: true }, true), false, "not in a guest chat");
+  assert.equal(askFirstIn({}, false), false, "off by default");
 });

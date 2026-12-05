@@ -111,7 +111,7 @@ export function withClock(system: string, on: boolean): string {
   return on ? `${system}\n\n${clockNote}` : system;
 }
 
-export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null; closeLoop?: boolean };
+export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null; closeLoop?: boolean; askFirst?: boolean };
 
 export const closeLoopRule = "Close the loop. After you use a tool to change something (a reminder or timer, the morning, a page or card on the wall, the music, a download, a watcher), end with one short line saying what actually changed, from the tool's answer, with times where it has them (\"Timer set: 10 minutes, ends 18:42.\"), and how to put it back if one of your tools can (\"Say cancel it to undo.\"); if nothing you have can undo it, don't offer. When a tool fails or a source doesn't answer, say which one, what it said, when it last worked if its answer says, and offer to try again in a minute. Never say something worked unless the tool's answer shows it did.";
 
@@ -119,8 +119,18 @@ export function withCloseLoop(system: string, on: boolean): string {
   return on ? `${system}\n\n${closeLoopRule}` : system;
 }
 
+export const askFirstRule = "One question instead of a guess. When a request is unclear and nothing in the chat points to what Phil means (\"put that on\" with nothing to point at), ask one short question rather than doing the wrong thing (\"Which one, the film or the playlist?\"). Never more than one question at a time. Don't ask when the meaning is clear, or when there's a sensible default that's cheap to undo: then just do it.";
+
+export function withAskFirst(system: string, on: boolean): string {
+  return on ? `${system}\n\n${askFirstRule}` : system;
+}
+
+export function askFirstIn(config: { askFirst?: true }, guest: boolean): boolean {
+  return config.askFirst === true && !guest;
+}
+
 export function systemFor(base: string, parts: SystemParts): string {
-  return withNotes(withCloseLoop(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.closeLoop === true), parts.notes);
+  return withNotes(withAskFirst(withCloseLoop(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.closeLoop === true), parts.askFirst === true), parts.notes);
 }
 export const engineNames: Record<Engine, string> = {
   sdk: "the Agent SDK",
