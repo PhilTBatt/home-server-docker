@@ -1,5 +1,7 @@
 // @ts-check
 
+import { retryDelay, retryUrl } from "./wall-retry.js";
+
 export const preactFolder = "./dist/";
 
 /**
@@ -40,7 +42,8 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
  * @typedef {{ drawDepartures: (box: HTMLElement, view: import("./wall-departures.js").DeparturesView) => void, forgetDepartures: (box: HTMLElement) => void }} DeparturesDrawer
- * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown }} PreactPages
+ * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown, watch: (opened: unknown) => void, gaveUp: () => boolean }} PreactPages
+ * @typedef {{ retry: () => boolean, later: (run: () => void, ms: number) => void }} RetryOptions
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
  * @typedef {import("./wall-gaming.js").SparkR9View} SparkR9View
@@ -65,28 +68,79 @@ export function isViewsName(name) {
 
 /**
  * @param {(url: string) => Promise<unknown>} load
+ * @param {RetryOptions} [retrying]
  * @returns {PreactPages}
  */
-export function createPreactPages(load) {
-  /** @type {Map<string, { views: unknown }>} */
+export function createPreactPages(load, retrying) {
+  /** @type {Map<string, { views: unknown, tries: number, failures: number, waiting: boolean, gaveUp: boolean, again: boolean }>} */
   const pages = new Map();
+  /** @type {Set<string>} */
+  const asked = new Set();
+  /** @type {unknown} */
+  let lastOpened = null;
+  /**
+   * @param {string} name
+   * @param {{ views: unknown, tries: number, failures: number, waiting: boolean, gaveUp: boolean, again: boolean }} one
+   */
+  const attempt = (name, one) => {
+    const url = retryUrl(`${preactFolder}${name}.js`, one.tries);
+    one.tries += 1;
+    one.waiting = true;
+    one.again = false;
+    load(url).then(
+      (views) => {
+        one.views = views;
+        one.waiting = false;
+        one.failures = 0;
+      },
+      () => {
+        one.waiting = false;
+        if (retrying === undefined || !retrying.retry()) return;
+        one.failures += 1;
+        const delay = retryDelay(one.failures);
+        if (delay === null) {
+          one.gaveUp = true;
+          return;
+        }
+        one.waiting = true;
+        retrying.later(() => {
+          one.waiting = false;
+          if (retrying.retry()) attempt(name, one);
+        }, delay);
+      },
+    );
+  };
   return {
     viewsFor(picture, name) {
       if (!isPreactWall(picture) || !isViewsName(name)) return null;
+      asked.add(name);
       const known = pages.get(name);
-      if (known !== undefined) return known.views;
-      const one = { views: /** @type {unknown} */ (null) };
+      if (known !== undefined) {
+        if (known.again && !known.waiting && retrying !== undefined && retrying.retry()) attempt(name, known);
+        return known.views;
+      }
+      const one = { views: /** @type {unknown} */ (null), tries: 0, failures: 0, waiting: false, gaveUp: false, again: false };
       pages.set(name, one);
-      load(`${preactFolder}${name}.js`).then(
-        (views) => {
-          one.views = views;
-        },
-        () => {},
-      );
+      attempt(name, one);
       return null;
     },
     loaded(name) {
       return pages.get(name)?.views ?? null;
+    },
+    watch(opened) {
+      if (opened !== null && opened !== lastOpened) {
+        for (const one of pages.values()) {
+          if (!one.gaveUp) continue;
+          one.gaveUp = false;
+          one.failures = 0;
+          one.again = true;
+        }
+      }
+      lastOpened = opened;
+      asked.clear();
+    },
+    gaveUp() {
+      return [...asked].some((name) => pages.get(name)?.gaveUp === true);
     },
   };
 }

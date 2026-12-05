@@ -1,0 +1,20 @@
+.wr-note {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 12px;
+  border: 1px solid #2a3a52;
+  background: rgba(3, 6, 10, 0.85);
+  color: #9fb3c8;
+  font-size: 14px;
+  white-space: nowrap;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.wr-note[hidden] {
+  display: none;
+}

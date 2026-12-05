@@ -121,6 +121,7 @@ export type WallSettings = {
   bigTimer?: true;
   remember?: true;
   lowPower?: true;
+  retry?: true;
   preact?: true;
   pageSets?: true;
   morningR9?: true;
@@ -515,6 +516,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (readChoice("WALL_MODE_LOOKS", ["off", "on"] as const, false) === "on") wall.modeLooks = true;
   if (readChoice("WALL_REMEMBER", ["off", "on"] as const, false) === "on") wall.remember = true;
   if (readChoice("WALL_LOW_POWER", ["off", "on"] as const, false) === "on") wall.lowPower = true;
+  if (readChoice("WALL_RETRY", ["off", "on"] as const, false) === "on") wall.retry = true;
   const glow = readChoice("WALL_GLOW", glowLevels, false);
   if (glow !== "off") wall.glow = glow;
   if (wall.glow !== undefined && !features.wall) notAllowed.push("WALL_GLOW (dim or on needs WALL=on too)");

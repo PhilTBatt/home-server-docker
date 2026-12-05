@@ -134,7 +134,7 @@ test("the goodnight page is drawn only by a file with both of its drawing functi
 
 test("the wall draws the map of maps through Preact only when the switch says so, and takes the Preact drawing down before drawing it plain", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
-  assert.match(wall, /const preactPages = createPreactPages\(\(url\) => import\(url\)\);/);
+  assert.match(wall, /const preactPages = createPreactPages\(\(url\) => import\(url\), \{ retry: \(\) => isRetryWall\(state\.picture\), later: \(run, ms\) => void setTimeout\(run, ms\) \}\);/);
   const body = wall.slice(wall.indexOf("function showPageMap("), wall.indexOf("const svgSpace"));
   assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-pages-view"\);/);
   assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(details\)\}`;/);

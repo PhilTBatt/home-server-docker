@@ -61,6 +61,7 @@ import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, n
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
+import { afterDetail, detailGaveUp, detailReopened, detailRetryDue, isRetryWall, noDetailRetry, retryNote } from "./wall-retry.js";
 import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs, glowStateOf, glowStatesOf } from "./wall-glow.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
@@ -220,6 +221,7 @@ const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: nu
 
 /** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null, madeIn: string | null }} */
 const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null, madeIn: null };
+const retrying = { detail: noDetailRetry, opened: /** @type {import("./wall-cards.js").Opened | null} */ (null) };
 
 /**
  * @param {string} id
@@ -234,8 +236,10 @@ async function readDetails(id, mode) {
     const body = response.ok ? await response.json() : null;
     const got = response.ok ? { details: body?.details ?? null, at: typeof body?.at === "string" ? body.at : "" } : response.status === 403 || response.status === 404 ? null : undefined;
     Object.assign(detail, nextDetails(detail, id, got, Date.now()), { fetchedAt: Date.now(), madeIn: got === undefined ? detail.madeIn : mode });
+    if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, got === undefined ? "failed" : got === null ? "refused" : "ok", Date.now());
   } catch {
     Object.assign(detail, nextDetails(detail, id, undefined, Date.now()), { fetchedAt: Date.now() });
+    if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, "failed", Date.now());
   } finally {
     detail.asking = false;
   }
@@ -250,8 +254,28 @@ function followDetails(now) {
   Object.assign(detail, guestUnseen(detail, mode));
   const id = pages.opened?.page.id ?? (leaving.wanted || (document.body.classList.contains("morning-on") && state.picture?.homeDay === undefined) ? "train" : null);
   if (id === null || !detailPages.includes(id) || detail.asking) return;
-  if (!detailsDue(detail, id, now, mode)) return;
+  if (!detailsDue(detail, id, now, mode) && !(isRetryWall(state.picture) && detailRetryDue(retrying.detail, id, now))) return;
   void readDetails(id, mode);
+}
+
+/**
+ * @param {number} now
+ */
+function followRetry(now) {
+  if (pages.opened !== null && pages.opened !== retrying.opened) retrying.detail = detailReopened(retrying.detail, now);
+  retrying.opened = pages.opened;
+  preactPages.watch(pages.opened);
+}
+
+/**
+ * @param {number} now
+ */
+function showRetryNote(now) {
+  const open = pages.opened;
+  const on = isRetryWall(state.picture) && open !== null && (preactPages.gaveUp() || (detailGaveUp(retrying.detail, open.page.id) && detailsShown(detail, open.page.id, now) === null));
+  const note = byId("wr-note");
+  setText(note, on ? retryNote : "");
+  if (note.hidden === on) note.hidden = !on;
 }
 
 /**
@@ -1716,7 +1740,7 @@ function showPhone(open, now) {
   return true;
 }
 
-const preactPages = createPreactPages((url) => import(url));
+const preactPages = createPreactPages((url) => import(url), { retry: () => isRetryWall(state.picture), later: (run, ms) => void setTimeout(run, ms) });
 
 /**
  * @param {WallPicture | null} picture
@@ -4749,8 +4773,10 @@ export function render() {
   }
   showExtraSurfaces(picture, look, now, clockNow);
   showCastShade(picture);
+  followRetry(now);
   followDetails(now);
   showCard(now);
+  showRetryNote(now);
   showSetShow(now);
   showPin(state.jarvis, pages.opened, now);
   followFling(now);
