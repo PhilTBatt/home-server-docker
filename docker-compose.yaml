@@ -193,6 +193,7 @@ services:
     environment:
       TZ: Europe/London
       LOCATION_LAN: ${LOCATION_LAN:-}
+    mem_limit: ${API_MEM_LIMIT:-0}
     volumes:
       - /var/log/wifi-watchdog:/var/log/wifi-watchdog:ro
       - /var/lib/home-hub:/var/lib/home-hub:ro
