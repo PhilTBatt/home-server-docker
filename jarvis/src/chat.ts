@@ -57,6 +57,9 @@ import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { spokenOf, type WakeEvent } from "./wake.js";
 import { doneSoundsAllowed } from "./done-sounds.js";
 import { phoneStopSay, stoppedNote, stopWordIn } from "./interrupt.js";
+import { conversationAlreadySay, conversationBedtimeSay, conversationEndNote, conversationEndSay, conversationGuestSay, conversationNotYoursNote, conversationNotYoursSay, conversationNoVoiceIdSay, conversationStartNote, conversationStartSay, conversationUncheckedSay, conversationWordIn, phoneConversationSay } from "./conversation.js";
+import type { KeepEnd, KeepListening } from "./keep-listening.js";
+import { glowState } from "./glow-state.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
@@ -332,6 +335,7 @@ export type ChatDeps = {
   interrupt?: () => void;
   stopWords?: true;
   followUp?: { seconds: number; ask(seconds?: number): void; gapMs?: number };
+  conversation?: KeepListening;
   morningListen?: number;
   codeWords?: CodeWordActions;
   projectorWords?: boolean;
@@ -1020,7 +1024,9 @@ function openFollow(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | nul
   state.followLookUp = null;
   const follow = deps.followUp;
   if (follow === undefined) return;
-  if (state.followed >= followUpsInARow) {
+  const talk = talkSeconds(deps, state);
+  if (talk === "ended") return;
+  if (talk === null && state.followed >= followUpsInARow) {
     deps.write(`  (${followLimitNote})\n`);
     return;
   }
@@ -1035,12 +1041,92 @@ function openFollow(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | nul
       await new Promise((resolve) => setTimeout(resolve, follow.gapMs ?? followGapMs));
       if (state.turn !== turn) return;
       state.followTurn = turn;
-      state.followSeconds = seconds ?? follow.seconds;
-      follow.ask(seconds);
+      state.followSeconds = talk ?? seconds ?? follow.seconds;
+      follow.ask(talk ?? seconds);
     } finally {
       state.followsComing--;
     }
   })();
+}
+
+function talkBlocked(state: ChatState): "guest" | "bedtime" | null {
+  if (state.guest || state.mode === "guest" || state.switching === "guest") return "guest";
+  return state.mode === "bedtime" ? "bedtime" : null;
+}
+
+function endTalk(deps: ChatDeps, state: ChatState, why: KeepEnd): boolean {
+  if (deps.conversation?.end(why) !== true) return false;
+  state.followTurn = null;
+  deps.write(`  (${conversationEndNote(why)})\n`);
+  return true;
+}
+
+function talkSeconds(deps: ChatDeps, state: ChatState): number | null | "ended" {
+  const talk = deps.conversation;
+  if (talk === undefined || !talk.active()) return null;
+  const blocked = talkBlocked(state);
+  if (blocked !== null) {
+    endTalk(deps, state, blocked);
+    return "ended";
+  }
+  const step = talk.next();
+  if ("ended" in step) {
+    state.followTurn = null;
+    deps.write(`  (${conversationEndNote(step.ended)})\n`);
+    return "ended";
+  }
+  return Math.max(1, Math.round(step.listenMs / 1000));
+}
+
+async function talkModeCheck(deps: ChatDeps, state: ChatState): Promise<void> {
+  const blocked = talkBlocked(state);
+  if (blocked === null || !endTalk(deps, state, blocked)) return;
+  if (state.listening && state.following && deps.talk !== undefined) await dropListening({ ...deps, talk: deps.talk }, state);
+}
+
+function dropForTalk(deps: ChatDeps, state: ChatState, sent: Sent, follow: boolean, heardMs: number): boolean {
+  const talk = deps.conversation;
+  if (talk === undefined || !talk.active()) return false;
+  if (!sent.ok) {
+    talk.missed(heardMs);
+    return false;
+  }
+  if (talk.take(sent.heard.voice, sent.heard.recordedMs) || !follow) return false;
+  deps.write(`  (${conversationNotYoursNote})\n`);
+  openFollow(deps, state);
+  return true;
+}
+
+function keepTalking(deps: ChatDeps, state: ChatState): void {
+  if (deps.conversation?.active() !== true || state.listening || state.followsComing > 0 || state.followTurn === state.turn) return;
+  openFollow(deps, state);
+}
+
+async function onTalkWord(deps: ChatDeps, state: ChatState, word: "start" | "end", voice: EarsVoice | undefined, spoken: boolean): Promise<void> {
+  const talk = deps.conversation;
+  if (talk === undefined) return;
+  if (word === "end") {
+    endTalk(deps, state, "words");
+    await sayLine(deps, state, { say: conversationEndSay });
+    return;
+  }
+  const blocked = talkBlocked(state);
+  const refused = talk.active() ? conversationAlreadySay : !spoken ? phoneConversationSay : blocked === "guest" ? conversationGuestSay : blocked === "bedtime" ? conversationBedtimeSay : deps.voices === undefined ? conversationNoVoiceIdSay : voice === undefined ? conversationUncheckedSay : !voice.owner ? conversationNotYoursSay : null;
+  if (refused !== null) {
+    await sayLine(deps, state, { say: refused });
+    return;
+  }
+  talk.start({
+    hold: () => glowState(deps, "listening", { held: true }),
+    capped: () => {
+      state.followTurn = null;
+      deps.interrupt?.();
+      deps.write(`  (${conversationEndNote("cap")})\n`);
+      deps.prompt();
+    },
+  });
+  deps.write(`  (${conversationStartNote(talk)})\n`);
+  await sayLine(deps, state, { say: conversationStartSay });
 }
 
 function unheard(answer: EarsAnswer): boolean {
@@ -1335,6 +1421,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.that.act(thatWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const talkWord = state.questions === null && deps.conversation !== undefined ? conversationWordIn(sent.heard.text) : null;
+  if (talkWord === "start" || (talkWord === "end" && deps.conversation?.active() === true)) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await onTalkWord(deps, state, talkWord, voice, voiced(sent.heard));
     return "go";
   }
   const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
@@ -2249,6 +2343,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (tv !== null) return { does: tvDoes(tv) };
   const that = deps.that === undefined ? null : deps.that.wordIn(text);
   if (that !== null) return { does: thatDoes(that) };
+  if (deps.conversation !== undefined && conversationWordIn(text) === "start") return { not: phoneConversationSay };
   const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (word !== null) return word.kind === "look up" || (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) ? null : codeWordDoes(word);
   if (deps.stopWords === true && stopWordIn(text)) return { not: phoneStopSay };
@@ -2701,6 +2796,7 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
     state.followTurn = null;
     deps.interrupt?.();
     deps.write(`  (${noFollowUpNote(printable(event.why))})\n`);
+    endTalk(deps, state, "ears");
     deps.prompt();
     return "go";
   }
@@ -2735,6 +2831,12 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
   state.wakeId = null;
   state.talkId = null;
   deps.interrupt?.();
+  if (follow && unheard(event.answer) && deps.conversation?.active() === true) {
+    deps.conversation.quiet();
+    openFollow(deps, state);
+    deps.prompt();
+    return "go";
+  }
   if (follow && unheard(event.answer)) {
     deps.write(`  (${noFollowHeardNote})\n`);
     deps.prompt();
@@ -2743,7 +2845,12 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
   const sent = heardFrom(event.answer, event.textMs, follow ? "follow" : state.button ? "button" : true);
   const wakeMs = state.wakeMs;
   state.wakeMs = undefined;
+  if (dropForTalk(deps, state, sent, follow, Math.round((event.answer.last?.seconds ?? 0) * 1000))) {
+    deps.prompt();
+    return "go";
+  }
   const going = await heardOrNot(deps, state, sent.ok && wakeMs !== undefined && !follow ? { ...sent, heard: { ...sent.heard, wakeMs } } : sent);
+  if (going === "go") keepTalking(deps, state);
   if (going === "go") deps.prompt();
   return going;
 }
@@ -3054,6 +3161,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       if (input.kind === "mode" || input.kind === "mode note") {
         onModeEvent(current, state, input);
+        await talkModeCheck(current, state);
         current = await applySwitch(base, current, state);
         if (state.tellHub) await tellHubGuest(current, state);
         continue;
@@ -3132,6 +3240,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       const typedMode = typedModeWord(current, state, message);
       if (typedMode !== null) {
         await onModeWord(current, state, typedMode, false);
+        await talkModeCheck(current, state);
         state.hearing = null;
         current = await applySwitch(base, current, state);
         current.prompt();
