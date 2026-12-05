@@ -113,7 +113,7 @@ export type ReminderAnswer = { kind: "snooze"; minutes: number } | { kind: "done
 
 const numberWords: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, "forty five": 45, fifty: 50, sixty: 60, ninety: 90 };
 
-function minutesIn(words: string): number | null {
+export function minutesIn(words: string): number | null {
   if (words === "") return snoozeDefault;
   if (/^(?:for )?half an hour$/.test(words)) return 30;
   if (/^(?:for )?an hour$/.test(words)) return 60;

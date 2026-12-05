@@ -37,3 +37,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05 JARVIS_HUB_TOOLS: Ask me what's next on the build list, or say show me the build list to see it on the wall.
 - 2026-12-05 JARVIS_INTERRUPT: Say Hey Jarvis, stop while I'm talking and I stop at once, without answering.
 - 2026-12-05 JARVIS_LATER: Ask me to do something later, like "stop the music in 30 minutes" or "when I'm home, put the music on". I check with you first.
+- 2026-12-05 JARVIS_SNOOZE: When I say something by myself, say "not now" or "again in an hour" and I'll say it again later.

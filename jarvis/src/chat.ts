@@ -34,6 +34,7 @@ import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type Re
 import { disruptionSaidFailedNote, disruptionSay, guestDisruptionNote, type DisruptionEvent, type DisruptionNews } from "./disruption-news.js";
 import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNews } from "./house-sounds.js";
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
+import { againSay, notSaidAgainNote, snoozedSay, snoozeFullSay, snoozeMinutes, snoozeWordIn, whySnoozed, type SnoozeEvent, type SnoozeWord, type Snoozes } from "./snooze.js";
 import { isLater, laterDroppedNote, laterNote, laterQuestion, laterVerdict, type LaterDue } from "./later.js";
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, emptyAloud, mergeAloud, noteAloud, withAloud, type Aloud, type AloudKind, type AloudLog } from "./said-aloud.js";
@@ -353,6 +354,7 @@ export type ChatDeps = {
   when?: WhenCheck;
   reminders?: { news: ReminderNews; hub: ReminderHub };
   later?: boolean;
+  snooze?: Snoozes;
   morning?: MorningDeps;
   aloud?: true;
   voices?: { other: OtherVoices };
@@ -943,7 +945,7 @@ async function dropListening(deps: ChatDeps & { talk: Talk }, state: ChatState):
 }
 
 type ModeRetry = { kind: "mode retry" };
-type NewsEvent = TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | RecapEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | WhatsNewEvent;
+type NewsEvent = TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | RecapEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | WhatsNewEvent;
 export type ChatInput = { kind: "line"; text: string } | WakeEvent | NewsEvent;
 
 export async function* chatInputs(lines: AsyncIterable<string>, events?: AsyncIterable<WakeEvent>, closing?: AbortSignal, news?: AsyncIterable<NewsEvent>): AsyncGenerator<ChatInput> {
@@ -1203,6 +1205,12 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await onReminderAnswer(deps, state, reminderAnswer);
     return "go";
   }
+  const snoozeWord = state.questions === null ? snoozeWordOf(deps, state, sent.heard.text) : null;
+  if (snoozeWord !== null) {
+    counted(sent.heard, state);
+    await onSnoozeWord(deps, state, snoozeWord);
+    return "go";
+  }
   if (state.questions === null && foundWindow(deps, state) && phoneFoundIn(sent.heard.text)) {
     counted(sent.heard, state);
     state.turn++;
@@ -1380,6 +1388,7 @@ function counted(heard: Heard, state: ChatState): void {
 
 async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply, kind: AloudKind = "own", why: string | null = null): Promise<void> {
   if (deps.why === true && why !== null) state.lastWhy = { said: reply.say, why, ask: state.asks };
+  if (why !== null && !state.guest && state.mode !== "guest") deps.snooze?.remember({ say: reply.say, outside: kind === "outside", why, ms: (deps.clock?.() ?? new Date()).getTime() });
   if (deps.aloud === true && kind !== "skip" && state.mode !== "guest" && !state.guest) state.aloud = noteAloud(state.aloud, reply.say, state.hearing, deps.clock?.() ?? new Date(), kind === "outside", deps.fromPhone === true);
   deps.said?.(reply.say);
   if (deps.fromPhone !== true) state.lastSaid = reply.say;
@@ -2039,6 +2048,46 @@ async function onReminders(deps: ChatDeps, state: ChatState, event: ReminderEven
   return "go";
 }
 
+function snoozeWordOf(deps: ChatDeps, state: ChatState, said: string): SnoozeWord | null {
+  if (deps.snooze === undefined || state.guest || heldForGuest(state) || deps.snooze.last((deps.clock?.() ?? new Date()).getTime()) === null) return null;
+  return snoozeWordIn(said);
+}
+
+async function onSnoozeWord(deps: ChatDeps, state: ChatState, word: SnoozeWord): Promise<void> {
+  const snoozes = deps.snooze;
+  const now = (deps.clock?.() ?? new Date()).getTime();
+  const alert = snoozes?.last(now) ?? null;
+  const minutes = snoozeMinutes(word);
+  if (snoozes === undefined || alert === null) return;
+  snoozes.forget();
+  if (alert.why === whyReminder && state.lastReminder !== null && deps.reminders !== undefined) return onReminderAnswer(deps, state, { kind: "snooze", minutes });
+  if (alert.why === whyMorning && answerToMorning(deps, state, "five more minutes") === "snooze") {
+    if (await tellMorning(deps, state, "snooze")) await sayLine(deps, state, { say: morningSnoozeSay });
+    return;
+  }
+  state.turn++;
+  await hush(deps, state);
+  const dueMs = snoozes.later(alert, minutes, now);
+  await sayLine(deps, state, { say: dueMs === null ? snoozeFullSay : snoozedSay(dueMs) });
+}
+
+async function onSnoozeDue(deps: ChatDeps, state: ChatState): Promise<void> {
+  if (deps.snooze === undefined || !quiet(state)) return;
+  const due = deps.snooze.take((deps.clock?.() ?? new Date()).getTime());
+  if (due.length === 0) return;
+  const mode = policyMode(state);
+  deps.interrupt?.();
+  if (mode === "guest" || !speaksUnprompted(mode, "reminder")) {
+    deps.write(`  (${notSaidAgainNote(mode)})\n`);
+    deps.prompt();
+    return;
+  }
+  await settle(deps, state);
+  state.turn++;
+  for (const alert of due) await sayAlert(deps, state, againSay(alert), alert.outside ? "outside" : "own", whySnoozed);
+  deps.prompt();
+}
+
 async function onLater(deps: ChatDeps, state: ChatState, due: LaterDue[]): Promise<"go" | "stop"> {
   for (const one of due) {
     const now = deps.clock?.() ?? new Date();
@@ -2167,6 +2216,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (morning !== null) return { does: morningDoes(morning) };
   const reminder = answerToReminder(deps, state, text);
   if (reminder !== null) return { does: reminderDoes(reminder) };
+  if (snoozeWordOf(deps, state, text) !== null) return { does: "say what I last said by myself again later" };
   if (foundWindow(deps, state) && phoneFoundIn(text)) return { does: "stop ringing your phone" };
   const mode = spokenModeWord(deps, state, text);
   if (mode !== null) return modeDoes(mode);
@@ -2939,10 +2989,14 @@ export async function runChat(deps: ChatDeps): Promise<void> {
   await tellEars(base, current, false);
   try {
     current.prompt();
-    const news = [current.features, current.trains?.events, found?.events, current.modes?.events, retry?.events, current.reminders?.news.events, current.morning?.news.events, current.sessions?.events, current.phone?.news.events, current.achievements?.events, current.recap?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.whatsNew?.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
+    const news = [current.features, current.trains?.events, found?.events, current.modes?.events, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone?.news.events, current.achievements?.events, current.recap?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.whatsNew?.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
     for await (const input of readied(chatInputs(current.lines, current.wake, current.closing, news.length === 0 ? undefined : news.length === 1 ? news[0] : merged<NewsEvent>(...news)), deps.ready)) {
       if (input.kind === "reminders" || input.kind === "reminders note") {
         if ((await onReminders(current, state, input)) === "stop") break;
+        continue;
+      }
+      if (input.kind === "snooze") {
+        await onSnoozeDue(current, state);
         continue;
       }
       if (input.kind === "morning" || input.kind === "morning note") {

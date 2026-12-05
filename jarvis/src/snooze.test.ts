@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
+import type { ChatDeps } from "./chat.js";
+import { runChat } from "./chat.js";
+import { readConfig } from "./config.js";
+import type { EarsAnswer } from "./ears-client.js";
+import type { ReminderAnswer, ReminderEvent, DueReminder } from "./reminders.js";
+import { createSnoozes, notNowMinutes, snoozeMostWaiting, snoozeWindowMs, snoozeWordIn, whySnoozed, type Snoozes } from "./snooze.js";
+import { switchesOf } from "./switches.js";
+import type { Talk, Sent } from "./talk.js";
+import type { TrainEvent } from "./train-news.js";
+import type { WakeEvent } from "./wake.js";
+
+const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
+
+test("not now and again in some minutes are snooze words; anything else isn't", () => {
+  assert.deepEqual(snoozeWordIn("Not now."), { minutes: null });
+  assert.deepEqual(snoozeWordIn("Hey Jarvis, tell me later please"), { minutes: null });
+  assert.deepEqual(snoozeWordIn("again in an hour"), { minutes: 60 });
+  assert.deepEqual(snoozeWordIn("Say that again in 20 minutes."), { minutes: 20 });
+  assert.deepEqual(snoozeWordIn("tell me in half an hour"), { minutes: 30 });
+  assert.deepEqual(snoozeWordIn("ok, remind me again in ten minutes"), { minutes: 10 });
+  for (const said of ["again", "in 20 minutes", "not now, I said the bins", "say that again", "again in five years", "again in 300 minutes", "what's on again in 5 minutes"]) assert.equal(snoozeWordIn(said), null, said);
+  assert.equal(notNowMinutes, 30);
+});
+
+test("JARVIS_SNOOZE is off unless on, and is in his switches right after JARVIS_LATER", () => {
+  assert.equal("snooze" in readConfig(base), false);
+  assert.equal(readConfig({ ...base, JARVIS_SNOOZE: "on" }).snooze, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_SNOOZE: "yes" }), /JARVIS_SNOOZE must be on or off/);
+  const keys = Object.keys(switchesOf(readConfig({ ...base, JARVIS_SNOOZE: "on" })));
+  assert.equal(keys[keys.indexOf("JARVIS_LATER") + 1], "JARVIS_SNOOZE");
+});
+
+test("the snoozes are held in memory only: the last line for five minutes, at most ten waiting, each given back once when due", () => {
+  const snoozes = createSnoozes({ signal: AbortSignal.abort() });
+  const alert = { say: "Your train is 5 minutes late.", outside: true, why: "trains", ms: 1_000 };
+  snoozes.remember(alert);
+  assert.deepEqual(snoozes.last(1_000 + snoozeWindowMs), alert);
+  assert.equal(snoozes.last(1_001 + snoozeWindowMs), null);
+  assert.equal(snoozes.later(alert, 20, 2_000), 2_000 + 20 * 60_000);
+  assert.deepEqual(snoozes.take(2_000 + 20 * 60_000 - 1), []);
+  assert.deepEqual(snoozes.take(2_000 + 20 * 60_000), [alert]);
+  assert.deepEqual(snoozes.take(10_000_000), []);
+  for (let i = 0; i < snoozeMostWaiting; i++) assert.notEqual(snoozes.later(alert, 1, 0), null);
+  assert.equal(snoozes.later(alert, 1, 0), null);
+});
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+async function settled() {
+  for (let round = 0; round < 30; round++) await tick();
+}
+
+function channel<T>() {
+  const waiting: T[] = [];
+  let over = false;
+  let wake = () => {};
+  async function* read(): AsyncGenerator<T> {
+    for (;;) {
+      while (waiting.length === 0 && !over) await new Promise<void>((resolve) => (wake = resolve));
+      const next = waiting.shift();
+      if (next === undefined) return;
+      yield next;
+    }
+  }
+  return { items: read(), push: (item: T) => (waiting.push(item), wake()), close: () => ((over = true), wake()) };
+}
+
+function earsDone(text: string): EarsAnswer {
+  return { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3.4, reason: "it went quiet", text, textProblem: null } };
+}
+
+function snoozeChat(options: { snooze?: boolean } = {}) {
+  const lines = channel<string>();
+  const wake = channel<WakeEvent>();
+  const trainEvents = channel<TrainEvent>();
+  const reminderEvents = channel<ReminderEvent>();
+  let trainsWaiting: string[] = [];
+  let remindersWaiting: DueReminder[] = [];
+  const answers: Array<[string, ReminderAnswer]> = [];
+  const asked: string[] = [];
+  let output = "";
+  let nowMs = Date.parse("2026-12-05T18:00:00.000Z");
+  let stopped: string | null = null;
+  const stop = new AbortController();
+  const snoozes: Snoozes | undefined = options.snooze === false ? undefined : createSnoozes({ signal: stop.signal, wait: () => new Promise((resolve) => setTimeout(resolve, 2).unref()), now: () => nowMs });
+  const session: AgentSession = {
+    async ask(question: string, listener: AnswerListener = {}) {
+      asked.push(question.replace(/\n\n\[Time now: [^\]]*\]$/, ""));
+      listener.text?.("Claude answer.");
+      return { text: "Claude answer.", firstWordsMs: 400, totalMs: 900 };
+    },
+    readyMs: () => null,
+    costUsd: () => 0,
+    stoppedReason: () => stopped,
+    close() {
+      stopped ??= closedMessage;
+    },
+  };
+  const talk: Talk = { check: async () => "Ears: ready", start: async () => ({ ok: true, id: 20 }), send: async (): Promise<Sent> => ({ ok: true, heard: { text: "unused", recordedMs: 1, textMs: 1 } }), drop: async () => null };
+  const deps = {
+    lines: lines.items,
+    session,
+    write: (text: string) => void (output += text),
+    prompt: () => void (output += "You: "),
+    questionTimeoutMs: 1000,
+    talk,
+    wake: wake.items,
+    clock: () => new Date(nowMs),
+    trains: { events: trainEvents.items, take: () => trainsWaiting.splice(0) },
+    reminders: { news: { events: reminderEvents.items, take: () => remindersWaiting.splice(0) }, hub: { answer: async (id: string, answer: ReminderAnswer) => void answers.push([id, answer]) } },
+    snooze: snoozes,
+  } as unknown as ChatDeps;
+  const running = runChat(deps);
+  let id = 0;
+  return {
+    asked,
+    answers,
+    snoozes,
+    output: () => output,
+    later(minutes: number) {
+      nowMs += minutes * 60_000;
+    },
+    async train(line: string) {
+      trainsWaiting = [...trainsWaiting, line];
+      trainEvents.push({ kind: "trains" });
+      await settled();
+    },
+    async remind(one: DueReminder) {
+      remindersWaiting = [...remindersWaiting, one];
+      reminderEvents.push({ kind: "reminders" });
+      await settled();
+    },
+    async say(text: string) {
+      id++;
+      wake.push({ kind: "wake", id });
+      await settled();
+      wake.push({ kind: "done", id, answer: earsDone(text), textMs: 900 });
+      await settled();
+    },
+    async type(text: string) {
+      lines.push(text);
+      await settled();
+    },
+    async wait(ms: number) {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await settled();
+    },
+    async end() {
+      stop.abort();
+      lines.close();
+      await running;
+    },
+  };
+}
+
+test("not now after a train change says it again 30 minutes later, still marked as outside text, and Claude never sees it", async () => {
+  const chat = snoozeChat();
+  await chat.train("The 17:42 is 8 minutes late.");
+  assert.equal(chat.snoozes?.last(Date.parse("2026-12-05T18:00:00.000Z"))?.outside, true);
+  await chat.say("not now");
+  assert.match(chat.output(), /I'll say it again at 18:30/);
+  assert.deepEqual(chat.asked, []);
+  chat.later(29);
+  await chat.wait(20);
+  assert.doesNotMatch(chat.output(), /Again, as you asked/);
+  chat.later(1);
+  await chat.wait(20);
+  assert.match(chat.output(), /Again, as you asked: .*8 minutes late/);
+  const again = chat.snoozes?.last(Date.parse("2026-12-05T18:30:00.000Z"));
+  assert.equal(again?.outside, true, "the re-said line keeps its outside marking");
+  assert.equal(again?.why, whySnoozed);
+  await chat.end();
+});
+
+test("again in an hour after a hub reminder snoozes it at the hub, so it survives a restart", async () => {
+  const chat = snoozeChat();
+  await chat.remind({ id: "0000000a", text: "Bins", at: "2026-12-05T18:00:00.000Z", late: false, urgent: false });
+  await chat.say("again in an hour");
+  assert.deepEqual(chat.answers, [["0000000a", { kind: "snooze", minutes: 60 }]]);
+  await chat.end();
+});
+
+test("typed, after five minutes, or with JARVIS_SNOOZE off, the words go to Claude as usual", async () => {
+  const typed = snoozeChat();
+  await typed.train("The 17:42 is cancelled.");
+  await typed.type("not now");
+  assert.deepEqual(typed.asked, ["not now"]);
+  await typed.end();
+  const stale = snoozeChat();
+  await stale.train("The 17:42 is cancelled.");
+  stale.later(6);
+  await stale.say("not now");
+  assert.deepEqual(stale.asked, ["not now"]);
+  await stale.end();
+  const off = snoozeChat({ snooze: false });
+  await off.train("The 17:42 is cancelled.");
+  await off.say("not now");
+  assert.deepEqual(off.asked, ["not now"]);
+  await off.end();
+});

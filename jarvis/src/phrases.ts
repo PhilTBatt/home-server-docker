@@ -17,6 +17,7 @@ import { chainableKinds, chainParts, moreWordIn, musicWords, type MoreWord, type
 import { teachIn, teachWords } from "./teach.js";
 import { missedIn, missedWords } from "./missed.js";
 import { thatWordIn, type ThatWord } from "./that.js";
+import { snoozeWordIn } from "./snooze.js";
 import { stopWordIn, stopWords } from "./interrupt.js";
 import { hubApiUrl } from "./hub-tools.js";
 
@@ -84,6 +85,7 @@ export const matchers = {
   cantDoWordIn: { run: (said) => named(cantDoWordIn(said)), kinds: { list: true, clear: true, improve: false } satisfies Record<CantDoWord, boolean> },
   tvWordIn: { run: (said) => tvWordIn(said), kinds: { power: true, open: true } satisfies Record<TvWord["kind"], boolean> },
   "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
+  snoozeWordOf: { run: (said) => { const word = snoozeWordIn(said); return word === null ? null : { kind: word.minutes === null ? "not now" : "again in" }; }, kinds: { "not now": true, "again in": true } },
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
   stopWordIn: { run: (said) => yes("stop", stopWordIn(said)), kinds: { stop: true } },
   codeWordIn: {
@@ -163,6 +165,8 @@ export const phrases: readonly Phrase[] = [
   { id: "forget-page", matcher: "codeWordIn", kind: "forget page", does: "forget a page he kept", says: ["forget the tomorrow page"], parts: "forget the [kept page's name] page", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL_BUILT_PAGES"] },
   { id: "back", matcher: "codeWordIn", kind: "back", does: "close the page on the wall", says: backWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL"] },
   { id: "open-that", matcher: "codeWordIn", kind: "pointed", does: "open what the phone's wand points at", says: pointedWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL"] },
+  { id: "not-now", matcher: "snoozeWordOf", kind: "not now", does: "say what he just said by himself again in 30 minutes", says: ["not now", "tell me later", "remind me later"], when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: ["JARVIS_SNOOZE"] },
+  { id: "again-in", matcher: "snoozeWordOf", kind: "again in", does: "say what he just said by himself again later", says: ["again in an hour", "say that again in 20 minutes", "tell me in half an hour"], parts: "again in [up to 4 hours]", when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: ["JARVIS_SNOOZE"] },
   { id: "that-wall", matcher: "that.wordIn", kind: "wall", does: "put his last answer on the wall as a card", says: ["put that on the wall", "show that on the wall"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT", "JARVIS_CANVAS"], hub: ["CANVAS"] },
   { id: "that-phone", matcher: "that.wordIn", kind: "phone", does: "send his last answer to the phone's inbox", says: ["send that to my phone", "send it to my phone"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT"], hub: ["PHONE_INBOX"] },
   { id: "that-brain", matcher: "that.wordIn", kind: "brain", does: "save his last answer to the brain's inbox", says: ["save that to the brain", "save that in the brain"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT"], hub: ["MEMORY_UPLOAD"] },

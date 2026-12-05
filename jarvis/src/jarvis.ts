@@ -39,6 +39,7 @@ import { factsWiring, liveFacts } from "./live-facts.js";
 import { introLine, readIntro } from "./intro.js";
 import { hubModes as modeHub, watchModes, whenCheck } from "./modes.js";
 import { askHubForDue, hubReminders, watchReminders } from "./reminders.js";
+import { createSnoozes } from "./snooze.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
 import { voiceMoreActions } from "./voice-more.js";
 import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./recap-news.js";
@@ -397,6 +398,7 @@ try {
     houseSounds: soundNews,
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
     later: config.later === true && config.hubActions,
+    snooze: config.snooze === true ? createSnoozes({ signal: closing.signal }) : undefined,
     ...(config.saidAloud === true ? { aloud: true as const } : {}),
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
