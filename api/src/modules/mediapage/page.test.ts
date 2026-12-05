@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { SourceFailed } from "./ask.js";
 import { comingDays, comingWindow, couldntCheck, createMedia, keptMs, mediaPage, mostComing, mostDownloads, mostNewest, mostPlaying, mostRequests, requestAnswer, safeWhy, type MediaFacts, type MediaReaders, type MediaReads } from "./page.js";
 import { mediaOff, type MediaSettings } from "./settings.js";
+import { readConfig } from "../../config.js";
 import type { Coming, Download, NewItem, Playing, Request } from "./types.js";
 
 const keys = { jellyfin: "jellyfin-key-0123456789", qbit: "qbit-key-0123456789" };
@@ -262,6 +263,29 @@ test("a poster is served only if the page last built showed it, and any other id
   assert.equal(calls.length, before, "no outside call for an id the page didn't show");
   for (const id of [shown, "sonarr-series-12", "radarr-movie-4"]) assert.notEqual(await media.poster(id), null, id);
   assert.deepEqual(calls.slice(before).map((call) => call.name), ["jellyfinPoster", "arrPoster", "arrPoster"]);
+});
+
+test("MEDIA_POSTER_SIZE=small asks every source for its small poster, and unset or off asks exactly as before", async () => {
+  const sizes = async (settings: MediaSettings) => {
+    const { readers, calls } = stand();
+    const media = createMedia(settings, keys, { readers, now: () => now });
+    await media.page();
+    for (const id of [`jellyfin-item-${"a".repeat(31)}1`, "sonarr-series-12", "radarr-movie-4"]) await media.poster(id);
+    return calls.filter((call) => call.name.endsWith("Poster")).map((call) => ("size" in call.args ? call.args.size : "none"));
+  };
+  assert.deepEqual(await sizes({ ...allOn, posterSize: "small" }), ["small", "small", "small"]);
+  assert.deepEqual(await sizes(allOn), ["none", "none", "none"]);
+});
+
+test("MEDIA_POSTER_SIZE is read from api/.env: small gives the small posters, unset or off leaves the media settings as they were, anything else is refused", () => {
+  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", MEDIA_JELLYFIN: "on" };
+  const before = readConfig(env).media;
+  assert.equal(before.posterSize, undefined);
+  assert.ok(!("posterSize" in before));
+  assert.deepEqual(readConfig({ ...env, MEDIA_POSTER_SIZE: "off" }).media, before);
+  assert.deepEqual(readConfig({ ...env, MEDIA_POSTER_SIZE: "" }).media, before);
+  assert.deepEqual(readConfig({ ...env, MEDIA_POSTER_SIZE: "small" }).media, { ...before, posterSize: "small" });
+  assert.throws(() => readConfig({ ...env, MEDIA_POSTER_SIZE: "tiny" }), /MEDIA_POSTER_SIZE \(off or small\)/);
 });
 
 test("a page read that throws isn't kept, so the next ask reads again at once", async () => {

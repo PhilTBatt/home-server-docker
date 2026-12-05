@@ -1,5 +1,6 @@
 import { askJson, isObject, mediaCallMs as networkCallMs, SourceFailed } from "./ask.js";
 import type { Ask, NewItem, Playing, Poster } from "./types.js";
+import { smallPosterHeight } from "./settings.js";
 import { unseenCharacters } from "../../unseen.js";
 
 export type { NewItem, Playing } from "./types.js";
@@ -191,12 +192,12 @@ export function posterTypeOf(value: string | null): string | null {
   return (posterTypes as readonly string[]).includes(type) ? type : null;
 }
 
-export async function jellyfinPoster(o: JellyfinAsk & { itemId: string }): Promise<{ type: string; body: Uint8Array }> {
+export async function jellyfinPoster(o: JellyfinAsk & { itemId: string; size?: "small" }): Promise<{ type: string; body: Uint8Array }> {
   const id = typeof o.itemId === "string" && /^[0-9a-f]{32}$/.test(o.itemId) ? o.itemId : null;
   if (id === null) throw new SourceFailed("that isn't a Jellyfin poster", 404);
   const headers = headersOf(o.key, "image/*");
   const fetcher = o.fetcher ?? fetch;
-  const url = `${baseOf(o.url)}/Items/${id}/Images/Primary?${new URLSearchParams({ maxHeight: String(posterHeight), quality: "90" }).toString()}`;
+  const url = `${baseOf(o.url)}/Items/${id}/Images/Primary?${new URLSearchParams({ maxHeight: String(o.size === "small" ? smallPosterHeight : posterHeight), quality: "90" }).toString()}`;
   try {
     const response = await fetcher(url, { headers, redirect: "error", signal: AbortSignal.timeout(networkCallMs) });
     if (!response.ok) {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
-import { arrPoster, arrWhys, mostCalendarItems, mostComing, mostTitleLength, posterFile, posterMostBytes, readRadarr, readSonarr, tidyText, type Coming } from "./arr.js";
+import { arrPoster, arrWhys, mostCalendarItems, mostComing, mostTitleLength, posterFile, posterMostBytes, readRadarr, readSonarr, smallPosterFile, tidyText, type Coming } from "./arr.js";
 import { mediaCallMs, replyMostBytes } from "./ask.js";
 
 const key = "0123456789abcdef0123456789abcdef";
@@ -216,7 +216,7 @@ test("an odd window, address or key is refused before anything is asked", async 
 
 function pictures(type = "image/jpeg", body: Uint8Array | string = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])): Handler {
   return (_request, response, url) => {
-    if (/^\/api\/v3\/mediacover\/\d+\/poster-500\.jpg$/.test(url.pathname)) {
+    if (/^\/api\/v3\/mediacover\/\d+\/poster-(500|250)\.jpg$/.test(url.pathname)) {
       response.writeHead(200, { "content-type": type });
       return response.end(body);
     }
@@ -234,6 +234,19 @@ test("a poster is the series' or film's 500-high poster from its mediacover, wit
   for (const one of [...asked, ...png.asked]) {
     assert.equal(one.key, key);
     assert.ok(!one.raw.includes(key));
+    assert.equal([...one.query.keys()].length, 0);
+  }
+});
+
+test("with MEDIA_POSTER_SIZE=small a poster is Sonarr's or Radarr's own 250-high copy of it, the size the wall draws, and nothing else about the ask changes", async (t) => {
+  assert.equal(smallPosterFile, "poster-250.jpg");
+  const { asked, url } = await standIn(t, pictures());
+  assert.equal((await arrPoster({ url, key, kind: "series", id: 7, size: "small" })).type, "image/jpeg");
+  assert.equal((await arrPoster({ url, key, kind: "movie", id: 45, size: "small" })).type, "image/jpeg");
+  assert.equal((await arrPoster({ url, key, kind: "movie", id: 45 })).type, "image/jpeg");
+  assert.deepEqual(asked.map((one) => one.path), ["/api/v3/mediacover/7/poster-250.jpg", "/api/v3/mediacover/45/poster-250.jpg", "/api/v3/mediacover/45/poster-500.jpg"]);
+  for (const one of asked) {
+    assert.equal(one.key, key);
     assert.equal([...one.query.keys()].length, 0);
   }
 });

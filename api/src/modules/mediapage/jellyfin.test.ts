@@ -263,6 +263,21 @@ test("a poster is fetched as the item's Primary image, sized for the wall, with 
   assert.equal(asked[0].accept, "image/*");
 });
 
+test("with MEDIA_POSTER_SIZE=small a poster is asked for 250 high, the size the wall draws, with the same quality, and nothing else changes", async (t) => {
+  const picture = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const { asked, url } = await standIn(t, (_request, response) => {
+    response.writeHead(200, { "content-type": "image/jpeg" });
+    response.end(picture);
+  });
+  assert.deepEqual(await jellyfinPoster({ url, key, itemId: filmId, size: "small" }), { type: "image/jpeg", body: picture });
+  await jellyfinPoster({ url, key, itemId: filmId });
+  assert.deepEqual(asked.map((one) => [one.path, Object.fromEntries(one.query)]), [
+    [`/Items/${filmId}/Images/Primary`, { maxHeight: "250", quality: "90" }],
+    [`/Items/${filmId}/Images/Primary`, { maxHeight: "720", quality: "90" }],
+  ]);
+  assert.equal(asked[0].authorization, `MediaBrowser Token="${key}"`);
+});
+
 test("only a 32 hex lowercase item id is asked for", async (t) => {
   const { asked, url } = await standIn(t, () => assert.fail("must not be asked"));
   for (const bad of ["", filmId.toUpperCase(), `${filmId}0`, filmId.slice(1), "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "../../System/Info", `${filmId.slice(0, 31)}g`, `${filmId}/../x`, 123 as unknown as string]) {

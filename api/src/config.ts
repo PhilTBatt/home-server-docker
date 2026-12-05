@@ -621,6 +621,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const seerrOn = mediaSwitch("MEDIA_SEERR");
   const requestsOn = mediaSwitch("MEDIA_REQUESTS");
   if (requestsOn && !seerrOn) notAllowed.push("MEDIA_REQUESTS (on only with MEDIA_SEERR=on too)");
+  const posterSmall = readChoice("MEDIA_POSTER_SIZE", ["off", "small"] as const, false) === "small";
   const media: MediaSettings = {
     jellyfin: mediaSwitch("MEDIA_JELLYFIN"),
     jellyfinUrl,
@@ -636,6 +637,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     seerrUrl: mediaUrl(seerrOn, "SEERR_URL", defaultSeerrUrl, "Seerr"),
     seerrKey: mediaKey(seerrOn, "SEERR_API_KEY", "Seerr"),
     requests: requestsOn && seerrOn,
+    ...(posterSmall ? { posterSize: "small" as const } : {}),
   };
   const beszelOn = readChoice("SERVER_BESZEL", ["off", "on"] as const, false) === "on";
   const beszelText = beszelOn ? read("BESZEL_URL", false) : "";

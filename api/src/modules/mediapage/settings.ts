@@ -13,6 +13,7 @@ export type MediaSettings = {
   seerrUrl: string;
   seerrKey: string;
   requests: boolean;
+  posterSize?: "small";
 };
 
 export const jellyfinUrl = "http://jellyfin:8096";
@@ -20,6 +21,7 @@ export const qbitUrl = "http://qbittorrent:8081";
 export const defaultSonarrUrl = "http://sonarr:8989";
 export const defaultRadarrUrl = "http://radarr:7878";
 export const defaultSeerrUrl = "http://seerr:5055";
+export const smallPosterHeight = 250;
 
 export const mediaOff: MediaSettings = { jellyfin: false, jellyfinUrl, sonarr: false, sonarrUrl: defaultSonarrUrl, sonarrKey: "", radarr: false, radarrUrl: defaultRadarrUrl, radarrKey: "", qbit: false, qbitUrl, seerr: false, seerrUrl: defaultSeerrUrl, seerrKey: "", requests: false };
 

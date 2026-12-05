@@ -1,18 +1,20 @@
 import { unseenCharacters } from "../../unseen.js";
 import { mediaCallMs, replyMostBytes } from "./ask.js";
+import { smallPosterHeight } from "./settings.js";
 import type { Ask, Coming, Poster } from "./types.js";
 
 export type { Coming } from "./types.js";
 
 export type ArrAsk = Ask & { url: string; key: string; ms?: number };
 export type CalendarAsk = ArrAsk & { from: Date; to: Date };
-export type PosterAsk = ArrAsk & { kind: "series" | "movie"; id: number };
+export type PosterAsk = ArrAsk & { kind: "series" | "movie"; id: number; size?: "small" };
 
 export const mostComing = 14;
 export const mostCalendarItems = 2000;
 export const mostTitleLength = 80;
 export const posterMostBytes = 2 * 1024 * 1024;
 export const posterFile = "poster-500.jpg";
+export const smallPosterFile = `poster-${smallPosterHeight}.jpg`;
 export const posterTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 export const mostId = 999_999_999;
 export const mostWindowDays = 62;
@@ -243,7 +245,7 @@ export async function arrPoster(o: PosterAsk): Promise<{ type: string; body: Uin
   if ((o.kind !== "series" && o.kind !== "movie") || idOf(o.id) === null) throw new ArrFailed(`the hub asked ${who} for an odd poster`);
   const base = baseOf(o.url, who);
   const headers = headersFor(o.key, who, "image/jpeg, image/png, image/gif, image/webp");
-  const response = await ask(`${base}/api/v3/mediacover/${o.id}/${posterFile}`, headers, who, o, `${who} has no poster for that`);
+  const response = await ask(`${base}/api/v3/mediacover/${o.id}/${o.size === "small" ? smallPosterFile : posterFile}`, headers, who, o, `${who} has no poster for that`);
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (!(posterTypes as readonly string[]).includes(type)) {
     await response.body?.cancel().catch(() => undefined);

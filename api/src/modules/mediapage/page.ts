@@ -289,10 +289,11 @@ export function createMedia(settings: MediaSettings, keys: MediaKeys, options: {
     return page;
   };
 
+  const small = settings.posterSize === "small" ? { size: "small" as const } : {};
   const posters = createPosterCache((address) => {
-    if (address.source === "jellyfin") return settings.jellyfin ? readers.jellyfinPoster({ ...ask, url: settings.jellyfinUrl, key: keys.jellyfin, itemId: address.itemId }) : null;
-    if (address.source === "sonarr") return settings.sonarr ? readers.arrPoster({ ...ask, url: settings.sonarrUrl, key: settings.sonarrKey, kind: "series", id: address.id }) : null;
-    return settings.radarr ? readers.arrPoster({ ...ask, url: settings.radarrUrl, key: settings.radarrKey, kind: "movie", id: address.id }) : null;
+    if (address.source === "jellyfin") return settings.jellyfin ? readers.jellyfinPoster({ ...ask, url: settings.jellyfinUrl, key: keys.jellyfin, itemId: address.itemId, ...small }) : null;
+    if (address.source === "sonarr") return settings.sonarr ? readers.arrPoster({ ...ask, url: settings.sonarrUrl, key: settings.sonarrKey, kind: "series", id: address.id, ...small }) : null;
+    return settings.radarr ? readers.arrPoster({ ...ask, url: settings.radarrUrl, key: settings.radarrKey, kind: "movie", id: address.id, ...small }) : null;
   }, () => now().getTime());
 
   return {
