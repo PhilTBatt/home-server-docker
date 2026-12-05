@@ -293,7 +293,8 @@ test("his live facts tell him when to choose a better look-up only with the swit
   const wiringConfig = { ears: "wake", followUp: 6, hubActions: true, hubToken: "t", trainAlerts: true, web: "auto", brainQuestions: true, clock: false, modes: false, guest: false, reminders: false, morning: false, voices: false, otherVoices: "answer", musicYes: "always", phone: false, wall: false, wallBrain: false, projector: false, wallPages: "off" } as unknown as Parameters<typeof factsWiring>[0];
   assert.equal(factsWiring(wiringConfig, { voice: "kokoro", guest: false, hubOn: true, atHub: null, betterLookUps: true }).input.betterLookUps, true);
   assert.equal("betterLookUps" in factsWiring(wiringConfig, { voice: "kokoro", guest: true, hubOn: false, atHub: null, betterLookUps: true }).input, false);
-  assert.match(jarvisSource, /factsWiring\(config, \{ .*, betterLookUps: betterLookUps !== undefined \}\)/);
+  const wiring = /factsWiring\(config, \{[^\n]*\}\);/.exec(jarvisSource)?.[0] ?? "";
+  assert.ok(wiring.includes(" betterLookUps: betterLookUps !== undefined,") || wiring.includes(" betterLookUps: betterLookUps !== undefined }"), wiring);
 });
 
 test("a better look-up never runs past 20 seconds before his answer's own time runs out, and with less than a quick look-up's 45 seconds of it left he's told to make a quick one", () => {

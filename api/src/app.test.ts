@@ -1140,7 +1140,7 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   const details = read.json().details;
   assert.equal(details.kind, "switches");
   assert.deepEqual(details.groups.map((group: { id: string }) => group.id), ["hub", "hand", "jarvis"]);
-  assert.equal(details.groups[0].rows.length, 23);
+  assert.equal(details.groups[0].rows.length, Object.keys(config.features).length);
   assert.equal(details.flipping, config.features.chores && config.features.switches ? "on" : config.features.chores ? "off" : "chores-off");
   assert.deepEqual(details.groups[1].rows.map((row: { key: string; on: boolean }) => [row.key, row.on]), [["DEALS_AI", config.deals.ai], ["LOGIN_GUARD", config.login.guard], ["LOGIN_SESSIONS", false]]);
   assert.deepEqual(details.groups[2].rows.map((row: { key: string; value: string }) => [row.key, row.value]), [["JARVIS_WALL", "on"], ["JARVIS_VOICE", "piper"]]);

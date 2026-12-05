@@ -949,7 +949,10 @@ function onlyTools(server: McpServer, only: ReadonlySet<string>): void {
   server.registerTool = kept as unknown as typeof server.registerTool;
 }
 
-export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown?: LockdownCheck, places = false, canvas: CanvasTools = "off", pictureFolder?: string, pages = false, only?: ReadonlySet<string>, mapMarks = false, morning = false): McpServer {
+export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean };
+
+export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, options: ServerOptions = {}): McpServer {
+  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, mapMarks = false, morning = false } = options;
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (only !== undefined) onlyTools(server, only);
   if (lockdown !== undefined) gatedTools(server, lockdown);

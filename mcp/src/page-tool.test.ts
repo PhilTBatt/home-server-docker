@@ -23,7 +23,7 @@ async function connect(api: ReturnType<typeof fakeApi>, options: { canvas?: Canv
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(api.get, api.post, options.actions ?? false, api.get, async () => ({}), false, false, false, false, options.lockdown, false, options.canvas ?? "on", options.folder, options.pages ?? true).connect(serverSide);
+  await buildServer(api.get, api.post, options.actions ?? false, api.get, async () => ({}), { lockdown: options.lockdown, canvas: options.canvas ?? "on", pictureFolder: options.folder, pages: options.pages ?? true }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {

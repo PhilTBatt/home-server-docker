@@ -508,7 +508,8 @@ test("with JARVIS_PAGES_WEB on too, his facts say make_wall_page doesn't count a
   const wired = (guest: boolean, pagesWeb?: boolean) => factsWiring({ ...wiringConfig, web: "auto", webAfterOutside: "ask" }, { voice: "kokoro", guest, hubOn: true, atHub: null, ...(pagesWeb === undefined ? {} : { pagesWeb }) }).input;
   assert.equal(wired(false, true).pagesWeb, true);
   for (const input of [wired(true, true), wired(false, false), wired(false)]) assert.equal("pagesWeb" in input, false);
-  assert.match(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"), /factsWiring\(config, \{ .*, pagesWeb: pageMaker\?\.web === true, betterLookUps: betterLookUps !== undefined \}\)/, "from the page maker his code made, so only when the tool is really his");
+  const wiring = /factsWiring\(config, \{[^\n]*\}\);/.exec(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"))?.[0] ?? "";
+  assert.ok(wiring.includes(" pagesWeb: pageMaker?.web === true,") || wiring.includes(" pagesWeb: pageMaker?.web === true }"), "from the page maker his code made, so only when the tool is really his");
 });
 
 test("with look-ups off and pages with the web on, his facts say make_wall_page is asked about or refused after outside text; with look-ups on they're as before, and with the setting off or no web pages nothing is said", () => {

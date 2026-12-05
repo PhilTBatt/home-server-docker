@@ -4,7 +4,7 @@ import { createLookUpTool } from "./look-up-tool.js";
 import { test } from "node:test";
 import type { Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { actionHook, actionHookSeconds, agentOptions, closedMessage, createInputQueue, noYesNeeded, startAgentSession, userMessage, type AgentSettings, type StartAgent } from "./agent.js";
-import { allowedHubTools, hubProblemNote, isHubAction, notDoneNote } from "./hub-tools.js";
+import { allowedHubTools, hubBuiltTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, hubSlideshowTools, hubVoiceMoreTools, hubWallTools, isHubAction, notDoneNote } from "./hub-tools.js";
 
 function tick() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -917,7 +917,7 @@ test("with the hub's actions on, the MCP server gets them, the read tools and th
   const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, hub: actionsHub });
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "on", MCP_TOOLS: allowedHubTools(actionsHub).join(",") }, alwaysLoad: true } });
   assert.deepEqual(options.allowedTools?.filter((tool) => !tool.startsWith("mcp__hub__get_") && tool !== "mcp__hub__search_media" && tool !== "mcp__hub__search_library" && tool !== "mcp__hub__search_youtube"), ["mcp__hub__set_reminder", "mcp__hub__snooze_reminder", "mcp__hub__offer_pattern", "mcp__hub__party_playing", "mcp__hub__set_countdown"]);
-  assert.equal(options.allowedTools?.length, 108);
+  assert.equal(options.allowedTools?.length, hubReadTools.length + hubNoYesTools.length, "every read tool and every one that needs no yes, and no action");
   assert.ok(!options.allowedTools?.includes("mcp__hub__request_media"), "asking Seerr for a film or series is never allowed by name");
   assert.ok(!options.allowedTools?.some((tool) => isHubAction(tool.replace("mcp__hub__", ""))), "no action that needs a yes is allowed by name");
   const matchers = options.hooks?.PreToolUse ?? [];
@@ -1012,7 +1012,7 @@ test("with the hub's tools and the look-up tool, both servers are there, the hub
   assert.deepEqual(Object.keys(both.mcpServers ?? {}), ["hub", "web"]);
   assert.deepEqual(both.mcpServers?.hub, agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).mcpServers?.hub);
   assert.deepEqual(both.allowedTools?.slice(-2), ["mcp__hub__get_spotify_playlists", "mcp__web__look_up"]);
-  assert.equal(both.allowedTools?.length, 104);
+  assert.equal(both.allowedTools?.length, hubReadTools.length + 1);
   assert.equal("hooks" in both, false);
   const acting = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, actions: true }, web });
   assert.equal(acting.hooks?.PreToolUse?.length, 1);
@@ -1024,32 +1024,32 @@ test("with the wall's pages on, the engine may open a wall page by name with not
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_TOOLS: allowedHubTools({ ...hub, wallPages: true }).join(",") }, alwaysLoad: true } });
   assert.ok(options.allowedTools?.includes("mcp__hub__open_wall_page"));
   assert.ok(!options.allowedTools?.includes("mcp__hub__show_cards"), "not while the hub's built pages are off");
-  assert.equal(options.allowedTools?.length, 103 + 6, "the 103 read tools, open_wall_page, show_library_title, show_station_board, show_train_run, show_journeys and show_train_lines");
+  assert.deepEqual(options.allowedTools, [...hubReadTools, ...hubWallTools].map((tool) => `mcp__hub__${tool}`), "the read tools and the wall tools");
   assert.equal("hooks" in options, false, "no yes is asked");
   const built = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true, builtPages: true } });
   assert.deepEqual(built.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on", MCP_TOOLS: allowedHubTools({ ...hub, wallPages: true, builtPages: true }).join(",") }, alwaysLoad: true } });
   assert.ok(built.allowedTools?.includes("mcp__hub__show_cards"), "showing cards is allowed like opening a page");
-  assert.equal(built.allowedTools?.length, 103 + 7, "the 103 read tools and the seven wall tools");
+  assert.deepEqual(built.allowedTools, [...hubReadTools, ...hubWallTools, ...hubBuiltTools].map((tool) => `mcp__hub__${tool}`), "the read tools, the wall tools and show_cards");
   assert.equal("hooks" in built, false, "no yes is asked for either");
   const plain = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).allowedTools ?? [];
   assert.ok(!plain.includes("mcp__hub__open_wall_page") && !plain.includes("mcp__hub__show_cards"));
-  assert.equal(plain.length, 103);
+  assert.deepEqual(plain, hubReadTools.map((tool) => `mcp__hub__${tool}`));
   const builtAlone = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, builtPages: true } }).allowedTools ?? [];
-  assert.equal(builtAlone.length, 103, "built pages alone give nothing");
+  assert.deepEqual(builtAlone, plain, "built pages alone give nothing");
 });
 
 test("with voice more on too, the engine may also open a page for a while and send the wall back with nothing asked, and the hub's server is told to give them; voice more alone gives nothing", () => {
   const more = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true, voiceMore: true } });
   assert.deepEqual(more.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on", MCP_TOOLS: allowedHubTools({ ...hub, wallPages: true, voiceMore: true }).join(",") }, alwaysLoad: true } });
   for (const tool of ["open_wall_page", "open_wall_page_for", "wall_back"]) assert.ok(more.allowedTools?.includes(`mcp__hub__${tool}`), tool);
-  assert.equal(more.allowedTools?.length, 103 + 8);
+  assert.deepEqual(more.allowedTools, [...hubReadTools, ...hubWallTools, ...hubVoiceMoreTools].map((tool) => `mcp__hub__${tool}`));
   const withSets = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, wallPages: true, pageSets: true, voiceMore: true } });
   assert.deepEqual(withSets.mcpServers?.hub, { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_PAGE_SETS: "on", MCP_VOICE_MORE: "on", MCP_TOOLS: allowedHubTools({ ...hub, wallPages: true, pageSets: true, voiceMore: true }).join(",") }, alwaysLoad: true });
   for (const tool of ["open_wall_page", "start_slideshow", "control_slideshow", "open_wall_page_for", "wall_back"]) assert.ok(withSets.allowedTools?.includes(`mcp__hub__${tool}`), tool);
-  assert.equal(withSets.allowedTools?.length, 103 + 10, "page sets and voice more together give both");
+  assert.deepEqual(withSets.allowedTools, [...hubReadTools, ...hubWallTools, ...hubSlideshowTools, ...hubVoiceMoreTools].map((tool) => `mcp__hub__${tool}`), "page sets and voice more together give both");
   assert.equal("hooks" in more, false, "no yes is asked");
   const alone = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, voiceMore: true } }).allowedTools ?? [];
-  assert.equal(alone.length, 103);
+  assert.deepEqual(alone, hubReadTools.map((tool) => `mcp__hub__${tool}`));
 });
 
 test("a guest chat is started with no hub, as jarvis.ts does, so it gets no MCP server, no hub tool by name and no yes hook, the media tools included", () => {
@@ -1077,7 +1077,7 @@ test("with JARVIS_PLACES on, the engine may read get_places with nothing asked a
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_PLACES: "on", MCP_TOOLS: allowedHubTools({ ...hub, places: true }).join(",") }, alwaysLoad: true } });
   assert.ok(options.allowedTools?.includes("mcp__hub__get_places"));
   assert.ok(options.allowedTools?.includes("mcp__hub__get_day_map"), "and the day map's names and times (patch 139), behind the same switch");
-  assert.equal(options.allowedTools?.length, 103 + 2);
+  assert.deepEqual(options.allowedTools, [...hubReadTools, ...hubPlacesTools].map((tool) => `mcp__hub__${tool}`));
   const plain = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub });
   assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__get_places"));
   assert.ok(!(plain.allowedTools ?? []).includes("mcp__hub__get_day_map"));

@@ -13,7 +13,7 @@ async function listed(only?: ReadonlySet<string>, actions = true, canvas: Canvas
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(get, post, actions, get, async () => ({}), true, true, true, true, undefined, true, canvas, undefined, false, only).connect(serverSide);
+  await buildServer(get, post, actions, get, async () => ({}), { wallPages: true, builtPages: true, pageSets: true, voiceMore: true, places: true, canvas, only }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {

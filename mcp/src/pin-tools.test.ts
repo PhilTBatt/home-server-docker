@@ -29,7 +29,7 @@ async function connect(api: ReturnType<typeof fakeApi>, actions: boolean, wallPa
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.get, api.remove, wallPages, false, wallPages, wallPages).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.get, api.remove, { wallPages, pageSets: wallPages, voiceMore: wallPages }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {

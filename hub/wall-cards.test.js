@@ -337,3 +337,16 @@ test("the wall sizes each item's words by the room its slot has, and the song ti
   assert.match(wallStyle, /\n\.item-value \{[^}]*max-width: 100%;/);
   assert.match(wallStyle, /\n\.item-note \{[^}]*max-width: 100%;/);
 });
+
+test("every page the wall reads details for is on the hub's list of pages, and every page whose details come only while it's open has them read here, cards from Claude aside", () => {
+  const pages = readFileSync(new URL("../api/src/modules/wall/pages.ts", import.meta.url), "utf8");
+  const ids = [...pages.matchAll(/\{ id: "([a-z]+)", title: "/g)].map((found) => found[1]);
+  /** @param {string} name */
+  const listed = (name) => [...(new RegExp(`export const ${name}: readonly string\\[\\] = \\[([^\\]]*)\\]`).exec(pages)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((found) => found[1]);
+  const openOnly = listed("openOnlyPages");
+  const cardOnly = listed("cardOnlyPages");
+  assert.ok(ids.length > 0 && openOnly.length > 0 && cardOnly.length > 0, "the lists were found");
+  assert.equal(new Set(detailPages).size, detailPages.length);
+  assert.deepEqual(detailPages.filter((id) => !ids.includes(id)), []);
+  assert.deepEqual(openOnly.filter((id) => !cardOnly.includes(id) && !detailPages.includes(id)), []);
+});

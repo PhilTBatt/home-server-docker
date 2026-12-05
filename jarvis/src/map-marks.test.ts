@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { actionsEnv, allowedHubTools, hubMapTools, hubReadTools, hubServerFor, hubWallToolsFor, isHubAction, needsHubYes } from "./hub-tools.js";
+import { actionsEnv, allowedHubTools, hubMapTools, hubReadTools, hubServerFor, hubWallTools, hubWallToolsFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { factsWiring, liveFacts, type FactsConfig } from "./live-facts.js";
 import { mapMarksFact, mapMarksOn } from "./map-marks.js";
 
@@ -27,9 +27,9 @@ test("the map's tools come only with the wall's pages and the hub's map marks, t
   assert.deepEqual(actionsEnv(marked), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_MAP_MARKS: "on" });
   assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
   assert.deepEqual(actionsEnv({ ...hubServerFor("t"), mapMarks: true }), { MCP_ACTIONS: "off" }, "nothing without the wall's pages");
-  assert.deepEqual(allowedHubTools(marked), [...hubReadTools, "open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_on_map", "clear_map"]);
+  assert.deepEqual(allowedHubTools(marked), [...hubReadTools, ...hubWallTools, "show_on_map", "clear_map"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t"), mapMarks: true }), hubReadTools);
-  assert.deepEqual(hubWallToolsFor({ wallPages: true, mapMarks: false }), ["open_wall_page", "show_library_title", "show_station_board", "show_train_run", "show_journeys", "show_train_lines"]);
+  assert.deepEqual(hubWallToolsFor({ wallPages: true, mapMarks: false }), hubWallTools);
   for (const tool of hubMapTools) {
     assert.equal(isHubAction(tool), false, tool);
     assert.equal(needsHubYes({ musicYes: "all" }, tool), false, tool);

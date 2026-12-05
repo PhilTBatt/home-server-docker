@@ -24,7 +24,7 @@ async function connect(state: () => LockState, api = fakeApi()) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(api.get, api.post, true, api.get, async () => ({}), true, true, true, true, async () => state()).connect(serverSide);
+  await buildServer(api.get, api.post, true, api.get, async () => ({}), { wallPages: true, builtPages: true, pageSets: true, voiceMore: true, lockdown: async () => state() }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {
@@ -100,7 +100,7 @@ test("while locked, show_on_wall and get_wall_answers are refused too, before th
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(api.get, api.post, false, api.get, async () => ({}), false, false, false, false, async () => "locked", false, "on").connect(serverSide);
+  await buildServer(api.get, api.post, false, api.get, async () => ({}), { lockdown: async () => "locked", canvas: "on" }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {

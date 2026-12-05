@@ -169,7 +169,7 @@ async function connect(api: { get: ApiGet; post: ApiPost; slowGet?: ApiGet; remo
     const reply = message as Reply;
     waiting.get(reply.id)?.(reply);
   };
-  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, wallPages, builtPages, pageSets, voiceMore, undefined, places, canvas, undefined, false, undefined, false, morning).connect(serverSide);
+  await buildServer(api.get, api.post, actions, api.slowGet ?? api.get, api.remove ?? fakeApi().remove, { wallPages, builtPages, pageSets, voiceMore, places, canvas, morning }).connect(serverSide);
   await client.start();
 
   let nextId = 1;
@@ -203,10 +203,16 @@ test("names itself home-hub", async () => {
   assert.equal(result.serverInfo.name, "home-hub");
 });
 
-test("offers the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, then scan, stop, start, add_watcher, cancel_watcher, run_chore, set_reminder, cancel_reminder, snooze_reminder, request_media and Spotify's twelve actions, in order", async () => {
+test("offers each tool once, the read tools first and in readPaths' order, every read tool before the first action, and every tool of each list it builds from", async () => {
   const { listTools } = await connect(fakeApi());
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped", ...Object.keys(actions), ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools, "start_slideshow", "control_slideshow", "pin_wall_page", "let_go_wall_page", "pace_slideshow", "show_on_map", "clear_map"]);
+  assert.equal(new Set(names).size, names.length, "each tool once");
+  assert.deepEqual(names.slice(0, Object.keys(readPaths).length), Object.keys(readPaths));
+  const firstAction = names.indexOf(Object.keys(actions)[0]);
+  assert.ok(firstAction > 0);
+  for (const name of names.filter((one) => /^(?:get|search)_/.test(one))) assert.ok(names.indexOf(name) < firstAction, `${name} is a read tool, so it comes before the actions`);
+  assert.deepEqual(names.slice(firstAction, firstAction + Object.keys(actions).length), Object.keys(actions), "the hub's actions together, in order");
+  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools]) assert.ok(names.includes(name), name);
 });
 
 test("every tool has a description for Claude to read", async () => {

@@ -22,7 +22,7 @@ async function connect(options: { actions?: boolean; wallPages?: boolean; places
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(get, post, options.actions ?? true, get, async () => ({}), options.wallPages ?? false, false, false, false, undefined, options.places ?? false, "off", undefined, false, undefined, options.mapMarks ?? false).connect(serverSide);
+  await buildServer(get, post, options.actions ?? true, get, async () => ({}), { wallPages: options.wallPages ?? false, places: options.places ?? false, mapMarks: options.mapMarks ?? false }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {

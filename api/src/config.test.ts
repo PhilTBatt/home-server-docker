@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig, switchedOff, switchKeys } from "./config.js";
 
+const featureCount = Object.keys(switchKeys).length;
+
 const complete = {
   API_TOKEN: "test-token-0123456789abcdef0123456789",
   QBIT_API_KEY: "test-qbit-key",
@@ -482,7 +484,7 @@ test("LOGIN_GUARD must be written out, as exactly on or off, needs no other sett
   for (const value of ["yes", "On", "true", " on", "on "]) assert.throws(() => readConfig({ ...complete, LOGIN_GUARD: value }), { message: "Settings in api/.env that must be on or off: LOGIN_GUARD" }, value);
   const on = readConfig({ ...allOff, LOGIN_GUARD: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
   assert.deepEqual(on.login, { guard: true, sessions: false });
-  assert.equal(switchedOff(on.features).length, 23);
+  assert.equal(switchedOff(on.features).length, featureCount);
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "off" }).login, { guard: false, sessions: false });
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "on" }).features, readConfig(complete).features);
 });
@@ -1139,7 +1141,7 @@ test("the network's switches are off or on, and its other settings are refused w
 });
 
 test("the network's switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  assert.equal(Object.keys(readConfig(complete).features).length, 23);
+  assert.equal(Object.keys(readConfig(complete).features).length, featureCount);
   assert.ok(!Object.keys(readConfig({ ...complete, NETWORK_TAILSCALE: "on", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s" }).features).some((key) => /network/i.test(key)));
 });
 
@@ -1176,7 +1178,7 @@ test("Beszel's settings are refused in the usual words when they can't be right,
 });
 
 test("SERVER_BESZEL doesn't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn }).features).length, featureCount);
   assert.ok(!Object.keys(readConfig({ ...complete, ...beszelOn }).features).some((key) => /beszel/i.test(key)));
 });
 
@@ -1215,7 +1217,7 @@ test("Kuma's and the update count's settings are refused in the usual words when
 
 test("HEALTH_KUMA and SECURITY_UPDATES don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
   const features = Object.keys(readConfig({ ...complete, ...kumaOn, SECURITY_UPDATES: "on" }).features);
-  assert.equal(features.length, 23);
+  assert.equal(features.length, featureCount);
   assert.ok(!features.some((key) => /kuma|update/i.test(key)));
 });
 
@@ -1253,7 +1255,7 @@ test("the media switches are off or on, and their addresses and keys are refused
 });
 
 test("the media switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  assert.equal(Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).length, featureCount);
   assert.ok(!Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).some((key) => /media/i.test(key)));
 });
 
@@ -1300,7 +1302,7 @@ test("the forecast's settings are refused in the usual words when they can't be 
 });
 
 test("FORECAST doesn't join the hub's own switch list", () => {
-  assert.equal(Object.keys(readConfig({ ...complete, ...forecastOn }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, ...forecastOn }).features).length, featureCount);
   assert.ok(!Object.keys(readConfig({ ...complete, ...forecastOn }).features).some((key) => /forecast/i.test(key)));
 });
 
@@ -1327,7 +1329,7 @@ test("WALL_BUILT_PAGES is off unless set to on, needs WALL, isn't a switch chore
   assert.equal(readConfig({ ...complete, WALL_BUILT_PAGES: "off" }).wall.builtPages, false);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_BUILT_PAGES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_BUILT_PAGES (off or on)" }, value);
   assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_BUILT_PAGES: "on" }), /WALL_BUILT_PAGES \(on needs WALL=on too\)/);
-  assert.equal(Object.keys(readConfig({ ...complete, WALL_BUILT_PAGES: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, WALL_BUILT_PAGES: "on" }).features).length, featureCount);
 });
 
 test("the GitHub page is off by default, and its token isn't read while it's off", () => {
@@ -1346,7 +1348,7 @@ test("GITHUB=on needs a fine-grained GitHub token, refused in the usual words wi
 
 test("GITHUB doesn't join the hub's own switch list, and the catch-up token is separate", () => {
   const config = readConfig({ ...complete, GITHUB: "on", GITHUB_TOKEN: "github_pat_test_0123456789abcdefghij" });
-  assert.equal(Object.keys(config.features).length, 23);
+  assert.equal(Object.keys(config.features).length, featureCount);
   assert.equal(config.catchUp.token, "");
 });
 
@@ -1429,7 +1431,7 @@ test("NFC is left out unless set to on, refused in the usual words otherwise, an
   assert.ok(!("nfc" in readConfig({ ...complete, NFC: "off" })));
   assert.deepEqual(readConfig({ ...complete, NFC: "on" }).nfc, { on: true });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NFC: value }), { message: "Settings in api/.env with a value that isn't allowed: NFC (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, NFC: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, NFC: "on" }).features).length, featureCount);
 });
 
 test("CONNECTIONS is left out unless set to on, refused in the usual words otherwise, and isn't a switch chore", () => {
@@ -1437,7 +1439,7 @@ test("CONNECTIONS is left out unless set to on, refused in the usual words other
   assert.ok(!("connections" in readConfig({ ...complete, CONNECTIONS: "off" })));
   assert.deepEqual(readConfig({ ...complete, CONNECTIONS: "on" }).connections, { on: true });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, CONNECTIONS: value }), { message: "Settings in api/.env with a value that isn't allowed: CONNECTIONS (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, CONNECTIONS: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, CONNECTIONS: "on" }).features).length, featureCount);
 });
 
 test("GOODNIGHT is left out unless set to on, refused in the usual words otherwise, needs nothing else, and isn't a switch chore", () => {
@@ -1446,7 +1448,7 @@ test("GOODNIGHT is left out unless set to on, refused in the usual words otherwi
   assert.deepEqual(readConfig({ ...complete, GOODNIGHT: "on" }).goodnight, { on: true });
   assert.deepEqual(readConfig({ ...allOff, GOODNIGHT: "on" }).goodnight, { on: true }, "the wall's page needs the wall, but the reading doesn't");
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, GOODNIGHT: value }), { message: "Settings in api/.env with a value that isn't allowed: GOODNIGHT (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, GOODNIGHT: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, GOODNIGHT: "on" }).features).length, featureCount);
   assert.ok(!Object.values(switchKeys).includes("GOODNIGHT"));
 });
 
@@ -1455,7 +1457,7 @@ test("DIAGNOSTICS is left out unless set to on, refused in the usual words other
   assert.ok(!("diagnostics" in readConfig({ ...complete, DIAGNOSTICS: "off" })));
   assert.deepEqual(readConfig({ ...complete, DIAGNOSTICS: "on" }).diagnostics, { on: true });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DIAGNOSTICS: value }), { message: "Settings in api/.env with a value that isn't allowed: DIAGNOSTICS (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, DIAGNOSTICS: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, DIAGNOSTICS: "on" }).features).length, featureCount);
 });
 
 test("NOTIFY_BATCH and NOTIFY_BATCH_MINUTES are refused in the usual words when they can't be right", () => {
@@ -1572,7 +1574,7 @@ test("GUEST_WIFI is left out unless on, WIFI_SSID and WIFI_PASSWORD aren't read 
   assert.ok(!("guestWifi" in readConfig(complete)));
   assert.ok(!("guestWifi" in readConfig({ ...complete, GUEST_WIFI: "off", WIFI_SSID: " bad ", WIFI_PASSWORD: "short" })));
   assert.deepEqual(readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass" }).guestWifi, { ssid: "Hub", password: "guest pass" });
-  assert.equal(Object.keys(readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass" }).features).length, featureCount);
 });
 
 test("GUEST_WIFI's settings are refused by name, never repeating the network's name or password", () => {
@@ -1603,7 +1605,7 @@ test("LAB_NOTEBOOK is left out unless set to on, isn't a switch chore, and anyth
   assert.ok(!("labNotebook" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("labNotebook" in readConfig({ ...complete, LAB_NOTEBOOK: "off" })));
   assert.deepEqual(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).labNotebook, { on: true });
-  assert.equal(Object.keys(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).features).length, featureCount);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, LAB_NOTEBOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: LAB_NOTEBOOK (off or on)" }, value);
 });
 
@@ -1611,7 +1613,7 @@ test("PARTY is left out unless set to on, isn't a switch chore, and anything els
   assert.ok(!("party" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("party" in readConfig({ ...complete, PARTY: "off" })));
   assert.deepEqual(readConfig({ ...complete, PARTY: "on" }).party, { on: true, lights: false });
-  assert.equal(Object.keys(readConfig({ ...complete, PARTY: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, PARTY: "on" }).features).length, featureCount);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTY: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTY (off or on)" }, value);
 });
 
@@ -1619,7 +1621,7 @@ test("PARTY_LIGHTS is off unless set, isn't a switch chore, and needs PARTY and 
   const wled = { WLED: "on", WLED_URL: "http://192.168.1.40" };
   assert.deepEqual(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "off" }).party, { on: true, lights: false });
   assert.deepEqual(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "on" }).party, { on: true, lights: true });
-  assert.equal(Object.keys(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "on" }).features).length, featureCount);
   for (const env of [{ PARTY_LIGHTS: "on" }, { PARTY: "on", PARTY_LIGHTS: "on" }, { PARTY_LIGHTS: "on", ...wled }, { PARTY: "off", PARTY_LIGHTS: "on", ...wled }]) assert.throws(() => readConfig({ ...complete, ...env }), { message: "Settings in api/.env with a value that isn't allowed: PARTY_LIGHTS (on needs PARTY=on and WLED=on too)" }, JSON.stringify(env));
   assert.throws(() => readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PARTY_LIGHTS (off or on)" });
 });
@@ -1628,7 +1630,7 @@ test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything e
   assert.ok(!("dogLog" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("dogLog" in readConfig({ ...complete, DOG_LOG: "off" })));
   assert.deepEqual(readConfig({ ...complete, DOG_LOG: "on" }).dogLog, { on: true });
-  assert.equal(Object.keys(readConfig({ ...complete, DOG_LOG: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, DOG_LOG: "on" }).features).length, featureCount);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DOG_LOG: value }), { message: "Settings in api/.env with a value that isn't allowed: DOG_LOG (off or on)" }, value);
 });
 
@@ -1637,7 +1639,7 @@ test("PARTS and PARTS_DEALS are left out unless set to on, aren't switch chores,
   assert.ok(!("parts" in readConfig({ ...complete, PARTS: "off", PARTS_DEALS: "off" })));
   assert.deepEqual(readConfig({ ...complete, PARTS: "on" }).parts, { deals: false });
   assert.deepEqual(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).parts, { deals: true });
-  assert.equal(Object.keys(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).features).length, featureCount);
   for (const env of [{ PARTS_DEALS: "on" }, { PARTS: "off", PARTS_DEALS: "on" }, { PARTS: "on", PARTS_DEALS: "on", DEALS: "off" }]) assert.throws(() => readConfig({ ...complete, ...env }), { message: "Settings in api/.env with a value that isn't allowed: PARTS_DEALS (on needs PARTS=on and DEALS=on too)" }, JSON.stringify(env));
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTS: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTS (off or on)" }, value);
 });
@@ -1799,7 +1801,7 @@ test("PROJECTS is empty by default, takes up to 12 repos as owner/repo, and read
   const message = "Settings in api/.env with a value that isn't allowed: PROJECTS (empty for every repo the token can read, or up to 12 GitHub repos as owner/repo, each once, with commas and no spaces between, like alpha/one,beta/two)";
   assert.equal(readConfig({ ...complete, ...withToken, PROJECTS: Array.from({ length: 12 }, (_, i) => `a/${i}`).join(",") }).projects.repos.length, 12);
   for (const bad of ["alpha", "alpha/one,alpha/one", "alpha/one, beta/two", Array.from({ length: 13 }, (_, i) => `a/${i}`).join(","), "https://github.com/alpha/one"]) assert.throws(() => readConfig({ ...complete, ...withToken, PROJECTS: bad }), { message }, bad);
-  assert.equal(Object.keys(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one" }).features).length, 23);
+  assert.equal(Object.keys(readConfig({ ...complete, ...withToken, PROJECTS: "alpha/one" }).features).length, featureCount);
 });
 
 test("PROJECTS_BRAIN is off unless on, and only counts while the projects are on", () => {

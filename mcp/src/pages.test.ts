@@ -14,7 +14,7 @@ async function tools(canvas: CanvasTools, pages: boolean, folder?: string) {
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(get, post, true, get, async () => ({}), false, false, false, false, undefined, false, canvas, folder, pages).connect(serverSide);
+  await buildServer(get, post, true, get, async () => ({}), { canvas, pictureFolder: folder, pages }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {
