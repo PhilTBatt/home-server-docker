@@ -33,7 +33,7 @@ const mailRead: MailRead = {
   at: "2026-11-30T06:59:00.000Z",
   accounts: [
     { id: "a", label: "Home", state: "ok", why: null, unread: 3, more: 0, messages: [{ from: "Corner Shop", subject: "Your order", at: "2026-11-30T06:00:00.000Z" }] },
-    { id: "b", label: "Work", state: "no-access", why: "sign out, then sign in again and tick the Gmail box", unread: null, more: 0, messages: [] },
+    { id: "b", label: "Work", state: "no-access", why: "sign out, then sign in again and tick every box", unread: null, more: 0, messages: [] },
   ],
 };
 

@@ -149,7 +149,7 @@ test("a 401 forgets the access token and tries once more; 403 and a reply that i
   const read = await calendar.read();
   assert.deepEqual(forgot, ["a"]);
   assert.equal(google.seen.length, 3);
-  assert.deepEqual(read.accounts.map((one) => [one.state, one.why]), [["ok", null], ["failed", "Google refused to share the second Google account's calendar: sign out, then sign in again and tick the calendar box"]]);
+  assert.deepEqual(read.accounts.map((one) => [one.state, one.why]), [["ok", null], ["failed", "Google refused to share the second Google account's calendar: sign out, then sign in again and tick every box"]]);
   const { calendar: odd } = await setUp(() => ({ status: 200, text: "<html>" }), [account("a")]);
   const failed = await odd.read();
   assert.deepEqual(failed.source, { state: "failed", why: "Google's calendar reply wasn't a list of events" });

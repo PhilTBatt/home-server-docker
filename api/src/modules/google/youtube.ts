@@ -8,9 +8,9 @@ export const subscribedMost = 25;
 export const subscriptionFields = "items/snippet/resourceId";
 export const subscriptionsKeepMs = 60 * 60_000;
 export const subscriptionsFailedKeepMs = 5 * 60_000;
-export const addYoutube = "sign out on google.html, then sign in again and tick the YouTube box";
+export const addYoutube = "sign out on google.html, then sign in again and tick every box";
 export const youtubeApiOff = "The YouTube Data API v3 isn't enabled in the Google Cloud project: enable it under APIs & Services, Library";
-export const noYoutubeAccount = "No Google account is signed in with YouTube: open google.html on the hub and sign in again, ticking the YouTube box";
+export const noYoutubeAccount = "No Google account is signed in with YouTube: open google.html on the hub and sign in, ticking every box";
 
 export type SubscribedAccount = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; channels: number };
 export type SubscriptionsRead = { source: SourceState; at: string | null; accounts: SubscribedAccount[]; channels: string[] };

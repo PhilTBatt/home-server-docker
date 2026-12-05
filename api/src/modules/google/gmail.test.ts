@@ -71,7 +71,7 @@ test("an account signed in with the older gmail.readonly isn't asked, and says t
   const read = await createMail({ auth, fetcher: stand.fetcher, now: () => start }).read();
   assert.equal(stand.seen.length, 0, "its wider token is never used");
   assert.deepEqual([read.accounts[0].state, read.accounts[0].unread], ["no-access", null]);
-  assert.match(read.accounts[0].why ?? "", /older, wider Gmail permission: sign out and sign in again/);
+  assert.match(read.accounts[0].why ?? "", /older, wider Gmail permission: sign out, then sign in again and tick every box/);
   assert.match(read.accounts[0].why ?? "", /^The first Google account was signed in/, "the sentence starts with a capital");
   assert.ok(googleScopesFor(true, true).every((scope) => scope !== oldGmailScope), "the sign-in never asks it again");
 });
@@ -103,7 +103,7 @@ test("senders keep their name only (or the address when there's none), subjects 
   assert.equal(apiSwitchedOff({ error: { code: 403, details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }] } }), false);
 });
 
-test("both accounts are read with GETs to gmail.googleapis.com only, a token without gmail.metadata says to sign out, then sign in again and tick the Gmail box, and the log has letters and counts only", async () => {
+test("both accounts are read with GETs to gmail.googleapis.com only, a token without gmail.metadata says to sign out, then sign in again and tick every box, and the log has letters and counts only", async () => {
   const boxes = {
     "ya29.token-a": { unread: 2, messages: [message("a1", '"Corner Shop" <shop@example.org>', "Your order", start - 60_000), message("a2", "hub@example.org", "Hello there", start - 120_000)] },
   };
@@ -142,7 +142,7 @@ test("an empty inbox asks only for the count; more unread than listed are counte
   const refused = standInGoogle(() => ({ status: 403, body: { error: { code: 403, details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }] } } }));
   const no = await createMail({ auth: fakeAuth(() => [account("a")]).auth, fetcher: refused.fetcher, now: () => start }).read();
   assert.equal(no.accounts[0].state, "no-access");
-  assert.match(no.accounts[0].why ?? "", /sign out, then sign in again and tick the Gmail box/);
+  assert.match(no.accounts[0].why ?? "", /sign out, then sign in again and tick every box/);
   assert.equal(no.source.state, "failed");
 
   const off = standInGoogle(() => ({ status: 403, body: { error: { code: 403, errors: [{ reason: "accessNotConfigured" }] } } }));

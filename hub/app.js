@@ -3010,7 +3010,7 @@ function drawMail() {
   );
   if (view.more !== "") list.append(listItem(view.more));
   mailList.replaceChildren(
-    ...(view.problem === "" ? [] : [calendarLine(view.addGmail ? "This account was signed in before Gmail was added: sign out, then sign in again and tick the Gmail box." : view.problem, "calendar-problem")]),
+    ...(view.problem === "" ? [] : [calendarLine(view.addGmail ? "This account was signed in before Gmail was added: sign out, then sign in again and tick every box." : view.problem, "calendar-problem")]),
     ...(view.empty === "" ? [] : [calendarLine(view.empty)]),
     ...(view.lines.length === 0 && view.more === "" ? [] : [list]),
   );

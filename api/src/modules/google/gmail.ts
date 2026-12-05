@@ -17,8 +17,8 @@ export const unreadMost = 1_000_000;
 export const inboxFields = "messagesUnread";
 export const listFields = "messages(id)";
 export const messageFields = "id,internalDate,payload/headers";
-export const addGmail = "sign out, then sign in again and tick the Gmail box";
-export const narrowGmail = "sign out and sign in again";
+export const addGmail = "sign out, then sign in again and tick every box";
+export const narrowGmail = "sign out, then sign in again and tick every box";
 
 export type MailMessage = { from: string | null; subject: string | null; at: string | null };
 export type MailAccount = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; unread: number | null; messages: MailMessage[]; more: number };

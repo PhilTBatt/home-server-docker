@@ -62,7 +62,7 @@ export function accountLine(account) {
   const noGmail = account.missing.includes("https://www.googleapis.com/auth/gmail.metadata");
   const wideGmail = account.scopes.includes("https://www.googleapis.com/auth/gmail.readonly");
   const noYoutube = account.missing.includes("https://www.googleapis.com/auth/youtube.readonly");
-  const missing = account.missing.length === 0 ? "" : noGmail && wideGmail ? ", but with the older, wider Gmail permission: sign out, then sign in again and tick the Gmail box" : noGmail && account.missing.length === 1 ? ", but without Gmail: sign out, then sign in again and tick the Gmail box" : noYoutube && account.missing.length === 1 ? ", but without YouTube: sign out, then sign in again and tick the YouTube box" : `, but without ${account.missing.length === 1 ? "one permission" : `${account.missing.length} permissions`} the hub asks for: sign out, then sign in again and tick every box`;
+  const missing = account.missing.length === 0 ? "" : noGmail && wideGmail ? ", but with the older, wider Gmail permission: sign out, then sign in again and tick every box" : noGmail && account.missing.length === 1 ? ", but without Gmail: sign out, then sign in again and tick every box" : noYoutube && account.missing.length === 1 ? ", but without YouTube: sign out, then sign in again and tick every box" : `, but without ${account.missing.length === 1 ? "one permission" : `${account.missing.length} permissions`} the hub asks for: sign out, then sign in again and tick every box`;
   return `${name}: signed in${since}${missing}`;
 }
 

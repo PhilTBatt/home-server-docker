@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isMailReply, mailCard, mailWhen } from "./mail-card.js";
 
-const reply = JSON.parse('{"source":{"state":"ok","why":null},"at":"2026-11-30T08:00:00.000Z","accounts":[{"id":"a","label":"Home","state":"ok","why":null,"unread":3,"more":1,"messages":[{"from":"Corner Shop","subject":"Your order","at":"2026-11-30T07:59:00.000Z"},{"from":"hub@example.org","subject":"Hello there","at":"2026-11-29T07:00:00.000Z"}]},{"id":"b","label":"Work","state":"no-access","why":"the second Google account was signed in without Gmail: sign out, then sign in again and tick the Gmail box","unread":null,"more":0,"messages":[]}]}');
+const reply = JSON.parse('{"source":{"state":"ok","why":null},"at":"2026-11-30T08:00:00.000Z","accounts":[{"id":"a","label":"Home","state":"ok","why":null,"unread":3,"more":1,"messages":[{"from":"Corner Shop","subject":"Your order","at":"2026-11-30T07:59:00.000Z"},{"from":"hub@example.org","subject":"Hello there","at":"2026-11-29T07:00:00.000Z"}]},{"id":"b","label":"Work","state":"no-access","why":"the second Google account was signed in without Gmail: sign out, then sign in again and tick every box","unread":null,"more":0,"messages":[]}]}');
 const now = Date.parse("2026-11-30T08:00:30Z");
 
 test("the API's reply is accepted; the card shows the first account unless the other is chosen, with a tab and a count for each", () => {
@@ -15,7 +15,7 @@ test("the API's reply is accepted; the card shows the first account unless the o
   assert.deepEqual([first.more, first.problem, first.empty, first.addGmail], ["+ 1 more unread", "", "", false]);
   const second = mailCard(reply, "b", now);
   assert.deepEqual([second.chosen, second.lines, second.addGmail], ["b", [], true]);
-  assert.match(second.problem, /sign out, then sign in again and tick the Gmail box$/);
+  assert.match(second.problem, /sign out, then sign in again and tick every box$/);
 });
 
 test("an empty inbox, no accounts and a missing chosen account read plainly", () => {
@@ -43,11 +43,11 @@ test("bad replies are refused", () => {
   for (const one of bad) assert.equal(isMailReply(one), false, JSON.stringify(one)?.slice(0, 100));
 });
 
-test("an account signed in with the older, wider Gmail permission shows the hub's own words, to sign out and sign in again", () => {
-  const wide = { ...reply, accounts: [{ ...reply.accounts[1], why: "the second Google account was signed in with the older, wider Gmail permission: sign out and sign in again" }] };
+test("an account signed in with the older, wider Gmail permission shows the hub's own words, to sign out, then sign in again and tick every box", () => {
+  const wide = { ...reply, accounts: [{ ...reply.accounts[1], why: "the second Google account was signed in with the older, wider Gmail permission: sign out, then sign in again and tick every box" }] };
   assert.ok(isMailReply(wide));
   const view = mailCard(wide, "b", Date.parse("2026-11-30T08:00:00Z"));
-  assert.deepEqual([view.addGmail, view.problem], [false, "the second Google account was signed in with the older, wider Gmail permission: sign out and sign in again"]);
+  assert.deepEqual([view.addGmail, view.problem], [false, "the second Google account was signed in with the older, wider Gmail permission: sign out, then sign in again and tick every box"]);
 });
 
 test("a subject or sender carrying hidden tag letters, an isolate or a variation selector is refused, as the API should have cleaned it", () => {
@@ -78,5 +78,5 @@ test("the Google page never tells a signed-in account just to sign in again, sin
   assert.ok(line !== undefined);
   const said = [...line.matchAll(/"([^"]*)"|`([^`]*)`/g)].map((found) => found[1] ?? found[2]).filter((words) => words.includes("sign in again"));
   assert.equal(said.length, 4);
-  for (const words of said) assert.match(words, /sign out, then sign in again and tick (the Gmail|the YouTube|every) box$/, words);
+  for (const words of said) assert.match(words, /sign out, then sign in again and tick every box$/, words);
 });
