@@ -28,11 +28,11 @@ export type WallHeard = { text: string; voice: WallVoice | null; slot: number | 
 export type WallLookUpStep = "asking" | "searching" | "reading" | "answering";
 export type WallCard = { site: string; state: SiteState };
 export type WallLookUp = { step: WallLookUpStep; searches: number; cards: WallCard[] };
-export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp };
+export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp; answers?: string[] };
 export type SpokenPiece = { text: string; ms: number };
 export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void };
 export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; quiet: WallChat };
-export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; quiet(): boolean; ready(): Promise<string>; close(): void };
+export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; answers(list: readonly string[] | null): void; quiet(): boolean; ready(): Promise<string>; close(): void };
 export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
 
@@ -180,6 +180,7 @@ export function createWall(deps: WallDeps): Wall {
   let lookUps = 0;
   let lookUpShown = 0;
   let lookUpTimer: ReturnType<typeof setTimeout> | null = null;
+  let answers: string[] | null = null;
   const dropLookUp = () => {
     if (lookUpTimer !== null) clearTimeout(lookUpTimer);
     lookUpTimer = null;
@@ -215,7 +216,7 @@ export function createWall(deps: WallDeps): Wall {
 
   const report = (): WallReport => {
     settle();
-    return { activity: activityOf(counts, now()), muted, heard, said, ...(lookUp === null ? {} : { lookUp }) };
+    return { activity: activityOf(counts, now()), muted, heard, said, ...(lookUp === null ? {} : { lookUp }), ...(answers === null ? {} : { answers }) };
   };
 
   const pump = () => {
@@ -458,6 +459,10 @@ export function createWall(deps: WallDeps): Wall {
     },
     voiced(on) {
       voiced = on;
+    },
+    answers(list) {
+      answers = list === null || list.length === 0 ? null : [...list];
+      pump();
     },
     quiet() {
       return idle(now());

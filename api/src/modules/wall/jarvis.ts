@@ -1,4 +1,4 @@
-import { tidyText } from "../talk/desk.js";
+import { readAnswers, tidyText } from "../talk/desk.js";
 import { pageShownMs, type PageBy } from "./pages.js";
 
 export const activities = ["waiting", "heard", "listening", "thinking", "looking", "speaking", "done", "needs"] as const;
@@ -23,11 +23,11 @@ export type LookUpStep = (typeof lookUpSteps)[number];
 export type SiteState = (typeof siteStates)[number];
 export type LookUpCard = { site: string; state: SiteState };
 export type LookUp = { step: LookUpStep; searches: number; cards: LookUpCard[] };
-export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null };
+export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null; answers?: string[] };
 export type OpenPage = { id: string; by: PageBy; ageMs: number; shownMs?: number };
-export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number };
+export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number; answers?: string[] };
 
-const fields = ["activity", "muted", "heard", "said", "lookUp"];
+const fields = ["activity", "muted", "heard", "said", "lookUp", "answers"];
 const heardFields = ["text", "voice", "slot"];
 const lookUpFields = ["step", "searches", "cards"];
 const cardFields = ["site", "state"];
@@ -92,7 +92,10 @@ export function readReport(body: unknown): JarvisReport | { refused: string } {
   if (said === undefined) return { refused: "said must be null or Jarvis's words" };
   const lookUp = readLookUp(body.lookUp ?? null);
   if (lookUp !== null && "refused" in lookUp) return lookUp;
-  return { activity, muted, heard, said, lookUp };
+  if (body.answers === undefined) return { activity, muted, heard, said, lookUp };
+  const answers = readAnswers(body.answers);
+  if (answers === null) return { refused: "answers must be a list of 1 to 3 short plain answers he could say" };
+  return { activity, muted, heard, said, lookUp, answers };
 }
 
 type Kept = { report: JarvisReport; heardAt: number | null; saidAt: number | null; lookUpAt: number | null };
@@ -111,6 +114,10 @@ const nothing: JarvisReport = { activity: "waiting", muted: null, heard: null, s
 
 export function sameLookUp(a: LookUp | null, b: LookUp | null): boolean {
   return a === b || (a !== null && b !== null && a.step === b.step && a.searches === b.searches && a.cards.length === b.cards.length && a.cards.every((card, i) => card.site === b.cards[i].site && card.state === b.cards[i].state));
+}
+
+function sameAnswers(a: string[] | undefined, b: string[] | undefined): boolean {
+  return (a ?? []).join("|") === (b ?? []).join("|");
 }
 
 function sameHeard(a: Heard | null, b: Heard | null): boolean {
@@ -156,7 +163,7 @@ export function createJarvisDesk(): JarvisDesk {
       if (report.heard === null && given.heard === null) forgotten = { ...forgotten, heard: null };
       if (report.said === null && given.said === null) forgotten = { ...forgotten, said: null };
       const was = kept.report;
-      const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said || !sameLookUp(was.lookUp, report.lookUp);
+      const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said || !sameLookUp(was.lookUp, report.lookUp) || !sameAnswers(was.answers, report.answers);
       const heardAt = report.heard === null ? null : sameHeard(was.heard, report.heard) && kept.heardAt !== null ? kept.heardAt : at;
       const saidAt = report.said === null ? null : was.said === report.said && kept.saidAt !== null ? kept.saidAt : at;
       const lookUpAt = report.lookUp === null ? null : sameLookUp(was.lookUp, report.lookUp) && kept.lookUpAt !== null ? kept.lookUpAt : at;
@@ -191,6 +198,7 @@ export function createJarvisDesk(): JarvisDesk {
         page: page === null ? null : { id: page.id, by: page.by, ageMs: Math.max(0, at - page.at), ...(page.shownMs === pageShownMs ? {} : { shownMs: page.shownMs }) },
         opens,
         backs,
+        ...(report.answers === undefined ? {} : { answers: [...report.answers] }),
       };
     },
     openPage(id, by, at, forMs = pageShownMs) {

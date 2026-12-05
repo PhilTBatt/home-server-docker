@@ -17,6 +17,10 @@ export const askMs = 60_000;
 export const workMs = 6 * 60_000;
 export const keptMs = 10 * 60_000;
 export const idPattern = /^[0-9a-f]{16}$/;
+export const mostAnswers = 3;
+export const mostAnswerChars = 40;
+export const answersKeptMs = 3 * 60_000;
+export const answerPattern = /^[\p{L}\p{N} ',.!?&-]+$/u;
 
 export type TalkState = "waiting" | "taken" | "heard" | "asking" | "answered" | "failed";
 
@@ -26,10 +30,15 @@ export type Added = { id: string } | { refused: string; status: 400 | 409 | 503 
 
 export type Changed = "done" | "unknown" | "wrong state" | "too big";
 
+export type Answers = { taps: boolean; key: string | null; answers: string[] };
+
+export type Taken = { id: string; audio: Buffer; pointing: Pointing | null } | { id: string; typed: string; pointing: null };
+
 type Entry = {
   id: string;
   state: TalkState;
   audio: Buffer | null;
+  typed: string | null;
   pointing: Pointing | null;
   heard: string | null;
   text: string | null;
@@ -47,7 +56,7 @@ type Entry = {
 export type TalkDesk = {
   jarvisSeen(at: number): boolean;
   add(audio: Buffer, at: number, pointing?: Pointing | null): Added;
-  take(at: number): { id: string; audio: Buffer; pointing: Pointing | null } | null;
+  take(at: number, taps?: boolean): Taken | null;
   waitForWork(ms: number, signal: AbortSignal): Promise<void>;
   sweep(at: number): void;
   view(id: string, at: number): TalkView | null;
@@ -61,7 +70,24 @@ export type TalkDesk = {
   voiceDone(id: string, at: number): Changed;
   noVoice(id: string, at: number): Changed;
   voiceOf(id: string, at: number, part?: number): Buffer | null;
+  offerAnswers(answers: string[], at: number): string;
+  clearAnswers(): void;
+  answersNow(at: number): Answers;
+  tap(key: string, answer: string, at: number): Added;
 };
+
+export function readAnswers(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > mostAnswers) return null;
+  const answers: string[] = [];
+  for (const one of value) {
+    if (typeof one !== "string") return null;
+    const plain = one.replace(/\s+/g, " ").trim();
+    if (plain === "" || plain.length > mostAnswerChars || !answerPattern.test(plain)) return null;
+    if (answers.some((had) => had.toLowerCase() === plain.toLowerCase())) return null;
+    answers.push(plain);
+  }
+  return answers;
+}
 
 export function tidyText(text: string, most: number): string {
   return text
@@ -80,6 +106,8 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
   const entries = new Map<string, Entry>();
   const waiters = new Set<() => void>();
   let lastSeen = -Infinity;
+  let tapsSeen = -Infinity;
+  let offered: { key: string; answers: string[]; at: number } | null = null;
 
   function sweep(at: number): void {
     for (const entry of entries.values()) {
@@ -87,6 +115,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       else if (entry.state === "waiting" && at - entry.addedAt > pickUpMs) {
         entry.state = "failed";
         entry.audio = null;
+        entry.typed = null;
         entry.pointing = null;
         entry.text = "Jarvis didn't pick it up within a minute.";
       } else if ((entry.state === "taken" || entry.state === "heard" || entry.state === "asking") && at - entry.addedAt > workMs) {
@@ -100,6 +129,24 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
         entry.askedAt = null;
       }
     }
+  }
+
+  function answersNow(at: number): Answers {
+    if (offered !== null && at - offered.at > answersKeptMs) offered = null;
+    const taps = at - tapsSeen <= seenMs;
+    return taps && offered !== null ? { taps, key: offered.key, answers: [...offered.answers] } : { taps, key: null, answers: [] };
+  }
+
+  function room(at: number): Added | null {
+    if (at - lastSeen > seenMs) return { refused: "Jarvis isn't running on the server", status: 503 };
+    const waiting = [...entries.values()].filter((entry) => entry.state === "waiting").length;
+    if (waiting >= mostWaiting) return { refused: `${mostWaiting} recordings are already waiting for Jarvis`, status: 409 };
+    while (entries.size >= mostKept) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      entries.delete(oldest);
+    }
+    return null;
   }
 
   function found(id: string, at: number): Entry | null {
@@ -124,24 +171,26 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       if (audio.length < leastTalkBytes) return { refused: "That recording was too short to hear anything", status: 400 };
       if (audio.length > mostTalkBytes) return { refused: `Recordings can be at most ${mostTalkSeconds} seconds`, status: 400 };
       if (audio.length % 2 !== 0) return { refused: "That recording isn't 16-bit sound", status: 400 };
-      if (at - lastSeen > seenMs) return { refused: "Jarvis isn't running on the server", status: 503 };
-      const waiting = [...entries.values()].filter((entry) => entry.state === "waiting").length;
-      if (waiting >= mostWaiting) return { refused: `${mostWaiting} recordings are already waiting for Jarvis`, status: 409 };
-      while (entries.size >= mostKept) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
+      const full = room(at);
+      if (full !== null) return full;
       const id = makeId();
-      entries.set(id, { id, state: "waiting", audio, pointing, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at });
+      entries.set(id, { id, state: "waiting", audio, typed: null, pointing, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at });
       for (const wake of [...waiters]) wake();
       return { id };
     },
-    take(at) {
+    take(at, taps = false) {
       sweep(at);
       lastSeen = at;
+      if (taps) tapsSeen = at;
       for (const entry of entries.values()) {
-        if (entry.state !== "waiting" || entry.audio === null) continue;
+        if (entry.state !== "waiting") continue;
+        if (entry.typed !== null && taps) {
+          const typed = entry.typed;
+          entry.typed = null;
+          entry.state = "taken";
+          return { id: entry.id, typed, pointing: null };
+        }
+        if (entry.audio === null) continue;
         const audio = entry.audio;
         const pointing = entry.pointing;
         entry.audio = null;
@@ -246,6 +295,29 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
     },
     voiceOf(id, at, part = 0) {
       return found(id, at)?.voices[part] ?? null;
+    },
+    offerAnswers(answers, at) {
+      offered = { key: makeId(), answers: [...answers], at };
+      return offered.key;
+    },
+    clearAnswers() {
+      offered = null;
+    },
+    answersNow,
+    tap(key, answer, at) {
+      sweep(at);
+      const now = answersNow(at);
+      if (!now.taps || now.key === null) return { refused: "Jarvis isn't asking anything you can tap just now", status: 409 };
+      if (now.key !== key) return { refused: "That question has moved on: look again at what Jarvis is asking", status: 409 };
+      const chosen = now.answers.find((one) => one === answer);
+      if (chosen === undefined) return { refused: "That isn't one of the answers Jarvis offered", status: 400 };
+      const full = room(at);
+      if (full !== null) return full;
+      offered = null;
+      const id = makeId();
+      entries.set(id, { id, state: "waiting", audio: null, typed: chosen, pointing: null, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at });
+      for (const wake of [...waiters]) wake();
+      return { id };
     },
   };
 }

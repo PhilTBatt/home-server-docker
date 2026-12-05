@@ -761,3 +761,17 @@ test("looking up on the wall hands the helper's progress through", async () => {
   assert.deepEqual(told, [{ searches: 3, sites: [] }]);
   wall.close();
 });
+
+test("the answers he's offering go to the hub with his report for the wall's say hints, and a report without any has no answers at all", async () => {
+  const sent: WallReport[] = [];
+  const wall = createWall({ send: async (report) => void sent.push(report), gapMs: 0, heartbeatMs: 60_000, now: () => 0 });
+  await wall.ready();
+  assert.equal("answers" in sent[sent.length - 1], false);
+  wall.answers(["I'm up", "5 more minutes"]);
+  await settled();
+  assert.deepEqual(sent[sent.length - 1].answers, ["I'm up", "5 more minutes"]);
+  wall.answers(null);
+  await settled();
+  assert.equal("answers" in sent[sent.length - 1], false);
+  wall.close();
+});

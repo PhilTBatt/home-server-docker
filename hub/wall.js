@@ -98,6 +98,7 @@ import { isClaudePageDrawer } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
+import { sayHint } from "./tap-answers.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -4784,7 +4785,9 @@ export function render() {
   touchControl?.show();
   drawPointer(now);
   if (state.jarvis?.activity === "speaking") state.speakingAt = now;
-  const words = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
+  const said = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
+  const hint = connected ? sayHint(state.jarvis) : null;
+  const words = said ?? (hint === null ? null : { who: "him", text: "", colour: accent });
   caption.hidden = words === null;
   document.body.classList.toggle("captioned", words !== null);
   if (canvasNow.card !== null && !byId("canvas").hidden && canvasNow.fittedCaptioned !== (words !== null)) fitCanvas(byId("cv-box"), words !== null);
@@ -4793,6 +4796,8 @@ export function render() {
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
     caption.style.setProperty("--voice", words.colour);
   }
+  setText(byId("caption-say"), hint ?? "");
+  byId("caption-say").hidden = hint === null;
   glow.see({ level: touching ? null : glowLevelOf(picture), speaking: state.jarvis?.activity === "speaking", page: pages.opened?.page.id ?? null, mode: picture?.mode ?? null, hidden: document.hidden, bedtime: picture?.phase === "bedtime", fitting: document.body.classList.contains("fitting"), still: stillNow(stillMotion.matches, picture), state: glowStateOf(glowStatesOf(picture), connected ? state.jarvis : null) });
   topTick();
 }

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
 import { pointingFromHeader, pointingHeader, pointingToHeader } from "./pointing.js";
-import { createTalkDesk, idPattern, isWav, mostTalkBytes, mostVoiceBytes, mostVoicePieces, type Changed, type TalkDesk } from "./desk.js";
+import { createTalkDesk, idPattern, isWav, mostAnswerChars, mostAnswers, mostTalkBytes, mostVoiceBytes, mostVoicePieces, readAnswers, type Changed, type TalkDesk } from "./desk.js";
 
 export const nextWaitMs = 20_000;
 export const sweepMs = 60_000;
@@ -33,6 +33,13 @@ export function partOf(query: unknown): number | undefined | null {
   return Number(part);
 }
 
+export const jarvisOnly = { error: "Only Jarvis offers answers to tap" };
+export const badAnswers = { error: `answers must be a list of 1 to ${mostAnswers} different answers, each at most ${mostAnswerChars} plain letters, numbers, spaces and simple punctuation` };
+
+export function tapsAsked(query: unknown): boolean {
+  return typeof query === "object" && query !== null && (query as Record<string, unknown>).taps === "1";
+}
+
 const badPart = { error: `part must be a whole number from 0 to ${mostVoicePieces - 1}, the piece's place in the answer` };
 
 export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk?: TalkDesk; now?: () => number; waitMs?: number }> = async (app, options) => {
@@ -56,7 +63,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
 
   app.get("/status", quiet, async () => {
     desk.sweep(now());
-    return { jarvis: desk.jarvisSeen(now()) };
+    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}) };
   });
 
   app.post("/", { bodyLimit: mostTalkBytes + 1024 }, async (request, reply) => {
@@ -69,17 +76,45 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     return reply.code(202).send(added);
   });
 
-  app.get("/next", quiet, async (_request, reply) => {
-    let taken = desk.take(now());
+  app.get("/answers", quiet, async (_request, reply) => reply.header("cache-control", "no-store").send(desk.answersNow(now())));
+
+  app.put("/answers", { bodyLimit: smallBody }, async (request, reply) => {
+    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(jarvisOnly);
+    const answers = typeof request.body === "object" && request.body !== null ? readAnswers((request.body as Record<string, unknown>).answers) : null;
+    if (answers === null) return reply.code(400).send(badAnswers);
+    desk.offerAnswers(answers, now());
+    app.log.info({ talk: { answers: answers.length } }, "Jarvis offered answers to tap");
+    return { done: true };
+  });
+
+  app.delete("/answers", async (request, reply) => {
+    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(jarvisOnly);
+    desk.clearAnswers();
+    return { done: true };
+  });
+
+  app.post("/tap", { bodyLimit: smallBody }, async (request, reply) => {
+    const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
+    if (typeof body.key !== "string" || typeof body.answer !== "string") return reply.code(400).send({ error: "key and answer must be the question's key and the answer tapped" });
+    const added = desk.tap(body.key, body.answer, now());
+    if ("refused" in added) return reply.code(added.status).send({ error: added.refused });
+    app.log.info({ talk: { id: added.id, tapped: true } }, "a tapped answer from the phone is waiting for Jarvis");
+    return reply.code(202).send(added);
+  });
+
+  app.get("/next", quiet, async (request, reply) => {
+    const taps = tapsAsked(request.query);
+    let taken = desk.take(now(), taps);
     if (taken === null) {
       const gone = new AbortController();
       reply.raw.once("close", () => gone.abort());
       await desk.waitForWork(waitMs, AbortSignal.any([gone.signal, closing.signal]));
       if (gone.signal.aborted || closing.signal.aborted) return reply.code(204).send();
-      taken = desk.take(now());
+      taken = desk.take(now(), taps);
     }
     if (taken === null) return reply.code(204).send();
     app.log.info({ talk: { id: taken.id } }, "Jarvis took a recording from the phone");
+    if ("typed" in taken) return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("text/plain; charset=utf-8").send(taken.typed);
     if (taken.pointing !== null) reply.header(pointingHeader, pointingToHeader(taken.pointing));
     return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("application/octet-stream").send(taken.audio);
   });

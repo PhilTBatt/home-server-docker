@@ -1,5 +1,6 @@
 // @ts-check
 import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
+import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isTvsView, openedLine, otherTvs, tvThing, tvTitle } from "./tvs-card.js";
@@ -653,6 +654,9 @@ const talkYes = /** @type {HTMLButtonElement} */ (byId("talk-yes"));
 const talkNo = /** @type {HTMLButtonElement} */ (byId("talk-no"));
 const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
 const talkClose = byId("talk-close");
+const talkTaps = byId("talk-taps");
+/** @type {{ on: boolean, key: string | null }} */
+const tapping = { on: false, key: null };
 const talkRate = 16_000;
 const talkMostMs = 30_000;
 const talkLeastMs = 400;
@@ -3505,6 +3509,70 @@ async function loadTalkStatus() {
   const running = !("text" in got) && isObject(got.reply) && got.reply.jarvis === true;
   talkButton.classList.toggle("asleep", !running);
   talkButton.setAttribute("aria-label", running ? "Hold to talk to Jarvis" : "Hold to talk to Jarvis, who isn't running right now");
+  if (running && isObject(got.reply) && got.reply.taps === true) startTaps();
+}
+
+function startTaps() {
+  if (tapping.on) return;
+  tapping.on = true;
+  pollTaps();
+}
+
+async function pollTaps() {
+  if (!tapping.on) return;
+  if (!document.hidden) {
+    const got = await fetchReply("/api/talk/answers", "Couldn't check what Jarvis is asking");
+    const read = "text" in got ? null : readTapAnswers(got.reply);
+    if (read !== null) showTaps(read.key, read.answers);
+    if (read !== null && !read.taps) {
+      tapping.on = false;
+      return;
+    }
+  }
+  setTimeout(pollTaps, tapPollMs);
+}
+
+/**
+ * @param {string | null} key
+ * @param {string[]} answers
+ */
+function showTaps(key, answers) {
+  if (key === tapping.key) return;
+  tapping.key = key;
+  if (key !== null && answers.length > 0 && talkSheet.hidden) {
+    clearTalk();
+    openTalk("Jarvis is asking:");
+  }
+  talkTaps.replaceChildren(...(key === null ? [] : answerButtons(document, answers, (answer) => sendTap(key, answer))));
+  talkTaps.hidden = key === null || answers.length === 0;
+}
+
+/**
+ * @param {string} key
+ * @param {string} answer
+ */
+async function sendTap(key, answer) {
+  for (const button of talkTaps.querySelectorAll("button")) button.disabled = true;
+  try {
+    const response = await fetch("/api/talk/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: tapBody(key, answer) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (response.status !== 202 || !isObject(reply) || typeof reply.id !== "string") {
+      talkStatus.textContent = `Couldn't send it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+      for (const button of talkTaps.querySelectorAll("button")) button.disabled = false;
+      return;
+    }
+    clearTalk();
+    talkTaps.replaceChildren();
+    talkTaps.hidden = true;
+    talking.id = reply.id;
+    talking.since = Date.now();
+    talkStatus.textContent = "Waiting for Jarvis to pick it up...";
+    talking.pollTimer = setTimeout(pollTalk, talkPollMs);
+  } catch {
+    talkStatus.textContent = "Couldn't reach the API.";
+    for (const button of talkTaps.querySelectorAll("button")) button.disabled = false;
+  }
 }
 
 /**

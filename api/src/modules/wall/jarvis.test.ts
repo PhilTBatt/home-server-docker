@@ -20,7 +20,7 @@ test("muted, heard and said can be left out, and count as unknown or nothing", (
 
 test("anything that isn't an object, or has other fields, is refused", () => {
   for (const body of [null, "waiting", [], 1]) assert.deepEqual(readReport(body), { refused: "Send a JSON object with activity, muted, heard and said" });
-  assert.deepEqual(readReport({ ...quiet, words: "hi" }), { refused: "Only activity, muted, heard, said, lookUp are allowed" });
+  assert.deepEqual(readReport({ ...quiet, words: "hi" }), { refused: "Only activity, muted, heard, said, lookUp, answers are allowed" });
   assert.deepEqual(readReport({ ...quiet, heard: { text: "hi", voice: null, slot: null, who: "pat" } }), { refused: "heard must be null or an object with text, voice and slot" });
 });
 
@@ -250,4 +250,19 @@ test("a look-up that changes moves seq on and is shown, the same one again on a 
   assert.equal(desk.view(50_001 + lookUpKeptMs).lookUp, null);
   assert.equal(desk.report({ ...quiet }, 60_000 + lookUpKeptMs), 6);
   assert.equal(desk.view(60_000 + lookUpKeptMs).lookUp, null);
+});
+
+test("the answers Jarvis is offering are passed to the wall for its say hints, short plain text only, and left out when there are none", () => {
+  const desk = createJarvisDesk();
+  const asked = readReport({ ...quiet, answers: ["I'm up", "5 more minutes"] }) as JarvisReport;
+  assert.deepEqual(asked.answers, ["I'm up", "5 more minutes"]);
+  const before = desk.report(quiet, 0);
+  assert.equal("answers" in desk.view(0), false, "with none, the view is as it always was");
+  const after = desk.report(asked, 10);
+  assert.ok(after > before, "new answers wake the wall");
+  assert.deepEqual(desk.view(10).answers, ["I'm up", "5 more minutes"]);
+  assert.equal(desk.report(asked, 20), after, "the same answers again wake nobody");
+  assert.ok(desk.report(quiet, 30) > after);
+  assert.equal("answers" in desk.view(30), false);
+  for (const answers of [[], ["<script>"], ["a", "b", "c", "d"], "yes", ["x".repeat(41)]]) assert.ok("refused" in readReport({ ...quiet, answers }), JSON.stringify(answers));
 });

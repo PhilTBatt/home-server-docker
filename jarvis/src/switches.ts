@@ -78,6 +78,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_PHRASES: onOff(config.phrases === true),
     JARVIS_MORNING_LISTEN: onOff(config.morningListen !== undefined),
     JARVIS_PHONE_WORDS: onOff(config.phoneWords === true),
+    JARVIS_TAP_ANSWERS: onOff(config.tapAnswers === true),
     JARVIS_CLOSE_LOOP: onOff(config.closeLoop === true),
     JARVIS_ASK_FIRST: onOff(config.askFirst === true),
     JARVIS_MISSED: onOff(config.missed === true),

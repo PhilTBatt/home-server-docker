@@ -27,6 +27,7 @@ import { withNotes, type SessionNotes } from "./session-notes.js";
 import { heardFrom, talkWord, type Heard, type Sent, type Talk } from "./talk.js";
 import { trainSay, type TrainEvent, type TrainNews } from "./train-news.js";
 import { sessionSay, type SessionEvent, type SessionNews } from "./session-news.js";
+import { morningAnswers, reminderAnswers, tappedAnswerNote, withTapAnswers, type TapAnswers } from "./tap-answers.js";
 import { askOnPhone, phoneVoiceCutNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, withPhoneTag, withPointing, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceNote, type PhoneEvent, type PhoneParts } from "./phone.js";
 import { achievementSay, guestAchievementsNote, type AchievementEvent, type AchievementNews } from "./achievement-news.js";
 import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type RecapNews } from "./recap-news.js";
@@ -114,7 +115,7 @@ export function withClock(system: string, on: boolean): string {
   return on ? `${system}\n\n${clockNote}` : system;
 }
 
-export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null; closeLoop?: boolean; askFirst?: boolean };
+export type SystemParts = { persona: string | null; intro?: string | null; facts: string | null; spoken: boolean; notes: SessionNotes[]; clock: boolean; wallRules?: string | null; closeLoop?: boolean; askFirst?: boolean; tapAnswers?: boolean };
 
 export const closeLoopRule = "Close the loop. After you use a tool to change something (a reminder or timer, the morning, a page or card on the wall, the music, a download, a watcher), end with one short line saying what actually changed, from the tool's answer, with times where it has them (\"Timer set: 10 minutes, ends 18:42.\"), and how to put it back if one of your tools can (\"Say cancel it to undo.\"); if nothing you have can undo it, don't offer. When a tool fails or a source doesn't answer, say which one, what it said, when it last worked if its answer says, and offer to try again in a minute. Never say something worked unless the tool's answer shows it did.";
 
@@ -133,7 +134,7 @@ export function askFirstIn(config: { askFirst?: true }, guest: boolean): boolean
 }
 
 export function systemFor(base: string, parts: SystemParts): string {
-  return withNotes(withAskFirst(withCloseLoop(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.closeLoop === true), parts.askFirst === true), parts.notes);
+  return withNotes(withTapAnswers(withAskFirst(withCloseLoop(withSpokenStyle(withClock(withLiveFacts(withIntro(withPersona(withWallRules(base, parts.wallRules ?? null), parts.persona), parts.intro ?? null), parts.facts), parts.clock), parts.spoken), parts.closeLoop === true), parts.askFirst === true), parts.tapAnswers === true), parts.notes);
 }
 export const engineNames: Record<Engine, string> = {
   sdk: "the Agent SDK",
@@ -298,6 +299,7 @@ export type ChatDeps = {
   answered?: (result: { text: string } | { error: string }) => void;
   fromPhone?: boolean;
   phoneWords?: true;
+  tapAnswers?: TapAnswers;
   missed?: { hubTools: boolean };
   whatsNew?: WhatsNew;
   phrases?: () => string;
@@ -650,6 +652,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     if (end > spokenTo) speech?.text(whole.slice(spokenTo, end));
     spokenTo = Math.max(spokenTo, end);
   };
+  const marks = deps.tapAnswers?.strip() ?? null;
   let lineEnded = false;
   const show = (text: string) => {
     deps.write(text);
@@ -699,8 +702,10 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   deps.web?.tool?.askPageWith?.((brief, better) => confirm(pageToolName, better === true ? { brief, quality: "better" } : { brief }));
   const timer = withPausableTimeout(
     deps.session.ask(withSizeLine(withTimeLine(withFactsChange(withAloud(screen ? `${message}\n\n${shortSpokenLine}` : message, aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
-      text: (delta) => {
+      text: (given) => {
         streamed = true;
+        const delta = marks === null ? given : marks.push(given);
+        if (delta === "") return;
         said += delta;
         show(printable(delta));
         speak(said);
@@ -725,6 +730,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         cue(deps, state, ok);
       },
       restart: () => {
+        marks?.reset();
         said = "";
         spokenTo = 0;
         afterTool = 0;
@@ -734,6 +740,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         show(`${newLine()}  (${restartNote})\n`);
       },
       retry: () => {
+        marks?.reset();
         said = "";
         spokenTo = 0;
         afterTool = 0;
@@ -773,6 +780,14 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     return "failed";
   }
   asking.abort();
+  const marked = marks === null ? null : { kept: streamed ? "" : marks.push(answer.text), ...marks.end() };
+  if (marked !== null && streamed && marked.text !== "") {
+    said += marked.text;
+    show(printable(marked.text));
+    speak(said);
+    shown?.text(marked.text);
+  }
+  if (marked !== null) answer = { ...answer, text: streamed ? said : marked.kept + marked.text };
   if (!streamed) {
     show(printable(answer.text));
     speak(answer.text);
@@ -782,6 +797,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   if (speech !== null && deps.fromPhone !== true) state.lastSaid = headlineOf(streamed ? said : answer.text, screen).trim() || state.lastSaid;
   speech?.end();
   shown?.end(true);
+  if (marked !== null && marked.answers.length > 0) deps.tapAnswers?.offer(marked.answers, "claude", heard !== undefined);
   deps.answered?.({ text: streamed ? said : answer.text });
   if (!state.guest && !heldForGuest(state)) deps.that?.keep(streamed ? said : answer.text);
   const cant = cantDoIn(streamed ? said : answer.text);
@@ -1142,6 +1158,7 @@ function chainable(deps: ChatDeps, state: ChatState, part: string): boolean {
 }
 
 async function onHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>, voice: EarsVoice | undefined, afterLookUp: Earlier | null): Promise<"go" | "stop"> {
+  deps.tapAnswers?.clear();
   state.hearing = deps.aloud === true && (deps.voices === undefined || voice?.owner === true) ? sent.heard.text : null;
   try {
     return await routeHeard(deps, state, sent, voice, afterLookUp);
@@ -1972,6 +1989,7 @@ async function onMorning(deps: ChatDeps, state: ChatState, event: MorningEvent):
   const setMorning = deps.volumes === undefined ? null : state.volumes.morning;
   await morning.loud(setMorning === null ? morningLevel(morning.volume, view.speakSlot) : Math.min(100, setMorning + Math.max(0, view.speakSlot) * louderBy)).catch(() => {});
   await sayLine(deps, state, { say: morningSay(deps.clock?.() ?? new Date(), first, train) }, "own", whyMorning);
+  deps.tapAnswers?.offer(morningAnswers, "code");
   const spoken = state.speech;
   void (spoken === null ? Promise.resolve() : spoken.done())
     .catch(() => {})
@@ -2003,6 +2021,7 @@ async function onReminders(deps: ChatDeps, state: ChatState, event: ReminderEven
   state.turn++;
   await sayAlert(deps, state, reminderSay(due), "outside", whyReminder);
   state.lastReminder = { id: due[due.length - 1].id, at: (deps.clock?.() ?? new Date()).getTime() };
+  deps.tapAnswers?.offer(reminderAnswers, "code");
   openFollow(deps, state);
   deps.prompt();
 }
@@ -2044,7 +2063,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   }
   let text: string;
   try {
-    text = (await phone.hear(request.audio, signal)).replace(/\s+/g, " ").trim();
+    text = (request.typed ?? (await phone.hear(request.audio, signal))).replace(/\s+/g, " ").trim();
   } catch (error) {
     if (signal.aborted) return "go";
     const why = reasonOf(error);
@@ -2062,8 +2081,10 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   deps.write(`${phonePrefix}${printable(text)}\n`);
   await tellPhone(deps, () => phone.desk.heard(request.id, text, signal));
   state.turn++;
-  const word = deps.phoneWords === true ? phoneWordOf(deps, state, text) : null;
-  if (word !== null) return onPhoneWord(deps, state, phone, request.id, text, word, signal);
+  const own = request.typed !== undefined && deps.tapAnswers?.own(text) === true;
+  deps.tapAnswers?.clear();
+  const word = deps.phoneWords === true || own ? phoneWordOf(deps, state, text) : null;
+  if (word !== null) return onPhoneWord(deps, state, phone, request.id, text, word, signal, own);
   const outcome: { got: { text: string } | { error: string } | null } = { got: null };
   const onPhoneDeps: ChatDeps = {
     ...deps,
@@ -2140,7 +2161,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   return null;
 }
 
-async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, text: string, word: PhoneWord, signal: AbortSignal): Promise<"go" | "stop"> {
+async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, text: string, word: PhoneWord, signal: AbortSignal, tapped = false): Promise<"go" | "stop"> {
   state.turn++;
   if ("not" in word) {
     deps.write(`Jarvis: ${printable(word.not)}\n`);
@@ -2148,8 +2169,8 @@ async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<
     deps.prompt();
     return "go";
   }
-  deps.write(`  (${printable(phoneWordNote(word.does))})\n`);
-  const answer = await askOnPhone(phone, id, phoneWordQuestion(text, word.does), signal).catch(() => null);
+  deps.write(`  (${printable(tapped ? tappedAnswerNote(word.does) : phoneWordNote(word.does))})\n`);
+  const answer = tapped ? "yes" : await askOnPhone(phone, id, phoneWordQuestion(text, word.does), signal).catch(() => null);
   if (signal.aborted) return "go";
   if (answer === null || answer.trim().toLowerCase() !== "yes") {
     deps.write(`  (${phoneWordNoNote})\n`);
@@ -2959,6 +2980,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         continue;
       }
       const message = input.text.trim();
+      if (message !== "") current.tapAnswers?.clear();
       const early = message === "" && current.early?.() === true;
       if (!early) state.turn++;
       if (message !== "" && state.lockdownAsked !== null) {

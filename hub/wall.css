@@ -899,6 +899,15 @@ body {
   line-height: 1.25;
 }
 
+.caption-say {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.caption-say[hidden] {
+  display: none;
+}
+
 .quiet {
   position: absolute;
   inset: 0;

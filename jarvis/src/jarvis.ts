@@ -73,6 +73,7 @@ import { turnCheck } from "./turn-check.js";
 import { followOnCheck } from "./look-up-follow.js";
 import { voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
+import { createTapAnswers, hubAnswers, type TapAnswers } from "./tap-answers.js";
 import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wall.js";
 import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
 import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
@@ -94,6 +95,7 @@ const closing = new AbortController();
 const watching = new AbortController();
 let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
+let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let phrasesTeller: PhrasesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
@@ -131,6 +133,8 @@ try {
     heard.prompt();
   };
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
+  const tapsWall = wall;
+  tapAnswers = config.tapAnswers === true && config.phone && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   const phrasesShown = config.phrases === true ? phrasesNow(switchesOf(config)) : [];
   phrasesTeller = config.phrases === true && config.hubToken !== null ? tellPhrases({ send: phrasesToHub(config.hubToken), shown: phrasesShown, note: noteLine }) : undefined;
@@ -204,7 +208,7 @@ try {
     const told = factsTold(atHub);
     const factsChange = !config.liveFacts || hubSwitches === undefined ? undefined : () => told.line(hubSwitches.latest(), relevant);
     const digest = config.digest ? digestFor({ guest }) : null;
-    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules, closeLoop: config.closeLoop === true && !guest, askFirst: askFirstIn(config, guest) }), digest);
+    const instructions = (base: string) => withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: config.clock, wallRules: guest ? null : wallRules, closeLoop: config.closeLoop === true && !guest, askFirst: askFirstIn(config, guest), tapAnswers: tapAnswers !== undefined && !guest }), digest);
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);
@@ -392,6 +396,7 @@ try {
     ...(config.saidAloud === true ? { aloud: true as const } : {}),
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     ...(config.phoneWords === true ? { phoneWords: true as const } : {}),
+    tapAnswers,
     ...(config.missed === true ? { missed: { hubTools: config.hubToken !== null } } : {}),
     ...(config.cantDo === true ? { cantDo: cantDoStore() } : {}),
     ...(config.shortSpoken === true ? { shortSpoken: true as const } : {}),
@@ -421,7 +426,7 @@ try {
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: shown?.chat,
     features: hubSwitches?.events,
-    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
+    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
       const notes = [setup.problem, setup.movedTo === undefined ? null : `The old chat is in jarvis/data/chats/${setup.movedTo}, if you want it back`].flatMap((note) => (note === null ? [] : [`  (${printable(note)})`]));
@@ -435,6 +440,7 @@ try {
   watching.abort();
   wakeHold?.close();
   wall?.close();
+  tapAnswers?.close();
   switchTeller?.close();
   phrasesTeller?.close();
   brainTeller?.close();
