@@ -210,6 +210,11 @@ test("a stored page is checked as strictly as POST /canvas checks it, its markup
   assert.equal(readStored(JSON.stringify({ version: 1, state: "draft", from: "claude-code", id: "how-it-works", made: new Date(start).toISOString(), key: "a".repeat(24), page: page() }), "draft.claude-code.how-it-works.json")?.key, "a".repeat(24));
   assert.equal(readStored(JSON.stringify({ version: 1, state: "draft", from: "claude-code", id: "how-it-works", made: new Date(start).toISOString(), keptAt: new Date(start).toISOString(), key: "a".repeat(24), page: page() }), "draft.claude-code.how-it-works.json"), null, "a draft has no keptAt");
   assert.equal(readStored(JSON.stringify({ version: 1, state: "kept", from: "claude-code", id: "how-it-works", made: new Date(start).toISOString(), key: "a".repeat(24), page: page() }), "kept.claude-code.how-it-works.json"), null, "a kept page needs one");
+  const keptText = (extra: Record<string, unknown>, state = "kept") => JSON.stringify({ version: 1, state, from: "claude-code", id: "how-it-works", made: new Date(start).toISOString(), ...(state === "kept" ? { keptAt: new Date(start).toISOString() } : {}), key: "a".repeat(24), page: page(), ...extra });
+  assert.equal(readStored(keptText({}), "kept.claude-code.how-it-works.json")?.folder, undefined, "an older kept page has no folder, and gets the guess");
+  assert.equal(readStored(keptText({ folder: "folderday" }), "kept.claude-code.how-it-works.json")?.folder, "folderday");
+  assert.equal(readStored(keptText({ folder: "nowhere" }), "kept.claude-code.how-it-works.json"), null, "only one of the wall's folders");
+  assert.equal(readStored(keptText({ folder: "folderday" }, "draft"), "draft.claude-code.how-it-works.json"), null, "a draft has no folder");
 });
 
 test("drafts and kept pages are a personal store: counted with the oldest page and their bytes, private ones included, and forgotten through the pages store", async () => {

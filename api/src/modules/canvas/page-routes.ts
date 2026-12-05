@@ -8,6 +8,8 @@ import { idPattern, limits, pageMessages, senders, type Sender } from "./format.
 import { pageGuard } from "./guard.js";
 import { mostPerMinute, type Answer, type Canvas } from "./store.js";
 import { errorLines, type FormatError } from "./words.js";
+import { folderIds, guessHome } from "../wall/folders.js";
+import { wallFolders } from "../wall/pages.js";
 
 export const sandboxHost = "sandbox.home";
 export const sandboxOrigin = `https://${sandboxHost}`;
@@ -35,14 +37,25 @@ export const pageForPhoneOnly = { error: "That page was sent for the phone only,
 export const pageNotListed = { error: "That page isn't in the drafts or kept pages, or is private while the hub is in guest mode" };
 export const pageTakesNoMessage = { error: "That page doesn't send that message: it isn't in its messages" };
 export const tooManyPages = { error: `At most ${mostPerMinute} cards and pages a minute from each sender: wait a minute and send it again` };
+export const foldersOff = { error: "Folders are switched off: set WALL_FOLDERS=on, with WALL=on, in api/.env" };
+export const noSuchKeptPage = { error: "No kept page has that from and id" };
 export const notServed = "Not found";
 
 const quiet = { logLevel: "warn" as const };
 const smallBody = 1024;
 const pickSchema = { type: "object", additionalProperties: false, required: ["from", "id", "state"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, state: { enum: [...pageStates] } } };
-const keepSchema = { type: "object", additionalProperties: false, properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern } } };
+const keepSchema = { type: "object", additionalProperties: false, properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
+const folderSchema = { type: "object", additionalProperties: false, required: ["from", "id", "folder"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
 
-export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean };
+export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean; folders?: true };
+
+export function guessOf(one: { page: Page }): string {
+  return guessHome(one.page.title, one.page.body.summary).folder;
+}
+
+export function folderNamed(id: string): { id: string; title: string } {
+  return { id, title: wallFolders.find((folder) => folder.id === id)?.title ?? id };
+}
 export type PageAnswer = Extract<Answer, { type: "page" }>;
 type Context = { request: FastifyRequest; reply: FastifyReply; sender: Sender; log: FastifyBaseLogger; canvas: Canvas; pages: PagesWiring; desk: JarvisDesk; guest: () => boolean; takenOver?: (at: number) => void; now: () => number };
 
@@ -154,14 +167,21 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
     const pages = options.pages as PagesWiring;
     const at = now();
     const listed = pages.store.list(options.guest(), at).map(({ key, ...one }) => ({ ...one, src: pageAddress(key) }));
-    return reply.header("cache-control", "no-store").send({ drafts: listed.filter((one) => one.state === "draft"), kept: listed.filter((one) => one.state === "kept"), days: 7 });
+    if (pages.folders !== true) return reply.header("cache-control", "no-store").send({ drafts: listed.filter((one) => one.state === "draft"), kept: listed.filter((one) => one.state === "kept"), days: 7 });
+    const homeOf = (one: (typeof listed)[number]) => {
+      const found = pages.store.find(one.state, one.from, one.id, at);
+      return found === null ? null : one.state === "kept" ? { folder: found.folder ?? guessOf(found) } : { guess: guessOf(found) };
+    };
+    const homed = listed.map((one) => ({ ...one, ...homeOf(one) }));
+    return reply.header("cache-control", "no-store").send({ drafts: homed.filter((one) => one.state === "draft"), kept: homed.filter((one) => one.state === "kept"), days: 7, folders: wallFolders.map((folder) => ({ id: folder.id, title: folder.title })) });
   });
 
   app.post("/keep", { bodyLimit: smallBody, attachValidation: true, schema: { body: keepSchema } }, async (request, reply) => {
     const pages = options.pages as PagesWiring;
     if (request.validationError !== undefined) return reply.code(400).send({ error: "Keep takes {} for the page on the wall now, or a draft's from and id", problems: errorLines(formatErrors(request)) });
-    const body = (request.body ?? {}) as { from?: Sender; id?: string };
+    const body = (request.body ?? {}) as { from?: Sender; id?: string; folder?: string };
     if ((body.from === undefined) !== (body.id === undefined)) return reply.code(400).send({ error: "Keep takes {} for the page on the wall now, or a draft's from and id" });
+    if (body.folder !== undefined && pages.folders !== true) return reply.code(400).send(foldersOff);
     const target = body.from === undefined || body.id === undefined ? null : { from: body.from, id: body.id };
     if (request.caller === "wall" && target !== null) return reply.code(403).send(wallKeepsShowing);
     const at = now();
@@ -176,14 +196,28 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
       if (draft === null) return reply.code(404).send(noSuchDraft);
       if (guest && draft.page.private) return reply.code(403).send(pagePrivateInGuest);
     }
-    const kept = await pages.store.keep(target, at);
+    const kept = await pages.store.keep(target, at, body.folder);
     if ("refused" in kept) {
       if (kept.refused === "full") return reply.code(409).send(tooManyPagesKept);
       if (kept.refused === "not saved") return reply.code(500).send(pageNotSaved);
       if (kept.refused === "unreadable") return reply.code(503).send(pagesUnreadable);
       return reply.code(409).send(target === null ? noPageShowing : noSuchDraft);
     }
-    return { kept: { from: kept.kept.from, id: kept.kept.id }, count: kept.count, replaced: kept.replaced, already: kept.already };
+    return { kept: { from: kept.kept.from, id: kept.kept.id }, count: kept.count, replaced: kept.replaced, already: kept.already, ...(pages.folders === true ? { folder: folderNamed(kept.kept.folder ?? guessOf(kept.kept)) } : {}) };
+  });
+
+  app.post("/folder", { bodyLimit: smallBody, attachValidation: true, schema: { body: folderSchema } }, async (request, reply) => {
+    const pages = options.pages as PagesWiring;
+    if (pages.folders !== true) return reply.code(404).send(foldersOff);
+    if (request.validationError !== undefined) return reply.code(400).send({ error: "Folder takes a kept page's from and id, and the folder it goes in", problems: errorLines(formatErrors(request)) });
+    const body = request.body as { from: Sender; id: string; folder: string };
+    const one = pages.store.find("kept", body.from, body.id, now());
+    if (one === null) return reply.code(404).send(noSuchKeptPage);
+    if (options.guest() && one.page.private) return reply.code(403).send(pagePrivateInGuest);
+    const moved = await pages.store.refile(body.from, body.id, body.folder);
+    if ("refused" in moved) return moved.refused === "unknown" ? reply.code(404).send(noSuchKeptPage) : moved.refused === "unreadable" ? reply.code(503).send(pagesUnreadable) : reply.code(500).send(pageNotSaved);
+    app.log.info({ canvas: { refiled: body.folder, from: body.from, id: body.id } }, "a kept page was put in another folder");
+    return { kept: { from: body.from, id: body.id }, folder: folderNamed(body.folder) };
   });
 
   app.post("/forget", { bodyLimit: smallBody, attachValidation: true, schema: { body: pickSchema } }, async (request, reply) => {

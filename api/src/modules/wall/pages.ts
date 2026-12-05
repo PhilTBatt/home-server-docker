@@ -78,6 +78,64 @@ export const wallPages: readonly WallPage[] = [
   { id: "trainmap", title: "Train on the map", say: ["show me the train on the map", "show me where the train is", "show me the train route"] },
 ];
 
+export type FolderSection = { name: string; say: readonly string[]; ids: readonly string[] };
+export type WallFolder = { id: string; title: string; say: readonly string[]; sections: readonly FolderSection[] };
+
+export const wallFolders: readonly WallFolder[] = [
+  {
+    id: "folderday",
+    title: "Your day",
+    say: ["show me the your day folder", "open the your day folder", "show me the day pages"],
+    sections: [
+      { name: "Trains", say: ["show me the train pages", "show me the travel pages"], ids: ["train", "commute", "departures", "trainrun", "traindiagram", "trainmap", "railradar", "trams", "map", "reach"] },
+      { name: "Weather", say: ["show me the weather pages"], ids: ["weather", "sky"] },
+      { name: "Plans", say: ["show me the plans pages"], ids: ["calendar", "reminder", "daymap", "goodnight"] },
+      { name: "Mail", say: ["show me the mail pages"], ids: ["mail"] },
+      { name: "Me", say: [], ids: ["remember", "wrapped", "playtime", "projects", "notebook"] },
+      { name: "Fun", say: ["show me the fun pages"], ids: ["music", "party"] },
+    ],
+  },
+  {
+    id: "folderserver",
+    title: "Server",
+    say: ["show me the server folder", "open the server folder", "show me the server pages"],
+    sections: [
+      { name: "Health", say: ["show me the health pages"], ids: ["server", "health", "memory", "diagnostics", "alerts", "window"] },
+      { name: "Security", say: ["show me the security pages"], ids: ["security", "connections", "backup"] },
+      { name: "Code", say: ["show me the code pages"], ids: ["code", "github", "growth", "mission"] },
+    ],
+  },
+  {
+    id: "folderjarvis",
+    title: "Jarvis",
+    say: ["show me the jarvis folder", "open the jarvis folder", "show me the jarvis pages", "show me your pages"],
+    sections: [{ name: "Jarvis", say: [], ids: ["how", "brain", "timeline", "today", "modes", "mum", "pages", "sets", "built", "canvas", "claudepage"] }],
+  },
+  {
+    id: "folderhouse",
+    title: "Around the house",
+    say: ["show me the around the house folder", "open the house folder", "show me the house folder", "show me the house pages"],
+    sections: [
+      { name: "Devices", say: ["show me the device pages", "show me the devices pages"], ids: ["phone", "network", "devices", "explorer", "wifi"] },
+      { name: "House", say: [], ids: ["house", "room"] },
+      { name: "Media", say: ["show me the media pages"], ids: ["media", "library"] },
+      { name: "Extras", say: ["show me the extras pages"], ids: ["football", "deals", "dealwatch"] },
+    ],
+  },
+  {
+    id: "foldersettings",
+    title: "Settings",
+    say: ["show me the settings folder", "open the settings folder", "show me the settings pages", "show me the settings"],
+    sections: [
+      { name: "Switches", say: [], ids: ["switches"] },
+      { name: "Volumes", say: [], ids: [] },
+      { name: "Routines", say: [], ids: [] },
+      { name: "Scheduled", say: [], ids: [] },
+      { name: "What the hub knows", say: [], ids: [] },
+    ],
+  },
+];
+
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
 export const openOnlyPages: readonly string[] = ["brain", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];

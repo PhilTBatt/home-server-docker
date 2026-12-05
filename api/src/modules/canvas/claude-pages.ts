@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { refusals } from "./box.js";
 import type { Envelope, PageBody } from "./checks.js";
+import { isFolderId } from "../wall/folders.js";
 import { idPattern, limits, linePattern, pageMessages, pageTypes, screens, senders, sourceUrlPattern, type Sender } from "./format.js";
 
 export const pagesFolder = "/data/canvas/pages";
@@ -18,12 +19,13 @@ export const pageStates = ["draft", "kept"] as const;
 
 export type PageState = (typeof pageStates)[number];
 export type Page = Envelope & { kind: "page"; body: PageBody };
-export type Stored = { state: PageState; from: Sender; id: string; made: number; keptAt: number | null; key: string; page: Page };
+export type Stored = { state: PageState; from: Sender; id: string; made: number; keptAt: number | null; key: string; page: Page; folder?: string };
 export type Showing = { state: PageState; from: Sender; id: string; key: string; at: number; ms: number };
 export type Listed = { state: PageState; from: Sender; id: string; title: string; type: string; summary: string; sources: { title: string; url: string }[]; steps: number | null; messages: string[]; showOn: string[]; seconds: number; private: boolean; made: string; keptAt: string | null; goesAt: string | null; key: string };
 export type PutResult = { key: string; replaced: boolean; dropped: number } | { refused: "not saved" | "unreadable" };
 export type KeepResult = { kept: Stored; count: number; replaced: boolean; already: boolean } | { refused: "nothing" | "full" | "not saved" | "unreadable" };
 export type ForgetResult = { forgot: Stored; count: number } | { refused: "unknown" | "not saved" | "unreadable" };
+export type RefileResult = { refiled: Stored } | { refused: "unknown" | "not saved" | "unreadable" };
 export type PagesLog = (facts: Record<string, number | string>, line: string) => void;
 
 export type ClaudePages = {
@@ -33,7 +35,8 @@ export type ClaudePages = {
   byKey(key: string, now: number): Stored | null;
   find(state: PageState, from: Sender, id: string, now: number): Stored | null;
   list(guest: boolean, now: number): Listed[];
-  keep(target: { from: Sender; id: string } | null, now: number): Promise<KeepResult>;
+  keep(target: { from: Sender; id: string } | null, now: number, folder?: string): Promise<KeepResult>;
+  refile(from: Sender, id: string, folder: string): Promise<RefileResult>;
   forget(state: PageState, from: Sender, id: string): Promise<ForgetResult>;
   tidy(now: number): Promise<number>;
   show(state: PageState, from: Sender, id: string, now: number): Stored | null;
@@ -100,16 +103,17 @@ export function readStored(text: string, name: string): Stored | null {
   } catch {
     return null;
   }
-  if (!isObject(value) || !onlyKeys(value, ["version", "state", "from", "id", "made", "key", "page"], ["keptAt"])) return null;
-  const { state, from, id, made, keptAt, key, page } = value;
+  if (!isObject(value) || !onlyKeys(value, ["version", "state", "from", "id", "made", "key", "page"], ["keptAt", "folder"])) return null;
+  const { state, from, id, made, keptAt, key, page, folder } = value;
   if (value.version !== 1 || state !== named[1] || from !== named[2] || id !== named[3]) return null;
   if (typeof made !== "string" || !timeRule.test(made) || !Number.isFinite(Date.parse(made))) return null;
   if (state === "kept" ? typeof keptAt !== "string" || !timeRule.test(keptAt) || !Number.isFinite(Date.parse(keptAt)) : keptAt !== undefined) return null;
   if (typeof key !== "string" || !keyPattern.test(key)) return null;
+  if (folder !== undefined && (state !== "kept" || !isFolderId(folder))) return null;
   if (pageShapeProblem(page) !== null) return null;
   const shaped = page as Page;
   if (shaped.from !== from || shaped.id !== id) return null;
-  return { state: state as PageState, from: from as Sender, id: id as string, made: Date.parse(made), keptAt: typeof keptAt === "string" ? Date.parse(keptAt) : null, key, page: shaped };
+  return { state: state as PageState, from: from as Sender, id: id as string, made: Date.parse(made), keptAt: typeof keptAt === "string" ? Date.parse(keptAt) : null, key, page: shaped, ...(typeof folder === "string" ? { folder } : {}) };
 }
 
 export function fileOf(state: PageState, from: Sender, id: string): string {
@@ -117,7 +121,7 @@ export function fileOf(state: PageState, from: Sender, id: string): string {
 }
 
 function textOf(one: Stored): string {
-  return `${JSON.stringify({ version: 1, state: one.state, from: one.from, id: one.id, made: new Date(one.made).toISOString(), ...(one.keptAt === null ? {} : { keptAt: new Date(one.keptAt).toISOString() }), key: one.key, page: one.page })}\n`;
+  return `${JSON.stringify({ version: 1, state: one.state, from: one.from, id: one.id, made: new Date(one.made).toISOString(), ...(one.keptAt === null ? {} : { keptAt: new Date(one.keptAt).toISOString() }), key: one.key, page: one.page, ...(one.folder === undefined ? {} : { folder: one.folder }) })}\n`;
 }
 
 export function newKey(): string {
@@ -237,7 +241,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         .sort((one, other) => (one.state === other.state ? (other.keptAt ?? other.made) - (one.keptAt ?? one.made) : one.state === "draft" ? -1 : 1))
         .map(listedOf);
     },
-    keep: (target, now) =>
+    keep: (target, now, home) =>
       inTurn(async (): Promise<KeepResult> => {
         const pages = await loaded();
         if (pages === null) return { refused: "unreadable" };
@@ -251,7 +255,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         const before = pages.find((one) => same(one, "kept", from, id));
         const keptCount = pages.filter((one) => one.state === "kept").length;
         if (before === undefined && keptCount >= mostKept) return { refused: "full" };
-        const kept: Stored = { ...draft, state: "kept", keptAt: now };
+        const kept: Stored = { ...draft, state: "kept", keptAt: now, ...((home ?? before?.folder) === undefined ? {} : { folder: home ?? before?.folder }) };
         if (!(await write(kept))) return { refused: "not saved" };
         await unlink(draft);
         stored = [kept, ...pages.filter((one) => one !== draft && one !== before)];
@@ -259,6 +263,18 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         const count = stored.filter((one) => one.state === "kept").length;
         options.log?.({ event: "kept", count }, "a page was kept");
         return { kept, count, replaced: before !== undefined, already: false };
+      }),
+    refile: (from, id, home) =>
+      inTurn(async (): Promise<RefileResult> => {
+        const pages = await loaded();
+        if (pages === null) return { refused: "unreadable" };
+        const one = pages.find((other) => same(other, "kept", from, id));
+        if (one === undefined) return { refused: "unknown" };
+        const refiled: Stored = { ...one, folder: home };
+        if (!(await write(refiled))) return { refused: "not saved" };
+        stored = pages.map((other) => (other === one ? refiled : other));
+        options.log?.({ event: "refiled" }, "a kept page was put in another folder");
+        return { refiled };
       }),
     forget: (state, from, id) =>
       inTurn(async (): Promise<ForgetResult> => {

@@ -4091,6 +4091,23 @@ dialog::backdrop {
   gap: 8px;
 }
 
+.cpg-folders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cpg-ask {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.cpg-guess {
+  border-color: var(--accent);
+}
+
 .deliveries-list {
   list-style: none;
   margin: 10px 0 0;

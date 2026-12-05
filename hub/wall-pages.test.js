@@ -92,3 +92,101 @@ test("with every page switched on and every kept page used, the map is still dra
   assert.equal(isPageMap({ ...tooMany, pages: tooMany.pages.slice(0, mapMost) }), true);
   assert.ok(pageMapView(map()).panels.every((panel) => !panel.compact), "a map that fits the board's rows keeps them");
 });
+
+/**
+ * @returns {{ id: string, title: string, sections: { name: string, ids: string[] }[] }[]}
+ */
+function foldersInPagesTs() {
+  const text = readFileSync(new URL("../api/src/modules/wall/pages.ts", import.meta.url), "utf8");
+  const block = text.slice(text.indexOf("export const wallFolders"), text.indexOf("export const pageIds"));
+  return block
+    .split(/\n {4}id: /)
+    .slice(1)
+    .map((chunk) => ({
+      id: /^"([a-z]+)"/.exec(chunk)?.[1] ?? "",
+      title: /title: "([^"]+)"/.exec(chunk)?.[1] ?? "",
+      sections: [...chunk.matchAll(/\{ name: "([^"]+)", say: \[[^\]]*\], ids: \[([^\]]*)\] \}/g)].map((found) => ({ name: found[1], ids: [...found[2].matchAll(/"([a-z]+)"/g)].map((one) => one[1]) })),
+    }));
+}
+
+/**
+ * @param {string | null} open
+ * @param {string[]} [ids]
+ * @returns {import("./wall-pages.js").PageMap}
+ */
+function folderMapOf(open, ids) {
+  const folders = foldersInPagesTs();
+  const shown = ids ?? folders.flatMap((folder) => folder.sections.flatMap((section) => section.ids));
+  const tiles = folders.flatMap((folder) => folder.sections.flatMap((section) => section.ids.filter((id) => shown.includes(id)).map((id) => ({ id, folder: folder.id, section: section.name }))));
+  return {
+    kind: "pages",
+    guest: false,
+    hidden: 0,
+    open,
+    folders: folders.map((folder) => ({ id: folder.id, title: folder.title, say: `show me the ${folder.title.toLowerCase()} pages`, count: tiles.filter((tile) => tile.folder === folder.id).length, sections: folder.sections.map((section) => ({ name: section.name, say: null, count: tiles.filter((tile) => tile.folder === folder.id && tile.section === section.name).length })) })),
+    pages: open === null ? [] : tiles.filter((tile) => tile.folder === open).map((tile) => ({ id: tile.id, title: `The ${tile.id} page`, say: `show me the ${tile.id}`, full: true, private: false, section: tile.section })),
+  };
+}
+
+test("with folders, the map of maps shows the folders first, each with its sections and how many pages, and none of the pages", () => {
+  const top = folderMapOf(null);
+  assert.equal(isPageMap(top), true);
+  const view = pageMapView(top);
+  assert.deepEqual(view.panels.map((panel) => panel.name), ["Your day", "Server", "Jarvis", "Around the house", "Settings"]);
+  assert.deepEqual(view.panels.map((panel) => panel.tone), ["yellow", "mint", "accent", "purple", "blue"]);
+  const day = view.panels[0];
+  assert.equal(day.count, `${top.folders?.[0].count} pages`);
+  assert.deepEqual(day.tiles.map((tile) => tile.title), ["Trains", "Weather", "Plans", "Mail", "Me", "Fun"]);
+  const settings = view.panels[4];
+  assert.deepEqual(settings.tiles.map((tile) => [tile.title, tile.status]), [["Switches", "1 page"]], "a section with no pages yet isn't drawn");
+  assert.ok(view.panels.every((panel) => panel.tiles.every((tile) => !tile.here && tile.kind === "full")));
+  assert.match(view.summary, /^5 folders · \d+ pages$/);
+  assert.ok(Math.max(...view.panels.map((panel) => panel.y + panel.height)) <= mapBottom);
+  const empty = pageMapView({ ...top, folders: top.folders?.map((folder) => (folder.id === "foldersettings" ? { ...folder, count: 0, sections: folder.sections.map((section) => ({ ...section, count: 0 })) } : folder)) });
+  assert.ok(!empty.panels.some((panel) => panel.name === "Settings"), "a folder with nothing switched on isn't drawn at the top");
+});
+
+test("an open folder shows only its own pages, a panel for each section with pages, and says which folder it is", () => {
+  const server = folderMapOf("folderserver");
+  assert.equal(isPageMap(server), true);
+  const view = pageMapView(server);
+  assert.deepEqual(view.panels.map((panel) => panel.name), ["Health", "Security", "Code"]);
+  assert.ok(view.panels.every((panel) => panel.tone === "mint"));
+  assert.deepEqual(view.panels[0].tiles.map((tile) => tile.id), ["server", "health", "memory", "diagnostics", "alerts", "window"]);
+  assert.match(view.summary, /^Server · 13 pages · 13 full pages$/);
+  const jarvis = pageMapView(folderMapOf("folderjarvis"));
+  assert.equal(jarvis.panels.flatMap((panel) => panel.tiles).find((tile) => tile.id === "pages")?.here, true, "the map of maps is in the Jarvis folder, and says you're here");
+  const nothing = pageMapView(folderMapOf("folderday", ["server"]));
+  assert.deepEqual(nothing.panels, []);
+  assert.match(nothing.note, /^Nothing in this folder is switched on just now\./);
+});
+
+test("a folder map is checked before it's drawn: a page from another folder, a folder that isn't listed or pages at the top are refused", () => {
+  const server = folderMapOf("folderserver");
+  const top = folderMapOf(null);
+  for (const bad of [
+    { ...server, pages: [...server.pages, { id: "train", title: "Your trains", say: null, full: true, private: false, section: "Trains" }] },
+    { ...server, open: "foldernowhere" },
+    { ...top, pages: server.pages },
+    { ...server, folders: undefined },
+    { ...server, folders: [...(server.folders ?? []), ...(server.folders ?? [])] },
+    { ...top, folders: top.folders?.map((folder) => ({ ...folder, count: -1 })) },
+    { ...top, folders: top.folders?.map((folder) => ({ ...folder, title: "" })) },
+    { ...map(), pages: map().pages.map((page) => ({ ...page, section: "Trains" })) },
+  ]) assert.equal(isPageMap(bad), false, JSON.stringify(bad).slice(0, 120));
+});
+
+test("with folders, every folder with every page switched on and all twelve kept pages in it still fits a screen", () => {
+  const folders = foldersInPagesTs();
+  assert.equal(folders.length, 5);
+  const kept = pageGroups.find((group) => group.name === "Pages Jarvis made")?.ids.filter((id) => id !== "built") ?? [];
+  for (const folder of folders) {
+    const one = folderMapOf(folder.id);
+    const withKept = { ...one, pages: [...one.pages, ...kept.map((id) => ({ id, title: `The ${id} page`, say: `show me the ${id} page`, full: true, private: false, section: folder.sections[0].name }))] };
+    assert.ok(withKept.pages.length <= mapMost, `${folder.title}: ${withKept.pages.length} pages`);
+    assert.equal(isPageMap(withKept), true, folder.title);
+    const view = pageMapView(withKept);
+    assert.ok(Math.max(...view.panels.map((panel) => panel.y + panel.height)) <= mapBottom, `${folder.title} stays clear of the key`);
+    assert.equal(view.panels.flatMap((panel) => panel.tiles).length, withKept.pages.length, `${folder.title}: every page has its tile`);
+  }
+});

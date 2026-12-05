@@ -227,8 +227,10 @@ export async function projectorPower(token: string | null, on: boolean, signal: 
 const pageIdPattern = /^[a-z]{1,20}$/;
 const sayPattern = /^[a-z][a-z' ]{2,60}[a-z]$/;
 
+export const mostWallPages = 120;
+
 export function readWallPages(fields: Record<string, unknown>): WallPageWords[] | null {
-  if (!Array.isArray(fields.pages) || fields.pages.length > 50) return null;
+  if (!Array.isArray(fields.pages) || fields.pages.length > mostWallPages) return null;
   const pages: WallPageList = [];
   for (const page of fields.pages as unknown[]) {
     if (typeof page !== "object" || page === null) return null;

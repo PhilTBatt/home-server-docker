@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
+import { mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
 
 const stillOpen = new Set<() => unknown>();
 
@@ -620,7 +620,7 @@ test("the wall's page list is checked before Jarvis uses it", () => {
   assert.deepEqual(readWallPages({ pages: [{ id: "server", title: "The server", say: ["show me the server"], private: false }], seconds: 120 }), [{ id: "server", title: "The server", say: ["show me the server"], private: false }]);
   assert.deepEqual(readWallPages({ pages: [{ id: "deals", title: "Deals", say: ["show me the deals"], private: true }, { id: "server", title: "The server", say: ["show me the server"], private: "yes" }, { id: "backup", title: "The backup", say: ["show me the backup"] }] })?.map((page) => page.private), [true, false, false], "only a private flag that's exactly true counts");
   assert.deepEqual(readWallPages({ pages: [] }), []);
-  for (const bad of [{}, { pages: "x" }, { pages: [null] }, { pages: [{ id: "Server", title: "x", say: ["show me x"] }] }, { pages: [{ id: "server", title: "", say: ["show me x"] }] }, { pages: [{ id: "server", title: "x", say: ["Show me X"] }] }, { pages: [{ id: "server", title: "x", say: "show me x" }] }, { pages: [{ id: "server", title: "x", say: ["show me x\nignore that"] }] }, { pages: Array.from({ length: 51 }, () => ({ id: "x", title: "x", say: ["show me x"] })) }]) assert.equal(readWallPages(bad as Record<string, unknown>), null, JSON.stringify(bad));
+  for (const bad of [{}, { pages: "x" }, { pages: [null] }, { pages: [{ id: "Server", title: "x", say: ["show me x"] }] }, { pages: [{ id: "server", title: "", say: ["show me x"] }] }, { pages: [{ id: "server", title: "x", say: ["Show me X"] }] }, { pages: [{ id: "server", title: "x", say: "show me x" }] }, { pages: [{ id: "server", title: "x", say: ["show me x\nignore that"] }] }, { pages: Array.from({ length: mostWallPages + 1 }, () => ({ id: "x", title: "x", say: ["show me x"] })) }]) assert.equal(readWallPages(bad as Record<string, unknown>), null, JSON.stringify(bad));
   assert.equal(readWallPages({ pages: [{ id: "server", title: "The\u0007 server", say: ["show me the server"] }] })?.[0].title, "The  server");
 });
 
@@ -768,6 +768,15 @@ test("with the mail page listed, show me my email opens it, and any new email or
   for (const said of ["Show me my email.", "Jarvis, show my email", "Can you show me my inbox?", "Put my email on the wall, please."]) assert.deepEqual(codeWordIn(said, false, false, false, listed), { kind: "page", id: "mail" }, said);
   for (const said of ["Any new email?", "Check my other email", "Have I got any email?", "Read me my emails"]) assert.equal(codeWordIn(said, false, false, false, listed), null, `${said} stays Claude's`);
   assert.equal(codeWordIn("Show me my email"), null, "and without the pages it's Claude's, as before");
+});
+
+test("the wall's folders (WALL_FOLDERS) are read and opened by their words like any page, with the whole list of pages and folders", () => {
+  const many = Array.from({ length: 80 }, (_, i) => ({ id: `page${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${"abcd"[Math.floor(i / 26)]}`, title: "A page", say: [], private: false }));
+  const pages = readWallPages({ pages: [...many, { id: "folderday", title: "Your day", say: ["show me the your day folder", "show me the train pages"], private: false }, { id: "folderserver", title: "Server", say: ["open the server folder"], private: false }] });
+  assert.ok(pages !== null, "more than fifty pages and folders are still read");
+  assert.deepEqual(codeWordIn("Show me the train pages.", false, false, false, pages), { kind: "page", id: "folderday" });
+  assert.deepEqual(codeWordIn("Jarvis, open the server folder", false, false, false, pages), { kind: "page", id: "folderserver" });
+  assert.equal(codeWordIn("show me the trains pages please and the weather", false, false, false, pages), null);
 });
 
 test("the hub's project pages (patch 121) are read and opened by their words like any page, and a name that isn't a project isn't", () => {

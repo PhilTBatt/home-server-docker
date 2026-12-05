@@ -509,3 +509,41 @@ test("the hub's own policy frames only the sandbox's origin, as box-policy.ts sa
   assert.equal(/path_regexp (\S+)/.exec(sandboxSite)?.[1], `^/p/${keyPattern.source.slice(1)}`, "Caddy passes on exactly the API's key shape");
   assert.equal(hubOrigin, "https://hub.home");
 });
+
+test("with WALL_FOLDERS on, Keep takes the folder Phil picks, the list gives Jarvis's guess for a draft and each kept page's folder, and a kept page can be moved", async () => {
+  const { app, folder } = await built({ ...on, WALL_FOLDERS: "on" });
+  await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page({ id: "train-page", title: "Next trains" }, { summary: "Trains from the station." }) });
+  await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page({ id: "odd-page", title: "A good page" }) });
+  const listed = (await app.inject({ method: "GET", url: "/canvas/pages", headers: hub })).json();
+  assert.deepEqual(listed.folders.map((one: { id: string }) => one.id), ["folderday", "folderserver", "folderjarvis", "folderhouse", "foldersettings"]);
+  assert.deepEqual(listed.drafts.map((one: { id: string; guess: string }) => [one.id, one.guess]).sort(), [["odd-page", "folderhouse"], ["train-page", "folderday"]]);
+  const picked = await app.inject({ method: "POST", url: "/canvas/pages/keep", headers: hub, payload: { from: "claude-code", id: "train-page", folder: "folderserver" } });
+  assert.deepEqual([picked.statusCode, picked.json().folder], [200, { id: "folderserver", title: "Server" }]);
+  const guessed = await app.inject({ method: "POST", url: "/canvas/pages/keep", headers: hub, payload: { from: "claude-code", id: "odd-page" } });
+  assert.deepEqual(guessed.json().folder, { id: "folderhouse", title: "Around the house" }, "kept with no folder picked, it gets the guess");
+  const kept = (await app.inject({ method: "GET", url: "/canvas/pages", headers: hub })).json().kept;
+  assert.deepEqual(kept.map((one: { id: string; folder: string }) => [one.id, one.folder]).sort(), [["odd-page", "folderhouse"], ["train-page", "folderserver"]]);
+  const files = await readdir(folder);
+  const saved = JSON.parse(await readFile(join(folder, files.find((name) => name.includes("train-page")) as string), "utf8"));
+  assert.equal(saved.folder, "folderserver", "a picked folder is saved with the page");
+  assert.equal("folder" in JSON.parse(await readFile(join(folder, files.find((name) => name.includes("odd-page")) as string), "utf8")), false, "a guess isn't saved, so an older kept page gets it too");
+  const moved = await app.inject({ method: "POST", url: "/canvas/pages/folder", headers: hub, payload: { from: "claude-code", id: "odd-page", folder: "folderday" } });
+  assert.deepEqual([moved.statusCode, moved.json().folder.id], [200, "folderday"]);
+  assert.equal((await app.inject({ method: "GET", url: "/canvas/pages", headers: hub })).json().kept.find((one: { id: string }) => one.id === "odd-page").folder, "folderday");
+  for (const bad of [{ from: "claude-code", id: "odd-page", folder: "nowhere" }, { from: "claude-code", id: "odd-page" }]) assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/folder", headers: hub, payload: bad })).statusCode, 400, JSON.stringify(bad));
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/folder", headers: hub, payload: { from: "claude-code", id: "nope", folder: "folderday" } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/folder", headers: wall, payload: { from: "claude-code", id: "odd-page", folder: "folderday" } })).statusCode, 401, "the wall's token doesn't reach it");
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/keep", headers: hub, payload: { from: "claude-code", id: "odd-page", folder: "nowhere" } })).statusCode, 400);
+});
+
+test("with WALL_FOLDERS off, the page list has no folders and Keep refuses one", async () => {
+  const { app } = await built();
+  await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page() });
+  const listed = (await app.inject({ method: "GET", url: "/canvas/pages", headers: hub })).json();
+  assert.deepEqual(Object.keys(listed).sort(), ["days", "drafts", "kept"]);
+  assert.equal("guess" in listed.drafts[0], false);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/keep", headers: hub, payload: { from: "claude-code", id: "good-page", folder: "folderday" } })).statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/pages/folder", headers: hub, payload: { from: "claude-code", id: "good-page", folder: "folderday" } })).statusCode, 404);
+  const kept = await app.inject({ method: "POST", url: "/canvas/pages/keep", headers: hub, payload: { from: "claude-code", id: "good-page" } });
+  assert.equal("folder" in kept.json(), false);
+});

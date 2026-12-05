@@ -32,3 +32,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05 JARVIS_INSTANT_LINES: My short everyday lines, like Done and Looking that up, play straight away now, with no wait.
 - 2026-12-05 JARVIS_PHRASES: Ask me what you can say, and I'll give you a few, with the full list on your phone.
 - 2026-12-05 JARVIS_THAT: After I answer, say "send that to my phone", "put that on the wall" or "save that to the brain", and that is my last answer.
+- 2026-12-05 JARVIS_WALL_PAGES: With the hub's folders on, the wall's pages are in five folders: say show me the train pages or open the server folder, and keeping a page asks which folder it goes in.

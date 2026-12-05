@@ -4,14 +4,19 @@ import { answerFor, createPageFrame, frameScale, framesHere, isShownPage, kindNa
 /**
  * @typedef {import("./claude-page.js").ShownPage} ShownPage
  * @typedef {import("./claude-page.js").SourceLink} SourceLink
- * @typedef {ShownPage & { made: string, keptAt: string | null, goesAt: string | null, showOn: string[] }} ListedPage
- * @typedef {{ drafts: ListedPage[], kept: ListedPage[], dropped: number }} PageList
+ * @typedef {ShownPage & { made: string, keptAt: string | null, goesAt: string | null, showOn: string[], folder?: string, guess?: string }} ListedPage
+ * @typedef {{ id: string, title: string }} Folder
+ * @typedef {{ drafts: ListedPage[], kept: ListedPage[], dropped: number, folders?: Folder[] | null }} PageList
+ * @typedef {Folder & { pages: ListedPage[] }} FolderGroup
+ * @typedef {Folder & { guess: boolean }} FolderChoice
  * @typedef {{ key: string, page: ListedPage, title: string, line: string, summary: string, links: SourceLink[], keep: boolean, show: boolean }} PageRow
  */
 
 export const dayMs = 86_400_000;
 
-const listedOnly = ["made", "keptAt", "goesAt", "showOn"];
+const listedOnly = ["made", "keptAt", "goesAt", "showOn", "folder", "guess"];
+const folderIdShape = /^[a-z]{1,20}$/;
+export const mostFolders = 8;
 const timeShape = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 /**
@@ -34,7 +39,9 @@ export function readListedPage(value, state) {
   if (!isShownPage(shown) || shown.state !== state) return null;
   if (typeof one.made !== "string" || !timeOrNull(one.made) || !timeOrNull(one.keptAt) || !timeOrNull(one.goesAt)) return null;
   if (!Array.isArray(one.showOn) || !one.showOn.every((screen) => screen === "wall" || screen === "phone")) return null;
-  return { ...shown, made: one.made, keptAt: /** @type {string | null} */ (one.keptAt), goesAt: /** @type {string | null} */ (one.goesAt), showOn: /** @type {string[]} */ (one.showOn) };
+  if (one.folder !== undefined && (state !== "kept" || typeof one.folder !== "string" || !folderIdShape.test(one.folder))) return null;
+  if (one.guess !== undefined && (state !== "draft" || typeof one.guess !== "string" || !folderIdShape.test(one.guess))) return null;
+  return { ...shown, made: one.made, keptAt: /** @type {string | null} */ (one.keptAt), goesAt: /** @type {string | null} */ (one.goesAt), showOn: /** @type {string[]} */ (one.showOn), ...(typeof one.folder === "string" ? { folder: one.folder } : {}), ...(typeof one.guess === "string" ? { guess: one.guess } : {}) };
 }
 
 /**
@@ -45,11 +52,52 @@ export function readPageList(body) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const fields = /** @type {Record<string, unknown>} */ (body);
   if (!Array.isArray(fields.drafts) || !Array.isArray(fields.kept) || fields.drafts.length > 30 || fields.kept.length > 30) return null;
+  const folders = readFolders(fields.folders);
+  if (folders === undefined) return null;
   const drafts = fields.drafts.map((one) => readListedPage(one, "draft"));
   const kept = fields.kept.map((one) => readListedPage(one, "kept"));
   /** @type {(one: ListedPage | null) => one is ListedPage} */
   const good = (one) => one !== null;
-  return { drafts: drafts.filter(good), kept: kept.filter(good), dropped: [...drafts, ...kept].filter((one) => one === null).length };
+  return { drafts: drafts.filter(good), kept: kept.filter(good), dropped: [...drafts, ...kept].filter((one) => one === null).length, folders };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {Folder[] | null | undefined}
+ */
+export function readFolders(value) {
+  if (value === undefined) return null;
+  if (!Array.isArray(value) || value.length === 0 || value.length > mostFolders) return undefined;
+  /** @type {Folder[]} */
+  const folders = [];
+  for (const one of value) {
+    if (typeof one !== "object" || one === null || Array.isArray(one) || Object.keys(one).length !== 2) return undefined;
+    const { id, title } = /** @type {Record<string, unknown>} */ (one);
+    if (typeof id !== "string" || !folderIdShape.test(id) || typeof title !== "string" || title.length === 0 || title.length > 40 || /[\u0000-\u001f\u007f-\u009f]/.test(title) || folders.some((other) => other.id === id)) return undefined;
+    folders.push({ id, title });
+  }
+  return folders;
+}
+
+/**
+ * @param {PageList} list
+ * @returns {FolderGroup[]}
+ */
+export function keptByFolder(list) {
+  const folders = list.folders ?? [];
+  const known = (/** @type {ListedPage} */ page) => folders.some((folder) => folder.id === page.folder);
+  const groups = folders.map((folder) => ({ ...folder, pages: list.kept.filter((page) => page.folder === folder.id) }));
+  return [...groups, { id: "other", title: "Other", pages: list.kept.filter((page) => !known(page)) }].filter((group) => group.pages.length > 0);
+}
+
+/**
+ * @param {Folder[]} folders
+ * @param {string | undefined} first
+ * @returns {FolderChoice[]}
+ */
+export function folderChoices(folders, first) {
+  const top = folders.find((folder) => folder.id === first);
+  return [...(top === undefined ? [] : [{ ...top, guess: true }]), ...folders.filter((folder) => folder !== top).map((folder) => ({ ...folder, guess: false }))];
 }
 
 /**
@@ -90,7 +138,7 @@ export function listSummary(list) {
  * @returns {string}
  */
 export function actionNote(what, status) {
-  if (status === 200) return what === "keep" ? "Kept." : what === "forget" ? "Forgotten." : "It's on the wall.";
+  if (status === 200) return what === "keep" ? "Kept." : what === "forget" ? "Forgotten." : what === "folder" ? "Moved." : "It's on the wall.";
   if (status === 403) return "Not while guests are here, or that page is private.";
   if (status === 404) return "That page has gone already.";
   if (status === 409) return what === "show" ? "That page was sent for the phone only, so it doesn't go on the wall." : "Thirty pages are kept already: forget one first.";
@@ -120,7 +168,7 @@ export function sourceAnchor(doc, link) {
   return anchor;
 }
 
-const gallery = { list: /** @type {PageList | null} */ (null), note: "", busy: false };
+const gallery = { list: /** @type {PageList | null} */ (null), note: "", busy: false, choosing: /** @type {string | null} */ (null) };
 
 /**
  * @param {string} id
@@ -177,16 +225,18 @@ function openOnPhone(page) {
 }
 
 /**
- * @param {"keep" | "forget" | "show"} what
+ * @param {"keep" | "forget" | "show" | "folder"} what
  * @param {ListedPage} page
+ * @param {string} [folder]
  */
-async function act(what, page) {
+async function act(what, page, folder) {
   if (gallery.busy) return;
+  gallery.choosing = null;
   if (what === "forget" && !confirm(`Forget "${page.title}"? It goes from your ${page.state === "kept" ? "kept pages" : "drafts"} for good.`)) return;
   gallery.busy = true;
   let status = 0;
   try {
-    const body = what === "keep" ? { from: page.from, id: page.id } : { from: page.from, id: page.id, state: page.state };
+    const body = what === "keep" || what === "folder" ? { from: page.from, id: page.id, ...(folder === undefined ? {} : { folder }) } : { from: page.from, id: page.id, state: page.state };
     const response = await fetch(`/api/canvas/pages/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
     status = response.status;
   } catch {
@@ -234,6 +284,31 @@ function draw() {
   part("cpg-summary").textContent = list === null ? "Loading..." : `${listSummary(list)}${gallery.note === "" ? "" : ` ${gallery.note}`}`;
   if (list === null) return;
   const now = Date.now();
+  const folders = list.folders ?? null;
+  const chooser = (/** @type {ListedPage} */ page, /** @type {Folder[]} */ all) => {
+    const box = document.createElement("div");
+    box.className = "cpg-folders";
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Which folder?");
+    const what = page.state === "draft" ? "keep" : "folder";
+    box.append(
+      words("p", "cpg-ask small", page.state === "draft" ? "Which folder does it go in?" : "Which folder should it be in?"),
+      ...folderChoices(all, page.state === "draft" ? page.guess : page.folder).map((choice) => {
+        const one = button(choice.title, () => void act(what, page, choice.id));
+        if (choice.guess) one.classList.add("cpg-guess");
+        return one;
+      }),
+      button("Cancel", () => {
+        gallery.choosing = null;
+        draw();
+      }),
+    );
+    return box;
+  };
+  const choose = (/** @type {string} */ key) => {
+    gallery.choosing = key;
+    draw();
+  };
   const section = (/** @type {string} */ heading, /** @type {ListedPage[]} */ pages) => {
     if (pages.length === 0) return [];
     return [
@@ -248,13 +323,13 @@ function draw() {
         links.append(...row.links.map((link) => sourceAnchor(document, link)));
         const actions = document.createElement("div");
         actions.className = "cpg-actions";
-        actions.append(button("Open", () => openOnPhone(page)), ...(row.keep ? [button("Keep", () => void act("keep", page))] : []), ...(row.show ? [button("Show on the wall", () => void act("show", page))] : []), button("Forget", () => void act("forget", page)));
-        one.append(words("h5", "cpg-title", row.title), words("p", "cpg-line small", row.line), words("p", "cpg-summary", row.summary), ...(row.links.length === 0 ? [] : [links]), actions);
+        actions.append(button("Open", () => openOnPhone(page)), ...(row.keep ? [button("Keep", () => (folders === null ? void act("keep", page) : choose(row.key)))] : []), ...(folders !== null && !row.keep ? [button("Folder", () => choose(row.key))] : []), ...(row.show ? [button("Show on the wall", () => void act("show", page))] : []), button("Forget", () => void act("forget", page)));
+        one.append(words("h5", "cpg-title", row.title), words("p", "cpg-line small", row.line), words("p", "cpg-summary", row.summary), ...(row.links.length === 0 ? [] : [links]), actions, ...(folders !== null && gallery.choosing === row.key ? [chooser(page, folders)] : []));
         return one;
       }),
     ];
   };
-  part("cpg-list").replaceChildren(...section("Drafts", list.drafts), ...section("Kept", list.kept));
+  part("cpg-list").replaceChildren(...section("Drafts", list.drafts), ...(folders === null ? section("Kept", list.kept) : keptByFolder(list).flatMap((group) => section(group.title, group.pages))));
 }
 
 export async function loadClaudePages() {

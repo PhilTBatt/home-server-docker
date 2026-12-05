@@ -20,10 +20,15 @@ export const compactColumns = 4;
 export const compactTileHeight = 36;
 export const compactTileGap = 5;
 export const compactGap = 10;
+export const folderTones = { folderday: "yellow", folderserver: "mint", folderjarvis: "accent", folderhouse: "purple", foldersettings: "blue" };
+export const mostFolders = 8;
+export const mostSections = 8;
 
 /**
- * @typedef {{ id: string, title: string, say: string | null, full: boolean, private: boolean }} MapTile
- * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number }} PageMap
+ * @typedef {{ id: string, title: string, say: string | null, full: boolean, private: boolean, section?: string }} MapTile
+ * @typedef {{ name: string, say: string | null, count: number }} FolderSection
+ * @typedef {{ id: string, title: string, say: string | null, count: number, sections: FolderSection[] }} FolderTile
+ * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number, folders?: FolderTile[], open?: string | null }} PageMap
  * @typedef {{ id: string, title: string, say: string, status: string, kind: "full" | "card", private: boolean, here: boolean }} TileView
  * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, wide: boolean, compact: boolean, tiles: TileView[] }} PanelView
  * @typedef {{ panels: PanelView[], summary: string, note: string }} PageMapView
@@ -39,11 +44,57 @@ function isObject(value) {
 
 /**
  * @param {unknown} value
+ * @returns {boolean}
+ */
+function isCount(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 999;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isSay(value) {
+  return value === null || (typeof value === "string" && value.length <= 60);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isName(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 40;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isFolderTile(value) {
+  return isObject(value) && typeof value.id === "string" && /^[a-z]{1,20}$/.test(value.id) && isName(value.title) && isSay(value.say) && isCount(value.count) && Array.isArray(value.sections) && value.sections.length <= mostSections && value.sections.every((one) => isObject(one) && isName(one.name) && isSay(one.say) && isCount(one.count));
+}
+
+/**
+ * @param {Record<string, unknown>} value
+ * @returns {boolean}
+ */
+function foldersFit(value) {
+  if (value.folders === undefined && value.open === undefined) return Array.isArray(value.pages) && value.pages.every((page) => isObject(page) && page.section === undefined);
+  if (!Array.isArray(value.folders) || value.folders.length > mostFolders || !value.folders.every(isFolderTile)) return false;
+  const folders = /** @type {FolderTile[]} */ (value.folders);
+  if (value.open === null) return Array.isArray(value.pages) && value.pages.length === 0;
+  const open = folders.find((folder) => folder.id === value.open);
+  return open !== undefined && Array.isArray(value.pages) && value.pages.every((page) => isObject(page) && open.sections.some((section) => section.name === page.section));
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is PageMap}
  */
 export function isPageMap(value) {
   return (
     isObject(value) &&
+    foldersFit(value) &&
     value.kind === "pages" &&
     typeof value.guest === "boolean" &&
     typeof value.hidden === "number" &&
@@ -74,40 +125,79 @@ function counted(count, one, many) {
 }
 
 /**
- * @param {PageMap} map
- * @returns {PageMapView}
+ * @param {MapTile} page
+ * @returns {TileView}
  */
-export function pageMapView(map) {
-  const known = new Set(pageGroups.flatMap((group) => group.ids));
-  const groups = [...pageGroups.map((group) => ({ ...group, pages: group.ids.flatMap((id) => map.pages.filter((page) => page.id === id)) })), { name: "Other", tone: "blue", pages: map.pages.filter((page) => !known.has(page.id)) }].filter((group) => group.pages.length > 0);
+function tileOf(page) {
+  return { id: page.id, title: page.title, say: quoted(page.say), status: page.id === "pages" ? "You're here" : page.private ? `${page.full ? "Full page" : "Card"} \u00b7 hidden in guest mode` : page.full ? "Full page" : "Card on the main page", kind: page.full ? "full" : "card", private: page.private, here: page.id === "pages" };
+}
+
+/**
+ * @param {{ name: string, tone: string, tiles: TileView[] }[]} groups
+ * @returns {PanelView[]}
+ */
+function laidOut(groups) {
   const heightOf = (/** @type {number} */ count, wide = false) => (wide ? 46 + Math.ceil(count / wideColumns) * wideTileHeight + (Math.ceil(count / wideColumns) - 1) * tileGap : 46 + Math.ceil(count / 3) * tileHeight + (Math.ceil(count / 3) - 1) * tileGap);
-  /** @type {(page: MapTile) => TileView} */
-  const tileOf = (page) => ({ id: page.id, title: page.title, say: quoted(page.say), status: page.id === "pages" ? "You're here" : page.private ? `${page.full ? "Full page" : "Card"} \u00b7 hidden in guest mode` : page.full ? "Full page" : "Card on the main page", kind: page.full ? "full" : "card", private: page.private, here: page.id === "pages" });
   /** @type {PanelView[]} */
   const panels = [];
   let top = panelTop;
   for (let i = 0; i < groups.length; i += 2) {
     const row = groups.slice(i, i + 2);
     const wide = row.length === 1 && row[0].name === wideGroup;
-    const tallest = Math.max(...row.map((group) => heightOf(group.pages.length, wide)));
+    const tallest = Math.max(...row.map((group) => heightOf(group.tiles.length, wide)));
     row.forEach((group, k) => {
-      panels.push({ wide, compact: false, name: group.name, tone: group.tone, count: counted(group.pages.length, "page", "pages"), x: k === 0 ? 32 : 656, y: top, height: heightOf(group.pages.length, wide), tiles: group.pages.map(tileOf) });
+      panels.push({ wide, compact: false, name: group.name, tone: group.tone, count: counted(group.tiles.length, "page", "pages"), x: k === 0 ? 32 : 656, y: top, height: heightOf(group.tiles.length, wide), tiles: group.tiles });
     });
     top += tallest + panelGap;
   }
-  if (panels.every((panel) => panel.y + panel.height <= mapBottom)) return { panels, ...words(map) };
+  if (panels.every((panel) => panel.y + panel.height <= mapBottom)) return panels;
   const compactHeight = (/** @type {number} */ count) => 42 + Math.ceil(count / compactColumns) * compactTileHeight + (Math.ceil(count / compactColumns) - 1) * compactTileGap;
   const columns = [panelTop, panelTop];
-  return {
-    panels: groups.map((group) => {
-      const k = columns[1] < columns[0] ? 1 : 0;
-      const height = compactHeight(group.pages.length);
-      const panel = { wide: false, compact: true, name: group.name, tone: group.tone, count: counted(group.pages.length, "page", "pages"), x: k === 0 ? 32 : 656, y: columns[k], height, tiles: group.pages.map(tileOf) };
-      columns[k] += height + compactGap;
-      return panel;
-    }),
-    ...words(map),
-  };
+  return groups.map((group) => {
+    const k = columns[1] < columns[0] ? 1 : 0;
+    const height = compactHeight(group.tiles.length);
+    const panel = { wide: false, compact: true, name: group.name, tone: group.tone, count: counted(group.tiles.length, "page", "pages"), x: k === 0 ? 32 : 656, y: columns[k], height, tiles: group.tiles };
+    columns[k] += height + compactGap;
+    return panel;
+  });
+}
+
+/**
+ * @param {string} id
+ * @returns {string}
+ */
+function toneOf(id) {
+  return /** @type {Record<string, string>} */ (folderTones)[id] ?? "blue";
+}
+
+/**
+ * @param {PageMap} map
+ * @param {FolderTile[]} folders
+ * @returns {PageMapView}
+ */
+function folderView(map, folders) {
+  const open = folders.find((folder) => folder.id === map.open) ?? null;
+  const guestPart = map.guest && map.hidden > 0 ? [`${counted(map.hidden, "private page", "private pages")} not shown`] : [];
+  if (open === null) {
+    const shown = folders.filter((folder) => folder.count > 0);
+    const panels = laidOut(shown.map((folder) => ({ name: folder.title, tone: toneOf(folder.id), tiles: folder.sections.filter((section) => section.count > 0).map((section, i) => ({ id: `${folder.id}${i}`, title: section.name, say: quoted(section.say), status: counted(section.count, "page", "pages"), kind: /** @type {const} */ ("full"), private: false, here: false })) }))).map((panel, i) => ({ ...panel, count: counted(shown[i].count, "page", "pages") }));
+    const total = folders.reduce((sum, folder) => sum + folder.count, 0);
+    return { panels, summary: [counted(shown.length, "folder", "folders"), counted(total, "page", "pages"), ...guestPart].join(" \u00b7 "), note: "Every page on the wall, in folders, with the first words that open each folder. Say them to open one, and back to close it; \u201cshow me the pages\u201d comes back here." };
+  }
+  const panels = laidOut(open.sections.map((section) => ({ name: section.name, tone: toneOf(open.id), tiles: map.pages.filter((page) => page.section === section.name).map(tileOf) })).filter((group) => group.tiles.length > 0));
+  const full = map.pages.filter((page) => page.full).length;
+  return { panels, summary: [open.title, counted(map.pages.length, "page", "pages"), counted(full, "full page", "full pages"), ...guestPart].join(" \u00b7 "), note: map.pages.length === 0 ? "Nothing in this folder is switched on just now. \u201cShow me the pages\u201d goes back to every folder." : "The pages in this folder, with the first words that open each. \u201cShow me the pages\u201d goes back to every folder." };
+}
+
+/**
+ * @param {PageMap} map
+ * @returns {PageMapView}
+ */
+export function pageMapView(map) {
+  if (map.folders !== undefined) return folderView(map, map.folders);
+  const known = new Set(pageGroups.flatMap((group) => group.ids));
+  const groups = [...pageGroups.map((group) => ({ ...group, pages: group.ids.flatMap((id) => map.pages.filter((page) => page.id === id)) })), { name: "Other", tone: "blue", pages: map.pages.filter((page) => !known.has(page.id)) }].filter((group) => group.pages.length > 0);
+  return { panels: laidOut(groups.map((group) => ({ name: group.name, tone: group.tone, tiles: group.pages.map(tileOf) }))), ...words(map) };
 }
 
 /**

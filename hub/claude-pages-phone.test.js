@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { actionNote, dayMs, listSummary, pageRow, readListedPage, readPageList, sourceAnchor, whenLine } from "./claude-pages-phone.js";
+import { actionNote, dayMs, folderChoices, keptByFolder, listSummary, mostFolders, pageRow, readFolders, readListedPage, readPageList, sourceAnchor, whenLine } from "./claude-pages-phone.js";
 import { sourceLinks } from "./claude-page.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
@@ -78,4 +78,35 @@ test("the gallery is in the From Claude card, shown only while the features list
   assert.match(phone, /confirm\(`Forget/, "forgetting asks first");
   assert.doesNotMatch(phone, /innerHTML|insertAdjacentHTML|outerHTML|postMessage/);
   assert.match(read("style.css"), /\.cpg-frame \.cp-frame \{[^}]*transform: scale\(var\(--cpg-scale\)\);/);
+});
+
+const folders = [{ id: "folderday", title: "Your day" }, { id: "folderserver", title: "Server" }, { id: "folderhouse", title: "Around the house" }];
+
+test("with folders, the list reads each draft's guess, each kept page's folder and the folders, strictly", () => {
+  const list = readPageList({ drafts: [listed({ guess: "folderhouse" })], kept: [listed({ id: "kept-one", state: "kept", keptAt: made, goesAt: null, folder: "folderserver" })], days: 7, folders });
+  assert.deepEqual(list?.folders, folders);
+  assert.equal(list?.drafts[0].guess, "folderhouse");
+  assert.equal(list?.kept[0].folder, "folderserver");
+  assert.equal(readPageList({ drafts: [], kept: [] })?.folders, null, "no folders when they're off");
+  for (const bad of [[], [{ id: "Folder", title: "x" }], [{ id: "folderday", title: "" }], [{ id: "folderday", title: "Your day", more: 1 }], [folders[0], folders[0]], Array.from({ length: mostFolders + 1 }, (_, i) => ({ id: `folder${"abcdefghij"[i]}`, title: "x" }))]) assert.equal(readFolders(bad), undefined, JSON.stringify(bad));
+  assert.equal(readPageList({ drafts: [], kept: [], folders: "yes" }), null);
+  assert.equal(readListedPage(listed({ folder: "folderday" }), "draft"), null, "a draft has a guess, never a folder");
+  assert.equal(readListedPage(listed({ state: "kept", keptAt: made, goesAt: null, guess: "folderday" }), "kept"), null, "a kept page has a folder, never a guess");
+  assert.equal(readListedPage(listed({ guess: "../x" }), "draft"), null);
+});
+
+test("kept pages are grouped by folder in the folders' order, and Keep offers Jarvis's guess first, then the rest", () => {
+  const kept = (/** @type {string} */ id, /** @type {string | undefined} */ folder) => /** @type {import("./claude-pages-phone.js").ListedPage} */ (readListedPage(listed({ id, state: "kept", keptAt: made, goesAt: null, ...(folder === undefined ? {} : { folder }) }), "kept"));
+  const list = { drafts: [], kept: [kept("a", "folderhouse"), kept("b", "folderday"), kept("c", "folderhouse"), kept("d", "foldernowhere")], dropped: 0, folders };
+  assert.deepEqual(keptByFolder(list).map((group) => [group.title, group.pages.map((page) => page.id)]), [["Your day", ["b"]], ["Around the house", ["a", "c"]], ["Other", ["d"]]], "empty folders aren't shown, and a folder the list doesn't name goes under Other");
+  assert.deepEqual(folderChoices(folders, "folderhouse").map((one) => [one.title, one.guess]), [["Around the house", true], ["Your day", false], ["Server", false]]);
+  assert.deepEqual(folderChoices(folders, undefined).map((one) => one.guess), [false, false, false]);
+  assert.equal(actionNote("folder", 200), "Moved.");
+});
+
+test("the Keep button asks which folder only with folders on, and kept pages get a Folder button to move them", () => {
+  const source = read("claude-pages-phone.js");
+  assert.match(source, /button\("Keep", \(\) => \(folders === null \? void act\("keep", page\) : choose\(row\.key\)\)\)/, "with folders off Keep keeps straight away, as before");
+  assert.match(source, /folders !== null && !row\.keep \? \[button\("Folder", \(\) => choose\(row\.key\)\)\]/);
+  assert.match(source, /folders === null \? section\("Kept", list\.kept\) : keptByFolder\(list\)/);
 });
