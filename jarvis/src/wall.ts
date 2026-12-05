@@ -17,9 +17,12 @@ export const mostCards = 4;
 export const mostSiteChars = 64;
 export const mostSearches = 99;
 export const lookUpLingerMs = 20_000;
+export const heldMostMs = 600_000;
 export const sitePattern = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 
 export type WallActivity = "waiting" | "heard" | "listening" | "thinking" | "looking" | "speaking" | "done" | "needs";
+export type HeldState = "listening" | "thinking" | "speaking";
+export type HeldCounts = Record<HeldState, number>;
 export type WallVoice = "owner" | "other" | "unknown";
 export type WallHeard = { text: string; voice: WallVoice | null; slot: number | null };
 export type WallLookUpStep = "asking" | "searching" | "reading" | "answering";
@@ -28,12 +31,12 @@ export type WallLookUp = { step: WallLookUpStep; searches: number; cards: WallCa
 export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp };
 export type SpokenPiece = { text: string; ms: number };
 export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void };
-export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; quiet: WallChat };
+export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; quiet: WallChat };
 export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; quiet(): boolean; ready(): Promise<string>; close(): void };
 export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
 
-export type Counts = { needs: number; playing: number; speakingUntil: number; looking: number; thinking: number; listening: boolean; heardUntil: number; doneUntil: number };
+export type Counts = { needs: number; playing: number; speakingUntil: number; looking: number; thinking: number; listening: boolean; heardUntil: number; doneUntil: number; held?: HeldCounts };
 
 export const wallOnLine = "Wall: on, the hub is showing him";
 export const wallOffLine = "Wall: the hub's WALL switch is off, so set WALL=on in api/.env and rebuild the hub, and the wall will pick him up";
@@ -68,12 +71,13 @@ export function voiceOnWall(voice: EarsVoice | undefined, slotFor: (who: string)
 
 export function activityOf(counts: Counts, at: number): WallActivity {
   if (counts.needs > 0) return "needs";
-  if (counts.playing > 0 || at < counts.speakingUntil) return "speaking";
+  if (counts.playing > 0 || at < counts.speakingUntil || (counts.held?.speaking ?? 0) > 0) return "speaking";
   if (at < counts.heardUntil) return "heard";
   if (counts.listening) return "listening";
   if (counts.looking > 0) return "looking";
-  if (counts.thinking > 0) return "thinking";
+  if (counts.thinking > 0 || (counts.held?.thinking ?? 0) > 0) return "thinking";
   if (at < counts.doneUntil) return "done";
+  if ((counts.held?.listening ?? 0) > 0) return "listening";
   return "waiting";
 }
 
@@ -162,7 +166,8 @@ export function createWall(deps: WallDeps): Wall {
   const every = deps.heartbeatMs ?? heartbeatMs;
   const between = deps.gapMs ?? gapMs;
   const closing = new AbortController();
-  const counts: Counts = { needs: 0, playing: 0, speakingUntil: 0, looking: 0, thinking: 0, listening: false, heardUntil: 0, doneUntil: 0 };
+  const counts: Counts = { needs: 0, playing: 0, speakingUntil: 0, looking: 0, thinking: 0, listening: false, heardUntil: 0, doneUntil: 0, held: { listening: 0, thinking: 0, speaking: 0 } };
+  const holds = new Set<() => void>();
   let voices = 0;
   let doneDue = false;
   let muted: boolean | null = null;
@@ -197,7 +202,7 @@ export function createWall(deps: WallDeps): Wall {
   let first: Promise<string> | null = null;
   const slotFor = slotGiver();
 
-  const idle = (at: number) => counts.needs === 0 && counts.playing === 0 && at >= counts.speakingUntil && counts.looking === 0 && counts.thinking === 0 && !counts.listening && voices === 0;
+  const idle = (at: number) => counts.needs === 0 && counts.playing === 0 && at >= counts.speakingUntil && counts.looking === 0 && counts.thinking === 0 && !counts.listening && voices === 0 && (counts.held?.thinking ?? 0) === 0 && (counts.held?.speaking ?? 0) === 0;
 
   const settle = () => {
     const at = now();
@@ -394,6 +399,25 @@ export function createWall(deps: WallDeps): Wall {
           },
         };
       },
+      hold(state, ms) {
+        const held = counts.held ?? { listening: 0, thinking: 0, speaking: 0 };
+        counts.held = held;
+        held[state]++;
+        const timer = setTimeout(() => release(), ms === null ? heldMostMs : Math.min(ms, heldMostMs));
+        timer.unref?.();
+        const release = () => {
+          if (!holds.delete(release)) return;
+          clearTimeout(timer);
+          held[state]--;
+          pump();
+        };
+        holds.add(release);
+        pump();
+        return release;
+      },
+      letGo() {
+        for (const release of [...holds]) release();
+      },
       get quiet() {
         return words ? makeChat(false) : chat;
       },
@@ -458,6 +482,7 @@ export function createWall(deps: WallDeps): Wall {
       if (saidTimer !== null) clearTimeout(saidTimer);
       if (lookUpTimer !== null) clearTimeout(lookUpTimer);
       stopCaptions();
+      for (const release of [...holds]) release();
     },
   };
 }

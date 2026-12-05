@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { createGlow, eventsOffGapMs, fedMoments, feedAddress, firstAddress, followGlow, freshMs, freshSeen, gapMs, glowBackoff, glowBackoffMostMs, glowLayerId, glowLevelOf, glowOffGapMs, glowPeaks, glowShown, glowTable, modeEchoMs, momentColours, momentFor, momentKinds, momentOf, mostQueued, newsMoments, pulseClass, pulseMs, queued, readFeedNews, seenMoments, stillClass, stillMs } from "./wall-glow.js";
+import { activityStates, createGlow, eventsOffGapMs, fedMoments, feedAddress, firstAddress, followGlow, freshMs, freshSeen, gapMs, glowBackoff, glowBackoffMostMs, glowLayerId, glowLevelOf, glowOffGapMs, glowPeaks, glowShown, glowStateOf, glowStates, glowStatesOf, glowTable, modeEchoMs, momentColours, momentFor, momentKinds, momentOf, mostQueued, newsMoments, pulseClass, pulseMs, queued, readFeedNews, seenMoments, stateClasses, stateColour, steadyClass, stillClass, stillMs } from "./wall-glow.js";
 import { modeColours } from "./wall-logic.js";
 import { stillNow } from "./wall-low-power.js";
 
@@ -311,7 +311,7 @@ test("wall.html has the one layer at the stage's end and loads the sheet; wall.j
   assert.match(html, new RegExp(`<div id="${glowLayerId}" class="wg-glow" aria-hidden="true" hidden></div>\\n    </div>`));
   assert.equal(html.split(`id="${glowLayerId}"`).length, 2);
   assert.match(js, /const glow = createGlow\(byId\(glowLayerId\)\);/);
-  assert.match(js, /glow\.see\(\{ level: touching \? null : glowLevelOf\(picture\), speaking: state\.jarvis\?\.activity === "speaking", page: pages\.opened\?\.page\.id \?\? null, mode: picture\?\.mode \?\? null, hidden: document\.hidden, bedtime: picture\?\.phase === "bedtime", fitting: document\.body\.classList\.contains\("fitting"\), still: stillNow\(stillMotion\.matches, picture\) \}\);/);
+  assert.match(js, /glow\.see\(\{ level: touching \? null : glowLevelOf\(picture\), speaking: state\.jarvis\?\.activity === "speaking", page: pages\.opened\?\.page\.id \?\? null, mode: picture\?\.mode \?\? null, hidden: document\.hidden, bedtime: picture\?\.phase === "bedtime", fitting: document\.body\.classList\.contains\("fitting"\), still: stillNow\(stillMotion\.matches, picture\), state: glowStateOf\(glowStatesOf\(picture\), connected \? state\.jarvis : null\) \}\);/);
   assert.match(js, /if \(!touching\) void followGlow\(\{ signal: running\.signal, on: \(\) => glowLevelOf\(state\.picture\) !== null && !document\.hidden,/);
   assert.match(js, /if \(document\.hidden\) glow\.hush\(\);/);
   assert.doesNotMatch(js, /wg-/, "the classes live in wall-glow.js and wall-glow.css only");
@@ -342,4 +342,113 @@ test("low power stops the pulse's animation and still shows the still glow, sinc
   assert.match(lowPowerCss, /body\.low-power \*,[\s\S]*animation: none !important;/);
   assert.doesNotMatch(lowPowerCss, /wg-|opacity: 0/);
   assert.match(css, /\.wg-glow\.wg-still \{\n {2}opacity: var\(--wg-peak\);\n\}/);
+});
+
+test("Jarvis's states show only with glowStates in the picture beside a glow level, from his real activity words", () => {
+  assert.equal(glowStatesOf(picture), false, "the API's picture without WALL_GLOW_STATES");
+  assert.equal(glowStatesOf({ ...picture, glowStates: true }), true);
+  assert.equal(glowStatesOf({ ...picture, glow: undefined, glowStates: true }), false, "never without a level");
+  assert.equal(glowStatesOf({ ...picture, glowStates: "on" }), false);
+  const jarvis = { running: true, activity: "listening" };
+  assert.equal(glowStateOf(false, jarvis), null, "off, no state");
+  assert.equal(glowStateOf(true, jarvis), "listening");
+  assert.equal(glowStateOf(true, { ...jarvis, activity: "heard" }), "listening", "the wake word heard means he's listening");
+  assert.equal(glowStateOf(true, { ...jarvis, activity: "thinking" }), "thinking");
+  assert.equal(glowStateOf(true, { ...jarvis, activity: "looking" }), "thinking");
+  assert.equal(glowStateOf(true, { ...jarvis, activity: "speaking" }), "speaking");
+  for (const activity of ["waiting", "done", "needs", "toString", "constructor"]) assert.equal(glowStateOf(true, { ...jarvis, activity }), null, activity);
+  assert.equal(glowStateOf(true, { ...jarvis, running: false }), null, "not running, no state");
+  assert.equal(glowStateOf(true, null), null, "not connected, no state");
+  assert.deepEqual(Object.keys(stateClasses), [...glowStates]);
+  assert.ok(new Set(Object.values(activityStates)).size === glowStates.length);
+});
+
+test("with the states off the glow is exactly as before: Jarvis listening or thinking never lights it", () => {
+  const wall = fakeWall();
+  wall.glow.see(wall.signs);
+  for (const activity of ["listening", "thinking", "heard", "looking"]) {
+    wall.glow.see({ ...wall.signs, state: glowStateOf(glowStatesOf(picture), { running: true, activity }) });
+    assert.equal(wall.layer.hidden, true, activity);
+    assert.deepEqual([...wall.classes], [], activity);
+  }
+  assert.equal(wall.waiting(), 0);
+  assert.equal("states" in wall.glow.counts, false);
+});
+
+test("each state has its own calm look in Jarvis's colour, steady while it lasts, and goes when he's done", () => {
+  const wall = fakeWall();
+  wall.glow.see(wall.signs);
+  for (const state of glowStates) {
+    wall.glow.see({ ...wall.signs, state });
+    assert.equal(wall.layer.hidden, false, state);
+    assert.deepEqual([...wall.classes], [stateClasses[state]], state);
+    assert.equal(wall.props.get("--wg-c"), stateColour, state);
+    assert.equal(wall.waiting(), 0, "a state needs no timer");
+  }
+  wall.glow.see({ ...wall.signs, state: "listening", level: "dim" });
+  assert.equal(wall.props.get("--wg-peak"), "0.35");
+  wall.glow.see({ ...wall.signs, state: "thinking", still: true });
+  assert.deepEqual([...wall.classes].sort(), [stateClasses.thinking, steadyClass].sort(), "reduced motion or low power: steady");
+  wall.glow.see({ ...wall.signs, state: null });
+  assert.equal(wall.layer.hidden, true);
+  assert.deepEqual([...wall.classes], []);
+  assert.equal(stateColour, momentColours.speaking);
+  assert.notEqual(stateColour, momentColours.mode, "green stays the mode change's");
+  assert.notEqual(stateColour, momentColours.alert);
+});
+
+test("an alert or a mode change plays over a state in its own colour, and the state comes back after", () => {
+  const wall = fakeWall();
+  wall.glow.see({ ...wall.signs, state: "thinking" });
+  wall.glow.take([momentFor("alert")]);
+  assert.deepEqual([...wall.classes], [pulseClass], "the alert wins");
+  assert.equal(wall.props.get("--wg-c"), momentColours.alert);
+  wall.glow.see({ ...wall.signs, state: "thinking" });
+  assert.deepEqual([...wall.classes], [pulseClass], "a state never cuts an alert short");
+  wall.step();
+  wall.step();
+  assert.deepEqual([...wall.classes], [stateClasses.thinking]);
+  wall.glow.see({ ...wall.signs, state: "listening", mode: "gaming" });
+  assert.deepEqual([...wall.classes], [pulseClass]);
+  assert.equal(wall.props.get("--wg-c"), momentColours.mode, "a mode change is green, whatever state he's in");
+  assert.equal(momentColours.mode, modeColours.guest);
+  wall.step();
+  wall.step();
+  assert.deepEqual([...wall.classes], [stateClasses.listening]);
+});
+
+test("speaking keeps its one pulse when he starts, then the speaking state follows it", () => {
+  const wall = fakeWall();
+  wall.glow.see(wall.signs);
+  wall.glow.see({ ...wall.signs, speaking: true, state: "speaking" });
+  assert.deepEqual([...wall.classes], [pulseClass]);
+  assert.equal(wall.props.get("--wg-c"), momentColours.speaking);
+  wall.step();
+  wall.step();
+  assert.deepEqual([...wall.classes], [stateClasses.speaking]);
+});
+
+test("hidden, bedtime or turned off: no state shows, and it comes back when the wall shows again", () => {
+  for (const change of [{ hidden: true }, { bedtime: true }, { level: null }, { fitting: true }]) {
+    const wall = fakeWall();
+    wall.glow.see({ ...wall.signs, state: "listening" });
+    assert.equal(wall.layer.hidden, false);
+    wall.glow.see({ ...wall.signs, ...change, state: "listening" });
+    assert.equal(wall.layer.hidden, true, JSON.stringify(change));
+    wall.glow.see({ ...wall.signs, state: "listening" });
+    assert.deepEqual([...wall.classes], [stateClasses.listening], JSON.stringify(change));
+  }
+});
+
+test("the states' sheet only changes opacity, calm and slow, and stands still with reduced motion or low power", () => {
+  for (const name of ["wg-breathe", "wg-speak"]) {
+    const frames = new RegExp(`@keyframes ${name} \\{([\\s\\S]*?)\\n\\}`).exec(css);
+    assert.ok(frames !== null, name);
+    assert.deepEqual([...new Set([...frames[1].matchAll(/([a-z-]+):/g)].map((match) => match[1]))], ["opacity"], name);
+  }
+  assert.match(css, /\.wg-glow\.wg-listening \{\n {2}opacity: calc\(var\(--wg-peak\) \* 0\.4\);\n\}/, "listening is steady and low");
+  assert.match(css, /\.wg-glow\.wg-thinking \{\n {2}opacity: [^\n]+\n {2}animation: wg-breathe 4s ease-in-out infinite;/, "thinking breathes slowly");
+  assert.match(css, /\.wg-glow\.wg-speaking \{\n {2}opacity: [^\n]+\n {2}animation: wg-speak 1\.8s /, "speaking keeps the speaking pulse's beat");
+  assert.match(css, /\.wg-glow\.wg-steady \{\n {2}animation: none;/);
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.wg-glow\.wg-thinking,\n {2}\.wg-glow\.wg-speaking \{\n {4}animation: none;/);
 });

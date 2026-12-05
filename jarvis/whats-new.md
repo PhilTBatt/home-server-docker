@@ -25,3 +25,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05: You can measure the server for a couple of minutes with the measuring kit, and it prints the numbers in the terminal when it's done.
 - 2026-12-05: The measuring kit can try the Wi-Fi with power saving off for a few minutes, then put it back as it was, and show you both.
 - 2026-12-05 JARVIS_PAGES: Circuit pages I make now draw the same proper symbols every time: resistors, LEDs, batteries, switches, capacitors, transistors and ground.
+- 2026-12-05 JARVIS_WALL: With the wall's glow states on, the wall's edge glows while I'm listening, thinking and speaking, so you know I heard you.

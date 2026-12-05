@@ -61,7 +61,7 @@ import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, n
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
-import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs } from "./wall-glow.js";
+import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs, glowStateOf, glowStatesOf } from "./wall-glow.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
 import { goodnightNote, goodnightView, isGoodnightPage } from "./wall-goodnight.js";
@@ -4767,7 +4767,7 @@ export function render() {
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
     caption.style.setProperty("--voice", words.colour);
   }
-  glow.see({ level: touching ? null : glowLevelOf(picture), speaking: state.jarvis?.activity === "speaking", page: pages.opened?.page.id ?? null, mode: picture?.mode ?? null, hidden: document.hidden, bedtime: picture?.phase === "bedtime", fitting: document.body.classList.contains("fitting"), still: stillNow(stillMotion.matches, picture) });
+  glow.see({ level: touching ? null : glowLevelOf(picture), speaking: state.jarvis?.activity === "speaking", page: pages.opened?.page.id ?? null, mode: picture?.mode ?? null, hidden: document.hidden, bedtime: picture?.phase === "bedtime", fitting: document.body.classList.contains("fitting"), still: stillNow(stillMotion.matches, picture), state: glowStateOf(glowStatesOf(picture), connected ? state.jarvis : null) });
   topTick();
 }
 

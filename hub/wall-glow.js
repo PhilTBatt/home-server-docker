@@ -9,8 +9,9 @@ import { modeColours } from "./wall-logic.js";
  * @typedef {{ seq: number, at: string, kind: string, facts: Record<string, unknown> }} FeedEvent
  * @typedef {{ seq: number, all: boolean, events: FeedEvent[] }} FeedNews
  * @typedef {{ first: boolean, speaking: boolean, page: string | null, mode: string | null, lastMode: string | null, lastModeAt: number }} GlowSeen
- * @typedef {{ level: GlowLevel | null, speaking: boolean, page: string | null, mode: string | null, hidden: boolean, bedtime: boolean, fitting: boolean, still: boolean }} GlowSigns
- * @typedef {{ pulses: number, stills: number, dropped: number, fromFeed: number, fromWall: number }} GlowCounts
+ * @typedef {"listening" | "thinking" | "speaking"} GlowState
+ * @typedef {{ level: GlowLevel | null, speaking: boolean, page: string | null, mode: string | null, hidden: boolean, bedtime: boolean, fitting: boolean, still: boolean, state?: GlowState | null }} GlowSigns
+ * @typedef {{ pulses: number, stills: number, dropped: number, fromFeed: number, fromWall: number, states?: number }} GlowCounts
  * @typedef {{ hidden: boolean | string, classList: { add(name: string): void, remove(...names: string[]): void }, style: { setProperty(name: string, value: string): void } }} GlowLayer
  * @typedef {(run: () => void, ms: number) => () => void} GlowLater
  * @typedef {{ signal: AbortSignal, on: () => boolean, ask: (address: string, signal: AbortSignal) => Promise<Response>, refused: (response: Response) => boolean, pause: (ms: number, signal: AbortSignal) => Promise<void>, take: (moments: Moment[]) => void, now?: () => number }} GlowFeedDeps
@@ -37,6 +38,13 @@ export const glowPeaks = { dim: 0.35, on: 0.7 };
 export const glowLayerId = "wg-glow";
 export const pulseClass = "wg-pulse";
 export const stillClass = "wg-still";
+export const glowStates = /** @type {const} */ (["listening", "thinking", "speaking"]);
+/** @type {Record<GlowState, string>} */
+export const stateClasses = { listening: "wg-listening", thinking: "wg-thinking", speaking: "wg-speaking" };
+export const steadyClass = "wg-steady";
+export const stateColour = momentColours.speaking;
+/** @type {Record<string, GlowState>} */
+export const activityStates = { heard: "listening", listening: "listening", thinking: "thinking", looking: "thinking", speaking: "speaking" };
 export const pulseMs = 1800;
 export const stillMs = 1500;
 export const gapMs = 150;
@@ -67,6 +75,24 @@ function isObject(value) {
 export function glowLevelOf(picture) {
   if (!isObject(picture)) return null;
   return picture.glow === "dim" || picture.glow === "on" ? picture.glow : null;
+}
+
+/**
+ * @param {unknown} picture
+ * @returns {boolean}
+ */
+export function glowStatesOf(picture) {
+  return glowLevelOf(picture) !== null && isObject(picture) && picture.glowStates === true;
+}
+
+/**
+ * @param {boolean} on
+ * @param {unknown} jarvis
+ * @returns {GlowState | null}
+ */
+export function glowStateOf(on, jarvis) {
+  if (!on || !isObject(jarvis) || jarvis.running === false || typeof jarvis.activity !== "string") return null;
+  return Object.hasOwn(activityStates, jarvis.activity) ? activityStates[jarvis.activity] : null;
 }
 
 /**
@@ -247,10 +273,28 @@ export function createGlow(layer, deps = {}) {
   /** @type {GlowLevel} */
   let level = "on";
   let still = false;
+  /** @type {GlowState | null} */
+  let held = null;
+  let showing = "";
 
   const clear = () => {
-    layer.classList.remove(pulseClass, stillClass);
+    layer.classList.remove(pulseClass, stillClass, steadyClass, ...Object.values(stateClasses));
     layer.hidden = true;
+    showing = "";
+  };
+  const showState = () => {
+    if (stop !== null || !shown) return;
+    const key = held === null ? "" : `${held} ${level} ${still}`;
+    if (key === showing) return;
+    clear();
+    if (held === null) return;
+    layer.style.setProperty("--wg-c", stateColour);
+    layer.style.setProperty("--wg-peak", String(glowPeaks[level]));
+    layer.hidden = false;
+    layer.classList.add(stateClasses[held]);
+    if (still) layer.classList.add(steadyClass);
+    showing = key;
+    counts.states = (counts.states ?? 0) + 1;
   };
   const hush = () => {
     stop?.();
@@ -262,7 +306,8 @@ export function createGlow(layer, deps = {}) {
   const playNext = () => {
     if (stop !== null || !shown) return;
     const moment = queue.shift();
-    if (moment === undefined) return;
+    if (moment === undefined) return showState();
+    clear();
     layer.style.setProperty("--wg-c", moment.colour);
     layer.style.setProperty("--wg-peak", String(glowPeaks[level]));
     layer.hidden = false;
@@ -303,6 +348,7 @@ export function createGlow(layer, deps = {}) {
       shown = glowShown(signs);
       if (signs.level !== null) level = signs.level;
       still = signs.still;
+      held = signs.state ?? null;
       const looked = seenMoments(seen, signs, now);
       seen = looked.seen;
       if (!shown) {
@@ -312,6 +358,7 @@ export function createGlow(layer, deps = {}) {
       }
       counts.fromWall += looked.moments.length;
       add(looked.moments);
+      showState();
     },
     /**
      * @param {Moment[]} moments

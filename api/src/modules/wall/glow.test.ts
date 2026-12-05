@@ -64,6 +64,33 @@ test("lockdown keeps the glow's level, like low power, and leaves it out when it
   assert.equal("glow" in lockedPicture(off), false);
 });
 
+test("WALL_GLOW_STATES is left out unless on, needs WALL_GLOW, and anything else is refused", () => {
+  assert.equal("glowStates" in readConfig({ ...base, WALL_GLOW: "on" }).wall, false);
+  assert.equal("glowStates" in readConfig({ ...base, WALL_GLOW: "on", WALL_GLOW_STATES: "off" }).wall, false);
+  assert.equal(readConfig({ ...base, WALL_GLOW: "dim", WALL_GLOW_STATES: "on" }).wall.glowStates, true);
+  assert.throws(() => readConfig({ ...base, WALL_GLOW_STATES: "on" }), /WALL_GLOW_STATES \(on needs WALL_GLOW set to dim or on too\)/);
+  assert.throws(() => readConfig({ ...base, WALL_GLOW: "off", WALL_GLOW_STATES: "on" }), /WALL_GLOW_STATES \(on needs WALL_GLOW set to dim or on too\)/);
+  for (const value of ["yes", "On", "1", "listening"]) assert.throws(() => readConfig({ ...base, WALL_GLOW: "on", WALL_GLOW_STATES: value }), /WALL_GLOW_STATES \(off or on\)/, value);
+});
+
+test("the picture carries glowStates only beside a glow level, GET /wall too, and lockdown leaves it out", async () => {
+  const glowOnly = await buildPicture(sources, { speaking: "wobble", trainAlerts: null, glow: "on" }, at);
+  const withStates = await buildPicture(sources, { speaking: "wobble", trainAlerts: null, glow: "on", glowStates: true }, at);
+  const { glowStates, ...rest } = withStates;
+  assert.equal(glowStates, true);
+  assert.deepEqual(rest, glowOnly, "nothing else changes");
+  assert.equal("glowStates" in (await buildPicture(sources, { speaking: "wobble", trainAlerts: null, glowStates: true }, at)), false, "never without a level");
+  assert.equal("glowStates" in lockedPicture(withStates), false);
+  const read = async (extra: Record<string, string>) => {
+    const app = await buildApp({ logger: false, config: readConfig({ ...base, ...extra }) });
+    const answer = await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } });
+    await app.close();
+    return answer.json() as Record<string, unknown>;
+  };
+  assert.equal((await read({ WALL_GLOW: "dim", WALL_GLOW_STATES: "on" })).glowStates, true);
+  assert.equal("glowStates" in (await read({ WALL_GLOW: "dim" })), false);
+});
+
 test("each of the five moments has its own colour, every one a mode colour, the same as the WLED strip's", () => {
   assert.deepEqual([...momentKinds], ["speaking", "page", "timer", "alert", "mode"]);
   const colours = momentKinds.map((kind) => momentColours[kind]);

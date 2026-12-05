@@ -147,6 +147,7 @@ export type WallSettings = {
   pins?: true;
   roomTwin?: true;
   glow?: GlowLevel;
+  glowStates?: true;
   map?: true;
   mapMarks?: true;
 };
@@ -517,6 +518,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const glow = readChoice("WALL_GLOW", glowLevels, false);
   if (glow !== "off") wall.glow = glow;
   if (wall.glow !== undefined && !features.wall) notAllowed.push("WALL_GLOW (dim or on needs WALL=on too)");
+  if (readChoice("WALL_GLOW_STATES", ["off", "on"] as const, false) === "on") wall.glowStates = true;
+  if (wall.glowStates === true && wall.glow === undefined) notAllowed.push("WALL_GLOW_STATES (on needs WALL_GLOW set to dim or on too)");
   if (readChoice("WALL_PREACT", ["off", "on"] as const, false) === "on") wall.preact = true;
   if (readChoice("WALL_PAGE_SETS", ["off", "on"] as const, false) === "on") wall.pageSets = true;
   if (wall.pageSets === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_PAGE_SETS (on needs WALL=on and WALL_PREACT=on too)");
