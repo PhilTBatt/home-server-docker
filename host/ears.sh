@@ -2,8 +2,8 @@
 
 cd "$(dirname "$0")/.." || exit 1
 
-usage="Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [seconds to wait], bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]"
-if [ $# -eq 0 ] || [ $# -gt 2 ] || { [ $# -eq 2 ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-check ] && [ "$1" != voice-enrol ] && [ "$1" != voice-forget ]; } || { [ $# -eq 1 ] && [ "$1" = voice-forget ]; } || { [ "$1" != mute ] && [ "$1" != unmute ] && [ "$1" != start ] && [ "$1" != stop ] && [ "$1" != talk ] && [ "$1" != whisper-model ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-enrol ] && [ "$1" != voice-check ] && [ "$1" != voice-list ] && [ "$1" != voice-forget ]; }; then
+usage="Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]"
+if [ $# -eq 0 ] || [ $# -gt 2 ] || { [ $# -eq 2 ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-check ] && [ "$1" != voice-enrol ] && [ "$1" != voice-forget ]; } || { [ $# -eq 1 ] && [ "$1" = voice-forget ]; } || { [ "$1" != mute ] && [ "$1" != unmute ] && [ "$1" != start ] && [ "$1" != stop ] && [ "$1" != talk ] && [ "$1" != whisper-model ] && [ "$1" != mic-test ] && [ "$1" != hear-test ] && [ "$1" != wake-report ] && [ "$1" != voice-enrol ] && [ "$1" != voice-check ] && [ "$1" != voice-list ] && [ "$1" != voice-forget ]; }; then
   echo "$usage" >&2
   exit 1
 fi
@@ -367,6 +367,36 @@ if [ "$1" = voice-forget ]; then
   rm -f "ears/voice/$2.json" || exit 1
   echo "Deleted $2's voiceprint. If ears is running with voice ID, restart it with bash host/ears.sh start so it stops using it."
   exit 0
+fi
+
+if [ "$1" = hear-test ]; then
+  if [ ! -t 0 ]; then
+    echo "hear-test records the room, so it only runs from a terminal someone is typing in, not from a script or an AI tool." >&2
+    exit 1
+  fi
+  card=$(mic_card) || exit 1
+  read -r number group <<< "$card"
+  network=$(docker ps --filter name=^whisper$ --filter health=healthy --format '{{.Networks}}' 2> /dev/null | tr ',' '\n' | grep -m 1 '_ears$')
+  if [ -z "$network" ]; then
+    echo "Whisper isn't running and healthy, so nothing would hear the recordings. Start ears with bash host/ears.sh start, mute it with bash host/ears.sh mute, then run this again." >&2
+    exit 1
+  fi
+  echo "Getting ears's image ready..."
+  docker build -q -t home-hub-ears ears > /dev/null || exit 1
+  ears_muted || exit 1
+  export EARS_MIC_LEVEL EARS_MIC_CONTROL EARS_MIC_BOOST EARS_MIC_BOOST_CONTROL
+  EARS_MIC_LEVEL=$(setting EARS_MIC_LEVEL)
+  EARS_MIC_CONTROL=$(setting EARS_MIC_CONTROL)
+  EARS_MIC_BOOST=$(setting EARS_MIC_BOOST)
+  EARS_MIC_BOOST_CONTROL=$(setting EARS_MIC_BOOST_CONTROL)
+  sentences=()
+  if [ -f ears/hear-test.txt ]; then
+    sentences=(--mount "type=bind,source=$PWD/ears/hear-test.txt,target=/sentences/hear-test.txt,readonly")
+    echo "Using your sentences in ears/hear-test.txt."
+  else
+    echo "Using the built-in sentences. Put your own in ears/hear-test.txt, one on each line, to test your words."
+  fi
+  exec docker run --rm --init --log-driver none --network "$network" --cap-drop ALL --security-opt no-new-privileges -it --group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL "${sentences[@]}" home-hub-ears node dist/hear-test-run.js
 fi
 
 if [ "$1" = voice-enrol ] || [ "$1" = voice-check ]; then

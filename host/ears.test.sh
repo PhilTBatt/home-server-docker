@@ -187,7 +187,7 @@ others=$(awk '/^  ears:$/ {skip=1; next} skip && /^  [a-z]/ {skip=0} skip && /^[
 check "only Whisper and openWakeWord join ears on its network" "  whisper:
   openwakeword:" "$(awk '/^  [a-z]/ {name=$0; net=0} /^    networks:$/ {net=1; next} /^    [a-z]/ {net=0} net && /^      - ears$/ {print name}' <<< "$others")"
 check "the sound file doesn't put Jarvis on it" "0" "$(grep -c 'ears' "$here/../compose/docker-compose.sound.yaml")"
-check "the switch, the voiceprint's folder, ears's settings and its build are git-ignored" "ears/node_modules/ ears/dist/ ears/switch/ ears/voice/ " "$(grep '^ears/' "$here/../.gitignore" | tr '\n' ' ')"
+check "the switch, the voiceprint's folder, ears's settings, its build and the hearing test's sentences are git-ignored" "ears/node_modules/ ears/dist/ ears/switch/ ears/voice/ ears/hear-test.txt " "$(grep '^ears/' "$here/../.gitignore" | tr '\n' ' ')"
 check "and so is Whisper's model" "whisper/models/" "$(grep '^whisper/' "$here/../.gitignore")"
 check "and .env files are too" "1" "$(grep -c '^\.env$' "$here/../.gitignore")"
 check "the image runs as node, not root" "USER node" "$(grep '^USER' "$here/../ears/Dockerfile")"
@@ -858,6 +858,16 @@ if [ "$1" = run ] && [[ " $* " == *" dist/voice-enrol-run.js "* ]]; then
   printf 'voiceprint follows\n%s\n' "$(cat "$VOICEPRINT")"
   exit 0
 fi
+if [ "$1" = ps ]; then
+  echo "docker $*" >> "$MIC_LOG"
+  [ -n "${FAKE_WHISPER_NETS:-}" ] && echo "$FAKE_WHISPER_NETS"
+  exit 0
+fi
+if [ "$1" = run ] && [[ " $* " == *" dist/hear-test-run.js "* ]]; then
+  echo "hear: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_TOKEN=${EARS_TOKEN-unset}" >> "$MIC_LOG"
+  echo "Pass 1: 9 of 10 words right (90%), 0 extra words, Whisper took a median of 0.8 s."
+  exit 0
+fi
 if [ "$1" = run ] && [[ " $* " == *" dist/voice-check-run.js "* ]]; then
   echo "check: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_VOICE_ID_THRESHOLD=${EARS_VOICE_ID_THRESHOLD-unset} EARS_VOICE_CHECK_WAIT=${EARS_VOICE_CHECK_WAIT-unset} EARS_TOKEN=${EARS_TOKEN-unset}" >> "$MIC_LOG"
   echo "Score against the voiceprint: 0.73. At the threshold of 0.5, that counts as the voiceprint's voice."
@@ -1120,7 +1130,7 @@ for args in "mic-test 5 6" "mute 5" "start 5" "whisper-model x" "wake-report 5 6
   read -r -a words <<< "$args"
   mic_test "${words[@]}"
   check "too many arguments are refused before anything runs: '$args'" "1|" "$mic_status|$(cat "$MIC_LOG")"
-  check_has "with the usage: '$args'" "Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [seconds to wait], bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]" "$mic_output"
+  check_has "with the usage: '$args'" "Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]" "$mic_output"
 done
 
 voice_dir="$work/repo/ears/voice"
@@ -1281,6 +1291,35 @@ check "it builds with npm ci, after copying in the .npmrc that keeps it from fet
 check "the speech detector's model is downloaded and checked while the image builds, and copied in beside the code" "1|1" "$(grep -c 'node dist/fetch-model-run.js /app/models/silero_vad.onnx' "$dockerfile")|$(grep -c '^COPY --from=build /app/models ./models$' "$dockerfile")"
 check "and so is the voice model, by name, into the same folder" "1" "$(grep -c 'node dist/fetch-model-run.js /app/models/voice-id.onnx voice' "$dockerfile")"
 check "with onnxruntime's telemetry to Microsoft switched off in the image it runs from" "ENV ORT_DISABLE_TELEMETRY=1|2" "$(grep 'TELEMETRY' "$dockerfile")|$(awk '/^FROM/ { stage++ } /ORT_DISABLE_TELEMETRY/ { print stage }' "$dockerfile")"
+
+mic_setup
+output=$(cd "$work/repo" && PATH="$work/micbin:$PATH" SOUND_DIR="$snd" bash host/ears.sh hear-test < /dev/null 2>&1)
+check "hear-test without a terminal is refused, before Docker" "1|" "$?|$(cat "$MIC_LOG" 2> /dev/null)"
+check_has "saying it only runs from a terminal someone types in" "hear-test records the room, so it only runs from a terminal someone is typing in, not from a script or an AI tool." "$output"
+
+mic_setup
+FAKE_WHISPER_NETS= mic_test hear-test
+check "hear-test with Whisper not running and healthy stops before building or recording, after asking Docker only for Whisper's networks" "1|docker ps --filter name=^whisper$ --filter health=healthy --format {{.Networks}}" "$mic_status|$(cat "$MIC_LOG")"
+check_has "saying how to start it" "Whisper isn't running and healthy, so nothing would hear the recordings. Start ears with bash host/ears.sh start, mute it with bash host/ears.sh mute, then run this again." "$mic_output"
+
+mic_setup
+card_group=$(stat -c %g "$snd/controlC1")
+FAKE_WHISPER_NETS="docker_ears" mic_test hear-test
+check "hear-test in a terminal builds ears's image, checks ears is muted, then runs on Whisper's network only, with only the microphone and its mixer, no log, no token, and the built-in sentences" "0|docker ps --filter name=^whisper$ --filter health=healthy --format {{.Networks}}
+docker build -q -t home-hub-ears ears
+docker compose ps --status running --quiet ears
+hear: docker run --rm --init --log-driver none --network docker_ears --cap-drop ALL --security-opt no-new-privileges -it --group-add $card_group --device /dev/snd/controlC1:/dev/snd/controlC1:rw --device /dev/snd/pcmC1D0c:/dev/snd/pcmC1D0c:rw -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL home-hub-ears node dist/hear-test-run.js | EARS_MIC_LEVEL= EARS_MIC_CONTROL= EARS_TOKEN=unset" "$mic_status|$(cat "$MIC_LOG")"
+check_has "saying it uses the built-in sentences" "Using the built-in sentences. Put your own in ears/hear-test.txt, one on each line, to test your words." "$mic_output"
+check_has "and passing on what the test says" "Pass 1: 9 of 10 words right (90%)" "$mic_output"
+
+mic_setup
+printf 'Trains from Example Road.\n' > "$work/repo/ears/hear-test.txt"
+FAKE_WHISPER_NETS="docker_default,docker_ears" mic_test hear-test
+check "with ears/hear-test.txt, only that file is lent, read-only, and the ears network is picked from Whisper's networks" "0|1|1" "$mic_status|$(grep -c -- "--network docker_ears .*--mount type=bind,source=$work/repo/ears/hear-test.txt,target=/sentences/hear-test.txt,readonly home-hub-ears" "$MIC_LOG")|$(grep -c 'Using your sentences in ears/hear-test.txt.' <<< "$mic_output")"
+
+mic_setup
+FAKE_WHISPER_NETS="docker_ears" FAKE_PS="0123abcd" FAKE_HEALTH="200 idle" mic_test hear-test
+check "with ears unmuted, hear-test stops before recording" "1|0" "$mic_status|$(grep -c '^hear:' "$MIC_LOG")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -25,6 +25,7 @@ ears/node_modules/
 ears/dist/
 ears/switch/
 ears/voice/
+ears/hear-test.txt
 .claude/settings.local.json
 CLAUDE.local.md
 PLAN.md

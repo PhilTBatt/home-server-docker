@@ -47,3 +47,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-05 JARVIS_PAGE_MODE: Say "let's make a page about" anything and we'll build it together: I keep listening, so just tell me each change, and say done when you're finished.
 - 2026-12-08: Ears can check each Hey Jarvis for real speech, so a cough or a bang doesn't set me off, and it drops text that's only sounds, like [coughing].
 - 2026-12-08 JARVIS_DAY_OFF: Say "I'm off tomorrow" and I turn off the morning alarm, train alerts and office nudges for that day. "Cancel my day off" puts them back.
+- 2026-12-08: You can check how well Whisper hears you: bash host/ears.sh hear-test records some sentences once, then shows what you said beside what it heard, with a score, for each Whisper setting you try.
