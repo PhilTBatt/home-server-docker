@@ -52,6 +52,7 @@ import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-exp
 import { createProjectsTab } from "./projects-tab.js";
 import { createLibraryCard } from "./library-card.js";
 import { createNotebookTab } from "./notebook-tab.js";
+import { openRetry } from "./open-retry.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -4631,8 +4632,17 @@ wandDial.addEventListener("keydown", (event) => {
   wandSpin(step);
 });
 
-async function checkLogin() {
-  const response = await fetch("/api/health");
+async function checkLogin(tries = 0) {
+  /** @type {Response} */
+  let response;
+  try {
+    response = await fetch("/api/health");
+  } catch {
+    const again = openRetry(tries);
+    message.textContent = again.says;
+    if (again.wait !== null) setTimeout(() => void checkLogin(tries + 1), again.wait);
+    return;
+  }
   if (response.ok) {
     showView(true);
     message.textContent = "Logged in.";
@@ -4723,4 +4733,4 @@ noteForm.addEventListener("submit", async (event) => {
   sendNoteButton.disabled = false;
 });
 
-checkLogin();
+void checkLogin();

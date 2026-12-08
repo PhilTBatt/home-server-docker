@@ -77,3 +77,59 @@ export function detailReopened(held, now) {
 export function detailGaveUp(held, id) {
   return held.id === id && held.gaveUp;
 }
+
+export const tellEveryMs = 60_000;
+export const toldMost = 8;
+
+/** @type {Map<string, number>} */
+const told = new Map();
+
+/**
+ * @param {unknown} error
+ * @returns {string}
+ */
+function reasonOf(error) {
+  try {
+    return error instanceof Error ? error.message : String(error);
+  } catch {
+    return "something that can't be put into words";
+  }
+}
+
+/**
+ * @param {() => void} run
+ * @param {(...words: unknown[]) => void} [tell]
+ * @param {() => number} [now]
+ * @returns {boolean}
+ */
+export function carriedOn(run, tell = console.error, now = Date.now) {
+  try {
+    run();
+    return true;
+  } catch (error) {
+    const words = reasonOf(error);
+    const at = now();
+    const last = told.get(words);
+    if (last === undefined || at - last >= tellEveryMs) {
+      told.delete(words);
+      told.set(words, at);
+      if (told.size > toldMost) for (const oldest of told.keys()) if (told.size > toldMost) told.delete(oldest);
+      try {
+        tell("the wall couldn't draw:", error);
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+}
+
+/**
+ * @param {unknown} sent
+ * @returns {boolean}
+ */
+export function isPicture(sent) {
+  if (typeof sent !== "object" || sent === null) return false;
+  const picture = /** @type {Record<string, unknown>} */ (sent);
+  return typeof picture.at === "string" && typeof picture.clock === "string" && typeof picture.day === "string" && Array.isArray(picture.items) && Array.isArray(picture.timers);
+}

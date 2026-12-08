@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createPreactPages } from "./wall-preact.js";
-import { afterDetail, detailGaveUp, detailReopened, detailRetryDue, isRetryWall, noDetailRetry, retryDelay, retryDelaysMs, retryNote, retryUrl } from "./wall-retry.js";
+import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, isPicture, isRetryWall, noDetailRetry, retryDelay, retryDelaysMs, retryNote, retryUrl, tellEveryMs, toldMost } from "./wall-retry.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const drawer = { drawPageMap: () => {}, forgetPageMap: () => {} };
@@ -244,4 +244,74 @@ test("the wall reads data again early and shows the note only with retry on, and
   assert.doesNotMatch(css, /animation|transition|shadow/, "nothing for the projector's weak chip to animate");
   assert.equal(retryNote.startsWith("Couldn't load this page."), true);
   assert.doesNotMatch(retryNote, /[{}<>]/);
+});
+
+test("a drawing that throws says why in the browser's console: the first time, when the reason changes, and once a minute after that, not on every draw", () => {
+  /** @type {unknown[][]} */
+  const said = [];
+  let at = 1_000_000;
+  const fail = (/** @type {string} */ why) =>
+    carriedOn(
+      () => {
+        throw new Error(why);
+      },
+      (...words) => void said.push(words),
+      () => at,
+    );
+  assert.equal(fail("no element called shared"), false);
+  assert.equal(said.length, 1);
+  assert.equal(said[0][0], "the wall couldn't draw:");
+  assert.ok(said[0][1] instanceof Error && said[0][1].message === "no element called shared");
+  at += 1000;
+  fail("no element called shared");
+  assert.equal(said.length, 1, "the same reason a second later isn't said again");
+  fail("another reason");
+  assert.equal(said.length, 2);
+  at += tellEveryMs;
+  fail("another reason");
+  assert.equal(said.length, 3, "a minute on, it's said again");
+  assert.equal(carriedOn(() => {}, (...words) => void said.push(words), () => at), true);
+  assert.equal(said.length, 3);
+  for (let turn = 0; turn < 10; turn++) fail(turn % 2 === 0 ? "one reason" : "the other reason");
+  assert.equal(said.length, 5, "two reasons taking turns are each said once, not on every draw");
+  assert.equal(
+    carriedOn(
+      () => {
+        throw Object.create(null);
+      },
+      (...words) => void said.push(words),
+      () => at,
+    ),
+    false,
+    "something thrown that can't be turned into words doesn't make it throw",
+  );
+  assert.equal(said.length, 6);
+  assert.equal(carriedOn(() => { throw new Error("the console is gone"); }, () => { throw new Error("no console"); }, () => at), false, "nor does a console that throws");
+  for (let many = 0; many < 50; many++) fail(`reason ${many}`);
+  at += 1;
+  const before = said.length;
+  fail("reason 49");
+  assert.equal(said.length, before, "a recent reason is remembered");
+  fail("reason 0");
+  assert.equal(said.length, before + 1, `only the newest ${toldMost} are remembered, so the list can't grow without end`);
+});
+
+test("a drawing that throws doesn't end the wall's two reads or stop it starting, and a reply that isn't a picture counts as a failed read", () => {
+  let ran = 0;
+  assert.equal(carriedOn(() => void ran++), true);
+  assert.equal(carriedOn(() => {
+    throw new Error("a card met a shape it didn't expect");
+  }, () => {}), false);
+  assert.equal(ran, 1);
+  const picture = { at: "2026-12-08T10:00:00.000Z", clock: "10:00", day: "Tuesday 8 December", items: [], timers: [] };
+  assert.equal(isPicture(picture), true);
+  for (const odd of [null, [], "ok", 5, {}, { ...picture, items: null }, { ...picture, timers: {} }, { ...picture, clock: 10 }, { ...picture, at: undefined }]) assert.equal(isPicture(odd), false, JSON.stringify(odd));
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const picturesLoop = wall.slice(wall.indexOf("async function followPicture("), wall.indexOf("async function followJarvis("));
+  const jarvisLoop = wall.slice(wall.indexOf("async function followJarvis("), wall.indexOf("const topCanvas"));
+  assert.match(picturesLoop, /const sent = await response\.json\(\);\n      if \(!isPicture\(sent\)\) throw new Error\(/);
+  assert.equal(picturesLoop.match(/carriedOn\(render\);/g)?.length, 1);
+  assert.equal(jarvisLoop.match(/carriedOn\(render\);/g)?.length, 2);
+  assert.doesNotMatch(picturesLoop + jarvisLoop, /^\s+render\(\);/m, "neither loop draws unguarded");
+  assert.match(wall, /\nfitStage\(\);\ncarriedOn\(render\);\nstart\(\);\n/, "a first drawing that throws still starts the reads");
 });

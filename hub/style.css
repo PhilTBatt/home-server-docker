@@ -173,6 +173,11 @@ details details {
   justify-content: center;
 }
 
+.round[hidden],
+.home-devices[hidden] {
+  display: none;
+}
+
 .round.warm {
   border: none;
   background: var(--warm);

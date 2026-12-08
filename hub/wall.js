@@ -62,7 +62,7 @@ import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, n
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
-import { afterDetail, detailGaveUp, detailReopened, detailRetryDue, isRetryWall, noDetailRetry, retryNote } from "./wall-retry.js";
+import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, isPicture, isRetryWall, noDetailRetry, retryNote } from "./wall-retry.js";
 import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs, glowStateOf, glowStatesOf } from "./wall-glow.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
@@ -5247,6 +5247,7 @@ async function followPicture(signal) {
       if (!response.ok) throw new Error(`the hub answered ${response.status}`);
       /** @type {WallPicture} */
       const sent = await response.json();
+      if (!isPicture(sent)) throw new Error("the hub's reply wasn't a picture");
       const picture = calmPicture(sent, profileFor(sent, screenId));
       const look = modeLook(picture);
       const shownItems = lookedPicture(picture, look, pages.privateNow).items;
@@ -5275,7 +5276,7 @@ async function followPicture(signal) {
       if (signal.aborted) return;
       state.pictureFailures++;
     }
-    render();
+    carriedOn(render);
     await pause(state.pictureFailures > 0 ? retryMs * 2 : pictureEveryMs, signal);
   }
 }
@@ -5296,12 +5297,12 @@ async function followJarvis(signal) {
       state.jarvisAt = Date.now();
       state.seq = jarvis.seq;
       state.jarvisFailures = 0;
-      render();
+      carriedOn(render);
     } catch {
       if (signal.aborted) return;
       state.jarvisFailures++;
       pages.seen = { opens: null, backs: null };
-      render();
+      carriedOn(render);
       await pause(retryMs, signal);
     }
   }
@@ -5973,7 +5974,7 @@ if (touching) {
 }
 buildRays();
 fitStage();
-render();
+carriedOn(render);
 start();
 setInterval(render, tickMs);
 

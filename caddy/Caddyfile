@@ -16,6 +16,14 @@
 	encode @hub_compress zstd gzip
 }
 
+(hub_fresh_off) {
+}
+
+(hub_fresh_on) {
+	@hub_fresh path / *.html *.js *.mjs *.css *.webmanifest
+	header @hub_fresh Cache-Control no-cache
+}
+
 http://home.home {
 	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy homepage:3000
@@ -113,6 +121,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 
 	handle {
 		import hub_compress_{$HUB_COMPRESS:off}
+		import hub_fresh_{$HUB_FRESH:off}
 		root * /srv/hub
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json

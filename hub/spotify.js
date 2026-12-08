@@ -1,4 +1,6 @@
 // @ts-check
+import { openGaveUp } from "./open-retry.js";
+
 /**
  * @typedef {object} SignInStatus
  * @property {boolean} signedIn
@@ -55,6 +57,10 @@ function statusText(status) {
   if (!status.signedIn) return "Not signed in to Spotify.";
   const since = status.signedInAt === null ? "" : ` since ${new Date(status.signedInAt).toLocaleString()}`;
   return `Signed in to Spotify${since}, with ${status.scopes?.length ?? 0} permissions.`;
+}
+
+function unreached() {
+  message.textContent = openGaveUp;
 }
 
 async function loadStatus() {
@@ -151,7 +157,7 @@ signOutButton.addEventListener("click", async () => {
 const answer = new URLSearchParams(window.location.search);
 if (answer.has("state")) {
   window.history.replaceState(null, "", window.location.pathname);
-  void finish(answer);
+  void finish(answer).catch(unreached);
 } else {
-  void loadStatus();
+  void loadStatus().catch(unreached);
 }

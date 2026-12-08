@@ -1,4 +1,6 @@
 // @ts-check
+import { openGaveUp } from "./open-retry.js";
+
 /**
  * @typedef {object} AccountStatus
  * @property {"a" | "b"} id
@@ -97,6 +99,10 @@ function accountItem(account) {
   return item;
 }
 
+function unreached() {
+  message.textContent = openGaveUp;
+}
+
 async function loadStatus() {
   const response = await fetch("/api/google/accounts");
   if (!response.ok) {
@@ -164,4 +170,4 @@ pasteForm.addEventListener("submit", async (event) => {
   }
 });
 
-void loadStatus();
+void loadStatus().catch(unreached);

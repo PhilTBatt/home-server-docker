@@ -46,6 +46,7 @@ services:
       HUB_HOSTNAME: ${HUB_HOSTNAME:-hub-hostname-unset.invalid}
       ADMIN_REACH: ${ADMIN_REACH:-lan}
       HUB_COMPRESS: ${HUB_COMPRESS:-off}
+      HUB_FRESH: ${HUB_FRESH:-off}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/data:/data
