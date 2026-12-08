@@ -34,6 +34,8 @@ export function partOf(query: unknown): number | undefined | null {
 }
 
 export const jarvisOnly = { error: "Only Jarvis offers answers to tap" };
+export const recordingsFromPhil = { error: "A recording comes from the phone or with the hub's token, never with Jarvis's own: it stands for what Phil said" };
+export const answersFromPhil = { error: "A yes, a no or a tapped answer comes from the phone or with the hub's token, never with Jarvis's own: he can't answer his own question" };
 export const badAnswers = { error: `answers must be a list of 1 to ${mostAnswers} different answers, each at most ${mostAnswerChars} plain letters, numbers, spaces and simple punctuation` };
 
 export function tapsAsked(query: unknown): boolean {
@@ -67,6 +69,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post("/", { bodyLimit: mostTalkBytes + 1024 }, async (request, reply) => {
+    if (request.caller !== "login" && request.caller !== "hub") return reply.code(403).send(recordingsFromPhil);
     if (!Buffer.isBuffer(request.body)) return reply.code(415).send({ error: "Send the recording as application/octet-stream: 16-bit mono sound at 16,000 samples a second" });
     const told = options.wand === true ? pointingFromHeader(request.headers[pointingHeader]) : null;
     const pointing = told === "dropped" ? null : told;
@@ -94,6 +97,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post("/tap", { bodyLimit: smallBody }, async (request, reply) => {
+    if (request.caller !== "login" && request.caller !== "hub") return reply.code(403).send(answersFromPhil);
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
     if (typeof body.key !== "string" || typeof body.answer !== "string") return reply.code(400).send({ error: "key and answer must be the question's key and the answer tapped" });
     const added = desk.tap(body.key, body.answer, now());
@@ -162,6 +166,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post<IdParams>("/:id/answer", { bodyLimit: smallBody }, async (request, reply) => {
+    if (request.caller !== "login" && request.caller !== "hub") return reply.code(403).send(answersFromPhil);
     const yes = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>).yes : undefined;
     if (typeof yes !== "boolean") return reply.code(400).send({ error: "yes must be true or false" });
     return answered(reply, desk.answer(request.params.id, yes, now()), "Jarvis isn't asking anything about that now");

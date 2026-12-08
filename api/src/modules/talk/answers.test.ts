@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import type { Caller } from "../../caller.js";
 import { answersKeptMs, createTalkDesk, mostAnswerChars, mostAnswers, pickUpMs, readAnswers, seenMs } from "./desk.js";
-import { badAnswers, jarvisOnly, talk } from "./routes.js";
+import { answersFromPhil, badAnswers, jarvisOnly, talk } from "./routes.js";
 
 const features = { talk: true } as Features;
 
@@ -14,8 +14,8 @@ function buildApp(caller: Caller = "jarvis", lines?: string[]) {
   const desk = createTalkDesk(() => `${(++made).toString(16).padStart(16, "0")}`);
   const app = Fastify(lines === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
   app.decorateRequest("caller", "none");
-  const who = { caller };
-  app.addHook("onRequest", async (request) => void (request.caller = who.caller));
+  const who: { caller: Caller; tapper: Caller } = { caller, tapper: "login" };
+  app.addHook("onRequest", async (request) => void (request.caller = request.url === "/talk/tap" ? who.tapper : who.caller));
   app.register(talk, { prefix: "/talk", features, desk, now: () => clock.at, waitMs: 20 });
   return { app, clock, desk, who };
 }
@@ -132,4 +132,20 @@ test("an older Jarvis that doesn't ask for taps never takes a tapped answer as a
   const { key } = await answers(app);
   assert.equal((await app.inject({ method: "POST", url: "/talk/tap", payload: { key, answer: "yes" } })).statusCode, 202);
   assert.equal((await app.inject({ method: "GET", url: "/talk/next" })).statusCode, 204);
+});
+
+test("a tap is taken from the phone or with the hub's token, never with Jarvis's own, so he can't tap an answer to his own question", async () => {
+  const { app, who } = buildApp();
+  await app.inject({ method: "GET", url: "/talk/next?taps=1" });
+  assert.equal((await offer(app, ["I'm up", "5 more minutes"])).statusCode, 200);
+  const shown = await answers(app);
+  assert.deepEqual(shown.answers, ["I'm up", "5 more minutes"]);
+  for (const tapper of ["jarvis", "wall", "none"] as const) {
+    who.tapper = tapper;
+    const refused = await app.inject({ method: "POST", url: "/talk/tap", payload: { key: shown.key, answer: "I'm up" } });
+    assert.deepEqual([refused.statusCode, refused.json()], [403, answersFromPhil], tapper);
+  }
+  assert.deepEqual((await answers(app)).answers, ["I'm up", "5 more minutes"], "the question is still there");
+  who.tapper = "hub";
+  assert.equal((await app.inject({ method: "POST", url: "/talk/tap", payload: { key: shown.key, answer: "I'm up" } })).statusCode, 202);
 });

@@ -1,9 +1,12 @@
+import type { Caller } from "../../caller.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { askMs, workMs, createTalkDesk, isWav, keptMs, leastTalkBytes, mostKept, mostTalkBytes, mostTextChars, mostVoicePieces, mostWaiting, pickUpMs, seenMs, tidyText } from "./desk.js";
-import { sweepMs, switchedOff, talk, unknownId } from "./routes.js";
+import { buildApp as wholeApp } from "../../app.js";
+import { readConfig } from "../../config.js";
+import { answersFromPhil, recordingsFromPhil, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
 import { mock } from "node:test";
 import { mostPointingHeader, pointingHeader, readPointing } from "./pointing.js";
 
@@ -23,8 +26,11 @@ function buildApp(features: Features = allOn, waitMs = 50, lines?: string[], wan
   let made = 0;
   const desk = createTalkDesk(() => `${(++made).toString(16).padStart(16, "0")}`);
   const app = Fastify(lines === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
+  const who: { caller: Caller } = { caller: "login" };
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = who.caller));
   app.register(talk, { prefix: "/talk", features, wand, desk, now: () => clock.at, waitMs });
-  return { app, clock, desk };
+  return { app, clock, desk, who };
 }
 
 function send(app: ReturnType<typeof Fastify>, sound: Buffer) {
@@ -505,4 +511,42 @@ test("with TALK off a recording with something pointed at is still a 404", async
   const { app } = buildApp({ ...allOn, talk: false });
   const refused = await pointed(app, second, "bad");
   assert.deepEqual([refused.statusCode, refused.json()], [404, switchedOff]);
+});
+
+test("a yes or a no is taken from the phone or with the hub's token, and never with Jarvis's own, so he can't answer his own question", async () => {
+  const { app, who } = buildApp();
+  const id = await taken(app);
+  who.caller = "jarvis";
+  await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "Stop the download?" } });
+  const refused = await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } });
+  assert.deepEqual([refused.statusCode, refused.json()], [403, answersFromPhil]);
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: null }, "nothing was answered");
+  for (const caller of ["wall", "deckbuilder", "location", "none"] as const) {
+    who.caller = caller;
+    assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).statusCode, 403, caller);
+  }
+  who.caller = "login";
+  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).json(), { done: true });
+});
+
+test("a recording, which stands for what Phil said, is taken from the phone or with the hub's token and never with Jarvis's own, through the real lock", async () => {
+  const { app, who } = buildApp();
+  await seen(app);
+  for (const caller of ["jarvis", "wall", "deckbuilder", "location", "none"] as const) {
+    who.caller = caller;
+    const refused = await send(app, second);
+    assert.deepEqual([refused.statusCode, refused.json()], [403, recordingsFromPhil], caller);
+  }
+  who.caller = "jarvis";
+  assert.equal((await app.inject({ method: "GET", url: "/talk/next" })).statusCode, 204, "so there's nothing of his own for him to take");
+  who.caller = "hub";
+  assert.equal((await send(app, second)).statusCode, 202);
+  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "on", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
+  const whole = await wholeApp({ logger: false, config: readConfig(env) });
+  const sound = { "content-type": "application/octet-stream" };
+  const his = await whole.inject({ method: "POST", url: "/talk", headers: { ...sound, authorization: `Bearer ${env.JARVIS_API_TOKEN}` }, payload: second });
+  assert.deepEqual([his.statusCode, his.json()], [403, recordingsFromPhil], "the real lock names him jarvis on this route");
+  assert.equal((await whole.inject({ method: "POST", url: "/talk/tap", headers: { authorization: `Bearer ${env.JARVIS_API_TOKEN}` }, payload: { answer: "yes" } })).statusCode, 403);
+  assert.notEqual((await whole.inject({ method: "POST", url: "/talk", headers: sound, cookies: { hub_token: env.API_TOKEN }, payload: second })).statusCode, 403, "the phone's login isn't turned away for who it is (with Jarvis not running, it's told that instead)");
+  await whole.close();
 });
