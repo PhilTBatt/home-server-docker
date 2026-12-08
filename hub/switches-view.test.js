@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { agoWords, countWords, flipWords, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
+import { agoWords, askWords, countWords, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipGaveUpSays, flipGiveUpMs, flipIdOf, flipLoginSays, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipWhatSays, flipWords, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
 
-const row = (/** @type {Partial<import("./switches-view.js").SettingRow>} */ more = {}) => ({ key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: null, say: null, ...more });
+const row = (/** @type {Partial<import("./switches-view.js").SettingRow>} */ more = {}) => ({ key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null, ...more });
 const group = (/** @type {import("./switches-view.js").SettingRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The morning and reminders", on: rows.filter((one) => one.on).length, rows });
 const page = () => ({
   flipping: "on",
+  tapping: false,
   hub: { on: 2, off: 2, groups: [group([row({ flip: "switch-off-reminders", say: "reminders" }), row({ key: "COUNTDOWNS", name: "countdowns", value: "off", given: false, on: false })]), group([row({ key: "TRAM_RADAR", name: "trams on the map", value: "live" }), row({ key: "TRAMS", name: "the tram after the train", value: "off", on: false })], "trains", "Trains and maps")] },
   jarvis: { on: 1, off: 0, ageMs: 61_000, groups: [group([row({ key: "JARVIS_EARS", name: "ears", value: "wake" })], "talking", "Talking to him")] },
 });
@@ -33,6 +34,10 @@ test("the page takes only the shape the hub sends: counts, groups and rows of pl
     { ...page(), hub: { on: 1, off: 1, groups: [group([row({ given: "yes" })])] } },
     { ...page(), hub: { on: 1, off: 1, groups: [group([row({ say: "" })])] } },
     { ...page(), hub: { on: 1, off: 1, groups: [group([row({ flip: "rm -rf" })])] } },
+    { ...page(), tapping: "yes" },
+    { ...page(), hub: { on: 1, off: 1, groups: [group([row({ tap: 1 })])] } },
+    { ...page(), hub: { on: 1, off: 1, groups: [group([row({ warning: "" })])] } },
+    { ...page(), hub: { on: 1, off: 1, groups: [group([row({ warning: "x".repeat(201) })])] } },
     { ...page(), hub: { on: 1, off: 1, groups: [{ ...group([row()]), id: "Not An Id" }] } },
     { ...page(), jarvis: { on: 1, off: 0, groups: [] } },
   ]) assert.equal(isSettingsPage(bad), false, JSON.stringify(bad)?.slice(0, 120));
@@ -76,11 +81,60 @@ test("the words are plain: no line reads as its default and not set, a hidden va
   assert.equal(settingsError("<html>", 502), "the hub replied 502");
 });
 
-test("the switches page draws with textContent only, changes nothing on the hub, and the phone links to it only when the hub says it's on", () => {
+test("the question says which way and what happens, with the warning the hub sent, and Not now is the button in front", () => {
+  assert.deepEqual(askWords(row({ tap: true })), { button: "Switch off", question: "Switch off reminders?", what: flipWhatSays, warning: "", yes: "Yes, switch it off" });
+  assert.deepEqual(askWords(row({ key: "ALERTS", name: "phone alerts when something's wrong", tap: true, warning: "The hub stops telling your phone when something's wrong." })).warning, "The hub stops telling your phone when something's wrong.");
+  assert.deepEqual([askWords(row({ on: false, value: "off" })).button, askWords(row({ on: false, value: "off" })).question, askWords(row({ on: false, value: "off" })).yes], ["Switch on", "Switch on reminders?", "Yes, switch it on"]);
+  const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
+  assert.match(html, /<button id="switches-ask-no" type="button" autofocus>Not now<\/button>\s*<button id="switches-ask-yes" type="button"><\/button>/, "Not now comes first and takes the focus, so Enter or a stray tap means no");
+  assert.equal(flipIdOf({ id: "0123456789abcdef", job: "switch-on-reminders" }), "0123456789abcdef");
+  for (const bad of [null, {}, { id: "../settings" }, { id: "0123456789ABCDEF" }, { id: 12 }]) assert.equal(flipIdOf(bad), null);
+});
+
+test("following a flip: waiting, running and a hub that's restarting all carry on, and only the hub's own list of switches says how it ended", () => {
+  const done = (/** @type {number} */ exit, /** @type {string[]} */ output = []) => flipAnswerOf(200, { state: "done", exit, output });
+  assert.deepEqual([flipAnswerOf(200, { state: "waiting" }), flipAnswerOf(200, { state: "running" })], [{ kind: "waiting" }, { kind: "running" }]);
+  for (const [status, reply] of /** @type {[number | null, unknown][]} */ ([[null, null], [502, null], [503, "<html>"], [504, null], [500, { error: "x" }], [200, null], [200, { state: "odd" }], [200, { state: "done" }]])) assert.deepEqual(flipAnswerOf(status, reply), { kind: "down" }, `${status}`);
+  assert.deepEqual([flipAnswerOf(401, { error: "x" }), flipAnswerOf(404, { error: "No chore with that id" })], [{ kind: "login" }, { kind: "gone" }]);
+  assert.deepEqual(done(0, ["writing", "the API is back with REMINDERS=on", " "]), { kind: "done", exit: 0, last: "the API is back with REMINDERS=on" });
+  assert.deepEqual(flipAnswerOf(200, { state: "refused", why: "not a job the runner knows" }), { kind: "stopped", why: "not a job the runner knows" });
+  assert.deepEqual(flipAnswerOf(200, { state: "dropped", why: null }), { kind: "stopped", why: "the hub's runner didn't take it" });
+  assert.equal(flipAnswerOf(200, { state: "refused", why: "y".repeat(500) }).kind === "stopped" && /** @type {{ why: string }} */ (flipAnswerOf(200, { state: "refused", why: "y".repeat(500) })).why.length, 200);
+  const walk = [{ kind: "waiting" }, { kind: "running" }, { kind: "down" }, { kind: "down" }, { kind: "down" }, { kind: "running" }].map((answer, at) => flipStep(/** @type {import("./switches-view.js").FlipAnswer} */ (answer), at * 2000));
+  assert.deepEqual(walk.map((step) => step.say), [flipAskedSays, flipRunningSays, flipDownSays, flipDownSays, flipDownSays, flipRunningSays]);
+  assert.ok(walk.every((step) => step.end === "no"), "three failed reads in a row are the restart, not an ending");
+  assert.deepEqual(flipStep(done(0), 30_000), { say: "", end: "read", detail: "" }, "a chore that says it's done isn't believed until the switches are read back");
+  assert.deepEqual(flipStep(done(70), 30_000), { say: "", end: "read", detail: "The hub didn't come back with it changed, so the line was put back." });
+  assert.match(flipStep(done(69), 30_000).detail, /needs fixing in api\/\.env on the server/);
+  assert.deepEqual(flipStep(done(67, ["REMINDERS isn't in api/.env exactly once"]), 30_000).detail, "REMINDERS isn't in api/.env exactly once");
+  assert.deepEqual(flipStep({ kind: "gone" }, 30_000), { say: "", end: "read", detail: "" }, "a hub that's forgotten the chore after its restart: read the switches");
+  assert.deepEqual(flipStep({ kind: "login" }, 30_000), { say: flipLoginSays, end: "stop", detail: "" });
+  assert.deepEqual(flipStep({ kind: "stopped", why: "the runner didn't pick it up within 2 minutes" }, 130_000), { say: "It wasn't changed: the runner didn't pick it up within 2 minutes.", end: "stop", detail: "" });
+  assert.equal(flipStep({ kind: "down" }, flipSlowMs).say, `${flipDownSays} ${flipSlowSays}`);
+  assert.equal(flipStep({ kind: "running" }, flipSlowMs - 1).say, flipRunningSays);
+  assert.deepEqual(flipStep({ kind: "running" }, flipGiveUpMs), { say: flipGaveUpSays, end: "read", detail: flipGaveUpSays }, "after six minutes it stops checking, and still reads the switches once");
+  assert.equal(flipStep(done(0), flipGiveUpMs + 1).end, "read");
+  const asked = row({ tap: true, on: false, value: "off" });
+  const after = (/** @type {boolean} */ on) => /** @type {import("./switches-view.js").SettingsPage} */ ({ ...page(), hub: { on: 1, off: 0, groups: [group([row({ on, value: on ? "on" : "off" })])] } });
+  assert.equal(flipEndWords(asked, after(true), ""), "Reminders is on.");
+  assert.equal(flipEndWords(asked, after(true), "ignored when it worked"), "Reminders is on.");
+  assert.equal(flipEndWords(asked, after(false), "The hub didn't come back with it changed, so the line was put back."), "Reminders is still off. The hub didn't come back with it changed, so the line was put back.");
+  assert.equal(flipEndWords(row({ tap: true }), after(true), ""), "Reminders is still on.");
+  assert.equal(flipEndWords(row({ tap: true }), after(false), ""), "Reminders is off.");
+  assert.equal(flipEndWords(asked, null, ""), "Couldn't read the switches back to check. Reload this page to see whether reminders is on.");
+  assert.match(flipEndWords(row({ key: "GONE", tap: true }), after(true), ""), /^Couldn't find reminders/);
+});
+
+test("the switches page draws with textContent only, its one change is the flip a yes sends, and the phone links to it only when the hub says it's on", () => {
   const script = readFileSync(new URL("./switches.js", import.meta.url), "utf8");
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
-  assert.deepEqual([...script.matchAll(/fetch\(([^)]*)\)/g)].map(([, asked]) => asked), ['"/api/settings"'], "one read, and no POST, PUT or DELETE");
-  assert.doesNotMatch(script, /method:/);
+  assert.deepEqual([...script.matchAll(/(?:fetch|asked)\(([`"][^`"]*[`"])/g)].map(([, asked]) => asked).sort(), ['"/api/settings"', '"/api/settings"', '"/api/settings/flip"', "`/api/chores/${id}`"], "it reads the switches, sends one flip and follows that chore, and nothing else");
+  assert.deepEqual([...script.matchAll(/method: "([A-Z]+)"/g)].map(([, method]) => method), ["POST"]);
+  assert.match(script, /asked\("\/api\/settings\/flip", \{ method: "POST", headers: \{ "content-type": "application\/json" \}, body: JSON\.stringify\(\{ key: row\.key, on: !row\.on \}\) \}\)/, "the switch and the way, as JSON, which another site can't send");
+  assert.match(script, /askYes\.addEventListener\("click", \(\) => \{\n  const row = asking;\n  ask\.close\(\);\n  if \(row !== null && !busy\) void flip\(row\);/, "a flip only ever starts from the Yes button");
+  assert.equal([...script.matchAll(/\bflip\(/g)].length, 2, "flip is written once and called once");
+  assert.match(script, /if \(page !== null && page\.tapping && row\.tap\) \{/, "a button only where the hub says so");
+  assert.match(script, /button\.disabled = busy;/, "and none can be pressed while one flip is under way");
   const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
   assert.match(html, /<script type="module" src="switches\.js"><\/script>/);
   assert.doesNotMatch(html, /<script(?! type="module" src="switches\.js")/, "no inline script, so it runs under the hub's content security policy");

@@ -119,12 +119,12 @@ test("the page groups the hub's settings by category with counts, names a flip o
   assert.deepEqual(page.hub.groups.map((group) => group.id), settingCategories.map((category) => category.id));
   assert.equal(page.hub.on + page.hub.off, hubSettings.length);
   const row = (key: string) => page.hub.groups.flatMap((group) => group.rows).find((one) => one.key === key);
-  assert.deepEqual(row("SHARED"), { key: "SHARED", name: "share to the hub from any app", value: "on", given: true, on: true, flip: null, say: null }, "on, but not one a chore flips");
-  assert.deepEqual(row("REMINDERS"), { key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: "switch-off-reminders", say: "reminders" });
+  assert.deepEqual(row("SHARED"), { key: "SHARED", name: "share to the hub from any app", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null }, "on, but not one a chore flips");
+  assert.deepEqual(row("REMINDERS"), { key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: "switch-off-reminders", say: "reminders", tap: false, warning: null });
   assert.deepEqual([row("TALK")?.flip, row("TALK")?.say, row("TALK")?.name], ["switch-on-talk", "talk to Jarvis", "talk to Jarvis from the phone"], "what to say is the name Jarvis knows it by, whatever the page calls it");
   for (const feature of Object.keys(switchKeys) as (keyof Features)[]) assert.equal(row(switchKeys[feature])?.say, featureLabels[feature], switchKeys[feature]);
-  assert.deepEqual(row("SEARCH"), { key: "SEARCH", name: "search everything the hub keeps", value: "off", given: false, on: false, flip: null, say: null });
-  assert.deepEqual(row("FIND_PHONE_RING"), { key: "FIND_PHONE_RING", name: "how find my phone rings", value: "once", given: false, on: false, flip: null, say: null });
+  assert.deepEqual(row("SEARCH"), { key: "SEARCH", name: "search everything the hub keeps", value: "off", given: false, on: false, flip: null, say: null, tap: false, warning: null });
+  assert.deepEqual(row("FIND_PHONE_RING"), { key: "FIND_PHONE_RING", name: "how find my phone rings", value: "once", given: false, on: false, flip: null, say: null, tap: false, warning: null });
   for (const group of page.hub.groups) assert.equal(group.on, group.rows.filter((one) => one.on).length, group.id);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.flip !== null, (Object.values(switchKeys) as string[]).includes(one.key), one.key);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.say === null, one.flip === null, one.key);

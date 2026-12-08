@@ -13,6 +13,7 @@
     <h1>Switches</h1>
     <p class="small">Every switch in one place. Keys and passwords are never shown.</p>
     <p id="switches-message" aria-live="polite">Loading...</p>
+    <p id="switches-flip-status" class="switches-flip-status" role="status" hidden></p>
 
     <div id="switches-all" hidden>
       <label class="switches-search" for="switches-query">Search every switch
@@ -39,5 +40,15 @@
 
       <p id="switches-how" class="small"></p>
     </div>
+
+    <dialog id="switches-ask" aria-labelledby="switches-ask-question">
+      <h2 id="switches-ask-question"></h2>
+      <p id="switches-ask-what" class="small"></p>
+      <p id="switches-ask-warning" class="switches-warning" hidden></p>
+      <div class="switches-ask-buttons">
+        <button id="switches-ask-no" type="button" autofocus>Not now</button>
+        <button id="switches-ask-yes" type="button"></button>
+      </div>
+    </dialog>
   </body>
 </html>

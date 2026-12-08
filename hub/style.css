@@ -4752,6 +4752,43 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+.switches-tap {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0 14px;
+  font: inherit;
+}
+
+.switches-flip-status {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0.5rem 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.switches-warning {
+  padding: 8px 10px;
+  border-left: 4px solid currentColor;
+  font-weight: 600;
+}
+
+.switches-ask-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.switches-ask-buttons button {
+  flex: 1;
+  justify-content: center;
+  font: inherit;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

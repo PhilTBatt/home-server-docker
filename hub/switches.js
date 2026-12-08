@@ -1,8 +1,9 @@
 // @ts-check
-import { agoWords, countWords, flipWords, groupWords, isSettingsPage, queryOf, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
+import { agoWords, askWords, countWords, flipAnswerOf, flipEndWords, flipFetchMs, flipIdOf, flipPollMs, flipStep, flipWords, groupWords, isSettingsPage, queryOf, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
+/** @typedef {import("./switches-view.js").SettingRow} SettingRow */
 
 /**
  * @param {string} id
@@ -23,6 +24,13 @@ const hubList = byId("switches-hub");
 const jarvisCount = byId("switches-jarvis-count");
 const jarvisList = byId("switches-jarvis");
 const how = byId("switches-how");
+const flipStatus = byId("switches-flip-status");
+const ask = /** @type {HTMLDialogElement} */ (byId("switches-ask"));
+const askQuestion = byId("switches-ask-question");
+const askWhat = byId("switches-ask-what");
+const askWarning = byId("switches-ask-warning");
+const askNo = byId("switches-ask-no");
+const askYes = byId("switches-ask-yes");
 const onlyButtons = { all: byId("switches-only-all"), on: byId("switches-only-on"), off: byId("switches-only-off") };
 
 /** @type {SettingsPage | null} */
@@ -31,6 +39,9 @@ let page = null;
 let only = "all";
 /** @type {Set<string>} */
 const opened = new Set();
+let busy = false;
+/** @type {SettingRow | null} */
+let asking = null;
 
 /**
  * @param {string} tag
@@ -76,6 +87,13 @@ function draw(list, groups, narrowed) {
           words.append(made("span", "switches-name", row.name), made("span", "switches-key small", row.key));
           const flip = flipWords(row);
           if (flip !== "") words.append(made("span", "switches-flip small", flip));
+          if (page !== null && page.tapping && row.tap) {
+            const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", askWords(row).button));
+            button.type = "button";
+            button.disabled = busy;
+            button.addEventListener("click", () => question(row));
+            words.append(button);
+          }
           item.append(words, made("span", "switches-value", valueWords(row)));
           return item;
         }),
@@ -99,12 +117,106 @@ function render() {
   found.textContent = narrowed ? (count === 0 ? "No switch matches that." : `${count} ${count === 1 ? "switch" : "switches"} found.`) : "";
   hubCount.textContent = countWords(page.hub);
   jarvisCount.textContent = page.jarvis === null ? "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on." : `${countWords(page.jarvis)}, as he last told the hub ${agoWords(page.jarvis.ageMs)}.`;
-  how.textContent =
-    page.flipping === "on"
+  how.textContent = page.tapping
+    ? "A switch with a button can be switched here, after a yes: the hub then restarts itself. One that says so can also be switched by asking Jarvis. Every other one is changed in its settings file on the server."
+    : page.flipping === "on"
       ? "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server."
       : "Switches are changed in their settings files on the server. Nothing on this page changes one.";
   for (const [name, button] of Object.entries(onlyButtons)) button.setAttribute("aria-pressed", String(name === only));
 }
+
+/**
+ * @param {SettingRow} row
+ */
+function question(row) {
+  if (busy || ask.open) return;
+  const words = askWords(row);
+  asking = row;
+  askQuestion.textContent = words.question;
+  askWhat.textContent = words.what;
+  askWarning.textContent = words.warning;
+  askWarning.hidden = words.warning === "";
+  askYes.textContent = words.yes;
+  ask.showModal();
+  askNo.focus();
+}
+
+/**
+ * @param {string} text
+ */
+function status(text) {
+  flipStatus.textContent = text;
+  flipStatus.hidden = text === "";
+}
+
+/**
+ * @param {string} url
+ * @param {RequestInit} [more]
+ * @returns {Promise<{ status: number | null, reply: unknown }>}
+ */
+async function asked(url, more) {
+  try {
+    const response = await fetch(url, { ...more, signal: AbortSignal.timeout(flipFetchMs) });
+    return { status: response.status, reply: await response.json().catch(() => null) };
+  } catch {
+    return { status: null, reply: null };
+  }
+}
+
+/**
+ * @param {SettingRow} row
+ * @param {string} detail
+ */
+async function settle(row, detail) {
+  /** @type {import("./switches-view.js").SettingsPage | null} */
+  let after = null;
+  for (let tries = 0; tries < 3 && after === null; tries += 1) {
+    if (tries > 0) await new Promise((resolve) => setTimeout(resolve, flipPollMs));
+    const { status: code, reply } = await asked("/api/settings");
+    if (code === 200 && isSettingsPage(reply)) after = reply;
+  }
+  if (after !== null) page = after;
+  status(flipEndWords(row, after, detail));
+}
+
+/**
+ * @param {SettingRow} row
+ */
+async function flip(row) {
+  busy = true;
+  render();
+  status(`Asking the hub to switch ${row.on ? "off" : "on"} ${row.name}.`);
+  const sent = await asked("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: row.key, on: !row.on }) });
+  const id = sent.status === 200 ? flipIdOf(sent.reply) : null;
+  if (id === null) {
+    status(sent.status === null ? "Couldn't reach the hub, so nothing was changed." : `Nothing was changed: ${settingsError(sent.reply, sent.status)}.`);
+  } else {
+    const started = Date.now();
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, flipPollMs));
+      const { status: code, reply } = await asked(`/api/chores/${id}`);
+      const step = flipStep(flipAnswerOf(code, reply), Date.now() - started);
+      if (step.say !== "") status(step.say);
+      if (step.end === "read") await settle(row, step.detail);
+      if (step.end !== "no") break;
+    }
+  }
+  busy = false;
+  render();
+}
+
+askNo.addEventListener("click", () => ask.close());
+ask.addEventListener("close", () => {
+  asking = null;
+});
+ask.addEventListener("click", (event) => {
+  if (event.target === ask) ask.close();
+});
+askYes.addEventListener("click", () => {
+  const row = asking;
+  ask.close();
+  if (row !== null && !busy) void flip(row);
+});
 
 async function load() {
   try {
