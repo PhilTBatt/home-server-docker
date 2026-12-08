@@ -61,11 +61,13 @@ export function gatedWords(check: VoiceCheck, toText: ToText, guests: () => bool
 export async function startService(options: ServiceOptions): Promise<Service> {
   const { recorder, microphone } = await chooseRecorder(options);
   let step: SileroStep | null = null;
-  if (options.config.wake && options.config.wakeEnd === "silero") {
+  const sileroEnd = options.config.wake && options.config.wakeEnd === "silero";
+  const noiseCheck = options.config.wake && options.config.noiseCheck === true;
+  if (sileroEnd || noiseCheck) {
     try {
       step = await (options.loadSilero ?? (() => loadSilero()))();
     } catch (error) {
-      throw new Error(`the speech detector couldn't load: ${error instanceof Error ? error.message : String(error)}. Set EARS_WAKE_END=loudness to go back to the loudness check`);
+      throw new Error(`the speech detector couldn't load: ${error instanceof Error ? error.message : String(error)}. ${sileroEnd ? "Set EARS_WAKE_END=loudness to go back to the loudness check" : "Set EARS_NOISE_CHECK=off to go without the check"}`);
     }
   }
   const silero = step;
@@ -90,6 +92,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     log: options.log,
     toText: options.toText,
     voice,
+    onlySounds: options.config.noiseCheck === true,
     claimMs: tuning.claimMs,
     idsAfter: Date.now(),
     changed: () => {
@@ -115,7 +118,8 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       ears: () => ({ state: () => ears.view().state, start: (by) => ears.start(by), fail: (why) => ears.fail(why) }),
       stream: (onSound) => startRecording({ recorder, limitMs: null, keep: false, onSound }),
       connect: tuning.connect ?? ((signal) => connectWyoming({ host: wakeHost, port: wakePort, signal })),
-      detector: silero === null ? undefined : () => createDetector(silero),
+      detector: silero === null || !sileroEnd ? undefined : () => createDetector(silero),
+      check: silero === null || !noiseCheck ? undefined : () => createDetector(silero),
       words,
       interrupt: options.config.interrupt,
       loudness: meter,

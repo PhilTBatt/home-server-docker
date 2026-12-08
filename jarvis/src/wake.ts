@@ -8,7 +8,7 @@ export const retryMs = 2_000;
 export const holdEveryMs = 5_000;
 export const busyClaimMs = 1_000;
 
-export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
+export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "noise" } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
 
 export const mutedLine = `off while ears is muted, so ${unmuteHint}`;
 export const onLine = "on: say Hey Jarvis";
@@ -95,6 +95,7 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
   let run: string | null = null;
   let status = deps.first ?? null;
   let lateSeen: { run: string | null; count: number } | null = null;
+  let noiseSeen: { run: string | null; count: number } | null = null;
   let taken: { id: number; endedAt: number | null } | null = null;
   let judged: { id: number; n: number } | null = null;
   let hushed: number | null = null;
@@ -167,6 +168,11 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
       if (late !== undefined) {
         if (lateSeen !== null && lateSeen.run === run && late.count > lateSeen.count) yield { kind: "late", behindMs: late.behindMs };
         lateSeen = { run, count: late.count };
+      }
+      const noise = answer.wake?.noise;
+      if (noise !== undefined) {
+        if (noiseSeen !== null && noiseSeen.run === run && noise > noiseSeen.count) yield { kind: "noise" };
+        noiseSeen = { run, count: noise };
       }
       if (taken === null && (answer.current?.by === "wake" || answer.current?.by === "button") && !answer.current.claimed) {
         const id: number = answer.current.id;

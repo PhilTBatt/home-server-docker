@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readVoiceIdMode, readVoiceIdSettings, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readNoiseCheck, readVoiceIdMode, readVoiceIdSettings, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -105,6 +105,14 @@ test("a wake recording ends after 1.5 seconds without speech unless EARS_WAKE_PA
   for (const value of ["0.9", "0", "5.1", "6", "10", "1.25", "2.", ".5", "-2", "2s", "two", "2,5", "1e0", "0x2"]) {
     assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_WAKE_PAUSE: value }), { message: `EARS_WAKE_PAUSE must be a number of seconds from 1 to 5, with at most one decimal place, like 1.5 or 2.5, not "${value}"` }, value);
   }
+});
+
+test("the noise check is off unless EARS_NOISE_CHECK says on, and anything else stops ears, saying what it must be", () => {
+  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal(readConfig({ EARS_TOKEN: token, EARS_NOISE_CHECK: value }).noiseCheck, undefined, String(value));
+  assert.equal(readConfig({ EARS_TOKEN: token, EARS_NOISE_CHECK: " on " }).noiseCheck, true);
+  assert.equal(readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_NOISE_CHECK: "on" }).noiseCheck, true);
+  for (const value of ["ON", "yes", "true", "1", "speech"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_NOISE_CHECK: value }), { message: `EARS_NOISE_CHECK must be on or off, not "${value}"` });
+  assert.equal(readNoiseCheck(undefined), false);
 });
 
 test("interrupting is off unless EARS_INTERRUPT says wake or speech, and anything else stops ears, saying what it must be", () => {

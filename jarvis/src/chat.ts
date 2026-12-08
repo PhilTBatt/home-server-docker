@@ -264,6 +264,8 @@ export function turnNote(verdict: "done" | "more" | null, ms: number, counted: b
   return `asked whether you'd finished: ${verdict === "done" ? "yes" : "not yet"} (${took})${counted ? "" : ", too late for ears to use"}`;
 }
 
+export const noiseNote = "heard Hey Jarvis, but ears heard no speech with it, only a noise like a cough, so it ignored it";
+
 export function lateNote(behindMs: number | null): string {
   return `heard Hey Jarvis, but ${behindMs === null ? "ears couldn't match it to the sound" : `${seconds(behindMs)} behind the sound`}, so ears ignored it rather than record from the wrong moment. If this keeps happening, docker compose logs ears shows each one`;
 }
@@ -2849,6 +2851,12 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
   if (event.kind === "late") {
     deps.interrupt?.();
     deps.write(`  (${lateNote(event.behindMs)})\n`);
+    deps.prompt();
+    return "go";
+  }
+  if (event.kind === "noise") {
+    deps.interrupt?.();
+    deps.write(`  (${noiseNote})\n`);
     deps.prompt();
     return "go";
   }

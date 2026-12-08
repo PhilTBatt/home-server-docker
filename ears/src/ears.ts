@@ -19,7 +19,7 @@ export type Refused = { ok: false; error: string; gone?: true };
 
 export type Current = { id: number; by: By; claimed: boolean };
 
-export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate };
+export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean };
 
 export type Ears = {
   view(): EarsView;
@@ -99,6 +99,13 @@ export const voiceNotChecked = "the voice in it couldn't be checked against the 
 export const voiceTooQuiet = "the speech in it was too quiet to check against the voiceprints, and voice ID is required";
 export const voiceCheckMs = 10_000;
 export const stopListeningWhy = "it heard its spoken code word to stop";
+export const onlySoundsWhy = "Whisper heard only sounds, like a cough, and no words";
+
+export function onlySounds(text: string): boolean {
+  if (text.trim() === "") return false;
+  return text.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, "").replace(/[\p{P}\p{S}\s]/gu, "") === "";
+}
+
 export const stoppedListening = "you said stop listening, so ears muted itself. Unmute it on the server with bash host/ears.sh unmute";
 
 export const fillersBefore = "please|oh|no|actually|thanks|thank you|okay|ok|jarvis";
@@ -186,6 +193,11 @@ export function createEars(deps: EarsDeps): Ears {
           heard.textProblem = stoppedListening;
           deps.log("Heard its spoken code word to stop, so ears is muting itself.");
           void Promise.resolve().then(() => muteSelf(stopListeningWhy));
+          return;
+        }
+        if (deps.onlySounds === true && onlySounds(text)) {
+          heard.textProblem = onlySoundsWhy;
+          deps.log(`Not turned into text: ${onlySoundsWhy}.`);
           return;
         }
         heard.text = text;

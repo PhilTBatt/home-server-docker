@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
+import { onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { VoiceResult } from "./voice-id.js";
 import type { ToText } from "./whisper.js";
@@ -30,7 +30,7 @@ function pretendRecording(): Pretend {
   };
 }
 
-function setUp(microphone: "pretend" | "card" | null = "pretend", toText?: ToText) {
+function setUp(microphone: "pretend" | "card" | null = "pretend", toText?: ToText, onlySounds?: boolean) {
   const lines: string[] = [];
   const recordings: Pretend[] = [];
   const clock = { at: 1000 };
@@ -44,6 +44,7 @@ function setUp(microphone: "pretend" | "card" | null = "pretend", toText?: ToTex
     log: (line) => lines.push(line),
     toText,
     now: () => clock.at,
+    ...(onlySounds === undefined ? {} : { onlySounds }),
   });
   return { ears, lines, recordings, clock };
 }
@@ -314,6 +315,38 @@ test("with Whisper, a stopped recording is turned into text: working meanwhile, 
   assert.deepEqual(lines.slice(-2), ["Recording stopped after 1.2 seconds: asked to stop.", "Turned into text in 2.3 seconds."]);
   assert.equal(lines.some((line) => line.includes("lights")), false);
   assert.equal(whisper.asked[0].signal.aborted, false);
+});
+
+test("only sounds means text that has something in it but nothing left once sound labels in brackets, parentheses or stars, punctuation and symbols are taken out", () => {
+  for (const text of ["[coughing]", " [COUGHS] ", "(coughs)", "*cough*", "[cough] (cough) *cough*", "...", "♪", "[Music] ♪", "(sniffs)."]) assert.equal(onlySounds(text), true, text);
+  for (const text of ["", "   ", "[coughing] What time is it?", "Thank you.", "you", "(coughs) Jarvis, stop", "Stop.", "2", "Ça va?"]) assert.equal(onlySounds(text), false, text);
+});
+
+test("with the noise check, text that is only sounds isn't kept, says why and never logs the words, and without it the same text is passed on", async () => {
+  for (const on of [true, false]) {
+    const whisper = pretendWhisper();
+    const { ears, lines } = setUp("card", whisper.toText, on);
+    await ears.unmute();
+    ears.start();
+    const stopping = ears.stop();
+    await tick();
+    whisper.asked[0].answer("[coughing]");
+    await stopping;
+    if (on) {
+      assert.deepEqual(ears.view().last, { seconds: 1.2, reason: "asked to stop", text: null, textProblem: onlySoundsWhy });
+      assert.deepEqual(lines.slice(-2), ["Turned into text in 0 seconds.", "Not turned into text: Whisper heard only sounds, like a cough, and no words."]);
+    } else assert.deepEqual(ears.view().last, { seconds: 1.2, reason: "asked to stop", text: "[coughing]", textProblem: null });
+    assert.equal(lines.some((line) => line.includes("[coughing]")), false);
+  }
+  const whisper = pretendWhisper();
+  const { ears } = setUp("card", whisper.toText, true);
+  await ears.unmute();
+  ears.start();
+  const stopping = ears.stop();
+  await tick();
+  whisper.asked[0].answer("[coughs] What's the time?");
+  await stopping;
+  assert.equal(ears.view().last?.text, "[coughs] What's the time?");
 });
 
 test("when all it heard is stop listening, ears keeps no text, says why, and mutes itself until it's unmuted again", async () => {

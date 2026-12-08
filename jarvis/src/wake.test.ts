@@ -308,6 +308,16 @@ test("a rise in the wake words ears ignored as late is passed on with the latest
   signal.abort();
 });
 
+test("a rise in the wake words ears ignored as noise is passed on, but not the count found at the start or after a restart, nor anything from an ears without the check", { timeout: 5_000 }, async () => {
+  const signal = new AbortController();
+  const plain = { on: true, listening: true, held: false, problem: null };
+  const at = (version: number, noise: number | null, run = "aa") => ({ ...view({ version, run }), wake: noise === null ? plain : { ...plain, noise } });
+  const ears = pretendEars([at(1, 2), at(2, 2), at(3, 3), at(4, 5), at(5, 7, "bb"), at(6, 8, "bb"), at(7, null, "bb"), at(8, 9, "bb"), view({ version: 9, state: "muted", run: "bb" })]);
+  const events = watchWake({ call: ears.call, signal: signal.signal, wait: noPause, first: "on: say Hey Jarvis" });
+  assert.deepEqual(await take(events, 5), [{ kind: "noise" }, { kind: "noise" }, { kind: "noise" }, { kind: "noise" }, { kind: "status", line: "off while ears is muted, so unmute it on the server with bash host/ears.sh unmute" }]);
+  signal.abort();
+});
+
 test("a watcher whose recording is done, or lost to a restart, has nothing to cancel when it's called off, and a cancel that fails is let go", { timeout: 5_000 }, async () => {
   const signal = new AbortController();
   const posts: string[] = [];

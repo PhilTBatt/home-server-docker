@@ -172,6 +172,7 @@ if [ "$1" = wake-report ]; then
     /^Heard the wake word\. / { heard++ }
     /^Heard the wake word, but too late to trust/ { late++ }
     /^Heard the wake word while it wasn.t being listened for/ { unlistened++ }
+    /^Heard the wake word, but the speech detector heard only / { noise++ }
     /^Couldn.t record after the wake word: / { unstarted++ }
     /^A Jarvis chat took the wake-word recording\.$/ { taken++ }
     /^Recording (stopped|failed) after / && kind != "" {
@@ -188,6 +189,7 @@ if [ "$1" = wake-report ]; then
     }
     /^Turned into text in / && kind != "" { text[kind]++ }
     /^(Not turned into text|Couldn.t turn it into text): / && kind != "" { untext[kind]++ }
+    /^Not turned into text: Whisper heard only sounds, / && kind != "" { text[kind]-- }
     /^Voice: Best score( of [0-9]+ voiceprints?)?: -?[0-9.]+, .* counts as [a-z0-9-]+(, the owner)?\.$/ {
       line = $0
       value = line; sub(/^Voice: Best score( of [0-9]+ voiceprints?)?: /, "", value); sub(/,.*$/, "", value)
@@ -244,7 +246,7 @@ if [ "$1" = wake-report ]; then
     }
     END {
       print span ":"
-      printf "- \"Hey Jarvis\" heard: %d. Ignored: %d as too late to trust (or with no usable time), %d that came after ears stopped listening.\n", heard, late, unlistened
+      printf "- \"Hey Jarvis\" heard: %d. Ignored: %d as too late to trust (or with no usable time), %d that came after ears stopped listening, %d as a noise with no speech in it, like a cough.\n", heard, late, unlistened, noise
       printf "- Wake recordings: %d, and %d that failed to start. A chat took %d, and no chat took %d in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), %d; %s\n", started["wake"], unstarted, taken, untaken["wake"], quiet["wake"], outcomes("wake")
       printf "- Follow-up windows: %d. Of them: no speech in time, %d; %s\n", started["follow"], quiet["follow"], outcomes("follow")
       printf "- Talk-button recordings: %d, and %d that failed to start. A chat took %d, and no chat took %d in time. Of them: no speech in time, so not sent to Whisper, %d; %s\n", started["button"], unpressed, pressTaken, untaken["button"], quiet["button"], outcomes("button")

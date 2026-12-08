@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import { logLine, type LogContext, type Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
+import { noiseNote, onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
 import { earsStoppedWhy, hubOffNote } from "./code-words.js";
 import { stoppedNote } from "./interrupt.js";
 import { foundNothing, lookingUp, lookUpFailed, noNumbers, noQuestion, withEarlier, type Earlier, type Helped, type Helper, type LookedUp } from "./look-up.js";
@@ -240,6 +240,15 @@ test("a chat that's closing doesn't say it stopped watching ears when its watche
   assert.ok(open.output().includes(stoppedWatchingLine("it stopped with no reason given")), open.output());
   open.lines.close();
   await open.running;
+});
+
+test("a wake word ears ignored as a noise, like a cough, is noted on a line of its own", { timeout: 5_000 }, async () => {
+  const chat = wakeChat({});
+  chat.wake.push({ kind: "noise" });
+  await settled();
+  assert.ok(chat.output().endsWith(`You:   (${noiseNote})\nYou: `), chat.output());
+  assert.equal(noiseNote, "heard Hey Jarvis, but ears heard no speech with it, only a noise like a cough, so it ignored it");
+  assert.deepEqual(chat.events, ["interrupt"]);
 });
 
 test("a wake word ears ignored as too late is noted on a line of its own, with how far behind it was", { timeout: 5_000 }, async () => {

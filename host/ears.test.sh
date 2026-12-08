@@ -615,6 +615,7 @@ Heard the wake word, but too late to trust (2909 ms behind), so it was ignored.
 Heard the wake word, but too late to trust (no time given), so it was ignored.
 Heard the wake word, but too late to trust (its time is 995999 ms ahead of the sound sent), so it was ignored.
 Heard the wake word while it wasn't being listened for, so it was ignored.
+Heard the wake word, but the speech detector heard only 192 ms of speech in the 1.5 seconds before it, under the 300 ms a spoken wake word has, so it was taken as a noise, like a cough, and ignored.
 Heard the wake word. The room's background is 250, so speech is anything above 750.
 Couldn't record after the wake word: ears is already recording.
 Heard the wake word. The room's background is 200, so speech is anything above 600.
@@ -627,6 +628,11 @@ Recording started to hear a follow-up.
 Recording stopped after 4 seconds: the speech detector heard no speech for 2.5 seconds after you spoke.
 Speech in it: first heard after 1 second, 0.4 seconds of speech, longest pause between words 0 seconds.
 Turned into text in 0.9 seconds.
+Recording started to hear a follow-up.
+Recording stopped after 3 seconds: the speech detector heard no speech for 2.5 seconds after you spoke.
+Speech in it: first heard after 1 second, 0.4 seconds of speech, longest pause between words 0 seconds.
+Turned into text in 0.5 seconds.
+Not turned into text: Whisper heard only sounds, like a cough, and no words.
 Recording started to hear a follow-up.
 Recording stopped after 1.2 seconds: asked to cancel.
 Speech in it: first heard after 0.6 seconds, 0.4 seconds of speech, longest pause between words 0.2 seconds.
@@ -682,13 +688,13 @@ A Jarvis chat took the talk-button recording.
 Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper.
 The microphone is closed: no Jarvis chat is listening for the wake word.
 LOG
-expected_report='- "Hey Jarvis" heard: 8. Ignored: 3 as too late to trust (or with no usable time), 1 that came after ears stopped listening.
+expected_report='- "Hey Jarvis" heard: 8. Ignored: 3 as too late to trust (or with no usable time), 1 that came after ears stopped listening, 1 as a noise with no speech in it, like a cough.
 - Wake recordings: 7, and 1 that failed to start. A chat took 6, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), 1; cancelled, muted or failed, 3; turned into text, 1; not turned into text after all, 1.
-- Follow-up windows: 3. Of them: no speech in time, 1; cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 0.
+- Follow-up windows: 4. Of them: no speech in time, 1; cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 1.
 - Talk-button recordings: 4, and 1 that failed to start. A chat took 3, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper, 1; cancelled, muted or failed, 0; turned into text, 2; not turned into text after all, 0.
 - Other recordings (/talk, or ask.js start): 4. Of them: cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 2.
 - Speech in wake recordings, from 2 with speech (leaving out any cut short): first heard after a median of 1.1 s (0.9 to 1.3 s); a median of 2.5 s of speech; longest pause between words a median of 0.6 s, at most 0.9 s.
-- Speech in follow-up windows, from 1 with speech (leaving out any cut short): first heard after a median of 1.0 s (1.0 to 1.0 s); a median of 0.4 s of speech; longest pause between words a median of 0.0 s, at most 0.0 s.
+- Speech in follow-up windows, from 2 with speech (leaving out any cut short): first heard after a median of 1.0 s (1.0 to 1.0 s); a median of 0.4 s of speech; longest pause between words a median of 0.0 s, at most 0.0 s.
 - Speech in talk-button recordings, from 2 with speech (leaving out any cut short): first heard after a median of 0.9 s (0.7 to 1.1 s); a median of 0.6 s of speech; longest pause between words a median of 0.2 s, at most 0.3 s.'
 fresh
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report)
@@ -707,7 +713,7 @@ done
 : > "$work/empty-log.txt"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/empty-log.txt" with_fakes wake-report)
 check "an empty log reports nothing heard" "0|In ears's whole log, which goes back to when its container was last made:
-- \"Hey Jarvis\" heard: 0. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening." "$?|$(head -2 <<< "$output")"
+- \"Hey Jarvis\" heard: 0. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$?|$(head -2 <<< "$output")"
 check "and says no speech has been measured yet" "- Speech in wake recordings: none measured yet.
 - Speech in follow-up windows: none measured yet.
 - Speech in talk-button recordings: none measured yet." "$(tail -3 <<< "$output")"
@@ -779,7 +785,7 @@ output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/voice-log.txt" with_fakes wake
 check "with voice ID on, a last line counts recordings for each voiceprint's name and nobody, with the range of scores for each, how many it stopped and how many guests let through, never any words" "0|- Voice ID: counted as voiceprint (the owner), 2 (scores 0.61 to 0.84, median MEDIAN); visitor, 1 (scores 0.90 to 0.90, median 0.90); nobody, 3 (scores -0.07 to 0.30, median 0.12); too little speech to judge, 3; couldn't be checked, 1. Not turned into text because of the voice: 4. Let through because guests were on: 1." "$?|$(tail -1 <<< "$output" | sed 's/median 0\.7[0-9]/median MEDIAN/')"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/words-log.txt" with_fakes wake-report)
 check "with the word check on, a last line counts how recordings were judged and how often the text made at a pause was used" "0|- Judged by your words: finished, 1; more to come, 1; unsure, 1; not judged, 2. A Jarvis chat gave the answer for 1 of them. The text made at a pause was used for 3, so Whisper wasn't asked again.|4" "$?|$(tail -1 <<< "$output")|$(grep -o 'turned into text, [0-9]*' <<< "$output" | head -1 | grep -o '[0-9]*')"
-check "and a line before it counts the times he was cut in on, by the wake word and by speech" "- Cut-ins while Jarvis was speaking: 1 by the wake word, 1 by speech (those start a wake recording with no wake word heard).|- \"Hey Jarvis\" heard: 4. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening." "$(tail -2 <<< "$output" | head -1)|$(sed -n 2p <<< "$output")"
+check "and a line before it counts the times he was cut in on, by the wake word and by speech" "- Cut-ins while Jarvis was speaking: 1 by the wake word, 1 by speech (those start a wake recording with no wake word heard).|- \"Hey Jarvis\" heard: 4. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(tail -2 <<< "$output" | head -1)|$(sed -n 2p <<< "$output")"
 check "and a log with none of those lines has none of the three" "0|0|0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Cut-ins')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Judged by your words')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Voice ID')"
 output=$(FAKE_EARS_LOG="$report_log" with_fakes wake-report)
 check "with no ears container, it says to start ears, and doesn't ask for a log" "1|Ears has no log yet. Start it with bash host/ears.sh start.|1" "$?|$output|$(wc -l < "$DOCKER_LOG")"

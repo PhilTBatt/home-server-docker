@@ -559,6 +559,24 @@ test("with no chat waiting, the microphone closes a moment later, and with the w
   await off.close();
 });
 
+test("with the wake word on and EARS_NOISE_CHECK=on, the speech detector is loaded once for the check even when recordings end on loudness, not without the wake word, and one that won't load says to turn the check off", { timeout: 20_000 }, async () => {
+  const switchAt = await quietSwitch();
+  const base = { log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", wake: { waitMs: 50 } };
+  const plain = { token, microphone: "pretend" as const, micLevel: 80, micControl: "Capture", micBoost: "keep" as const, micBoostControl: "Internal Mic Boost", wake: true, wakeEnd: "loudness" as const, wakePauseMs: 1500, turnWords: false, interrupt: "off" as const, voiceId: { mode: "off" as const, threshold: 0.5 } };
+  let loads = 0;
+  const loaded = await startService({ ...base, config: { ...plain, noiseCheck: true }, loadSilero: async () => (loads++, async (_input, state) => ({ probability: 0, state })) });
+  services.push(loaded);
+  assert.equal(loads, 1);
+  const noWake = await startService({ ...base, config: { ...plain, wake: false, noiseCheck: true }, loadSilero: async () => assert.fail("it loaded the detector") });
+  services.push(noWake);
+  await assert.rejects(started({ ...base, config: { ...plain, noiseCheck: true }, loadSilero: async () => Promise.reject(new Error("no such file")) }), {
+    message: "the speech detector couldn't load: no such file. Set EARS_NOISE_CHECK=off to go without the check",
+  });
+  await assert.rejects(started({ ...base, config: { ...plain, wakeEnd: "silero", noiseCheck: true }, loadSilero: async () => Promise.reject(new Error("no such file")) }), {
+    message: "the speech detector couldn't load: no such file. Set EARS_WAKE_END=loudness to go back to the loudness check",
+  });
+});
+
 test("with the wake word on and EARS_WAKE_END=silero, the speech detector is loaded once at start, and one that won't load stops ears, saying how to go back", { timeout: 20_000 }, async () => {
   const switchAt = await quietSwitch();
   const base = { log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", wake: { waitMs: 50 } };
