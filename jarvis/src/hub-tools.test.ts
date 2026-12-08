@@ -479,7 +479,7 @@ test("a lookup that's called off stops waiting for the hub", async () => {
 
 test("the hub's tools that ask eBay live are left out of Jarvis's read tools, so his questions can't use up the deal watcher's daily calls", () => {
   for (const tool of ["get_deal_search_cuts", "lookup_deal_categories", "lookup_deal_details", "explain_deal_listing"]) assert.ok(!hubReadTools.includes(tool), tool);
-  assert.ok(hubReadTools.every((tool) => tool.startsWith("get_") || tool === "search_media" || tool === "search_library" || tool === "search_youtube"));
+  assert.ok(hubReadTools.every((tool) => tool.startsWith("get_") || tool === "search_media" || tool === "search_library" || tool === "search_youtube" || tool === "search_hub"));
   assert.equal(new Set(hubReadTools).size, hubReadTools.length);
 });
 

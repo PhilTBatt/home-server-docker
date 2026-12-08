@@ -13,6 +13,7 @@ import { tidy as downloadText } from "./modules/mediapage/downloads-requests.js"
 import { tidy as jellyfinText } from "./modules/mediapage/jellyfin.js";
 import { tidyText as seerrText } from "./modules/mediapage/seerr-request.js";
 import { tidyText as networkText } from "./modules/network/network.js";
+import { searchTitle } from "./modules/search/search.js";
 import { text as railText } from "./modules/trains/board.js";
 import { cellPattern, linePattern, paraPattern } from "./modules/canvas/format.js";
 import { lineBreaks, unseenCharacters } from "./unseen.js";
@@ -92,6 +93,7 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["calendar and mail", (text) => calendarText(text, 120)],
     ["rail and tram messages", (text) => railText(text)],
     ["day-map names", (text) => shortName(text)],
+    ["search everything's titles", (text) => searchTitle(text)],
   ];
   for (const [name, read] of readers) {
     const out = read(`Quiz${payload} night`) ?? "";

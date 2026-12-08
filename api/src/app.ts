@@ -97,6 +97,7 @@ import { projector, type TvRemote } from "./modules/projector/routes.js";
 import type { Projector } from "./modules/projector/projector.js";
 import { morning } from "./modules/morning/routes.js";
 import { looking } from "./modules/wall/looking.js";
+import { search, type SearchReaders } from "./modules/search/search.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
 import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
@@ -857,6 +858,13 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(trainLinesRoutes, { prefix: "/train-lines", ...trainLines.routes, guest: () => guestNow() });
   if (trainLines.diagram !== undefined) pageDetails.traindiagram = async () => (trainLines.diagram as NonNullable<typeof trainLines.diagram>).page(guestNow());
   if (trainLines.map !== undefined) pageDetails.trainmap = async () => (trainLines.map as NonNullable<typeof trainLines.map>).page(guestNow());
+  const searchReaders: SearchReaders = {
+    ...(features.reminders && options.reminders !== undefined ? { reminders: async () => (options.reminders as Reminders).list().map((one) => ({ id: one.id, title: one.text, when: one.at, words: "" })) } : {}),
+    ...(deliveriesReader === undefined ? {} : { deliveries: async () => (await deliveriesReader.view(false)).deliveries.map((one) => ({ id: one.id, title: one.said, when: one.day ?? one.at, words: [one.shop, one.item, one.ref].filter((part) => part !== null).join(" ") })) }),
+    ...(countdownStore === undefined ? {} : { countdowns: async (at: Date) => (await countdownStore.view(at)).countdowns.map((one) => ({ id: one.id, title: one.name, when: one.date, words: "" })) }),
+    ...(phrasesStore === undefined ? {} : { phrases: async (at: Date) => phrasesStore.view(at).phrases.map((one) => ({ id: one.id, title: one.does, when: null, words: one.says.join(" ") })) }),
+  };
+  app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   if (options.config.wall.looking === true) app.register(looking, { prefix: "/wall", features: options.config.features, desk, guest: () => guestNow(), privatePages: options.config.wall.privatePages });
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };

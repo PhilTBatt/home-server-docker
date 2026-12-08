@@ -936,7 +936,7 @@ const hookOptions = { signal: new AbortController().signal };
 test("with the hub's actions on, the MCP server gets them, the read tools and the ones that need no yes are allowed by name, and a hook that blocks if it fails asks before each action", () => {
   const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, hub: actionsHub });
   assert.deepEqual(options.mcpServers, { hub: { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "on", MCP_TOOLS: allowedHubTools(actionsHub).join(",") }, alwaysLoad: true } });
-  assert.deepEqual(options.allowedTools?.filter((tool) => !tool.startsWith("mcp__hub__get_") && tool !== "mcp__hub__search_media" && tool !== "mcp__hub__search_library" && tool !== "mcp__hub__search_youtube"), ["mcp__hub__set_reminder", "mcp__hub__snooze_reminder", "mcp__hub__offer_pattern", "mcp__hub__party_playing", "mcp__hub__set_countdown"]);
+  assert.deepEqual(options.allowedTools?.filter((tool) => !tool.startsWith("mcp__hub__get_") && tool !== "mcp__hub__search_media" && tool !== "mcp__hub__search_library" && tool !== "mcp__hub__search_youtube" && tool !== "mcp__hub__search_hub"), ["mcp__hub__set_reminder", "mcp__hub__snooze_reminder", "mcp__hub__offer_pattern", "mcp__hub__party_playing", "mcp__hub__set_countdown"]);
   assert.equal(options.allowedTools?.length, hubReadTools.length + hubNoYesTools.length, "every read tool and every one that needs no yes, and no action");
   assert.ok(!options.allowedTools?.includes("mcp__hub__request_media"), "asking Seerr for a film or series is never allowed by name");
   assert.ok(!options.allowedTools?.some((tool) => isHubAction(tool.replace("mcp__hub__", ""))), "no action that needs a yes is allowed by name");

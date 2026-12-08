@@ -148,7 +148,7 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "wall",
     name: "The wall",
-    says: "What he's doing, live; pages by voice or for a while, slideshows, cards, keeping a page up, music bars and what's showing",
+    says: "What he's doing, live; pages by voice or for a while, slideshows, cards, keeping pages up, music bars, what's showing",
     switches: ["JARVIS_WALL", "JARVIS_WALL_PAGES", "JARVIS_VOICE_MORE", "JARVIS_PAGE_SETS", "JARVIS_WALL_PINS", "JARVIS_MUSIC_BARS", "JARVIS_LOOKING_AT"],
     tools: ["open_wall_page", "open_wall_page_for", "wall_back", "show_cards", "start_slideshow", "control_slideshow", "get_page_sets", "get_wall_pin"],
   },
@@ -192,7 +192,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Claude Code",
     says: "Waiting sessions, what's new, explaining and teaching a patch, the roadmap, projects, GitHub and what you can say",
     switches: ["JARVIS_SESSIONS", "JARVIS_WHATS_NEW", "JARVIS_EXPLAIN", "JARVIS_TEACH", "JARVIS_PHRASES"],
-    tools: ["get_sessions", "get_explanation", "get_last_patch", "get_roadmap", "get_projects", "get_github", "get_lab_notebook", "get_mission", "get_phrases"],
+    tools: ["get_sessions", "get_explanation", "get_last_patch", "get_roadmap", "get_projects", "get_github", "get_lab_notebook", "get_mission", "get_phrases", "search_hub"],
   },
   {
     id: "logs",

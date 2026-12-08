@@ -46,6 +46,7 @@ const shownSources = {
   reach: (config: Config) => config.reach !== undefined,
   leavePlan: (config: Config) => config.leavePlan !== undefined && config.leave?.nudge === true,
   disruptions: (config: Config) => config.disruptions !== undefined,
+  search: (config: Config) => config.search?.on === true,
   trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall && config.wall.preact === true,
 } satisfies Record<string, (config: Config) => boolean>;
 

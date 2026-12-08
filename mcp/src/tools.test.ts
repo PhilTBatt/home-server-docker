@@ -119,6 +119,7 @@ const matchesTool = "get_deal_matches";
 const listingTool = "get_deal_listing";
 const tuningTools = ["get_deal_search_cuts", "lookup_deal_categories", "lookup_deal_details", "get_deal_hidden", "explain_deal_listing"];
 const mediaSearchTool = "search_media";
+const hubSearchTool = "search_hub";
 const libraryTools = ["search_library", "get_library_title", "search_youtube"];
 const deckbuilderTools = ["get_deckbuilder", "get_deckbuilder_run"];
 const notebookTool = "get_lab_notebook";
@@ -215,7 +216,7 @@ test("offers each tool once, the read tools first and in readPaths' order, every
   assert.ok(firstAction > 0);
   for (const name of names.filter((one) => /^(?:get|search)_/.test(one))) assert.ok(names.indexOf(name) < firstAction, `${name} is a read tool, so it comes before the actions`);
   assert.deepEqual(names.slice(firstAction, firstAction + Object.keys(actions).length), Object.keys(actions), "the hub's actions together, in order");
-  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools]) assert.ok(names.includes(name), name);
+  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools]) assert.ok(names.includes(name), name);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -351,7 +352,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
