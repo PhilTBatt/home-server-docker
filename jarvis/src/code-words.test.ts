@@ -821,3 +821,8 @@ test("a bare Hey Jarvis, however Whisper writes it, is only being addressed; any
   for (const said of ["Hey, Jarvis.", "Hey Jarvis", "Jarvis.", "Hey.", "Hi Jarvis!", "  hey jarvis ?"]) assert.equal(onlyAddressed(said), true, said);
   for (const said of ["Hey Jarvis, what's the time?", "Okay.", "OK", "Alright.", "", "   ", "Oh my god.", "Jarvis stop", "Hey there"]) assert.equal(onlyAddressed(said), false, said);
 });
+
+test("stop finding my phone and the other ways to say stop the ring count as found it, so the ring stops without the exact words", () => {
+  for (const said of ["Stop finding my phone.", "Stop the ringing", "Jarvis, stop my phone ringing", "make it stop ringing", "Stop the phone."]) assert.equal(phoneFoundIn(said), true, said);
+  for (const said of ["Stop.", "Stop the music", "Is my phone ringing?"]) assert.equal(phoneFoundIn(said), false, said);
+});

@@ -37,7 +37,7 @@ const trainAsking = /^(?:(?:tell me|give me|check|get|show me) (?:the |my )?|(?:
 
 export const neverMindWords = ["never mind", "nevermind", "that's all", "that is all"];
 export const phoneWords = ["find my phone", "help me find my phone", "where's my phone", "where is my phone", "ring my phone", "ping my phone"];
-export const foundWords = ["found it", "i found it", "i've found it", "i have found it", "found my phone", "i found my phone", "i've found my phone", "i have found my phone", "found the phone", "i've found the phone", "got my phone", "i've got my phone", "stop ringing", "stop ringing my phone", "you can stop ringing", "you can stop ringing my phone"];
+export const foundWords = ["found it", "i found it", "i've found it", "i have found it", "found my phone", "i found my phone", "i've found my phone", "i have found my phone", "found the phone", "i've found the phone", "got my phone", "i've got my phone", "stop ringing", "stop ringing my phone", "you can stop ringing", "you can stop ringing my phone", "stop finding my phone", "stop the ringing", "stop the phone", "stop the phone ringing", "stop my phone ringing", "stop it ringing", "make it stop ringing", "turn off the ringing"];
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
 export const projectorOffWords = ["projector off", "turn the projector off", "turn off the projector", "switch the projector off", "switch off the projector", "put the projector to sleep", "projector to sleep"];
 export const pointedWords = ["open that", "open this", "open that one", "open this one", "open that page", "open this page"];
