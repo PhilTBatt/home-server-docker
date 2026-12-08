@@ -60,7 +60,6 @@ function londonMidnight(year: number, month: number, day: number): number {
   return utc;
 }
 
-// From the start of London's today to the start of the eighth London day, so today's earlier releases count and a clock change never shifts it.
 export function comingWindow(now: Date): { from: Date; to: Date } {
   const [year, month, day] = londonOf(now.getTime()).day.split("-").map(Number);
   return { from: new Date(londonMidnight(year, month, day)), to: new Date(londonMidnight(year, month, day + comingDays)) };

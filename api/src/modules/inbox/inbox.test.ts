@@ -174,3 +174,12 @@ test("words for the phone say who may send and read", () => {
   assert.match(inboxSenders.error, /Jarvis or Claude Code/);
   assert.match(inboxOff.error, /PHONE_INBOX/);
 });
+
+test("words full of spaces are tidied in a moment: 32 KB of them, the most a request can hold, doesn't hold the API up", () => {
+  const started = process.hrtime.bigint();
+  assert.equal(inboxText(`${" ".repeat(32_000)}x`), "x");
+  assert.equal(inboxText(`a${" ".repeat(32_000)}`), "a");
+  const took = Number(process.hrtime.bigint() - started) / 1e6;
+  assert.ok(took < 100, `${Math.round(took)} ms`);
+  assert.equal(inboxText("one  \ntwo \t \n\n\n\nthree   four  \n"), "one\ntwo\n\nthree   four", "and they read as before: spaces before a line break go, spaces inside a line stay");
+});

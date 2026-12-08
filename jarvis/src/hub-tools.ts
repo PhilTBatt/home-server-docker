@@ -280,8 +280,6 @@ function sameName(one: string, other: string): boolean {
   return shownName(one).toLowerCase() === shownName(other).toLowerCase();
 }
 
-// The yes for a request is built only from what the hub looked up in Seerr for that id: the title and year in Claude's
-// tool input could be a mix-up or a catalogue title written to fool him, so they're only ever said as what Jarvis called it.
 export function mediaQuestion(asked: MediaAsk, found: MediaFound | null): string {
   const seasons = asked.kind === "series" ? "every season of " : "";
   const given = asked.title === undefined ? "" : shownName(asked.title);

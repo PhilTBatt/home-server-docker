@@ -174,8 +174,6 @@ export const lookUpWhys = {
   unreachable: requestWhys.unreachable,
 } as const;
 
-// Seerr's own title for one id, for the question Phil hears before a request: GET /api/v1/movie/:id or /api/v1/tv/:id,
-// the same address the requests list reads titles from (seerrTitleUrl). Never throws: every failure is a fixed why.
 export async function lookUpSeerr(o: SeerrAsk & { mediaId: number; kind: Found["kind"] }): Promise<Looked | { why: string }> {
   if (!validMediaId(o.mediaId) || (o.kind !== "film" && o.kind !== "series")) return { why: lookUpWhys.mediaId };
   let reply: { status: number; body: unknown };

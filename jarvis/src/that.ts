@@ -50,8 +50,19 @@ export function thatWordIn(said: string): ThatWord | null {
 
 const controls = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB]/g;
 
+function withoutSpacesBeforeBreaks(text: string): string {
+  const lines = text.split("\n");
+  for (let at = 0; at < lines.length - 1; at++) {
+    const line = lines[at];
+    let end = line.length;
+    while (end > 0 && line[end - 1] === " ") end--;
+    lines[at] = line.slice(0, end);
+  }
+  return lines.join("\n");
+}
+
 export function plainAnswer(text: string): string {
-  return text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(controls, "").replace(/[ ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return withoutSpacesBeforeBreaks(text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(controls, "")).replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function cut(text: string, most: number): string {

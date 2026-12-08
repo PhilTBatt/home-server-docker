@@ -19,8 +19,6 @@ export const badFound = { error: "Ask for /media/found/film/<id> or /media/found
 
 export type LookUp = (kind: Looked["kind"], mediaId: number) => Promise<Looked | { why: string }>;
 
-// What POST /media/search answered lately, so POST /media/request only asks Seerr for an id and kind it listed:
-// a mistaken or made-up id can't be requested. Memory only, at most mostSearched, each kept searchedMs.
 export function createSearched(now: () => number = Date.now) {
   const seen = new Map<string, number>();
   const keyOf = (kind: string, mediaId: number) => `${kind}-${mediaId}`;
@@ -115,7 +113,6 @@ export const mediaPageRoutes: FastifyPluginAsync<{ media?: Media; requests: bool
     return reply.code(502).send({ ok: false, why: outcome.why || couldntCheck, error: outcome.why || couldntCheck });
   });
 
-  // Seerr's own title, year and state for one id, so Jarvis puts a request to Phil in Seerr's words, never Claude's.
   app.get<{ Params: { kind: string; id: string } }>("/found/:kind/:id", async (request, reply) => {
     if (!requests || media === undefined) return reply.code(404).send(requestsOff);
     const asked = readFound(request.params.kind, request.params.id);

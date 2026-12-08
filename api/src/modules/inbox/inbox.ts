@@ -32,9 +32,20 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function withoutSpacesBeforeBreaks(text: string): string {
+  const lines = text.split("\n");
+  for (let at = 0; at < lines.length - 1; at++) {
+    const line = lines[at];
+    let end = line.length;
+    while (end > 0 && line[end - 1] === " ") end--;
+    lines[at] = line.slice(0, end);
+  }
+  return lines.join("\n");
+}
+
 export function inboxText(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const text = value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(unseen, "").replace(/[ ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = withoutSpacesBeforeBreaks(value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(unseen, "")).replace(/\n{3,}/g, "\n\n").trim();
   const length = [...text].length;
   return length < 1 || length > inboxTextMost ? null : text;
 }

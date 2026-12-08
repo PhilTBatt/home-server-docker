@@ -8,7 +8,7 @@ import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubServ
 import { thatDoes } from "./phone-words.js";
 import { phoneInboxActionTools, sendToPhoneText } from "./phone-inbox-tools.js";
 import { switchesOf } from "./switches.js";
-import { brainNote, cardText, nothingYetSay, thatBrainSay, thatCanvasOffNote, thatCanvasOffSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
+import { brainNote, cardText, plainAnswer, nothingYetSay, thatBrainSay, thatCanvasOffNote, thatCanvasOffSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
 
 const signal = new AbortController().signal;
 const banned = /(?:<[A-Za-z/!?]|&[A-Za-z#][A-Za-z0-9]*;|:\/\/|\]\(|\*\*|```|\p{M}{3,})/u;
@@ -153,4 +153,13 @@ test("Claude's send_to_phone is a hub action that asks Phil's yes every time, sh
   assert.match(sendToPhoneText({ text: "x".repeat(500) }), /\(500 characters\): “x{199}…”$/);
   assert.equal(sendToPhoneText({}), "send something to your phone's inbox with details the hub won't accept");
   assert.ok(!sendToPhoneText({ text: "a\u202Eb" }).includes("\u202E"));
+});
+
+test("spaces before a line break come off in one pass, the same as the pattern it replaced, however long the run", () => {
+  const old = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[ ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  for (const text of ["a  \nb", "a\n  \n\n\nb  ", "  a \n \n b \n", "a\t\t\nb\r\n c", " \n", "a \u00a0\nb", "no breaks   here", ""]) assert.equal(plainAnswer(text), old(text), JSON.stringify(text));
+  const long = `a${" ".repeat(200_000)}b\nc`;
+  const started = performance.now();
+  assert.equal(plainAnswer(long), long);
+  assert.ok(performance.now() - started < 2_000, "200,000 spaces with no line break after them took the old pattern over 20 seconds");
 });
