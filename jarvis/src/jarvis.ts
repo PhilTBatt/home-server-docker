@@ -48,6 +48,7 @@ import { askHubForDisruption, tellHubDisruptionSaid, watchDisruptions } from "./
 import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
+import { createDayOff } from "./day-off.js";
 import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { thatTracker } from "./that.js";
@@ -439,6 +440,7 @@ try {
       : {}),
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
+    dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
     that: config.that === true ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,

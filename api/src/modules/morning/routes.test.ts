@@ -3,7 +3,7 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { createMorning, notSpeakingTime, notWakingTime, type Morning } from "./morning.js";
-import { bodyLimit, morning, morningByWrong, morningOff } from "./routes.js";
+import { bodyLimit, morning, morningByWrong, morningOff, morningOffWrong } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 
@@ -23,8 +23,8 @@ function buildApp(kept: Morning | undefined, features: Features = allOn, now?: (
 test("every route is a 404 that says so while MORNING is off", async () => {
   const { kept, saves } = setup();
   for (const app of [buildApp(kept, { ...allOn, morning: false }), buildApp(undefined)]) {
-    for (const [method, url] of [["GET", "/morning"], ["POST", "/morning/up"], ["POST", "/morning/snooze"]] as const) {
-      const response = await app.inject({ method, url, payload: method === "POST" ? { by: "phone" } : undefined });
+    for (const [method, url] of [["GET", "/morning"], ["POST", "/morning/up"], ["POST", "/morning/snooze"], ["POST", "/morning/off"]] as const) {
+      const response = await app.inject({ method, url, payload: method === "POST" ? (url === "/morning/off" ? { when: "today", off: true } : { by: "phone" }) : undefined });
       assert.deepEqual([response.statusCode, response.json()], [404, morningOff], url);
     }
   }
@@ -86,4 +86,41 @@ test("with the nightly tests on, GET /morning and the I'm up and five more minut
   assert.deepEqual(asked, Array(3).fill("2026-11-30T06:50:00.000Z"));
   const plain = buildApp(createMorning({ settings: { at: 6 * 60 + 45, days: ["mon"] }, store: { load: async () => "missing", save: async () => {} } }), allOn, () => clock.now);
   assert.ok(!("nightly" in (await plain.inject({ method: "GET", url: "/morning" })).json()));
+});
+
+test("a day off today skips the morning, says so, is saved, and can be called off again; asking twice changes nothing", async () => {
+  const { app, saves } = setup();
+  const set = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "today", off: true } });
+  assert.equal(set.statusCode, 200);
+  assert.deepEqual(set.json(), { changed: true, day: "2026-11-30", view: { phase: "skipped", day: "2026-11-30", at: "06:45", speakSlot: null, upAt: null, by: null, snoozedUntil: null, dayOff: true } });
+  assert.deepEqual(saves.at(-1), { day: "2026-11-30", upAt: null, by: null, snoozedUntil: null, off: ["2026-11-30"] });
+  const again = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "today", off: true } });
+  assert.equal(again.json().changed, false);
+  assert.equal(saves.length, 1, "nothing saved when nothing changed");
+  const up = await app.inject({ method: "POST", url: "/morning/up", payload: { by: "voice" } });
+  assert.equal(up.statusCode, 409, "nothing to stop on a day off");
+  const back = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "today", off: false } });
+  assert.deepEqual([back.json().changed, back.json().view.phase, "dayOff" in back.json().view], [true, "speaking", false]);
+  assert.deepEqual(saves.at(-1), { day: "2026-11-30", upAt: null, by: null, snoozedUntil: null });
+});
+
+test("a day off tomorrow shows on today's morning as offTomorrow, then skips tomorrow's, and is gone the day after", async () => {
+  const { app, clock } = setup("20:00");
+  const set = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "tomorrow", off: true } });
+  assert.deepEqual([set.json().changed, set.json().day, set.json().view.offTomorrow, set.json().view.phase], [true, "2026-12-01", true, "over"]);
+  clock.now = new Date("2026-12-01T06:50:00.000Z");
+  const next = await app.inject({ method: "GET", url: "/morning" });
+  assert.deepEqual([next.json().phase, next.json().dayOff, next.json().offTomorrow], ["skipped", true, undefined]);
+  clock.now = new Date("2026-12-02T06:50:00.000Z");
+  const after = await app.inject({ method: "GET", url: "/morning" });
+  assert.deepEqual([after.json().phase, after.json().dayOff], ["speaking", undefined]);
+});
+
+test("a day off needs when, today or tomorrow, and off, true or false, and nothing else", async () => {
+  const { app, saves } = setup();
+  for (const payload of [{}, { when: "today" }, { off: true }, { when: "monday", off: true }, { when: "today", off: "yes" }, { when: "today", off: true, by: "phone" }, []]) {
+    const response = await app.inject({ method: "POST", url: "/morning/off", payload: payload as object });
+    assert.deepEqual([response.statusCode, response.json()], [400, morningOffWrong], JSON.stringify(payload));
+  }
+  assert.deepEqual(saves, []);
 });

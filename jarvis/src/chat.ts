@@ -64,6 +64,7 @@ import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
+import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const questionTimeoutMs = 120_000;
@@ -349,6 +350,7 @@ export type ChatDeps = {
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pins?: PinWords;
+  dayOff?: DayOffAct;
   that?: That;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
@@ -1350,6 +1352,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.officeDays(officeWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const dayOffWord = state.questions === null && deps.dayOff !== undefined ? dayOffWordIn(sent.heard.text) : null;
+  if (dayOffWord !== null && deps.dayOff !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.dayOff(dayOffWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
   const volumeWord = state.questions === null && deps.volumes !== undefined ? volumeWordIn(sent.heard.text) : null;
@@ -2405,6 +2415,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   const mode = spokenModeWord(deps, state, text);
   if (mode !== null) return modeDoes(mode);
   if (deps.officeDays !== undefined && officeWordIn(text) !== null) return { does: "change your office days" };
+  const dayOff = deps.dayOff === undefined ? null : dayOffWordIn(text);
+  if (dayOff !== null) return { does: dayOffDoes(dayOff) };
   if (deps.volumes !== undefined && volumeWordIn(text) !== null) return { does: "change my volume" };
   if (deps.whatsNew !== undefined && whatsNewIn(text)) return { does: "tell you what's new in me" };
   if (deps.phrases !== undefined && phrasesIn(text)) return { does: "tell you some of the things you can say" };

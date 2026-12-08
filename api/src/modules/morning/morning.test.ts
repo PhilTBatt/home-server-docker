@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -204,4 +204,21 @@ test("the store keeps one day in a file only its owner can read, and anything el
 test("a store that can't write says so without saying where", async () => {
   const store = createMorningStore(join(tmpdir(), "no-such-folder-for-the-morning", "morning.json"));
   await assert.rejects(store.save({ day: "2026-11-30", upAt: null, by: null, snoozedUntil: null }), { message: "Couldn't save the morning" });
+});
+
+test("days off are read back after a restart, only today's and later, and a saved file with a wrong list of days off isn't used", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morning-off-"));
+  const path = join(dir, "morning.json");
+  const store = createMorningStore(path);
+  await writeFile(path, JSON.stringify({ day: "2026-11-29", upAt: null, by: null, snoozedUntil: null, off: ["2026-11-29", "2026-11-30"] }));
+  const morning = createMorning({ settings: { at: 6 * 60 + 45, days: ["mon", "tue", "wed", "thu", "fri"] }, store });
+  await morning.load(new Date("2026-11-30T06:50:00.000Z"));
+  assert.deepEqual([morning.view(new Date("2026-11-30T06:50:00.000Z")).phase, morning.view(new Date("2026-11-30T06:50:00.000Z")).dayOff], ["skipped", true]);
+  for (const off of [["30-11-2026"], "2026-11-30", ["2026-11-30", "2026-12-01", "2026-12-02"], [5]]) {
+    await writeFile(path, JSON.stringify({ day: "2026-11-30", upAt: null, by: null, snoozedUntil: null, off }));
+    assert.equal(await store.load(), null, JSON.stringify(off));
+  }
+  await writeFile(path, JSON.stringify({ day: "2026-11-30", upAt: null, by: null, snoozedUntil: null }));
+  assert.deepEqual(await store.load(), { day: "2026-11-30", upAt: null, by: null, snoozedUntil: null }, "an older file without days off still reads");
+  await rm(dir, { recursive: true, force: true });
 });

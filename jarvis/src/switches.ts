@@ -94,6 +94,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_SAID_ALOUD: onOff(config.saidAloud === true),
     JARVIS_PRIVACY: onOff(config.privacy === true),
     JARVIS_OFFICE_DAYS: onOff(config.officeDays === true),
+    JARVIS_DAY_OFF: onOff(config.dayOff === true),
     JARVIS_VOICE_MORE: onOff(config.voiceMore === true),
     JARVIS_TVS: onOff(config.tvs === true),
     JARVIS_WALL_PINS: onOff(config.wallPins === true),

@@ -134,8 +134,8 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "trains",
     name: "Trains and getting about",
-    says: "Train changes, journeys, runs, lines, the radar, disruptions, watching a train, trams, office days and the leave planner",
-    switches: ["JARVIS_TRAIN_ALERTS", "JARVIS_DISRUPTIONS", "JARVIS_OFFICE_DAYS"],
+    says: "Train changes, journeys, runs, lines, the radar, disruptions, watching a train, trams, office days, days off and leaving",
+    switches: ["JARVIS_TRAIN_ALERTS", "JARVIS_DISRUPTIONS", "JARVIS_OFFICE_DAYS", "JARVIS_DAY_OFF"],
     tools: ["get_train_run", "get_journeys", "get_disruptions", "get_train_share_link", "get_rail_radar", "get_rail_stations", "get_train_lines", "get_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_station_board", "watch_train", "get_trams", "get_tram_radar", "get_commute", "get_office_days", "get_leave_nudge", "get_leave_plan", "set_leave_plan", "clear_leave_plan"],
   },
   {

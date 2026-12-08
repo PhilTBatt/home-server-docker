@@ -1,11 +1,19 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
-import { isMorningBy, type Morning, type MorningBy } from "./morning.js";
+import { isMorningBy, isOffWhen, type Morning, type MorningBy, type OffWhen } from "./morning.js";
 import type { NightlyView } from "../chores/nightly.js";
 
 export const bodyLimit = 1024;
 export const morningOff = { error: "The morning is switched off" };
 export const morningByWrong = { error: "Send a JSON object with by, phone or voice" };
+export const morningOffWrong = { error: "Send a JSON object with when, today or tomorrow, and off, true or false" };
+
+function offOf(body: unknown): { when: OffWhen; off: boolean } | null {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const fields = body as Record<string, unknown>;
+  if (Object.keys(fields).some((key) => key !== "when" && key !== "off")) return null;
+  return isOffWhen(fields.when) && typeof fields.off === "boolean" ? { when: fields.when, off: fields.off } : null;
+}
 
 function byOf(body: unknown): MorningBy | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -21,6 +29,14 @@ export const morning: FastifyPluginAsync<{ features: Features; morning?: Morning
     if (!options.features.morning || options.morning === undefined) return reply.code(404).send(morningOff);
     const at = now();
     return reply.header("cache-control", "no-store").send(options.nightly === undefined ? options.morning.view(at) : { ...options.morning.view(at), nightly: options.nightly(at) });
+  });
+
+  app.post("/off", { bodyLimit }, async (request, reply) => {
+    if (!options.features.morning || options.morning === undefined) return reply.code(404).send(morningOff);
+    const asked = offOf(request.body);
+    if (asked === null) return reply.code(400).send(morningOffWrong);
+    const answer = await options.morning.setOff(asked.when, asked.off, now());
+    return { changed: answer.changed, day: answer.day, view: answer.view };
   });
 
   for (const action of ["up", "snooze"] as const) {

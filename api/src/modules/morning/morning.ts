@@ -1,6 +1,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import type { EventSink } from "../events/feed.js";
 import { clockText, londonNow } from "../trains/alerts.js";
+import { nextDay } from "../office/days.js";
 
 export const brightenMinutes = 15;
 export const soundMinutes = 5;
@@ -11,19 +12,26 @@ export const earlyMinutes = 120;
 export const earliestAt = 4 * 60;
 export const latestAt = 11 * 60;
 export const morningBys = ["phone", "voice"] as const;
+export const offWhens = ["today", "tomorrow"] as const;
 
 export type MorningBy = (typeof morningBys)[number];
+export type OffWhen = (typeof offWhens)[number];
 export type MorningSettings = { at: number; days: string[] };
 export type MorningPhase = "none" | "skipped" | "before" | "early" | "brightening" | "sound" | "speaking" | "snoozed" | "up" | "over";
-export type MorningView = { phase: MorningPhase; day: string; at: string; speakSlot: number | null; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null };
-export type MorningDay = { day: string; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null };
+export type MorningView = { phase: MorningPhase; day: string; at: string; speakSlot: number | null; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null; dayOff?: true; offTomorrow?: true };
+export type MorningDay = { day: string; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null; off?: string[] };
 export type MorningStore = { load(): Promise<MorningDay | "missing" | null>; save(day: MorningDay): Promise<void> };
 export type MorningLog = { info?: (fields: Record<string, unknown>, message: string) => void; warn?: (fields: Record<string, unknown>, message: string) => void };
 export type MorningAnswer = { done: true; view: MorningView } | { refused: string };
-export type Morning = { load(now: Date): Promise<void>; view(now: Date): MorningView; up(by: MorningBy, now: Date): Promise<MorningAnswer>; snooze(by: MorningBy, now: Date): Promise<MorningAnswer> };
+export type OffAnswer = { changed: boolean; day: string; view: MorningView };
+export type Morning = { load(now: Date): Promise<void>; view(now: Date): MorningView; up(by: MorningBy, now: Date): Promise<MorningAnswer>; snooze(by: MorningBy, now: Date): Promise<MorningAnswer>; setOff(when: OffWhen, off: boolean, now: Date): Promise<OffAnswer> };
 
 export const notWakingTime = "It isn't near wake-up time, so there's nothing to stop";
 export const notSpeakingTime = "Jarvis isn't saying morning yet, so there's nothing to put off";
+
+export function isOffWhen(value: unknown): value is OffWhen {
+  return typeof value === "string" && (offWhens as readonly string[]).includes(value);
+}
 
 export function isMorningBy(value: unknown): value is MorningBy {
   return typeof value === "string" && (morningBys as readonly string[]).includes(value);
@@ -47,7 +55,9 @@ function readDay(text: string): MorningDay | null {
   const fields = parsed as Record<string, unknown>;
   const isTime = (value: unknown) => value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
   if (typeof fields.day !== "string" || !/^\d{4}-\d\d-\d\d$/.test(fields.day) || !isTime(fields.upAt) || !isTime(fields.snoozedUntil) || !(fields.by === null || isMorningBy(fields.by))) return null;
-  return { day: fields.day, upAt: fields.upAt as string | null, by: fields.by as MorningBy | null, snoozedUntil: fields.snoozedUntil as string | null };
+  const off = Array.isArray(fields.off) && fields.off.length <= 2 && fields.off.every((day) => typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day)) ? (fields.off as string[]) : null;
+  if (fields.off !== undefined && off === null) return null;
+  return { day: fields.day, upAt: fields.upAt as string | null, by: fields.by as MorningBy | null, snoozedUntil: fields.snoozedUntil as string | null, ...(off === null || off.length === 0 ? {} : { off }) };
 }
 
 export function createMorningStore(path: string): MorningStore {
@@ -76,16 +86,20 @@ export function createMorningStore(path: string): MorningStore {
 export function createMorning(options: { settings: MorningSettings; store: MorningStore; mode?: () => string | null; log?: MorningLog; events?: EventSink }): Morning {
   const { settings, store, log, events } = options;
   let today: MorningDay | null = null;
+  let offDays: string[] = [];
 
   const kept = (day: string): MorningDay => (today !== null && today.day === day ? today : { day, upAt: null, by: null, snoozedUntil: null });
+  const offFrom = (day: string) => offDays.filter((one) => one >= day);
 
   const view = (now: Date): MorningView => {
     const london = londonNow(now);
     const mine = kept(london.day);
-    const base = { day: london.day, at: clockText(settings.at), upAt: mine.upAt, by: mine.by, snoozedUntil: null, speakSlot: null };
+    const tomorrowOff = offFrom(london.day).includes(nextDay(london.day)) ? { offTomorrow: true as const } : {};
+    const base = { day: london.day, at: clockText(settings.at), upAt: mine.upAt, by: mine.by, snoozedUntil: null, speakSlot: null, ...tomorrowOff };
     const m = london.minutes;
     const end = settings.at + windowMinutes;
     if (!settings.days.includes(london.weekday)) return { ...base, phase: "none" };
+    if (offFrom(london.day).includes(london.day)) return { ...base, phase: "skipped", dayOff: true };
     const mode = options.mode?.() ?? null;
     if (mode === "away" || mode === "guest") return { ...base, phase: "skipped" };
     if (mine.upAt !== null) return { ...base, phase: m < end ? "up" : "over" };
@@ -99,9 +113,11 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
   };
 
   const keep = async (day: MorningDay) => {
-    today = day;
+    const { off: _off, ...plain } = day;
+    today = plain;
+    const off = offFrom(day.day);
     try {
-      await store.save(day);
+      await store.save(off.length === 0 ? plain : { ...plain, off });
     } catch {
       log?.warn?.({ morning: { day: day.day } }, "the morning couldn't be saved, so a restart today would start it again");
     }
@@ -112,6 +128,11 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
       const saved = await store.load().catch(() => null);
       if (saved === null) log?.warn?.({}, "the saved morning couldn't be read, so today starts fresh");
       today = saved === null || saved === "missing" ? null : saved;
+      offDays = today?.off ?? [];
+      if (today !== null) {
+        const { off: _off, ...plain } = today;
+        today = plain;
+      }
       const shown = view(now);
       log?.info?.({ morning: { at: shown.at, days: settings.days.join(","), phase: shown.phase, up: shown.upAt !== null } }, "the morning at start");
     },
@@ -124,6 +145,17 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
       log?.info?.({ morning: { by, was: before.phase, slot: before.speakSlot } }, "up for the morning");
       events?.post("morning.up", { by }, now);
       return { done: true, view: view(now) };
+    },
+    async setOff(when, off, now) {
+      const day = londonNow(now).day;
+      const target = when === "today" ? day : nextDay(day);
+      const was = offFrom(day).includes(target);
+      if (was !== off) {
+        offDays = off ? [...offFrom(day), target].sort() : offFrom(day).filter((one) => one !== target);
+        await keep(kept(day));
+        log?.info?.({ morning: { dayOff: when, off } }, off ? "a day off: no morning that day" : "a day off was called off");
+      }
+      return { changed: was !== off, day: target, view: view(now) };
     },
     async snooze(by, now) {
       const before = view(now);

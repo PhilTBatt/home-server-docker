@@ -5,6 +5,7 @@ import { tvWordIn, type TvWord } from "./tv-words.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
+import { dayOffUndoWords, dayOffWordIn, dayOffWords } from "./day-off.js";
 import { morningAnswerIn, snoozeWords, stopWords as morningStopWords, upWords, type MorningWord } from "./morning.js";
 import { reminderAnswerIn, type ReminderAnswer } from "./reminders.js";
 import { words as whatsNewWords, whatsNewIn } from "./whats-new.js";
@@ -79,6 +80,7 @@ export const matchers = {
   phoneFoundIn: { run: (said) => yes("found", phoneFoundIn(said)), kinds: { found: true } },
   spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
+  dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
   whatsNewIn: { run: (said) => yes("yes", whatsNewIn(said)), kinds: { yes: true } },
   phrasesIn: { run: (said) => yes("yes", phrasesIn(said)), kinds: { yes: true } },
@@ -138,6 +140,8 @@ export const phrases: readonly Phrase[] = [
   { id: "mode-for", matcher: "spokenModeWord", kind: "mode for", does: "switch mode for a while, then back", says: ["gaming mode for an hour", "coding mode for 2 hours"], parts: "[gaming, coding or bedtime] mode for [any time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_MODES", "JARVIS_VOICE_MORE"], hub: ["MODES", "REMINDERS"] },
   { id: "office-in", matcher: "officeWordIn", kind: "office", does: "make today or tomorrow an office day", says: goingIn.map((words) => `${words} tomorrow`), parts: "I'm going in [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_OFFICE_DAYS"], hub: ["OFFICE_DAYS"] },
   { id: "office-home", matcher: "officeWordIn", kind: "home", does: "make today or tomorrow a home day", says: stayingHome.map((words) => `${words} today`), parts: "I'm working from home [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_OFFICE_DAYS"], hub: ["OFFICE_DAYS"] },
+  { id: "day-off", matcher: "dayOffWordIn", kind: "off", does: "make today or tomorrow a day off: no morning alarm, train alerts or office nudges", says: dayOffWords.map((words) => `${words} tomorrow`), parts: "I'm off [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DAY_OFF"], hub: ["MORNING", "OFFICE_DAYS"] },
+  { id: "day-off-undo", matcher: "dayOffWordIn", kind: "back", does: "call off a day off", says: [...dayOffUndoWords, "cancel my day off tomorrow"], parts: "cancel my day off [today or tomorrow, or the next one]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DAY_OFF"], hub: ["MORNING", "OFFICE_DAYS"] },
   { id: "quieter", matcher: "volumeWordIn", kind: "step", is: { by: -10 }, does: "turn his voice down a step", says: quieterWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "louder", matcher: "volumeWordIn", kind: "step", is: { by: 10 }, does: "turn his voice up a step", says: louderWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "quiet-mode-on", matcher: "volumeWordIn", kind: "quiet", is: { on: true }, does: "turn everything he says down", says: quietOnWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
