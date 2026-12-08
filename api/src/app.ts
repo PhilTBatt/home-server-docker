@@ -461,7 +461,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const binsReader = options.config.bins === undefined ? undefined : (options.bins ?? createBins({ settings: options.config.bins }));
   app.register(binsRoutes, { prefix: "/bins", bins: binsReader, mode: () => (options.config.features.modes && options.modes !== undefined ? options.modes.view().mode : null) });
   app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
-  app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching });
+  app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching, act: options.config.watchersAct === true });
   app.register(modes, { prefix: "/mode", features: options.config.features, modes: options.config.features.modes ? options.modes : undefined });
   app.register(reminders, { prefix: "/reminders", features: options.config.features, reminders: options.config.features.reminders ? options.reminders : undefined });
   const nightly = options.config.nightly?.on === true && options.config.features.chores ? options.nightly : undefined;

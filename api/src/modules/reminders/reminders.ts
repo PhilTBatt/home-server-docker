@@ -27,12 +27,19 @@ export type Reminder = {
   createdAt: string;
   timer?: true;
   home?: true;
+  because?: string;
 };
 
-export type Due = { seq: number; id: string; text: string; at: string; late: boolean; urgent: boolean; addedAt: string; ask?: true; askedAt?: string; home?: true };
+export type Due = { seq: number; id: string; text: string; at: string; late: boolean; urgent: boolean; addedAt: string; ask?: true; askedAt?: string; home?: true; because?: string };
+export const becauseMost = 200;
+
+function readBecause(value: unknown): string | null {
+  const because = plainText(value);
+  return because === null || [...because].length > becauseMost ? null : because;
+}
 export type DueAnswer = { seq: number; due: Omit<Due, "seq" | "addedAt">[] };
 export type Kept = { seq: number; reminders: Reminder[]; due: Due[] };
-export type Asked = { text: string; at: Date | null; repeat: Repeat | null; urgent: boolean; kind: Kind; mode: Mode | null; timer?: true; home?: true };
+export type Asked = { text: string; at: Date | null; repeat: Repeat | null; urgent: boolean; kind: Kind; mode: Mode | null; timer?: true; home?: true; because?: string };
 
 export type ReminderStore = {
   load(): Promise<Kept | "missing" | null>;
@@ -125,8 +132,10 @@ function readReminder(value: unknown): Reminder | null {
   for (const key of ["at", "snoozedTo", "firedAt"]) if (value[key] !== null && !isTime(value[key])) return null;
   if (value.timer !== undefined && (value.timer !== true || kind !== "reminder" || repeat !== null)) return null;
   if (value.home !== undefined && (value.home !== true || kind !== "ask")) return null;
+  const because = value.because === undefined ? undefined : readBecause(value.because);
+  if (because === null || (because !== undefined && kind !== "ask")) return null;
   if (kind === "ask" && (repeat !== null || value.urgent !== false || value.snoozedTo !== null)) return null;
-  return { id: value.id, text, kind, mode, first: value.first, at: value.at as string | null, repeat, urgent: value.urgent, snoozedTo: value.snoozedTo as string | null, firedAt: value.firedAt as string | null, createdAt: value.createdAt, ...(value.timer === true ? { timer: true as const } : {}), ...(value.home === true ? { home: true as const } : {}) };
+  return { id: value.id, text, kind, mode, first: value.first, at: value.at as string | null, repeat, urgent: value.urgent, snoozedTo: value.snoozedTo as string | null, firedAt: value.firedAt as string | null, createdAt: value.createdAt, ...(value.timer === true ? { timer: true as const } : {}), ...(value.home === true ? { home: true as const } : {}), ...(because !== undefined ? { because } : {}) };
 }
 
 function readDue(value: unknown): Due | null {
@@ -135,7 +144,9 @@ function readDue(value: unknown): Due | null {
   if (typeof value.id !== "string" || !idPattern.test(value.id) || text === null || !isTime(value.at) || !isTime(value.addedAt) || typeof value.late !== "boolean" || typeof value.urgent !== "boolean") return null;
   if (value.ask !== undefined && (value.ask !== true || !isTime(value.askedAt))) return null;
   if ((value.ask === undefined && value.askedAt !== undefined) || (value.home !== undefined && (value.home !== true || value.ask !== true))) return null;
-  return { seq: value.seq, id: value.id, text, at: value.at, late: value.late, urgent: value.urgent, addedAt: value.addedAt, ...(value.ask === true ? { ask: true as const, askedAt: value.askedAt as string } : {}), ...(value.home === true ? { home: true as const } : {}) };
+  const because = value.because === undefined ? undefined : readBecause(value.because);
+  if (because === null || (because !== undefined && value.ask !== true)) return null;
+  return { seq: value.seq, id: value.id, text, at: value.at, late: value.late, urgent: value.urgent, addedAt: value.addedAt, ...(value.ask === true ? { ask: true as const, askedAt: value.askedAt as string } : {}), ...(value.home === true ? { home: true as const } : {}), ...(because !== undefined ? { because } : {}) };
 }
 
 export function readKept(text: string): Kept | null {
@@ -291,7 +302,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
     }
     reminder.firedAt = now.toISOString();
     seq++;
-    feed.push({ seq, id: reminder.id, text: reminder.text, at: new Date(dueAt).toISOString(), late: lateBy > lateMs, urgent: false, addedAt: now.toISOString(), ask: true, askedAt: reminder.createdAt, ...(reminder.home === true ? { home: true as const } : {}) });
+    feed.push({ seq, id: reminder.id, text: reminder.text, at: new Date(dueAt).toISOString(), late: lateBy > lateMs, urgent: false, addedAt: now.toISOString(), ask: true, askedAt: reminder.createdAt, ...(reminder.home === true ? { home: true as const } : {}), ...(reminder.because !== undefined ? { because: reminder.because } : {}) });
     if (feed.length > keptDue) feed = feed.slice(-keptDue);
     options.events?.post("reminder.due", { id: reminder.id, urgent: false, late: lateBy > lateMs }, now);
     log?.info?.({ id: reminder.id, kind: "ask", home: reminder.home === true, seq, lateSeconds: Math.round(lateBy / 1000) }, "a do-it-later is due, for Jarvis to do");
@@ -433,7 +444,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       const today = londonNow(now).day;
       const first = asked.kind === "office" && hooks.officeMoment?.(now) === "now" ? londonAt(nextDay(today), 0) : waiting || asked.at === null ? now : asked.at;
       const at = waiting ? null : first.toISOString();
-      const reminder: Reminder = { id, text: asked.text, kind: asked.kind, mode: asked.mode, first: first.toISOString(), at, repeat: asked.repeat, urgent: asked.urgent, snoozedTo: null, firedAt: null, createdAt: now.toISOString(), ...(asked.timer === true && asked.kind === "reminder" && asked.repeat === null ? { timer: true as const } : {}), ...(asked.kind === "ask" && asked.home === true ? { home: true as const } : {}) };
+      const reminder: Reminder = { id, text: asked.text, kind: asked.kind, mode: asked.mode, first: first.toISOString(), at, repeat: asked.repeat, urgent: asked.urgent, snoozedTo: null, firedAt: null, createdAt: now.toISOString(), ...(asked.timer === true && asked.kind === "reminder" && asked.repeat === null ? { timer: true as const } : {}), ...(asked.kind === "ask" && asked.home === true ? { home: true as const } : {}), ...(asked.kind === "ask" && asked.because !== undefined && readBecause(asked.because) !== null ? { because: readBecause(asked.because) as string } : {}) };
       reminders.push(reminder);
       if ((asked.kind === "home" || reminder.home === true) && hooks.arrivals !== undefined) marks.set(id, hooks.arrivals());
       log?.info?.({ id, kind: reminder.kind, mode: reminder.mode, repeat: reminder.repeat, urgent: reminder.urgent, timer: reminder.timer === true, ...(reminder.kind === "ask" ? { home: reminder.home === true } : {}), at, inMinutes: at === null ? null : Math.round((first.getTime() - now.getTime()) / 60_000), reminders: reminders.length }, "reminder set");

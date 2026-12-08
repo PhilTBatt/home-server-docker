@@ -206,3 +206,23 @@ test("the privacy page lists things to do later by count with no words, and forg
   assert.equal(await store.forget?.(at("2026-12-05T21:11:00.000Z")), "forgot");
   assert.deepEqual(reminders.list().map((one) => one.text), ["Bins"]);
 });
+
+test("one set by a watcher carries the hub's own line for what happened into Jarvis's feed and the file, only on a do-it-later, and the route can't set it", async () => {
+  const parts = setUp();
+  const reminders = await parts.make();
+  await reminders.load(at("2026-12-05T21:00:00.000Z"));
+  const because = "the hub's watcher for free disk space to fall below 15% has just fired";
+  await reminders.add(later({ at: at("2026-12-05T21:00:00.000Z"), because }), at("2026-12-05T21:00:00.000Z"));
+  await reminders.tick(at("2026-12-05T21:00:02.000Z"));
+  assert.equal(reminders.due(0).due[0].because, because);
+  const kept = parts.saves.at(-1) as Kept;
+  assert.equal(kept.reminders[0].because, because);
+  assert.notEqual(readKept(JSON.stringify(kept)), null);
+  assert.equal(readKept(JSON.stringify({ ...kept, reminders: [{ ...kept.reminders[0], kind: "reminder", because }] })), null, "only on a do-it-later");
+  assert.equal(readKept(JSON.stringify({ ...kept, reminders: [{ ...kept.reminders[0], because: "x".repeat(201) }] })), null, "200 characters at most");
+  assert.equal(readKept(JSON.stringify({ ...kept, due: [{ ...kept.due[0], ask: undefined, askedAt: undefined }] })), null, "a due line with it must be a do-it-later");
+  assert.equal("because" in readAsked({ kind: "ask", text: "Stop the music", at: "2026-12-05T21:30:00Z", because }, at("2026-12-05T21:00:00.000Z")), false, "POST /reminders never takes it");
+  const long = await reminders.add(later({ at: at("2026-12-05T21:10:00.000Z"), because: "x".repeat(201) }), at("2026-12-05T21:00:05.000Z"));
+  assert.ok("added" in long && !("because" in long.added), "one too long to keep isn't stored, so the file always loads");
+  assert.notEqual(readKept(JSON.stringify(parts.saves.at(-1))), null);
+});

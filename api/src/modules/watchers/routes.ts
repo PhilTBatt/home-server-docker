@@ -6,7 +6,7 @@ import { idPattern, mostWatchers, type Watchers } from "./watchers.js";
 
 export const bodyLimit = 1024;
 
-export const watchers: FastifyPluginAsync<{ features: Features; watchers?: Watchers; now?: () => Date }> = async (app, options) => {
+export const watchers: FastifyPluginAsync<{ features: Features; watchers?: Watchers; now?: () => Date; act?: boolean }> = async (app, options) => {
   const switchedOff = { error: "Watchers are switched off" };
 
   app.get("/", async (_request, reply) => {
@@ -21,8 +21,9 @@ export const watchers: FastifyPluginAsync<{ features: Features; watchers?: Watch
       const answer = await addTrainWatch(options.watchers, follow, request.body, options.now?.() ?? new Date());
       return reply.code(answer.code).send(answer.body);
     }
-    const asked = readAsked(request.body);
+    const asked = readAsked(request.body, options.act === true);
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
+    if (asked.then !== undefined) app.log.info({ watcher: { kind: asked.watch.kind, then: true } }, "a watcher that acts was asked for");
     const added = options.watchers.add(asked, options.now?.() ?? new Date());
     if ("refused" in added) return reply.code(409).send({ error: added.refused });
     return added.added;

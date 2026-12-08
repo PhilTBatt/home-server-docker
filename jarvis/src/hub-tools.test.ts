@@ -121,6 +121,10 @@ test("adding a watcher is put to Phil as exactly what will be watched and for ho
   assert.equal(watchText({ kind: "service-answering", service: "qbittorrent" }), "watch for qBittorrent to answer, for up to 24 hours, and tell your phone once when it happens");
   assert.equal(watchText({ kind: "disk-free-below", percent: 1, hours: 2 }), "watch for free disk space to fall below 1%, for up to 2 hours, and tell your phone once when it happens");
   assert.equal(watchText({ kind: "disk-free-below", percent: 99 }), "watch for free disk space to fall below 99%, for up to 24 hours, and tell your phone once when it happens");
+  assert.equal(watchText({ kind: "disk-free-below", percent: 10, then: "put the server page on the wall" }), "watch for free disk space to fall below 10%, for up to 24 hours, and tell your phone once when it happens, then do this, by asking Claude when it happens, with the usual yes rules: \u201cput the server page on the wall\u201d");
+  assert.match(watchText({ kind: "disk-free-below", percent: 10, then: "open example.com/page" }) ?? "", /Asking with care: it has what looks like a web address in it$/);
+  assert.equal(watchText({ kind: "disk-free-below", percent: 10, then: "  " }), null);
+  assert.equal(watchText({ kind: "disk-free-below", percent: 10, then: 5 }), null);
   assert.equal(watchText({ kind: "download-finished", name: "Ab" }), "watch for a download matching \"Ab\" to finish, for up to 24 hours, and tell your phone once when it happens");
   assert.notEqual(watchText({ kind: "download-finished", name: "a".repeat(40) }), null);
 });

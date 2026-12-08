@@ -127,7 +127,7 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   scan_library: { args: {}, call: "POST /media/library/scan" },
   stop_download: { args: { hash }, call: `POST /media/downloads/${hash}/stop` },
   start_download: { args: { hash }, call: `POST /media/downloads/${hash}/start` },
-  add_watcher: { args: { kind: "download-finished", name: "alpha beta", hours: 6 }, call: 'POST /watchers {"kind":"download-finished","name":"alpha beta","hours":6}' },
+  add_watcher: { args: { kind: "download-finished", name: "alpha beta", hours: 6, then: "put it on the wall" }, call: 'POST /watchers {"kind":"download-finished","name":"alpha beta","hours":6,"then":"put it on the wall"}' },
   cancel_watcher: { args: { id: "0a1b2c3d" }, call: "DELETE /watchers/0a1b2c3d" },
   watch_train: { args: { from: "Testford Central", at: "14:10", minutes: 15 }, call: 'POST /watchers {"kind":"train-due","from":"Testford Central","at":"14:10","minutes":15}' },
   run_chore: { args: { job: "run-tests" }, call: "POST /chores/run-tests" },
@@ -576,7 +576,7 @@ test("add_watcher's kind is one of three fixed in the code, its numbers have ran
   const { listTools } = await connect(fakeApi());
   const tool = (await listTools()).find((t) => t.name === "add_watcher");
   assert.ok(tool !== undefined);
-  assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), ["kind", "name", "percent", "service", "hours"]);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), ["kind", "name", "percent", "service", "then", "hours"]);
   assert.deepEqual(tool.inputSchema.required, ["kind"]);
   const properties = tool.inputSchema.properties as Record<string, { enum?: string[]; minimum?: number; maximum?: number; maxLength?: number; type?: string }>;
   assert.deepEqual(properties.kind.enum, ["download-finished", "disk-free-below", "service-answering"]);
@@ -584,6 +584,7 @@ test("add_watcher's kind is one of three fixed in the code, its numbers have ran
   assert.deepEqual([properties.percent.type, properties.percent.minimum, properties.percent.maximum], ["integer", 1, 99]);
   assert.deepEqual([properties.hours.type, properties.hours.minimum, properties.hours.maximum], ["integer", 1, 168]);
   assert.equal(properties.name.maxLength, 40);
+  assert.equal(properties.then.maxLength, 200);
 });
 
 test("add_watcher sends only the fields it was given, as JSON", async () => {

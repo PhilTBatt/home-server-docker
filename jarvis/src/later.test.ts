@@ -74,6 +74,8 @@ test("the due feed marks something to do later with when Phil asked, and refuses
   const read = dueOf({ seq: 2, due: [{ id: "0000000a", text: "Stop the music", at: "2026-12-05T21:30:00.000Z", late: false, urgent: false, ask: true, askedAt: "2026-12-05T21:00:00.000Z" }, { id: "0000000b", text: "Bins", at: "2026-12-05T21:30:00.000Z", late: false, urgent: false }] });
   assert.deepEqual(read?.due.map((one) => one.later ?? null), [{ askedAt: "2026-12-05T21:00:00.000Z", home: false }, null]);
   assert.deepEqual(read?.due.map(isLater), [true, false]);
+  const fired = dueOf({ seq: 3, due: [{ id: "0000000c", text: "Put it on the wall", at: "2026-12-05T21:30:00.000Z", late: false, urgent: false, ask: true, askedAt: "2026-12-05T21:00:00.000Z", because: "the hub's watcher for free disk space to fall below 15% has just fired" }] });
+  assert.deepEqual(fired?.due[0].later, { askedAt: "2026-12-05T21:00:00.000Z", home: false, because: "the hub's watcher for free disk space to fall below 15% has just fired" });
   assert.equal(dueOf({ seq: 1, due: [{ id: "0000000a", text: "x", at: "2026-12-05T21:30:00.000Z", ask: true }] }), null);
   assert.equal(dueOf({ seq: 1, due: [{ id: "0000000a", text: "x", at: "2026-12-05T21:30:00.000Z", ask: "yes", askedAt: "2026-12-05T21:00:00.000Z" }] }), null);
 });
@@ -103,6 +105,10 @@ test("the question says when Phil asked, quotes his words as his own earlier req
   const home = laterQuestion(due({ at: "2026-12-06T18:00:00.000Z", later: { askedAt: "2026-12-05T17:00:00.000Z", home: true } }), new Date("2026-12-06T18:00:05.000Z"));
   assert.match(home, /^Phil asked you earlier, at 17:00 on 2026-12-05, to do something when he got home, and the hub has just seen his phone come home\./);
   assert.match(laterQuestion(due({ text: "a\u200bb" }), new Date("2026-12-05T21:30:05.000Z")), /"a\ufffdb"/);
+  const fired = laterQuestion(due({ text: "put it on the wall", later: { askedAt: "2026-12-05T21:00:00.000Z", home: false, because: 'the hub\'s watcher for a download matching "alpha" to finish has just fired' } }), new Date("2026-12-05T21:30:05.000Z"));
+  assert.doesNotMatch(fired, /at 21:00/, "the time a watcher's do-it-later was made is when it fired, not when Phil set it up, so it isn't given");
+  assert.match(fired, /^Phil asked you earlier to do something when something happened, and his hub's own code says it just has: "the hub's watcher for a download matching 'alpha' to finish has just fired"\./);
+  assert.match(fired, /"put it on the wall"/);
 });
 
 test("set_later goes in his journal, so undo that asks Claude to cancel it", () => {

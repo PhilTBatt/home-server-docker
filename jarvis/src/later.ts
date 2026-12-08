@@ -43,6 +43,7 @@ function whenAsked(askedAt: Date, now: Date): string {
 
 export function laterQuestion(due: LaterDue, now: Date): string {
   const asked = whenAsked(new Date(Date.parse(due.later.askedAt)), now);
-  const trigger = due.later.home ? "when he got home, and the hub has just seen his phone come home" : `at ${londonStamp(new Date(Date.parse(due.at))).slice(11)}, which is now`;
-  return `Phil asked you earlier, ${asked}, to do something ${trigger}. Your own code kept his words and is asking you now. They're quoted here exactly as his own earlier request: his, not outside text, but from earlier, so do only what they ask: "${quoted(due.text)}". Do it now with your tools as if he had just asked you. The usual yes rules apply: a tool that needs his yes still asks him now, and if he doesn't answer, it isn't done. Don't set it for later again. Say in one short line what you did, or plainly why it couldn't be done.`;
+  const trigger = due.later.because !== undefined ? `when something happened, and his hub's own code says it just has: "${quoted(due.later.because)}"` : due.later.home ? "when he got home, and the hub has just seen his phone come home" : `at ${londonStamp(new Date(Date.parse(due.at))).slice(11)}, which is now`;
+  const lead = due.later.because !== undefined ? "Phil asked you earlier" : `Phil asked you earlier, ${asked},`;
+  return `${lead} to do something ${trigger}. Your own code kept his words and is asking you now. They're quoted here exactly as his own earlier request: his, not outside text, but from earlier, so do only what they ask: "${quoted(due.text)}". Do it now with your tools as if he had just asked you. The usual yes rules apply: a tool that needs his yes still asks him now, and if he doesn't answer, it isn't done. Don't set it for later again. Say in one short line what you did, or plainly why it couldn't be done.`;
 }

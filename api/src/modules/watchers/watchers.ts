@@ -4,7 +4,10 @@ import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
 import { ask } from "../system/doctor.js";
 import { mostTrainWatches, trainKey as trainKeyOf, type TrainCard, type TrainFollow, type TrainWatch } from "./train.js";
-import { describe, expiredNotification, firedNotification, happened, services, sameWatch, type Asked, type Disk, type Readings, type Service, type WatchFor } from "./kinds.js";
+import { describe, expiredNotification, firedNotification, happened, services, sameWatch, thenOff, type Asked, type Disk, type Readings, type Service, type WatchFor } from "./kinds.js";
+
+export const actingLine = "What you set for when it happened is now a do-it-later for Jarvis: he does it if he's running and the mode lets him.";
+export const notActingLine = "What you set for when it happened wasn't done:";
 
 export type WatcherView = WatchFor & {
   id: string;
@@ -15,7 +18,10 @@ export type WatcherView = WatchFor & {
   lastCheck: { at: string; ok: boolean } | null;
   waitingToSend: boolean;
   now?: TrainCard;
+  then?: string;
 };
+
+export type WatcherAct = (text: string, now: Date, because: string) => Promise<string | null>;
 
 export type WatchSources = {
   finished: (signal: AbortSignal) => Promise<Finished[]>;
@@ -34,6 +40,7 @@ export type Watchers = {
   list(): WatcherView[];
   run(now: Date): Promise<CheckSummary | "busy" | "nothing watched">;
   useTrains(follow: TrainFollow | undefined): void;
+  useAct(act: WatcherAct | undefined): void;
   trains(): TrainFollow | undefined;
   trainCards(now: Date): TrainCard[];
 };
@@ -46,6 +53,7 @@ type Entry = {
   expiresAt: number;
   lastCheck: { at: number; ok: boolean } | null;
   pending: Notification | null;
+  then?: string;
 };
 
 export const mostWatchers = 10;
@@ -70,6 +78,7 @@ function viewOf(entry: Entry, trains?: TrainFollow): WatcherView {
     lastCheck: entry.lastCheck === null ? null : { at: new Date(entry.lastCheck.at).toISOString(), ok: entry.lastCheck.ok },
     waitingToSend: entry.pending !== null,
     ...now,
+    ...(entry.then === undefined ? {} : { then: entry.then }),
   };
 }
 
@@ -107,6 +116,7 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
   const makeId = options.makeId ?? newId;
   const most = options.most ?? mostWatchers;
   let running = false;
+  let act: WatcherAct | undefined;
 
   async function sent(notification: Notification): Promise<boolean> {
     try {
@@ -129,7 +139,10 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
         const train = entry.watch.kind === "train-due" ? readings.trains?.get(trainKeyOf(entry.watch)) : undefined;
         entry.lastCheck = train === undefined ? { at, ok: seen !== null } : { at: train.askedAt, ok: train.ok };
         if (seen === true) {
-          entry.pending = { ...firedNotification(entry.watch, readings), sequence: `watcher-${entry.id}` };
+          const fired = firedNotification(entry.watch, readings);
+          const acted = entry.then === undefined ? null : act === undefined ? thenOff : await act(entry.then, now, `the hub's watcher for ${describe(entry.watch)} has just fired`).catch(() => "the hub couldn't set it to be done");
+          const message = entry.then === undefined ? fired.message : `${fired.message} ${acted === null ? actingLine : `${notActingLine} ${acted}.`}`;
+          entry.pending = { ...fired, message, sequence: `watcher-${entry.id}` };
           if (factWord.test(entry.id)) options.events?.post("watcher.fired", { id: entry.id }, now);
         }
       }
@@ -163,7 +176,7 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
       while (entries.has(id) || !idPattern.test(id)) id = newId();
       const createdAt = now.getTime();
       const expiresAt = asked.until ?? createdAt + asked.hours * hourMs;
-      const entry: Entry = { id, watch: asked.watch, hours: asked.until === undefined ? asked.hours : Math.max(1, Math.ceil((expiresAt - createdAt) / hourMs)), createdAt, expiresAt, lastCheck: null, pending: null };
+      const entry: Entry = { id, watch: asked.watch, hours: asked.until === undefined ? asked.hours : Math.max(1, Math.ceil((expiresAt - createdAt) / hourMs)), createdAt, expiresAt, lastCheck: null, pending: null, ...(asked.then === undefined ? {} : { then: asked.then }) };
       entries.set(id, entry);
       return { added: viewOf(entry, sources.trains) };
     },
@@ -175,6 +188,9 @@ export function createWatchers(options: { sources: WatchSources; send: (notifica
     },
     useTrains(follow) {
       sources.trains = follow;
+    },
+    useAct(given) {
+      act = given;
     },
     trains() {
       return sources.trains;

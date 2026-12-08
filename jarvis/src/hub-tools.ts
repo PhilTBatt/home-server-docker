@@ -183,14 +183,17 @@ export function watchText(input: unknown): string | null {
   const whole = (value: unknown, lowest: number, highest: number) => typeof value === "number" && Number.isInteger(value) && value >= lowest && value <= highest;
   if (fields.hours !== undefined && !whole(fields.hours, 1, 168)) return null;
   const own: Record<string, string> = { "download-finished": "name", "disk-free-below": "percent", "service-answering": "service" };
-  if (typeof fields.kind !== "string" || !Object.hasOwn(own, fields.kind) || Object.keys(fields).some((key) => key !== "kind" && key !== "hours" && key !== own[fields.kind as string])) return null;
+  if (typeof fields.kind !== "string" || !Object.hasOwn(own, fields.kind) || Object.keys(fields).some((key) => key !== "kind" && key !== "hours" && key !== "then" && key !== own[fields.kind as string])) return null;
+  if (fields.then !== undefined && (typeof fields.then !== "string" || fields.then.trim() === "")) return null;
   const hours = typeof fields.hours === "number" ? fields.hours : 24;
   const span = hours === 1 ? "an hour" : `${hours} hours`;
   let what: string | null = null;
   if (fields.kind === "download-finished" && typeof fields.name === "string" && /^[A-Za-z0-9'\-.,()&/+:_]+( [A-Za-z0-9'\-.,()&/+:_]+)*$/.test(fields.name) && fields.name.length >= 2 && fields.name.length <= 40) what = `a download matching "${fields.name}" to finish`;
   if (fields.kind === "disk-free-below" && whole(fields.percent, 1, 99)) what = `free disk space to fall below ${String(fields.percent)}%`;
   if (fields.kind === "service-answering" && typeof fields.service === "string" && Object.hasOwn(watchedServices, fields.service)) what = `${watchedServices[fields.service]} to answer`;
-  return what === null ? null : `watch for ${what}, for up to ${span}, and tell your phone once when it happens`;
+  if (what === null) return null;
+  const then = typeof fields.then === "string" ? `, then do this, by asking Claude when it happens, with the usual yes rules: \u201c${[...fields.then.replace(/\s+/g, " ").trim()].slice(0, 200).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d${looksLikeAddress(fields.then) ? ". Asking with care: it has what looks like a web address in it" : ""}` : "";
+  return `watch for ${what}, for up to ${span}, and tell your phone once when it happens${then}`;
 }
 
 const choreText: Record<string, string> = {

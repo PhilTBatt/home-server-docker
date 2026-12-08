@@ -11,7 +11,7 @@ export type Service = (typeof services)[number];
 
 export type WatchFor = { kind: "download-finished"; name: string } | { kind: "disk-free-below"; percent: number } | { kind: "service-answering"; service: Service } | TrainWatch;
 
-export type Asked = { watch: WatchFor; hours: number; until?: number };
+export type Asked = { watch: WatchFor; hours: number; until?: number; then?: string };
 
 export type Disk = { freeGB: number; totalGB: number };
 
@@ -25,6 +25,9 @@ export type Readings = {
 
 export const nameShortest = 2;
 export const nameLongest = 40;
+export const thenShortest = 3;
+export const thenLongest = 200;
+export const thenOff = "Doing something when it happens (WATCHERS_ACT) is switched off";
 export const percentLowest = 1;
 export const percentHighest = 99;
 export const hoursDefault = 24;
@@ -41,27 +44,37 @@ function isWhole(value: unknown, lowest: number, highest: number): value is numb
   return typeof value === "number" && Number.isInteger(value) && value >= lowest && value <= highest;
 }
 
-export function readAsked(body: unknown): Asked | { refused: string } {
+function readThen(value: unknown): string | { refused: string } {
+  if (typeof value !== "string" || value.length < thenShortest || value.length > thenLongest || value.trim() !== value || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/.test(value)) return { refused: `then must be ${thenShortest} to ${thenLongest} characters of plain words, with no line breaks` };
+  if (couldBeSecret(value)) return { refused: "then was refused because it could be a key or token" };
+  return value;
+}
+
+export function readAsked(body: unknown, act = false): Asked | { refused: string } {
   if (!isObject(body)) return { refused: "Send a JSON object with a kind" };
   const kind = kinds.find((known) => known === body.kind);
   if (kind === undefined) return { refused: `kind must be one of ${kinds.join(", ")}` };
   const field = fieldOf[kind];
-  if (Object.keys(body).some((key) => key !== "kind" && key !== "hours" && key !== field)) return { refused: `A ${kind} watcher takes only kind, ${field} and hours` };
+  if (body.then !== undefined && !act) return { refused: thenOff };
+  if (Object.keys(body).some((key) => key !== "kind" && key !== "hours" && key !== field && key !== "then")) return { refused: `A ${kind} watcher takes only ${act ? `kind, ${field}, hours and then` : `kind, ${field} and hours`}` };
+  const then = body.then === undefined ? null : readThen(body.then);
+  if (then !== null && typeof then !== "string") return then;
+  const plus = then === null ? {} : { then };
   if (body.hours !== undefined && !isWhole(body.hours, 1, hoursLongest)) return { refused: `hours must be a whole number from 1 to ${hoursLongest}` };
   const hours = body.hours === undefined ? hoursDefault : body.hours;
   if (kind === "download-finished") {
     const name = body.name;
     if (typeof name !== "string" || name.length < nameShortest || !isPlain(name, nameLongest) || name.includes("  ")) return { refused: `name must be ${nameShortest} to ${nameLongest} characters of letters, digits, single spaces and ' - . , ( ) & / + : _, with no space at either end` };
     if (couldBeSecret(name)) return { refused: "name was refused because it could be a key or token" };
-    return { watch: { kind, name }, hours };
+    return { watch: { kind, name }, hours, ...plus };
   }
   if (kind === "disk-free-below") {
     if (!isWhole(body.percent, percentLowest, percentHighest)) return { refused: `percent must be a whole number from ${percentLowest} to ${percentHighest}` };
-    return { watch: { kind, percent: body.percent }, hours };
+    return { watch: { kind, percent: body.percent }, hours, ...plus };
   }
   const service = services.find((known) => known === body.service);
   if (service === undefined) return { refused: `service must be one of ${services.join(", ")}` };
-  return { watch: { kind, service }, hours };
+  return { watch: { kind, service }, hours, ...plus };
 }
 
 export function sameWatch(a: WatchFor, b: WatchFor): boolean {

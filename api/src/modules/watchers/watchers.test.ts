@@ -3,8 +3,8 @@ import { test } from "node:test";
 import type { EventSink } from "../events/feed.js";
 import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
-import type { Asked, Disk } from "./kinds.js";
-import { checkEveryMs, createWatchers, idPattern, mostWatchers, readWaitMs, type WatchSources } from "./watchers.js";
+import { thenOff, type Asked, type Disk } from "./kinds.js";
+import { actingLine, checkEveryMs, createWatchers, idPattern, mostWatchers, notActingLine, readWaitMs, type WatchSources } from "./watchers.js";
 
 const start = new Date("2026-11-26T12:00:00Z");
 const later = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
@@ -354,4 +354,43 @@ test("a watcher that expires posts nothing, and without an events feed firing wo
   state.disk = { freeGB: 10, totalGB: 100 };
   assert.deepEqual(await watchers.run(later(1)), { fired: 1, expired: 0, unsent: 0, dropped: 0 });
   assert.equal(sent.length, 1);
+});
+
+test("a watcher with a then hands it to do-it-later once when it fires, says so in its notification, and shows it while it waits", async () => {
+  const { watchers, state, sent } = rig();
+  const acts: string[] = [];
+  const becauses: string[] = [];
+  watchers.useAct(async (text, _now, because) => (acts.push(text), becauses.push(because), null));
+  const view = added(watchers.add({ ...download("alpha"), then: "put it on the wall" }, start));
+  assert.equal(view.then, "put it on the wall");
+  state.finished = [{ name: "alpha one", completedAt: later(1).getTime() }];
+  state.sendFails = true;
+  await watchers.run(later(2));
+  state.sendFails = false;
+  await watchers.run(later(3));
+  assert.deepEqual(acts, ["put it on the wall"], "acted once, though the notification was sent on the second try");
+  assert.deepEqual(becauses, ['the hub\'s watcher for a download matching "alpha" to finish has just fired'], "with the hub's own line for what happened");
+  assert.equal(sent[0].message, `A download matching "alpha" has finished. ${actingLine}`);
+});
+
+test("a then that can't be set says why in the notification: refused by do-it-later, a failure, or acting switched off since", async () => {
+  for (const [act, why] of [
+    [async () => "Guest mode is on, so nothing can be set to be done later", "Guest mode is on, so nothing can be set to be done later"],
+    [async () => Promise.reject(new Error("disk full")), "the hub couldn't set it to be done"],
+    [undefined, thenOff],
+  ] as const) {
+    const { watchers, state, sent } = rig();
+    if (act !== undefined) watchers.useAct(act);
+    added(watchers.add({ ...download("alpha"), then: "put it on the wall" }, start));
+    state.finished = [{ name: "alpha", completedAt: later(1).getTime() }];
+    await watchers.run(later(2));
+    assert.equal(sent[0].message, `A download matching "alpha" has finished. ${notActingLine} ${why}.`);
+  }
+  const { watchers, state, sent } = rig();
+  const acts: string[] = [];
+  watchers.useAct(async (text) => (acts.push(text), null));
+  added(watchers.add(download("alpha"), start));
+  state.finished = [{ name: "alpha", completedAt: later(1).getTime() }];
+  await watchers.run(later(2));
+  assert.deepEqual([acts, sent[0].message], [[], 'A download matching "alpha" has finished.'], "one without a then acts on nothing");
 });

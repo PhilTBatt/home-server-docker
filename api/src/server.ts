@@ -564,6 +564,13 @@ if (config.features.trainAlerts) {
 }
 
 if (watchers !== undefined) {
+  if (config.watchersAct === true && reminders !== undefined) {
+    watchers.useAct(async (text, now, because) => {
+      const made = await reminders.add({ text, at: now, repeat: null, urgent: false, kind: "ask", mode: null, because }, now);
+      app.log.info({ watcher: { acted: "refused" in made ? "refused" : "set" } }, "a watcher that acts fired");
+      return "refused" in made ? made.refused : null;
+    });
+  }
   const runWatchers = () => {
     watchers
       .run(new Date())
