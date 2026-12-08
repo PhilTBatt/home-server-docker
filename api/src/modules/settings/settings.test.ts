@@ -27,18 +27,29 @@ const notSwitches = [
   "KUMA_URL", "LAB_STANDIN", "LEAVE_APP_URL", "LEAVE_PLACES", "LEAVE_SPARE_MINUTES", "LEAVE_TRAIN", "LEAVE_WALK_MINUTES", "LIBRARY_GENRES", "LIBRARY_JELLYFIN_TOKEN",
   "LIBRARY_JELLYFIN_URL", "LIBRARY_JELLYFIN_USER", "LIBRARY_YOUTUBE_CHANNELS", "LOCATION_KEEP_DAYS", "LOCATION_LAN", "LOCATION_TOKEN", "METOFFICE_API_KEY",
   "MORNING_AT", "MORNING_DAYS", "NIGHTLY_TESTS_AT", "NOTIFY_BATCH_MINUTES", "NTFY_TOPIC", "OFFICE_DAYS", "PLANES_KEY", "PLANES_RADIUS_KM", "PROJECTOR_HOST",
-  "PROJECTOR_TVS", "PROJECTS", "PROJECTS_GITHUB_TOKEN", "QBIT_API_KEY", "RAIL_ARRIVALS_KEY", "RAIL_DATA_KEY", "RAIL_RADAR_BOX", "RAIL_RADAR_EVERY_MINUTES",
-  "RAIL_RADAR_STATIONS", "RAIL_ROUTE_BOX", "REACH_FROM", "REACH_TIME", "REACH_WORK_PLACE", "REHEARSE_CADDYFILE", "REHEARSE_HUB", "RTT_TOKEN", "SCREEN_PROFILES",
-  "SHOW_MUM_STOPS", "SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI", "STATION_BOARD_NAMES", "STEAM_API_KEY", "STEAM_ID", "TAILSCALE_CLIENT_ID", "TAILSCALE_CLIENT_SECRET",
-  "TEACH_REPO", "TFGM_KEY", "TRAINS_ARRIVALS_URL", "TRAINS_BOARD_URL", "TRAINS_CHANGE_AT", "TRAINS_CHANGE_MINUTES", "TRAINS_FROM", "TRAINS_HOME_CHANGE_AT",
-  "TRAINS_HOME_CHANGE_MINUTES", "TRAINS_HOME_REMINDER", "TRAINS_HOME_WINDOW", "TRAINS_TO", "TRAIN_ALERT_DAYS", "TRAIN_ALERT_REMINDER", "TRAIN_ALERT_WINDOW",
-  "TRAMS_CHANGE_MINUTES", "TRAMS_KEY_HEADER", "TRAMS_URL", "TRAM_TIMETABLE_URL", "WALL_PRIVATE_PAGES", "WALL_STANDBY", "WALL_TOKEN", "WIFI_PASSWORD", "WIFI_SSID",
-  "WLED_URL", "XBOX_API_KEY", "YOUTUBE_API_KEY",
+  "PROJECTOR_TVS", "PROJECTS", "PROJECTS_GITHUB_TOKEN", "QBIT_API_KEY", "RADARR_API_KEY", "RADARR_URL", "RAIL_ARRIVALS_KEY", "RAIL_DATA_KEY", "RAIL_RADAR_BOX",
+  "RAIL_RADAR_EVERY_MINUTES", "RAIL_RADAR_STATIONS", "RAIL_ROUTE_BOX", "REACH_FROM", "REACH_TIME", "REACH_WORK_PLACE", "REHEARSE_CADDYFILE", "REHEARSE_HUB",
+  "RTT_TOKEN", "SCREEN_PROFILES", "SEERR_API_KEY", "SEERR_URL", "SHOW_MUM_STOPS", "SONARR_API_KEY", "SONARR_URL", "SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI",
+  "STATION_BOARD_NAMES", "STEAM_API_KEY", "STEAM_ID", "TAILSCALE_CLIENT_ID", "TAILSCALE_CLIENT_SECRET", "TEACH_REPO", "TFGM_KEY", "TRAINS_ARRIVALS_URL", "TRAINS_BOARD_URL",
+  "TRAINS_CHANGE_AT", "TRAINS_CHANGE_MINUTES", "TRAINS_FROM", "TRAINS_HOME_CHANGE_AT", "TRAINS_HOME_CHANGE_MINUTES", "TRAINS_HOME_FROM", "TRAINS_HOME_REMINDER",
+  "TRAINS_HOME_TO", "TRAINS_HOME_WINDOW", "TRAINS_TO", "TRAIN_ALERT_DAYS", "TRAIN_ALERT_REMINDER", "TRAIN_ALERT_WINDOW", "TRAMS_CHANGE_MINUTES", "TRAMS_FROM",
+  "TRAMS_HOME_FROM", "TRAMS_HOME_TO", "TRAMS_HOME_TOWARDS", "TRAMS_KEY_HEADER", "TRAMS_TO", "TRAMS_TOWARDS", "TRAMS_URL", "TRAM_TIMETABLE_URL", "WALL_PRIVATE_PAGES",
+  "WALL_STANDBY", "WALL_TOKEN", "WIFI_PASSWORD", "WIFI_SSID", "WLED_URL", "XBOX_API_KEY", "YOUTUBE_API_KEY",
 ];
 const readByOthers = ["MCP_HIDE_OFF"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? sources(join(dir, one.name)) : one.name.endsWith(".ts") && !one.name.endsWith(".test.ts") ? [join(dir, one.name)] : []));
+}
+
+const notSettings = ["NFKC"];
+
+function settingFiles(): string[] {
+  return sources(src).filter((file) => file.endsWith("config.ts") || /(?:^|[/-])settings\.ts$/.test(file));
+}
+
+function namesQuoted(text: string): string[] {
+  return [...text.matchAll(/"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)"/g)].map(([, name]) => name).filter((name) => !notSettings.includes(name));
 }
 
 function namesRead(text: string): string[] {
@@ -51,13 +62,16 @@ test("every setting the hub reads is either on the switch list or on the list of
   const keys = new Set(hubSettings.map((entry) => entry.key));
   const others = new Set(notSwitches);
   const read = new Set(sources(src).flatMap((file) => namesRead(readFileSync(file, "utf8"))));
+  for (const file of settingFiles()) for (const name of namesQuoted(readFileSync(file, "utf8"))) read.add(name);
   for (const key of Object.values(switchKeys)) read.add(key);
+  assert.ok(settingFiles().length >= 40, `${settingFiles().length} files that read settings`);
   assert.ok(read.size > 280, `${read.size} setting names found in the hub's source`);
-  assert.deepEqual([...read].filter((name) => !keys.has(name) && !others.has(name)).sort(), [], "read by the hub, and in neither list: add it to hubSettings if it's on or off or one of a few fixed words, or to notSwitches in this file if it's a key, a place, a time or a number");
+  assert.deepEqual([...read].filter((name) => !keys.has(name) && !others.has(name)).sort(), [], "read by the hub, and in neither list: add it to hubSettings if it's on or off or one of a few fixed words, to notSwitches in this file if it's a key, a place, a time or a number, or to notSettings in this file if it isn't a setting's name at all (a code like UTC)");
   assert.deepEqual(notSwitches.filter((name) => keys.has(name)), [], "in both lists");
   assert.deepEqual(notSwitches.filter((name) => !read.has(name)), [], "on the not-a-switch list but no longer read");
   assert.deepEqual([...keys].filter((key) => !read.has(key) && !readByOthers.includes(key)).sort(), [], "on the switch list but no longer read by the hub");
-  assert.deepEqual(namesRead('const a = value("NEW_THING"); const b = env.OTHER_THING ?? ""; const c = env["THIRD_THING"]; const d = onOrOff("FOURTH_THING");'), ["NEW_THING", "FOURTH_THING", "OTHER_THING", "THIRD_THING"], "the ways a setting is read today are all seen");
+  assert.deepEqual(namesRead('const a = value("NEW_THING"); const b = env.OTHER_THING ?? ""; const c = env["THIRD_THING"]; const d = onOrOff("FOURTH_THING");'), ["NEW_THING", "FOURTH_THING", "OTHER_THING", "THIRD_THING"], "a setting read through env or one of today's helpers is seen in any file");
+  assert.deepEqual(namesQuoted('const a = brandNewHelper(env, "NEW_THING"); const b = stationOf(text, "OTHER_THING"); const c = text.normalize("NFKC");'), ["NEW_THING", "OTHER_THING"], "and in config.ts and the modules' settings files, any name in capitals in quotes is taken as a setting, whatever reads it");
 });
 
 test("the list is tidy: no setting twice, every category used and known, names short plain words, and nothing that looks like a key, an address or a place", () => {
@@ -97,7 +111,11 @@ test("a value is only ever on, off, one of that setting's own words, set or unse
   assert.deepEqual(seen.FIND_PHONE_RING, { value: "once", given: false }, "with no line, the default the hub chose is shown, marked as not set");
   assert.deepEqual(seen.SEARCH, { value: "off", given: false });
   assert.deepEqual(seen.BINS, { value: "off", given: false }, "an on-or-off switch with no line is off, as every one of them is unless set");
-  assert.deepEqual(seen.DISRUPTIONS_SOURCE, { value: settingUnset, given: false }, "a choice of words with no line, which the hub didn't read, is just unset: the page doesn't guess its default");
+  assert.deepEqual(seen.FORECAST_SOURCE === undefined ? null : seenOf({}, {}).FORECAST_SOURCE, { value: settingUnset, given: false }, "a choice of words with no line, which the hub didn't read, is just unset: the page doesn't guess its default");
+  assert.deepEqual([seenOf({}, {}).DISRUPTIONS_SOURCE, seenOf({}, {}).TRAIN_SHARE_VIEW, seenOf({}, {}).RTT_TOKEN_KIND, seenOf({}, {}).TRAM_RADAR].map((one) => one.value), ["board", "detailed", "access", "off"], "four choices are read by their own modules, which don't note what they chose, so the list says what a missing line means");
+  assert.ok(readFileSync(join(src, "modules", "disruptions", "settings.ts"), "utf8").includes('sourceText === "" ? "board"') && readFileSync(join(src, "modules", "trainshare", "settings.ts"), "utf8").includes('viewText === "" ? "detailed"') && readFileSync(join(src, "modules", "rtt", "settings.ts"), "utf8").includes('kindText === "" ? "access"'), "and those are the modules' own defaults");
+  for (const key of ["DEALS_SEEN", "EBAY_ENVIRONMENT", "WALL_SPEAKING", "DEALS_AI"]) assert.deepEqual(seenOf({}, { [key]: "memory" })[key], { value: settingUnset, given: false }, `${key} has no default: with its feature on a missing line stops the hub starting, so a missing line is never shown as a value`);
+  assert.deepEqual(seenOf({}, {}).XBOX_API_BASE, { value: settingUnset, given: false }, "a setting that isn't on or off never reads off just because it has no line");
   assert.deepEqual(seenOf({}, { XBOX_API_BASE: "https://xbl.example/api" }).XBOX_API_BASE, { value: settingUnset, given: false }, "a default that's an address isn't shown either, and isn't called set when nothing was");
   assert.equal(seenOf({ WALL_GLOW: "blinding" }, { WALL_GLOW: "off" }).WALL_GLOW.value, settingSet, "a value the hub refused isn't shown, nor mistaken for the default");
   assert.ok(!JSON.stringify(seen).includes("secret") && !JSON.stringify(seen).includes("sk-test") && !JSON.stringify(seen).includes("xbl.example"));
@@ -106,6 +124,9 @@ test("a value is only ever on, off, one of that setting's own words, set or unse
   assert.deepEqual(["on", "dim", "PL", "off", settingSet].map((value) => isOn({ value, given: true })), [true, true, true, false, false]);
   assert.deepEqual(["on", "once", "off", settingUnset].map((value) => isOn({ value, given: false })), [true, false, false, false], "a default that's a word, like how the phone rings, doesn't count as something switched on");
   const config = readFileSync(join(src, "config.ts"), "utf8");
+  const required = [...[...config.matchAll(/\breadChoice\(\s*"([A-Z][A-Z0-9_]+)",\s*(?:\[[^\]]*\](?: as const)?|[A-Za-z]+),\s*([^)]+?)\)/g)].filter(([, , needed]) => needed.trim() !== "false").map(([, key]) => key), ...[...config.matchAll(/\breadSwitch\(\s*"([A-Z][A-Z0-9_]+)",\s*([^)]+)\)/g)].filter(([, , needed]) => needed.trim() !== "false").map(([, key]) => key)].sort();
+  assert.deepEqual(required, ["DEALS_AI", "DEALS_SEEN", "EBAY_ENVIRONMENT", "WALL_SPEAKING"], "the settings config.ts needs a line for whenever their feature is on");
+  assert.deepEqual(hubSettings.filter((entry) => entry.needed === true).map((entry) => entry.key).sort(), required, "and exactly those are marked as having no default in the list");
   const lists = [...config.matchAll(/\breadChoice\(\s*"([A-Z][A-Z0-9_]+)",\s*\[([^\]]*)\]/g)];
   assert.ok(lists.length > 100, `${lists.length} choice lists written out in config.ts`);
   for (const [, key, words] of lists) for (const [, word] of words.matchAll(/"([^"]*)"/g)) assert.match(word, settingWord, `${key}'s choice ${word} must be a word the Switches page takes, or it shows as set`);

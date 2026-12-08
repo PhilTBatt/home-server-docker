@@ -5,13 +5,18 @@ export const settingsFlipSays = "It can be switched by asking Jarvis";
 export const settingWord = /^[A-Za-z0-9-]{1,16}$/;
 export const flipPollMs = 2000;
 export const flipFetchMs = 4000;
+export const flipPostMs = 15_000;
+export const flipUnknownWaitMs = 20_000;
+export const flipGonesToEnd = 3;
 export const flipSlowMs = 60_000;
 export const flipGiveUpMs = 6 * 60_000;
 export const flipAskedSays = "Asked. Waiting for the hub's runner to pick it up.";
 export const flipRunningSays = "Changing the line and restarting the hub.";
 export const flipDownSays = "The hub is restarting. This page carries on by itself.";
 export const flipSlowSays = "This is taking longer than usual. Still checking.";
-export const flipGaveUpSays = "I've stopped checking. The hub may still be restarting: open this page again in a few minutes.";
+export const flipGaveUpSays = "I've stopped checking after 6 minutes. Open this page again in a few minutes to see how it ended.";
+export const flipUnknownSays = "I couldn't read the hub's answer, so I can't tell whether it took that. Checking the switches in a moment.";
+export const flipUnknownDetail = "The hub's answer to the flip didn't arrive or couldn't be read, so it may still be about to change: look again in a minute.";
 export const flipLoginSays = "The hub wants you to log in again. Log in on the hub page, then come back here to see how it went.";
 export const flipWhatSays = "The hub changes one line in its settings file and restarts itself. This page keeps checking until it's back.";
 
@@ -29,7 +34,16 @@ export const flipWhatSays = "The hub changes one line in its settings file and r
  */
 
 /**
- * @typedef {{ kind: "down" } | { kind: "login" } | { kind: "gone" } | { kind: "waiting" } | { kind: "running" } | { kind: "done", exit: number, last: string } | { kind: "stopped", why: string }} FlipAnswer
+ * @typedef {{ kind: "down" } | { kind: "odd", status: number } | { kind: "login" } | { kind: "gone" } | { kind: "waiting" } | { kind: "running" } | { kind: "done", exit: number, last: string } | { kind: "stopped", why: string }} FlipAnswer
+ */
+
+/**
+ * @typedef {object} FlipDeps
+ * @property {(url: string, more: RequestInit | undefined, ms: number) => Promise<{ status: number | null, reply: unknown }>} ask
+ * @property {(ms: number) => Promise<void>} wait
+ * @property {() => number} now
+ * @property {(text: string) => void} say
+ * @property {() => Promise<SettingsPage | null>} read
  */
 
 /** @typedef {SettingGroup & { size: number }} ShownGroup */
@@ -135,6 +149,8 @@ export function unreadable(typed) {
  */
 export function rowMatches(row, group, query) {
   if (query === "") return true;
+  const shown = plain(valueWords(row)).split(" ");
+  if (query === "on" || query === "off") return shown.includes(query);
   const hay = plain(`${row.name} ${row.key} ${group.name} ${valueWords(row)}`);
   const whole = hay.split(" ");
   return query.split(" ").every((word) => (word === "on" || word === "off" ? whole.includes(word) : hay.includes(word)));
@@ -232,11 +248,13 @@ export function flipIdOf(reply) {
 export function flipAnswerOf(status, reply) {
   if (status === 401) return { kind: "login" };
   if (status === 404) return { kind: "gone" };
-  if (status !== 200 || !isObject(reply)) return { kind: "down" };
+  if (status === null || status === 502 || status === 503 || status === 504) return { kind: "down" };
+  if (status !== 200) return { kind: "odd", status };
+  if (!isObject(reply)) return { kind: "down" };
   if (reply.state === "waiting" || reply.state === "running") return { kind: reply.state };
   const lines = Array.isArray(reply.output) ? reply.output.filter((line) => typeof line === "string" && line.trim() !== "") : [];
   const last = lines.length === 0 ? "" : String(lines[lines.length - 1]).slice(0, 200);
-  if (reply.state === "done" && typeof reply.exit === "number") return { kind: "done", exit: reply.exit, last };
+  if (reply.state === "done") return { kind: "done", exit: typeof reply.exit === "number" ? reply.exit : -1, last };
   if (reply.state === "refused" || reply.state === "dropped") return { kind: "stopped", why: typeof reply.why === "string" && reply.why !== "" ? reply.why.slice(0, 200) : "the hub's runner didn't take it" };
   return { kind: "down" };
 }
@@ -244,15 +262,16 @@ export function flipAnswerOf(status, reply) {
 /**
  * @param {FlipAnswer} answer
  * @param {number} elapsedMs
+ * @param {number} [gones]
  * @returns {{ say: string, end: "no" | "read" | "stop", detail: string }}
  */
-export function flipStep(answer, elapsedMs) {
+export function flipStep(answer, elapsedMs, gones = flipGonesToEnd) {
   if (answer.kind === "login") return { say: flipLoginSays, end: "stop", detail: "" };
-  if (answer.kind === "stopped") return { say: `It wasn't changed: ${answer.why}.`, end: "stop", detail: "" };
+  if (answer.kind === "stopped") return { say: `It wasn't changed: ${answer.why}${/[.?!]$/.test(answer.why) ? "" : "."}`, end: "stop", detail: "" };
   if (answer.kind === "done") return { say: "", end: "read", detail: answer.exit === 0 ? "" : answer.exit === 69 ? "The hub couldn't put the line back, so this needs fixing in api/.env on the server." : answer.exit === 70 ? "The hub didn't come back with it changed, so the line was put back." : answer.last };
-  if (answer.kind === "gone") return { say: "", end: "read", detail: "" };
+  if (answer.kind === "gone" && gones >= flipGonesToEnd) return { say: "", end: "read", detail: "" };
   if (elapsedMs >= flipGiveUpMs) return { say: flipGaveUpSays, end: "read", detail: flipGaveUpSays };
-  const say = answer.kind === "waiting" ? flipAskedSays : answer.kind === "running" ? flipRunningSays : flipDownSays;
+  const say = answer.kind === "waiting" ? flipAskedSays : answer.kind === "running" || answer.kind === "gone" ? flipRunningSays : answer.kind === "odd" ? `The hub answered ${answer.status} when asked how it's going. Still checking.` : flipDownSays;
   return { say: elapsedMs >= flipSlowMs ? `${say} ${flipSlowSays}` : say, end: "no", detail: "" };
 }
 
@@ -271,4 +290,72 @@ export function flipEndWords(asked, after, detail) {
   if (now === undefined) return `Couldn't find ${asked.name} in the hub's answer.${more}`;
   if (now.on === wanted) return `${name} is ${wanted ? "on" : "off"}.`;
   return `${name} is still ${wanted ? "off" : "on"}.${more}`;
+}
+
+/**
+ * @returns {{ ask(row: SettingRow): boolean, close(): void, yes(): SettingRow | null, done(): void, busy(): boolean, asking(): SettingRow | null }}
+ */
+export function createFlipGate() {
+  /** @type {SettingRow | null} */
+  let asking = null;
+  let busy = false;
+  return {
+    ask(row) {
+      if (busy || asking !== null || !row.tap) return false;
+      asking = row;
+      return true;
+    },
+    close() {
+      asking = null;
+    },
+    yes() {
+      const row = asking;
+      asking = null;
+      if (row === null) return null;
+      busy = true;
+      return row;
+    },
+    done() {
+      busy = false;
+    },
+    busy: () => busy,
+    asking: () => asking,
+  };
+}
+
+/**
+ * @param {FlipDeps} deps
+ * @param {SettingRow} row
+ * @returns {Promise<string>}
+ */
+export async function runFlip(deps, row) {
+  deps.say(`Asking the hub to switch ${row.on ? "off" : "on"} ${row.name}.`);
+  const sent = await deps.ask("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: row.key, on: !row.on }) }, flipPostMs);
+  const id = sent.status === 200 ? flipIdOf(sent.reply) : null;
+  if (id === null) {
+    if (sent.status !== null && sent.status !== 200) return `Nothing was changed: ${settingsError(sent.reply, sent.status)}.`;
+    deps.say(flipUnknownSays);
+    await deps.wait(flipUnknownWaitMs);
+    return flipEndWords(row, await deps.read(), flipUnknownDetail);
+  }
+  const started = deps.now();
+  let gones = 0;
+  for (;;) {
+    await deps.wait(flipPollMs);
+    const { status, reply } = await deps.ask(`/api/chores/${id}`, undefined, flipFetchMs);
+    const answer = flipAnswerOf(status, reply);
+    gones = answer.kind === "gone" ? gones + 1 : 0;
+    const step = flipStep(answer, deps.now() - started, gones);
+    if (step.say !== "") deps.say(step.say);
+    if (step.end === "read") return flipEndWords(row, await deps.read(), step.detail);
+    if (step.end === "stop") return step.say;
+  }
+}
+
+/**
+ * @param {number} ms
+ * @returns {AbortSignal | undefined}
+ */
+export function cutAfter(ms) {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
 }

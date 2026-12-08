@@ -1,5 +1,5 @@
 export type SettingCategory = { id: string; name: string; about: string };
-export type SettingEntry = { key: string; name: string; category: string; words?: readonly string[] };
+export type SettingEntry = { key: string; name: string; category: string; words?: readonly string[]; needed?: true; unset?: string };
 
 export const settingCategories: readonly SettingCategory[] = [
   { id: "day", name: "Your day", about: "The morning, reminders, the weather, things set for later and what's on" },
@@ -54,7 +54,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "HOUSE_SOUNDS", name: "sounds Jarvis hears around the house", category: "jarvis" },
   { key: "WALL", name: "the wall", category: "wall" },
   { key: "WALL_PREACT", name: "the wall's newer pages", category: "wall" },
-  { key: "WALL_SPEAKING", name: "how the wall shows Jarvis speaking", category: "wall", words: ["wobble", "string"] },
+  { key: "WALL_SPEAKING", name: "how the wall shows Jarvis speaking", category: "wall", words: ["wobble", "string"], needed: true },
   { key: "WALL_REMOTE", name: "a TV remote on the wall", category: "wall" },
   { key: "WAND", name: "your phone as a wand for the wall", category: "wall" },
   { key: "WALL_TOUCH", name: "touch the wall from your phone", category: "wall" },
@@ -121,7 +121,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MEDIA_POSTER_SIZE", name: "smaller posters", category: "media", words: ["off", "small"] },
   { key: "STEAM", name: "Steam", category: "games" },
   { key: "XBOX", name: "Xbox", category: "games" },
-  { key: "XBOX_API_BASE", name: "which Xbox service is asked", category: "games" },
+  { key: "XBOX_API_BASE", name: "which Xbox service is asked", category: "games", words: [] },
   { key: "PLAY_TIME", name: "how long you've played", category: "games" },
   { key: "ACHIEVEMENTS", name: "achievements", category: "games" },
   { key: "GAMES_FRIENDS", name: "friends online on Steam and Xbox", category: "games" },
@@ -175,10 +175,10 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "PROJECTS_BRAIN", name: "brain notes for projects", category: "building" },
   { key: "ROADMAP", name: "the build list", category: "building" },
   { key: "DEALS", name: "the deal watcher", category: "building" },
-  { key: "DEALS_AI", name: "letting Claude read the deal listings", category: "building" },
+  { key: "DEALS_AI", name: "letting Claude read the deal listings", category: "building", needed: true },
   { key: "DEALS_PAGE", name: "the deal watcher's page", category: "building" },
-  { key: "DEALS_SEEN", name: "where seen deals are kept", category: "building", words: ["memory", "disk"] },
-  { key: "EBAY_ENVIRONMENT", name: "the real eBay or its test site", category: "building", words: ["production", "sandbox"] },
+  { key: "DEALS_SEEN", name: "where seen deals are kept", category: "building", words: ["memory", "disk"], needed: true },
+  { key: "EBAY_ENVIRONMENT", name: "the real eBay or its test site", category: "building", words: ["production", "sandbox"], needed: true },
   { key: "PARTS", name: "the parts list", category: "building" },
   { key: "PARTS_DEALS", name: "missing parts go to the deal watcher", category: "building" },
   { key: "LAB", name: "lab mode: stand-ins for the outside world", category: "lab" },
@@ -193,7 +193,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "DAY_MAP_MUSIC", name: "music on the map of your day", category: "day" },
   { key: "TRAMS", name: "the tram after the train", category: "commute" },
   { key: "TRAM_TIMETABLE", name: "tram times from the timetable", category: "commute" },
-  { key: "TRAM_RADAR", name: "trams on the map", category: "trains", words: ["off", "timetable", "live"] },
+  { key: "TRAM_RADAR", name: "trams on the map", category: "trains", words: ["off", "timetable", "live"], unset: "off" },
   { key: "TRAIN_EXPLORER", name: "looking up any train (Realtime Trains)", category: "trains" },
   { key: "TRAIN_JOURNEYS", name: "journeys from A to B", category: "trains" },
   { key: "TRAIN_SHARE", name: "share a train", category: "trains" },
@@ -222,9 +222,9 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MCP_HIDE_OFF", name: "hiding switched-off tools from Claude Code", category: "building" },
   { key: "TRAIN_EXPLORER_STANDIN", name: "made-up trains for trying the explorer", category: "lab" },
   { key: "LOCATION_HOME", name: "noticing when your phone is home", category: "house" },
-  { key: "DISRUPTIONS_SOURCE", name: "where train disruptions come from", category: "commute", words: ["board", "feed", "both"] },
-  { key: "TRAIN_SHARE_VIEW", name: "what a shared train shows", category: "trains", words: ["simple", "detailed"] },
-  { key: "RTT_TOKEN_KIND", name: "which kind of Realtime Trains key", category: "trains", words: ["access", "refresh"] },
+  { key: "DISRUPTIONS_SOURCE", name: "where train disruptions come from", category: "commute", words: ["board", "feed", "both"], unset: "board" },
+  { key: "TRAIN_SHARE_VIEW", name: "what a shared train shows", category: "trains", words: ["simple", "detailed"], unset: "detailed" },
+  { key: "RTT_TOKEN_KIND", name: "which kind of Realtime Trains key", category: "trains", words: ["access", "refresh"], unset: "access" },
 ];
 
 export const settingUnset = "unset";
@@ -240,7 +240,7 @@ export function seenOf(env: Record<string, string | undefined>, chosen: Readonly
     const given = raw !== "";
     const picked = chosen[entry.key];
     const allowed = raw === "on" || raw === "off" || entry.words?.includes(raw) === true || picked === raw;
-    const value = given ? (allowed ? raw : settingSet) : (picked ?? (entry.words === undefined ? "off" : settingUnset));
+    const value = given ? (allowed ? raw : settingSet) : entry.needed === true ? settingUnset : (picked ?? entry.unset ?? (entry.words === undefined ? "off" : settingUnset));
     seen[entry.key] = { value: settingWord.test(value) ? value : given ? settingSet : settingUnset, given };
   }
   return seen;

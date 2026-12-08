@@ -43,7 +43,7 @@ export function sideTarget(level: Level, way: "next" | "previous", foldersOn: bo
   }
   if (level.open === "pages") return level.folder === null ? null : beside(folderIds, level.folder, way);
   const home = homeOf(level.open) ?? guessedHome;
-  return beside(folderOrder(home.folder).filter((id) => id === level.open || canShow(id)), level.open, way);
+  return beside(folderOrder(home.folder).filter((id) => id !== "pages" && (id === level.open || canShow(id))), level.open, way);
 }
 
 export function upTarget(level: Level, foldersOn: boolean): string | "nothing" | "top" {

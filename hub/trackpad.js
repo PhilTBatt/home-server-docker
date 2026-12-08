@@ -6,6 +6,7 @@ export const tapMostMs = 400;
 export const swipeMostMs = 900;
 export const axisRatio = 1.5;
 export const sendGapMs = 300;
+export const sendMostMs = 8000;
 export const swipeMoves = /** @type {const} */ ({ left: "next", right: "previous", up: "up", down: "close" });
 export const movePath = "/api/wall/page/move";
 
@@ -55,7 +56,8 @@ export function statusWords(move, status, reply) {
   if (status === 200) {
     if (move === "close") return fields.back === true ? "Closed." : "Nothing was open.";
     if (fields.ended === true) return "That was the last one in the slideshow.";
-    const title = typeof fields.title === "string" && fields.title !== "" ? fields.title.slice(0, 60) : null;
+    const shown = isObject(fields.show) && isObject(fields.show.page) ? fields.show.page.title : fields.title;
+    const title = typeof shown === "string" && shown !== "" ? shown.slice(0, 60) : null;
     return title === null ? (move === "up" ? "Up a level." : move === "next" ? "Next." : "Previous.") : title;
   }
   if (status === 401) return "Log in on the hub page again.";
@@ -107,12 +109,12 @@ export function showTrackpad(on) {
     busy = true;
     last = event.timeStamp;
     try {
-      const response = await fetch(asked.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked.body) });
+      const response = await fetch(asked.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked.body), ...(typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(sendMostMs) } : {}) });
       /** @type {unknown} */
       const reply = await response.json().catch(() => null);
       status.textContent = statusWords(asked.body.move, response.status, reply);
-    } catch {
-      status.textContent = "Couldn't reach the hub.";
+    } catch (error) {
+      status.textContent = error instanceof Error && error.name === "TimeoutError" ? "The hub didn't answer in time. Look at the wall to see whether it moved." : "Couldn't reach the hub.";
     } finally {
       busy = false;
     }

@@ -7,7 +7,7 @@ import { buildApp } from "../../app.js";
 import { readConfig, switchKeys, type Features } from "../../config.js";
 import { choreJobFor, choresLockedWhy, createChores, pauseChoresWith } from "../chores/chores.js";
 import { createModes } from "../modes/modes.js";
-import { choreByPage, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, fromOwnPage, tapFor } from "./flip.js";
+import { choreByPage, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, fromOwnPage, hubOrigin, ownOrigins, tapFor } from "./flip.js";
 import { settingsPage, type SettingRow } from "./page.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "on", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "on", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "on", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", SETTINGS: "on", SETTINGS_FLIP: "on" };
@@ -16,6 +16,7 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
 const json = { "content-type": "application/json" };
+const own = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
 
 afterEach(() => pauseChoresWith(undefined));
 
@@ -30,7 +31,7 @@ async function hubWith(env: Record<string, string> = {}) {
   await modes.load(new Date());
   const app = await buildApp({ logger: false, config, chores, modes });
   const waiting = async () => (await readdir(join(dir, "requests"))).sort();
-  const flip = (body: unknown, more: { headers?: Record<string, string>; cookies?: Record<string, string> } = { cookies: phone }) => app.inject({ method: "POST", url: "/settings/flip", headers: { ...json, ...more.headers }, ...(more.cookies === undefined ? {} : { cookies: more.cookies }), payload: JSON.stringify(body) });
+  const flip = (body: unknown, more: { headers?: Record<string, string>; cookies?: Record<string, string> } = { cookies: phone, headers: own }) => app.inject({ method: "POST", url: "/settings/flip", headers: { ...json, ...more.headers }, ...(more.cookies === undefined ? {} : { cookies: more.cookies }), payload: JSON.stringify(body) });
   return { app, dir, modes, waiting, flip };
 }
 
@@ -52,11 +53,16 @@ test("every one of the hub's switches has a rule for the phone, so a new one can
 test("the body is exactly a switch's name and true or false, and a request from another site is turned away", () => {
   assert.deepEqual(flipBodyOf({ key: "REMINDERS", on: true }), { key: "REMINDERS", on: true });
   for (const bad of [null, "text", '{"key":"REMINDERS","on":true}', [], {}, { key: "REMINDERS" }, { key: "REMINDERS", on: "true" }, { key: "REMINDERS", on: 1 }, { key: "REMINDERS", on: true, also: 1 }, { key: "reminders", on: true }, { key: "../REMINDERS", on: true }, { key: ["REMINDERS"], on: true }]) assert.equal(flipBodyOf(bad), null, JSON.stringify(bad));
-  assert.equal(fromOwnPage({}, "hub.home"), true, "a script with the hub's token sends neither header");
-  assert.equal(fromOwnPage({ origin: "https://hub.home", "sec-fetch-site": "same-origin" }, "hub.home"), true);
-  assert.equal(fromOwnPage({ origin: "https://HUB.home" }, "hub.home"), true);
-  assert.equal(fromOwnPage({ origin: "https://hub.home:8443" }, "hub.home:8443"), true);
-  for (const headers of [{ origin: "https://evil.example" }, { origin: "https://sandbox.home" }, { origin: "https://hub.home.evil.example" }, { origin: "null" }, { origin: "" }, { origin: "https://hub.home:8443" }, { origin: ["https://hub.home", "https://hub.home"] }, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "none" }, { origin: "https://hub.home", "sec-fetch-site": "cross-site" }, { origin: "file://hub.home" }]) assert.equal(fromOwnPage(headers, "hub.home"), false, JSON.stringify(headers));
+  const origins = ownOrigins("home-server");
+  assert.deepEqual([hubOrigin, ownOrigins(undefined), origins], ["https://hub.home", ["https://hub.home"], ["https://hub.home", "https://home-server"]]);
+  assert.equal(fromOwnPage({}, origins, false), true, "a script with the hub's token sends neither header");
+  assert.equal(fromOwnPage({}, origins, true), false, "a browser always says where a POST came from, so the phone's login without an Origin is turned away");
+  assert.equal(fromOwnPage({ "sec-fetch-site": "same-origin" }, origins, true), false);
+  assert.equal(fromOwnPage({ origin: "https://hub.home", "sec-fetch-site": "same-origin" }, origins, true), true);
+  assert.equal(fromOwnPage({ origin: "https://hub.home" }, origins, true), true);
+  assert.equal(fromOwnPage({ origin: "https://home-server" }, origins, true), true, "the server's own short name is the hub's page too");
+  assert.equal(fromOwnPage({ origin: "https://home-server" }, ownOrigins(undefined), true), false, "but only when the hub has one");
+  for (const headers of [{ origin: "https://evil.example" }, { origin: "https://sandbox.home" }, { origin: "https://hub.home.evil.example" }, { origin: "https://nothub.home" }, { origin: "http://hub.home" }, { origin: "https://HUB.home" }, { origin: "https://hub.home/" }, { origin: "https://hub.home:8443" }, { origin: "https://hub.home." }, { origin: "null" }, { origin: "" }, { origin: ["https://hub.home", "https://hub.home"] }, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "none" }, { origin: "https://hub.home", "sec-fetch-site": "cross-site" }, { origin: "file://hub.home" }]) for (const browser of [true, false]) assert.equal(fromOwnPage(headers, origins, browser), false, JSON.stringify(headers));
 });
 
 test("SETTINGS_FLIP is off unless on and needs SETTINGS; off, the route is a 404, no row can be tapped and the chores route is as it was", async () => {
@@ -78,14 +84,14 @@ test("SETTINGS_FLIP is off unless on and needs SETTINGS; off, the route is a 404
 
 test("a flip is taken from the phone's login and the hub's token, never Jarvis's or the wall's, and writes exactly one chore", async () => {
   const { app, dir, waiting, flip } = await hubWith();
-  assert.equal((await flip({ key: "REMINDERS", on: true }, {})).statusCode, 401);
+  assert.equal((await flip({ key: "REMINDERS", on: true }, { headers: own })).statusCode, 401);
   const walls: Record<string, string>[] = [{ wall_token: fewest.WALL_TOKEN }, { hub_token: fewest.WALL_TOKEN }];
-  for (const cookies of walls) assert.equal((await flip({ key: "REMINDERS", on: true }, { cookies })).statusCode, 401);
+  for (const cookies of walls) assert.equal((await flip({ key: "REMINDERS", on: true }, { cookies, headers: own })).statusCode, 401);
   assert.equal((await flip({ key: "REMINDERS", on: true }, { headers: wall })).statusCode, 401);
   const his = await flip({ key: "REMINDERS", on: true }, { headers: jarvis });
   assert.deepEqual([his.statusCode, his.json()], [403, flipCallers]);
   assert.deepEqual(await waiting(), [], "nothing was written for any of them");
-  const asked = await flip({ key: "REMINDERS", on: true }, { cookies: phone, headers: { origin: "https://hub.home", "sec-fetch-site": "same-origin", host: "hub.home" } });
+  const asked = await flip({ key: "REMINDERS", on: true });
   assert.equal(asked.statusCode, 200);
   assert.deepEqual([asked.json().id, asked.json().job], ["0000000000000000", "switch-on-reminders"]);
   assert.deepEqual(await waiting(), ["0000000000000000.job"]);
@@ -95,26 +101,31 @@ test("a flip is taken from the phone's login and the hub's token, never Jarvis's
   assert.deepEqual(second.json(), { error: "A chore is already waiting for the runner to pick it up" });
   assert.deepEqual(await waiting(), ["0000000000000000.job"]);
   await app.close();
-  const token = await hubWith();
-  assert.equal((await token.flip({ key: "ALERTS", on: false }, { headers: hub })).json().job, "switch-off-alerts");
+  const token = await hubWith({ HUB_HOSTNAME: "home-server" });
+  assert.equal((await token.flip({ key: "ALERTS", on: false }, { headers: hub })).json().job, "switch-off-alerts", "a script with the hub's token needs no Origin");
   await token.app.close();
+  const tailnet = await hubWith({ HUB_HOSTNAME: "home-server" });
+  assert.equal((await tailnet.flip({ key: "ALERTS", on: false }, { cookies: phone, headers: { origin: "https://home-server" } })).statusCode, 200, "the phone on the server's own short name is the hub's own page");
+  await tailnet.app.close();
 });
 
 test("nothing is flipped in guest mode, while locked down, from another site, with a body that isn't the two fields, or for something that isn't a switch", async () => {
   const { app, modes, waiting, flip } = await hubWith();
-  const elsewhere: Record<string, string>[] = [{ origin: "https://evil.example" }, { origin: "https://sandbox.home", host: "hub.home" }, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }];
+  const elsewhere: Record<string, string>[] = [{ origin: "https://evil.example" }, { origin: "https://sandbox.home", host: "hub.home" }, { origin: "http://hub.home", host: "hub.home" }, { origin: "https://home-server" }, { origin: "https://evil.example", host: "hub.home", "x-forwarded-host": "evil.example" }, { origin: "https://evil.example", host: "evil.example" }, { ...own, "sec-fetch-site": "cross-site" }, { ...own, "sec-fetch-site": "same-site" }, {}, { "sec-fetch-site": "same-origin" }];
   for (const headers of elsewhere) {
     const reply = await flip({ key: "REMINDERS", on: true }, { cookies: phone, headers });
     assert.deepEqual([reply.statusCode, reply.json()], [403, flipElsewhere], JSON.stringify(headers));
   }
+  const forged = await flip({ key: "REMINDERS", on: true }, { headers: { ...hub, origin: "https://evil.example", "x-forwarded-host": "evil.example" } });
+  assert.deepEqual([forged.statusCode, forged.json()], [403, flipElsewhere], "what counts as the hub's own page is fixed, never taken from a header the asker sends");
   for (const body of [{ key: "REMINDERS" }, { key: "REMINDERS", on: "true" }, { key: "REMINDERS", on: true, also: 1 }, { key: "reminders", on: true }, "REMINDERS"]) {
     const reply = await flip(body);
     assert.deepEqual([reply.statusCode, reply.json()], [400, flipBody], JSON.stringify(body));
   }
-  const asText = await app.inject({ method: "POST", url: "/settings/flip", cookies: phone, headers: { "content-type": "text/plain" }, payload: '{"key":"REMINDERS","on":true}' });
+  const asText = await app.inject({ method: "POST", url: "/settings/flip", cookies: phone, headers: { ...own, "content-type": "text/plain" }, payload: '{"key":"REMINDERS","on":true}' });
   assert.deepEqual([asText.statusCode, asText.json()], [400, flipBody], "the right words sent as plain text, which another site's form could do, aren't a body");
   assert.equal((await app.inject({ method: "POST", url: "/settings/flip", cookies: phone, headers: { "content-type": "application/x-www-form-urlencoded" }, payload: "key=REMINDERS&on=true" })).statusCode, 415);
-  assert.equal((await app.inject({ method: "POST", url: "/settings/flip", cookies: phone })).statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: "/settings/flip", cookies: phone, headers: own })).statusCode, 400);
   for (const key of ["LOGIN_GUARD", "DEALS_AI", "JARVIS_EARS", "SETTINGS_FLIP", "NOT_A_THING"]) {
     const reply = await flip({ key, on: true });
     assert.deepEqual([reply.statusCode, reply.json()], [400, flipNotASwitch], key);

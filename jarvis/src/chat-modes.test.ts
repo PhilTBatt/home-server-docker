@@ -1789,6 +1789,14 @@ test("with JARVIS_PAGE_MOVES on, next page and previous page move the wall when 
   sets.running = false;
   await chat.say("Pause.");
   assert.ok(!chat.phone.slice(-1)[0].startsWith("move "), "only next and previous become moves");
+  const sofar = chat.phone.filter((one) => one.startsWith("move ")).length;
+  await chat.say("Skip.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Skip."), "a bare skip or next doesn't name a page, so it's Claude's as before");
+  await chat.say("Next.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Next."));
+  await chat.say("Previous.");
+  assert.deepEqual(chat.phone.slice(-2), ["control back", "back"], "and a bare previous closes the page as before");
+  assert.equal(chat.phone.filter((one) => one.startsWith("move ")).length, sofar);
   await chat.type("up a level");
   assert.equal(chat.phone.filter((one) => one === "move up").length, 1, "typed words are never code words");
   await chat.type("/guest");
@@ -1797,4 +1805,15 @@ test("with JARVIS_PAGE_MOVES on, next page and previous page move the wall when 
   assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0, "a guest's chat moves nothing");
   await chat.say("Next page.");
   assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0);
+});
+
+test("with JARVIS_PAGE_MOVES on, a chat held because the hub is in guest mode moves nothing either", { timeout: 5_000 }, async () => {
+  const held = modeChat({ modes: true, guest: false, pages: true, sets: { running: false }, moves: true });
+  await held.mode({ mode: "guest", until: null, by: "phone" });
+  await held.say("Up a level.");
+  assert.deepEqual(held.phone, []);
+  assert.equal(held.spoken.at(-1), guestHeldSay);
+  await held.say("Next page.");
+  assert.equal(held.phone.map(String).filter((one) => one.startsWith("move ")).length, 0);
+  await held.end();
 });

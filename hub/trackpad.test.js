@@ -32,6 +32,7 @@ test("each swipe sends one move the hub knows, and a tap or nothing sends nothin
 test("the card says what happened in plain words, and outside text is cut short", () => {
   assert.equal(statusWords("next", 200, { move: "next", open: "weather", title: "The weather" }), "The weather");
   assert.equal(statusWords("up", 200, { move: "up", open: "pages" }), "Up a level.");
+  assert.equal(statusWords("next", 200, { move: "next", phrase: "show-next", show: { name: "Visual", page: { id: "sky", title: "The night sky" } } }), "The night sky", "a slideshow step names the page it went to");
   assert.deepEqual([statusWords("next", 200, {}), statusWords("previous", 200, null)], ["Next.", "Previous."]);
   assert.deepEqual([statusWords("close", 200, { back: true }), statusWords("close", 200, { back: false })], ["Closed.", "Nothing was open."]);
   assert.equal(statusWords("next", 200, { ended: true }), "That was the last one in the slideshow.");
@@ -56,5 +57,14 @@ test("the card starts hidden, the pad takes the swipe away from the page, and th
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
   assert.deepEqual([...script.matchAll(/fetch\(([^,)]*)/g)].map(([, asked]) => asked), ["asked.path"], "one request, the one requestFor made");
   assert.match(script, /if \(asked === null \|\| busy \|\| event\.timeStamp - last < sendGapMs\) return;/, "nothing is sent for a tap, while one is out, or right after another");
+  assert.match(script, /pad\.addEventListener\("pointerdown", \(event\) => \{\n    if \(!event\.isPrimary\) return;/, "a second finger starts nothing");
+  assert.match(script, /pad\.addEventListener\("pointercancel", \(\) => \{\n    down = null;/, "a touch the browser takes away is forgotten");
+  assert.match(script, /if \(down === null \|\| event\.pointerId !== down\.id\) return;/, "only the finger that went down ends the swipe");
+  assert.match(script, /\.\.\.\(typeof AbortSignal\.timeout === "function" \? \{ signal: AbortSignal\.timeout\(sendMostMs\) \} : \{\}\)/, "a stalled send gives up, so the pad can't stay locked, and a browser too old for that still sends");
+  assert.match(script, /pad\.setPointerCapture\(event\.pointerId\);/, "the pad keeps the finger even if it leaves the box");
+  assert.match(script, /const began = down;\n    down = null;/, "a finished touch is forgotten before anything is sent");
+  assert.match(script, /\} finally \{\n      busy = false;\n    \}/, "and the pad is free again whatever the hub said");
+  assert.match(script, /error\.name === "TimeoutError" \? "The hub didn't answer in time\. Look at the wall to see whether it moved\."/, "a send that timed out isn't called a failure to reach the hub");
+  assert.doesNotMatch(index, /id="trackpad-pad"[^>]*role=/, "the pad claims no role it doesn't keep");
   assert.deepEqual(script.split("\n").filter((line) => /^\s*\/\/(?! @ts-check)/.test(line)), [], "no comments but the type check line");
 });

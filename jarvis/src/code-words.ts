@@ -83,7 +83,7 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
     const shown = pages.find((page) => page.say.includes(request) || page.say.includes(request.replace(/ on the wall$/, "")));
     if (shown !== undefined) return { kind: "page", id: shown.id };
     const show = sets ? (slideshowIn(request) ?? showControlIn(request, /\?\s*$/.test(text))) : null;
-    if (show !== null) return show;
+    if (show !== null) return moves && show.kind === "show control" && /\bpage\b/.test(request) ? { ...show, page: true } : show;
     if (moves && upLevelWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "page move", move: "up" };
     if (backWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "back" };
     const built = builtListed(pages);
@@ -296,7 +296,7 @@ export async function movePage(token: string | null, move: PageMove, signal: Abo
       return { say: title === null ? (move === "up" ? "Up a level." : "Done.") : `${title}${/[.?!]$/.test(title) ? "" : "."}` };
     }
     if (status === 403) return { say: pagePrivateSay };
-    if (status === 409) return { say: move === "up" ? "That's as far up as it goes." : "There's nothing beside this one." };
+    if (status === 409) return { say: typeof fields.error === "string" && fields.error.startsWith("Nothing is open") ? "There's nothing on the wall to go up from." : move === "up" ? "That's as far up as it goes." : "There's nothing beside this one." };
     if (status === 404 && fields.error === "The wall is switched off") return { say: moveFailed, note: wallOffNote };
     if (status === 404) return { say: moveFailed, note: trackpadOffNote };
     return { say: moveFailed, note: `the hub said: ${errorOf(fields, status)}` };

@@ -1890,7 +1890,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
       await sayLine(deps, state, told);
       return;
     }
-    if (actions?.move !== undefined && (word.what === "next" || word.what === "back") && !state.guest) {
+    if (actions?.move !== undefined && word.page === true && (word.what === "next" || word.what === "back") && !state.guest) {
       await sayLine(deps, state, await actions.move(word.what === "next" ? "next" : "previous", signal));
       return;
     }

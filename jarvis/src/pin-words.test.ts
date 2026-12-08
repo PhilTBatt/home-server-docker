@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -163,4 +164,6 @@ test("JARVIS_PAGE_MOVES is off unless on, and needs the wall's page words", () =
   assert.equal(readConfig({ ...base, JARVIS_PAGE_MOVES: "on" }).pageMoves, true);
   assert.throws(() => readConfig({ ...base, JARVIS_PAGE_MOVES: "yes" }), /JARVIS_PAGE_MOVES must be on or off/);
   assert.throws(() => readConfig({ ...base, JARVIS_WALL_PAGES: "off", JARVIS_PAGE_MOVES: "on" }), /JARVIS_PAGE_MOVES is on, but it moves pages on the wall/);
+  const wiring = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.match(wiring, /\.\.\.\(config\.pageMoves === true \? \{ move: \(move: PageMove, signal: AbortSignal\) => movePage\(config\.hubToken, move, signal\) \} : \{\}\)/, "the move is only wired in with the switch on: off, the chat has nothing to call");
 });

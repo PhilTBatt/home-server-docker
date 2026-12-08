@@ -240,6 +240,22 @@ run > /dev/null
 check "only the first line names the job" "$work/hub :: compose --ansi never up -d --build --wait api" "$(cat "$work/docker.log")"
 
 fresh
+ask "$id1" rebuild-api
+touch -d '3 hours ago' "$work/hub/chores/requests/$id1.job"
+output=$(run)
+check "a request that's waited more than 2 minutes isn't run when the runner next starts: a yes given hours ago can't act now" "" "$(cat "$work/docker.log")"
+check_has "it's refused with the reason" '"state":"refused","why":"the request had waited more than 2 minutes before the runner saw it' "$(result "$id1")"
+check_has "and the journal says so" "request $id1 refused: it had waited more than 120 seconds" "$output"
+check "with nothing left behind" "" "$(ls -A "$work/hub/chores/requests")$(ls -A "$work/hub/chores/results" | grep '^\.request-')"
+check "the runner's two minutes are the hub's two minutes" "$(grep -oE 'pickUpMs = [0-9]+ \* 60 \* 1000' "$here/../api/src/modules/chores/chores.ts" | grep -oE '[0-9]+' | head -n 1)" "$(($(grep -oE '^stale_seconds=[0-9]+' "$script" | grep -oE '[0-9]+') / 60))"
+
+fresh
+ask "$id1" rebuild-api
+touch -d '100 seconds ago' "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check "one that's waited under 2 minutes still runs" "$work/hub :: compose --ansi never up -d --build --wait api" "$(cat "$work/docker.log")"
+
+fresh
 printf '%070d\n' 0 > "$work/hub/chores/requests/$id1.job"
 run > /dev/null
 check_has "a request over 64 bytes is refused unread" '"state":"refused","why":"the request was too long"' "$(result "$id1")"

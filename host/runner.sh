@@ -9,6 +9,7 @@ results="$hub/chores/results"
 kept_results=20
 output_lines=40
 output_bytes=4000
+stale_seconds=120
 watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
 switches="ALERTS HEARTBEAT DAILY_SUMMARY MEMORY_INBOX MEMORY_UPLOAD DEALS FIND_PHONE TRAINS TRAIN_ALERTS EXPIRY_ALERTS WATCHERS CATCH_UP MODES REMINDERS CHORES SESSIONS SPOTIFY TALK WALL PROJECTOR EVENTS MORNING SWITCHES"
 
@@ -362,7 +363,7 @@ prune() {
 }
 
 handle() {
-  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes service
+  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes service made
   name=$(basename -- "$file")
   if ! [[ "$name" =~ ^[0-9a-f]{16}\.job$ ]]; then
     rm -f -- "$file"
@@ -379,6 +380,13 @@ handle() {
   if [ -L "$held" ] || [ ! -f "$held" ]; then
     rm -rf -- "$held"
     say "removed a request that isn't one (not a plain file named with 16 hex characters and .job)"
+    return
+  fi
+  made=$(stat -c %Y -- "$held" 2> /dev/null || echo 0)
+  if [[ "$made" =~ ^[0-9]+$ ]] && [ "$made" -gt 0 ] && [ $(($(date +%s) - made)) -gt "$stale_seconds" ]; then
+    rm -f -- "$held"
+    write_result "$id" "{\"id\":\"$id\",\"state\":\"refused\",\"why\":\"the request had waited more than 2 minutes before the runner saw it, so it wasn't run: ask again\",\"endedAt\":\"$(now)\"}"
+    say "request $id refused: it had waited more than $stale_seconds seconds"
     return
   fi
   if [ "$(stat -c %s -- "$held")" -gt 64 ]; then

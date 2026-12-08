@@ -1,5 +1,5 @@
 // @ts-check
-import { agoWords, askWords, countWords, flipAnswerOf, flipEndWords, flipFetchMs, flipIdOf, flipPollMs, flipStep, flipWords, groupWords, isSettingsPage, queryOf, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
+import { agoWords, askWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, isSettingsPage, queryOf, runFlip, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
@@ -39,9 +39,7 @@ let page = null;
 let only = "all";
 /** @type {Set<string>} */
 const opened = new Set();
-let busy = false;
-/** @type {SettingRow | null} */
-let asking = null;
+const gate = createFlipGate();
 
 /**
  * @param {string} tag
@@ -90,7 +88,7 @@ function draw(list, groups, narrowed) {
           if (page !== null && page.tapping && row.tap) {
             const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", askWords(row).button));
             button.type = "button";
-            button.disabled = busy;
+            button.disabled = gate.busy();
             button.addEventListener("click", () => question(row));
             words.append(button);
           }
@@ -129,16 +127,19 @@ function render() {
  * @param {SettingRow} row
  */
 function question(row) {
-  if (busy || ask.open) return;
+  if (ask.open || !gate.ask(row)) return;
   const words = askWords(row);
-  asking = row;
   askQuestion.textContent = words.question;
   askWhat.textContent = words.what;
   askWarning.textContent = words.warning;
   askWarning.hidden = words.warning === "";
   askYes.textContent = words.yes;
-  ask.showModal();
-  askNo.focus();
+  try {
+    ask.showModal();
+    askNo.focus();
+  } catch {
+    gate.close();
+  }
 }
 
 /**
@@ -151,12 +152,14 @@ function status(text) {
 
 /**
  * @param {string} url
- * @param {RequestInit} [more]
+ * @param {RequestInit | undefined} more
+ * @param {number} ms
  * @returns {Promise<{ status: number | null, reply: unknown }>}
  */
-async function asked(url, more) {
+async function asked(url, more, ms) {
   try {
-    const response = await fetch(url, { ...more, signal: AbortSignal.timeout(flipFetchMs) });
+    const signal = cutAfter(ms);
+    const response = await fetch(url, { ...more, ...(signal === undefined ? {} : { signal }) });
     return { status: response.status, reply: await response.json().catch(() => null) };
   } catch {
     return { status: null, reply: null };
@@ -164,58 +167,44 @@ async function asked(url, more) {
 }
 
 /**
- * @param {SettingRow} row
- * @param {string} detail
+ * @returns {Promise<import("./switches-view.js").SettingsPage | null>}
  */
-async function settle(row, detail) {
-  /** @type {import("./switches-view.js").SettingsPage | null} */
-  let after = null;
-  for (let tries = 0; tries < 3 && after === null; tries += 1) {
+async function readBack() {
+  for (let tries = 0; tries < 3; tries += 1) {
     if (tries > 0) await new Promise((resolve) => setTimeout(resolve, flipPollMs));
-    const { status: code, reply } = await asked("/api/settings");
-    if (code === 200 && isSettingsPage(reply)) after = reply;
+    const { status: code, reply } = await asked("/api/settings", undefined, 4000);
+    if (code === 200 && isSettingsPage(reply)) {
+      page = reply;
+      return reply;
+    }
   }
-  if (after !== null) page = after;
-  status(flipEndWords(row, after, detail));
+  return null;
 }
 
 /**
  * @param {SettingRow} row
  */
 async function flip(row) {
-  busy = true;
-  render();
-  status(`Asking the hub to switch ${row.on ? "off" : "on"} ${row.name}.`);
-  const sent = await asked("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: row.key, on: !row.on }) });
-  const id = sent.status === 200 ? flipIdOf(sent.reply) : null;
-  if (id === null) {
-    status(sent.status === null ? "Couldn't reach the hub, so nothing was changed." : `Nothing was changed: ${settingsError(sent.reply, sent.status)}.`);
-  } else {
-    const started = Date.now();
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, flipPollMs));
-      const { status: code, reply } = await asked(`/api/chores/${id}`);
-      const step = flipStep(flipAnswerOf(code, reply), Date.now() - started);
-      if (step.say !== "") status(step.say);
-      if (step.end === "read") await settle(row, step.detail);
-      if (step.end !== "no") break;
-    }
+  try {
+    render();
+    status(await runFlip({ ask: asked, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now(), say: status, read: readBack }, row));
+  } catch {
+    status("Something went wrong on this page while it was checking. Reload it to see the switches as they are now.");
+  } finally {
+    gate.done();
+    render();
   }
-  busy = false;
-  render();
 }
 
 askNo.addEventListener("click", () => ask.close());
-ask.addEventListener("close", () => {
-  asking = null;
-});
+ask.addEventListener("close", () => gate.close());
 ask.addEventListener("click", (event) => {
   if (event.target === ask) ask.close();
 });
 askYes.addEventListener("click", () => {
-  const row = asking;
+  const row = gate.yes();
   ask.close();
-  if (row !== null && !busy) void flip(row);
+  if (row !== null) void flip(row);
 });
 
 async function load() {

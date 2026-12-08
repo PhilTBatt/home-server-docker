@@ -838,6 +838,9 @@ test("up a level is a code word only when page moves are on, with the usual word
   assert.equal(on("Up a level?"), null);
   for (const other of ["turn it up", "up", "level up", "go up", "back", "what level are we on"]) assert.notDeepEqual(on(other), { kind: "page move", move: "up" }, other);
   assert.deepEqual(on("back"), { kind: "back" }, "back is still back");
+  assert.deepEqual([on("next page"), on("show me the previous page"), on("skip this page")], [{ kind: "show control", what: "next", page: true }, { kind: "show control", what: "back", page: true }, { kind: "show control", what: "next", page: true }], "with moves on, the slideshow's words that name a page are marked");
+  assert.deepEqual([on("next"), on("skip"), on("skip it"), on("previous"), on("go back one"), on("pause")], [{ kind: "show control", what: "next" }, { kind: "show control", what: "next" }, { kind: "show control", what: "next" }, { kind: "show control", what: "back" }, { kind: "show control", what: "back" }, { kind: "show control", what: "pause" }], "a bare next or skip isn't, so it stays the slideshow's alone");
+  assert.deepEqual(codeWordIn("next page", true, true, true, pages, true, true), { kind: "show control", what: "next" }, "and with moves off nothing is marked: exactly as before");
 });
 
 test("a move asks the hub's one route and says the page's title, or plainly why not", async () => {
@@ -850,6 +853,10 @@ test("a move asks the hub's one route and says the page's title, or plainly why 
   assert.deepEqual(await movePage(token, "up", signal, long.url), { say: "Up a level." }, "a title too long to be one isn't said");
   const ended = await standInHub(() => ({ status: 200, body: { ended: true } }));
   assert.deepEqual(await movePage(token, "next", signal, ended.url), { say: "That was the last one, back to the main page." });
+  const strange = await standInHub(() => ({ status: 200, body: { title: "The\u0007 weather\u0000" } }));
+  assert.deepEqual(await movePage(token, "next", signal, strange.url), { say: "The  weather ." }, "control characters in a title are never said");
+  const none = await standInHub(() => ({ status: 409, body: { error: "Nothing is open on the wall, so there's nothing to go up from" } }));
+  assert.deepEqual(await movePage(token, "up", signal, none.url), { say: "There's nothing on the wall to go up from." });
   const top = await standInHub(() => ({ status: 409, body: { error: "That's the top" } }));
   assert.deepEqual([await movePage(token, "up", signal, top.url), await movePage(token, "next", signal, top.url)], [{ say: "That's as far up as it goes." }, { say: "There's nothing beside this one." }]);
   const guarded = await standInHub(() => ({ status: 403, body: { error: "That page is private" } }));

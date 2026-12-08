@@ -258,3 +258,35 @@ test("a result names the update watch's own jobs, which POST /chores/<job> still
   }
   assert.equal(readResult(id, JSON.stringify({ id, job: "update-beszel", state: "done", exit: 0 }))?.job, null);
 });
+
+test("reading a chore that's waited past two minutes drops it there and then, so a request the runner never took can't run hours later", async () => {
+  const dir = await folder();
+  const chores = createChores({ dir, makeId: () => "0123456789abcdef" });
+  const asked = await chores.request("run-tests", new Date());
+  assert.equal("id" in asked, true);
+  assert.equal((await chores.result("0123456789abcdef"))?.state, "waiting");
+  const soon = new Date(Date.now() + pickUpMs - 5_000);
+  assert.equal((await chores.result("0123456789abcdef", soon))?.state, "waiting", "still inside its two minutes");
+  assert.deepEqual(await readdir(join(dir, "requests")), ["0123456789abcdef.job"]);
+  const late = new Date(Date.now() + pickUpMs + 1_000);
+  const dropped = await chores.result("0123456789abcdef", late);
+  assert.deepEqual([dropped?.state, dropped?.why], ["dropped", "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?"]);
+  assert.deepEqual(await readdir(join(dir, "requests")), [], "the request file is gone, so the runner can never pick it up");
+  assert.equal((await chores.result("0123456789abcdef"))?.state, "dropped", "and it stays dropped for whoever asks next");
+  assert.equal("id" in (await chores.request("run-tests", new Date())), true, "the queue is free again");
+});
+
+test("a request is only called dropped when it really was removed, and a result is never read or removed for something that isn't an id", async () => {
+  const dir = await folder();
+  const chores = createChores({ dir, makeId: () => "0123456789abcdef" });
+  await mkdir(join(dir, "requests", "fedcba9876543210.job"));
+  const old = (Date.now() - pickUpMs - 60_000) / 1000;
+  await utimes(join(dir, "requests", "fedcba9876543210.job"), old, old);
+  assert.equal(await chores.result("fedcba9876543210"), null, "one that couldn't be removed (here, because the runner has just taken it) isn't reported as dropped");
+  assert.equal(await chores.result("fedcba9876543210"), null, "and isn't remembered as dropped either");
+  await mkdir(join(dir, "other"));
+  await writeFile(join(dir, "other", "keep.job"), "run-tests\n");
+  await utimes(join(dir, "other", "keep.job"), old, old);
+  assert.equal(await chores.result("../other/keep"), null);
+  assert.deepEqual(await readdir(join(dir, "other")), ["keep.job"], "a made-up id can't reach a file outside the requests folder");
+});

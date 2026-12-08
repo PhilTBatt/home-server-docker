@@ -13,7 +13,7 @@ Phil picked a general Settings page for the phone: one grouped list with a searc
 
 ## Decision
 - `SETTINGS_GENERAL`, off unless set. `GET /settings/general` is read by the phone's login and the hub's token; Jarvis's token and the wall's are refused, and in guest mode everyone is, because office days say when the house is empty.
-- It shows: switch counts, office days, two walking times, how many routines and things set for later (counts only, never their names or words), how many wall pages guest mode hides, a link to what the hub knows about Phil, and for a fixed list of 20 outside services whether the key is set, half set or not set.
+- It shows: switch counts, office days, two walking times, how many routines and things set for later (counts only, never their names or words), how many wall pages are marked private for guest mode, a link to what the hub knows about Phil, and for a fixed list of 20 outside services whether the key is set, half set or not set.
 - It never shows a key, token, topic, address, place or station. Set-or-not is worked out as the API starts, for the names on that list only, and nothing but the three words leaves. The hub's own tokens and every password are not on the list, and a test refuses them.
 - It changes nothing. Each row says where that thing is changed today.
 - Volumes are shown as "kept by Jarvis" with what to say to change one, not as numbers: the hub is never told them.

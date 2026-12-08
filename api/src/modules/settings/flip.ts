@@ -57,16 +57,16 @@ export function flipBodyOf(body: unknown): { key: string; on: boolean } | null {
   return /^[A-Z][A-Z0-9_]{1,40}$/.test(fields.key) ? { key: fields.key, on: fields.on } : null;
 }
 
-export function fromOwnPage(headers: Readonly<Record<string, string | string[] | undefined>>, host: string): boolean {
+export const hubOrigin = "https://hub.home";
+
+export function ownOrigins(hubHostname: string | undefined): string[] {
+  return hubHostname === undefined ? [hubOrigin] : [hubOrigin, `https://${hubHostname}`];
+}
+
+export function fromOwnPage(headers: Readonly<Record<string, string | string[] | undefined>>, origins: readonly string[], browser: boolean): boolean {
   const site = headers["sec-fetch-site"];
   if (site !== undefined && site !== "same-origin") return false;
   const origin = headers.origin;
-  if (origin === undefined) return true;
-  if (typeof origin !== "string") return false;
-  try {
-    const asked = new URL(origin);
-    return (asked.protocol === "https:" || asked.protocol === "http:") && asked.host.toLowerCase() === host.toLowerCase();
-  } catch {
-    return false;
-  }
+  if (origin === undefined) return !browser;
+  return typeof origin === "string" && origins.includes(origin);
 }

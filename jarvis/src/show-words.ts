@@ -2,7 +2,7 @@ import { hubApiUrl } from "./hub-tools.js";
 
 export const showControls = ["next", "back", "pause", "stay", "go on", "stop"] as const;
 export type ShowControl = (typeof showControls)[number];
-export type ShowWord = { kind: "slideshow"; sets: string[]; gapSeconds: number | null; shuffled: boolean } | { kind: "show control"; what: ShowControl };
+export type ShowWord = { kind: "slideshow"; sets: string[]; gapSeconds: number | null; shuffled: boolean } | { kind: "show control"; what: ShowControl; page?: true };
 export type ShowReply = { say: string; note?: string };
 
 export const setWords: Readonly<Record<string, string>> = { "cool visual": "visual", "cool": "visual", "visual": "visual", "pretty": "visual", "data": "data", "numbers": "data", "stats": "data", "network": "network", "networking": "network", "project": "projects", "projects": "projects", "people and plans": "plans", "people and plan": "plans", "plans": "plans", "people": "plans" };

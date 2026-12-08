@@ -13,7 +13,7 @@ export const generalOff = { error: "The Settings page is switched off: set SETTI
 export const generalReaders = { error: "The Settings page is read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const settingsGuest = { error: "The hub's in guest mode, so its settings aren't shown until that's off" };
 
-export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "volumes">>; features: Features; jarvisSwitches: JarvisSwitches; guest: () => boolean; now?: () => number };
+export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his">>; features: Features; jarvisSwitches: JarvisSwitches; guest: () => boolean; now?: () => number };
 
 export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
@@ -31,15 +31,14 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
     if (options.guest()) return reply.code(403).send(settingsGuest);
     const his = options.jarvisSwitches.view(now());
     const switches = options.seen === undefined ? null : settingsPage(options.seen, options.features, his);
-    const volumes = his === null ? "unknown" : his.switches.some(([key, value]) => key === "JARVIS_VOLUMES" && value === "on") ? "on" : "off";
-    return reply.header("cache-control", "no-store").send(generalPage({ ...(await options.general()), switches: switches === null ? null : { on: switches.hub.on, off: switches.hub.off }, jarvis: switches === null || switches.jarvis === null ? null : { on: switches.jarvis.on, off: switches.jarvis.off }, volumes }));
+    return reply.header("cache-control", "no-store").send(generalPage({ ...(await options.general()), switches: switches === null ? null : { on: switches.hub.on, off: switches.hub.off }, jarvis: switches === null || switches.jarvis === null ? null : { on: switches.jarvis.on, off: switches.jarvis.off }, his: his === null ? null : Object.fromEntries(his.switches) }));
   });
 
   app.post("/flip", { bodyLimit: 1024 }, async (request, reply) => {
     if (options.seen === undefined || options.flip !== true) return reply.code(404).send(flipOff);
     if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(flipCallers);
     if (options.guest()) return reply.code(403).send(flipGuest);
-    if (!fromOwnPage(request.headers, request.host)) return reply.code(403).send(flipElsewhere);
+    if (!fromOwnPage(request.headers, options.origins ?? [], request.caller === "login")) return reply.code(403).send(flipElsewhere);
     const asked = flipBodyOf(request.body);
     if (asked === null) return reply.code(400).send(flipBody);
     const feature = featureOfSwitch(asked.key);

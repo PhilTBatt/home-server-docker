@@ -49,7 +49,7 @@ export type ChoreLog = {
 };
 export type Chores = {
   request(job: string, now: Date): Promise<Requested | { refused: string; status: 409 | 500 }>;
-  result(id: string): Promise<ChoreResult | null>;
+  result(id: string, now?: Date): Promise<ChoreResult | null>;
   latest(job: string): Promise<ChoreResult | null>;
 };
 
@@ -133,17 +133,21 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
   droppedByDir.set(dir, dropped);
   const { log } = options;
 
+  async function stillWaiting(id: string, now: Date): Promise<boolean> {
+    const path = join(requests, `${id}.job`);
+    const made = await stat(path).then((info) => info.mtimeMs).catch(() => null);
+    if (made === null) return false;
+    if (now.getTime() - made < pickUpMs) return true;
+    const removed = await unlink(path).then(() => true).catch(() => false);
+    if (!removed) return false;
+    dropped.set(id, "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?");
+    log?.warn?.({ id, waitedSeconds: Math.round((now.getTime() - made) / 1000) }, "a chore request the runner never picked up was removed");
+    return false;
+  }
+
   async function waiting(now: Date): Promise<string | null> {
     const names = (await readdir(requests).catch(() => [] as string[])).filter((name) => /^[0-9a-f]{16}\.job$/.test(name));
-    for (const name of names) {
-      const path = join(requests, name);
-      const made = await stat(path).then((info) => info.mtimeMs).catch(() => null);
-      if (made === null) continue;
-      if (now.getTime() - made < pickUpMs) return name.slice(0, 16);
-      dropped.set(name.slice(0, 16), "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?");
-      await unlink(path).catch(() => {});
-      log?.warn?.({ id: name.slice(0, 16), waitedSeconds: Math.round((now.getTime() - made) / 1000) }, "a chore request the runner never picked up was removed");
-    }
+    for (const name of names) if (await stillWaiting(name.slice(0, 16), now)) return name.slice(0, 16);
     return null;
   }
 
@@ -203,7 +207,8 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
       const output = await readFile(join(results, `${best.id}.out`), "utf8").catch(() => "");
       return { ...best, output: outputLines(output) };
     },
-    async result(id) {
+    async result(id, now = new Date()) {
+      if (!idPattern.test(id)) return null;
       const empty = { job: null, exit: null, timedOut: null, seconds: null, startedAt: null, endedAt: null, limitSeconds: null, why: null, output: [] };
       const text = await readFile(join(results, `${id}.json`), "utf8").catch(() => null);
       if (text !== null) {
@@ -212,8 +217,7 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
         const output = await readFile(join(results, `${id}.out`), "utf8").catch(() => "");
         return { ...found, output: outputLines(output) };
       }
-      const asked = await stat(join(requests, `${id}.job`)).then(() => true).catch(() => false);
-      if (asked) return { ...empty, id, state: "waiting" };
+      if (await stillWaiting(id, now)) return { ...empty, id, state: "waiting" };
       const why = dropped.get(id);
       if (why !== undefined) return { ...empty, id, state: "dropped", why };
       return null;
