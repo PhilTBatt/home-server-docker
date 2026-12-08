@@ -18,7 +18,7 @@ import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
-import { loadInbox, showInbox } from "./phone-inbox-card.js";
+import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
@@ -2591,7 +2591,7 @@ function refreshHome() {
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.phrases === true) loadPhrases();
   if (knownFeatures.countdowns === true) loadCountdowns();
-  if (knownFeatures.phoneInbox === true) loadInbox();
+  if (knownFeatures.phoneInbox === true) loadPhoneInbox();
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.bins === true) loadBins();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();

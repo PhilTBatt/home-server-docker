@@ -34,7 +34,8 @@ test("the words go in only as text, clearing asks first, and the card is wired i
   for (const id of ["inbox-card", "inbox-list", "inbox-empty", "inbox-clear", "inbox-status"]) assert.match(html, new RegExp(`id="${id}"`), id);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /showInbox\(features\.phoneInbox === true\);/);
-  assert.match(app, /if \(knownFeatures\.phoneInbox === true\) loadInbox\(\);/);
+  assert.match(app, /import \{ loadInbox as loadPhoneInbox, showInbox \} from "\.\/phone-inbox-card\.js";/);
+  assert.match(app, /if \(knownFeatures\.phoneInbox === true\) loadPhoneInbox\(\);/);
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(style, /\.inbox-text \{[^}]*white-space: pre-wrap;/);
 });
