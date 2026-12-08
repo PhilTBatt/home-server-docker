@@ -40,6 +40,7 @@ const shownSources = {
   countdowns: (config: Config) => config.countdowns?.on === true,
   phoneInbox: (config: Config) => config.phoneInbox?.on === true,
   shared: (config: Config) => config.shared?.on === true,
+  settings: (config: Config) => config.settings?.on === true,
   trainExplorer: (config: Config) => config.trainExplorer !== undefined,
   trainJourneys: (config: Config) => config.trainExplorer?.journeys === true,
   trainShare: (config: Config) => config.trainExplorer !== undefined && config.trainShare !== undefined,

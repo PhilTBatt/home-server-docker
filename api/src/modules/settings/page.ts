@@ -1,0 +1,52 @@
+import { featureLabels, switchKeys, type Features } from "../../config.js";
+import { switchJobOf } from "../chores/chores.js";
+import { flippingOf, type Flipping, type JarvisSwitchesView } from "../wall/switchboard.js";
+import { howGroups } from "../wall/how.js";
+import { hubSettings, isOn, jarvisNames, settingCategories, settingUnset, settingWord, type Seen } from "./registry.js";
+
+export type SettingRow = { key: string; name: string; value: string; given: boolean; on: boolean; flip: string | null; say: string | null };
+export type SettingGroup = { id: string; name: string; about: string; on: number; rows: SettingRow[] };
+export type SettingsPage = { flipping: Flipping; hub: { on: number; off: number; groups: SettingGroup[] }; jarvis: { on: number; off: number; ageMs: number; groups: SettingGroup[] } | null };
+
+export const jarvisOtherGroup = { id: "other", name: "Everything else of his", about: "Switches of his that aren't in a group yet" };
+
+function jarvisName(key: string): string {
+  return jarvisNames[key] ?? key.slice("JARVIS_".length).toLowerCase().replace(/_/g, " ");
+}
+
+export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Features, jarvis: JarvisSwitchesView | null): SettingsPage {
+  const flipping = flippingOf(features);
+  const spoken = new Map<string, string>((Object.keys(switchKeys) as (keyof Features)[]).map((feature) => [switchKeys[feature], featureLabels[feature]]));
+  const groups: SettingGroup[] = settingCategories.map((category) => {
+    const rows = hubSettings
+      .filter((entry) => entry.category === category.id)
+      .map((entry) => {
+        const { value, given } = seen[entry.key] ?? { value: settingUnset, given: false };
+        const on = isOn({ value, given });
+        const say = flipping === "on" ? (spoken.get(entry.key) ?? null) : null;
+        return { key: entry.key, name: entry.name, value, given, on, flip: say === null ? null : switchJobOf(entry.key, !on), say };
+      });
+    return { ...category, on: rows.filter((row) => row.on).length, rows };
+  });
+  const all = groups.flatMap((group) => group.rows);
+  const hub = { on: all.filter((row) => row.on).length, off: all.filter((row) => !row.on).length, groups };
+  if (jarvis === null) return { flipping, hub, jarvis: null };
+  const told = new Map(jarvis.switches);
+  const placed = new Set<string>();
+  const rowOf = (key: string): SettingRow => {
+    const said = told.get(key);
+    const value = said !== undefined && settingWord.test(said) ? said : settingUnset;
+    const given = value !== settingUnset;
+    return { key, name: jarvisName(key), value, given, on: isOn({ value, given }), flip: null, say: null };
+  };
+  const his: SettingGroup[] = howGroups
+    .map((group) => {
+      const rows = group.switches.filter((key) => told.has(key)).map((key) => (placed.add(key), rowOf(key)));
+      return { id: group.id, name: group.name, about: group.says, on: rows.filter((row) => row.on).length, rows };
+    })
+    .filter((group) => group.rows.length > 0);
+  const rest = jarvis.switches.filter(([key]) => !placed.has(key)).map(([key]) => rowOf(key));
+  if (rest.length > 0) his.push({ ...jarvisOtherGroup, on: rest.filter((row) => row.on).length, rows: rest });
+  const hisRows = his.flatMap((group) => group.rows);
+  return { flipping, hub, jarvis: { on: hisRows.filter((row) => row.on).length, off: hisRows.filter((row) => !row.on).length, ageMs: jarvis.ageMs, groups: his } };
+}

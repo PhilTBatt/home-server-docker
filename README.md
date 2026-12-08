@@ -2075,6 +2075,22 @@ Names are your words: runs of spaces become one, control, zero-width and directi
 
 Claude Code reads them with `get_countdowns` and sets and cancels them with `set_countdown` and `cancel_countdown`, which ask first like the other actions. With `JARVIS_HUB_ACTIONS=on`, Jarvis sets one without asking you yes first (it only puts up a card and is cancelled in one step, like a reminder) and asks your yes before cancelling one. `docker compose logs api` has a line when they're first read, for each one set (its id, days away and how many there are) or cancelled, and when ones whose day has passed are removed: ids and numbers, never a name.
 
+### Every switch, in categories (`SETTINGS`)
+In plain words: one list of every switch the hub has, each with a name in plain words, sorted into sixteen categories (Your day, Your commute, Trains and maps, Talking to Jarvis, The wall, Pages on the wall, Maps, the city and the sky, Music, films and shows, Games, football and parties, Your phone, The house and its devices, Alerts and watching the server, Logins, privacy and lockdown, Cards and pages from Claude, Building the hub, Lab and experiments), none with more than 25 switches, with Jarvis's own switches beside them, by plain names too, in the groups the How Jarvis works page uses. It's what the settings page on the phone reads. Record 0230.
+
+- `SETTINGS` in `api/.env`: `off` unless set, or `on`. It isn't a switch chore. With it off, `GET /settings` is a 404 and nothing else changes.
+- `GET /settings`, with the phone's login, the hub's token or Jarvis's (never the wall's, and nobody's in guest mode): `{ flipping, hub: { on, off, groups }, jarvis }`. Each group is a category with its `rows`: `{ key, name, value, given, on, flip, say }`. `given` says whether the setting has a line of its own; `on` is true for a line that's set to anything but `off`, and for a missing line only when its default is `on`. `jarvis` is `null` until he's told the hub his switches (`JARVIS_WALL=on`), then his groups in the same shape.
+- What's on the list: settings that are `on` or `off`, or one of a fixed set of words (`dim`, `timetable`, `live` and so on). What's never on it: keys, tokens, passwords, addresses, places, stations and times.
+- A `value` is only ever one of the words that setting allows, `set` (its line has some other text, which isn't shown) or `unset`. With no line, it's the default the hub chose (`off`, or a word like `once`) with `given: false`; `unset` is left for a choice of words the hub didn't read because the feature it belongs to is off. A value is also never anything but letters, digits and hyphens, 16 at most, so an address (the Xbox service's is one of two fixed ones) shows as `set`, and a secret pasted on the wrong line can't reach the phone.
+- `flip` is the chore that would flip it (`switch-on-reminders`) and `say` the name Jarvis knows it by ("reminders"), for the 23 switches the switch chore flips and only with `CHORES=on` and `SWITCHES=on` (record 0097); for everything else both are `null`, and the setting is changed in `api/.env` in VS Code as before. This route changes nothing by itself.
+- The list is `hubSettings` in `api/src/modules/settings/registry.ts`. A test reads the hub's source and fails when any setting the hub reads is in neither that list nor the test's own short list of things that aren't switches (keys, places, times, numbers), so a new setting has to be put in one or the other. Gotcha: that test knows the ways the hub reads a setting today (`readChoice`, `read`, `value`, `onOrOff`, `env.NAME` and a few more); a setting read through some new helper would need that helper's name adding to the test.
+- Not on it yet: the switches in the top-level `.env` (`HUB_COMPRESS`, `HUB_FRESH`, Whisper's) and ears's, which the API never sees.
+
+Switching it on, from `~/docker` on the server:
+1. Check it isn't in `api/.env` yet: `grep -c '^SETTINGS=' api/.env` prints `0`.
+2. Add the line `SETTINGS=on` to `api/.env` in VS Code, then `docker compose up -d api` recreates the API with it.
+3. Done when: `bash host/hub-get.sh /settings | grep -o '"id":"[a-z]*"' | head -n 3` prints `"id":"day"`, `"id":"commute"`, `"id":"trains"`.
+
 ### Sharing to the hub from any app (`SHARED`)
 In plain words: in any app on the phone, tap Share and pick Home Hub. The link or words land on the hub, kept in a list, and on the wall for a minute if you ask. A tick marks one as something to print, so the list is waiting when a printer arrives.
 
