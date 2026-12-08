@@ -7,6 +7,7 @@ import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWord
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
 import { dayOffUndoWords, dayOffWordIn, dayOffWords } from "./day-off.js";
 import { lookingIn, lookingWords } from "./looking.js";
+import { routineExamples, routineIn } from "./routines.js";
 import { morningAnswerIn, snoozeWords, stopWords as morningStopWords, upWords, type MorningWord } from "./morning.js";
 import { reminderAnswerIn, type ReminderAnswer } from "./reminders.js";
 import { words as whatsNewWords, whatsNewIn } from "./whats-new.js";
@@ -106,6 +107,7 @@ export const matchers = {
   missedOr: { run: (said) => yes("yes", missedIn(said)), kinds: { yes: true } },
   dayOr: { run: (said) => yes("yes", dayIn(said)), kinds: { yes: true } },
   lookingOr: { run: (said) => yes("yes", lookingIn(said)), kinds: { yes: true } },
+  routineOf: { run: (said) => yes("routine", routineIn(said, routineExamples) !== null), kinds: { routine: true } },
   correctedOr: { run: (said) => yes("yes", correctionIn(said)), kinds: { yes: true } },
   improveOr: { run: (said) => yes("yes", cantDoWordIn(said) === "improve"), kinds: { yes: true } },
 } satisfies Record<string, Matcher>;
@@ -120,6 +122,7 @@ export const phrases: readonly Phrase[] = [
   { id: "lockdown", matcher: "lockdownWordIn", kind: "lock", does: "lock the hub down", says: lockWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_LOCKDOWN"], hub: ["LOCKDOWN"] },
   { id: "lockdown-undo", matcher: "lockdownWordIn", kind: "undo", does: "tell you only your phone can undo a lockdown", says: lockUndoWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_LOCKDOWN"], hub: ["LOCKDOWN"] },
   { id: "lockdown-yes", matcher: "lockYesIn", kind: "yes", does: "lock down after he asks first", says: lockYesWords, phone: "to Claude", typed: "to Claude", when: "within 20 seconds of him asking \"Lock everything down?\"", switches: ["JARVIS_LOCKDOWN"], hub: ["LOCKDOWN", "LOCKDOWN_CONFIRM"] },
+  { id: "routine", matcher: "routineOf", kind: "routine", does: "run one of your routines: each of its steps in turn, as if you'd said it, skipping any that isn't one of his code words", says: routineExamples.map((one) => one.name), parts: "[a routine's name]", phone: "says why", typed: "to Claude", switches: ["JARVIS_ROUTINES"], hub: ["ROUTINES"] },
   { id: "two-at-once", matcher: "chainOf", kind: "chain", does: "do two or three short things in turn", says: ["show me the weather and then the trains", "projector on and show me the server", "gaming mode then show me the weather for a minute"], parts: "[one thing] and [another], or [one] then [another], up to three", phone: "to Claude", typed: "to Claude", switches: ["JARVIS_VOICE_MORE"] },
   { id: "morning-up", matcher: "answerToMorning", kind: "up", does: "end the morning", says: upWords, phone: "asks first", typed: "to Claude", when: "while the morning is waking you", switches: ["JARVIS_MORNING"], hub: ["MORNING"] },
   { id: "morning-snooze", matcher: "answerToMorning", kind: "snooze", does: "quieten the morning for five minutes", says: snoozeWords, phone: "asks first", typed: "to Claude", when: "while the morning is waking you", switches: ["JARVIS_MORNING"], hub: ["MORNING"] },

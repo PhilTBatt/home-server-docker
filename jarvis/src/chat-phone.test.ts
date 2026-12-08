@@ -8,6 +8,7 @@ import type { Outcome } from "./answer-log.js";
 import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.js";
 import { phoneStopSay } from "./interrupt.js";
 import { pageModeEndIn, pageModeStartIn, phonePageModeSay } from "./page-mode.js";
+import { phoneRoutineSay } from "./routines.js";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { examplePages } from "./phrases.js";
 import { phoneWordNotDoneSay, phoneFindSay, phoneWordDoneSay, phoneWordNoSay, phoneWordUnansweredSay } from "./phone-words.js";
@@ -102,7 +103,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; pageMode?: boolean; dayOff?: string[] } = {}) {
+function phoneChat(options: { heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean } = {}) {
   const records: Outcome[] = [];
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
@@ -136,6 +137,8 @@ function phoneChat(options: { heard?: string | Error; phrases?: string; voice?: 
     ...(options.stop === true ? { stopWords: true as const } : {}),
     ...(options.pins === undefined ? {} : { pins: { wordIn: (said: string) => pinWordIn(said, examplePages, false), act: async (word: PinWord) => (options.pins?.push(word.kind), { say: "Keeping it up." }) } }),
     ...(options.dayOff === undefined ? {} : { dayOff: async (word: { when: string | null; off: boolean }) => (options.dayOff?.push(`${word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: "Got it, tomorrow's a day off." }) }),
+    ...(options.routines === true ? { routines: { list: () => [{ id: "0a1b2c3d", name: "Heading out", steps: ["I'm off tomorrow"] }] } } : {}),
+    ...(options.voices === true ? { voices: { other: "answer" as const } } : {}),
     ...(options.pageMode === true ? { pageMode: { listenSeconds: 20, active: () => false, startIn: pageModeStartIn, endIn: pageModeEndIn, start: async () => assert.fail("it started page mode"), heard: async () => assert.fail("it heard for page mode"), silence: () => ({ say: null, listen: false }), listen: () => {}, stop: () => ({ say: null, listen: false }), close: () => {} } } : {}),
     ...(options.pointedOff === true ? { wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), pointed: async () => "wand off" as const }, pageWords: () => [] } : {}),
     ...(options.aloud === true ? { aloud: true as const } : {}),
@@ -569,6 +572,16 @@ test("with JARVIS_PAGE_MODE on, starting page-making mode from the phone says it
   assert.deepEqual(chat.asked, []);
   assert.equal(phonePageModeSay, "Page-making mode keeps the room's microphone open, so it works in the room. From here, ask me to make a page about it instead.");
   await chat.end();
+});
+
+test("with JARVIS_ROUTINES on, a routine's name from the phone says routines run in the room, voice ID on or off, and nothing reaches Claude", { timeout: 5_000 }, async () => {
+  for (const voices of [false, true]) {
+    const chat = phoneChat({ words: true, routines: true, voices, heard: "Heading out." });
+    await chat.record();
+    assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, phoneRoutineSay, true], `voice ID ${voices ? "on" : "off"}`);
+    assert.deepEqual(chat.asked, []);
+    await chat.end();
+  }
 });
 
 test("with JARVIS_INTERRUPT on, stop from the phone says it works in the room, asks nothing and runs nothing; with it off, stop goes to Claude", { timeout: 5_000 }, async () => {

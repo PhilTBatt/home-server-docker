@@ -51,3 +51,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-08: When the hub watches for something for you, it can also have me do something when it happens, like put it on the wall, if WATCHERS_ACT is on.
 - 2026-12-08 JARVIS_LOOKING_AT: Ask me "what am I looking at?" and I explain the page on the wall.
 - 2026-12-08: Ask me to find something and I can search everything the hub keeps at once, reminders, the phone inbox, deliveries and more, as well as the brain, if SEARCH is on.
+- 2026-12-08 JARVIS_ROUTINES: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.

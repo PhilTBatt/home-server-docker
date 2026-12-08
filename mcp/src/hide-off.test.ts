@@ -173,3 +173,10 @@ test("the features named here are ones GET /system/features really lists: the ma
     assert.doesNotMatch(features, new RegExp(`\\b${name}: boolean;`), name);
   }
 });
+
+test("search_hub and the routine tools are hidden while SEARCH or ROUTINES is off", () => {
+  assert.deepEqual([toolFeatures.search_hub, toolFeatures.get_routines, toolFeatures.save_routine, toolFeatures.remove_routine], ["search", "routines", "routines", "routines"]);
+  const hidden = toolsHiddenBy(new Set(["search", "routines"]));
+  for (const tool of ["search_hub", "get_routines", "save_routine", "remove_routine"]) assert.ok(hidden.has(tool), tool);
+  assert.equal(toolsHiddenBy(new Set()).has("search_hub"), false);
+});

@@ -17,6 +17,7 @@ import { lockdownCard } from "./lockdown-card.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
+import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
@@ -121,6 +122,8 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
 /**
  * @typedef {object} Features
  * @property {boolean} alerts
+ * @property {boolean} [phrases]
+ * @property {boolean} [routines]
  * @property {boolean} [imageUpdates]
  * @property {boolean} heartbeat
  * @property {boolean} [deck]
@@ -2541,6 +2544,7 @@ function showHome(features) {
   if (features.cast === true) showCastWays();
   showDogs(features.dogLog === true);
   showPhrases(features.phrases === true);
+  showRoutines(features.routines === true);
   showCountdowns(features.countdowns === true);
   showInbox(features.phoneInbox === true);
   showFootball(features.football === true);
@@ -2590,6 +2594,7 @@ function refreshHome() {
   }
   if (knownFeatures.dogLog === true) loadDogs();
   if (knownFeatures.phrases === true) loadPhrases();
+  if (knownFeatures.routines === true) loadRoutines();
   if (knownFeatures.countdowns === true) loadCountdowns();
   if (knownFeatures.phoneInbox === true) loadPhoneInbox();
   if (knownFeatures.football === true) loadFootball();

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { BinsEvening, BinsEvent } from "./bin-news.js";
-import { runChat, whyBins, whyDisruption, whyMorning, type ChatDeps, type NewChat } from "./chat.js";
+import { routineUndoClaudeSay, runChat, whyBins, whyDisruption, whyMorning, type ChatDeps, type NewChat } from "./chat.js";
 import type { DisruptionEvent, DisruptionHeadsUp } from "./disruption-news.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Talk } from "./talk.js";
@@ -94,7 +94,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null> } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null>; routines?: { id: string; name: string; steps: string[] }[] } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -163,6 +163,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
     ...(options.sayAgain === true ? { sayAgain: true as const } : {}),
     ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
     ...(options.journal === true ? { journal: true as const } : {}),
+    ...(options.routines === undefined ? {} : { routines: { list: () => options.routines ?? [] } }),
     ...(options.why === true ? { why: true as const } : {}),
     ...(options.bins === undefined ? {} : { bins: { events: binsNews.items, take: () => { const evening = options.bins?.shift(); return evening === undefined ? null : { evening, first: true }; }, said: async () => {} } }),
     ...(options.disruptions === undefined ? {} : { disruptions: { events: disruptionNews.items, take: () => { const headsUp = options.disruptions?.shift(); return headsUp === undefined ? null : { headsUp, first: true }; }, said: async () => {} } }),
@@ -785,6 +786,26 @@ test("a change Phil said no to, or wasn't asked about, isn't noted as done", { t
   chat.finishAll();
   await chat.say("What did you just do?");
   assert.ok(chat.output().includes("Jarvis: Last, at 06:45, I called set_reminder (if it worked, I can ask Claude to undo it).\n"), chat.output());
+  await chat.end();
+});
+
+test("a routine step that would undo a change of Claude's puts back his own code's changes, keeps Claude's in the journal and says to ask in your own words, asking Claude nothing", { timeout: 5_000 }, async () => {
+  const volumes = { saved: { ...noVolumes }, levels: [] as string[] };
+  const chat = morningChat({ journal: true, volumes, tools: [["mcp__hub__set_reminder", { text: "Bins" }]], routines: [{ id: "0a1b2c3d", name: "Wind down", steps: ["undo the last two"] }] });
+  await settled();
+  await chat.type("Remind me about the bins");
+  chat.finishAll();
+  await chat.say("Quieter");
+  chat.finishAll();
+  const asked = chat.asked.length;
+  await chat.say("Wind down.");
+  chat.finishAll();
+  assert.equal(chat.asked.length, asked, "nothing reaches Claude");
+  assert.equal(volumes.saved.answers, noVolumes.answers, "the volume is put back");
+  assert.ok(chat.output().includes(routineUndoClaudeSay), chat.output());
+  assert.ok(chat.output().includes('(the routine "Wind down": 1 of 1 step done in turn)'), chat.output());
+  await chat.say("What did you just do?");
+  assert.ok(chat.output().includes("set_reminder"), "Claude's change is still in the journal");
   await chat.end();
 });
 

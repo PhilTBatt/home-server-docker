@@ -50,6 +50,7 @@ import { morningWiring, type MorningDeps } from "./morning.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
 import { createLooking } from "./looking.js";
+import { createRoutineList } from "./routines.js";
 import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { thatTracker } from "./that.js";
@@ -443,6 +444,7 @@ try {
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     looking: config.lookingAt === true && config.hubToken !== null ? createLooking(config.hubToken) : undefined,
+    routines: config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined,
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
     that: config.that === true ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,

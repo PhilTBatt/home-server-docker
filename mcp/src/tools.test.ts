@@ -68,6 +68,7 @@ const readPaths: Record<string, string> = {
   get_dog_log: "/dogs",
   get_house_sounds: "/sounds",
   get_parts: "/parts",
+  get_routines: "/routines",
   get_countdowns: "/countdowns",
   get_tvs: "/projector/tvs",
   get_screens: "/screens",
@@ -146,6 +147,8 @@ const actions: Record<string, { args: Record<string, unknown>; call: string }> =
   party_playing: { args: { name: "Rocket League" }, call: 'POST /party/playing {"name":"Rocket League","by":"jarvis"}' },
   set_countdown: { args: { name: "Christmas", day: 25, month: 12 }, call: 'POST /countdowns {"name":"Christmas","day":25,"month":12}' },
   cancel_countdown: { args: { id: "0a1b2c3d" }, call: "DELETE /countdowns/0a1b2c3d" },
+  save_routine: { args: { name: "I'm off", steps: ["I'm up", "keep the trains up"] }, call: 'POST /routines {"name":"I\'m off","steps":["I\'m up","keep the trains up"]}' },
+  remove_routine: { args: { id: "0a1b2c3d" }, call: "DELETE /routines/0a1b2c3d" },
   send_to_phone: { args: { text: "Trains at 08:12" }, call: 'POST /inbox {"text":"Trains at 08:12"}' },
 };
 

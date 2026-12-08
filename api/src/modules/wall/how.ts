@@ -120,9 +120,9 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "time",
     name: "Reminders and later",
-    says: "Reminders, countdowns, do it later (always asks first), snooze anything he said, and habits he spots",
-    switches: ["JARVIS_REMINDERS", "JARVIS_REMINDER_YES", "JARVIS_LATER", "JARVIS_SNOOZE", "JARVIS_PATTERNS"],
-    tools: ["get_reminders", "set_reminder", "snooze_reminder", "cancel_reminder", "get_countdowns", "set_countdown", "cancel_countdown", "set_later", "get_patterns", "offer_pattern", "accept_pattern"],
+    says: "Reminders, countdowns, routines, do it later (always asks first), snooze anything he said, and habits he spots",
+    switches: ["JARVIS_REMINDERS", "JARVIS_REMINDER_YES", "JARVIS_LATER", "JARVIS_SNOOZE", "JARVIS_PATTERNS", "JARVIS_ROUTINES"],
+    tools: ["get_reminders", "set_reminder", "snooze_reminder", "cancel_reminder", "get_countdowns", "set_countdown", "cancel_countdown", "get_routines", "save_routine", "remove_routine", "set_later", "get_patterns", "offer_pattern", "accept_pattern"],
   },
   {
     id: "day",

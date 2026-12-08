@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
+import { pageModeEndIn, pageModeStartIn, type PageMode } from "./page-mode.js";
+import { routineNote, type Routine } from "./routines.js";
 import { test } from "node:test";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
@@ -107,7 +110,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -185,6 +188,8 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
     ...(options.pins === true ? { pins: { wordIn: (said: string) => pinWordIn(said, [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }], true), act: async (word: PinWord) => (phone.push(`pin ${JSON.stringify(word)}`), { say: "Kept." }) } } : {}),
     ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
+    ...(options.routines === undefined ? {} : { routines: { list: () => options.routines ?? [] } }),
+    ...(options.pageMode === undefined ? {} : { pageMode: options.pageMode }),
     ...(options.dayOff === true ? { dayOff: async (word: { when: string | null; off: boolean }) => (phone.push(`${word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: word.off ? "Got it, a day off." : "Okay, not a day off." }) } : {}),
     ...(options.lockdown === true ? { lockdown: async (word: "lock" | "undo") => (phone.push(`lockdown ${word}`), { say: word === "lock" ? "Locked down. Only your phone can undo it." : "I can't undo a lockdown. Only your phone can, with a yes." }) } : {}),
     ...(options.lockYes === undefined ? {} : { lockdownYes: { needed: async () => (phone.push("lockdown asked?"), options.lockYes?.needed === true), ...(options.lockYes.ms === undefined ? {} : { ms: options.lockYes.ms }) } }),
@@ -1057,6 +1062,65 @@ test("with JARVIS_DOG_LOG on, saying the dogs were fed or walked logs it through
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("I've fed the dogs."), "with it off, the words go to Claude as before");
   await off.end();
+});
+
+test("with JARVIS_ROUTINES on, saying a routine's name does each step in turn through his own code words, skips one that isn't, and never asks Claude", { timeout: 5_000 }, async () => {
+  const routine: Routine = { id: "0a1b2c3d", name: "Heading out", steps: ["I'm off tomorrow", "what's the meaning of life", "I'm working from home today"] };
+  const chat = modeChat({ modes: true, office: true, dayOff: true, routines: [routine] });
+  await chat.say("Jarvis, heading out.");
+  assert.deepEqual(chat.phone, ["off tomorrow", "home today"]);
+  assert.equal(chat.asked.length, 0, "nothing to Claude, not even the step that isn't a code word");
+  assert.ok(chat.output().includes(`(${routineNote(routine, 2, [2])})`), chat.output());
+  assert.equal(routineNote(routine, 2, [2]), 'the routine "Heading out": 2 of 3 steps done in turn, step 2 skipped, as not something my code does');
+  await chat.say("Heading out?");
+  assert.equal(chat.asked.length, 1, "asked as a question, it goes to Claude");
+  await chat.type("Heading out");
+  assert.equal(chat.phone.length, 2, "typed, it isn't run");
+  await chat.type("/guest");
+  await chat.say("Heading out.");
+  assert.equal(chat.phone.length, 2);
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+  const nothing = modeChat({ modes: true, routines: [{ id: "1a1b2c3d", name: "Odd one", steps: ["tell me a joke"] }] });
+  await nothing.say("Odd one.");
+  assert.equal(nothing.spoken.at(-1), routineNothingSay);
+  assert.equal(nothing.asked.length, 0);
+  await nothing.end();
+});
+
+test("with voice ID on, only Phil's checked voice runs a routine: not a stranger's, and not one too short to check, and none of those goes to Claude", { timeout: 5_000 }, async () => {
+  const routine: Routine = { id: "0a1b2c3d", name: "Heading out", steps: ["I'm off tomorrow"] };
+  const chat = modeChat({ modes: true, office: true, dayOff: true, routines: [routine], voices: "answer" });
+  await chat.say("Heading out.");
+  assert.equal(chat.spoken.at(-1), routineUnjudgedSay);
+  await chat.say("Heading out.", stranger);
+  assert.equal(chat.spoken.at(-1), routineNotYoursSay);
+  await chat.say("Heading out.", friend);
+  assert.equal(chat.spoken.at(-1), routineNotYoursSay);
+  assert.deepEqual(chat.phone, [], "unchecked, a stranger's or a friend's voice runs nothing");
+  assert.deepEqual(chat.asked, [], "and passes nothing on");
+  await chat.say("Heading out.", mine);
+  assert.deepEqual(chat.phone, ["off tomorrow"]);
+  await chat.end();
+});
+
+test("a routine step his code turns down at the time (the pointing word with the wand off) is skipped, not asked of Claude, and routines don't run in page-making mode", { timeout: 5_000 }, async () => {
+  const routine: Routine = { id: "0a1b2c3d", name: "Heading out", steps: ["open that", "I'm off tomorrow"] };
+  const chat = modeChat({ modes: true, office: true, dayOff: true, routines: [routine], pages: true, wandOff: true });
+  await chat.say("Heading out.");
+  assert.equal(chat.asked.length, 0, "nothing reaches Claude");
+  assert.deepEqual(chat.phone, ["pointed normal", "off tomorrow"]);
+  assert.ok(chat.output().includes(`(${routineNote(routine, 1, [1])})`), chat.output());
+  await chat.say("What's the weather like?");
+  assert.equal(chat.asked.length, 1, "after the routine, Claude is asked as usual");
+  await chat.end();
+  const heard: string[] = [];
+  const pageMode: PageMode = { listenSeconds: 20, active: () => true, startIn: pageModeStartIn, endIn: pageModeEndIn, start: async () => ({ say: null, listen: true }), heard: async (text) => (heard.push(text), { say: null, listen: true }), silence: () => ({ say: null, listen: true }), listen: () => {}, stop: () => ({ say: null, listen: false }), close: () => {} };
+  const making = modeChat({ modes: true, office: true, dayOff: true, routines: [routine], pageMode });
+  await making.say("Heading out.");
+  assert.deepEqual(making.phone, [], "in page-making mode the name is a change to the page, like anything else");
+  assert.deepEqual(heard, ["Heading out."]);
+  await making.end();
 });
 
 test("with JARVIS_DAY_OFF on, saying I'm off tomorrow or cancel my day off goes through the hub, office words still win for working from home, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
