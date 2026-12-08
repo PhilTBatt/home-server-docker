@@ -96,6 +96,7 @@ import { notebookPhotoRead, wall, wallCookie, wallReads } from "./modules/wall/r
 import { projector, type TvRemote } from "./modules/projector/routes.js";
 import type { Projector } from "./modules/projector/projector.js";
 import { morning } from "./modules/morning/routes.js";
+import { looking } from "./modules/wall/looking.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
 import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
@@ -856,6 +857,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(trainLinesRoutes, { prefix: "/train-lines", ...trainLines.routes, guest: () => guestNow() });
   if (trainLines.diagram !== undefined) pageDetails.traindiagram = async () => (trainLines.diagram as NonNullable<typeof trainLines.diagram>).page(guestNow());
   if (trainLines.map !== undefined) pageDetails.trainmap = async () => (trainLines.map as NonNullable<typeof trainLines.map>).page(guestNow());
+  if (options.config.wall.looking === true) app.register(looking, { prefix: "/wall", features: options.config.features, desk, guest: () => guestNow(), privatePages: options.config.wall.privatePages });
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}), ...(folderPick === undefined ? {} : { folders: true as const }) };

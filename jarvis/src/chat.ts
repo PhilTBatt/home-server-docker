@@ -65,6 +65,7 @@ import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
 import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
+import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const questionTimeoutMs = 120_000;
@@ -351,6 +352,7 @@ export type ChatDeps = {
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pins?: PinWords;
   dayOff?: DayOffAct;
+  looking?: Looking;
   that?: That;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
@@ -1283,6 +1285,17 @@ function missedOr(deps: ChatDeps, state: ChatState, text: string): string {
   return missedQuestion(text, state.spokeAt, state.said, deps.missed.hubTools);
 }
 
+async function lookingOr(deps: ChatDeps, state: ChatState, text: string): Promise<string> {
+  if (deps.looking === undefined || !lookingIn(text)) return text;
+  const gathered = await deps.looking.gather(deps.closing ?? new AbortController().signal);
+  const guest = state.guest || heldForGuest(state);
+  const openToGuests = (id: string) => deps.pageWords?.()?.some((page) => page.id === id && !page.private) === true;
+  const view = gathered === null ? null : { guest: gathered.guest || guest, page: gathered.page === null ? null : { ...gathered.page, private: gathered.page.private || (guest && !gathered.guest && !openToGuests(gathered.page.id)) } };
+  deps.write(`  (${wallLookingNote(view)})\n`);
+  state.madeUp = true;
+  return lookingQuestion(text, view);
+}
+
 async function dayOr(deps: ChatDeps, state: ChatState, text: string, phil = true): Promise<string> {
   if (deps.day === undefined || !phil || state.guest || heldForGuest(state) || !dayIn(text)) return text;
   const now = deps.clock?.() ?? new Date();
@@ -1514,7 +1527,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       return "go";
     }
   }
-  const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, missedOr(deps, state, sent.heard.text), deps.voices === undefined || voice?.owner === true))), sent.heard, voice === undefined || voice.owner ? sent.heard.text : null);
+  const going = await ask(deps, state, voice !== undefined && !voice.owner && deps.voices?.other === "name" && !state.guest ? withSaidBy(sent.heard.text, voice.who) : await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, sent.heard.text)), deps.voices === undefined || voice?.owner === true))), sent.heard, voice === undefined || voice.owner ? sent.heard.text : null);
   if (going === "answered" && (sent.heard.wake === true || sent.heard.follow === true || sent.heard.button === true)) openFollow(deps, state);
   return going === "stop" ? "stop" : "go";
 }
@@ -2373,7 +2386,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     },
     answered: (got) => (outcome.got = got),
   };
-  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, missedOr(deps, state, text)))), request.pointing)), undefined, text);
+  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), undefined, text);
   spoke(deps, state);
   const got = outcome.got;
   if (got === null || "error" in got) {

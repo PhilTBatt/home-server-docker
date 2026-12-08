@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import type { WallPageWords } from "./code-words.js";
+import { lookingQuestion, type LookingView } from "./looking.js";
 import { test } from "node:test";
 import type { AgentSession } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
@@ -54,7 +56,7 @@ const gathered: DayPart[] = [
   { part: "countdowns", state: "off" },
 ];
 
-function dayChat(options: { day?: DayGather | "off"; shortSpoken?: boolean; missed?: boolean; modes?: boolean } = {}) {
+function dayChat(options: { day?: DayGather | "off"; shortSpoken?: boolean; missed?: boolean; modes?: boolean; looking?: LookingView | null; pageWords?: readonly WallPageWords[] } = {}) {
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -100,6 +102,9 @@ function dayChat(options: { day?: DayGather | "off"; shortSpoken?: boolean; miss
     clock: () => new Date("2026-12-05T12:00:00Z"),
     closing: new AbortController().signal,
     ...(options.day === "off" ? {} : { day: { gather } }),
+    ...(options.looking === undefined ? {} : { looking: { gather: async () => options.looking ?? null } }),
+    ...(options.pageWords === undefined ? {} : { pageWords: () => options.pageWords ?? null }),
+    guest: { open: async () => ({ session, record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] }) },
     ...(options.shortSpoken === true ? { shortSpoken: true as const } : {}),
     ...(options.missed === true ? { missed: { hubTools: true } } : {}),
     ...(options.modes === true ? { modes: { hub, events: modeEvents.items } } : {}),
@@ -224,4 +229,64 @@ test("in guest mode nothing is gathered and the words go to Claude as they are",
   assert.deepEqual(chat.gathers, []);
   assert.ok(chat.asked.every((one) => !one.includes(dayDataLine)), chat.asked.join("\n"));
   await chat.end();
+});
+
+test("said aloud, what am I looking at asks Claude with what's on the wall and its own explanation, marked as data, and notes the page in the terminal", { timeout: 5_000 }, async () => {
+  const view: LookingView = { page: { id: "weather", title: "The weather", folder: "Your day", about: "The weather: the forecast for today and the next few days.", private: false }, guest: false };
+  const chat = dayChat({ day: "off", looking: view });
+  await chat.say("Jarvis, what am I looking at?");
+  assert.ok(chat.asked[0].startsWith(lookingQuestion("Jarvis, what am I looking at?", view)), chat.asked[0]);
+  assert.ok(chat.asked[0].includes('It\'s showing the page called "The weather", in the "Your day" folder. What it shows, written with the page: "The weather: the forecast for today and the next few days."'), chat.asked[0]);
+  assert.ok(chat.output().includes("(what's on the wall: weather)"), chat.output());
+  await chat.end();
+  const typed = dayChat({ day: "off", looking: view });
+  await typed.type("what am I looking at?");
+  assert.ok(!typed.asked[0].includes("Jarvis's code"), "typed, it goes to Claude as it is");
+  await typed.end();
+});
+
+test("what am I looking at with nothing open, a page with no explanation, or the hub not answering still asks Claude, saying which", { timeout: 5_000 }, async () => {
+  for (const [view, note] of [
+    [{ page: null, guest: false }, "(what's on the wall: the main view, no page open)"],
+    [{ page: { id: "mission", title: "Mission control", folder: "Server", about: null, private: false }, guest: false }, "(what's on the wall: mission, with no explanation of its own yet)"],
+    [null, "(what's on the wall: couldn't be read just now)"],
+  ] as const) {
+    const chat = dayChat({ day: "off", looking: view });
+    await chat.say("What's on the wall?");
+    assert.ok(chat.asked[0].startsWith(lookingQuestion("What's on the wall?", view)), chat.asked[0]);
+    assert.ok(chat.output().includes(note), chat.output());
+    await chat.end();
+  }
+});
+
+test("in a guest chat, what am I looking at treats a page as private unless his own page list says guests may see it, even with the hub not in guest mode", { timeout: 5_000 }, async () => {
+  const view: LookingView = { page: { id: "money", title: "Money", folder: "Your day", about: "What's coming in and going out.", private: false }, guest: false };
+  const listed: WallPageWords[] = [{ id: "money", title: "Money", say: ["money"], private: true }, { id: "weather", title: "The weather", say: ["weather"], private: false }];
+  const chat = dayChat({ day: "off", looking: view, pageWords: listed });
+  await chat.type("/guest");
+  await chat.say("What am I looking at?");
+  const question = chat.asked.at(-1) ?? "";
+  assert.ok(question.includes("Say only that it's a private page, nothing about what's on it."), question);
+  assert.ok(!question.includes("coming in and going out"), "nothing of what it shows");
+  assert.ok(chat.output().includes("(what's on the wall: money, private in guest mode)"), chat.output());
+  await chat.end();
+  const open = dayChat({ day: "off", looking: { ...view, page: { id: "weather", title: "The weather", folder: "Your day", about: "The forecast.", private: false } }, pageWords: listed });
+  await open.type("/guest");
+  await open.say("What am I looking at?");
+  assert.ok((open.asked.at(-1) ?? "").includes("The forecast."), "a page guests may see is explained");
+  await open.end();
+  const unknown = dayChat({ day: "off", looking: { ...view, page: { id: "weather", title: "The weather", folder: "Your day", about: "The forecast.", private: false } } });
+  await unknown.type("/guest");
+  await unknown.say("What am I looking at?");
+  assert.ok((unknown.asked.at(-1) ?? "").includes("Say only that it's a private page"), "with no page list to check, a guest chat is told it's private");
+  await unknown.end();
+  const realGuest = dayChat({ day: "off", looking: { guest: true, page: { id: "weather", title: "The weather", folder: "Your day", about: "The forecast.", private: false } } });
+  await realGuest.type("/guest");
+  await realGuest.say("What am I looking at?");
+  assert.ok((realGuest.asked.at(-1) ?? "").includes("The forecast."), "with the hub in guest mode, its own word on what's private is trusted, page list or not");
+  await realGuest.end();
+  const phil = dayChat({ day: "off", looking: view, pageWords: listed });
+  await phil.say("What am I looking at?");
+  assert.ok((phil.asked.at(-1) ?? "").includes("coming in and going out"), "Phil's own chat is told what it shows");
+  await phil.end();
 });

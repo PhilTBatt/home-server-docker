@@ -122,6 +122,7 @@ export type WallSettings = {
   remember?: true;
   lowPower?: true;
   retry?: true;
+  looking?: true;
   preact?: true;
   pageSets?: true;
   folders?: true;
@@ -523,6 +524,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (readChoice("WALL_REMEMBER", ["off", "on"] as const, false) === "on") wall.remember = true;
   if (readChoice("WALL_LOW_POWER", ["off", "on"] as const, false) === "on") wall.lowPower = true;
   if (readChoice("WALL_RETRY", ["off", "on"] as const, false) === "on") wall.retry = true;
+  if (readChoice("WALL_LOOKING", ["off", "on"] as const, false) === "on") wall.looking = true;
+  if (wall.looking === true && !features.wall) notAllowed.push("WALL_LOOKING (on needs WALL=on too)");
   const glow = readChoice("WALL_GLOW", glowLevels, false);
   if (glow !== "off") wall.glow = glow;
   if (wall.glow !== undefined && !features.wall) notAllowed.push("WALL_GLOW (dim or on needs WALL=on too)");

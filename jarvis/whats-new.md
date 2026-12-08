@@ -49,3 +49,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-08 JARVIS_DAY_OFF: Say "I'm off tomorrow" and I turn off the morning alarm, train alerts and office nudges for that day. "Cancel my day off" puts them back.
 - 2026-12-08: You can check how well Whisper hears you: bash host/ears.sh hear-test records some sentences once, then shows what you said beside what it heard, with a score, for each Whisper setting you try.
 - 2026-12-08: When the hub watches for something for you, it can also have me do something when it happens, like put it on the wall, if WATCHERS_ACT is on.
+- 2026-12-08 JARVIS_LOOKING_AT: Ask me "what am I looking at?" and I explain the page on the wall.
