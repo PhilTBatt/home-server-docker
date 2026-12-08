@@ -33,6 +33,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   trainrun: "A train's journey: every stop on one train's run, with its booked and expected times.",
   built: "A page I put together from the hub's cards to answer what you asked.",
   claudepage: "A page Claude made for you, from what you asked for.",
+  shared: "Shared things: what you shared to the hub from other apps, newest first, and the ones marked as things to print.",
 };
 
 export type LookingPage = { id: string; title: string; folder: string | null; about: string | null; private: boolean };

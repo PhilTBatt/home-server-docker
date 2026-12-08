@@ -197,11 +197,11 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
 export const canvasWallRoutes: FastifyPluginAsync<CanvasOptions & { hidden: (id: string) => boolean }> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
 
-  app.get("/", quiet, async (_request, reply) => {
+  app.get("/", quiet, async (request, reply) => {
     const canvas = options.canvas;
     if (canvas === undefined) return reply.code(404).send(canvasOff);
     if (!options.wallOn) return reply.code(404).send(wallCardsOff);
-    const answer = await readPageDetails("canvas", { hidden: options.hidden, desk: options.desk, now, pageDetails: { canvas: async () => canvas.wallCard(now(), options.guest()) }, warn: (facts, line) => app.log.warn(facts, line) });
+    const answer = await readPageDetails("canvas", { caller: request.caller, hidden: options.hidden, desk: options.desk, now, pageDetails: { canvas: async () => canvas.wallCard(now(), options.guest()) }, warn: (facts, line) => app.log.warn(facts, line) });
     if (answer.code === 200) reply.header("cache-control", "no-store");
     return reply.code(answer.code).send(answer.body);
   });

@@ -136,11 +136,11 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     return reply.header("cache-control", "no-store").send({ pointing: pointing === null ? null : { ...pointing, title: titleOf(pointing) }, open: openNow(at) });
   });
 
-  app.get("/wand/take", quiet, async (_request, reply) => {
+  app.get("/wand/take", quiet, async (request, reply) => {
     const at = now();
     const id = pageOfPointing(shownPointing(at)) ?? openNow(at);
     if (id === null) return reply.code(404).send(nothingToTake);
-    const answer = await readPageDetails(id, { hidden, desk: options.desk, now, pageDetails: options.pageDetails, warn: (facts, line) => app.log.warn(facts, line) });
+    const answer = await readPageDetails(id, { caller: request.caller, hidden, desk: options.desk, now, pageDetails: options.pageDetails, warn: (facts, line) => app.log.warn(facts, line) });
     if (answer.code !== 200) return reply.code(answer.code).send(answer.body);
     took++;
     return reply.header("cache-control", "no-store").send({ ...(answer.body as object), title: wallPages.find((page) => page.id === id)?.title ?? id });

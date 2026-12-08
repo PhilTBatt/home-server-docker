@@ -54,3 +54,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-08 JARVIS_ROUTINES: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.
 - 2026-12-08 JARVIS_CAREFUL_HEARING: I no longer answer a lone "oh" or a cough, I stay quiet when it's plainly the TV, and if I get you wrong, say "you misheard me" and I'll drop it.
 - 2026-12-08 JARVIS_FRESH_CHAT: When you next speak to me after a long quiet spell, I start a fresh chat first, so last night doesn't follow you into the morning. I only count the quiet since I was last started.
+- 2026-12-08 JARVIS_WALL_PAGES: Share a link or some words to the hub from any app on your phone, then say show me what I shared, or show me the things to print.

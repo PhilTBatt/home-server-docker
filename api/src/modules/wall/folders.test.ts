@@ -93,7 +93,7 @@ test("the folder map: at the top only folders with their counts, inside a folder
   assert.deepEqual(day.pages.slice(0, 2).map((page) => page.id), ["train", "commute"], "in each section's own order");
   const sections = day.pages.map((page) => page.section);
   assert.deepEqual(sections, [...sections].sort((one, other) => ["Trains", "Weather", "Plans", "Mail", "Me", "Fun"].indexOf(one) - ["Trains", "Weather", "Plans", "Mail", "Me", "Fun"].indexOf(other)));
-  assert.deepEqual(folderMap(base, null).folders.find((folder) => folder.id === "folderhouse")?.sections.find((section) => section.name === "Extras")?.count, 4, "a kept page with no folder of its own goes in Extras");
+  assert.deepEqual(folderMap(base, null).folders.find((folder) => folder.id === "folderhouse")?.sections.find((section) => section.name === "Extras")?.count, 5, "a kept page with no folder of its own goes in Extras");
 });
 
 test("the picked folder counts only for the page opening it picked", () => {

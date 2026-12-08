@@ -20,6 +20,7 @@ import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
+import { loadShared, showSharedCard } from "./shared-card.js";
 import { loadFootball, showFootball } from "./football-card.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
@@ -161,6 +162,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [deliveries]
  * @property {boolean} [countdowns]
  * @property {boolean} [phoneInbox]
+ * @property {boolean} [shared]
  * @property {boolean} [trainExplorer]
  * @property {boolean} [trainJourneys]
  * @property {boolean} [trainDiagram]
@@ -2548,6 +2550,7 @@ function showHome(features) {
   showRoutines(features.routines === true);
   showCountdowns(features.countdowns === true);
   showInbox(features.phoneInbox === true);
+  showSharedCard(features.shared === true);
   showFootball(features.football === true);
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true);
@@ -2598,6 +2601,7 @@ function refreshHome() {
   if (knownFeatures.routines === true) loadRoutines();
   if (knownFeatures.countdowns === true) loadCountdowns();
   if (knownFeatures.phoneInbox === true) loadPhoneInbox();
+  if (knownFeatures.shared === true) loadShared();
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.bins === true) loadBins();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();

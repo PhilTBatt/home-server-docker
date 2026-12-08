@@ -4,7 +4,7 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow } from "./pages.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
@@ -45,10 +45,13 @@ export const showControlWrong = { error: `do must be ${showControls.join(", ")},
 export const notAProject = { error: "That isn't one of the projects in PROJECTS, so it has no page" };
 export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST on, in api/.env" };
 
-export type PageDetailsAsk = { hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
+export type PageDetailsAsk = { caller: string | undefined; hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
+
+export const notForJarvis = { error: "That page holds words from outside the house, so its details go to the wall and the phone, never to Jarvis's token" };
 
 export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<{ code: number; body: unknown }> {
   if (!isPageId(id)) return { code: 404, body: noSuchPage };
+  if (ask.caller === "jarvis" && outsideTextPages.includes(id)) return { code: 403, body: notForJarvis };
   if (ask.hidden(id)) return { code: 403, body: privateInGuest };
   if (openOnlyPages.includes(id)) {
     const open = ask.desk.view(ask.now()).page;
@@ -236,7 +239,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {
-    const answer = await readPageDetails(request.params.id, { hidden, desk, now, pageDetails: options.pageDetails, warn: (facts, line) => app.log.warn(facts, line) });
+    const answer = await readPageDetails(request.params.id, { caller: request.caller, hidden, desk, now, pageDetails: options.pageDetails, warn: (facts, line) => app.log.warn(facts, line) });
     if (answer.code === 200) reply.header("cache-control", "no-store");
     return reply.code(answer.code).send(answer.body);
   });

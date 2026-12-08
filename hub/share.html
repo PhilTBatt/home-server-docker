@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Share to Home Hub</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="share.js"></script>
+  </head>
+  <body class="share-page">
+    <h1>Share to Home Hub</h1>
+    <p id="share-message" aria-live="polite">Loading...</p>
+
+    <section id="share-form" class="card" hidden>
+      <p id="share-title" class="shared-heading" hidden></p>
+      <p id="share-text" class="shared-words" hidden></p>
+      <p id="share-site" class="small" hidden></p>
+      <label class="share-check" for="share-print"><input id="share-print" type="checkbox"> It's something to print</label>
+      <div class="shared-buttons">
+        <button id="share-wall" type="button">Keep it and show the wall</button>
+        <button id="share-keep" type="button">Just keep it</button>
+      </div>
+    </section>
+    <p><a href="/">Back to the hub</a></p>
+  </body>
+</html>

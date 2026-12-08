@@ -46,6 +46,7 @@
     <link rel="stylesheet" href="wall-screen.css">
     <link rel="stylesheet" href="wall-trainwatch.css">
     <link rel="stylesheet" href="wall-retry.css">
+    <link rel="stylesheet" href="wall-shared.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -289,6 +290,16 @@
         <div id="tl-marks" class="tl-marks"></div>
         <p id="tl-note" class="tl-note"></p>
         <span class="tl-time" aria-hidden="true"><span id="tl-left" class="tl-left"></span></span>
+      </section>
+
+      <section id="shared" class="sh-page" aria-label="Shared things" hidden>
+        <div class="sh-top"><span id="sh-by" class="sh-by"></span><span class="sh-title">Shared things</span></div>
+        <div class="sh-head"><span id="sh-headline" class="sh-headline"></span><span id="sh-sub" class="sh-sub"></span></div>
+        <div class="sh-columns">
+          <section class="sh-column"><h2 class="sh-column-title">Latest</h2><ol id="sh-latest" class="sh-items"></ol><p id="sh-latest-none" class="sh-none"></p><p id="sh-latest-more" class="sh-more"></p></section>
+          <section class="sh-column"><h2 id="sh-print-title" class="sh-column-title">Things to print</h2><ol id="sh-print" class="sh-items sh-compact"></ol><p id="sh-print-none" class="sh-none"></p><p id="sh-print-more" class="sh-more"></p></section>
+        </div>
+        <span class="sh-time" aria-hidden="true"><span id="sh-left" class="sh-left"></span></span>
       </section>
 
       <section id="roadmap" class="rm-page" aria-label="The build list" hidden>

@@ -315,10 +315,11 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
 export const claudePageWallRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: JarvisDesk; guest: () => boolean; hidden: (id: string) => boolean; now?: () => number }> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
 
-  app.get("/", quiet, async (_request, reply) => {
+  app.get("/", quiet, async (request, reply) => {
     const pages = options.pages;
     if (pages === undefined) return reply.code(404).send(claudePagesOff);
     const answer = await readPageDetails(claudePageId, {
+      caller: request.caller,
       hidden: options.hidden,
       desk: options.desk,
       now,

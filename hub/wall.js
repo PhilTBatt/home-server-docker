@@ -13,6 +13,7 @@ import { howCentre, howView, isHowPage, lineY, listingNow } from "./wall-how.js"
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
+import { isSharedPage, sharedView } from "./wall-shared.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
@@ -127,6 +128,7 @@ export const fitButtonMs = 5_000;
 export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-shown", "nbw-shown", "cal-shown", "gm-shown", "cn-shown", "dy-shown", "yw-shown", "dg-shown", "mapped", "switched", "secured", "healthy", "coded", "explained", "starry", "traced", "listed", "dv-shown", "ex-shown", "flowing", "hunting", "built-shown", "moded", "mem-shown", "gh-shown", "networked", "watching-media", "weathered"];
 fullPages.push("ns-shown");
 fullPages.push("rm-shown");
+fullPages.push("sh-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
@@ -841,6 +843,7 @@ function showCard(now) {
   const brainShown = showBrain(open, now);
   const timelineShown = showTimeline(open, now);
   const roadmapShown = showRoadmap(open, now);
+  const sharedShown = showShared(open, now);
   const pagesShown = showPageMap(open, now);
   const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
@@ -888,7 +891,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1627,6 +1630,49 @@ function showTimeline(open, now) {
       return one;
     }),
   );
+  return true;
+}
+
+/**
+ * @param {import("./wall-shared.js").SharedRowView} row
+ * @returns {HTMLElement}
+ */
+function sharedRow(row) {
+  const one = made("li", `sh-item${row.print ? " sh-print" : ""}`);
+  one.append(line("sh-item-title", row.title));
+  if (row.words !== "") one.append(line("sh-item-words", row.words));
+  one.append(line("sh-item-meta", row.meta));
+  return one;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showShared(open, now) {
+  const box = byId("shared");
+  const got = open?.page.id === "shared" ? detailsShown(detail, "shared", Date.now()) : null;
+  const shown = open !== null && isSharedPage(got);
+  stage.classList.toggle("sh-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isSharedPage(got)) return false;
+  setText(byId("sh-by"), byLine(open.page.by) || "On the wall");
+  byId("sh-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = sharedView(got, now);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("sh-quiet", view.tone === "quiet");
+  setText(byId("sh-headline"), view.headline);
+  setText(byId("sh-sub"), view.sub);
+  byId("sh-latest").replaceChildren(...view.latest.map(sharedRow));
+  setText(byId("sh-latest-none"), view.latestNone);
+  setText(byId("sh-latest-more"), view.latestMore);
+  setText(byId("sh-print-title"), view.printTitle);
+  byId("sh-print").replaceChildren(...view.print.map(sharedRow));
+  setText(byId("sh-print-none"), view.printNone);
+  setText(byId("sh-print-more"), view.printMore);
   return true;
 }
 
