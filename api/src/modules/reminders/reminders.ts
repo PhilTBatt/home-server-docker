@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import type { Notification } from "../notify/notifier.js";
@@ -119,6 +120,11 @@ export function plainText(value: unknown): string | null {
   const text = value.replace(/\s+/g, " ").trim();
   if (text.length < 1 || [...text].length > 200 || /[\u0000-\u001F\u007F-\u009F\u2028\u2029\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/.test(text)) return null;
   return text;
+}
+
+export function askedText(value: unknown): string | null {
+  const text = plainText(value);
+  return text === null ? null : plainText(text.replace(unseenCharacters, ""));
 }
 
 function readReminder(value: unknown): Reminder | null {
@@ -312,6 +318,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
     const at = now.getTime();
     let changed = false;
     for (const reminder of [...reminders]) {
+      if (find(reminder.id) !== reminder) continue;
       const when = nextFire(reminder);
       if (when !== null && when <= at) {
         await fire(reminder, when, now);
@@ -348,12 +355,13 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
     const home = pending.filter((one) => one.kind === "home" || one.home === true);
     let fired = false;
     if (office.length > 0 && hooks.officeMoment?.(now) === "now") {
-      for (const reminder of office) await fire(reminder, now.getTime(), now);
+      for (const reminder of office) if (find(reminder.id) === reminder) await fire(reminder, now.getTime(), now);
       fired = true;
     }
     if (home.length > 0 && hooks.arrivals !== undefined) {
       const count = hooks.arrivals();
       for (const reminder of home) {
+        if (find(reminder.id) !== reminder) continue;
         const mark = marks.get(reminder.id);
         if (mark === undefined || count < mark) marks.set(reminder.id, count);
         else if (count > mark) {
@@ -371,7 +379,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
     if (asked.repeat !== null || asked.urgent || asked.timer === true || asked.mode !== null) return "Something to do later goes off once: it can't repeat, be urgent, be a timer or switch a mode";
     if (asked.home === true && hooks.arrivals === undefined) return "Who's home (WHO_HOME) is off, so nothing can wait for you to get home";
     if (asked.home !== true && asked.at === null) return "Something to do later needs a time, or to wait for you to get home";
-    if (reminders.filter((one) => one.kind === "ask").length >= mostLater) return `${mostLater} things to do later are already set, the most at once: cancel one first`;
+    if (reminders.filter((one) => one.kind === "ask" && one.firedAt === null).length >= mostLater) return `${mostLater} things to do later are already set, the most at once: cancel one first`;
     return null;
   }
 

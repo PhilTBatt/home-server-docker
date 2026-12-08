@@ -8,13 +8,13 @@ import { officeMomentFor, reminderWatch, type OfficeMoment } from "./waits.js";
 
 const at = (iso: string) => new Date(iso);
 
-function setUp(start: Kept | "missing" = "missing", hooks: { moment?: OfficeMoment | null; arrivals?: number | null } = {}) {
+function setUp(start: Kept | "missing" = "missing", hooks: { moment?: OfficeMoment | null; arrivals?: number | null; gate?: () => Promise<void> } = {}) {
   const saves: Kept[] = [];
   const store: ReminderStore = { load: async () => start, save: async (kept) => void saves.push(JSON.parse(JSON.stringify(kept)) as Kept) };
   const sent: Notification[] = [];
   const ids = ["0000000a", "0000000b", "0000000c"];
   const state = { moment: hooks.moment === undefined ? ("waiting" as OfficeMoment) : hooks.moment, arrivals: hooks.arrivals === undefined ? 0 : hooks.arrivals, asked: 0 };
-  const reminders = createReminders({ store, makeId: () => ids.shift() ?? "ffffffff", send: async (notification) => void sent.push(notification) });
+  const reminders = createReminders({ store, makeId: () => ids.shift() ?? "ffffffff", send: async (notification) => (await hooks.gate?.(), void sent.push(notification)) });
   reminders.watch?.({
     ...(state.moment === null ? {} : { officeMoment: () => state.moment as OfficeMoment }),
     ...(state.arrivals === null ? {} : { arrivals: () => (state.asked++, state.arrivals as number) }),
@@ -164,4 +164,27 @@ test("the hooks are given only for what's on", () => {
   assert.deepEqual(Object.keys(reminderWatch({})), []);
   assert.deepEqual(Object.keys(reminderWatch({ office: { officeToday: () => true } })), []);
   assert.deepEqual(Object.keys(reminderWatch({ office: { officeToday: () => true }, alerts: { start: 420 }, arrivals: () => 0 })), ["officeMoment", "arrivals"]);
+});
+
+test("an office-day or back-home reminder cancelled, or marked done, while an earlier one in the same check is still being sent doesn't go off", { timeout: 5_000 }, async () => {
+  for (const [kind, how] of [["office", "cancel"], ["home", "cancel"], ["office", "done"], ["home", "done"]] as const) {
+    let open: () => void = () => {};
+    const held = new Promise<void>((resolve) => (open = resolve));
+    let sends = 0;
+    const { reminders, sent, state } = setUp("missing", { gate: () => (sends++ === 0 ? held : Promise.resolve()) });
+    await reminders.load(at("2026-11-30T20:00:00.000Z"));
+    await reminders.add(ask(kind, "First"), at("2026-11-30T20:00:00.000Z"));
+    await reminders.add(ask(kind, "Second"), at("2026-11-30T20:00:00.000Z"));
+    await reminders.tick(at("2026-11-30T20:00:05.000Z"));
+    assert.equal(sent.length, 0, kind);
+    state.moment = "now";
+    state.arrivals = 1;
+    const ticking = reminders.tick(at("2026-12-01T07:02:00.000Z"));
+    await new Promise((resolve) => setImmediate(resolve));
+    if (how === "cancel") assert.equal(await reminders.cancel("0000000b", at("2026-12-01T07:02:00.500Z")), true, kind);
+    else assert.deepEqual(await reminders.done("0000000b", at("2026-12-01T07:02:00.500Z")), { done: null }, kind);
+    open();
+    await ticking;
+    assert.deepEqual(sent.map((one) => one.message), ["First"], `${kind}, ${how}`);
+  }
 });

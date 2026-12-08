@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { couldBeSecret, isPlain } from "../expiry/list.js";
 import type { Finished } from "../media/routes.js";
 import type { Notification } from "../notify/notifier.js";
@@ -45,7 +46,7 @@ function isWhole(value: unknown, lowest: number, highest: number): value is numb
 }
 
 function readThen(value: unknown): string | { refused: string } {
-  if (typeof value !== "string" || value.length < thenShortest || value.length > thenLongest || value.trim() !== value || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/.test(value)) return { refused: `then must be ${thenShortest} to ${thenLongest} characters of plain words, with no line breaks` };
+  if (typeof value !== "string" || value.length < thenShortest || value.length > thenLongest || value.trim() !== value || new RegExp(unseenCharacters.source, "u").test(value)) return { refused: `then must be ${thenShortest} to ${thenLongest} characters of plain words, with no line breaks` };
   if (couldBeSecret(value)) return { refused: "then was refused because it could be a key or token" };
   return value;
 }

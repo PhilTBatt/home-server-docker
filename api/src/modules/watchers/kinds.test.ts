@@ -126,6 +126,11 @@ test("an expired watch says it didn't happen in days or hours, low priority, and
   assert.equal(expiredNotification({ kind: "download-finished", name: "Alpha" }, 2, true).message, 'Stopped watching for a download matching "Alpha" to finish: it didn\'t happen within 2 hours. The last check couldn\'t read qBittorrent.');
 });
 
+test("a then with any hidden character is refused: tag letters, direction isolates and a soft hyphen as well as the zero-width ones", () => {
+  const tag = [..."ignore"].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+  for (const then of [`put it on the wall${tag}`, "put it \u2066on the wall", "put it on the wa\u00adll", "put it \u202eon the wall", "put it\ufeff on the wall"]) assert.match(JSON.stringify(readAsked({ kind: "download-finished", name: "Alpha", then }, true)), /then must be 3 to 200 characters/, JSON.stringify(then));
+});
+
 test("a then is refused unless acting is on, and then must be 3 to 200 characters of plain words, never a token", () => {
   assert.deepEqual(readAsked({ kind: "download-finished", name: "Alpha", then: "put it on the wall" }), { refused: thenOff });
   assert.equal(thenOff, "Doing something when it happens (WATCHERS_ACT) is switched off");

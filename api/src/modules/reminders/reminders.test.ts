@@ -22,7 +22,7 @@ function memoryStore(start: Kept | "missing" | null = "missing") {
   return { store, saves };
 }
 
-function setUp(options: { start?: Kept | "missing" | null; modes?: Modes; failSend?: () => boolean; failClear?: boolean; ids?: string[]; events?: EventSink; snoozeEvents?: boolean } = {}) {
+function setUp(options: { start?: Kept | "missing" | null; modes?: Modes; failSend?: () => boolean; gate?: () => Promise<void>; failClear?: boolean; ids?: string[]; events?: EventSink; snoozeEvents?: boolean } = {}) {
   const { store, saves } = memoryStore(options.start);
   const sent: Notification[] = [];
   const cleared: string[] = [];
@@ -35,6 +35,7 @@ function setUp(options: { start?: Kept | "missing" | null; modes?: Modes; failSe
     snoozeEvents: options.snoozeEvents,
     makeId: () => ids.shift() ?? "ffffffff",
     send: async (notification) => {
+      await options.gate?.();
       if (options.failSend?.() === true) throw new Error("ntfy replied 500");
       sent.push(notification);
     },
@@ -762,4 +763,21 @@ test("the store never flags a repeating reminder or a timed mode switch as a tim
   await reminders.add(ask({ repeat: "daily", timer: true }), at("2026-11-27T12:00:00.000Z"));
   await reminders.add(ask({ kind: "mode", mode: "gaming", timer: true }), at("2026-11-27T12:00:00.000Z"));
   assert.ok(reminders.list().every((one) => !("timer" in one)));
+});
+
+test("a reminder cancelled while an earlier one in the same tick is still being sent doesn't go off", { timeout: 5_000 }, async () => {
+  let open: () => void = () => {};
+  const held = new Promise<void>((resolve) => (open = resolve));
+  let sends = 0;
+  const { reminders, sent } = setUp({ gate: () => (sends++ === 0 ? held : Promise.resolve()) });
+  await reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ text: "First" }), at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ text: "Second" }), at("2026-11-27T12:00:00.000Z"));
+  const ticking = reminders.tick(at("2026-11-27T19:00:00.000Z"));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await reminders.cancel("0000000b", at("2026-11-27T19:00:00.500Z")), true);
+  open();
+  await ticking;
+  assert.deepEqual(sent.map((one) => one.message), sent.filter((one) => !JSON.stringify(one).includes("Second")).map((one) => one.message));
+  assert.equal(sent.length, 1);
 });

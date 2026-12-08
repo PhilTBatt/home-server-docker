@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import { modeNames } from "../modes/modes.js";
-import { aheadMostMs, idPattern, kinds, mostReminders, plainText, repeats, type Asked, type Reminders } from "./reminders.js";
+import { aheadMostMs, askedText, idPattern, kinds, mostReminders, repeats, type Asked, type Reminders } from "./reminders.js";
 
 export const bodyLimit = 1024;
 
@@ -13,7 +13,7 @@ export function readAsked(body: unknown, now: Date): Asked | { refused: string }
   if (typeof body !== "object" || body === null || Array.isArray(body)) return { refused: "Send a JSON object with text and at" };
   const fields = body as Record<string, unknown>;
   if (Object.keys(fields).some((key) => !allowed.includes(key) && key !== "home")) return { refused: `Only ${allowed.join(", ")} are allowed` };
-  const text = plainText(fields.text);
+  const text = askedText(fields.text);
   if (text === null) return { refused: "text must be 1 to 200 characters of plain text" };
   if (fields.kind === "ask") return readLater(fields, text, now);
   if (fields.home !== undefined) return { refused: "home is only for kind ask" };
