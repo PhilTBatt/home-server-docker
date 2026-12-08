@@ -10,7 +10,8 @@ import { noStops, type TramTimetable } from "./timetable.js";
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "on", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_CHANGE_AT: "CCC", TRAINS_CHANGE_MINUTES: "3", RAIL_ARRIVALS_KEY: "test-arrivals-key", TRAINS_ARRIVALS_URL: "https://api1.raildata.org.uk/test-arrivals/GetArrBoardWithDetails", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board/GetDepartureBoard" };
 const trams = { TRAMS: "on", TFGM_KEY: "test-tram-key-0123456789", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
-const later = (minutes: number) => clockText(londonNow(new Date()).minutes + minutes);
+const startedAt = londonNow(new Date()).minutes;
+const later = (minutes: number) => clockText(startedAt + minutes);
 
 function railBoards() {
   const arrivals = { crs: "CCC", locationName: "Gamma", filterLocationName: "Alpha", trainServices: [{ sta: later(30), eta: "On time", platform: "8", previousCallingPoints: [{ callingPoint: [{ locationName: "Alpha", crs: "AAA", st: later(5), et: "On time" }] }] }] };

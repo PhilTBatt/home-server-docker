@@ -25,6 +25,15 @@ async function settled() {
   for (let round = 0; round < 10; round++) await tick();
 }
 
+async function quiet(progress: () => number) {
+  let seen = -1;
+  for (let round = 0; round < 200 && seen !== progress(); round++) {
+    seen = progress();
+    await pause(5);
+    await settled();
+  }
+}
+
 function channel<T>() {
   const waiting: T[] = [];
   let over = false;
@@ -157,6 +166,7 @@ function talkChat(options: Options = {}) {
     await settled();
     wake.push({ kind: "done", id, answer: earsDone(id, text, voice, seconds), textMs: 500 });
     await pause(20);
+    await quiet(() => events.length + asks.length + holds.length + output.length);
   };
   const finish = async () => {
     lines.close();
