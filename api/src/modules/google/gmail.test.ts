@@ -209,3 +209,27 @@ test("the senders and subjects held in memory are counted, and forgetting them d
   await mailbox.read();
   assert.equal(google.seen.length, asked * 2);
 });
+
+test("a read asked for after an account signs out doesn't wait for, or keep, the read still going for the accounts before: the signed-out account's mail isn't in it", async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const boxes = inbox({ "ya29.token-a": { unread: 1, messages: [message("m1", "Home Sender <home@example.com>", "For home", start)] }, "ya29.token-b": { unread: 1, messages: [message("m2", "Work Sender <work@example.com>", "For work", start)] } });
+  const stand = standInGoogle(async (request) => {
+    if ((request.headers.authorization ?? "").endsWith("token-b")) await gate;
+    return boxes(request);
+  });
+  let list = [account("a"), account("b")];
+  const reader = createMail({ auth: fakeAuth(() => list).auth, fetcher: stand.fetcher, now: () => start });
+  const before = reader.read();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  list = [account("a")];
+  const after = await Promise.race([reader.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 500))]);
+  release();
+  assert.ok(after !== null, "it didn't wait for the older read");
+  assert.deepEqual(after.accounts.map((one) => one.id), ["a"]);
+  assert.doesNotMatch(JSON.stringify(after), /Work Sender|For work/);
+  assert.deepEqual((await before).accounts.map((one) => one.id), ["a", "b"]);
+  assert.doesNotMatch(JSON.stringify(await reader.read()), /Work Sender|For work/, "and the older read, ending later, isn't what the next ask gets");
+});

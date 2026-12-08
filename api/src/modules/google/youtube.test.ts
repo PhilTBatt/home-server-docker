@@ -156,3 +156,25 @@ test("an account signed in without YouTube doesn't shorten the hour, since askin
   await subs.read();
   assert.equal(google.seen.length, 1);
 });
+
+test("a read asked for after an account signs out doesn't wait for the read still going for the accounts before, so that account's channels aren't in it", async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const answers = byToken({ "ya29.token-a": { status: 200, body: subscribed(channel("a")) }, "ya29.token-b": { status: 200, body: subscribed(channel("b")) } });
+  const google = standInGoogle(async (request) => {
+    if ((request.headers.authorization ?? "").endsWith("token-b")) await gate;
+    return answers(request);
+  });
+  let list = [account("a"), account("b")];
+  const subs = createSubscriptions({ auth: fakeAuth(() => list).auth, fetcher: google.fetcher, now: () => start });
+  const before = subs.read();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  list = [account("a")];
+  const after = await Promise.race([subs.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 500))]);
+  release();
+  assert.deepEqual(after?.channels, [channel("a")], "it didn't wait for the older read");
+  assert.deepEqual((await before).channels, [channel("a"), channel("b")]);
+  assert.deepEqual((await subs.read()).channels, [channel("a")], "and the older read, ending later, isn't what the next ask gets");
+});

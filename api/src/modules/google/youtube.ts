@@ -55,7 +55,7 @@ export function createSubscriptions(options: SubscriptionsOptions): Subscription
   const log = options.log ?? (() => undefined);
   const ms = options.ms ?? 8_000;
   let kept: { read: SubscriptionsRead; until: number; who: string } | null = null;
-  let going: Promise<SubscriptionsRead> | null = null;
+  let going: { who: string; read: Promise<SubscriptionsRead> } | null = null;
 
   async function ask(id: GoogleAccountId): Promise<string[]> {
     for (let attempt = 0; ; attempt += 1) {
@@ -111,12 +111,14 @@ export function createSubscriptions(options: SubscriptionsOptions): Subscription
     async read() {
       const who = (await options.auth.accounts()).map((one) => `${one.id} ${one.signedInAt} ${withYoutube(one.scopes)}`).join(",");
       if (kept === null || kept.until <= now() || kept.who !== who) {
-        if (going === null) {
-          going = fetchAll().finally(() => {
-            going = null;
-          });
+        if (going === null || going.who !== who) {
+          const asking = { who, read: fetchAll() };
+          going = asking;
+          void asking.read.finally(() => {
+            if (going === asking) going = null;
+          }).catch(() => undefined);
         }
-        const read = await going;
+        const read = await going.read;
         const failed = read.source.state !== "ok" || read.accounts.some((one) => one.state === "failed");
         kept = { read, until: now() + (failed ? subscriptionsFailedKeepMs : subscriptionsKeepMs), who };
       }

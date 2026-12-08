@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { accountsMs, authorizeUrl, recentScope, scopesFor, challengeFor, createSpotifyAuth, newState, newVerifier, notSignedIn, readGrant, readRedirectUri, readSaved, refreshEarlyMs, signInMs, signInUrl, spotifyScopes, SpotifyProblem, tokensFile, tokenUrl, validClientId } from "./auth.js";
+import { accountsMs, authorizeUrl, recentScope, scopesFor, challengeFor, createSpotifyAuth, newState, newVerifier, notSignedIn, signedInAgain, signedOutMeanwhile, readGrant, readRedirectUri, readSaved, refreshEarlyMs, signInMs, signInUrl, spotifyScopes, SpotifyProblem, tokensFile, tokenUrl, validClientId } from "./auth.js";
 import { formOf, grantReply, standInClientId, standInRedirect, standInSpotify, type StandInHandler } from "./stand-in.js";
 
 const settings = { clientId: standInClientId, redirectUri: standInRedirect };
@@ -333,4 +333,228 @@ test("an answer is only taken from the login that started the sign-in, and one f
   const plain = stateOf(auth.startSignIn().url);
   await auth.finishSignIn({ code: "c", state: plain });
   assert.equal(spotify.seen.length, 2, "with no logins at all, both sides are the same empty login, as before");
+});
+
+test("two asks arriving together just after a restart both see the saved sign-in, where the second used to be told it wasn't signed in", async () => {
+  const first = await setUp(() => grantReply("access-one", "refresh-one"));
+  await first.auth.finishSignIn({ code: "c", state: stateOf(first.auth.startSignIn().url) });
+  const later = first.make();
+  const [one, two] = await Promise.all([later.status(), later.status()]);
+  assert.deepEqual([one.signedIn, two.signedIn], [true, true]);
+  const again = first.make();
+  assert.deepEqual(await Promise.all([again.accessToken(), again.accessToken()]), ["access-one", "access-one"]);
+});
+
+test("signing out while the token is being renewed stays signed out: the late answer is dropped, not saved back", async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first = true;
+  const { auth, dir, lines } = await setUp(async () => {
+    if (first) {
+      first = false;
+      return grantReply("access-one", "refresh-one");
+    }
+    await gate;
+    return grantReply("access-two", "refresh-two");
+  });
+  await auth.finishSignIn({ code: "c", state: stateOf(auth.startSignIn().url) });
+  auth.forgetAccess();
+  const renewing = auth.accessToken();
+  const refused = assert.rejects(renewing, problem(409, notSignedIn));
+  await new Promise((resolve) => setImmediate(resolve));
+  await auth.signOut();
+  release();
+  await refused;
+  assert.equal((await auth.status()).signedIn, false);
+  await assert.rejects(readFile(join(dir, tokensFile)), { code: "ENOENT" });
+  assert.ok(lines.includes("spotify: renewing ended after it was signed out, so the answer was dropped, after 0 ms"));
+});
+
+test("signing in again while the old token is being renewed keeps the new sign-in, and the old renewal says to try again", async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked = 0;
+  const { auth, dir } = await setUp(async () => {
+    asked++;
+    if (asked === 1) return grantReply("access-one", "refresh-one");
+    if (asked === 2) {
+      await gate;
+      return grantReply("access-old", "refresh-old");
+    }
+    return grantReply("access-new", "refresh-new");
+  });
+  await auth.finishSignIn({ code: "c", state: stateOf(auth.startSignIn().url) });
+  auth.forgetAccess();
+  const refused = assert.rejects(auth.accessToken(), problem(409, signedInAgain));
+  await new Promise((resolve) => setImmediate(resolve));
+  await auth.finishSignIn({ code: "d", state: stateOf(auth.startSignIn().url) });
+  release();
+  await refused;
+  assert.equal(JSON.parse(await readFile(join(dir, tokensFile), "utf8")).refreshToken, "refresh-new");
+  assert.equal(await auth.accessToken(), "access-new");
+});
+
+test("signing out while a renewed sign-in is being saved stays signed out, in the file as well as in memory, so a restart doesn't sign it back in", { timeout: 5_000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "spotify-auth-"));
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saving: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => {
+    saving = resolve;
+  });
+  let moves = 0;
+  let asked = 0;
+  const lines: string[] = [];
+  const make = () =>
+    createSpotifyAuth({
+      settings,
+      dir,
+      fetcher: standInSpotify(() => (asked++ === 0 ? grantReply("access-one", "refresh-one") : grantReply("access-two", "refresh-two"))).fetcher,
+      random: counting(),
+      log: (line) => lines.push(line),
+      moved: async (from, to) => {
+        if (moves++ === 1) {
+          saving();
+          await gate;
+        }
+        await rename(from, to);
+      },
+    });
+  const auth = make();
+  await auth.finishSignIn({ code: "c", state: stateOf(auth.startSignIn().url) });
+  auth.forgetAccess();
+  const refused = assert.rejects(auth.accessToken(), problem(409, notSignedIn));
+  await reached;
+  const out = auth.signOut();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  release();
+  await out;
+  await refused;
+  assert.equal((await auth.status()).signedIn, false);
+  await assert.rejects(readFile(join(dir, tokensFile)), { code: "ENOENT" });
+  assert.equal((await make().status()).signedIn, false, "after a restart too");
+  assert.ok(lines.includes("spotify: it was signed out while the renewed sign-in was being saved, so the renewal was dropped"));
+});
+
+test("signing out while a sign-in is finishing stays signed out: the sign-in is refused, and nothing is saved", { timeout: 5_000 }, async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { auth, dir, make } = await setUp(async () => {
+    await gate;
+    return grantReply("access-one", "refresh-one");
+  });
+  const refused = assert.rejects(auth.finishSignIn({ code: "c", state: stateOf(auth.startSignIn().url) }), problem(409, signedOutMeanwhile));
+  await new Promise((resolve) => setImmediate(resolve));
+  await auth.signOut();
+  release();
+  await refused;
+  assert.equal((await auth.status()).signedIn, false);
+  await assert.rejects(readFile(join(dir, tokensFile)), { code: "ENOENT" });
+  assert.equal((await make().status()).signedIn, false);
+});
+
+test("a new sign-in being saved isn't removed by the old sign-in's renewal being turned down at that moment", { timeout: 5_000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "spotify-auth-"));
+  let answer: () => void = () => undefined;
+  const turnedDown = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saving: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => {
+    saving = resolve;
+  });
+  let moves = 0;
+  let asked = 0;
+  const make = () =>
+    createSpotifyAuth({
+      settings,
+      dir,
+      fetcher: standInSpotify(async () => {
+        asked++;
+        if (asked === 1) return grantReply("access-one", "refresh-one");
+        if (asked === 2) {
+          await turnedDown;
+          return { status: 400, body: { error: "invalid_grant" } };
+        }
+        return grantReply("access-new", "refresh-new");
+      }).fetcher,
+      random: counting(),
+      moved: async (from, to) => {
+        await rename(from, to);
+        if (moves++ === 1) {
+          saving();
+          await gate;
+        }
+      },
+    });
+  const auth = make();
+  await auth.finishSignIn({ code: "c", state: stateOf(auth.startSignIn().url) });
+  auth.forgetAccess();
+  const refused = assert.rejects(auth.accessToken(), (error: unknown) => error instanceof SpotifyProblem && error.status === 409);
+  await new Promise((resolve) => setImmediate(resolve));
+  const signing = auth.finishSignIn({ code: "d", state: stateOf(auth.startSignIn().url) });
+  await reached;
+  answer();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  release();
+  await signing;
+  await refused;
+  assert.equal((await auth.status()).signedIn, true);
+  assert.equal(JSON.parse(await readFile(join(dir, tokensFile), "utf8")).refreshToken, "refresh-new");
+  assert.equal((await make().status()).signedIn, true, "after a restart too");
+});
+
+test("signing out while a sign-in's own save is still being written stays signed out, and a save that fails doesn't stop the next one", { timeout: 5_000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "spotify-auth-"));
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saving: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => {
+    saving = resolve;
+  });
+  let moves = 0;
+  const make = () =>
+    createSpotifyAuth({
+      settings,
+      dir,
+      fetcher: standInSpotify(() => grantReply("access-one", "refresh-one")).fetcher,
+      random: counting(),
+      moved: async (from, to) => {
+        moves++;
+        if (moves === 1) {
+          saving();
+          await gate;
+        }
+        if (moves === 2) throw Object.assign(new Error("full"), { code: "ENOSPC" });
+        await rename(from, to);
+      },
+    });
+  const auth = make();
+  const refused = assert.rejects(auth.finishSignIn({ code: "c", state: stateOf(auth.startSignIn().url) }), problem(409, signedOutMeanwhile));
+  await reached;
+  const out = auth.signOut();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  release();
+  await Promise.race([Promise.all([refused, out]), new Promise((_, reject) => setTimeout(() => reject(new Error("the sign-in and the sign-out didn't both finish")), 2_000))]);
+  assert.equal((await auth.status()).signedIn, false);
+  await assert.rejects(readFile(join(dir, tokensFile)), { code: "ENOENT" });
+  await assert.rejects(auth.finishSignIn({ code: "d", state: stateOf(auth.startSignIn().url) }), (error: unknown) => error instanceof SpotifyProblem && error.status === 500);
+  assert.equal((await auth.status()).signedIn, false, "a sign-in that couldn't be saved isn't signed in");
+  assert.deepEqual(await auth.finishSignIn({ code: "e", state: stateOf(auth.startSignIn().url) }), { signedIn: true, scopes: [...spotifyScopes] });
+  assert.equal(JSON.parse(await readFile(join(dir, tokensFile), "utf8")).refreshToken, "refresh-one", "the queue carried on after the failed save");
+  assert.equal((await make().status()).signedIn, true);
 });

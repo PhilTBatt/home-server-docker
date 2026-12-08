@@ -129,7 +129,7 @@ export function createMail(options: MailOptions): Mail {
   const log = options.log ?? (() => undefined);
   const ms = options.ms ?? 8_000;
   let kept: { read: MailRead; until: number; who: string } | null = null;
-  let going: Promise<MailRead> | null = null;
+  let going: { who: string; read: Promise<MailRead> } | null = null;
 
   async function ask(id: GoogleAccountId, url: string): Promise<unknown> {
     for (let attempt = 0; ; attempt += 1) {
@@ -194,12 +194,14 @@ export function createMail(options: MailOptions): Mail {
     async read() {
       const who = (await options.auth.accounts()).map((one) => `${one.id} ${one.signedInAt} ${one.scopes.includes(gmailScope)}`).join(",");
       if (kept === null || kept.until <= now() || kept.who !== who) {
-        if (going === null) {
-          going = fetchAll().finally(() => {
-            going = null;
-          });
+        if (going === null || going.who !== who) {
+          const asking = { who, read: fetchAll() };
+          going = asking;
+          void asking.read.finally(() => {
+            if (going === asking) going = null;
+          }).catch(() => undefined);
         }
-        const read = await going;
+        const read = await going.read;
         const failed = read.source.state !== "ok" || read.accounts.some((one) => one.state !== "ok");
         kept = { read, until: now() + (failed ? mailFailedKeepMs : mailKeepMs), who };
       }

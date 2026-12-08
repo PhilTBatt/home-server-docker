@@ -32,6 +32,8 @@ export function scopesFor(settings: SpotifySettings): string[] {
 }
 
 export const notSignedIn = "Spotify isn't signed in: open the Spotify page on the hub (spotify.html) and sign in";
+export const signedInAgain = "Spotify was signed in again while the old sign-in was being renewed: try again";
+export const signedOutMeanwhile = "Spotify was signed out while the sign-in was finishing, so it stays signed out: sign in again";
 
 export type SpotifySettings = { clientId: string; redirectUri: string; recent?: true };
 
@@ -213,6 +215,7 @@ export type AuthOptions = {
   random?: (size: number) => Buffer;
   log?: SpotifyLog;
   ms?: number;
+  moved?: (from: string, to: string) => Promise<void>;
 };
 
 export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
@@ -225,23 +228,30 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
   const ms = options.ms ?? accountsMs;
   let pending: { state: string; verifier: string; expiresAt: number; who: string } | null = null;
   let saved: SavedSignIn | null = null;
-  let loaded = false;
+  let loading: Promise<void> | null = null;
+  let generation = 0;
   let problem: string | null = null;
   let access: { token: string; expiresAt: number } | null = null;
   let refreshing: Promise<string> | null = null;
+  let filing: Promise<void> = Promise.resolve();
 
-  async function load(): Promise<void> {
-    if (loaded) return;
-    loaded = true;
+  function load(): Promise<void> {
+    loading ??= readSavedFile();
+    return loading;
+  }
+
+  async function readSavedFile(): Promise<void> {
+    const started = generation;
     let text: string;
     try {
       text = await readFile(file, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      if (started !== generation || (error as NodeJS.ErrnoException).code === "ENOENT") return;
       problem = `The saved sign-in, spotify/${tokensFile}, couldn't be read, so sign in again`;
       log(`spotify: the saved sign-in couldn't be read (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`);
       return;
     }
+    if (started !== generation) return;
     saved = readSaved(text);
     if (saved === null) {
       problem = `The saved sign-in, spotify/${tokensFile}, isn't one the hub wrote, so sign in again`;
@@ -251,12 +261,21 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
     log(`spotify: the saved sign-in was read, with ${saved.scopes.length} scopes`);
   }
 
+  function filed<T>(work: () => Promise<T>): Promise<T> {
+    const going = filing.then(work, work);
+    filing = going.then(
+      () => undefined,
+      () => undefined,
+    );
+    return going;
+  }
+
   async function save(next: SavedSignIn): Promise<void> {
     const temporary = `${file}.saving`;
     try {
       await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
       await chmod(temporary, 0o600);
-      await rename(temporary, file);
+      await (options.moved ?? rename)(temporary, file);
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => undefined);
       log(`spotify: the sign-in couldn't be saved (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`);
@@ -271,17 +290,25 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
   async function refresh(): Promise<string> {
     const current = saved;
     if (current === null) throw new SpotifyProblem(409, notSignedIn);
+    const during = generation;
     const started = now();
     const answer = await tokenRequest({ grant_type: "refresh_token", refresh_token: current.refreshToken, client_id: options.settings.clientId });
     const took = Math.round(now() - started);
+    if (during !== generation) {
+      log(`spotify: renewing ended after it was signed ${saved === null ? "out" : "in again"}, so the answer was dropped, after ${took} ms`);
+      throw new SpotifyProblem(409, saved === null ? (problem ?? notSignedIn) : signedInAgain);
+    }
     if (answer.status !== 200) {
       const error = tokenError(answer.body);
       log(`spotify: refreshing the access token was refused with ${answer.status}${error === null ? "" : ` (${error})`} after ${took} ms`);
       if (answer.status === 400 && error === "invalid_grant") {
         saved = null;
-        problem = "Spotify no longer accepts the saved sign-in, so it was removed: sign in again";
-        await rm(file, { force: true }).catch(() => undefined);
-        throw new SpotifyProblem(409, problem);
+        const gone = "Spotify no longer accepts the saved sign-in, so it was removed: sign in again";
+        problem = gone;
+        await filed(async () => {
+          if (during === generation) await rm(file, { force: true }).catch(() => undefined);
+        });
+        throw new SpotifyProblem(409, gone);
       }
       if (answer.status === 429) throw new SpotifyProblem(429, "Spotify asked the hub to wait before signing in again", answer.waitSeconds);
       throw new SpotifyProblem(502, `Spotify refused to renew the sign-in (${answer.status})`);
@@ -295,7 +322,13 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
     const next: SavedSignIn = { refreshToken: grant.refreshToken ?? current.refreshToken, scopes: grant.scopes ?? current.scopes, signedInAt: current.signedInAt, refreshedAt: new Date(now()).toISOString() };
     saved = next;
     log(`spotify: the access token was renewed in ${took} ms, for ${grant.expiresInSeconds} seconds, with ${grant.refreshToken === null ? "the same" : "a new"} refresh token`);
-    await save(next);
+    await filed(async () => {
+      if (during === generation) await save(next);
+    });
+    if (during !== generation) {
+      log(`spotify: it was signed ${saved === null ? "out" : "in again"} while the renewed sign-in was being saved, so the renewal was dropped`);
+      throw new SpotifyProblem(409, saved === null ? (problem ?? notSignedIn) : signedInAgain);
+    }
     return grant.accessToken;
   }
 
@@ -323,6 +356,7 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
         throw new SpotifyProblem(400, `That sign-in was started over ${signInMs / 60_000} minutes ago: start again`);
       }
       pending = null;
+      const during = generation;
       if (answer.error !== undefined) {
         const said = /^[a-z_]{1,40}$/.test(answer.error) ? answer.error : "an error";
         log(`spotify: Spotify answered the sign-in with ${said}`);
@@ -344,11 +378,18 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
       }
       const at = new Date(now()).toISOString();
       const next: SavedSignIn = { refreshToken: grant.refreshToken, scopes: grant.scopes ?? scopesFor(options.settings), signedInAt: at, refreshedAt: null };
-      await save(next);
-      saved = next;
-      loaded = true;
-      problem = null;
-      access = { token: grant.accessToken, expiresAt: now() + grant.expiresInSeconds * 1000 };
+      await filed(async () => {
+        if (during === generation) await save(next);
+        if (during !== generation) {
+          log("spotify: it was signed out while the sign-in was finishing, so the sign-in was dropped");
+          throw new SpotifyProblem(409, signedOutMeanwhile);
+        }
+        generation++;
+        saved = next;
+        loading = Promise.resolve();
+        problem = null;
+        access = { token: grant.accessToken, expiresAt: now() + grant.expiresInSeconds * 1000 };
+      });
       const missing = scopesFor(options.settings).filter((scope) => !next.scopes.includes(scope));
       log(`spotify: signed in after ${took} ms, with ${next.scopes.length} scopes${missing.length === 0 ? "" : `, ${missing.length} of those asked for missing`}`);
       return { signedIn: true, scopes: next.scopes };
@@ -357,11 +398,12 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
     async signOut() {
       await load();
       const had = saved !== null;
+      generation++;
       saved = null;
       access = null;
       pending = null;
       problem = null;
-      await rm(file, { force: true }).catch(() => {
+      await filed(() => rm(file, { force: true })).catch(() => {
         throw new SpotifyProblem(500, `spotify/${tokensFile} couldn't be removed`);
       });
       log(`spotify: signed out${had ? "" : ", though it wasn't signed in"}`);
