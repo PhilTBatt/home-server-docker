@@ -72,7 +72,8 @@ check_lacks() {
 
 fresh() {
   rm -rf "$work/hub" "$work/docker.log" "$work/tmux.log" "$work"/stdin.*
-  mkdir -p "$work/hub/chores/requests" "$work/hub/chores/results" "$work/hub/host"
+  mkdir -p "$work/hub/chores/requests" "$work/hub/chores/results" "$work/hub/host" "$work/hub/api"
+  printf 'CHORES=on\nSESSIONS=on\n' > "$work/hub/api/.env"
   touch "$work/docker.log" "$work/tmux.log"
 }
 
@@ -132,7 +133,7 @@ packages() {
     mkdir -p "$work/hub/$package/src" "$work/hub/$package/node_modules/left-pad" "$work/hub/$package/dist" "$work/hub/$package/data"
     printf '{"name":"%s"}\n' "$package" > "$work/hub/$package/package.json"
     printf 'export const x = 1;\n' > "$work/hub/$package/src/main.ts"
-    printf 'SECRET_TOKEN=fake-not-real-0000\n' > "$work/hub/$package/.env"
+    printf 'SECRET_TOKEN=fake-not-real-0000\nCHORES=on\n' > "$work/hub/$package/.env"
     printf 'SECRET_TOKEN=fake-not-real-1111\n' > "$work/hub/$package/.env.local"
     printf 'SECRET_TOKEN=\n' > "$work/hub/$package/.env.example"
     printf 'fake-not-real-2222\n' > "$work/hub/$package/data/tokens.json"
@@ -599,7 +600,7 @@ done
 fresh
 mkdir -p "$work/hub/api"
 printf 'REMINDERS=off\n' > "$work/elsewhere.env"
-ln -s "$work/elsewhere.env" "$work/hub/api/.env"
+ln -sf "$work/elsewhere.env" "$work/hub/api/.env"
 ask "$id1" switch-on-reminders
 run > /dev/null
 check "api/.env as a link isn't followed" "REMINDERS=off" "$(cat "$work/elsewhere.env")"
@@ -712,6 +713,36 @@ check "a facts file alone is never run or set aside" "$id2.facts" "$(ls -A "$wor
 hub_switches=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  [a-zA-Z]+: "([A-Z_]+)",$/\1/p' | tr '\n' ' ' | sed 's/ $//')
 check "the hub has its switch list" "23" "$(wc -w <<< "$hub_switches" | tr -d ' ')"
 check "and the runner's list is the same, in the same order" "$hub_switches" "$(sed -n -E 's/^switches="([A-Z_ ]+)"$/\1/p' "$script")"
+
+for job in rebuild-api run-tests pull-images image-digests explain session-start-docker; do
+  for env in '' 'CHORES=off\nSESSIONS=on\n' 'SESSIONS=on\n' '#CHORES=on\nSESSIONS=on\n'; do
+    fresh
+    sessions_ok
+    printf "$env" > "$work/hub/api/.env"
+    ask "$id1" "$job"
+    output=$(run)
+    check "$job is refused by the runner itself when api/.env doesn't say CHORES=on ($(printf "$env" | tr '\n' ' ')), so a request left in the folder, or written by an API that hasn't restarted since the switch went off, does nothing" "{\"id\":\"$id1\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"chores are switched off: api/.env doesn't say CHORES=on\",|||" "$(result "$id1" | sed 's/"endedAt.*//')|$(cat "$work/docker.log")|$(cat "$work/tmux.log")|$(ls "$work/hub/chores/requests")"
+    check_has "and the log says why" "request $id1 refused: api/.env doesn't say CHORES=on" "$output"
+  done
+done
+fresh
+rm "$work/hub/api/.env"
+ask "$id1" rebuild-api
+run > /dev/null
+check_has "with no api/.env at all, the same" '"state":"refused","why":"chores are switched off' "$(result "$id1")"
+for env in 'CHORES=on\n' 'CHORES=on\nSESSIONS=off\n'; do
+  fresh
+  sessions_ok
+  printf "$env" > "$work/hub/api/.env"
+  ask "$id1" session-start-docker
+  output=$(run)
+  check "a session job needs SESSIONS=on in api/.env as well ($(printf "$env" | tr '\n' ' '))" "{\"id\":\"$id1\",\"job\":\"session-start-docker\",\"state\":\"refused\",\"why\":\"sessions are switched off: api/.env doesn't say SESSIONS=on\",|" "$(result "$id1" | sed 's/"endedAt.*//')|$(cat "$work/tmux.log")"
+done
+fresh
+printf 'export CHORES = "on"\n' > "$work/hub/api/.env"
+ask "$id1" rebuild-api
+run > /dev/null
+check_has "the line is read the way the lockdown check reads api/.env, so export, spaces and quotes are fine" '"state":"done"' "$(result "$id1")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

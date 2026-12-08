@@ -30,7 +30,12 @@ if ! git merge-base --is-ancestor "$before" "$after"; then
   exit 1
 fi
 
-changed=$(git -c core.quotePath=false diff --name-only --no-renames "$before" "$after")
+unlisted() {
+  echo "Stopped: nothing was changed. Git couldn't list what the update changes ($1), so it can't be checked." >&2
+  exit 1
+}
+
+changed=$(git -c core.quotePath=false diff --name-only --no-renames "$before" "$after") || unlisted "the changed files"
 if grep -q '^"' <<< "$changed" || LC_ALL=C grep -q '[^ -~]' <<< "$changed"; then
   echo "Stopped: nothing was changed. A changed file's name has something other than plain letters, digits, spaces and punctuation in it (a tab, a quote mark git has to escape, an accent or a control character), so it can't be shown safely:"
   LC_ALL=C grep -e '^"' -e '[^ -~]' <<< "$changed" | cat -v | sed 's/^/  /'
@@ -53,8 +58,15 @@ if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)"
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if grep -qx -e 'WALL_PREACT=on' -e 'ROOM_TWIN=on' api/.env 2> /dev/null && git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ ! -d hub/dist ]; }; then steps+=("bash host/hub-build.sh"); fi
 installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-' | grep -v '\.test\.')
-mapfile -t ignored < <(git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A "$before" "$after" | git check-ignore --no-index --stdin)
-links=$(git -c core.quotePath=false diff --raw --no-renames --no-abbrev "$before" "$after" | awk '$2 == "120000" { sub(/^[^\t]*\t/, ""); print }')
+added=$(git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A "$before" "$after") || unlisted "the added files"
+ignored=()
+if [ -n "$added" ]; then
+  kept_out=$(sed 's|^|./|' <<< "$added" | git check-ignore --no-index --stdin)
+  [ $? -le 1 ] || unlisted "the files .gitignore keeps out"
+  [ -z "$kept_out" ] || mapfile -t ignored < <(sed 's|^\./||' <<< "$kept_out")
+fi
+raw=$(git -c core.quotePath=false diff --raw --no-renames --no-abbrev "$before" "$after") || unlisted "the links"
+links=$(awk '$2 == "120000" { sub(/^[^\t]*\t/, ""); print }' <<< "$raw")
 always_on=no
 if tmux -L jarvis has-session -t jarvis 2> /dev/null; then always_on=yes; fi
 

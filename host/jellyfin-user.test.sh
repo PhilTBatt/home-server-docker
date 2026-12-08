@@ -23,6 +23,13 @@ printf '%s' "$BODY" > "$out"
 printf '%s' "$STATUS"
 FAKE
 chmod +x "$work/bin/curl"
+cat > "$work/bin/chmod" <<'FAKE'
+#!/bin/bash
+for last in "$@"; do :; done
+stat -c %a "$last" >> "$CHMOD_LOG"
+exec /bin/chmod "$@"
+FAKE
+/bin/chmod +x "$work/bin/chmod"
 
 passed=0
 failed=0
@@ -49,7 +56,8 @@ run() {
   chmod 600 "$work/.env"
   : > "$work/curl.log"
   : > "$work/stdin"
-  printf 'hub\nsecret "pass\\word\n' | PATH="$work/bin:$PATH" HUB_ENV_FILE="$work/.env" CURL_LOG="$work/curl.log" CURL_STDIN="$work/stdin" STATUS="$status" BODY="$body" bash "$here/jellyfin-user.sh" 2>&1
+  : > "$work/chmod.log"
+  printf 'hub\nsecret "pass\\word\n' | (umask 022 && PATH="$work/bin:$PATH" CHMOD_LOG="$work/chmod.log" HUB_ENV_FILE="$work/.env" CURL_LOG="$work/curl.log" CURL_STDIN="$work/stdin" STATUS="$status" BODY="$body" bash "$here/jellyfin-user.sh") 2>&1
 }
 
 out=$(run 200 "$plain")
@@ -62,6 +70,8 @@ check "the password goes to curl on its input, never as an argument" "0" "$(grep
 check "the password is escaped into the JSON body" '{"Username":"hub","Pw":"secret \"pass\\word"}' "$(cat "$work/stdin")"
 check "it asks Jellyfin on the server's own port, as the Home Hub device" "1" "$(grep -c 'http://127.0.0.1:8096/Users/AuthenticateByName' "$work/curl.log")"
 check "no leftover file is beside api/.env" "0" "$(find "$work" -maxdepth 1 -name '.env.jellyfin-new' | wc -l)"
+check "the new file, which holds every secret in api/.env, is readable by its owner only from the moment it's made, whatever the shell's umask" "600" "$(cat "$work/chmod.log")"
+check "and a copy or half-written .env beside the real one (.env.something) is git-ignored wherever it is, so it can never be committed" "1|0" "$(grep -cx '\.env\.\*' "$here/../.gitignore")|$(git -C "$here/.." ls-files | grep -cE '(^|/)\.env(\.|$)')"
 
 out=$(run 200 "$admin")
 check "an administrator is refused and nothing is saved" "LIBRARY_JELLYFIN_TOKEN=old" "$(grep '^LIBRARY_JELLYFIN' "$work/.env")"

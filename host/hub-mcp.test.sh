@@ -12,6 +12,7 @@ cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$@" > "$DOCKER_ARGS"
 printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_HIDE_OFF=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\nMCP_PAGES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_HIDE_OFF-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" "${MCP_PAGES-unset}" > "$DOCKER_ENV"
+printf 'API_TOKEN=%s\n' "$API_TOKEN" >> "$DOCKER_ENV"
 FAKE
 chmod +x "$work/bin/docker"
 export DOCKER_ARGS="$work/args" DOCKER_ENV="$work/env"
@@ -123,6 +124,10 @@ check "CANVAS_PAGES=on without MCP_CANVAS=on leaves the MCP server's pages off" 
 printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PAGES=on # not quite\nXCANVAS_PAGES=on\n' > "$work/repo/api/.env"
 run > /dev/null
 check "only the exact line CANVAS_PAGES=on counts" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
+
+printf 'API_TOKEN=an-old-one\nAPI_TOKEN=abc=def+/0123==\n' > "$work/repo/api/.env"
+run > /dev/null
+check "a token with equals signs in it reaches the MCP server whole, and the last API_TOKEN line wins" "API_TOKEN=abc=def+/0123==" "$(grep '^API_TOKEN=' "$DOCKER_ENV")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

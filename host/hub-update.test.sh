@@ -732,5 +732,53 @@ check_has "and names it" "GitHub's new commits add files your .gitignore keeps o
   api/.env" "$output"
 check "the merge itself never overwrites an ignored file" "1" "$(grep -c -- 'git merge --ff-only --no-overwrite-ignore --quiet' "$script")"
 
+mkdir "$work/bin-git"
+real_git=$(command -v git)
+cat > "$work/bin-git/git" <<FAKE
+#!/bin/bash
+for word in "\$@"; do
+  if [ "\$word" = diff ]; then
+    count=\$((\$(cat "\$GIT_DIFFS" 2> /dev/null || echo 0) + 1))
+    echo "\$count" > "\$GIT_DIFFS"
+    [ "\$count" = "\$GIT_DIFF_FAILS" ] && exit 128
+  fi
+  if [ "\$word" = check-ignore ] && [ "\$GIT_DIFF_FAILS" = check-ignore ]; then exit 128; fi
+done
+exec "$real_git" "\$@"
+FAKE
+chmod +x "$work/bin-git/git"
+for broken in "1|the changed files" "2|the added files" "check-ignore|the files .gitignore keeps out" "3|the links"; do
+  fresh_repos
+  ln -s /etc/hostname "$work/laptop/api/src/link"
+  printf 'SECRET=theirs\n' > "$work/laptop/api/.env"
+  printf 'api/.env\n' > "$work/laptop/.gitignore"
+  git -C "$work/laptop" add -f api/.env api/src/link .gitignore
+  git -C "$work/laptop" commit -q -m planted > /dev/null
+  git -C "$work/laptop" push -q 2>/dev/null
+  before=$(git -C "$work/server" rev-parse HEAD)
+  rm -f "$work/diffs"
+  output=$(cd "$work/server" && printf 'y\n' | PATH="$work/bin-git:$work/bin:$PATH" GIT_DIFFS="$work/diffs" GIT_DIFF_FAILS="${broken%%|*}" DOCKER_LOG="$work/docker.log" bash host/hub-update.sh 2>&1)
+  check "when git can't list ${broken#*|}, the update stops with nothing changed, even with a yes, where an empty list used to read as nothing to check" "1|$before|0" "$?|$(git -C "$work/server" rev-parse HEAD)|$(wc -l < "$work/docker.log")"
+  check_has "and says which list it couldn't make" "Stopped: nothing was changed. Git couldn't list what the update changes (${broken#*|}), so it can't be checked." "$output"
+done
+
+fresh_repos
+printf 'api/.env\n' > "$work/laptop/.gitignore"
+git -C "$work/laptop" add .gitignore
+git -C "$work/laptop" commit -q -m ignore > /dev/null
+git -C "$work/laptop" push -q 2>/dev/null
+git -C "$work/server" pull -q 2>/dev/null
+printf 'SECRET=mine\n' > "$work/server/api/.env"
+printf 'SECRET=theirs\n' > "$work/laptop/api/.env"
+printf 'x\n' > "$work/laptop/:!docker-compose.yaml"
+git -C "$work/laptop" add -f -- api/.env ':(literal):!docker-compose.yaml'
+git -C "$work/laptop" commit -q -m planted > /dev/null
+git -C "$work/laptop" push -q 2>/dev/null
+before=$(git -C "$work/server" rev-parse HEAD)
+output=$(ANSWERS='y\n' update)
+check "a file named like a git pathspec, added beside one .gitignore keeps out, can't make the check for those give up" "1|$before|SECRET=mine" "$?|$(git -C "$work/server" rev-parse HEAD)|$(cat "$work/server/api/.env")"
+check_has "the kept-out file is still named" "GitHub's new commits add files your .gitignore keeps out, which would replace your own copies (settings like .env):
+  api/.env" "$output"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

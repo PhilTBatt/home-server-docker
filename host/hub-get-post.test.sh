@@ -67,6 +67,12 @@ check "and never calls curl" "no" "$([ -e "$CURL_ARGS" ] && echo yes || echo no)
 output=$(run hub-post.sh phone/find)
 check "hub-post.sh refuses a path without a leading slash, without calling curl" "no" "$([ -e "$CURL_ARGS" ] && echo yes || echo no)"
 
+printf 'API_TOKEN=an-old-one\nALERTS=on\nAPI_TOKEN=abc=def+/0123==\n' > "$work/repo/api/.env"
+run hub-get.sh /health > /dev/null
+check "hub-get.sh sends a token whole when it has equals signs in it (base64 ends with them), and the last API_TOKEN line when there are two, as compose reads the file" "Authorization: Bearer abc=def+/0123==" "$(cat "$CURL_INPUT")"
+run hub-post.sh /phone/find > /dev/null
+check "hub-post.sh does the same" "Authorization: Bearer abc=def+/0123==" "$(cat "$CURL_INPUT")"
+
 printf 'ALERTS=on\n' > "$work/repo/api/.env"
 output=$(run hub-get.sh /health)
 check "hub-get.sh with no token says so" "No API_TOKEN found in api/.env. Run this from ~/docker." "$output"

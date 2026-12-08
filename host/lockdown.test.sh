@@ -173,11 +173,28 @@ check_lacks "the token is never on curl's command line" "test-token-123" "$(cat 
 mkdir -p "$work/hub/chores/requests" "$work/hub/chores/results" "$work/hub/api" "$work/home"
 printf 'API_TOKEN=test-token-123\nLOCKDOWN=on\n' > "$work/hub/api/.env"
 printf 'run-tests\n' > "$work/hub/chores/requests/0123456789abcdef.job"
+cat > "$work/bin/sleep" <<'FAKE'
+#!/bin/bash
+echo "sleep $*" >> "$SLEEP_LOG"
+FAKE
+chmod +x "$work/bin/sleep"
+export SLEEP_LOG="$work/sleep.log"
+: > "$SLEEP_LOG"
+unsure_line="home-hub-runner: the hub couldn't say it isn't locked down, so no chore runs and the requests are left as they are; waiting 15 seconds before ending, so systemd doesn't start this over and over while a request waits"
+out=$(PATH="$work/bin:$PATH" LOG="$work/log" HOME="$work/home" HOME_HUB_DIR="$work/hub" LOCK_FAIL=1 bash "$here/runner.sh" 2>&1)
+check "a hub that can't say counts as locked: the runner runs no chore" "$unsure_line" "$out"
+check "and leaves the request, since the API may only be restarting" "0123456789abcdef.job" "$(ls -A "$work/hub/chores/requests")"
+check "and writes no result" "" "$(ls "$work/hub/chores/results" | grep -v '^\.lock$')"
+check "it waits before ending: the path unit starts the runner again at once while a request is there, and five quick starts would stop the unit watching for good" "sleep 15" "$(cat "$SLEEP_LOG")"
+check "an answer it can't read is the same" "$unsure_line" "$(PATH="$work/bin:$PATH" LOG="$work/log" HOME="$work/home" HOME_HUB_DIR="$work/hub" LOCK_REPLY='{"error":"Lockdown is switched off"}' bash "$here/runner.sh" 2>&1)"
+: > "$SLEEP_LOG"
+printf 'not a request\n' > "$work/hub/chores/requests/notes.job"
 out=$(PATH="$work/bin:$PATH" LOG="$work/log" HOME="$work/home" HOME_HUB_DIR="$work/hub" LOCK_REPLY="$locked_reply" bash "$here/runner.sh" 2>&1)
-check "while locked down the runner runs no chore" "home-hub-runner: the hub is locked down, or couldn't say it isn't, so no chore runs and the requests are left as they are" "$out"
-check "and leaves the request" "0123456789abcdef.job" "$(ls "$work/hub/chores/requests")"
-check "and writes no result" "" "$(ls "$work/hub/chores/results")"
-check "a hub that can't say counts as locked" "home-hub-runner: the hub is locked down, or couldn't say it isn't, so no chore runs and the requests are left as they are" "$(PATH="$work/bin:$PATH" LOG="$work/log" HOME="$work/home" HOME_HUB_DIR="$work/hub" LOCK_FAIL=1 bash "$here/runner.sh" 2>&1)"
+check "while locked down the runner runs no chore" "home-hub-runner: the hub is locked down, so no chore runs: 1 waiting request(s) were held, as the API holds them on a lock, and won't run later" "$out"
+check "a request that slipped in as the lock went on is held under the name the API gives held ones, which nothing picks up, and anything else is left" ".held-0123456789abcdef notes.job" "$(ls -A "$work/hub/chores/requests" | tr '\n' ' ' | sed 's/ $//')"
+check "and writes no result" "" "$(ls "$work/hub/chores/results" | grep -v '^\.lock$')"
+check "and waits too" "sleep 15" "$(cat "$SLEEP_LOG")"
+rm -f "$work/hub/chores/requests/notes.job"
 printf 'API_TOKEN=test-token-123\nLOCKDOWN=off\n' > "$work/hub/api/.env"
 out=$(PATH="$work/bin:$PATH" LOG="$work/log" HOME="$work/home" HOME_HUB_DIR="$work/hub" LOCK_REPLY="$locked_reply" bash "$here/runner.sh" 2>&1)
 check_lacks "with LOCKDOWN off the runner goes on as before" "locked down" "$out"

@@ -246,6 +246,12 @@ for args in "sound" "chat" "sound-test extra" "--help" "piper" "piper-voice extr
 done
 
 fresh
+printf 'API_TOKEN=an-old-one\nAPI_TOKEN=abc=def+/0123==\n' > "$work/repo/api/.env"
+run > /dev/null
+check "a token with equals signs in it reaches Jarvis whole, and the last API_TOKEN line wins" \
+  "docker compose run --rm -e API_TOKEN jarvis | card= group= token=abc=def+/0123==" "$(cat "$work/docker.log")"
+
+fresh
 output=$(run)
 check "with no argument, Jarvis starts as before, with the token, and no sound file or build" \
   "docker compose run --rm -e API_TOKEN jarvis | card= group= token=hub-test-token" "$(cat "$work/docker.log")"

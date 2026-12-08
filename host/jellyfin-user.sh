@@ -80,7 +80,7 @@ grep -v -e '^LIBRARY_JELLYFIN_TOKEN=' -e '^LIBRARY_JELLYFIN_USER=' "$env_file" >
 printf 'LIBRARY_JELLYFIN_USER=%s\nLIBRARY_JELLYFIN_TOKEN=%s\n' "$user" "$token" >> "$work/env"
 token=""
 next="$env_file.jellyfin-new"
-cat "$work/env" > "$next" && chmod --reference="$env_file" "$next" && mv "$next" "$env_file" || {
+(umask 077 && cat "$work/env" > "$next") && chmod --reference="$env_file" "$next" && mv "$next" "$env_file" || {
   rm -f "$next"
   echo "Couldn't write api/.env, so nothing was saved." >&2
   exit 1

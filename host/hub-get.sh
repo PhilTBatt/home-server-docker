@@ -10,7 +10,7 @@ case "$path" in
     ;;
 esac
 
-token=$(grep '^API_TOKEN=' api/.env | cut -d= -f2)
+token=$(grep '^API_TOKEN=' api/.env | tail -n 1 | cut -d= -f2-)
 if [ -z "$token" ]; then
   echo "No API_TOKEN found in api/.env. Run this from ~/docker." >&2
   exit 1

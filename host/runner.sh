@@ -20,14 +20,27 @@ setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
 
-locked_down() {
+lock_state() {
   local key reply
-  [ "$(setting LOCKDOWN "$hub/api/.env")" = on ] || return 1
+  [ "$(setting LOCKDOWN "$hub/api/.env")" = on ] || { echo open; return; }
   key=$(setting API_TOKEN "$hub/api/.env")
-  [ -n "$key" ] || return 0
-  reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/lockdown" 2> /dev/null) || return 0
-  [[ "$reply" == *'"locked":false'* ]] && return 1
-  return 0
+  [ -n "$key" ] || { echo unsure; return; }
+  reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/lockdown" 2> /dev/null) || { echo unsure; return; }
+  case "$reply" in
+    *'"locked":false'*) echo open ;;
+    *'"locked":true'*) echo locked ;;
+    *) echo unsure ;;
+  esac
+}
+
+hold_waiting() {
+  local entry name held=0
+  shopt -s nullglob
+  for entry in "$requests"/*.job; do
+    name="${entry##*/}"
+    if [[ "$name" =~ ^[0-9a-f]{16}\.job$ ]] && [ -f "$entry" ] && [ ! -L "$entry" ] && mv -T -- "$entry" "$requests/.held-${name%.job}" 2> /dev/null; then held=$((held + 1)); fi
+  done
+  echo "$held"
 }
 
 now() {
@@ -397,6 +410,16 @@ handle() {
     say "request $id refused: a session that isn't in the settings"
     return
   fi
+  if ! [[ "$job" =~ ^(switch-(on|off)|update)- ]] && [ "$(setting CHORES "$hub/api/.env")" != on ]; then
+    write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"chores are switched off: api/.env doesn't say CHORES=on\",\"endedAt\":\"$(now)\"}"
+    say "request $id refused: api/.env doesn't say CHORES=on"
+    return
+  fi
+  if [[ "$job" =~ ^session- ]] && [ "$(setting SESSIONS "$hub/api/.env")" != on ]; then
+    write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"sessions are switched off: api/.env doesn't say SESSIONS=on\",\"endedAt\":\"$(now)\"}"
+    say "request $id refused: api/.env doesn't say SESSIONS=on"
+    return
+  fi
   started=$(now)
   start_seconds=$(date +%s)
   write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"running\",\"startedAt\":\"$started\",\"limitSeconds\":$limit}"
@@ -432,10 +455,19 @@ if ! flock -n 9; then
   exit 0
 fi
 
-if locked_down; then
-  say "the hub is locked down, or couldn't say it isn't, so no chore runs and the requests are left as they are"
-  exit 0
-fi
+wait_seconds="${HOME_HUB_RUNNER_WAIT:-15}"
+case "$(lock_state)" in
+  locked)
+    say "the hub is locked down, so no chore runs: $(hold_waiting) waiting request(s) were held, as the API holds them on a lock, and won't run later"
+    sleep "$wait_seconds"
+    exit 0
+    ;;
+  unsure)
+    say "the hub couldn't say it isn't locked down, so no chore runs and the requests are left as they are; waiting $wait_seconds seconds before ending, so systemd doesn't start this over and over while a request waits"
+    sleep "$wait_seconds"
+    exit 0
+    ;;
+esac
 
 shopt -s nullglob
 count=0
