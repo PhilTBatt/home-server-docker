@@ -128,6 +128,7 @@ export type WallSettings = {
   preact?: true;
   pageSets?: true;
   folders?: true;
+  trackpad?: true;
   morningR9?: true;
   leaveR9?: true;
   devicesR9?: true;
@@ -546,6 +547,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.pageSets === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_PAGE_SETS (on needs WALL=on and WALL_PREACT=on too)");
   if (readChoice("WALL_FOLDERS", ["off", "on"] as const, false) === "on") wall.folders = true;
   if (wall.folders === true && !features.wall) notAllowed.push("WALL_FOLDERS (on needs WALL=on too)");
+  if (readChoice("WALL_TRACKPAD", ["off", "on"] as const, false) === "on") wall.trackpad = true;
+  if (wall.trackpad === true && !features.wall) notAllowed.push("WALL_TRACKPAD (on needs WALL=on too)");
   if (readChoice("WALL_MORNING_R9", ["off", "on"] as const, false) === "on") wall.morningR9 = true;
   if (wall.morningR9 === true && wall.preact !== true) notAllowed.push("WALL_MORNING_R9 (on needs WALL_PREACT=on too)");
   if (readChoice("WALL_LEAVE_R9", ["off", "on"] as const, false) === "on") wall.leaveR9 = true;

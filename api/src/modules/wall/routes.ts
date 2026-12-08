@@ -4,7 +4,9 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow, type PageBy } from "./pages.js";
+import { atTheTop, moveCallers, movePhrases, moveShape, nothingBeside, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
+import { notSwiped } from "../wand/wand.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
@@ -244,32 +246,31 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return reply.code(answer.code).send(answer.body);
   });
 
-  app.post("/page", { bodyLimit }, async (request, reply) => {
-    const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
+  const openAsked = async (body: Record<string, unknown>): Promise<{ code: number; body: { error: string } | { open: string; seconds: number } }> => {
     const keptId = options.built !== undefined && typeof body.page === "string" && (keptIds as readonly string[]).includes(body.page) ? body.page : null;
     const projectRef: ProjectRef | null = options.projectPages === undefined ? null : typeof body.page === "string" && (projectPageIds as readonly string[]).includes(body.page) ? { id: body.page } : body.page === "projects" && typeof body.project === "string" ? { name: body.project } : null;
     const folder = options.folders !== undefined && isFolderId(body.page) ? body.page : null;
-    if (keptId === null && projectRef === null && folder === null && !isPageId(body.page)) return reply.code(400).send(noSuchPage);
-    if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
-    if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return reply.code(400).send(pageSecondsWrong);
+    if (keptId === null && projectRef === null && folder === null && !isPageId(body.page)) return { code: 400, body: noSuchPage };
+    if (!isPageBy(body.by)) return { code: 400, body: pageByWrong };
+    if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return { code: 400, body: pageSecondsWrong };
     const seconds = body.seconds === undefined ? pageShownMs / 1000 : (body.seconds as number);
     const page = keptId !== null ? "built" : projectRef !== null ? "projects" : folder !== null ? "pages" : (body.page as string);
     if (cardOnlyPages.includes(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "card only" } }, "a page that only a card opens wasn't opened by name");
-      return reply.code(409).send(pageByCardOnly);
+      return { code: 409, body: pageByCardOnly };
     }
     if (switchedOffPage(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
-      return reply.code(404).send(pageSwitchedOff);
+      return { code: 404, body: pageSwitchedOff };
     }
     if (hidden(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
-      return reply.code(403).send(privateInGuest);
+      return { code: 403, body: privateInGuest };
     }
-    if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return reply.code(400).send(noSuchPage);
+    if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return { code: 400, body: noSuchPage };
     if (projectRef !== null && !(options.projectPages as ProjectPages).open(projectRef)) {
       app.log.info({ page: { id: page, by: body.by, refused: "not a project" } }, "a project's page wasn't opened on the wall");
-      return reply.code(400).send(notAProject);
+      return { code: 400, body: notAProject };
     }
     if (projectRef === null && page === "projects") options.projectPages?.shut();
     show?.takenOver(now());
@@ -277,17 +278,61 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (folder !== null) options.folders?.open(folder, desk.view(now()).opens);
     else if (page === "pages") options.folders?.shut();
     app.log.info({ page: { id: keptId ?? folder ?? page, by: body.by, ...(body.seconds === undefined ? {} : { seconds }), ...(projectRef === null ? {} : { project: true }) } }, "a page was opened on the wall");
-    return { open: keptId ?? folder ?? page, seconds };
+    return { code: 200, body: { open: keptId ?? folder ?? page, seconds } };
+  };
+
+  const goBack = (by: PageBy) => {
+    show?.takenOver(now());
+    const was = desk.closePage(now());
+    app.log.info({ page: { by, wasOpen: was } }, "the wall was sent back to its main page");
+    return was;
+  };
+
+  app.post("/page", { bodyLimit }, async (request, reply) => {
+    const answer = await openAsked(typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {});
+    return reply.code(answer.code).send(answer.body);
   });
 
   app.post("/page/back", { bodyLimit }, async (request, reply) => {
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
-    show?.takenOver(now());
-    const was = desk.closePage(now());
-    app.log.info({ page: { by: body.by, wasOpen: was } }, "the wall was sent back to its main page");
-    return { back: was };
+    return { back: goBack(body.by) };
   });
+
+  app.post("/page/move", { bodyLimit }, async (request, reply) => {
+    if (options.settings.trackpad !== true) return reply.code(404).send(trackpadOff);
+    if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(moveCallers);
+    const asked = readMove(request.body);
+    if (asked === null) return reply.code(400).send(moveShape);
+    const phrase = movePhrases[asked.move];
+    if (asked.move === "close") {
+      const was = goBack(asked.by);
+      app.log.info({ move: { do: asked.move, by: asked.by, phrase } }, "the wall's page was moved");
+      return { move: asked.move, phrase, back: was };
+    }
+    const at = now();
+    if (asked.move !== "up") {
+      const stepped = show?.control(asked.move === "next" ? "next" : "back", hidden, at) ?? null;
+      if (stepped !== null) {
+        app.log.info({ move: { do: asked.move, by: asked.by, phrase, show: true } }, "the wall's page was moved");
+        return stepped === "ended" ? { move: asked.move, phrase, ended: true } : { move: asked.move, phrase, show: stepped };
+      }
+    }
+    const view = desk.view(at);
+    const open = view.page === null || view.page.ageMs >= shownMsOf(view.page) || hidden(view.page.id) ? null : view.page.id;
+    const level = { open, folder: open === "pages" ? (options.folders?.opened(view.opens) ?? null) : null };
+    const foldersOn = options.folders !== undefined;
+    const canShow = (id: string) => !notSwiped.includes(id) && !cardOnlyPages.includes(id) && !switchedOffPage(id) && !hidden(id);
+    const target = asked.move === "up" ? upTarget(level, foldersOn) : sideTarget(level, asked.move, foldersOn, canShow);
+    if (target === "nothing") return reply.code(409).send(nothingOpen);
+    if (target === "top") return reply.code(409).send(atTheTop);
+    if (target === null) return reply.code(409).send(nothingBeside);
+    const answer = await openAsked({ page: target, by: asked.by });
+    if (!("open" in answer.body)) return reply.code(answer.code).send(answer.body);
+    app.log.info({ move: { do: asked.move, by: asked.by, phrase, open: answer.body.open } }, "the wall's page was moved");
+    return { move: asked.move, phrase, open: answer.body.open, seconds: answer.body.seconds, title: titleOfTarget(answer.body.open) };
+  });
+
 
   app.get("/sets", quiet, async (_request, reply) => {
     if (show === undefined) return reply.code(404).send(setsOff);

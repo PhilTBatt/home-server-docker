@@ -1,5 +1,5 @@
 import { misheardIn, misheardWords } from "./hearing.js";
-import { backWords, codeWordIn, dateWords, explainWords, foundWords, keepWords, neverMindWords, phoneFoundIn, phoneWords, pointedWords, projectorOffWords, projectorOnWords, questionWords, serverWords, timeWords, trainWords, type CodeWord, type WallPageList } from "./code-words.js";
+import { backWords, upLevelWords, codeWordIn, dateWords, explainWords, foundWords, keepWords, neverMindWords, phoneFoundIn, phoneWords, pointedWords, projectorOffWords, projectorOnWords, questionWords, serverWords, timeWords, trainWords, type CodeWord, type WallPageList } from "./code-words.js";
 import { goOnWords, nextWords, pauseWords, previousWords, stayWords, stopWords as showStopWords, type ShowControl } from "./show-words.js";
 import { fasterWords, letGoWords, loopWords, pinWordIn, slowerWords, type PinWord } from "./pin-words.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
@@ -63,7 +63,7 @@ export const examplePages: WallPageList = Object.assign(
 
 const yes = (kind: string, found: boolean): Caught | null => (found ? { kind } : null);
 const named = (word: string | null): Caught | null => (word === null ? null : { kind: word });
-const codeWordOf = (said: string): CodeWord | null => codeWordIn(said, true, true, true, examplePages, true, true);
+const codeWordOf = (said: string): CodeWord | null => codeWordIn(said, true, true, true, examplePages, true, true, true);
 const modesTried: readonly Mode[] = ["normal", "bedtime"];
 
 function chainable(part: string): boolean {
@@ -102,7 +102,7 @@ export const matchers = {
   "pageMode.startIn": { run: (said) => { const found = pageModeStartIn(said); return found === null ? null : { kind: "start", topic: found.topic }; }, kinds: { start: true } },
   codeWordIn: {
     run: (said) => codeWordOf(said),
-    kinds: { note: true, phone: true, projector: true, page: true, "keep page": true, "forget page": true, back: true, pointed: true, "never mind": true, trains: true, server: true, explain: true, "stop listening": true, questions: true, time: true, date: true, "look up": true, dogs: true, slideshow: true, "show control": true } satisfies Record<CodeWord["kind"], boolean>,
+    kinds: { note: true, phone: true, projector: true, page: true, "keep page": true, "forget page": true, back: true, pointed: true, "never mind": true, trains: true, server: true, explain: true, "stop listening": true, questions: true, time: true, date: true, "look up": true, dogs: true, slideshow: true, "show control": true, "page move": true } satisfies Record<CodeWord["kind"], boolean>,
   },
   moreOf: { run: (said) => moreWordIn(said, { pages: examplePages, music: true }), kinds: { "page for": true, music: true, volume: true, set: false } satisfies Record<MoreWord["kind"], boolean> },
   teachIn: { run: (said) => yes("yes", teachIn(said)), kinds: { yes: true } },
@@ -187,6 +187,7 @@ export const phrases: readonly Phrase[] = [
   { id: "keep-page", matcher: "codeWordIn", kind: "keep page", does: "keep the page he made", says: keepWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL_BUILT_PAGES"] },
   { id: "forget-page", matcher: "codeWordIn", kind: "forget page", does: "forget a page he kept", says: ["forget the tomorrow page"], parts: "forget the [kept page's name] page", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL_BUILT_PAGES"] },
   { id: "back", matcher: "codeWordIn", kind: "back", does: "close the page on the wall", says: backWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL"] },
+  { id: "up-a-level", matcher: "codeWordIn", kind: "page move", is: { move: "up" }, does: "go up a level on the wall: from a page to its folder, from a folder to every page", says: upLevelWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PAGE_MOVES", "JARVIS_WALL_PAGES"], hub: ["WALL", "WALL_TRACKPAD"] },
   { id: "open-that", matcher: "codeWordIn", kind: "pointed", does: "open what the phone's wand points at", says: pointedWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PAGES"], hub: ["WALL"] },
   { id: "not-now", matcher: "snoozeWordOf", kind: "not now", does: "say what he just said by himself again in 30 minutes", says: ["not now", "tell me later", "remind me later"], when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: ["JARVIS_SNOOZE"] },
   { id: "again-in", matcher: "snoozeWordOf", kind: "again in", does: "say what he just said by himself again later", says: ["again in an hour", "say that again in 20 minutes", "tell me in half an hour"], parts: "again in [up to 4 hours]", when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: ["JARVIS_SNOOZE"] },
@@ -243,7 +244,7 @@ export function phrasesNow(switches: Readonly<Record<string, string>>, list: rea
     .filter((phrase) => phrase.switches.every((name) => isOn(switches, name)))
     .map((phrase): PhraseView => {
       const way = phrase.phone === "asks first" || phrase.phone === "says why" ? (phoneWords ? phrase.phone : null) : phone ? phrase.phone : null;
-      return { id: phrase.id, does: phrase.does, says: [...phrase.says], parts: phrase.parts ?? null, room, phone: way, typed: phrase.typed, when: phrase.when ?? null, switches: [...phrase.switches], hub: [...(phrase.hub ?? [])] };
+      return { id: phrase.id, does: phrase.does, says: [...phrase.says], parts: phrase.parts ?? null, room, phone: way, typed: phrase.typed, when: (phrase.id === "show-next" || phrase.id === "show-back") && isOn(switches, "JARVIS_PAGE_MOVES") ? null : (phrase.when ?? null), switches: [...phrase.switches], hub: [...(phrase.hub ?? [])] };
     })
     .filter((view) => view.room || (view.phone !== null && view.phone !== "to Claude") || view.typed === "his code");
 }

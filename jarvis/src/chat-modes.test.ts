@@ -122,7 +122,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -175,7 +175,7 @@ function modeChat(options: { sets?: { running: boolean }; built?: boolean; wandO
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0 } }),
     codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), { say: "Good, I've stopped it ringing." }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
-    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), himself: options.himself === true } }),
+    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), ...(options.moves === true ? { move: async (move: string) => (phone.push(`move ${move}`), { say: move === "up" ? "Your day." : "The weather." }) } : {}), himself: options.himself === true } }),
     trains: {
       events: trainEvents.items,
       take() {
@@ -1759,4 +1759,42 @@ test("with it on, a typed line isn't something heard: you misheard me after one 
   await chat.say("You misheard me.");
   assert.equal(chat.spoken.at(-1), misheardSay, "a typed command that isn't sent to Claude leaves the question before it droppable");
   await chat.end();
+});
+
+test("with JARVIS_PAGE_MOVES off, next page with no slideshow still goes to Claude, previous page still closes the page, and up a level is just words for Claude", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, pages: true, sets: { running: false } });
+  await chat.say("Next page.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Next page."), "Claude's, as before");
+  await chat.say("Previous page.");
+  assert.deepEqual(chat.phone.slice(-2), ["control back", "back"], "closes the page, as before");
+  await chat.say("Up a level.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Up a level."));
+  assert.ok(!chat.phone.some((one) => one.startsWith("move ")));
+});
+
+test("with JARVIS_PAGE_MOVES on, next page and previous page move the wall when no slideshow runs, up a level goes up, a running slideshow keeps its own controls, and a guest moves nothing", { timeout: 5_000 }, async () => {
+  const sets = { running: false };
+  const chat = modeChat({ modes: true, pages: true, sets, moves: true });
+  await chat.say("Next page.");
+  await chat.say("Previous page.");
+  await chat.say("Hey Jarvis, go up a level please.");
+  assert.deepEqual(chat.phone, ["control next", "move next", "control back", "move previous", "move up"]);
+  assert.deepEqual(chat.asked, [], "none reaches Claude");
+  assert.deepEqual(chat.spoken.slice(-3), ["The weather.", "The weather.", "Your day."]);
+  await chat.say("Up a level?");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Up a level?"), "a question isn't the code word");
+  sets.running = true;
+  await chat.say("Next page.");
+  assert.deepEqual(chat.phone.slice(-1), ["control next"], "while a show runs it steps the show and nothing else is sent");
+  sets.running = false;
+  await chat.say("Pause.");
+  assert.ok(!chat.phone.slice(-1)[0].startsWith("move "), "only next and previous become moves");
+  await chat.type("up a level");
+  assert.equal(chat.phone.filter((one) => one === "move up").length, 1, "typed words are never code words");
+  await chat.type("/guest");
+  const before = chat.phone.length;
+  await chat.say("Up a level.");
+  assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0, "a guest's chat moves nothing");
+  await chat.say("Next page.");
+  assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0);
 });

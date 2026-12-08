@@ -84,6 +84,7 @@ const codeWordDoings: Partial<Record<CodeWord["kind"], string>> = {
   "keep page": "keep this page",
   "forget page": "forget that page",
   back: "go back to the wall's main page",
+  "page move": "go up a level on the wall",
   pointed: "open what the wall's pointer is on",
   "never mind": "stop what I'm doing",
   trains: "read your trains",

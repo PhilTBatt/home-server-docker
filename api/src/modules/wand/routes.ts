@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { hiddenNow, openOnlyPages, pageShownMs, shownMsOf, wallPages } from "../wall/pages.js";
 import { privateInGuest, readPageDetails } from "../wall/routes.js";
-import { createWand, nextPage, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
+import { createWand, nextPage, notSwiped, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
 export const wandOff = { error: "The wand is switched off" };
 export const tooManyMoves = { error: "Too many moves: at most 60 a second" };
@@ -11,7 +11,7 @@ export const afterWrong = { error: "after must be -1 or a whole number, the seq 
 export const screenWrong = { error: "screen must be 1 to 16 lower-case letters and digits" };
 export const nothingToTake = { error: "Nothing is pointed at or open on the wall to take" };
 export const noPageToSwipe = { error: "There's no page the wall can show just now" };
-export const notSwiped: readonly string[] = ["built"];
+export { notSwiped };
 export const nextWaitMs = 20_000;
 export const tallyMs = 60_000;
 export const moveBodyLimit = 256;

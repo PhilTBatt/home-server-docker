@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport } from "./code-words.js";
+import { mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
 
 const stillOpen = new Set<() => unknown>();
 
@@ -825,4 +825,40 @@ test("a bare Hey Jarvis, however Whisper writes it, is only being addressed; any
 test("stop finding my phone and the other ways to say stop the ring count as found it, so the ring stops without the exact words", () => {
   for (const said of ["Stop finding my phone.", "Stop the ringing", "Jarvis, stop my phone ringing", "make it stop ringing", "Stop the phone."]) assert.equal(phoneFoundIn(said), true, said);
   for (const said of ["Stop.", "Stop the music", "Is my phone ringing?"]) assert.equal(phoneFoundIn(said), false, said);
+});
+
+test("up a level is a code word only when page moves are on, with the usual words round it, and never as a question", () => {
+  const on = (said: string) => codeWordIn(said, true, true, true, pages, true, true, true);
+  for (const words of upLevelWords) {
+    assert.deepEqual(on(words), { kind: "page move", move: "up" }, words);
+    assert.deepEqual(on(`Hey Jarvis, ${words} please.`), { kind: "page move", move: "up" }, words);
+    assert.notDeepEqual(codeWordIn(words, true, true, true, pages, true, true), { kind: "page move", move: "up" }, `${words} with moves off`);
+    assert.equal(codeWordIn(words, true, true, true, null, true, true, true), null, "with no pages listed there's no wall to move");
+  }
+  assert.equal(on("Up a level?"), null);
+  for (const other of ["turn it up", "up", "level up", "go up", "back", "what level are we on"]) assert.notDeepEqual(on(other), { kind: "page move", move: "up" }, other);
+  assert.deepEqual(on("back"), { kind: "back" }, "back is still back");
+});
+
+test("a move asks the hub's one route and says the page's title, or plainly why not", async () => {
+  const hub = await standInHub(() => ({ status: 200, body: { move: "next", phrase: "show-next", open: "weather", seconds: 120, title: "The weather" } }));
+  assert.deepEqual(await movePage(token, "next", signal, hub.url), { say: "The weather." });
+  assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization, one.body]), [["POST", "/wall/page/move", `Bearer ${token}`, JSON.stringify({ move: "next", by: "words" })]]);
+  const bare = await standInHub(() => ({ status: 200, body: { move: "up", open: "pages" } }));
+  assert.deepEqual([await movePage(token, "up", signal, bare.url), await movePage(token, "previous", signal, bare.url)], [{ say: "Up a level." }, { say: "Done." }]);
+  const long = await standInHub(() => ({ status: 200, body: { title: "x".repeat(61) } }));
+  assert.deepEqual(await movePage(token, "up", signal, long.url), { say: "Up a level." }, "a title too long to be one isn't said");
+  const ended = await standInHub(() => ({ status: 200, body: { ended: true } }));
+  assert.deepEqual(await movePage(token, "next", signal, ended.url), { say: "That was the last one, back to the main page." });
+  const top = await standInHub(() => ({ status: 409, body: { error: "That's the top" } }));
+  assert.deepEqual([await movePage(token, "up", signal, top.url), await movePage(token, "next", signal, top.url)], [{ say: "That's as far up as it goes." }, { say: "There's nothing beside this one." }]);
+  const guarded = await standInHub(() => ({ status: 403, body: { error: "That page is private" } }));
+  assert.deepEqual(await movePage(token, "up", signal, guarded.url), { say: pagePrivateSay });
+  const off = await standInHub(() => ({ status: 404, body: { error: "The trackpad is switched off: set WALL_TRACKPAD to on in api/.env" } }));
+  assert.deepEqual(await movePage(token, "up", signal, off.url), { say: "I couldn't move the wall.", note: "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub" });
+  const wallOff = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
+  assert.deepEqual(await movePage(token, "up", signal, wallOff.url), { say: "I couldn't move the wall.", note: "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub" });
+  assert.deepEqual(await movePage(null, "up", signal, hub.url), { say: "I couldn't move the wall.", note: hubOffNote });
+  const gone = await movePage(token, "up", signal, "http://127.0.0.1:9");
+  assert.match(gone.note ?? "", /^couldn't reach the hub: /);
 });

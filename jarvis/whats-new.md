@@ -55,3 +55,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-08 JARVIS_CAREFUL_HEARING: I no longer answer a lone "oh" or a cough, I stay quiet when it's plainly the TV, and if I get you wrong, say "you misheard me" and I'll drop it.
 - 2026-12-08 JARVIS_FRESH_CHAT: When you next speak to me after a long quiet spell, I start a fresh chat first, so last night doesn't follow you into the morning. I only count the quiet since I was last started.
 - 2026-12-08 JARVIS_WALL_PAGES: Share a link or some words to the hub from any app on your phone, then say show me what I shared, or show me the things to print.
+- 2026-12-08: Your phone has a Switches page with every switch in categories you can search, if SETTINGS is on, and with SETTINGS_FLIP on a button there flips one after you say yes.
+- 2026-12-08: Your phone has a Settings page that says how things are set up and where each is changed, if SETTINGS_GENERAL is on.
+- 2026-12-08 JARVIS_PAGE_MOVES: Say "up a level" to go from a page on the wall to its folder, and "next page" or "previous page" to move along. The trackpad on your phone does the same with a swipe.

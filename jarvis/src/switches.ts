@@ -103,6 +103,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_VOICE_MORE: onOff(config.voiceMore === true),
     JARVIS_TVS: onOff(config.tvs === true),
     JARVIS_WALL_PINS: onOff(config.wallPins === true),
+    JARVIS_PAGE_MOVES: onOff(config.pageMoves === true),
     JARVIS_THAT: onOff(config.that === true),
     JARVIS_LOCKDOWN: onOff(config.lockdown === true),
     JARVIS_DECKBUILDER: onOff(config.deckbuilder === true),

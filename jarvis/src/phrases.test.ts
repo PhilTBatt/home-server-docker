@@ -77,7 +77,7 @@ test("phoneWordOf checks its matchers in the same order as the room does", () =>
 
 test("each code word's phone way agrees with what the phone does with it", () => {
   for (const phrase of phrases.filter((one) => one.matcher === "codeWordIn" || one.matcher === "spokenModeWord")) {
-    const word = phrase.matcher === "codeWordIn" ? codeWordIn(phrase.says[0], true, true, true, examplePages, true, true) : modeWordIn(phrase.says[0], phrase.id === "im-back" || phrase.id === "awake" ? "bedtime" : "normal", true);
+    const word = phrase.matcher === "codeWordIn" ? codeWordIn(phrase.says[0], true, true, true, examplePages, true, true, true) : modeWordIn(phrase.says[0], phrase.id === "im-back" || phrase.id === "awake" ? "bedtime" : "normal", true);
     assert.ok(word !== null, phrase.id);
     const done = phrase.matcher === "codeWordIn" ? codeWordDoes(word as CodeWord) : modeDoes(word as Parameters<typeof modeDoes>[0]);
     const way = word.kind === "look up" ? "to Claude" : "not" in done ? "says why" : "asks first";
@@ -151,4 +151,46 @@ test("Jarvis tells the hub the list at start and again later, says once when it 
   assert.equal(teller.told(), true);
   assert.deepEqual(sent[0], shown);
   assert.equal(notes.at(-1), "told the hub the list of what you can say");
+});
+
+test("each move the phone's trackpad and the hub can make is tied to a phrase in this list, so swipes and words are one list", () => {
+  const hubMoves = readFileSync(new URL("../../api/src/modules/wall/moves.ts", import.meta.url), "utf8");
+  const tied = [...(/export const movePhrases[^=]*= \{([^}]*)\}/.exec(hubMoves)?.[1] ?? "").matchAll(/(\w+): "([a-z0-9-]+)"/g)].map(([, move, id]) => [move, id]);
+  assert.deepEqual(tied.map(([move]) => move).sort(), ["close", "next", "previous", "up"]);
+  for (const [move, id] of tied) {
+    const phrase = phrases.find((one) => one.id === id);
+    assert.ok(phrase !== undefined, `${move} is tied to ${id}, which isn't a phrase`);
+    assert.ok(phrase.hub?.some((name) => name.startsWith("WALL")), `${id} is a phrase about the wall`);
+  }
+  assert.deepEqual(Object.fromEntries(tied), { next: "show-next", previous: "show-back", up: "up-a-level", close: "back" });
+  const says = (id: string) => phrases.find((one) => one.id === id)?.says ?? [];
+  assert.ok(says("show-next").includes("next page") && says("show-back").includes("previous page") && says("up-a-level").includes("up a level") && says("back").includes("back"), "and the words a person would say for each swipe are in it");
+});
+
+test("with JARVIS_PAGE_MOVES on the list stops saying next and previous only work during a slideshow, and with it off the list is as it was", () => {
+  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], "on"]));
+  const when = (switches: Record<string, string>, id: string) => phrasesNow(switches).find((one) => one.id === id)?.when;
+  assert.deepEqual([when(all, "show-next"), when(all, "show-back"), when(all, "show-pause")], [null, null, "while a slideshow is on the wall"]);
+  const off = { ...all, JARVIS_PAGE_MOVES: "off" };
+  assert.deepEqual([when(off, "show-next"), when(off, "show-back")], ["while a slideshow is on the wall", "while a slideshow is on the wall"]);
+  assert.equal(phrasesNow(off).some((one) => one.id === "up-a-level"), false);
+  assert.equal(phrasesNow(all).some((one) => one.id === "up-a-level"), true);
+});
+
+test("every line the phone's Settings page tells Phil to say is one Jarvis takes, so the page never teaches words that do nothing", () => {
+  const page = readFileSync(new URL("../../api/src/modules/settings/general.ts", import.meta.url), "utf8").replace(/\\'/g, "'");
+  const taught: [string, MatcherName, string][] = [
+    ["set your volume to 60", "volumeWordIn", "set"],
+    ["alarm volume 40", "volumeWordIn", "set"],
+    ["set the reminders volume to 30", "volumeWordIn", "set"],
+    ["what's your volume", "volumeWordIn", "tell"],
+    ["I'm going in tomorrow", "officeWordIn", "office"],
+    ["I'm working from home today", "officeWordIn", "home"],
+  ];
+  for (const [say, matcher, kind] of taught) {
+    assert.ok(page.includes(say), `the Settings page no longer says "${say}": take it off this list`);
+    assert.equal(matchers[matcher].run(say)?.kind, kind, say);
+  }
+  const quoted = [...page.matchAll(/(?:Say|ask|tell Jarvis|or) \\?"([^"\\]+)\\?"/g)].map(([, words]) => words);
+  assert.deepEqual(quoted.filter((words) => !taught.some(([say]) => say === words) && words !== "${say}").sort(), [], "a new line to say on the Settings page needs adding here, with the matcher that takes it");
 });

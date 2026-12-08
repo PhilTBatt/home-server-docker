@@ -2,7 +2,7 @@ import { hubApiUrl } from "./hub-tools.js";
 import { dogWordFor, type DogThing } from "./dog-words.js";
 import { showControlIn, slideshowIn, type ShowWord } from "./show-words.js";
 
-export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string } | { kind: "dogs"; what: DogThing; asked: boolean } | ShowWord;
+export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "page move"; move: "up" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string } | { kind: "dogs"; what: DogThing; asked: boolean } | ShowWord;
 
 const address = /^\s*(?:(?:hey|hi|ok|okay)\b[\s,.!?]*)?(?:\S*vis\b[\s,.!?]*)?/i;
 const askingWords = "can you|could you|would you|will you|can u|please|just|jarvis";
@@ -41,6 +41,7 @@ export const foundWords = ["found it", "i found it", "i've found it", "i have fo
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
 export const projectorOffWords = ["projector off", "turn the projector off", "turn off the projector", "switch the projector off", "switch off the projector", "put the projector to sleep", "projector to sleep"];
 export const pointedWords = ["open that", "open this", "open that one", "open this one", "open that page", "open this page"];
+export const upLevelWords = ["up a level", "go up a level", "up one level", "go up one level", "back to the folder"];
 export const backWords = ["back", "go back", "back to the main page", "go back to the main page", "close the page", "close that page", "stop the tour", "end the tour"];
 export type WallPageWords = { id: string; title: string; say: string[]; private: boolean };
 export const keepWords = ["keep this page", "keep that page", "keep the page", "keep this one", "save this page", "save that page"];
@@ -61,7 +62,7 @@ export const trainWords = ["train times", "train time", "trains", "next train", 
 export const timeWords = ["what time is it", "what time's it", "what's the time", "what is the time", "tell me the time", "tell me what time it is", "do you know the time", "do you know what time it is"];
 export const dateWords = ["what's the date", "what is the date", "what's the date today", "what is the date today", "what's today's date", "what is today's date", "tell me the date", "tell me today's date", "what day is it", "what day is it today", "what day's it", "tell me what day it is", "do you know what day it is"];
 
-function codeWordAlone(said: string, clock: boolean, web: boolean, projector: boolean, pages: readonly WallPageWords[] | null, dogs = false, sets = false): CodeWord | null {
+function codeWordAlone(said: string, clock: boolean, web: boolean, projector: boolean, pages: readonly WallPageWords[] | null, dogs = false, sets = false, moves = false): CodeWord | null {
   const text = said.replace(/[\u2018\u2019]/g, "'").replace(address, "");
   const note = noteStart.exec(text);
   if (note !== null) return { kind: "note", text: text.slice(note[0].length).trim() };
@@ -83,6 +84,7 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
     if (shown !== undefined) return { kind: "page", id: shown.id };
     const show = sets ? (slideshowIn(request) ?? showControlIn(request, /\?\s*$/.test(text))) : null;
     if (show !== null) return show;
+    if (moves && upLevelWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "page move", move: "up" };
     if (backWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "back" };
     const built = builtListed(pages);
     if ((built || claudePagesListed(pages)) && keepWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "keep page" };
@@ -112,11 +114,11 @@ export function lastSentenceOf(said: string): string | null {
   return sentences.length > 1 ? sentences[sentences.length - 1] : null;
 }
 
-export function codeWordIn(said: string, clock = false, web = false, projector = false, pages: readonly WallPageWords[] | null = null, dogs = false, sets = false): CodeWord | null {
-  const whole = codeWordAlone(said, clock, web, projector, pages, dogs, sets);
+export function codeWordIn(said: string, clock = false, web = false, projector = false, pages: readonly WallPageWords[] | null = null, dogs = false, sets = false, moves = false): CodeWord | null {
+  const whole = codeWordAlone(said, clock, web, projector, pages, dogs, sets, moves);
   if (whole !== null) return whole;
   const last = lastSentenceOf(said);
-  return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs, sets);
+  return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs, sets, moves);
 }
 
 export type CodeWordReply = { say: string; note?: string; rang?: true };
@@ -277,6 +279,29 @@ export async function wallBack(token: string | null, signal: AbortSignal, url = 
     return { say: backFailed, note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: backFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+  }
+}
+
+export type PageMove = "next" | "previous" | "up";
+const moveFailed = "I couldn't move the wall.";
+const trackpadOffNote = "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub";
+
+export async function movePage(token: string | null, move: PageMove, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
+  if (token === null) return { say: moveFailed, note: hubOffNote };
+  try {
+    const { status, fields } = await hubPost("/wall/page/move", { move, by: "words" }, token, signal, url);
+    if (status === 200) {
+      if (fields.ended === true) return { say: "That was the last one, back to the main page." };
+      const title = typeof fields.title === "string" && fields.title.length > 0 && fields.title.length <= 60 ? fields.title.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ") : null;
+      return { say: title === null ? (move === "up" ? "Up a level." : "Done.") : `${title}${/[.?!]$/.test(title) ? "" : "."}` };
+    }
+    if (status === 403) return { say: pagePrivateSay };
+    if (status === 409) return { say: move === "up" ? "That's as far up as it goes." : "There's nothing beside this one." };
+    if (status === 404 && fields.error === "The wall is switched off") return { say: moveFailed, note: wallOffNote };
+    if (status === 404) return { say: moveFailed, note: trackpadOffNote };
+    return { say: moveFailed, note: `the hub said: ${errorOf(fields, status)}` };
+  } catch (error) {
+    return { say: moveFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 

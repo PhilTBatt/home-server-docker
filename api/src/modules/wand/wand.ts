@@ -108,6 +108,8 @@ function extrasOf(given: Gesture): Omit<ShownGesture, "seq" | "kind"> {
   return { ...(given.page === undefined ? {} : { page: given.page }), ...(given.turns === undefined ? {} : { turns: given.turns }), ...(given.way === undefined ? {} : { way: given.way }), ...(given.zoom === undefined ? {} : { zoom: given.zoom, x: given.x ?? 0, y: given.y ?? 0 }) };
 }
 
+export const notSwiped: readonly string[] = ["built"];
+
 export function nextPage(open: string | null, way: SwipeWay, shown: (id: string) => boolean): string | null {
   const ids = wallPages.map((page) => page.id).filter(shown);
   if (ids.length === 0) return null;

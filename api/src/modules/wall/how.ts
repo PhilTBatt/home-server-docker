@@ -149,7 +149,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "wall",
     name: "The wall",
     says: "What he's doing, live; pages by voice or for a while, slideshows, cards, keeping pages up, music bars, what's showing",
-    switches: ["JARVIS_WALL", "JARVIS_WALL_PAGES", "JARVIS_VOICE_MORE", "JARVIS_PAGE_SETS", "JARVIS_WALL_PINS", "JARVIS_MUSIC_BARS", "JARVIS_LOOKING_AT"],
+    switches: ["JARVIS_WALL", "JARVIS_WALL_PAGES", "JARVIS_VOICE_MORE", "JARVIS_PAGE_SETS", "JARVIS_PAGE_MOVES", "JARVIS_WALL_PINS", "JARVIS_MUSIC_BARS", "JARVIS_LOOKING_AT"],
     tools: ["open_wall_page", "open_wall_page_for", "wall_back", "show_cards", "start_slideshow", "control_slideshow", "get_page_sets", "get_wall_pin"],
   },
   {

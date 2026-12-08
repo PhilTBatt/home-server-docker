@@ -4752,6 +4752,17 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+.trackpad-pad {
+  height: 220px;
+  margin: 0 8px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
 .settings-rows {
   margin: 0;
   padding: 0;

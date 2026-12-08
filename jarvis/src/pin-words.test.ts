@@ -155,3 +155,12 @@ test("JARVIS_WALL_PINS is off unless on, needs the hub's tools, and its live fac
   assert.doesNotMatch(liveFacts(factsWiring({ ...readConfig(base), ears: "wake" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /keep the trains up/);
   assert.doesNotMatch(liveFacts(factsWiring({ ...config, ears: "off" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /keep the trains up/, "he can't say them without ears");
 });
+
+test("JARVIS_PAGE_MOVES is off unless on, and needs the wall's page words", () => {
+  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_WALL_PAGES: "words" };
+  assert.equal("pageMoves" in readConfig({ ...base }), false);
+  assert.equal("pageMoves" in readConfig({ ...base, JARVIS_PAGE_MOVES: "off" }), false);
+  assert.equal(readConfig({ ...base, JARVIS_PAGE_MOVES: "on" }).pageMoves, true);
+  assert.throws(() => readConfig({ ...base, JARVIS_PAGE_MOVES: "yes" }), /JARVIS_PAGE_MOVES must be on or off/);
+  assert.throws(() => readConfig({ ...base, JARVIS_WALL_PAGES: "off", JARVIS_PAGE_MOVES: "on" }), /JARVIS_PAGE_MOVES is on, but it moves pages on the wall/);
+});

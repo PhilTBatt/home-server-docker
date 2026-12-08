@@ -4,7 +4,7 @@ import { speechNotes, type AnswerSpeech } from "./answer-speech.js";
 import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, questionsOffNote, questionsWord, readQuestions, type BrainQuestions, type QuestionsRun } from "./brain-questions.js";
 import { explaining, type ExplainAction } from "./explain.js";
 import type { DogThing } from "./dog-words.js";
-import { clockReply, codeWordIn, onlyAddressed, requestIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { clockReply, codeWordIn, onlyAddressed, requestIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type PageMove, type WallPageWords } from "./code-words.js";
 import type { ShowControl } from "./show-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
@@ -390,7 +390,7 @@ export type ChatDeps = {
 
 export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; explain?: ExplainAction; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply>; dogs?(what: DogThing, asked: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
-export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; himself?: boolean };
+export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; move?(move: PageMove, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
 
 export const neverMindNote = "left there, so nothing was asked";
 
@@ -1631,7 +1631,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     else await pageReply(deps, state, await deps.pageMode.start(pageStart.topic));
     return "go";
   }
-  const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
+  const word = codeWordIn(sent.heard.text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined, deps.wallWords?.move !== undefined);
   if (state.questions !== null && word?.kind !== "stop listening") return onAnswer(deps, state, sent.heard.text, "spoken", voiced(sent.heard));
   if (word === null && deps.stopWords === true && stopWordIn(sent.heard.text)) {
     state.turn++;
@@ -1890,8 +1890,20 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
       await sayLine(deps, state, told);
       return;
     }
+    if (actions?.move !== undefined && (word.what === "next" || word.what === "back") && !state.guest) {
+      await sayLine(deps, state, await actions.move(word.what === "next" ? "next" : "previous", signal));
+      return;
+    }
     if (word.what !== "back") return "wand off";
     await sayLine(deps, state, (await actions?.back(signal)) ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    return;
+  }
+  if (word.kind === "page move") {
+    if (state.guest || heldForGuest(state)) {
+      await sayLine(deps, state, { say: state.guest ? notInGuestSay : guestHeldSay });
+      return;
+    }
+    await sayLine(deps, state, (await deps.wallWords?.move?.(word.move, deps.closing ?? new AbortController().signal)) ?? { say: "I couldn't reach the wall.", note: hubOffNote });
     return;
   }
   if (word.kind === "back" && deps.wallWords?.control !== undefined && !heldForGuest(state)) {
@@ -2611,7 +2623,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (that !== null) return { does: thatDoes(that) };
   if (deps.conversation !== undefined && conversationWordIn(text) === "start") return { not: phoneConversationSay };
   if (deps.pageMode !== undefined && deps.pageMode.startIn(text) !== null) return { not: phonePageModeSay };
-  const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
+  const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined, deps.wallWords?.move !== undefined);
   if (word !== null) return word.kind === "look up" || (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) ? null : codeWordDoes(word);
   if (deps.stopWords === true && stopWordIn(text)) return { not: phoneStopSay };
   const more = moreOf(deps, text);
