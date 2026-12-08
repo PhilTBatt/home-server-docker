@@ -35,7 +35,7 @@ test("the model is Silero's own file at a fixed commit of its v6.2.3 release, ov
 
 test("the voice model is WeSpeaker's CAM++ for English from sherpa-onnx's speaker recognition release on GitHub, over HTTPS, checked by size and SHA-256, following GitHub's redirect to where it keeps the file", () => {
   assert.equal(voiceUrl, "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM%2B%2B.onnx");
-  assert.deepEqual([voiceBytes, voiceSha256], [29_281_636, "7acd352a0372de23ce49379b02864833b7f3f501b4ea25248fc977389f08e5fc"]);
+  assert.deepEqual([voiceBytes, voiceSha256], [29_281_675, "00eddc01af58afef93d870df1138e41711619b4b7c1c505b48106ee003daa833"]);
   assert.deepEqual(voice, { url: voiceUrl, sha256: voiceSha256, bytes: voiceBytes, what: "the voice model", from: "sherpa-onnx published with its speaker recognition models", redirects: true });
 });
 
@@ -126,7 +126,7 @@ test("by default it asks for Silero's own file with fetch, refusing redirects an
   assert.equal(asked[0][0], sileroUrl);
   assert.equal(asked[0][1]?.redirect, "error");
   assert.ok(asked[0][1]?.signal instanceof AbortSignal);
-  await assert.rejects(fetchModel("/nowhere/x.onnx", voice, pretend), { message: "The voice model came back as 5 bytes, not the 29281636 it should be, so nothing was saved" });
+  await assert.rejects(fetchModel("/nowhere/x.onnx", voice, pretend), { message: "The voice model came back as 5 bytes, not the 29281675 it should be, so nothing was saved" });
   assert.equal(asked[1][0], voiceUrl);
   assert.equal(asked[1][1]?.redirect, "follow");
 });

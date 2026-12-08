@@ -6,8 +6,8 @@ export const sileroUrl = "https://raw.githubusercontent.com/snakers4/silero-vad/
 export const sileroSha256 = "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3";
 export const sileroBytes = 2_327_524;
 export const voiceUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM%2B%2B.onnx";
-export const voiceSha256 = "7acd352a0372de23ce49379b02864833b7f3f501b4ea25248fc977389f08e5fc";
-export const voiceBytes = 29_281_636;
+export const voiceSha256 = "00eddc01af58afef93d870df1138e41711619b4b7c1c505b48106ee003daa833";
+export const voiceBytes = 29_281_675;
 export const fetchMs = 120_000;
 
 export type Wanted = { url: string; sha256: string; bytes: number; what: string; from: string; redirects: boolean };
