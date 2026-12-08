@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Home Hub settings</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="settings.js"></script>
+  </head>
+  <body class="switches-page settings-page">
+    <p><a href="/">Back to the hub</a></p>
+    <h1>Settings</h1>
+    <p class="small">How the hub is set up, and where each thing is changed. Nothing is changed from this page, and a key is never shown.</p>
+    <p id="settings-message" aria-live="polite">Loading...</p>
+
+    <div id="settings-all" hidden>
+      <label class="switches-search" for="settings-query">Search the settings
+        <input id="settings-query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="volume, office, keys...">
+      </label>
+      <p id="settings-found" class="small" aria-live="polite"></p>
+      <div id="settings-groups"></div>
+    </div>
+  </body>
+</html>

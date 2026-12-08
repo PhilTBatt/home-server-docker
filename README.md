@@ -2110,6 +2110,21 @@ Switching it on, from `~/docker` on the server (the Switches page needs to be on
 2. Add the line `SETTINGS_FLIP=on` to `api/.env` in VS Code, then `docker compose up -d api` recreates the API with it.
 3. Done when: `bash host/hub-get.sh /settings | grep -o '"tapping":[a-z]*'` prints `"tapping":true`, and on the phone's Switches page, searching `reminders` shows a Switch off (or Switch on) button under Reminders.
 
+### The Settings page on the phone (`SETTINGS_GENERAL`)
+In plain words: one page that says how the hub is set up and where each thing is changed, in six groups (Switches, Sound, Your day, Things Jarvis does for you, Hidden in guest mode, Privacy and keys) with a search box at the top. It's a different page from the Switches page above, and it changes nothing: every row says where that thing is changed today. Record 0232.
+
+- `SETTINGS_GENERAL` in `api/.env`: `off` unless set, or `on`. It isn't a switch chore and doesn't need `SETTINGS`. With it off, `GET /settings/general` is a 404 and the phone has no link.
+- `GET /settings/general`, with the phone's login or the hub's token (never Jarvis's or the wall's, and nobody's in guest mode, since office days say when the house is empty): `{ groups }`, each with `rows` of `{ id, name, value, set, where, link }`. `value` and `where` are ready-made words; `link` is `null` or one of three places on the hub's own pages.
+- What it shows: how many of the hub's and Jarvis's switches are on (with `SETTINGS=on`); office days (`OFFICE_DAYS`); the walk to the station (`LEAVE_WALK_MINUTES`); the minutes from the train to the tram (`TRAMS_CHANGE_MINUTES`); how many routines are saved and how many things are set for later, as counts and never their names or words; how many wall pages are hidden in guest mode; a link to what the hub knows about you; and for 20 outside services, whether their key is `Set`, `Half set` (one of two) or `Not set`.
+- What it never shows: a key, a token, a topic or an address. The hub only works out set-or-not for a fixed list of outside services' settings (`keyRows` in `api/src/modules/settings/general.ts`); its own tokens and every password aren't on that list at all.
+- Volumes: the three rows (Jarvis's voice, the morning alarm, reminders and alerts) say that Jarvis keeps them and what to say to change one ("set your volume to 60"), not a number. The hub is never told his volumes, so it can't show them. Showing the numbers would mean Jarvis posting them to the hub, which hasn't been built.
+- The phone: the Server tab's Switches card gets a link, "Settings: sound, your day and keys", only while `GET /system/features` says `settingsGeneral`. The page is `hub/settings.html`; it makes one read.
+
+Switching it on, from `~/docker` on the server:
+1. Check it isn't in `api/.env` yet: `grep -c '^SETTINGS_GENERAL=' api/.env` prints `0`.
+2. Add the line `SETTINGS_GENERAL=on` to `api/.env` in VS Code, then `docker compose up -d api` recreates the API with it.
+3. Done when: `bash host/hub-get.sh /settings/general | grep -o '"about"' | wc -l` prints `6` (the six groups), and the phone's Server tab has the link "Settings: sound, your day and keys" under Switches.
+
 ### Sharing to the hub from any app (`SHARED`)
 In plain words: in any app on the phone, tap Share and pick Home Hub. The link or words land on the hub, kept in a list, and on the wall for a minute if you ask. A tick marks one as something to print, so the list is waiting when a printer arrives.
 

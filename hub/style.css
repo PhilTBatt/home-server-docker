@@ -4752,6 +4752,47 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+.settings-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-row {
+  padding: 10px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.settings-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.settings-name {
+  flex: none;
+  max-width: 100%;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.settings-value {
+  flex: 1 1 8rem;
+  text-align: right;
+  overflow-wrap: break-word;
+  opacity: 0.6;
+}
+
+.settings-row.is-set .settings-value {
+  opacity: 1;
+}
+
+.settings-where {
+  margin: 4px 0 0;
+}
+
 .switches-tap {
   align-self: flex-start;
   margin-top: 4px;

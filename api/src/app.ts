@@ -83,7 +83,7 @@ import { modes } from "./modules/modes/routes.js";
 import type { Modes } from "./modules/modes/modes.js";
 import { reminders } from "./modules/reminders/routes.js";
 import { talk } from "./modules/talk/routes.js";
-import type { Reminders } from "./modules/reminders/reminders.js";
+import { mostLater, type Reminders } from "./modules/reminders/reminders.js";
 import { chores } from "./modules/chores/routes.js";
 import type { Chores } from "./modules/chores/chores.js";
 import type { Nightly } from "./modules/chores/nightly.js";
@@ -98,7 +98,7 @@ import type { Projector } from "./modules/projector/projector.js";
 import { morning } from "./modules/morning/routes.js";
 import { looking } from "./modules/wall/looking.js";
 import { search, type SearchReaders } from "./modules/search/search.js";
-import { createRoutines, routineRoutes, type Routines } from "./modules/routines/routines.js";
+import { createRoutines, mostRoutines, routineRoutes, type Routines } from "./modules/routines/routines.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
 import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
@@ -223,6 +223,7 @@ import { createRoadmap, roadmapPage, type RoadmapReader } from "./modules/roadma
 import { sharedPage } from "./modules/shared/page.js";
 import { sharedStore } from "./modules/shared/privacy.js";
 import { sharedRoutes } from "./modules/shared/routes.js";
+import { laterWaiting, walkOf } from "./modules/settings/general.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
 import { createShared, type Shared } from "./modules/shared/shared.js";
 import { roadmapRoutes } from "./modules/roadmap/routes.js";
@@ -877,7 +878,21 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   };
   app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   if (options.config.wall.looking === true) app.register(looking, { prefix: "/wall", features: options.config.features, desk, guest: () => guestNow(), privatePages: options.config.wall.privatePages });
-  app.register(settingsRoutes, { prefix: "/settings", seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow() });
+  const generalKeys = options.config.settingsGeneral?.keys;
+  const generalFacts =
+    generalKeys === undefined
+      ? undefined
+      : async () => ({
+          officeDays: options.config.officeDays?.days ?? null,
+          walk: walkOf(options.config.leave),
+          tramChange: options.config.trams?.change ?? options.config.tramTimetable?.change ?? null,
+          routines: routinesStore === undefined ? null : { saved: (await routinesStore.view()).routines.length, most: mostRoutines },
+          later: options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined ? { waiting: laterWaiting(options.reminders.list()), most: mostLater } : null,
+          hiddenPages: features.wall && features.modes ? options.config.wall.privatePages.length : null,
+          privacy: options.config.privacy?.on === true,
+          keys: generalKeys,
+        });
+  app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow() });
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}), ...(folderPick === undefined ? {} : { folders: true as const }) };

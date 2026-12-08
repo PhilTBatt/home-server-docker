@@ -1,0 +1,72 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { foundWords, isGeneralPage, linkWords, queryOf, settingsError, settingsLinks, shownGroups, titled, unreadable } from "./settings-view.js";
+
+const row = (/** @type {Partial<import("./settings-view.js").GeneralRow>} */ more = {}) => ({ id: "office-days", name: "office days", value: "Tue and Thu", set: true, where: "The OFFICE_DAYS line in api/.env on the server.", link: null, ...more });
+const group = (/** @type {import("./settings-view.js").GeneralRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The days and minutes the hub plans around", rows });
+const page = () => ({ groups: [group([row(), row({ id: "walk", name: "the walk to the station", value: "12 minutes", where: "The LEAVE_WALK_MINUTES line in api/.env on the server." })]), group([row({ id: "voice", name: "Jarvis's voice", value: "Jarvis keeps this himself", where: 'Say "set your volume to 60".' }), row({ id: "key-steam", name: "a key for Steam", value: "Not set", set: false, where: "STEAM_API_KEY in api/.env on the server." })], "sound", "Sound")] });
+
+test("the page takes only the shape the hub sends: groups of rows of plain words, and a link only to one of three places it knows", () => {
+  assert.equal(isGeneralPage(page()), true);
+  for (const link of settingsLinks) assert.equal(isGeneralPage({ groups: [group([row({ link })])] }), true, link);
+  for (const bad of [
+    null,
+    [],
+    {},
+    { groups: [] },
+    { groups: [group([])] },
+    { groups: [group([row({ id: "Office Days" })])] },
+    { groups: [group([row({ name: "" })])] },
+    { groups: [group([row({ value: "x".repeat(81) })])] },
+    { groups: [group([row({ set: "yes" })])] },
+    { groups: [group([row({ where: "" })])] },
+    { groups: [group([row({ link: "https://evil.example/" })])] },
+    { groups: [group([row({ link: "javascript:alert(1)" })])] },
+    { groups: [group([row({ link: "//evil.example" })])] },
+    { groups: [{ ...group([row()]), id: "Not An Id" }] },
+    { groups: [{ ...group([row()]), about: "" }] },
+  ]) assert.equal(isGeneralPage(bad), false, JSON.stringify(bad)?.slice(0, 120));
+  const api = readFileSync(new URL("../api/src/modules/settings/general.ts", import.meta.url), "utf8");
+  for (const link of settingsLinks) assert.ok(api.includes(`"${link}"`), `the hub sends ${link}`);
+  assert.equal([...api.matchAll(/generalLinks = \{([^}]*)\}/g)][0][1].split(",").length, settingsLinks.length, "and no link this page would refuse");
+});
+
+test("search looks in a row's group, name, value and where it's changed, every word having to match", () => {
+  assert.equal(queryOf("  Office   DAYS!! "), "office days");
+  assert.deepEqual(shownGroups(page().groups, "").map((one) => one.rows.length), [2, 2]);
+  assert.deepEqual(shownGroups(page().groups, "office").map((one) => one.rows.map((each) => each.id)), [["office-days"]]);
+  assert.deepEqual(shownGroups(page().groups, "volume").map((one) => one.rows.map((each) => each.id)), [["voice"]], "the words that say where it's changed are searched too");
+  assert.deepEqual(shownGroups(page().groups, "sound steam").map((one) => one.rows.map((each) => each.id)), [["key-steam"]], "the group's name counts");
+  assert.deepEqual(shownGroups(page().groups, "jarviss voice").map((one) => one.rows.map((each) => each.id)), [["voice"]], "an apostrophe is dropped on both sides");
+  assert.deepEqual(shownGroups(page().groups, "nothing like this"), []);
+  assert.deepEqual([unreadable(""), unreadable("!!!"), unreadable("office!")], [false, true, false]);
+  assert.deepEqual(shownGroups(page().groups, "!!!"), [], "something typed that the search can't read finds nothing, rather than everything");
+  assert.deepEqual([foundWords(page().groups, ""), foundWords(shownGroups(page().groups, "office"), "office"), foundWords(shownGroups(page().groups, "minutes line"), "minutes line"), foundWords([], "zzz"), foundWords([], "!!!")], ["", "1 setting found.", "1 setting found.", "No setting matches that.", "No setting matches that."]);
+});
+
+test("the words are plain", () => {
+  assert.deepEqual([titled("office days"), titled("Jarvis's voice")], ["Office days", "Jarvis's voice"]);
+  assert.deepEqual(settingsLinks.map(linkWords), ["Open the Switches page", "Open the Server tab", "Open the hub page"]);
+  assert.equal(settingsError({ error: "The Settings page is switched off" }, 404), "The Settings page is switched off");
+  assert.equal(settingsError("<html>", 502), "the hub replied 502");
+});
+
+test("the Settings page draws with textContent only, makes one read and changes nothing, and the phone links to it only when the hub says it's on", () => {
+  const script = readFileSync(new URL("./settings.js", import.meta.url), "utf8");
+  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
+  assert.deepEqual([...script.matchAll(/fetch\(([^)]*)\)/g)].map(([, asked]) => asked), ['"/api/settings/general"'], "one read, and no POST, PUT or DELETE");
+  assert.doesNotMatch(script, /method:/);
+  assert.match(script, /link\.href = row\.link;/, "a link is only ever one the shape check let through");
+  const html = readFileSync(new URL("./settings.html", import.meta.url), "utf8");
+  assert.match(html, /<script type="module" src="settings\.js"><\/script>/);
+  assert.doesNotMatch(html, /<script(?! type="module" src="settings\.js")/, "no inline script, so it runs under the hub's content security policy");
+  assert.doesNotMatch(html, / style="| on[a-z]+="/);
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /settingsLink\.hidden = features\.settingsGeneral !== true;/);
+  const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(index, /<p id="settings-link" hidden><a class="sign-in-link" href="settings\.html">/);
+  const switches = readFileSync(new URL("./switches.js", import.meta.url), "utf8");
+  assert.doesNotMatch(switches, /settings\/general/, "the Switches page and the Settings page are two pages, each with its own read");
+});

@@ -185,6 +185,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "DECKBUILDER", name: "your deckbuilder game's runs", category: "building" },
   { key: "SETTINGS", name: "every switch on one page on the phone", category: "phone" },
   { key: "SETTINGS_FLIP", name: "flipping a switch from that page, with a yes", category: "phone" },
+  { key: "SETTINGS_GENERAL", name: "the Settings page on the phone", category: "phone" },
   { key: "BINS", name: "bin day", category: "day" },
   { key: "DELIVERIES", name: "deliveries found in your email", category: "day" },
   { key: "DAY_MAP", name: "the map of your day", category: "day" },

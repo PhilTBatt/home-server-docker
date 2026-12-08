@@ -41,6 +41,7 @@ const shownSources = {
   phoneInbox: (config: Config) => config.phoneInbox?.on === true,
   shared: (config: Config) => config.shared?.on === true,
   settings: (config: Config) => config.settings?.on === true,
+  settingsGeneral: (config: Config) => config.settingsGeneral?.on === true,
   trainExplorer: (config: Config) => config.trainExplorer !== undefined,
   trainJourneys: (config: Config) => config.trainExplorer?.journeys === true,
   trainShare: (config: Config) => config.trainExplorer !== undefined && config.trainShare !== undefined,
