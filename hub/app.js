@@ -163,6 +163,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [countdowns]
  * @property {boolean} [phoneInbox]
  * @property {boolean} [shared]
+ * @property {boolean} [settings]
  * @property {boolean} [trainExplorer]
  * @property {boolean} [trainJourneys]
  * @property {boolean} [trainDiagram]
@@ -497,6 +498,7 @@ byId("lockdown-pin-form").addEventListener("submit", (event) => {
   void lockdown.savePin();
 });
 const switchesText = byId("switches");
+const switchesLink = byId("switches-link");
 const pairSection = byId("pair-screen");
 const devicesSection = byId("devices");
 const devicesList = byId("devices-list");
@@ -953,6 +955,7 @@ async function loadSwitches() {
   const features = await response.json();
   const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
+  switchesLink.hidden = features.settings !== true;
   void explainer.show(features.explain === true);
   void lockdown.load();
   showBrain(features);

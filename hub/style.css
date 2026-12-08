@@ -4613,6 +4613,145 @@ dialog::backdrop {
   color: #ffb36b;
 }
 
+.switches-page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 2rem;
+}
+
+.switches-page a,
+.switches-page button,
+.switches-page summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.switches-page .card {
+  gap: 8px;
+  margin-top: 1rem;
+}
+
+.switches-search {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.switches-search input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.25rem;
+  padding: 0 0.75rem;
+  font: inherit;
+}
+
+.switches-only {
+  display: flex;
+  gap: 8px;
+  margin-top: 0.5rem;
+}
+
+.switches-only button {
+  flex: 1;
+  justify-content: center;
+}
+
+.switches-only button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.switches-group {
+  border-top: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+.switches-group summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.switches-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.switches-group summary::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.switches-group[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.switches-group-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.switches-group-count {
+  flex: none;
+}
+
+.switches-name {
+  overflow-wrap: anywhere;
+}
+
+.switches-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.switches-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.switches-row > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.switches-name::first-letter {
+  text-transform: uppercase;
+}
+
+.switches-key {
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+
+.switches-value {
+  flex-shrink: 0;
+  min-width: 3.5rem;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.switches-row.is-on .switches-value {
+  opacity: 1;
+  font-weight: 600;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

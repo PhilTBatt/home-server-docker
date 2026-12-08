@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Home Hub switches</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="switches.js"></script>
+  </head>
+  <body class="switches-page">
+    <p><a href="/">Back to the hub</a></p>
+    <h1>Switches</h1>
+    <p class="small">Every switch in one place. Keys and passwords are never shown.</p>
+    <p id="switches-message" aria-live="polite">Loading...</p>
+
+    <div id="switches-all" hidden>
+      <label class="switches-search" for="switches-query">Search every switch
+        <input id="switches-query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="trains, wall, reminders...">
+      </label>
+      <div class="switches-only" role="group" aria-label="Which switches to show">
+        <button id="switches-only-all" type="button" aria-pressed="true">All</button>
+        <button id="switches-only-on" type="button" aria-pressed="false">On</button>
+        <button id="switches-only-off" type="button" aria-pressed="false">Off</button>
+      </div>
+      <p id="switches-found" class="small" aria-live="polite"></p>
+
+      <section class="card" aria-labelledby="switches-hub-heading">
+        <h2 id="switches-hub-heading" class="card-label">The hub's switches</h2>
+        <p id="switches-hub-count" class="small"></p>
+        <div id="switches-hub"></div>
+      </section>
+
+      <section class="card" aria-labelledby="switches-jarvis-heading">
+        <h2 id="switches-jarvis-heading" class="card-label">Jarvis's switches</h2>
+        <p id="switches-jarvis-count" class="small"></p>
+        <div id="switches-jarvis"></div>
+      </section>
+
+      <p id="switches-how" class="small"></p>
+    </div>
+  </body>
+</html>

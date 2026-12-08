@@ -87,7 +87,7 @@ test("the same for the wall", () => {
 });
 
 test("and for the small pages, by their own script", () => {
-  for (const name of ["google", "spotify", "share"]) {
+  for (const name of ["google", "spotify", "share", "switches"]) {
     const own = new Map([[name, readFileSync(join(here, `${name}.js`), "utf8")]]);
     assert.deepEqual(missingFrom(`${name}.html`, own), [], name);
   }
