@@ -93,3 +93,24 @@ test("the frame's own attributes match the box", () => {
   assert.equal(sandboxPolicy.messages.mostValueLength, 16);
   assert.deepEqual([...sandboxPolicy.messages.types], ["answered", "done", "next"]);
 });
+
+test("the scan stays quick on pages built to stall it: long runs of spaces after an attribute or url(, and thousands of unclosed meta or script tags, at the page size limit", () => {
+  const big = 200_000;
+  const pages = [
+    `<img alt=x src=${" ".repeat(big)}>`,
+    `<p style="background:url(${" ".repeat(big)})">`,
+    "<meta ".repeat(Math.floor(big / 6)),
+    "<script ".repeat(Math.floor(big / 8)),
+    `<img src ${" ".repeat(big)}>`,
+  ];
+  for (const page of pages) {
+    const began = performance.now();
+    refusals(page);
+    const took = performance.now() - began;
+    assert.ok(took < 1500, `${page.slice(0, 20)}… took ${Math.round(took)} ms`);
+  }
+  assert.deepEqual(refusals(`<img src = " https://example.com/x.png">`).length, 1);
+  assert.deepEqual(refusals(`<p style="background:url( 'https://example.com/x.png')">`).length, 1);
+  assert.equal(refusals(`<meta ${"x".repeat(1200)}>`).some((why) => why.startsWith("a meta tag too long to check")), true);
+  assert.deepEqual(refusals(`<meta ${"a ".repeat(100)}http-equiv="refresh">`).length, 1);
+});

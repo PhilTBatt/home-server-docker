@@ -2,19 +2,20 @@ import { sandboxPolicy } from "./box-policy.js";
 
 const anywhereRules: [RegExp, string][] = [
   [/<(?:a|area|link|base|iframe|frame|frameset|object|embed|form|portal|fencedframe|applet)[\s/>]/i, "a tag that loads, links or leaves"],
-  [/<meta\b[^>]*\bhttp-equiv\b/i, "a meta tag that changes policy or navigates"],
+  [/<meta\b[^>]{0,1000}\bhttp-equiv\b/i, "a meta tag that changes policy or navigates"],
+  [/<meta\b[^>]{1000}/i, "a meta tag too long to check"],
   [/speculationrules/i, "speculation rules"],
 ];
 
 const markupRules: [RegExp, string][] = [
-  [/\b(?:src|href|srcset|action|formaction|poster|background|data|ping|xlink:href|cite|longdesc|manifest|codebase|imagesrcset)\s*=\s*["']?\s*(?!data:|blob:|#)(?:[a-z][a-z0-9+.-]*:|\/\/)/i, "an outside address in an attribute"],
-  [/url\(\s*["']?\s*(?!data:|blob:|#)(?:[a-z][a-z0-9+.-]*:|\/\/)/i, "an outside address in CSS"],
+  [/\b(?:src|href|srcset|action|formaction|poster|background|data|ping|xlink:href|cite|longdesc|manifest|codebase|imagesrcset)\s*=\s*(?:["']\s*)?(?!data:|blob:|#)(?:[a-z][a-z0-9+.-]*:|\/\/)/i, "an outside address in an attribute"],
+  [/url\(\s*(?:["']\s*)?(?!data:|blob:|#)(?:[a-z][a-z0-9+.-]*:|\/\/)/i, "an outside address in CSS"],
   [/@import/i, "CSS @import"],
 ];
 
 export function refusals(html: string): string[] {
   const found: string[] = [];
-  const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script\s*>|$)/gi, "$1$2");
+  const markup = html.replace(/(<script\b[^>]{0,1000}>)[\s\S]*?(<\/script\s*>|$)/gi, "$1$2");
   for (const [rules, text] of [[anywhereRules, html], [markupRules, markup]] as const)
     for (const [rule, why] of rules) {
       const match = rule.exec(text);
