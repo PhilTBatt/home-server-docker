@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { zipOf } from "./fixtures.js";
-import { entryLines, entryNamed, mostLineChars, zipEntries } from "./zip.js";
+import { entryLines, entryNamed, mostLineChars, mostListBytes, zipEntries } from "./zip.js";
 
 async function withZip(bytes: Buffer, run: (file: string) => Promise<void>): Promise<void> {
   const folder = await mkdtemp(join(tmpdir(), "tram-zip-"));
@@ -78,5 +78,21 @@ test("stopping early closes the file, and a broken deflate stream is an error, n
   for (let index = 37; index < 45; index++) broken[index] = 0xff;
   await withZip(broken, async (file) => {
     await assert.rejects(linesOf(file, "a.txt"));
+  });
+});
+
+test("a zip whose list of entries claims to be bigger than any timetable's is refused before the hub sets memory aside for it", async () => {
+  const padding = Buffer.alloc(mostListBytes + 1);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(padding.length, 12);
+  end.writeUInt32LE(0, 16);
+  await withZip(Buffer.concat([padding, end]), async (file) => {
+    await assert.rejects(zipEntries(file), { message: "the timetable zip isn't one the hub can read" });
+  });
+  const fits = Buffer.alloc(1024);
+  end.writeUInt32LE(fits.length, 12);
+  await withZip(Buffer.concat([fits, end]), async (file) => {
+    assert.deepEqual(await zipEntries(file), []);
   });
 });

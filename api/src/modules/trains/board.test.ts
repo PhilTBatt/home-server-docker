@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardMs, boardRows, fetchBoard, readBoard, safeBoardUrl, text, type TrainSettings } from "./board.js";
+import { boardMs, boardRows, fetchBoard, mostBoardBytes, readBoard, safeBoardUrl, text, type TrainSettings } from "./board.js";
 
 const settings: TrainSettings = { key: "test-rail-key", from: "AAA", to: "BBB", boardUrl: "https://api1.raildata.org.uk/test-board" };
 
@@ -96,7 +96,7 @@ test("a refused key, another status, a reply that isn't JSON, no connection or n
   await assert.rejects(fetchBoard(settings, undefined, redirected), { message: "the board's address redirected somewhere else, so check TRAINS_BOARD_URL" });
   await assert.rejects(fetchBoard(settings, undefined, replying(500, "")), { message: "the board replied 500" });
   await assert.rejects(fetchBoard(settings, undefined, replying(404, "")), { message: "the board replied 404, so check TRAINS_BOARD_URL ends just before the station code" });
-  const stalling = (async () => ({ ok: true, status: 200, json: () => Promise.reject(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" })) })) as unknown as typeof fetch;
+  const stalling = (async () => new Response(new ReadableStream({ start: (controller) => controller.error(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" })) }))) as unknown as typeof fetch;
   await assert.rejects(fetchBoard(settings, undefined, stalling, 30), { message: "the board couldn't be reached (no answer within 0.03 seconds)" }, "a reply that stops part way is a timeout, not bad JSON");
   await assert.rejects(fetchBoard(settings, undefined, replying(200, "<html>")), { message: "the board's reply wasn't JSON" });
   const failing = (async () => {
@@ -120,4 +120,9 @@ test("text takes out hidden tag letters, raw or written as entities, and other i
   assert.equal(text("Delays&#917587;&#917601;&#917625; here"), "Delays here");
   assert.equal(text("Delays&#xE0053;&#xE0041; here&#8297;"), "Delays here");
   assert.equal(text("A\u200b\u2066B"), "A B");
+});
+
+test("a board reply bigger than the hub will read is refused in plain words, not read into memory", async () => {
+  const huge = (async () => new Response("x", { headers: { "content-length": String(mostBoardBytes + 1) } })) as unknown as typeof fetch;
+  await assert.rejects(fetchBoard(settings, undefined, huge), { message: "the board's reply was too big to read" });
 });

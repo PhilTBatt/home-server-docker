@@ -7,6 +7,7 @@ import { createInflateRaw } from "node:zlib";
 export type ZipEntry = { name: string; method: number; packed: number; size: number; offset: number };
 
 export const mostEntries = 200;
+export const mostListBytes = 1024 * 1024;
 export const mostLineChars = 20_000;
 
 const endSignature = 0x06054b50;
@@ -39,7 +40,7 @@ export async function zipEntries(file: string): Promise<ZipEntry[]> {
     const count = tail.readUInt16LE(at + 10);
     const listLength = tail.readUInt32LE(at + 12);
     const listAt = tail.readUInt32LE(at + 16);
-    if (count > mostEntries || listAt === tooBig || listAt + listLength > size) throw unreadable();
+    if (count > mostEntries || listLength > mostListBytes || listAt === tooBig || listAt + listLength > size) throw unreadable();
     const list = Buffer.alloc(listLength);
     await handle.read(list, 0, listLength, listAt);
     const entries: ZipEntry[] = [];

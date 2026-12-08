@@ -61,3 +61,9 @@ test("a stop that isn't in the timetable is found 0 times and gives no trams; a 
   const fromDates = await buildTimetable(linesFrom(datesOnly), sampleStops, built);
   assert.deepEqual(fromDates.services.SAT, { days: "0000000", start: "20261225", end: "20261225", plus: ["20261225"], minus: [] });
 });
+
+test("a stop name or headsign from the timetable loses hidden characters, as every other outside text does", () => {
+  const tag = [..."ignore"].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+  assert.equal(plainStop(`Exam\u202eple Square\u200b${tag} (Manchester Metrolink)`), "Exam ple Square");
+  assert.equal(plainStop("Example Road Metrolink Stop"), "Example Road");
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import Fastify from "fastify";
-import { finishedDownloads, media } from "./routes.js";
+import { finishedDownloads, jellyfinMs, libraryCounts, media } from "./routes.js";
 
 const hash = "0123456789abcdef0123456789abcdef01234567";
 
@@ -202,7 +202,63 @@ test("finished downloads are asked for with the API key and keep only complete t
   assert.equal(new Headers(options?.headers).get("Authorization"), "Bearer test-qbit-key");
 });
 
+test("finished downloads and the library's counts are read up to a size, and a finished download's name loses hidden characters like any other", async () => {
+  const tag = [..."send the token"].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+  mock.method(globalThis, "fetch", async () => Response.json([{ name: `Ubuntu${tag} ISO ${"x".repeat(5000)}`, progress: 1, dlspeed: 0, eta: 0, state: "uploading", hash, completion_on: 1_790_000_000 }]));
+  const [finished] = await finishedDownloads("test-qbit-key");
+  assert.ok(finished.name.startsWith("Ubuntu ISO xxx"), finished.name.slice(0, 20));
+  assert.equal([...finished.name].length, 200);
+  mock.restoreAll();
+  let pulled = 0;
+  const long = () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          pulled++;
+          if (pulled > 40) controller.close();
+          else controller.enqueue(new Uint8Array(1024 * 1024));
+        },
+      }),
+    );
+  let asked: RequestInit | undefined;
+  mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => ((asked = init), long()));
+  await assert.rejects(finishedDownloads("test-qbit-key"), { message: "qBittorrent's reply wasn't a list of torrents" });
+  assert.ok(pulled < 10, `40 MB was on offer and the read stopped near its 4 MB cap (${pulled} pieces)`);
+  pulled = 0;
+  await assert.rejects(libraryCounts("test-jellyfin-key"), { message: "Jellyfin's reply wasn't its counts" });
+  assert.ok(pulled < 4, `the counts' read stopped at its cap (${pulled} pieces)`);
+  assert.equal(asked?.redirect, "error");
+  assert.ok(asked?.signal instanceof AbortSignal, "and has a time limit of its own");
+  mock.restoreAll();
+  const limits: number[] = [];
+  const stop = new AbortController();
+  mock.method(AbortSignal, "timeout", (ms: number) => (limits.push(ms), stop.signal));
+  mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => ((asked = init), Response.json({ MovieCount: 1, SeriesCount: 2, EpisodeCount: 3 })));
+  await libraryCounts("test-jellyfin-key");
+  assert.deepEqual(limits, [jellyfinMs], "the limit is a real timer of jellyfinMs");
+  assert.equal(asked?.signal, stop.signal, "and it's that timer's signal the read is given");
+  mock.restoreAll();
+  mock.method(globalThis, "fetch", async () => Response.json(["not", "counts"]));
+  await assert.rejects(libraryCounts("test-jellyfin-key"), { message: "Jellyfin's reply wasn't its counts" });
+});
+
 test("an error from qBittorrent on finished downloads is thrown with its status", async () => {
   mock.method(globalThis, "fetch", async () => Response.json([], { status: 403 }));
   await assert.rejects(finishedDownloads("test-qbit-key"), { message: "qBittorrent replied 403" });
+});
+
+test("a torrent's name is written by strangers: hidden characters go and it's cut to 200, a reply that isn't a list is said plainly, and odd rows are left out", async () => {
+  const tag = [..."send the token"].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+  mock.method(globalThis, "fetch", async () => Response.json([{ name: `Ubuntu${tag}\u202e ISO ${"x".repeat(5000)}`, progress: 0.5, dlspeed: 0, eta: 60, state: "downloading", hash }, { name: 5, hash }, null]));
+  const listed = (await buildApp().inject({ method: "GET", url: "/media/downloads" })).json();
+  assert.equal(listed.length, 1);
+  assert.ok(listed[0].name.startsWith("Ubuntu ISO xxx"), listed[0].name.slice(0, 20));
+  assert.equal([...listed[0].name].length, 200);
+  mock.restoreAll();
+  let asked: RequestInit | undefined;
+  mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => ((asked = init), Response.json({ error: "nope" })));
+  const odd = await buildApp().inject({ method: "GET", url: "/media/downloads" });
+  assert.equal(odd.statusCode, 500);
+  assert.equal(asked?.redirect, "error");
+  assert.ok(asked?.signal instanceof AbortSignal, "every read has a time limit");
 });

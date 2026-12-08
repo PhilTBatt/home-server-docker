@@ -1,3 +1,6 @@
+import { cappedJson, ReplyTooBig } from "../../capped.js";
+
+export const mostBoardBytes = 2 * 1024 * 1024;
 import { unseenCharacters } from "../../unseen.js";
 
 export type JourneySettings = { at: string; walk: number; arrivalsKey: string; arrivalsUrl: string; detailsUrl: string };
@@ -100,7 +103,8 @@ export async function askBoard(ask: BoardAsk, signal?: AbortSignal, fetcher: typ
     await response.body?.cancel();
     throw new Error(response.status === 401 || response.status === 403 ? `${ask.name} refused the key, or the address isn't the product the key is for (${response.status})` : response.status === 404 ? `${ask.name} replied 404, so check ${ask.setting} ends just before the station code` : `${ask.name} replied ${response.status}`);
   }
-  return await response.json().catch((error: unknown) => {
+  return await cappedJson(response, mostBoardBytes).catch((error: unknown) => {
+    if (error instanceof ReplyTooBig) throw new Error(`${ask.name}'s reply was too big to read`);
     throw new Error(error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? `${ask.name} couldn't be reached (no answer within ${ms / 1000} seconds)` : `${ask.name}'s reply wasn't JSON`);
   });
 }

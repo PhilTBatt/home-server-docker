@@ -84,3 +84,15 @@ test("gives up when there's no answer within the timeout", async () => {
   await assert.rejects(sendHeartbeat(url, 50), (error: Error) => error.name === "TimeoutError");
   assert.ok(Date.now() - started < 1000);
 });
+test("a reply that isn't one of Healthchecks' own short answers never reaches the error, so a sign-in or error page can't end up in the log", async () => {
+  fakeHealthchecks("<html><title>Sign in to Hotel WiFi</title>" + "x".repeat(5000));
+  const error = await sendHeartbeat(url).then(() => null, (caught: Error) => caught);
+  assert.equal(error?.message, "Healthchecks replied 200 with something the hub didn't expect");
+  assert.ok(!/Hotel|html/.test(`${error?.message} ${error?.stack}`));
+});
+
+test("an address that isn't one says so without repeating it, since the address is the secret", async () => {
+  const error = await sendHeartbeat("not a web address with-a-secret-in-it").then(() => null, (caught: Error) => caught);
+  assert.equal(error?.message, "HEALTHCHECK_URL isn't an address the hub can ask");
+  assert.ok(!/secret/.test(`${error?.message} ${error?.stack} ${String((error as { cause?: unknown } | null)?.cause ?? "")}`));
+});

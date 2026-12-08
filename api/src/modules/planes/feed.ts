@@ -1,3 +1,6 @@
+import { cappedJson, ReplyTooBig } from "../../capped.js";
+
+export const mostPlaneBytes = 4 * 1024 * 1024;
 import { directionOf, type Direction } from "../sky/sky.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import type { PlanesSettings } from "./settings.js";
@@ -179,7 +182,8 @@ export async function askPlanes(settings: PlanesSettings, signal: AbortSignal | 
     }
     throw new Error(response.status === 401 || response.status === 403 ? `adsb.lol refused the read (${response.status})${settings.key === "" ? "" : ", so check PLANES_KEY"}` : `adsb.lol replied ${response.status}`);
   }
-  return await response.json().catch((error: unknown) => {
+  return await cappedJson(response, mostPlaneBytes).catch((error: unknown) => {
+    if (error instanceof ReplyTooBig) throw new Error("adsb.lol's reply was too big to read");
     throw new Error(error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? `adsb.lol couldn't be reached (no answer within ${ms / 1000} seconds)` : "adsb.lol's reply wasn't JSON");
   });
 }

@@ -1,3 +1,4 @@
+import { cappedText, ReplyTooBig } from "../../capped.js";
 import { digestPattern, type RegistryName, type WatchedImage } from "./images.js";
 
 export type RegistryHosts = Record<RegistryName, { token: string; registry: string; service: string }>;
@@ -71,8 +72,10 @@ export function createRegistry(options: { fetcher?: typeof fetch; hosts?: Regist
       if (tokenReply.status >= 300 && tokenReply.status < 400) throw new RegistryFailed(registryWhys.redirect);
       if (tokenReply.status === 429) throw new RegistryFailed(registryWhys.limited);
       if (!tokenReply.ok) throw new RegistryFailed(registryWhys.tokenRefused(tokenReply.status));
-      const tokenText = await tokenReply.text().catch(() => "");
-      if (tokenText.length > mostTokenBytes) throw new RegistryFailed(registryWhys.oddToken);
+      const tokenText = await cappedText(tokenReply, mostTokenBytes).catch((error: unknown) => {
+        if (error instanceof ReplyTooBig) throw new RegistryFailed(registryWhys.oddToken);
+        return "";
+      });
       const token = tokenOf(tokenText);
       const reply = await ask(fetcher, `${host.registry}/v2/${image.repository}/manifests/latest`, { method: "HEAD", headers: { Accept: manifestTypes, Authorization: `Bearer ${token}` } });
       if (reply.status >= 300 && reply.status < 400) throw new RegistryFailed(registryWhys.redirect);

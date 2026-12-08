@@ -15,6 +15,7 @@ import { tidyText as seerrText } from "./modules/mediapage/seerr-request.js";
 import { tidyText as networkText } from "./modules/network/network.js";
 import { searchTitle } from "./modules/search/search.js";
 import { text as railText } from "./modules/trains/board.js";
+import { plainStop } from "./modules/trams/gtfs.js";
 import { cellPattern, linePattern, paraPattern } from "./modules/canvas/format.js";
 import { lineBreaks, unseenCharacters } from "./unseen.js";
 
@@ -92,6 +93,7 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["what's playing", (text) => steamPlaying({ now: { playing: { appid: 1, name: text, since: null } } } as never)?.name ?? null],
     ["calendar and mail", (text) => calendarText(text, 120)],
     ["rail and tram messages", (text) => railText(text)],
+    ["tram stop names and headsigns", (text) => plainStop(text)],
     ["day-map names", (text) => shortName(text)],
     ["search everything's titles", (text) => searchTitle(text)],
   ];

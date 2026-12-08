@@ -1,3 +1,4 @@
+import { unseenCharacters } from "../../unseen.js";
 import { createNetworkCollector, type NetworkFacts, type TramNetwork } from "./network.js";
 import { placeWaysOf, type PlaceWay } from "./places.js";
 import type { StopPair } from "./settings.js";
@@ -58,6 +59,7 @@ export async function* records(lines: AsyncIterable<string>, columns: string[]):
 
 export function plainStop(name: string): string {
   return name
+    .replace(unseenCharacters, " ")
     .replace(/\s*\([^()]*(metrolink|tram)[^()]*\)\s*$/i, "")
     .replace(/\s+(metrolink( stop| station)?|tram stop)$/i, "")
     .replace(/\s+/g, " ")

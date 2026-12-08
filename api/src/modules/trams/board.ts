@@ -1,3 +1,6 @@
+import { cappedJson, ReplyTooBig } from "../../capped.js";
+
+export const mostTramBytes = 4 * 1024 * 1024;
 import { kept } from "../system/doctor.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import { text } from "../trains/board.js";
@@ -104,7 +107,8 @@ export async function askTrams(settings: Pick<TramSettings, "url" | "key" | "hea
     await response.body?.cancel();
     throw new Error(response.status === 401 || response.status === 403 ? `TfGM refused the key (${response.status}), so check TFGM_KEY and TRAMS_KEY_HEADER` : response.status === 404 ? "TfGM replied 404, so check TRAMS_URL" : response.status === 429 ? "TfGM refused the read (429) for asking too often" : `TfGM replied ${response.status}`);
   }
-  return await response.json().catch((error: unknown) => {
+  return await cappedJson(response, mostTramBytes).catch((error: unknown) => {
+    if (error instanceof ReplyTooBig) throw new Error("TfGM's reply was too big to read");
     throw new Error(error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? `TfGM couldn't be reached (no answer within ${ms / 1000} seconds)` : "TfGM's reply wasn't JSON");
   });
 }
