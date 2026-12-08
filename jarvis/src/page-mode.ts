@@ -84,6 +84,7 @@ export type PageModeDeps = { maker: PageMaker; read: DraftRead; replace: PageSen
 
 export type PageMode = { listenSeconds: number; active(): boolean; startIn(said: string): { topic: string | null } | null; endIn(said: string): PageModeWord | null; start(topic: string | null): Promise<PageModeReply>; heard(text: string, owner: boolean): Promise<PageModeReply>; silence(): PageModeReply; listen(): void; stop(why: PageModeStop): PageModeReply; close(): void };
 
+export const phonePageModeSay = "Page-making mode keeps the room's microphone open, so it works in the room. From here, ask me to make a page about it instead.";
 export const startedSay = "Making it now. Tell me what to change as it goes, no need to say Hey Jarvis, and say done when you're finished.";
 export const askTopicSay = "Okay, what's the page about? No need to say Hey Jarvis, and say done when you're finished.";
 export const alreadySay = "We're already making one. Tell me what to change, or say done.";

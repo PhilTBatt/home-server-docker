@@ -38,7 +38,7 @@ import { againSay, notSaidAgainNote, snoozedSay, snoozeFullSay, snoozeMinutes, s
 import { isLater, laterDroppedNote, laterNote, laterQuestion, laterVerdict, type LaterDue } from "./later.js";
 import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, emptyAloud, mergeAloud, noteAloud, withAloud, type Aloud, type AloudKind, type AloudLog } from "./said-aloud.js";
-import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, thatDoes, tvDoes, type PhoneWord } from "./phone-words.js";
+import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, pinDoes, thatDoes, tvDoes, type PhoneWord } from "./phone-words.js";
 import { keepSaid, missedIn, missedQuestion, saidSince } from "./missed.js";
 import { allFailed, dayIn, dayNote, dayQuestion, type DayDeps } from "./day.js";
 import { cantDoEntry, cantDoIn, cantDoSay, cantDoWordIn, clearedCantDoSay, improveQuestion, type CantDoKind, type CantDoStore } from "./cant-do.js";
@@ -63,7 +63,7 @@ import { glowState } from "./glow-state.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
-import type { PageMode, PageModeReply } from "./page-mode.js";
+import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const questionTimeoutMs = 120_000;
@@ -1295,7 +1295,8 @@ async function dayOr(deps: ChatDeps, state: ChatState, text: string, phil = true
 async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>, voice: EarsVoice | undefined, afterLookUp: Earlier | null): Promise<"go" | "stop"> {
   if (deps.pageMode?.active() === true) {
     const pageWord = deps.pageMode.endIn(sent.heard.text);
-    if (pageWord === "keep" || spokenModeWord(deps, state, sent.heard.text) !== null) await pageReply(deps, state, deps.pageMode.stop("word"));
+    const yours = deps.voices === undefined || voice?.owner === true;
+    if (yours && (pageWord === "keep" || spokenModeWord(deps, state, sent.heard.text) !== null)) await pageReply(deps, state, deps.pageMode.stop("word"));
     else return onPageHeard(deps, state, sent.heard.text, voice);
   }
   const morningWord = state.questions === null ? answerToMorning(deps, state, sent.heard.text) : null;
@@ -2417,9 +2418,12 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (cantWord === "clear") return { does: "clear the can't-do list" };
   const tv = deps.tvs === undefined ? null : tvWordIn(text);
   if (tv !== null) return { does: tvDoes(tv) };
+  const pin = deps.pins === undefined ? null : deps.pins.wordIn(text);
+  if (pin !== null) return { does: pinDoes(pin) };
   const that = deps.that === undefined ? null : deps.that.wordIn(text);
   if (that !== null) return { does: thatDoes(that) };
   if (deps.conversation !== undefined && conversationWordIn(text) === "start") return { not: phoneConversationSay };
+  if (deps.pageMode !== undefined && deps.pageMode.startIn(text) !== null) return { not: phonePageModeSay };
   const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined);
   if (word !== null) return word.kind === "look up" || (word.kind === "explain" && deps.codeWords?.explain === undefined && !state.guest && !heldForGuest(state)) ? null : codeWordDoes(word);
   if (deps.stopWords === true && stopWordIn(text)) return { not: phoneStopSay };

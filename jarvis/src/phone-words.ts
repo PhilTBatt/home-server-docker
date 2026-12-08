@@ -5,6 +5,7 @@ import type { TvWord } from "./tv-words.js";
 import type { MoreWord } from "./voice-more.js";
 import type { MorningWord } from "./morning.js";
 import type { ThatWord } from "./that.js";
+import type { PinWord } from "./pin-words.js";
 
 export type PhoneWord = { does: string } | { not: string };
 
@@ -58,6 +59,16 @@ export function thatDoes(word: ThatWord): string {
   if (word === "wall") return "put my last answer on the wall";
   if (word === "phone") return "send my last answer to your phone's inbox";
   return "save my last answer to the brain";
+}
+
+export function pinDoes(word: PinWord): string {
+  const page = "page" in word && word.page !== null ? `the ${word.page} page` : "the page on the wall";
+  if (word.kind === "keep") return `keep ${page} up`;
+  if (word.kind === "for") return `keep ${page} up for ${word.minutes === 1 ? "a minute" : word.minutes % 60 === 0 ? (word.minutes === 60 ? "an hour" : `${word.minutes / 60} hours`) : `${word.minutes} minutes`}`;
+  if (word.kind === "leave") return "keep the trains up until it's time to leave";
+  if (word.kind === "let go") return "stop keeping a page up";
+  if (word.kind === "loop") return "loop the slideshow";
+  return "change how fast the slideshow goes";
 }
 
 export function moreDoes(word: MoreWord): string {
