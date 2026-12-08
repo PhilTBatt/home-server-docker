@@ -1,7 +1,7 @@
 # 0181. Strict request checking, always on
 
 - Date: 2026-12-01
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Fastify checks a request's body against the route's JSON schema before the route runs, using Ajv. Its own settings are loose on purpose: `coerceTypes: "array"` turns text like `"true"` into `true` and `null` into `0`, `false` or `""`, `removeAdditional: true` drops fields a schema with `additionalProperties: false` doesn't list, and `useDefaults: true` fills in a schema's `default`. The routes with a schema today are the projector's, Google's and Spotify's, the brain's inbox, logging in and two lists of route parts. A test on 1 December showed that with the wall's coming card format this would turn a missing number into 0 on the wall and `"private": null` into `false`, a page made public by a mistake. Phil: "yes let's add strict on".

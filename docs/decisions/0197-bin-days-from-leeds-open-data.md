@@ -1,7 +1,7 @@
 # 0197. Bin days from Leeds City Council's open data, and Jarvis's evening bins line
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants a card the evening before a collection saying which bin goes out tomorrow, a line from Jarvis then, and the next few collections on the phone. He decided (handoff, 3 December 2026) the source is Leeds City Council's "Household waste collections" open data on Data Mill North, not the council's own lookup page, which would be scraping. Downloading it is a new outside connection, and Jarvis saying the bins line by himself is something new he does unasked: both need a record.

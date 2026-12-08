@@ -1,7 +1,7 @@
 # 0156. The connections page sees every outside call through fetch's diagnostics channels
 
 - Date: 2026-11-30
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Patch 128 adds a connections page: for each outside account and service the hub talks to (Steam, OpenXBL, Google, GitHub, Spotify, the train times, the forecast, eBay, ntfy, Healthchecks, Tailscale and the rest), is it working, its last success and failure, how much of its limit is used, whether its key is near expiry, and which switch it's behind. Never the keys. Each of those modules calls out on its own, many with a key in a header or the address, and patches 116, 126 and 127 are adding more connections at the same time. The recorder sits next to every call that carries a key, so how it hears about calls is security-sensitive.

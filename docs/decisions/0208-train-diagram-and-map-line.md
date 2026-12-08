@@ -1,7 +1,7 @@
 # 0208. The train diagram, the train on the map, and a wider box of stations for routes
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 The third part of the train explorer (handoff section 11 to 13): a train diagram page (stations down the side, time along the bottom, every train a line, a change where two lines meet at one station), comparing two or three of the journey search's options (record 0207), and on the map a train's route as a line with its live dot (Phil: "the line on a map is good enough"), for the explorer's train and for watched trains (record 0209). Realtime Trains (record 0206) gives no positions, so the map line needs the station places from NaPTAN (record 0211). Those keep only the stations inside `RAIL_RADAR_BOX`, at most 2 degrees by 1.5 and 400 stations, so a route that leaves the box has stops with no place. Three things here need a decision: how the map gets places beyond the box, new things Jarvis can put on the wall (a new wall tool), and station places reaching the map's marks (record 0204's `PlaceBook` seam).

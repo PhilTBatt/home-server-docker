@@ -1,7 +1,7 @@
 # 0209. Watch any train: a train-due watcher that follows one train on Realtime Trains
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants "tell me when the 14:10 from" a station "is 10 minutes out" for any train, not just his commute. Watchers (record 0059) are the hub's "tell me when": fixed kinds, each checking its own fields strictly, filled in by Claude and saved only with Phil's yes, kept in memory, one ntfy notification and then gone. Record 0059 says every new kind needs its own decision. This kind is also the first thing that asks Realtime Trains (RTT, record 0206) in the background: record 0206 said nothing asks RTT unless something reads it, and RTT's free plan is small (10 a minute, 100 an hour, 1,000 a day, of which the hub keeps itself to 8, 80 and 800). Phil didn't answer the questions for this patch, so the handoff's defaults were taken: warn by minutes, 10 unless he says otherwise; the phone, plus a card on the wall.

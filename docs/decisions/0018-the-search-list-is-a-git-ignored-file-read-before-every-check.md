@@ -1,7 +1,7 @@
 # 0018. The search list is a git-ignored file, read before every check
 
 - Date: 2026-11-18
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 The watcher needs a list of searches, each with its own switch. This repo is public, and the list says what I'm shopping for and what I'll pay. The other switches live in `api/.env`, where a bad value stops the API starting.

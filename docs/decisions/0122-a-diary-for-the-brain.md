@@ -1,7 +1,7 @@
 # 0122. A diary for the brain
 
 - Date: 2026-11-29
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Ideas doc 77: "a diary for the brain", so that "what did I do last Tuesday?" works later. The events feed (records 0093 and 0108) already lists what happened on the hub each day, but keeps only today: earlier days' files are removed after midnight. The brain's inbox (`/memory/inbox`) is where new notes land, and Jarvis can search the whole brain, inbox included. Until now the hub wrote a note only when Phil asked (a voice note, an upload, brain questions); the diary writes one into his notes every morning unasked, so it gets a record.

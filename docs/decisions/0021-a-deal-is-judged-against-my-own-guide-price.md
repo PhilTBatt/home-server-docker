@@ -1,7 +1,7 @@
 # 0021. A deal is judged against my own guide price
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 An alert that only says "this matches" leaves me to work out whether it's any good. The obvious fixes use eBay's own prices: an average, a history, a percentile. eBay's agreement doesn't allow using its data to suggest or model prices, and sold prices aren't open to new developers (record 0019).

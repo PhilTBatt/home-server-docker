@@ -1,7 +1,7 @@
 # 0202. Screen profiles: a projector or a TV, its size and how calm
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil may swap the projector for a 55-inch 4K Google TV. The wall was built for a projector: its four-corner fit (record 0082) bends the picture onto a wall, which a TV never needs, and nothing told a wall what it was shown on. A TV's browser also reports a different size from the rehearsals' 1280x720: usually 1920x1080 CSS pixels with a device pixel ratio of 2 on a 4K Google TV (Fully Kiosk's own FAQ says the Android WebView may set a ratio above 1, which changes the CSS size; a MagicMirror user saw 1920x1080 in Fully Kiosk on a Chromecast with Google TV on a 4K set), and 960x540 in some Android TV WebViews (an Ionic forum report). Giving the wall a screen's profile adds something to the picture every paired screen reads, and changes the one link the hub sends a TV: both are security-sensitive under records 0081 and 0177.

@@ -1,7 +1,7 @@
 # 0030. Local collection uses a postcode kept in the git-ignored search list
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Big or heavy things (PCs, UPS units) are often cheaper collected. eBay's search can ask for local collection, but needs a postcode and a distance.

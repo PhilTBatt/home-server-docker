@@ -1,7 +1,7 @@
 # 0195. Jarvis picks a quick or a better page or look-up each time, behind `JARVIS_BETTER`
 
 - Date: 2026-12-03
-- Status: proposed (built while Phil was asleep, on the wall chat's reading of what he asked for, then widened to look-ups after his answer; the choices under "For Phil to decide" are his)
+- Status: accepted (Phil, 8 Dec 2026; the choices under "For Phil to decide" stay as built until he says otherwise)
 
 ## Context
 Record 0186 gave Jarvis `make_wall_page`: his code hands a brief to a headless Claude Code on Phil's plan, on `sonnet`, stopped after 5 minutes. On 3 Dec Phil said (typos fixed): "I want the option for Jarvis to choose each model so I can choose to have a quicker or a better response each request. It can default quick, 'cos Opus takes ages."

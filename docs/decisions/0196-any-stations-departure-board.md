@@ -1,7 +1,7 @@
 # 0196. Any station's departure board, and a wall tool that names a station
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants "show me the [station] board": any station's live departures in the classic orange dot-matrix look, on the wall and the phone, through Jarvis and Claude Code too. Train times (record 0047) already read National Rail's Live Departure Board through the Rail Data Marketplace with `RAIL_DATA_KEY`, but only for `TRAINS_FROM` to `TRAINS_TO`, both fixed in `api/.env`. Two things are new and need a record. A station code from a request (the phone, Jarvis or Claude Code) now becomes part of the address the hub asks, where before only `api/.env` chose it. And Jarvis gets a new wall tool, `show_station_board`, which he may use without a yes like `open_wall_page` and `show_library_title`; CLAUDE.md says anything new he does on the wall needs its own decision.

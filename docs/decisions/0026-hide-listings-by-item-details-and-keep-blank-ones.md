@@ -1,7 +1,7 @@
 # 0026. Hide listings by their item details, and keep the ones left blank
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Title words let laptop RAM, server RAM and a bare motherboard through the RAM and EliteDesk searches. Sellers also fill in item details (eBay calls them aspects), like Form Factor: SO-DIMM. eBay's search can ask for listings that have a detail, but has no way to ask for listings that don't.

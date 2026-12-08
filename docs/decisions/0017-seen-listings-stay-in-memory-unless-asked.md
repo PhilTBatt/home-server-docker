@@ -1,7 +1,7 @@
 # 0017. Seen listings stay in memory unless asked
 
 - Date: 2026-11-18
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 To alert once per listing, the watcher has to remember which listings it has already alerted. eBay disables a new production keyset until the developer either receives account-deletion notifications at a public HTTPS address, or declares "Not persisting eBay data". This server can't receive anything from the internet, so the declaration is the route that fits, and it has to be true. eBay hasn't said whether a saved list of item ids counts as persisting its data.

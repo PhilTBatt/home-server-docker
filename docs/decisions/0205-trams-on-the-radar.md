@@ -1,7 +1,7 @@
 # 0205. Trams on the radar: the tram network kept from TfGM's timetable, and estimated tram places
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants the Metrolink trams moving on the map (handoff, section 10: "trams on the map are estimates, and that's fine"). The hub already downloads TfGM's GTFS timetable weekly behind `TRAM_TIMETABLE` (record 0178), which keeps only his own journey's trams and the stop names; record 0178 says other TfGM data needs its own record. The map needs every tram stop's place and the lines between them. TfGM's live Metrolinks feed (behind `TRAMS`, `TFGM_KEY`, record 0149) gives each platform's next trams with destinations and waits in minutes; TfGM's developer portal (developer.tfgm.com) is a script-driven API portal whose field list couldn't be read from here, and third-party descriptions and the hub's own code show no tram ids or positions. TfGM stopped issuing new live keys in late 2026, and Phil runs his trams from the timetable (30 Nov), so a radar that needs a live key might never run for him.

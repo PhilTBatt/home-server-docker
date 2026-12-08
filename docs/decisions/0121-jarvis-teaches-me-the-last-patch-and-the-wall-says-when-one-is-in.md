@@ -1,7 +1,7 @@
 # 0121. Jarvis teaches me the last patch when I ask, and the wall says when one is in
 
 - Date: 2026-11-29
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Home Hub grows a patch at a time, each with a commit message and often a decision record, and I apply them faster than I take them in. Idea 76 asked for "teach me what I just applied": Jarvis explains one idea from the last patch and checks I've got it, with my answers kept in the brain, plus a small card on the wall after a new patch goes in. The card is something the hub shows unasked, which needs its own decision (as record 0051 says of anything new Jarvis does unasked). The hub has no copy of the repo or its git history: what it can see is catch-up's commits from GitHub (record 0060), which the code page already uses, and the decision records, mounted read-only for the timeline.

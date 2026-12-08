@@ -1,7 +1,7 @@
 # 0222. Tap to answer, from a marked line
 
 - Date: 2026-12-05
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants the likely answers to whatever Jarvis asks as buttons on his phone ("I'm up", "5 more minutes", "yes, check the server"), and as "say: …" hints on the wall, which can't be tapped (his answer on 4 Dec). His own code's questions know their answers; Claude's don't. Two things make it security-sensitive: Claude's words now become buttons, and a web page or a mail Claude has read could steer Claude into offering an answer; and a tap is a new way for words to reach Jarvis from the phone.

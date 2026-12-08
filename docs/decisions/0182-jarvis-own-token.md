@@ -1,7 +1,7 @@
 # 0182. Jarvis's own token, and knowing who's asking
 
 - Date: 2026-12-01
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Jarvis and Claude Code's MCP server both reach the API with `API_TOKEN`, so the hub can't tell which of them is asking. The wall's cards, next, need to: a card says who sent it, and an answer goes back only to its sender. Phil: "we can add a second token. effort but good in the long run". It's security-sensitive: a new credential that opens everything `API_TOKEN` opens.

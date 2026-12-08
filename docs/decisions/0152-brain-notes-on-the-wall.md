@@ -1,7 +1,7 @@
 # 0152. Brain notes on the wall
 
 - Date: 2026-11-30
-- Status: proposed (behind `WALL_PROJECTS_BRAIN`, off by default; it needs Phil's yes before it's switched on)
+- Status: accepted (Phil, 8 Dec 2026; behind `WALL_PROJECTS_BRAIN`, off by default)
 
 ## Context
 Patch 121's round 9 project page (the ProjectPage board) has a "What the brain knows" part: the first matching line of notes in the brain that mention the project. Until now the brain's words reached only the phone's Projects tab (record 0141) and Jarvis when asked. The wall is a different place: it's seen by anyone in the room, and notes are free text Phil wrote for himself. Nobody has said yes to putting them there, so they go behind their own setting.

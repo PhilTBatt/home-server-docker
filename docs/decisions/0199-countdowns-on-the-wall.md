@@ -1,7 +1,7 @@
 # 0199. Countdowns on the wall
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil asked for countdowns: "count down to the 20th", "to Christmas" or "to the 14th of January" puts the days left on the wall for anything he names, kept until the day and then gone, with a list on the phone, and Jarvis able to set, read and cancel them. Two parts of that are security-sensitive by CLAUDE.md's rules, so it gets a record: Phil's own words (each countdown's name) go into the wall's picture, which every paired screen reads and anyone in the room sees; and Jarvis gets a new hub action that runs without his yes.

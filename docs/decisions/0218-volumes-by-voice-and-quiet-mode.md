@@ -1,7 +1,7 @@
 # 0218. Volumes by voice, and quiet mode
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Jarvis has one level, `JARVIS_VOLUME`, set on the server's speakers when he starts, and the morning works out its own from it. Phil wants to change it by voice, a quiet mode, and the morning, reminders and alerts each with their own volume, "like phones do". The morning is his alarm, so its level matters: too low and it doesn't wake him.

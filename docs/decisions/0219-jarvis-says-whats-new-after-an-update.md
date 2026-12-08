@@ -1,7 +1,7 @@
 # 0219. Jarvis says what's new after an update
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Patches add things Jarvis can do, and Phil only finds out by reading the steps. He wants Jarvis to tell him ("since yesterday I can undo things"), and the phrases page planned later should mark the new ones. Saying it by himself is something new Jarvis does unasked.

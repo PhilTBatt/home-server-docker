@@ -1,7 +1,7 @@
 # 0183. Cards Claude Code and Jarvis write, drawn by the hub on the wall and the phone
 
 - Date: 2026-12-02
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Record 0111 let Jarvis lay out the hub's own cards (`show_cards`) and said anything Jarvis writes for the wall needs its own decision. Phil wants more than the hub's cards: a shopping list from a note, a chart he described, a checklist, a quiz from a lesson, a countdown, steps for a how-to, put up by Claude Code or Jarvis on the wall (the projector or the TV) and in the phone app, with taps going back to whoever sent it. Patch 172 settled the format (one envelope, a card built from up to 6 parts of 13 fixed types, strict plain text, a fit budget of 14 lines a column) and patch 171 gave Jarvis his own token, so the hub knows who's asking. This record is for wiring it up: what Claude may now put in front of everyone in the room, and what a tap may do.

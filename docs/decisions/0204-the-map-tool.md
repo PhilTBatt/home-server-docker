@@ -1,7 +1,7 @@
 # 0204. The map tool: Jarvis and Claude Code put pins, labels, routes and areas on the wall's map, naming Phil's places but never placing them
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Patch 210 put a dark map of the UK on the wall (record 0203). The handoff's section 9 asks for the map's version of `show_cards`: Jarvis and Claude Code can put pins, routes, areas and labels on it, with the wall tools' rules: who called is marked, guest mode applies, the API checks everything strictly, and, Phil's rule, no coordinates of his own places go to Claude: place names and times only, with the hub turning names into positions itself. Two things are new: Jarvis may put something on the wall unasked that isn't one of the hub's own pages or cards, and the positions of Phil's own places (from `api/data/location/places.json`) now reach a screen, since a real map can't draw a place without its position.

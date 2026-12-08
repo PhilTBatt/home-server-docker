@@ -1,7 +1,7 @@
 # 0184. Pictures on cards: a drop folder for Claude Code, cleaned by the hub, held in memory
 
 - Date: 2026-12-02
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Record 0183 put cards on the wall and the phone with no pictures. The format (patch 172) already has a picture part, `image`, and a step's `image`: PNG or JPEG only, never SVG, at most 1,500,000 bytes and 2400 pixels a side, at most 2 a card, checked by their real bytes. Phil wants Claude Code to be able to show a plot it made, a screenshot or a photo. Two things stood in the way. A model writing a picture as base64 is slow and gets it wrong (Haiku couldn't do it in the 30 Nov tests), and a photo carries hidden details, its location included, that must never reach a screen.

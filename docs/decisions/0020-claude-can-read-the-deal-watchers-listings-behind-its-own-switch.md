@@ -1,7 +1,7 @@
 # 0020. Claude can read the deal watcher's listings, behind its own switch
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Record 0019 kept listings away from AI until eBay answered in writing. I'd rather the AI on my own system could read each listing and compare them itself, because that's what makes the watcher useful for judging a buy, and it's the base for a PC-build skill. The risk hasn't changed: eBay's agreement may restrict it, and nobody at eBay has said either way.

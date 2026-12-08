@@ -1,7 +1,7 @@
 # 0211. The rail radar, and station places from NaPTAN
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants every train around home moving live on the map, for the wall's standby (handoff section 16). Two things stand in the way. Realtime Trains (RTT, record 0206) gives no positions at all, neither for trains nor for stations, and its free plan allows only 10 reads a minute, 100 an hour and 1,000 a day, of which the hub keeps itself to 8, 80 and 800 (`hubLimits`), shared with the train explorer. So the radar needs an open source of station positions (a new outside connection), and a way of showing "every train" that fits a budget that small. Phil didn't answer the area question, so the default is taken: the area is a box set in `api/.env`.

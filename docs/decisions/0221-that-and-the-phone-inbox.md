@@ -1,7 +1,7 @@
 # 0221. "That" and the phone inbox
 
 - Date: 2026-12-05
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants "put that on the wall", "send that to my phone" and "save that to the brain", with "that" meaning the last thing Jarvis gave him. Jarvis reaches the phone today only by answering its own requests, so sending needs a way in. The hub's ntfy goes through the public ntfy.sh server, so an answer sent that way would leave the house. The inbox is a new store of personal text (his answers can hold his trains, mail subjects, calendar and anything a look-up found), and a ntfy buzz is an outside connection used in a new way.

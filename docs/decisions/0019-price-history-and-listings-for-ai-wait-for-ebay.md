@@ -1,7 +1,7 @@
 # 0019. Price history and listings for AI wait for eBay
 
 - Date: 2026-11-18
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Three things would make the watcher better at judging a deal: a record of each search's prices over time, sold prices, and letting Claude or Jarvis read the current listings ("any good RAM deals?", or putting listings together into a full PC build). Each one runs into eBay's API License Agreement or its access rules.

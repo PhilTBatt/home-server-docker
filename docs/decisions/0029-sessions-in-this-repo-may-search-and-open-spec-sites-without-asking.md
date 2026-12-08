@@ -1,7 +1,7 @@
 # 0029. Sessions in this repo may search the web and open listed spec sites without asking
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 `pc-build` asked before every web search and page, which made checking specs tedious. The same sessions read text written by eBay sellers, which could try to steer Claude, and can read files in this repo. A page fetch or search is a way for data to leave the server.

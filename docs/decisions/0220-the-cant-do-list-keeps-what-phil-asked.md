@@ -1,7 +1,7 @@
 # 0220. The can't-do list keeps what Phil asked
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil wants a list of everything Jarvis couldn't do: "it's where good ideas come from when using him." On 2 Dec Jarvis said "I can't stop it from here" several times and nothing kept it. The list has to keep what Phil asked, in his words, which Jarvis's logs never have ("never the words"), so it's a deliberate change.

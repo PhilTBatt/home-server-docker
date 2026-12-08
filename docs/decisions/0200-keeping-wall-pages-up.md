@@ -1,7 +1,7 @@
 # 0200. Keeping wall pages up
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Every wall page goes back to the main page after two minutes. Phil wants to keep a page up when he chooses ("keep the trains up till I leave", "keep this up", "for 10 minutes", "back"), and slideshows that move on at a chosen speed and loop. A page kept up keeps the wall awake and shows to anyone in the room, and the wall's own view gains a new part (`pin` in `GET /wall/jarvis`), which CLAUDE.md treats as security-sensitive in the same way as `wallReads`.

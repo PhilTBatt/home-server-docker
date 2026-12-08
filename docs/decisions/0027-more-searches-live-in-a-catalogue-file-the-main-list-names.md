@@ -1,7 +1,7 @@
 # 0027. More searches live in a catalogue file that the main list names
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 I wanted about ten times as many searches, across every kind of part, ready to switch on. `deals/searches.json` is mine to edit, and pasting 70 searches into it would bury my own.

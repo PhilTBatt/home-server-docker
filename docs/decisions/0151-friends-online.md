@@ -1,7 +1,7 @@
 # 0151. Friends online, from Steam and Xbox
 
 - Date: 2026-11-30
-- Status: proposed (Claude's pick, behind `GAMES_FRIENDS`, off by default; it needs Phil's yes before it's switched on)
+- Status: accepted (Phil, 8 Dec 2026; behind `GAMES_FRIENDS`, off by default)
 
 ## Context
 The round 9 games boards (GamingMode2 and GamesHub) show "who's online across his accounts": his Steam and Xbox friends as stars round Jarvis in gaming mode, and Jarvis answering "who's online?". Phil couldn't read the question (answers, item 7), so this is Claude's pick. It's the first time the hub reads other people's data from his game accounts: their Steam names and gamertags, whether they're on and what they're playing. They didn't choose to be on Phil's wall, so this is a privacy decision.

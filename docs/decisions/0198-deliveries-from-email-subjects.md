@@ -1,7 +1,7 @@
 # 0198. Deliveries from email subjects
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil asked for a card on the wall when something's out for delivery today, and a list on the phone of everything that's coming, from any shop. He decided the source already: the email subjects the hub reads through Gmail (record 0143), not a shop's website (Amazon has no official personal API, and the unofficial libraries log in with his password and scrape). He hasn't said yes to reading email bodies, so this works from subjects only. Record 0143 reads subjects to show him his unread email when he asks; using them for something new, keeping what's found from them after the email is read, and putting some of it on the wall are new uses of the most sensitive thing the hub reads. This is security-sensitive.

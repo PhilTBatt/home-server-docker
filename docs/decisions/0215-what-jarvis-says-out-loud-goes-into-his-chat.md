@@ -1,7 +1,7 @@
 # 0215. What Jarvis says out loud goes into his chat
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Jarvis's own code says many things out loud that never reach the Claude chat behind him: the morning, train changes, reminders, the Sunday recap, looked-up answers, mode changes, and his quick answers to code words. Claude only sees the questions sent to it and its own answers. So when Phil asked about something Jarvis had just said, Claude denied saying it: one morning, asked to stop saying "time to get up", it answered that it hadn't said anything about getting up and that it might be a morning alert from the hub. Phil wants him to know about everything he says.

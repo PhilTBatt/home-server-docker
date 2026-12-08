@@ -1,7 +1,7 @@
 # 0155. The deal watcher's page, and a slot for a wider deals feed
 
 - Date: 2026-11-30
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Phil asked for "a deals section so it can show me any good deal on the market": on the wall and in the app, what the watcher is watching, the price history, the best price now, and "worth it?" against each item's normal price. Two things stand in the way. eBay's agreement has clauses against using its data to suggest or model prices and against deriving average prices, which is why the watcher keeps no record of prices over time (records 0019 and 0021), and with `DEALS_SEEN=memory` nothing from eBay may be written to disk (record 0017). And "any good deal on the market" needs a wider source than his own searches: Phil chose to find an official UK deals feed whose terms allow it and to prepare for it behind a switch (answer 13, B). This is security-sensitive: the wall gains a page with eBay's prices on it, Claude and Jarvis gain a tool, and a new file is written.

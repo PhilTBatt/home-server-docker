@@ -1,7 +1,7 @@
 # 0216. Stop quietens the morning, and Claude can end or snooze it
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 On 2 Dec Jarvis said "Time to get up" every 2 minutes and Phil couldn't stop him: "Hey Jarvis, stop the alarm" and "I'm awake" in other words went to Claude, which had no way to end or snooze the morning, and only the exact words I'm up and five more minutes worked, said out loud. Phil chose what stop should do: quieten Jarvis, check on him again after 5 minutes, and carry on until he says he's up, because falling back asleep is his worst daily annoyance.

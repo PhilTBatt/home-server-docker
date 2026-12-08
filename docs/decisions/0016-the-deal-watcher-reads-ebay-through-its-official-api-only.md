@@ -1,7 +1,7 @@
 # 0016. The deal watcher reads eBay through its official API only
 
 - Date: 2026-11-18
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 I want an alert when a listing I'd buy appears on eBay: a refurbished small PC for the next server, RAM, and later parts for a PC build. The watcher has to find listings by keywords, price, condition and location, on a schedule, from a server that exposes nothing to the internet. It must never buy or bid.

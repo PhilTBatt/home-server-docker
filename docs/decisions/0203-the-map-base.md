@@ -1,7 +1,7 @@
 # 0203. The map base: MapLibre GL JS and a self-hosted Protomaps file, with nothing fetched from outside
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 The trains, the trams, the day map and the planes all want a real map under them. Phil chose MapLibre GL JS with a Protomaps map file of the UK (handoff, 3 Dec: "the dark vector maps are cool ... free forever"), and said yes to the packages `maplibre-gl` and `pmtiles`. A web map normally reaches out to other sites three ways: the tiles, the fonts its labels are drawn with (glyphs), and its icons (a sprite sheet). Protomaps' own examples load fonts and sprites from `protomaps.github.io`, and any of those would tell another site that the hub opened a map, and often which part of it. The hub's pages run under a strict content security policy (record 0084) that allows nothing from another site, no `blob:` and no `eval`. Patch 210 adds the base: one reusable map component and a wall page, `map`, behind `WALL_MAP`, off by default.

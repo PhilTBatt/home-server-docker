@@ -1,7 +1,7 @@
 # 0028. HotUKDeals' feed is the one source added beyond eBay
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 I asked for more places than eBay, even if each adds only a little. The rule so far has been an official API or feed, outbound only, no scraping.

@@ -1,7 +1,7 @@
 # 0217. Code words from the phone are confirmed there first
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 Record 0078 left Jarvis's code words out of questions from the phone: they answer out loud in the room, the phone page already had buttons for the main ones, and a code word acts without Claude or a yes. On 2 Dec that left Phil in bed saying "I'm awake, you can stop" into the phone's talk button while Jarvis kept saying "Time to get up", because I'm up from the phone was sent to Claude, which couldn't end the morning. Phil wants every code word to work from the phone, and to see what was heard before it acts: "confirm code words on the phone if we wanna be safe. That way I can see if he misheard me."

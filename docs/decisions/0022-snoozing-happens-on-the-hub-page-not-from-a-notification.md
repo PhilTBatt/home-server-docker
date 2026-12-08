@@ -1,7 +1,7 @@
 # 0022. Snoozing happens on the hub page, not from a notification
 
 - Date: 2026-11-19
-- Status: proposed
+- Status: accepted (Phil, 8 Dec 2026)
 
 ## Context
 A noisy search should be quick to mute from the phone. ntfy can put a button on a notification that sends a request when tapped, which would make it one tap.
