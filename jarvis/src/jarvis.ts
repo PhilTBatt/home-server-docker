@@ -1,3 +1,4 @@
+import { createStamper } from "./hearing.js";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
@@ -355,7 +356,7 @@ try {
   await runChat({
     ...first,
     lines: heard.lines,
-    write: (text) => process.stdout.write(text),
+    write: config.stamps === true ? createStamper((text) => void process.stdout.write(text), () => new Date()) : (text) => process.stdout.write(text),
     prompt: heard.prompt,
     early: heard.early,
     questionTimeoutMs,
@@ -445,6 +446,8 @@ try {
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     looking: config.lookingAt === true && config.hubToken !== null ? createLooking(config.hubToken) : undefined,
     routines: config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined,
+    ...(config.carefulHearing === true ? { carefulHearing: true as const } : {}),
+    ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
     that: config.that === true ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,

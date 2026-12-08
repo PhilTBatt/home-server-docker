@@ -56,6 +56,7 @@ import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { spokenOf, type WakeEvent } from "./wake.js";
 import { doneSoundsAllowed } from "./done-sounds.js";
+import { createHold, markOnly, notForMeMark, freshDue, freshNote, misheardIn, misheardNote, misheardMineSay, misheardNothingSay, misheardUnjudgedSay, misheardSay, loneNoiseNote, notForMeNote, onlyNoise, wakeTailNote, withMisheard, withoutWakeTail } from "./hearing.js";
 import { phoneStopSay, stoppedNote, stopWordIn } from "./interrupt.js";
 import { conversationAlreadySay, conversationBedtimeSay, conversationEndNote, conversationEndSay, conversationGuestSay, conversationNotYoursNote, conversationNotYoursSay, conversationNoVoiceIdSay, conversationStartNote, conversationStartSay, conversationUncheckedSay, conversationWordIn, phoneConversationSay } from "./conversation.js";
 import type { KeepEnd, KeepListening } from "./keep-listening.js";
@@ -366,6 +367,8 @@ export type ChatDeps = {
   teach?: Teach;
   modes?: { hub: ModeHub; events: AsyncIterable<ModeEvent>; retryMs?: number };
   guest?: { open(): Promise<NewChat> };
+  carefulHearing?: true;
+  freshChat?: { afterMs: number; longAt: number };
   guestChanged?: (on: boolean) => void;
   when?: WhenCheck;
   reminders?: { news: ReminderNews; hub: ReminderHub };
@@ -397,7 +400,7 @@ export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
 }
 
-type ChatState = { lastRequestTokens: number | null; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; routineStep: { toClaude: boolean } | null };
+type ChatState = { lastRequestTokens: number | null; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null };
 
 function sounds(state: ChatState, speech: AnswerSpeech | null): void {
   if (speech === null || state.sounding.has(speech)) return;
@@ -658,7 +661,9 @@ export function refusedNote(tools: string[]): string {
   return `refused: ${[...new Set(tools.map(shortName))].join(", ")}`;
 }
 
-async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: Heard, covered = false, madeUp = false): Promise<"answered" | "stopped" | "failed"> {
+async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: Heard, covered = false, madeUp = false): Promise<"answered" | "stopped" | "failed" | "silent"> {
+  const misheard = state.misheard;
+  state.misheard = false;
   const keepCant = !madeUp && (deps.voices === undefined || heard === undefined || heard.voice?.owner === true);
   const spoken = { ...(heard === undefined ? {} : { heard }), ...(deps.fromPhone === true ? { phone: true as const } : {}) };
   let streamed = false;
@@ -675,6 +680,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     spokenTo = Math.max(spokenTo, end);
   };
   const marks = deps.tapAnswers?.strip() ?? null;
+  const hold = deps.carefulHearing === true && heard !== undefined && deps.fromPhone !== true ? createHold() : null;
   let lineEnded = false;
   const show = (text: string) => {
     deps.write(text);
@@ -723,10 +729,11 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   deps.web?.tool?.askWith?.((question, better) => confirm(lookUpToolName, better === true ? { question, quality: "better" } : { question }));
   deps.web?.tool?.askPageWith?.((brief, better) => confirm(pageToolName, better === true ? { brief, quality: "better" } : { brief }));
   const timer = withPausableTimeout(
-    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(withAloud(screen ? `${message}\n\n${shortSpokenLine}` : message, aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
+    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(withAloud(withMisheard(screen ? `${message}\n\n${shortSpokenLine}` : message, misheard), aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
       text: (given) => {
         streamed = true;
-        const delta = marks === null ? given : marks.push(given);
+        const passed = hold === null ? given : hold.push(given);
+        const delta = marks === null ? passed : marks.push(passed);
         if (delta === "") return;
         said += delta;
         show(printable(delta));
@@ -757,6 +764,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         spokenTo = 0;
         afterTool = 0;
         cutShort = false;
+        hold?.reset();
         speech?.restart();
         shown?.restart();
         show(`${newLine()}  (${restartNote})\n`);
@@ -767,6 +775,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         spokenTo = 0;
         afterTool = 0;
         cutShort = false;
+        hold?.reset();
         speech?.restart();
         shown?.restart();
         show(`${newLine()}  (${retryNote})\n`);
@@ -799,9 +808,24 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     show(`${newLine()}Jarvis couldn't answer: ${reason}\n`);
     if (deps.failureHint !== undefined) show(`  (${deps.failureHint})\n`);
     await deps.record?.({ error: reason, ...spoken });
+    state.misheard = state.misheard || misheard;
     return "failed";
   }
   asking.abort();
+  const held = hold?.end() ?? null;
+  const silent = held?.silent === true || (hold !== null && !streamed && markOnly(answer.text) === notForMeMark);
+  if (silent) {
+    answer = { ...answer, text: "" };
+    show(`${newLine()}  (${notForMeNote})\n`);
+  } else if (held !== null && held.rest !== "") {
+    const delta = marks === null ? held.rest : marks.push(held.rest);
+    if (delta !== "") {
+      said += delta;
+      show(printable(delta));
+      speak(said);
+      shown?.text(delta);
+    }
+  }
   const marked = marks === null ? null : { kept: streamed ? "" : marks.push(answer.text), ...marks.end() };
   if (marked !== null && streamed && marked.text !== "") {
     said += marked.text;
@@ -820,8 +844,10 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   speech?.end();
   shown?.end(true);
   if (marked !== null && marked.answers.length > 0) deps.tapAnswers?.offer(marked.answers, "claude", heard !== undefined);
-  deps.answered?.({ text: streamed ? said : answer.text });
-  if (!state.guest && !heldForGuest(state)) deps.that?.keep(streamed ? said : answer.text);
+  if (!silent) {
+    deps.answered?.({ text: streamed ? said : answer.text });
+    if (!state.guest && !heldForGuest(state)) deps.that?.keep(streamed ? said : answer.text);
+  }
   const cant = cantDoIn(streamed ? said : answer.text);
   if (cant !== null && keepCant) await noteCantDo(deps, state, "cant", message, cant);
   const refused = answer.stats?.refusedTools ?? [];
@@ -841,7 +867,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     const logged = (deps.recordSpeech?.(over) ?? over).catch(() => {});
     state.speechLogged = Promise.all([state.speechLogged, logged]).then(() => {});
   }
-  return "answered";
+  return silent ? "silent" : "answered";
 }
 
 function writeSpeechNotes(deps: ChatDeps, report: SpeechReport, hushed: string | null): void {
@@ -889,6 +915,20 @@ async function hush(deps: ChatDeps, state: ChatState): Promise<void> {
   writeSpeechNotes(deps, report, going && report.stopped ? hushNote(report, playing) : null);
 }
 
+async function freshened(base: ChatDeps, deps: ChatDeps, state: ChatState): Promise<ChatDeps> {
+  if (deps.freshChat === undefined || base.newChat === undefined || state.guest || heldForGuest(state) || state.questions !== null || state.speech !== null || state.lookUp !== null || deps.pageMode?.active() === true) return deps;
+  const due = freshDue({ ...deps.freshChat, lastTalkAt: state.lastTalkAt, now: (deps.clock?.() ?? new Date()).getTime(), size: state.lastRequestTokens });
+  if (due === false) return deps;
+  deps.write(`  (${freshNote(due)})\n`);
+  await settle(deps, state);
+  const next = await startNewChat(deps, state);
+  state.lastTalkAt = (deps.clock?.() ?? new Date()).getTime();
+  state.lastLookUp = null;
+  state.followLookUp = null;
+  state.misheard = false;
+  return next;
+}
+
 async function startNewChat(deps: ChatDeps, state: ChatState, guest?: { open(): Promise<NewChat> }): Promise<ChatDeps> {
   const opening = guest?.open ?? deps.newChat;
   if (opening === undefined) {
@@ -896,6 +936,8 @@ async function startNewChat(deps: ChatDeps, state: ChatState, guest?: { open(): 
     return deps;
   }
   await deps.recordNewChat?.(state.lastRequestTokens);
+  state.misheard = false;
+  state.lastHeard = "none";
   deps.session.close();
   deps.write(`${costLine(deps.session.costUsd())}\n`);
   const next = await opening();
@@ -918,6 +960,7 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
   state.madeUp = false;
   state.lastAskChanges = [];
   state.asks++;
+  state.lastTalkAt = (deps.clock?.() ?? new Date()).getTime();
   if (heldForGuest(state)) {
     await hush(deps, state);
     deps.write(`  (${guestHeldNote})\n`);
@@ -933,6 +976,8 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
   deps.outside?.allow();
   deps.web?.tool?.allow(heard === undefined || wall === undefined ? undefined : () => wall.lookUp());
   deps.philSaid?.(own);
+  if (heard !== undefined) state.lastHeard = "claude";
+  else if (own !== null) state.lastHeard = "none";
   const outcome = await reply(deps, message, state, heard, covered, madeUp).finally(() => {
     deps.web?.tool?.block();
     deps.philSaid?.(null);
@@ -1177,6 +1222,39 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   state.relistens = 0;
   const afterLookUp = sent.heard.follow === true ? state.followLookUp : null;
   state.followLookUp = null;
+  if (deps.carefulHearing === true && state.questions === null && state.lockdownAsked === null) {
+    sent = tidyHeard(deps, state, sent);
+    if (onlyNoise(sent.heard.text, sent.heard.follow === true && deps.pageMode?.active() !== true)) {
+      deps.write(`  (${loneNoiseNote})\n`);
+      if (deps.pageMode?.active() === true) await pageQuiet(deps, state);
+      return "go";
+    }
+    if (misheardIn(sent.heard.text) && deps.voices !== undefined && voice === undefined) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      await sayLine(deps, state, { say: misheardUnjudgedSay });
+      listenAfterMisheard(deps, state, sent.heard);
+      return "go";
+    }
+    if (misheardIn(sent.heard.text) && (deps.voices === undefined || voice?.owner === true)) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      if (state.lastHeard !== "claude") {
+        await sayLine(deps, state, { say: state.lastHeard === "none" ? misheardNothingSay : misheardMineSay });
+        listenAfterMisheard(deps, state, sent.heard);
+        return "go";
+      }
+      state.misheard = true;
+      state.lastHeard = "none";
+      deps.write(`  (${misheardNote})\n`);
+      await sayLine(deps, state, { say: misheardSay });
+      listenAfterMisheard(deps, state, sent.heard);
+      return "go";
+    }
+  }
+  state.lastHeard = "mine";
   if (state.lockdownAsked !== null && deps.lockdown !== undefined) {
     state.lockdownAsked = null;
     counted(sent.heard, state);
@@ -1238,6 +1316,19 @@ export const routineUnjudgedSay = "I couldn't tell it was you, so I won't run th
 export const routineNotYoursSay = "Routines only run for Phil's voice.";
 export const routineVoiceNote = "a routine's name, but not in a voice checked as Phil's, so it wasn't run or passed on";
 export const routineUndoClaudeSay = "That one was Claude's, so a routine can't undo it: ask me in your own words.";
+
+function tidyHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>): Extract<Sent, { ok: true }> {
+  if (sent.heard.wake !== true) return sent;
+  const tail = withoutWakeTail(sent.heard.text);
+  const isWord = (text: string) => {
+    const word = phoneWordOf(deps, state, text);
+    return word !== null && "does" in word;
+  };
+  const text = tail.marked ?? (tail.bare !== null && isWord(tail.bare) && !isWord(sent.heard.text) ? tail.bare : null);
+  if (text === null) return sent;
+  deps.write(`  (${wakeTailNote})\n`);
+  return { ...sent, heard: { ...sent.heard, text } };
+}
 
 function routineOf(deps: ChatDeps, state: ChatState, said: string): Routine | null {
   if (deps.routines === undefined || state.questions !== null || deps.pageMode?.active() === true) return null;
@@ -1608,6 +1699,11 @@ async function pageReply(deps: ChatDeps, state: ChatState, reply: PageModeReply)
   if (reply.note !== undefined) deps.write(`  (${printable(reply.note)})\n`);
   if (reply.say !== null) await sayLine(deps, state, { say: reply.say });
   if (reply.listen) pageListen(deps, state);
+}
+
+function listenAfterMisheard(deps: ChatDeps, state: ChatState, heard: Heard): void {
+  if (deps.pageMode?.active() === true) pageListen(deps, state);
+  else if (heard.wake === true || heard.follow === true || heard.button === true) openFollow(deps, state);
 }
 
 function pageListen(deps: ChatDeps, state: ChatState): void {
@@ -3276,7 +3372,7 @@ async function finishQuestions(deps: ChatDeps, state: ChatState): Promise<void> 
 
 export async function runChat(deps: ChatDeps): Promise<void> {
   let current = deps;
-  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, routineStep: null };
+  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, routineStep: null, misheard: false, lastHeard: "none", lastTalkAt: null };
   const base = deps;
   current.write(`${greeting}\n`);
   if (deps.volumes !== undefined) {
@@ -3370,6 +3466,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         continue;
       }
       if (input.kind !== "line") {
+        current = await freshened(base, current, state);
         let going = await onWake(current, state, input);
         current = await applySwitch(base, current, state);
         await pageModeCheck(current, state);
@@ -3379,6 +3476,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       const message = input.text.trim();
       if (message !== "") current.tapAnswers?.clear();
+      if (message !== "" && !message.startsWith("/") && !newWords.includes(message.toLowerCase()) && !exitWords.includes(message.toLowerCase())) current = await freshened(base, current, state);
       const early = message === "" && current.early?.() === true;
       if (!early) state.turn++;
       if (message !== "" && state.lockdownAsked !== null) {

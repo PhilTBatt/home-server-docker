@@ -705,3 +705,34 @@ test("with look-ups off, a hub tool used while finding brain questions tells his
   chat.lines.close();
   await chat.running;
 });
+
+test("with careful hearing and the fresh chat on, a noise said in answer to a brain question is the answer, and the questions aren't put away for a fresh chat after a long wait", { timeout: 5_000 }, async () => {
+  let at = Date.parse("2026-11-26T09:30:00Z");
+  const opened: string[] = [];
+  const chat = questionsChat(replying(both), {
+    carefulHearing: true,
+    clock: () => new Date(at),
+    freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 },
+    newChat: async () => {
+      opened.push("new");
+      throw new Error("no new chat in the middle of the questions");
+    },
+  }, undefined, { "What's on today?\n\n[Time now: 09:30 on Thursday 26 November 2026, in London.]": "Nothing much." });
+  chat.lines.push("What's on today?");
+  await settled();
+  assert.equal(chat.events.length, 1, "a question first, so the quiet gap has something to be counted from");
+  chat.lines.push("/questions");
+  await settled();
+  assert.ok(chat.output().includes("Which garden centre is Alpha?"), chat.output());
+  at += 11 * 3_600_000;
+  chat.wake.push({ kind: "wake", id: 1 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 1, answer: earsDone("Oh."), textMs: 900 });
+  await settled();
+  await pause(5);
+  assert.deepEqual(opened, []);
+  assert.ok(!chat.output().includes("only a noise or an exclamation"), chat.output());
+  assert.ok(chat.output().includes("Is the boiler service in March or May?"), `the noise was taken as his answer to the first: ${chat.output()}`);
+  chat.lines.close();
+  await chat.running;
+});

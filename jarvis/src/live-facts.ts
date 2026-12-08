@@ -1,3 +1,4 @@
+import { hearingFact } from "./hearing.js";
 import type { Config, EarsMode, VoiceMode } from "./config.js";
 import { relevantFeatures, type HubFeature, type HubFeatures } from "./hub-features.js";
 import type { WebMode } from "./look-up.js";
@@ -32,6 +33,7 @@ export type FactsInput = {
   guest?: boolean;
   reminders?: boolean;
   later?: boolean;
+  hearing?: boolean;
   morning?: boolean;
   officeDays?: boolean;
   tvs?: boolean;
@@ -110,6 +112,7 @@ export function liveFacts(input: FactsInput): string {
   if (input.officeDays === true && input.ears !== "off") facts.push("Your own code also changes his office days at the hub when he says I'm going in tomorrow or I'm working from home tomorrow (or today), on their own or as the last thing he says. A change lasts that day only, and on a home day the hub keeps his train alerts and train cards away. You never see those, and you can't change them yourself; get_office_days reads them.");
   if (input.reminders === true) facts.push("When one of the hub's reminders is due, your own code says it aloud, if the mode allows, and then listens for snooze, done or cancel, which it handles itself. You don't see what it says. To set, list or cancel a reminder, use your reminder tools, without asking him yes first. When he says set a timer for some minutes, set it with timer true, which the wall shows as its big countdown if that's switched on there; for remind me in or remind me at, leave timer out.");
   if (input.later === true) facts.push(laterFact);
+  if (input.hearing === true && input.ears !== "off") facts.push(hearingFact);
   if (input.phone === true) facts.push(`He can also ask you from his phone, by holding a button on his hub page. Those questions come into this chat ending with ${phoneTag} on a line of its own, added by your code. Your answer goes back to his phone as text${input.voice === "off" ? "" : " and in your voice"}, nothing is said in the room, and a yes you need for one is asked on his phone. Your code's spoken words, like a mode's name, note this or find my phone, aren't caught from the phone, so don't tell him to say them: for a mode, tell him to use the mode buttons on his hub page.`);
   if (input.wall === true) facts.push("A screen in the room shows what you're doing, what he says out loud and your answers to it as words, for anyone in the room to read, guests included. Answers to what he types or asks from his phone aren't shown.");
   if (input.wallBrain === true) facts.push("Your own code also gives the hub a summary of his brain for the wall's brain page: each note's title, its line in the index and when it changed, and how many notes in one folder name another, never what the notes say. It's built while you're quiet, so it never slows you down. When the page is up, anyone in the room can see those titles, unless he's put the page on his private list.");
@@ -125,7 +128,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
   return facts === null ? system : `${system}\n\n${facts}`;
 }
 
-export type FactsConfig = Pick<Config, "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
+export type FactsConfig = Pick<Config, "carefulHearing" | "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
 export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
@@ -149,6 +152,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     guest: config.guest,
     reminders: !guest && config.reminders && atHub?.reminders !== false,
     ...(!guest && hubOn && config.hubActions && config.later === true && atHub?.reminders !== false ? { later: true } : {}),
+    ...(config.carefulHearing === true ? { hearing: true } : {}),
     morning: !guest && config.morning,
     otherVoices: config.voices ? config.otherVoices : undefined,
     musicYes: config.musicYes,

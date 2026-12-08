@@ -1,3 +1,4 @@
+import { misheardIn, misheardWords } from "./hearing.js";
 import { backWords, codeWordIn, dateWords, explainWords, foundWords, keepWords, neverMindWords, phoneFoundIn, phoneWords, pointedWords, projectorOffWords, projectorOnWords, questionWords, serverWords, timeWords, trainWords, type CodeWord, type WallPageList } from "./code-words.js";
 import { goOnWords, nextWords, pauseWords, previousWords, stayWords, stopWords as showStopWords, type ShowControl } from "./show-words.js";
 import { fasterWords, letGoWords, loopWords, pinWordIn, slowerWords, type PinWord } from "./pin-words.js";
@@ -87,6 +88,7 @@ export const matchers = {
   whatsNewIn: { run: (said) => yes("yes", whatsNewIn(said)), kinds: { yes: true } },
   phrasesIn: { run: (said) => yes("yes", phrasesIn(said)), kinds: { yes: true } },
   sayAgainIn: { run: (said) => yes("yes", sayAgainIn(said)), kinds: { yes: true } },
+  misheardIn: { run: (said) => yes("yes", misheardIn(said)), kinds: { yes: true } },
   whyIn: { run: (said) => yes("yes", whyIn(said)), kinds: { yes: true } },
   journalWordIn: { run: (said) => journalWordIn(said), kinds: { what: true, undo: true } satisfies Record<JournalWord["kind"], boolean> },
   cantDoWordIn: { run: (said) => named(cantDoWordIn(said)), kinds: { list: true, clear: true, improve: false } satisfies Record<CantDoWord, boolean> },
@@ -155,6 +157,7 @@ export const phrases: readonly Phrase[] = [
   { id: "volume-set", matcher: "volumeWordIn", kind: "set", does: "set one of his volumes", says: ["set your volume to 60", "alarm volume 40", "set the reminders volume to 30"], parts: "set [your, the alarm's or the reminders'] volume to [a number]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "whats-new", matcher: "whatsNewIn", kind: "yes", does: "say what's new in him", says: whatsNewWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WHATS_NEW"] },
   { id: "what-can-i-say", matcher: "phrasesIn", kind: "yes", does: "say a few things you can say, with this list on your phone", says: phrasesWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PHRASES"], hub: ["PHRASES"] },
+  { id: "misheard", matcher: "misheardIn", kind: "yes", does: "drop the last thing he heard, and his answer to it, when he misheard you", says: misheardWords, phone: "to Claude", typed: "to Claude", switches: ["JARVIS_CAREFUL_HEARING"] },
   { id: "say-again", matcher: "sayAgainIn", kind: "yes", does: "say again what he last said", says: sayAgainWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_SAY_AGAIN"] },
   { id: "why", matcher: "whyIn", kind: "yes", does: "say why he said what he last said by himself", says: whyWords, phone: "asks first", typed: "to Claude", when: "after he said something by himself, before you ask anything else", switches: ["JARVIS_WHY"] },
   { id: "what-changed", matcher: "journalWordIn", kind: "what", does: "say what he last changed", says: whatWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_JOURNAL"] },

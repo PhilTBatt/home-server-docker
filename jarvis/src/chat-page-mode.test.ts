@@ -1,3 +1,4 @@
+import { misheardMineSay, misheardUnjudgedSay } from "./hearing.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
@@ -56,7 +57,7 @@ function earsDone(id: number, text: string | null, voice?: EarsVoice, seconds = 
   return { status: 200, state: "idle", reason: null, error: null, seconds: null, lastId: id, last: { seconds, reason: text === null ? "nothing loud enough to be speech came within 20 seconds, so it wasn't sent to Whisper" : "it went quiet for 1.5 seconds after you spoke", text, textProblem: null, ...(voice === undefined ? {} : { voice }) } };
 }
 
-type Options = { voices?: boolean; modes?: boolean; stopWords?: boolean; scripts?: Record<string, Script> };
+type Options = { voices?: boolean; modes?: boolean; stopWords?: boolean; scripts?: Record<string, Script>; extra?: Partial<ChatDeps> };
 
 function fakePageMode(calls: string[]): PageMode {
   let on = false;
@@ -146,6 +147,7 @@ function talkChat(options: Options = {}) {
     ...(options.voices === false ? {} : { voices: { other: "answer" as const } }),
     ...(options.modes === true ? { modes: { hub, events: modeEvents.items } } : {}),
     ...(options.stopWords === true ? { stopWords: true as const } : {}),
+    ...options.extra,
   };
   const running = runChat(deps);
   let id = 0;
@@ -185,5 +187,49 @@ test("in page-making mode without voice ID, keep this page ends it whoever says 
   await chat.say("Let's make a page about volcanoes.", undefined, "wake");
   await chat.say("Keep this page.", undefined, "follow");
   assert.ok(chat.pageCalls.includes("stop word"), chat.pageCalls.join(" | "));
+  await chat.finish();
+});
+
+test("in page-making mode with careful hearing on, a thinking sound or a yes-noise is a noise, not a change to the page, and a quiet gap doesn't start a fresh chat under it", { timeout: 5_000 }, async () => {
+  let at = Date.parse("2026-12-08T20:00:00Z");
+  const opened: string[] = [];
+  const chat = talkChat({
+    extra: {
+      carefulHearing: true,
+      clock: () => new Date(at),
+      freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 },
+      newChat: async () => {
+        opened.push("new");
+        throw new Error("no new chat in the middle of a page");
+      },
+    },
+  });
+  await chat.say("What's the weather like?", phil, "wake");
+  await chat.say("Let's make a page about volcanoes.", phil, "wake");
+  for (const noise of ["Hmm.", "Uh.", "Uh-huh.", "Mm-hmm."]) await chat.say(noise, phil, "follow");
+  assert.deepEqual(chat.pageCalls.filter((call) => call.startsWith("heard")), [], chat.pageCalls.join(" | "));
+  at += 11 * 3_600_000;
+  await chat.say("Make the title bigger.", phil, "follow");
+  assert.deepEqual(chat.pageCalls.filter((call) => call.startsWith("heard")), ["heard owner: Make the title bigger."]);
+  assert.deepEqual(opened, []);
+  assert.equal(chat.deps.pageMode?.active(), true);
+  await chat.finish();
+});
+
+test("in page-making mode with careful hearing on, you misheard me gets its answer and he goes on listening for the page, whether or not the voice could be checked", { timeout: 5_000 }, async () => {
+  const chat = talkChat({ extra: { carefulHearing: true } });
+  await chat.say("Let's make a page about volcanoes.", phil, "wake");
+  await chat.say("Make the tile digger.", phil, "follow");
+  const listens = () => chat.pageCalls.filter((call) => call === "listen").length;
+  const before = listens();
+  await chat.say("You misheard me.", phil, "follow");
+  assert.ok(chat.output().includes(`Jarvis: ${misheardMineSay}`), chat.output());
+  assert.equal(listens(), before + 1, `he listens again for what to put right: ${chat.pageCalls.join(" | ")}`);
+  assert.deepEqual(chat.pageCalls.filter((call) => call.startsWith("heard")), ["heard owner: Make the tile digger."], "and the words aren't a change to the page");
+  await chat.say("You misheard me.", undefined, "follow");
+  assert.ok(chat.output().includes(`Jarvis: ${misheardUnjudgedSay}`), chat.output());
+  assert.equal(listens(), before + 2, chat.pageCalls.join(" | "));
+  assert.equal(chat.asks.length, 0, "the page's own listen, not an ordinary follow-up window");
+  assert.equal(chat.deps.pageMode?.active(), true);
   await chat.finish();
 });

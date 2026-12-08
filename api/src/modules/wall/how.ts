@@ -64,7 +64,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "talking",
     name: "Talking to him",
     says: "Hey Jarvis or the talk button, listening on after an answer, chatting without the wake word, “Jarvis, stop”, your voice",
-    switches: ["JARVIS_EARS", "JARVIS_FOLLOW_UP", "JARVIS_CONVERSATION", "JARVIS_TURN_CHECK", "JARVIS_INTERRUPT", "JARVIS_VOICES"],
+    switches: ["JARVIS_EARS", "JARVIS_FOLLOW_UP", "JARVIS_CONVERSATION", "JARVIS_TURN_CHECK", "JARVIS_INTERRUPT", "JARVIS_VOICES", "JARVIS_CAREFUL_HEARING"],
     tools: [],
   },
   {
@@ -78,7 +78,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "thinking",
     name: "How he thinks",
     says: "The Agent SDK or the plain API, how hard he works, thinking or not, the cache, a persona, and answers for the ear",
-    switches: ["JARVIS_ENGINE", "JARVIS_EFFORT", "JARVIS_SKIP_THINKING", "JARVIS_CACHE", "JARVIS_PERSONA", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN"],
+    switches: ["JARVIS_ENGINE", "JARVIS_EFFORT", "JARVIS_SKIP_THINKING", "JARVIS_CACHE", "JARVIS_FRESH_CHAT", "JARVIS_PERSONA", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN"],
     tools: [],
   },
   {
@@ -198,7 +198,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "logs",
     name: "His logs and costs",
     says: "His answer and look-up logs, what he spends, his timings, and what the hub knows about you, each one forgettable",
-    switches: ["JARVIS_LOG", "JARVIS_WEB_LOG", "JARVIS_SPEND", "JARVIS_TIMINGS", "JARVIS_PRIVACY"],
+    switches: ["JARVIS_LOG", "JARVIS_WEB_LOG", "JARVIS_SPEND", "JARVIS_TIMINGS", "JARVIS_PRIVACY", "JARVIS_STAMPS"],
     tools: ["get_spend", "get_timings", "get_personal_data"],
   },
 ];

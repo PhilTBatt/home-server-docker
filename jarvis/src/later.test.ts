@@ -7,6 +7,7 @@ import type { CantDo, CantDoStore } from "./cant-do.js";
 import { readConfig } from "./config.js";
 import { actionQuestion, allowedHubTools, hubActionTools, hubLaterTools, hubNoYesTools, hubReadTools, hubServerFor, needsHubYes } from "./hub-tools.js";
 import { changingTools, undoQuestion, claudeEntry } from "./journal.js";
+import { misheardNothingSay, misheardSay } from "./hearing.js";
 import { isLater, laterDroppedNote, laterNote, laterQuestion, laterRunModes, laterVerdict, laterWaitMs, type LaterDue } from "./later.js";
 import { factsWiring, laterFact, liveFacts } from "./live-facts.js";
 import type { Mode, ModeEvent } from "./modes.js";
@@ -138,7 +139,7 @@ function channel<T>() {
   return { items: read(), push: (item: T) => (waiting.push(item), wake()), close: () => ((over = true), wake()) };
 }
 
-function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date } = {}) {
+function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const reminderEvents = channel<ReminderEvent>();
@@ -174,6 +175,7 @@ function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date } = {})
     reminders: { news: { events: reminderEvents.items, take: () => waiting.splice(0) }, hub: { answer: async () => {} } },
     later: options.later !== false,
     cantDo,
+    ...options.extra,
     ...(options.mode === undefined ? {} : { modes: { hub: { get: async () => ({ mode: options.mode as Mode, until: null, by: "typed" }), set: async (mode) => ({ mode, until: null, by: "typed" }), schedule: async () => {} }, events: modeEvents.items } }),
   } as ChatDeps;
   const running = runChat(deps);
@@ -183,6 +185,12 @@ function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date } = {})
     output: () => output,
     async mode(mode: Mode) {
       modeEvents.push({ kind: "mode", state: { mode, until: null, by: "typed" } });
+      await settled();
+    },
+    async say(text: string) {
+      wake.push({ kind: "wake", id: 1 });
+      await settled();
+      wake.push({ kind: "done", id: 1, answer: { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3.4, reason: "it went quiet", text, textProblem: null } }, textMs: 900 });
       await settled();
     },
     async remind(...more: DueReminder[]) {
@@ -227,5 +235,16 @@ test("an ordinary reminder alongside is still said as before, and never sent to 
   const chat = laterChat();
   await chat.remind({ id: "0000000b", text: "Bins", at: "2026-12-05T21:30:00.000Z", late: false, urgent: false }, due());
   assert.equal(chat.asked.length, 1, "only the do-it-later goes to Claude");
+  await chat.end();
+});
+
+test("with careful hearing on, a do-it-later he ran himself isn't something Phil said, so you misheard me straight after it drops nothing", { timeout: 5_000 }, async () => {
+  const chat = laterChat({ extra: { carefulHearing: true, talk: { check: async () => "Ears: ready", start: async () => ({ ok: true, id: 20 }), send: async () => ({ ok: true, heard: { text: "unused", recordedMs: 1, textMs: 1 } }), drop: async () => null } } });
+  await chat.remind(due());
+  assert.equal(chat.asked.length, 1);
+  await chat.say("You misheard me.");
+  assert.ok(chat.output().includes(`Jarvis: ${misheardNothingSay}`), chat.output());
+  assert.ok(!chat.output().includes(misheardSay), chat.output());
+  assert.equal(chat.asked.length, 1);
   await chat.end();
 });
