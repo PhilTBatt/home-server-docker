@@ -5,4 +5,7 @@ After=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/home-hub-backup
+ExecStopPost=-/usr/local/sbin/home-hub-backup --start-stopped
 Environment=HOME=/root
+TimeoutStartSec=6h
+TimeoutStopSec=5min

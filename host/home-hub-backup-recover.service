@@ -1,0 +1,14 @@
+[Unit]
+Description=Start the apps a Home Hub backup stopped and never started again (after a power cut)
+After=docker.service
+Before=home-hub-backup.service
+ConditionPathExists=/var/lib/home-hub/backup-stopped
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/home-hub-backup --start-stopped
+Environment=HOME=/root
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target
