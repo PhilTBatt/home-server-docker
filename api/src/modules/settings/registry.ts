@@ -158,6 +158,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "NIGHTLY_TESTS", name: "the hub's tests every night", category: "building", phone: "off-only" },
   { key: "LOGIN_GUARD", name: "stricter logins: https only, with a lockout", category: "safety", phone: "desk" },
   { key: "LOGIN_SESSIONS", name: "a login per device", category: "safety", phone: "desk" },
+  { key: "LOGIN_ORIGIN_CHECK", name: "a login that only acts from the hub's pages", category: "safety", phone: "desk" },
   { key: "LOCKDOWN", name: "lockdown", category: "safety", phone: "desk" },
   { key: "LOCKDOWN_SUGGEST", name: "suggesting a lockdown", category: "safety", phone: "desk" },
   { key: "LOCKDOWN_CONFIRM", name: "asking before locking down", category: "safety", phone: "desk" },

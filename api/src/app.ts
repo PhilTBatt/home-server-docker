@@ -6,6 +6,7 @@ import { isAuthorized, tokenFromHeader } from "./token.js";
 import { bearerCaller } from "./caller.js";
 import { strictValidation } from "./validation.js";
 import { auth, clearCookieFlags, loginCookieFlags } from "./modules/auth/routes.js";
+import { elsewhereFacts, loginElsewhere, loginFromElsewhere } from "./modules/auth/origin.js";
 import { createLoginSessions, sessionCookie, type LoginSessions } from "./modules/auth/sessions.js";
 import { doctorReads, readStatus, system } from "./modules/system/routes.js";
 import { countWaiting, inboxDays, memory, saveNote } from "./modules/memory/routes.js";
@@ -354,6 +355,15 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     return (await loginSessions.keyOf(request.cookies[sessionCookie])) !== null;
   };
 
+  const loginOrigins = options.config.login.originCheck === true ? ownOrigins(options.config.hubHostname) : null;
+  let refusedElsewhere = 0;
+  const elsewhere = (request: FastifyRequest): boolean => {
+    if (loginOrigins === null || !loginFromElsewhere(request.method, request.routeOptions.url, request.headers, loginOrigins)) return false;
+    refusedElsewhere++;
+    request.log.warn({ originCheck: { ...elsewhereFacts(request.method, request.routeOptions.url, request.headers), refused: refusedElsewhere } }, "the phone's login was refused: the request didn't come from one of the hub's own pages");
+    return true;
+  };
+
   app.addHook("onRequest", async (request, reply) => {
     if (request.routeOptions.url === "/auth/login" || request.routeOptions.url === "/auth/logout" || request.routeOptions.url === "/wall/pair" || request.routeOptions.url === "/wall/logout") return;
     if (gameOpenRoutes.has(`${request.method} ${request.routeOptions.url}`)) return;
@@ -368,12 +378,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     }
     if (bearer === undefined && loginSessions === undefined) {
       if (isAuthorized(request.cookies.hub_token ?? "", options.config.apiToken)) {
+        if (elsewhere(request)) return reply.code(403).send(loginElsewhere);
         request.caller = "login";
         return;
       }
     } else if (bearer === undefined && loginSessions !== undefined) {
       const found = await loginSessions.check(held);
       if (found !== null) {
+        if (elsewhere(request)) return reply.code(403).send(loginElsewhere);
         if (found.renew && held !== undefined) reply.setCookie(sessionCookie, held, loginCookieFlags(guarded));
         request.caller = "login";
         return;

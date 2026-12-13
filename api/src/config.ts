@@ -166,6 +166,7 @@ export type CatchUpSettings = {
 export type LoginSettings = {
   guard: boolean;
   sessions?: boolean;
+  originCheck?: boolean;
 };
 
 export type Config = {
@@ -606,7 +607,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.cast === true && !features.wall) notAllowed.push("WALL_CAST (on needs WALL=on too)");
   if (readChoice("WALL_PINS", ["off", "on"] as const, false) === "on") wall.pins = true;
   if (wall.pins === true && !features.wall) notAllowed.push("WALL_PINS (on needs WALL=on too)");
-  const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on" };
+  const loginOriginCheck = readChoice("LOGIN_ORIGIN_CHECK", ["off", "on"] as const, false) === "on";
+  const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on", ...(loginOriginCheck ? { originCheck: true } : {}) };
   const projectorHost = read("PROJECTOR_HOST", features.projector);
   if (projectorHost !== "" && !privateIPv4(projectorHost)) notAllowed.push("PROJECTOR_HOST (the projector's own address on your home network, like 192.168.1.23: an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x)");
   const projector: ProjectorSettings = { host: projectorHost, power: readChoice("PROJECTOR_POWER", projectorPowers, false) };
