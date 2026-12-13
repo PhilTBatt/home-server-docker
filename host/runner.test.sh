@@ -622,10 +622,10 @@ run > /dev/null
 check "api/.env as a link isn't followed" "REMINDERS=off" "$(cat "$work/elsewhere.env")"
 check_has "and the chore says so" "api/.env isn't a plain file" "$(cat "$work/hub/chores/results/$id1.out")"
 
-for env in $'CHORES=on\nSWITCHES=off\nTALK=off\n' $'CHORES=off\nSWITCHES=on\nTALK=off\n' $'TALK=off\n' $'CHORES=on\nSWITCHES=on # yes\nTALK=off\n' $'CHORES="on"\nSWITCHES=on\nTALK=off\n'; do
+for env in $'CHORES=on\nSWITCHES=off\nREMINDERS=off\n' $'CHORES=off\nSWITCHES=on\nREMINDERS=off\n' $'REMINDERS=off\n' $'CHORES=on\nSWITCHES=on # yes\nREMINDERS=off\n' $'CHORES="on"\nSWITCHES=on\nREMINDERS=off\n'; do
   fresh
   raw_env "$env"
-  ask "$id1" switch-on-talk
+  ask "$id1" switch-on-reminders
   run > /dev/null
   check "without CHORES=on and SWITCHES=on written plainly in api/.env, the runner itself refuses a switch chore" "$(printf '%s' "$env" | tr '\n' ' ')" "$(tr '\n' ' ' < "$work/hub/api/.env")"
   check "and docker isn't touched" "" "$(cat "$work/docker.log")"
@@ -637,6 +637,25 @@ raw_env $'CHORES=on\nSWITCHES=on\n'
 ask "$id1" switch-off-switches
 run > /dev/null
 check "switching SWITCHES itself off works, since it's on beforehand" "CHORES=on SWITCHES=off" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
+
+for name in chores sessions talk wall switches; do
+  fresh
+  raw_env $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nSESSIONS=off\nTALK=off\nWALL=off\n'
+  ask "$id1" "switch-on-$name"
+  output=$(run)
+  check "switch-on-$name is refused by the runner itself, whoever wrote the request, since the phone can't switch it on either" "CHORES=on SWITCHES=on SETTINGS_FLIP=on SESSIONS=off TALK=off WALL=off" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+  check "saying why" "{\"id\":\"$id1\",\"job\":\"switch-on-$name\",\"state\":\"refused\",\"why\":\"that switch is only switched on in api/.env on the server, never by a chore\"," "$(result "$id1" | sed 's/"endedAt.*//')"
+  check_has "and the log says so" "request $id1 refused: a switch that's only switched on by hand" "$output"
+done
+
+for name in sessions talk wall; do
+  fresh
+  raw_env $'CHORES=on\nSWITCHES=on\nSESSIONS=on\nTALK=on\nWALL=on\n'
+  ask "$id1" "switch-off-$name"
+  run > /dev/null
+  check "switch-off-$name still works by chore" "off" "$(sed -n -E "s/^${name^^}=//p" "$work/hub/api/.env")"
+done
 
 fresh
 switch_env $'TRAIN_ALERTS=off\nALERTS=off\nEXPIRY_ALERTS=off\n'
@@ -1116,6 +1135,14 @@ check_has "the hub's name for the job is the runner's" 'export const applyJob = 
 hub_switches=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  [a-zA-Z]+: "([A-Z_]+)",$/\1/p' | tr '\n' ' ' | sed 's/ $//')
 check "the hub has its switch list" "23" "$(wc -w <<< "$hub_switches" | tr -d ' ')"
 check "and the runner's list is the same, in the same order" "$hub_switches" "$(sed -n -E 's/^switches="([A-Z_ ]+)"$/\1/p' "$script")"
+hub_by_hand=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  ([a-zA-Z]+): "([A-Z_]+)",$/\1 \2/p' | while read -r feature key; do
+  way=$(sed -n '/^export const flipRules/,/^};/p' "$here/../api/src/modules/settings/flip.ts" | sed -n -E "s/^  ${feature}: \{ way: \"([a-z-]+)\".*$/\1/p")
+  [ "$way" = both ] || printf '%s ' "$key"
+done | sed 's/ $//')
+check "the hub has main switches the phone can't switch on" "yes" "$([ "$(wc -w <<< "$hub_by_hand")" -ge 3 ] && echo yes)"
+check "and the runner's list of switches only switched on by hand is the same, in the same order" "$hub_by_hand" "$(sed -n -E 's/^switches_by_hand="([A-Z_ ]+)"$/\1/p' "$script")"
+check "and Jarvis's own list, which words his yes question, is the same" "$hub_by_hand" "$(sed -n -E 's/^export const switchesOnByHand = \[(.*)\];$/\1/p' "$here/../jarvis/src/hub-tools.ts" | tr -d '",')"
+check "and each of the others is one the phone switches both ways" "" "$(for key in $hub_switches; do [[ " $hub_by_hand " == *" $key "* ]] || grep -q "^  { key: \"$key\",.* phone: \"both\" },$" "$registry" || printf '%s ' "$key"; done)"
 
 for job in rebuild-api run-tests pull-images image-digests explain session-start-docker; do
   for env in '' 'CHORES=off\nSESSIONS=on\n' 'SESSIONS=on\n' '#CHORES=on\nSESSIONS=on\n'; do

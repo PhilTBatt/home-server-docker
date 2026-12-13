@@ -340,5 +340,6 @@ Fairly sure of the runner's job and of the names-only answer. Less sure of the t
 - A new setting on the list needs a `phone` word or the API doesn't build, and if it isn't `desk` the runner's list needs it too or the runner's test fails.
 - `notSwitches` now lives in `api/src/modules/settings/check.ts`; a new setting that isn't a switch goes there.
 - A single flip is a list of one, and goes through the new job. The switch chores (`switch-on-<switch>`) are unchanged for Jarvis and the hub's token.
+- Later (patch 321, after the 9 Dec security review): those switch chores are refused for every main switch that isn't `both`, by the API and by the runner, since a taken-over API could otherwise write `switch-on-sessions` itself and go round this record's rules.
 - The runner must be reinstalled for this patch (`sudo install host/runner.sh /usr/local/bin/home-hub-runner`); an older runner refuses the new job as not on its list, and nothing changes.
 - Jarvis's own switches (`jarvis/.env`), the top-level `.env` and ears's are not covered, and nor is any setting that isn't on or off. Each would need its own decision.

@@ -197,6 +197,8 @@ export function watchText(input: unknown): string | null {
   return `watch for ${what}, for up to ${span}, and tell your phone once when it happens${then}`;
 }
 
+export const switchesOnByHand = ["CHORES", "SESSIONS", "TALK", "WALL", "SWITCHES"];
+
 const choreText: Record<string, string> = {
   "rebuild-api": "rebuild the API and restart it",
   "run-tests": "run the hub's tests in throwaway containers",
@@ -209,7 +211,9 @@ function chore(input: unknown): string {
   const session = typeof job === "string" ? /^session-(start|stop)-([a-z0-9-]{1,20})$/.exec(job) : null;
   if (session !== null) return `${session[1]} the Claude Code session ${session[2]}`;
   const flip = typeof job === "string" ? /^switch-(on|off)-([a-z-]{2,30})$/.exec(job) : null;
-  if (flip !== null) return `switch the hub's ${flip[2].toUpperCase().replace(/-/g, "_")} ${flip[1]}, editing api/.env and restarting the API`;
+  const key = flip === null ? "" : flip[2].toUpperCase().replace(/-/g, "_");
+  if (flip !== null && flip[1] === "on" && switchesOnByHand.includes(key)) return `switch the hub's ${key} on, but the hub will refuse: ${key} is only switched on in api/.env on the server`;
+  if (flip !== null) return `switch the hub's ${key} ${flip[1]}, editing api/.env and restarting the API`;
   return "run a chore the runner won't accept";
 }
 

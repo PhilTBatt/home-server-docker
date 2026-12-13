@@ -48,6 +48,15 @@ export function featureOfSwitch(key: string): keyof Features | null {
   return (Object.keys(switchKeys) as (keyof Features)[]).find((feature) => switchKeys[feature] === key) ?? null;
 }
 
+export function choreSwitchesOn(key: string): boolean {
+  const feature = featureOfSwitch(key);
+  return feature !== null && flipRules[feature].way === "both";
+}
+
+export function choreOnByHand(key: string): { error: string } {
+  return { error: `${key} is only switched on in api/.env on the server, never by a chore, as from the phone. A chore can still switch it off` };
+}
+
 export function tapFor(feature: keyof Features, on: boolean): { allowed: true; warning: string | null } | { allowed: false; why: string } {
   const rule = flipRules[feature];
   if (rule.way === "never") return { allowed: false, why: `${switchKeys[feature]} is only ever changed in api/.env on the server: switched off from here, the hub couldn't switch it back on` };

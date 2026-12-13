@@ -45,4 +45,5 @@ Fairly sure of the route and its checks; less sure the button is worth having at
 - With `SETTINGS_FLIP=on`, a script that used the phone's cookie to ask for a switch chore directly would stop working. Nothing in the repo does.
 - The older reach is now written down and tested: the wall's token never reaches a chore, and lockdown stops every chore at the route.
 - "The phone's login" here means requests a browser makes with the login cookie. With `LOGIN_SESSIONS` off the cookie's value is the hub's token, so the rule on `POST /chores` stops another website and the hub's own pages, not someone who has read the token out of the server.
+- Later (patch 321, after the 9 Dec security review): the older `switch-on-<switch>` chore is refused, by the API and by the runner, for every switch that isn't `both` here, whoever asks, so the hub's token and Jarvis can no longer switch `SESSIONS`, `TALK` or `WALL` on either.
 - Letting the wall, a widget, a notification button or the trackpad flip a switch is not covered and needs its own decision.

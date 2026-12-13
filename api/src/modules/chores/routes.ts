@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
-import { applyByPage, choreByPage } from "../settings/flip.js";
+import { applyByPage, choreByPage, choreOnByHand, choreSwitchesOn } from "../settings/flip.js";
 import { applyJob, choreJobFor, choreJobs, idPattern, switchOfJob, type Chores } from "./chores.js";
 
 export const chores: FastifyPluginAsync<{ features: Features; chores?: Chores; now?: () => Date; phoneFlipsByPage?: boolean }> = async (app, options) => {
@@ -12,7 +12,9 @@ export const chores: FastifyPluginAsync<{ features: Features; chores?: Chores; n
     if (!options.features.chores || options.chores === undefined) return reply.code(404).send(switchedOff);
     if (options.phoneFlipsByPage === true && request.params.job === applyJob) return reply.code(403).send(applyByPage);
     if (!isJob(request.params.job)) return reply.code(400).send({ error: jobsText });
-    if (options.phoneFlipsByPage === true && request.caller === "login" && switchOfJob(request.params.job) !== null) return reply.code(403).send(choreByPage);
+    const flip = switchOfJob(request.params.job);
+    if (options.phoneFlipsByPage === true && request.caller === "login" && flip !== null) return reply.code(403).send(choreByPage);
+    if (flip !== null && flip.on && !choreSwitchesOn(flip.key)) return reply.code(403).send(choreOnByHand(flip.key));
     const asked = await options.chores.request(request.params.job, options.now?.() ?? new Date());
     if ("refused" in asked) return reply.code(asked.status).send({ error: asked.refused });
     return asked;

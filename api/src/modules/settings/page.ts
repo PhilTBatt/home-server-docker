@@ -2,7 +2,7 @@ import { featureLabels, switchKeys, type Features } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
 import { flippingOf, type Flipping, type JarvisSwitchesView } from "../wall/switchboard.js";
 import { howGroups } from "../wall/how.js";
-import { phoneTap, switchState } from "./flip.js";
+import { choreSwitchesOn, phoneTap, switchState } from "./flip.js";
 import { hubSettings, isOn, jarvisNames, settingCategories, settingUnset, settingWord, type Seen } from "./registry.js";
 
 export type SettingRow = { key: string; name: string; value: string; given: boolean; on: boolean; flip: string | null; say: string | null; tap: boolean; warning: string | null };
@@ -25,7 +25,7 @@ export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Fea
       .map((entry) => {
         const { value, given } = seen[entry.key] ?? { value: settingUnset, given: false };
         const on = isOn({ value, given });
-        const say = flipping === "on" ? (spoken.get(entry.key) ?? null) : null;
+        const say = flipping === "on" && (on || choreSwitchesOn(entry.key)) ? (spoken.get(entry.key) ?? null) : null;
         const now = tapping ? switchState(entry.key, features, seen) : null;
         const tap = now === null ? null : phoneTap(entry.key, !now);
         return { key: entry.key, name: entry.name, value, given, on, flip: say === null ? null : switchJobOf(entry.key, !on), say, tap: tap?.allowed === true, warning: tap?.allowed === true ? tap.warning : null };

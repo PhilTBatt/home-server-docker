@@ -11,7 +11,7 @@ import { choresFor } from "../chores/setup.js";
 import { createModes } from "../modes/modes.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { notSwitches, problemOf, settingNames, startCheck, startProblems, type CheckAnswer } from "./check.js";
-import { applyByPage, choreByPage, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, flipWontStart, fromOwnPage, hubOrigin, offOnlyWarning, ownOrigins, phoneKeys, phoneTap, switchState, tapFor } from "./flip.js";
+import { applyByPage, choreByPage, choreOnByHand, choreSwitchesOn, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, flipWontStart, fromOwnPage, hubOrigin, offOnlyWarning, ownOrigins, phoneKeys, phoneTap, switchState, tapFor } from "./flip.js";
 import { hubSettings } from "./registry.js";
 import { settingsRoutes } from "./routes.js";
 import { settingsPage, type SettingRow } from "./page.js";
@@ -233,6 +233,30 @@ test("the two switches the hub couldn't switch back are never flipped here, the 
   const reply = await stopped.flip(one("REMINDERS", true));
   assert.deepEqual([reply.statusCode, reply.json()], [409, flipNotRunning]);
   await stopped.app.close();
+});
+
+test("no chore switches on what the phone can't: not the hub's token, not Jarvis, not a login, with flipping from the page on or off; a chore still switches them off", async () => {
+  assert.deepEqual((Object.values(switchKeys) as string[]).filter((key) => !choreSwitchesOn(key)), ["CHORES", "SESSIONS", "TALK", "WALL", "SWITCHES"]);
+  assert.deepEqual(["REMINDERS", "LOGIN_GUARD", "talk"].map(choreSwitchesOn), [true, false, false]);
+  for (const env of [{}, { SETTINGS_FLIP: "off" }] as Record<string, string>[]) {
+    const { app, waiting } = await hubWith({ ...env, SESSIONS: "on", TALK: "on" });
+    for (const name of ["chores", "sessions", "talk", "wall", "switches"]) {
+      const key = name.toUpperCase();
+      for (const who of [{ headers: hub }, { headers: jarvis }]) {
+        const reply = await app.inject({ method: "POST", url: `/chores/switch-on-${name}`, ...who });
+        assert.deepEqual([reply.statusCode, reply.json()], [403, choreOnByHand(key)], `${name} ${JSON.stringify(env)}`);
+      }
+      const fromPhone = await app.inject({ method: "POST", url: `/chores/switch-on-${name}`, cookies: phone });
+      assert.deepEqual([fromPhone.statusCode, fromPhone.json()], [403, "SETTINGS_FLIP" in env ? choreOnByHand(key) : choreByPage], name);
+    }
+    assert.deepEqual(await waiting(), [], "nothing is queued for the runner");
+    assert.equal((await app.inject({ method: "POST", url: "/chores/switch-off-talk", headers: jarvis })).statusCode, 200);
+    assert.deepEqual(await waiting(), ["0000000000000000.job"]);
+    await app.close();
+  }
+  const off = await hubWith({ SETTINGS_FLIP: "off" });
+  assert.equal((await off.app.inject({ method: "POST", url: "/chores/switch-off-sessions", cookies: phone })).statusCode, 200);
+  await off.app.close();
 });
 
 test("with flipping from the page on, the phone's login can't go round it by asking for the switch chore itself; the hub's token and Jarvis still can, and other chores are untouched", async () => {

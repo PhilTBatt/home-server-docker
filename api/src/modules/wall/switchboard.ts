@@ -1,5 +1,6 @@
 import { featureLabels, switchKeys, type Features } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
+import { choreSwitchesOn } from "../settings/flip.js";
 import type { SettingsPage } from "../settings/page.js";
 
 export const jarvisSwitchesKeptMs = 15 * 60_000;
@@ -70,7 +71,7 @@ export function switchboardPage(features: Features, byHand: ByHand, jarvis: Jarv
   const hub: SwitchRow[] = (Object.keys(switchKeys) as (keyof Features)[]).map((name) => {
     const key = switchKeys[name];
     const on = features[name] === true;
-    return { key, label: featureLabels[name], on, value: onOff(on), flip: flipping === "on" ? switchJobOf(key, !on) : null };
+    return { key, label: featureLabels[name], on, value: onOff(on), flip: flipping === "on" && (on || choreSwitchesOn(key)) ? switchJobOf(key, !on) : null };
   });
   const hand: SwitchRow[] = [
     { key: "DEALS_AI", label: "AI deal checks", on: byHand.dealsAi, value: onOff(byHand.dealsAi), flip: null },

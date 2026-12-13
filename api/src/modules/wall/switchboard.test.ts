@@ -20,6 +20,8 @@ test("the hub's group is every feature switch, in the settings file's order, wit
   assert.deepEqual(hub.rows.find((row) => row.key === "REMINDERS"), { key: "REMINDERS", label: "reminders", on: false, value: "off", flip: "switch-on-reminders" });
   assert.deepEqual(hub.rows.find((row) => row.key === "FIND_PHONE"), { key: "FIND_PHONE", label: "find my phone", on: true, value: "on", flip: "switch-off-find-phone" });
   for (const row of hub.rows) assert.deepEqual(switchOfJob(row.flip ?? ""), { key: row.key, on: !row.on }, row.key);
+  const shut = switchboardPage({ ...allOn, sessions: false, talk: false, wall: false, spotify: false }, byHand, null).groups[0].rows;
+  assert.deepEqual(shut.filter((row) => !row.on).map((row) => [row.key, row.flip]), [["SESSIONS", null], ["SPOTIFY", "switch-on-spotify"], ["TALK", null], ["WALL", null]], "no chore switches on what the phone can't, so none is offered");
 });
 
 test("with chores or switch flipping off, nothing has a chore, and the page says which", () => {
