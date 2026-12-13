@@ -586,7 +586,10 @@ check_has "saying why" "EARS_WAKE is on, but EARS_MICROPHONE isn't set in ears/.
 
 fresh
 output=$(with_fakes stop)
-check "stop stops ears, Whisper and openWakeWord" "0|docker compose stop ears whisper openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
+check "stop stops ears, Whisper and openWakeWord, even when there's no wake report to print first" "0|docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose stop ears whisper openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
+check "saying why there's no report" "Ears's wake report up to now, since its log can start again from empty when it's next started:
+Ears has no log yet. Start it with bash host/ears.sh start." "$output"
 check "start, stop and whisper-model write no switch" "no folder" "$([ -e "$work/repo/ears/switch" ] && echo folder || echo "no folder")"
 
 report_log="$work/ears-log.txt"
@@ -688,12 +691,18 @@ A Jarvis chat took the talk-button recording.
 Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper.
 The microphone is closed: no Jarvis chat is listening for the wake word.
 LOG
-expected_report='- "Hey Jarvis" heard: 8. Ignored: 3 as too late to trust (or with no usable time), 1 that came after ears stopped listening, 1 as a noise with no speech in it, like a cough.
+unset_settings="- Settings in the files now, each used from that program's next start: EARS_WAKE=off (not set), EARS_INTERRUPT=off (not set), EARS_NOISE_CHECK=off (not set), EARS_NOISE_RUN=off (not set), EARS_INTERRUPT_CHECK=off (not set), EARS_WAKE_THRESHOLD=0.5 (not set), EARS_WHISPER_LIMIT=off (not set), EARS_MIC_REOPEN=off (not set) in ears/.env; JARVIS_EARS=off (not set), JARVIS_INTERRUPT=off (not set) in jarvis/.env."
+no_start="- Ears's last start isn't in this part of the log, so what it's using now can only be read from the files."
+expected_report="$unset_settings
+- Ears started 1 times in this log. The last time: the wake word on; interrupting off, so nothing you say reaches Jarvis while he thinks or speaks; the noise check off.
+- When ears couldn't hear: muted 2 times, counting each start; the microphone failed 0 times; the wake-word server stopped 0 times, 0 of them because it stopped taking the sound it was sent, and came back 0 times."'
+- "Hey Jarvis" heard: 8. Ignored: 3 as too late to trust (or with no usable time), 1 that came after ears stopped listening, 1 as a noise with no speech in it, like a cough.
 - Wake recordings: 7, and 1 that failed to start. A chat took 6, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), 1; cancelled, muted or failed, 3; turned into text, 1; not turned into text after all, 1.
 - Follow-up windows: 4. Of them: no speech in time, 1; cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 1.
 - Talk-button recordings: 4, and 1 that failed to start. A chat took 3, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper, 1; cancelled, muted or failed, 0; turned into text, 2; not turned into text after all, 0.
 - Other recordings (/talk, or ask.js start): 4. Of them: cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 2.
 - Whisper: turned 6 recordings into text, in a median of 750 ms, 500 to 1000. Slow (over 10 seconds, and ears hears nothing meanwhile): 0. Given up at its limit: 0.
+- Suggested: leave EARS_WHISPER_LIMIT off. Whisper was never slow here.
 - Speech in wake recordings, from 2 with speech (leaving out any cut short): first heard after a median of 1.1 s (0.9 to 1.3 s); a median of 2.5 s of speech; longest pause between words a median of 0.6 s, at most 0.9 s.
 - Speech in follow-up windows, from 2 with speech (leaving out any cut short): first heard after a median of 1.0 s (1.0 to 1.0 s); a median of 0.4 s of speech; longest pause between words a median of 0.0 s, at most 0.0 s.
 - Speech in talk-button recordings, from 2 with speech (leaving out any cut short): first heard after a median of 0.9 s (0.7 to 1.1 s); a median of 0.6 s of speech; longest pause between words a median of 0.2 s, at most 0.3 s.'
@@ -702,11 +711,11 @@ output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report)
 check "wake-report counts what ears's log says about the wake word, its recordings and follow-ups, in the whole log" "0|In ears's whole log, which goes back to when its container was last made:
 $expected_report" "$?|$output"
 check "it only asks Docker whether ears has a container and for its log, plain" "docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
-docker compose logs --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(cat "$DOCKER_LOG")"
+docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(cat "$DOCKER_LOG")"
 check "and writes no switch" "no folder" "$([ -e "$work/repo/ears/switch" ] && echo folder || echo "no folder")"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report 6)
 check "given hours, it reads only that far back" "0|In the last 6 hours of ears's log:" "$?|$(head -1 <<< "$output")"
-check "with --since" "docker compose logs --no-log-prefix --since 6h ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(sed -n 2p "$DOCKER_LOG")"
+check "with --since" "docker compose logs -t --no-log-prefix --since 6h ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(sed -n 2p "$DOCKER_LOG")"
 for hours in 0 721 06 1.5 -3 six 1000 "6h" "" " 6"; do
   output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report "$hours")
   check "hours that aren't a whole number from 1 to 720 are refused before Docker: '$hours'" "1|The hours must be a whole number from 1 to 720, like 6, not \"$hours\".|" "$?|$output|$(cat "$DOCKER_LOG")"
@@ -714,7 +723,10 @@ done
 : > "$work/empty-log.txt"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/empty-log.txt" with_fakes wake-report)
 check "an empty log reports nothing heard" "0|In ears's whole log, which goes back to when its container was last made:
-- \"Hey Jarvis\" heard: 0. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$?|$(head -2 <<< "$output")"
+$unset_settings
+$no_start
+- When ears couldn't hear: muted 0 times, counting each start; the microphone failed 0 times; the wake-word server stopped 0 times, 0 of them because it stopped taking the sound it was sent, and came back 0 times.
+- \"Hey Jarvis\" heard: 0. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$?|$(head -5 <<< "$output")"
 check "and says no speech has been measured yet" "- Speech in wake recordings: none measured yet.
 - Speech in follow-up windows: none measured yet.
 - Speech in talk-button recordings: none measured yet." "$(tail -3 <<< "$output")"
@@ -800,7 +812,7 @@ output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/both-voice-log.txt" with_fakes
 check "and a log from before and after the switch counts the named lines by name and the rest without one" "0|- Voice ID: counted as voiceprint (the owner), 2 (scores 0.61 to 0.84, median MEDIAN); visitor, 1 (scores 0.90 to 0.90, median 0.90); the owner, 2 (scores 0.62 to 0.84, median 0.73); another person's voiceprint, 3 (scores 0.55 to 0.90, median 0.70); nobody, 4 (scores -0.07 to 0.30, median 0.12); too little speech to judge, 3; couldn't be checked, 1. Not turned into text because of the voice: 5. Let through because guests were on: 1." "$?|$(tail -1 <<< "$output" | sed 's/0\.61 to 0\.84, median 0\.7[0-9]/0.61 to 0.84, median MEDIAN/')"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/words-log.txt" with_fakes wake-report)
 check "with the word check on, a last line counts how recordings were judged and how often the text made at a pause was used" "0|- Judged by your words: finished, 1; more to come, 1; unsure, 1; not judged, 2. A Jarvis chat gave the answer for 1 of them. The text made at a pause was used for 3, so Whisper wasn't asked again.|4" "$?|$(tail -1 <<< "$output")|$(grep -o 'turned into text, [0-9]*' <<< "$output" | head -1 | grep -o '[0-9]*')"
-check "and a line before it counts the times he was cut in on, by the wake word and by speech" "- Cut-ins while Jarvis was speaking: 1 by the wake word, 1 by speech (those start a wake recording with no wake word heard).|- \"Hey Jarvis\" heard: 4. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(tail -2 <<< "$output" | head -1)|$(sed -n 2p <<< "$output")"
+check "and a line before it counts the times he was cut in on, by the wake word and by speech" "- Cut-ins while Jarvis was speaking: 1 by the wake word, 1 by speech (those start a wake recording with no wake word heard).|- \"Hey Jarvis\" heard: 4. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(tail -2 <<< "$output" | head -1)|$(grep '^- "Hey Jarvis" heard' <<< "$output")"
 check "and a log with none of those lines has none of the three" "0|0|0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Cut-ins')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Judged by your words')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Voice ID')"
 cat > "$work/check-log.txt" << 'LOG'
 Checked the wake word: 608 ms of speech in the 1.5 seconds before it, 608 ms in one run in its last second, so it counts as spoken.
@@ -873,9 +885,9 @@ Jarvis stopped speaking 520 ms after the cut-in.
 Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper.
 LOG
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/check-log.txt" with_fakes wake-report)
-check "with the noise check on, the report still counts every wake word taken and ignored, cut-ins refused among the noises" "0|- \"Hey Jarvis\" heard: 7. Ignored: 2 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 3 as a noise with no speech in it, like a cough." "$?|$(sed -n 2p <<< "$output")"
+check "with the noise check on, the report still counts every wake word taken and ignored, cut-ins refused among the noises" "0|- \"Hey Jarvis\" heard: 7. Ignored: 2 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 3 as a noise with no speech in it, like a cough." "$?|$(grep '^- "Hey Jarvis" heard' <<< "$output")"
 check "and adds what the check measured for wake words it counted as spoken and as a noise, in numbers only" "- Noise check on wake words: counted as spoken, 6 (speech in the 1.5 s before it a median of 624 ms, 352 to 800; longest unbroken run in its last second a median of 544 ms, 224 to 800); counted as a noise and ignored, 2 (speech in the 1.5 s before it a median of 112 ms, 96 to 128; longest unbroken run in its last second a median of 96 ms, 64 to 128)." "$(grep '^- Noise check on wake words' <<< "$output")"
-check "and sets the runs of those that led to words beside those that led to nothing, a recording that was only sounds among the false wakes, and neither one no chat took, the follow-up after it, nor one ignored after its check in either" "- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 560 ms, 512 to 608); 2 led to nothing said, a false wake (longest unbroken run a median of 256 ms, 224 to 288). EARS_NOISE_RUN wants a number between the false wakes' runs and the real ones'." "$(grep '^- Of the wake words' <<< "$output")"
+check "and sets the runs of those that led to words beside those that led to nothing, a recording that was only sounds among the false wakes, and neither one no chat took, the follow-up after it, nor one ignored after its check in either" "- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 560 ms, 512 to 608); 2 led to nothing said, a false wake (longest unbroken run a median of 256 ms, 224 to 288)." "$(grep '^- Of the wake words' <<< "$output")"
 check "and the same for cut-ins, taken and refused" "- Cut-ins while Jarvis was speaking: 2 by the wake word, 0 by speech (those start a wake recording with no wake word heard).
 - Noise check on cut-ins while Jarvis was speaking: counted as spoken, 1 (speech in the 1.5 s before it a median of 1472 ms, 1472 to 1472; longest unbroken run in its last second a median of 992 ms, 992 to 992); counted as a noise, so he wasn't interrupted, 1 (speech in the 1.5 s before it a median of 64 ms, 64 to 64; longest unbroken run in its last second a median of 64 ms, 64 to 64)." "$(grep -e '^- Cut-ins' -e '^- Noise check on cut-ins' <<< "$output")"
 check "and how late the wake word reached ears, how many cut-ins were lost as too late, and how long he took to stop" "- How long \"Hey Jarvis\" took to reach ears after it was said, for the 7 taken: a median of 130 ms, 100 to 900. Ignored as too late while Jarvis was speaking, so a cut-in was lost: 1.
@@ -924,6 +936,118 @@ check "sound coming back" "1" "$(grep -cF 'The microphone is sending sound again
 check "each time it's opened again, and giving up" "1|1" "$(grep -cF 'Opening the microphone again (try ${reopens} of ${micReopens}).' "$here/../ears/src/listener.ts")|$(grep -cF 'Opening the microphone again ${micReopens} times didn'"'"'t bring the sound back' "$here/../ears/src/listener.ts")"
 check "a slow Whisper, and one given up on" "1|1" "$(grep -cF 'Whisper is slow: over ${secondsText(slowAfter)} on a recording of ' "$here/../ears/src/ears.ts")|$(grep -cF 'Whisper took longer than ${limitMs / 1000} seconds' "$here/../ears/src/whisper.ts")"
 check "and the report's 10 seconds is ears's own" "1" "$(grep -c '^export const slowTextMs = 10_000;$' "$here/../ears/src/ears.ts")"
+cat > "$work/bin/date" <<'FAKE'
+#!/bin/bash
+if [ -n "${FAKE_NOW:-}" ] && [ "$*" = +%s ]; then echo "$FAKE_NOW"; exit 0; fi
+exec /usr/bin/date "$@"
+FAKE
+chmod +x "$work/bin/date"
+cat > "$work/stamped-log.txt" << 'LOG'
+2026-12-08T10:00:00.123456789Z Ears is ready and muted, with sound card 1's microphone (Capture set to 100%). Unmute it with bash host/ears.sh unmute.
+2026-12-08T10:00:00.200000000Z The wake word is on: ears listens for it whenever it's unmuted and a Jarvis chat with JARVIS_EARS=wake is open. A recording after it ends when it goes quiet for 1.5 seconds after you speak.
+2026-12-08T10:00:00.300000000Z Jarvis can be interrupted: ears keeps listening for the wake word while he speaks.
+2026-12-08T10:00:00.400000000Z The noise check is on: when the wake word is heard, the speech detector checks the 1.5 seconds before it for speech, and a wake word with no unbroken run of 400 ms of speech in its last second, like a cough, is ignored. Text that is only sounds, like [coughing], isn't passed on.
+2026-12-08T10:00:00.500000000Z Cut-ins are checked too: a wake word heard while Jarvis speaks, or just after, goes through the noise check, and one that counts as a noise doesn't interrupt him. For that, ears keeps the last few seconds it heard while he speaks as well, in memory only.
+2026-12-08T11:00:00.000000000Z Unmuted.
+2026-12-08T12:00:00.000000000Z The wake word isn't working: it stopped taking the sound it was sent.
+2026-12-08T12:00:30.000000000Z The wake word isn't working: the wake-word server can't be reached (ECONNREFUSED).
+2026-12-08T12:00:45.000000000Z The wake word isn't working: it stopped taking the sound it was sent.
+2026-12-08T12:01:00.000000000Z The wake word is working again.
+2026-12-08T12:30:00.000000000+00:00 The wake word isn't working: it closed the connection.
+2026-12-08T14:30:00.000000000+01:00 The wake word is working again.
+2026-12-08T13:00:00.000000000Z The microphone failed: the microphone stopped (arecord exited with code 1).
+2026-12-08T15:00:00.000000000Z Muted.
+2026-12-08T16:00:00.000000000Z Unmuted.
+2026-12-08T16:30:00.000000000Z The microphone failed: the microphone stopped (arecord exited with code 1).
+2026-12-08T16:40:00.000000000Z Unmuted.
+2026-12-08T17:00:00.000000000Z Muted: the hub is locked down.
+2026-12-08T18:00:00.000000000Z Ears is ready and muted, with sound card 1's microphone (Capture set to 100%). Unmute it with bash host/ears.sh unmute.
+LOG
+now=$(/usr/bin/date -d 2026-12-08T20:00:00Z +%s)
+output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/stamped-log.txt" with_fakes wake-report)
+check "with Docker's times on each line, the report says how long its log covers, up to now" "0|In ears's whole log, which goes back to when its container was last made, covering 10.0 hours:" "$?|$(head -1 <<< "$output")"
+check "what ears last started with, from its own start-up lines, the last start counting" "- Ears started 2 times in this log. The last time: the wake word off, so only the talk button and /talk work." "$(grep '^- Ears started' <<< "$output")"
+check "and when ears couldn't hear and for how long: muted from its start and from each mute until now, failed until the mute, and each time the wake-word server stopped counted once until it came back, times with an offset read as UTC" "- When ears couldn't hear: muted 4 times, counting each start, for 5.0 hours in all, and still muted at the end of the log; the microphone failed 2 times, for 2.2 hours in all; the wake-word server stopped 2 times, 1 of them because it stopped taking the sound it was sent, for 61 minutes in all, and came back 2 times." "$(grep '^- When ears' <<< "$output")"
+check "the rest of the report reads those lines as before" "- \"Hey Jarvis\" heard: 0. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(grep '^- "Hey Jarvis" heard' <<< "$output")"
+sed -E 's/^([0-9T:.Z-]+) /\1  /' "$work/stamped-log.txt" > "$work/stamped-two-spaces.txt"
+check "two spaces after Docker's time give the same report" "$output" "$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/stamped-two-spaces.txt" with_fakes wake-report)"
+sed -i '/^2026-12-08T1[2-5]:/d' "$work/stamped-log.txt"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/stamped-log.txt" with_fakes wake-report)
+check "short times are in seconds, and a part that never happened has no time" "- When ears couldn't hear: muted 3 times, counting each start, for 4.0 hours in all, and still muted at the end of the log; the microphone failed 1 times, for 10 minutes in all; the wake-word server stopped 0 times, 0 of them because it stopped taking the sound it was sent, and came back 0 times." "$(grep '^- When ears' <<< "$output")"
+printf '%s\n' "2026-12-08T19:59:30.000000000Z The microphone failed: the microphone stopped (arecord exited with code 1)." "2026-12-08T19:59:50.000000000Z The wake word isn't working: it stopped taking the sound it was sent." >> "$work/stamped-log.txt"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/stamped-log.txt" with_fakes wake-report)
+check "failed and stopped at the end are said too, counted until now" "- When ears couldn't hear: muted 3 times, counting each start, for 4.0 hours in all, and still muted at the end of the log; the microphone failed 2 times, for 11 minutes in all, and still failed at the end of the log; the wake-word server stopped 1 times, 1 of them because it stopped taking the sound it was sent, for 10 seconds in all, and still stopped at the end of the log, and came back 0 times." "$(grep '^- When ears' <<< "$output")"
+echo "2026-12-08T19:59:55.000000000Z Ears is ready and muted, with sound card 1's microphone (Capture set to 100%). Unmute it with bash host/ears.sh unmute." >> "$work/stamped-log.txt"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/stamped-log.txt" with_fakes wake-report)
+check "and a start ends both, and starts muted again" "- When ears couldn't hear: muted 4 times, counting each start, for 4.0 hours in all, and still muted at the end of the log; the microphone failed 2 times, for 10 minutes in all; the wake-word server stopped 1 times, 1 of them because it stopped taking the sound it was sent, for 5 seconds in all, and came back 0 times." "$(grep '^- When ears' <<< "$output")"
+for case in "speech|Jarvis can be interrupted: ears keeps listening for the wake word, and for any speech, while he speaks. That only works with a microphone that doesn't hear him.|the wake word on; interrupting by \"Hey Jarvis\" or any speech, and cut-ins not checked; the noise check on" "old|Cut-ins are checked too: a wake word heard while Jarvis speaks, or just after, goes through the noise check, and one that counts as a noise doesn't interrupt him.|the wake word on; interrupting off, so nothing you say reaches Jarvis while he thinks or speaks; the noise check on" "new|EARS_INTERRUPT_CHECK is on, but EARS_INTERRUPT is off, so there are no cut-ins to check.|the wake word on; interrupting off, so nothing you say reaches Jarvis while he thinks or speaks; the noise check on"; do
+  IFS='|' read -r name line said <<< "$case"
+  printf '%s\n' "Ears is ready and muted, with sound card 1's microphone (Capture set to 100%). Unmute it with bash host/ears.sh unmute." "Jarvis can be interrupted: ears keeps listening for the wake word while he speaks." "The noise check is on: when the wake word is heard, the speech detector checks the 1.5 seconds before it for speech, and a wake word with no unbroken run of 400 ms of speech in its last second, like a cough, is ignored." "Cut-ins are checked too: a wake word heard while Jarvis speaks, or just after, goes through the noise check." "Ears is ready and muted, with sound card 1's microphone (Capture set to 100%). Unmute it with bash host/ears.sh unmute." "The wake word is on: ears listens for it whenever it's unmuted." "$line" "The noise check is on: when the wake word is heard, the speech detector checks the 1.5 seconds before it for speech, and a wake word with less than 0.3 seconds of speech, like a cough, is ignored." > "$work/start-log.txt"
+  check "the last start counts, from its own lines only: $name" "- Ears started 2 times in this log. The last time: $said." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/start-log.txt" with_fakes wake-report | grep '^- Ears started')"
+done
+printf '%s\n' "Ears is ready and muted, with the pretend microphone. Unmute it with bash host/ears.sh unmute." > "$work/start-log.txt"
+check "with the wake word off, it says only the talk button works" "- Ears started 1 times in this log. The last time: the wake word off, so only the talk button and /talk work." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/start-log.txt" with_fakes wake-report | grep '^- Ears started')"
+mkdir -p "$work/repo/ears" "$work/repo/jarvis"
+printf '%s\n' "EARS_TOKEN=$(printf 'k%.0s' {1..64})" "EARS_WAKE=on" "EARS_INTERRUPT=off" "EARS_INTERRUPT=wake" "EARS_NOISE_CHECK=on" "EARS_NOISE_RUN = 400" "EARS_WAKE_THRESHOLD=\"0.65\"" "EARS_WHISPER_LIMIT=20 # tried" "EARS_MIC_REOPEN=on secret" "EARS_INTERRUPT_CHECK=" > "$work/repo/ears/.env"
+printf '%s\n' "JARVIS_EARS=wake" "JARVIS_INTERRUPT=yes" > "$work/repo/jarvis/.env"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/empty-log.txt" with_fakes wake-report)
+check "the settings line reads both files as the scripts do, the last line counting, and shows a value only when it's one the setting takes, never anything else in them" "- Settings in the files now, each used from that program's next start: EARS_WAKE=on, EARS_INTERRUPT=wake, EARS_NOISE_CHECK=on, EARS_NOISE_RUN=400, EARS_INTERRUPT_CHECK=off (not set), EARS_WAKE_THRESHOLD=0.65, EARS_WHISPER_LIMIT=20, EARS_MIC_REOPEN=not a value it takes in ears/.env; JARVIS_EARS=wake, JARVIS_INTERRUPT=not a value it takes in jarvis/.env.|0|1" "$(sed -n 2p <<< "$output")|$(grep -c -e kkkk -e secret -e yes <<< "$output")|$(grep -c '^- Ears.s last start isn.t in this part of the log' <<< "$output")"
+rm -rf "$work/repo/ears" "$work/repo/jarvis"
+spoken() {
+  echo "Checked the wake word: 800 ms of speech in the 1.5 seconds before it, $1 ms in one run in its last second, so it counts as spoken."
+  echo "Heard the wake word. The room's background is 200, so speech is anything above 600."
+  echo "Recording started by the wake word."
+  if [ "$2" = real ]; then echo "Turned into text in 1 second."; else echo "Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper."; fi
+}
+runs_log() {
+  local real=$1 run
+  shift
+  for ((n = 0; n < real; n++)); do spoken 640 real; done
+  for run in "$@"; do spoken "${run%:*}" "${run#*:}"; done
+}
+runs_log 19 448:real 224:false 288:false 400:false > "$work/runs-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report)
+check "the report works out what each EARS_NOISE_RUN from 300 to 600 would have done to the wake words it saw, a run under the number being ignored" "- What EARS_NOISE_RUN would have done to them: 300 ignores 2 of 3 false wakes and loses 0 of 20 real ones; 400 ignores 2 of 3 false wakes and loses 0 of 20 real ones; 500 ignores 3 of 3 false wakes and loses 1 of 20 real ones; 600 ignores 3 of 3 false wakes and loses 1 of 20 real ones." "$(grep '^- What EARS_NOISE_RUN' <<< "$output")"
+check "and suggests the lowest that ignores the most false wakes while losing no real one" "- Suggested: EARS_NOISE_RUN=300, the lowest that ignores 2 of the 3 false wakes here and loses no real one." "$(grep -i '^- Suggested.*EARS_NOISE_RUN' <<< "$output")"
+runs_log 20 550:false 700:false 700:false > "$work/runs-log.txt"
+check "the highest, when that's the one that ignores the most" "- Suggested: EARS_NOISE_RUN=600, the lowest that ignores 1 of the 3 false wakes here and loses no real one." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+runs_log 19 256:real 224:false 288:false 416:false > "$work/runs-log.txt"
+check "and to leave it off when every one would lose a real wake word" "- Suggested: leave EARS_NOISE_RUN off. None of 300 to 600 would have ignored a false wake here without losing a real one." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+runs_log 20 700:false 700:false 700:false > "$work/runs-log.txt"
+check "or when none would ignore a false wake" "- Suggested: leave EARS_NOISE_RUN off. None of 300 to 600 would have ignored a false wake here without losing a real one." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+for counts in "18 448:real 224:false 288:false 416:false|19 and 3" "19 448:real 224:false 288:false|20 and 2"; do
+  read -r -a args <<< "${counts%|*}"
+  runs_log "${args[@]}" > "$work/runs-log.txt"
+  check "with under 20 real or under 3 false wake words, it says there isn't enough yet: ${counts#*|}" "- Suggested EARS_NOISE_RUN: not enough yet. It needs at least 20 wake words that led to words and 3 false wakes, and has ${counts#*|}." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+done
+check "a log with no checked wake words suggests nothing for it" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'EARS_NOISE_RUN would\|Suggested.*EARS_NOISE_RUN')"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/deaf-log.txt" with_fakes wake-report)
+check "with Whisper given up on, it suggests no limit from those figures" "- Suggested EARS_WHISPER_LIMIT: none from these figures, since Whisper was given up on 1 times. If there's a line for it, raise it or delete it." "$(grep '^- Suggested.*EARS_WHISPER_LIMIT' <<< "$output")"
+grep -v 'took longer than' "$work/deaf-log.txt" > "$work/slow-log.txt"
+check "with Whisper slow, about 3 times its slowest, in whole seconds" "- Suggested: EARS_WHISPER_LIMIT=44, about 3 times Whisper's slowest here, 14.5 seconds." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/slow-log.txt" with_fakes wake-report | grep '^- Suggested.*EARS_WHISPER_LIMIT')"
+sed -i 's/^Turned into text in 14.5 seconds\.$/Turned into text in 20.1 seconds./' "$work/slow-log.txt"
+check "and to leave it off when that would pass the usual minute" "- Suggested: leave EARS_WHISPER_LIMIT off. Whisper's slowest here, 20.1 seconds, is too close to its usual minute for a limit to help." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/slow-log.txt" with_fakes wake-report | grep '^- Suggested.*EARS_WHISPER_LIMIT')"
+printf '%s\n' "Whisper is slow: over 10 seconds on a recording of 3 seconds, and still going." "Turned into text in 3 seconds." > "$work/slow-log.txt"
+check "and never under 15 seconds" "- Suggested: EARS_WHISPER_LIMIT=15, about 3 times Whisper's slowest here, 3.0 seconds." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/slow-log.txt" with_fakes wake-report | grep '^- Suggested.*EARS_WHISPER_LIMIT')"
+for ((n = 0; n < 5; n++)); do echo "Checked the cut-in: 1472 ms of speech in the 1.5 seconds before it, 992 ms in one run in its last second, so it counts as spoken."; done > "$work/cuts-log.txt"
+check "with 5 or more cut-ins checked and every one counted as spoken, it says the check may not help" "- All 5 cut-ins checked counted as spoken. If some of them were really coughs, the microphone hears Jarvis, so EARS_INTERRUPT_CHECK can't help: switch it off." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/cuts-log.txt" with_fakes wake-report | grep '^- All')"
+sed -i '1d' "$work/cuts-log.txt"
+check "but not with fewer" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/cuts-log.txt" with_fakes wake-report | grep -c '^- All')"
+echo "Checked the cut-in: 64 ms of speech in the 1.5 seconds before it, 64 ms in one run in its last second, so it counts as a noise." >> "$work/cuts-log.txt"
+echo "Checked the cut-in: 1472 ms of speech in the 1.5 seconds before it, 992 ms in one run in its last second, so it counts as spoken." >> "$work/cuts-log.txt"
+check "nor when one counted as a noise" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/cuts-log.txt" with_fakes wake-report | grep -c '^- All')"
+fresh
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes stop)
+check "stop prints the wake report first, on the terminal only, writing no file, then stops" "0|Ears's wake report up to now, since its log can start again from empty when it's next started:
+In ears's whole log, which goes back to when its container was last made:
+$expected_report|docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose stop ears whisper openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=|host" "$?|$output|$(cat "$DOCKER_LOG")|$(ls -A "$work/repo")"
+check "the report reads ears's start and its times it couldn't hear word for word: its start" "1|1" "$(grep -cF 'log(`Ears is ready and muted, with ${service.microphone}.' "$here/../ears/src/main.ts")|$(grep -cF 'if (config.wake) log(`The wake word is on: ' "$here/../ears/src/main.ts")"
+check "interrupting by the wake word, and by speech" "1|1" "$(grep -cF 'log("Jarvis can be interrupted: ears keeps listening for the wake word while he speaks.")' "$here/../ears/src/main.ts")|$(grep -cF 'log("Jarvis can be interrupted: ears keeps listening for the wake word, and for any speech, while he speaks. ' "$here/../ears/src/main.ts")"
+check "the noise check and its run, and checked cut-ins" "1|1|1" "$(grep -cF 'log(config.wake ? `The noise check is on: ' "$here/../ears/src/main.ts")|$(grep -cF 'no unbroken run of ${config.noiseRunMs} ms of speech in its last second' "$here/../ears/src/main.ts")|$(grep -cF 'return "Cut-ins are checked too: ' "$here/../ears/src/config.ts")"
+check "a mute, an unmute and a failed microphone" "1|1|1" "$(grep -cF 'deps.log(why === null ? "Muted." : `Muted: ${why}.`);' "$here/../ears/src/ears.ts")|$(grep -cF 'deps.log("Unmuted.");' "$here/../ears/src/ears.ts")|$(grep -cF 'deps.log(`The microphone failed: ${why}.`);' "$here/../ears/src/ears.ts")"
+check "and the wake-word server stopping, starved, and back" "1|1|1" "$(grep -cF 'deps.log(`The wake word isn'"'"'t working: ${text}.`);' "$here/../ears/src/listener.ts")|$(grep -cF 'lost(connection, "it stopped taking the sound it was sent");' "$here/../ears/src/listener.ts")|$(grep -cF 'deps.log("The wake word is working again.");' "$here/../ears/src/listener.ts")"
 output=$(FAKE_EARS_LOG="$report_log" with_fakes wake-report)
 check "with no ears container, it says to start ears, and doesn't ask for a log" "1|Ears has no log yet. Start it with bash host/ears.sh start.|1" "$?|$output|$(wc -l < "$DOCKER_LOG")"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" DOCKER_EXIT=1 with_fakes wake-report)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -217,10 +217,26 @@ test("the microphone isn't opened again by itself unless EARS_MIC_REOPEN says on
   assert.deepEqual([readMicReopen("on"), readMicReopen(undefined)], [true, false]);
 });
 
-test("Whisper's limit is left at its usual minute unless EARS_WHISPER_LIMIT gives 5 to 60 seconds", () => {
+test("Whisper's limit is left at its usual minute unless EARS_WHISPER_LIMIT gives 5 to 60 seconds, and off is taken as the others take it", () => {
   assert.deepEqual(whisperLimits, { least: 5, most: 60 });
-  for (const value of [undefined, "", "  "]) assert.equal("whisperLimitMs" in readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }), false, String(value));
+  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal("whisperLimitMs" in readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }), false, String(value));
   for (const [value, ms] of [["5", 5_000], [" 20 ", 20_000], ["60", 60_000]] as const) assert.equal(readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }).whisperLimitMs, ms, value);
-  for (const value of ["4", "61", "0", "020", "20s", "7.5", "-20", "off", "100"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }), { message: `EARS_WHISPER_LIMIT must be a whole number of seconds from 5 to 60, like 20, not "${value}"` }, value);
-  assert.deepEqual([readWhisperLimit("20"), readWhisperLimit(undefined)], [20_000, null]);
+  for (const value of ["4", "61", "0", "020", "20s", "7.5", "-20", "OFF", "on", "100"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }), { message: `EARS_WHISPER_LIMIT must be off, or a whole number of seconds from 5 to 60, like 20, not "${value}"` }, value);
+  assert.deepEqual([readWhisperLimit("20"), readWhisperLimit(undefined), readWhisperLimit("off")], [20_000, null, null]);
+});
+
+test("the start-up line for checked cut-ins is there only when there are cut-ins to check, and otherwise says which setting is missing", () => {
+  const card = { EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_NOISE_CHECK: "on" };
+  const checked = "Cut-ins are checked too: a wake word heard while Jarvis speaks, or just after, goes through the noise check, and one that counts as a noise doesn't interrupt him. For that, ears keeps the last few seconds it heard while he speaks as well, in memory only.";
+  for (const mode of ["wake", "speech"]) assert.equal(cutInCheckLine(readConfig({ ...card, EARS_WAKE: "on", EARS_INTERRUPT: mode, EARS_INTERRUPT_CHECK: "on" })), checked, mode);
+  for (const mode of [undefined, "off"]) assert.equal(cutInCheckLine(readConfig({ ...card, EARS_WAKE: "on", EARS_INTERRUPT: mode, EARS_INTERRUPT_CHECK: "on" })), "EARS_INTERRUPT_CHECK is on, but EARS_INTERRUPT is off, so there are no cut-ins to check.", String(mode));
+  for (const mode of ["off", "wake"]) assert.equal(cutInCheckLine(readConfig({ ...card, EARS_INTERRUPT: mode, EARS_INTERRUPT_CHECK: "on" })), "EARS_INTERRUPT_CHECK is on, but EARS_WAKE is off, so there are no cut-ins to check.", mode);
+  for (const check of [undefined, "off"]) assert.equal(cutInCheckLine(readConfig({ ...card, EARS_WAKE: "on", EARS_INTERRUPT: "wake", EARS_INTERRUPT_CHECK: check })), null, String(check));
+});
+
+test("the start-up line for opening the microphone again is there only with the wake word on, and otherwise says it needs it", () => {
+  const card = { EARS_TOKEN: token, EARS_MICROPHONE: "pretend" };
+  assert.equal(micReopenLine(readConfig({ ...card, EARS_WAKE: "on", EARS_MIC_REOPEN: "on" })), "The microphone is opened again by itself, up to 3 times, if it sends no sound for 5 seconds while ears is listening.");
+  for (const wake of [undefined, "off"]) assert.equal(micReopenLine(readConfig({ ...card, EARS_WAKE: wake, EARS_MIC_REOPEN: "on" })), "EARS_MIC_REOPEN is on, but EARS_WAKE is off, so ears never keeps the microphone open to listen, and there's nothing to open again.", String(wake));
+  for (const reopen of [undefined, "off"]) assert.equal(micReopenLine(readConfig({ ...card, EARS_WAKE: "on", EARS_MIC_REOPEN: reopen })), null, String(reopen));
 });

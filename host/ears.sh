@@ -158,11 +158,56 @@ if [ "$1" = wake-report ]; then
     since=(--since "${hours}h")
     span="In the last $hours hours of ears's log"
   fi
-  if ! log=$(docker compose logs --no-log-prefix "${since[@]}" ears 2> /dev/null); then
+  if ! log=$(docker compose logs -t --no-log-prefix "${since[@]}" ears 2> /dev/null); then
     echo "Couldn't read ears's log, so there's no report. docker compose logs ears shows why." >&2
     exit 1
   fi
-  awk -v span="$span" '
+  files=""
+  for pair in "EARS_WAKE off on|off" "EARS_INTERRUPT off off|wake|speech" "EARS_NOISE_CHECK off on|off" "EARS_NOISE_RUN off off|[1-9][0-9]{2,3}" "EARS_INTERRUPT_CHECK off on|off" "EARS_WAKE_THRESHOLD 0.5 0\.[0-9]{1,3}" "EARS_WHISPER_LIMIT off off|[1-9][0-9]?" "EARS_MIC_REOPEN off on|off" "JARVIS_EARS off off|push|wake" "JARVIS_INTERRUPT off on|off"; do
+    read -r name usual allowed <<< "$pair"
+    file=ears/.env
+    [[ "$name" == JARVIS_* ]] && file=jarvis/.env
+    value=$(setting "$name" "$file")
+    if [ -z "$value" ]; then
+      value="$usual (not set)"
+    elif [[ ! "$value" =~ ^($allowed)$ ]]; then
+      value="not a value it takes"
+    fi
+    if [ "$name" = JARVIS_EARS ]; then
+      files="$files in ears/.env; $name=$value"
+    else
+      files="$files${files:+, }$name=$value"
+    fi
+  done
+  awk -v span="$span" -v files="$files in jarvis/.env." -v now="$(date +%s)" '
+    function epoch(stamp,   y, m, d, era, yoe, doy, seconds) {
+      y = substr(stamp, 1, 4) + 0; m = substr(stamp, 6, 2) + 0; d = substr(stamp, 9, 2) + 0
+      seconds = substr(stamp, 12, 2) * 3600 + substr(stamp, 15, 2) * 60 + substr(stamp, 18, 2)
+      if (m <= 2) y--
+      era = int(y / 400); yoe = y - era * 400
+      doy = int((153 * (m > 2 ? m - 3 : m + 9) + 2) / 5) + d - 1
+      if (match(stamp, /[+-][0-9][0-9]:[0-9][0-9]$/)) seconds -= (substr(stamp, RSTART, 1) "1") * (substr(stamp, RSTART + 1, 2) * 3600 + substr(stamp, RSTART + 4, 2) * 60)
+      return (era * 146097 + yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy - 719468) * 86400 + seconds
+    }
+    /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.0-9]*(Z|[+-][0-9][0-9]:[0-9][0-9]) / {
+      at = epoch(substr($0, 1, index($0, " ") - 1))
+      if (!stamped) firstAt = at
+      stamped = 1
+      $0 = substr($0, index($0, " ") + 1); sub(/^ +/, "")
+    }
+    function begin(k) { if (!(k in since)) { since[k] = at; times[k]++ } }
+    function end(k) { if (k in since) { spent[k] += at - since[k]; delete since[k] } }
+    /^Ears is ready and muted, / { starts++; end("muted"); end("failed"); end("down"); begin("muted"); sWake = 0; sInterrupt = "off"; sNoise = 0; sRun = 0; sCut = 0 }
+    /^The wake word is on: / { sWake = 1 }
+    /^Jarvis can be interrupted: ears keeps listening for the wake word while he speaks\.$/ { sInterrupt = "wake" }
+    /^Jarvis can be interrupted: ears keeps listening for the wake word, and for any speech, while he speaks\. / { sInterrupt = "speech" }
+    /^The noise check is on: / { sNoise = 1; if (/ no unbroken run of [0-9]+ ms of speech /) { sRun = $0; sub(/^.* no unbroken run of /, "", sRun); sub(/ ms .*$/, "", sRun) } }
+    /^Cut-ins are checked too: / { sCut = 1 }
+    /^Muted(\.|: )/ { end("failed"); begin("muted") }
+    /^Unmuted\.$/ { end("muted"); end("failed") }
+    /^The microphone failed: / { begin("failed") }
+    /^The wake word isn.t working: / { if (!("down" in since) && /: it stopped taking the sound it was sent\.$/) starved++; begin("down") }
+    /^The wake word is working again\.$/ { end("down"); back++ }
     /^Recording started by the wake word\.$/ { kind = "wake"; started[kind]++ }
     /^Recording started to hear a follow-up\.$/ { kind = "follow"; started[kind]++ }
     /^Recording started by the talk button\.$/ { kind = "button"; started[kind]++ }
@@ -301,14 +346,54 @@ if [ "$1" = wake-report ]; then
     function outcomes(k) {
       return sprintf("cancelled, muted or failed, %d; turned into text, %d; not turned into text after all, %d.", off[k], text[k], untext[k])
     }
+    function duration(seconds) {
+      if (seconds < 120) return sprintf("%d seconds", seconds)
+      if (seconds < 7200) return sprintf("%d minutes", int(seconds / 60 + 0.5))
+      return sprintf("%.1f hours", seconds / 3600)
+    }
+    function took(k) {
+      return (stamped && times[k] > 0 ? ", for " duration(spent[k]) " in all" : "") (still[k] ? ", and still " (k == "down" ? "stopped" : k) " at the end of the log" : "")
+    }
+    function lastStart(   line) {
+      if (!sWake) return "the wake word off, so only the talk button and /talk work"
+      if (sInterrupt == "off") line = "the wake word on; interrupting off, so nothing you say reaches Jarvis while he thinks or speaks"
+      else if (sInterrupt == "wake") line = "the wake word on; interrupting by \"Hey Jarvis\" only, so a bare \"stop\" isn\047t heard"
+      else line = "the wake word on; interrupting by \"Hey Jarvis\" or any speech"
+      if (sInterrupt != "off") line = line (sCut ? ", and cut-ins checked" : ", and cut-ins not checked")
+      return line "; the noise check " (sNoise ? "on" (sRun ? ", needing an unbroken run of " sRun " ms" : "") : "off")
+    }
+    function below(name, under,   i, n) {
+      for (i = 1; i <= held[name]; i++) if (values[name, i] < under) n++
+      return n + 0
+    }
+    function highest(name,   i, top) {
+      for (i = 1; i <= held[name]; i++) if (values[name, i] > top) top = values[name, i]
+      return top + 0
+    }
     END {
-      print span ":"
+      for (k in since) {
+        still[k] = 1
+        if (stamped) spent[k] += now - since[k]
+      }
+      print span (stamped ? ", covering " duration(now - firstAt) : "") ":"
+      print "- Settings in the files now, each used from that program\047s next start: " files
+      if (starts == 0) print "- Ears\047s last start isn\047t in this part of the log, so what it\047s using now can only be read from the files."
+      else printf "- Ears started %d times in this log. The last time: %s.\n", starts, lastStart()
+      printf "- When ears couldn\047t hear: muted %d times, counting each start%s; the microphone failed %d times%s; the wake-word server stopped %d times, %d of them because it stopped taking the sound it was sent%s, and came back %d times.\n", times["muted"], took("muted"), times["failed"], took("failed"), times["down"], starved, took("down"), back
       printf "- \"Hey Jarvis\" heard: %d. Ignored: %d as too late to trust (or with no usable time), %d that came after ears stopped listening, %d as a noise with no speech in it, like a cough.\n", heard, late, unlistened, noise
       printf "- Wake recordings: %d, and %d that failed to start. A chat took %d, and no chat took %d in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), %d; %s\n", started["wake"], unstarted, taken, untaken["wake"], quiet["wake"], outcomes("wake")
       printf "- Follow-up windows: %d. Of them: no speech in time, %d; %s\n", started["follow"], quiet["follow"], outcomes("follow")
       printf "- Talk-button recordings: %d, and %d that failed to start. A chat took %d, and no chat took %d in time. Of them: no speech in time, so not sent to Whisper, %d; %s\n", started["button"], unpressed, pressTaken, untaken["button"], quiet["button"], outcomes("button")
       printf "- Other recordings (/talk, or ask.js start): %d. Of them: %s\n", started["other"], outcomes("other")
-      if (held["whisper"] + slowText + gaveUpText > 0) printf "- Whisper: turned %d recordings into text, in %s. Slow (over 10 seconds, and ears hears nothing meanwhile): %d. Given up at its limit: %d.\n", held["whisper"], spread("whisper"), slowText, gaveUpText
+      if (held["whisper"] + slowText + gaveUpText > 0) {
+        printf "- Whisper: turned %d recordings into text, in %s. Slow (over 10 seconds, and ears hears nothing meanwhile): %d. Given up at its limit: %d.\n", held["whisper"], spread("whisper"), slowText, gaveUpText
+        limit = int(3 * highest("whisper") / 1000 + 0.999)
+        if (limit < 15) limit = 15
+        if (gaveUpText > 0) printf "- Suggested EARS_WHISPER_LIMIT: none from these figures, since Whisper was given up on %d times. If there\047s a line for it, raise it or delete it.\n", gaveUpText
+        else if (slowText == 0) print "- Suggested: leave EARS_WHISPER_LIMIT off. Whisper was never slow here."
+        else if (limit > 60) printf "- Suggested: leave EARS_WHISPER_LIMIT off. Whisper\047s slowest here, %.1f seconds, is too close to its usual minute for a limit to help.\n", highest("whisper") / 1000
+        else printf "- Suggested: EARS_WHISPER_LIMIT=%d, about 3 times Whisper\047s slowest here, %.1f seconds.\n", limit, highest("whisper") / 1000
+      }
       if (micQuiet > 0) printf "- The microphone went quiet while it was open: %d times, and sound came back %d times (after %.1f seconds at the longest). Ears opened it again %d times, and gave up doing that %d times.\n", micQuiet, micBack, micLongest, micOpened, micGaveUp
       print speech("wake", "wake recordings")
       print speech("follow", "follow-up windows")
@@ -319,8 +404,22 @@ if [ "$1" = wake-report ]; then
       if (matchedAll + others + unjudgedVoice + uncheckedVoice > 0) printf "- Voice ID: counted as %snobody, %d%s; too little speech to judge, %d; couldn\047t be checked, %d. Not turned into text because of the voice: %d. Let through because guests were on: %d.\n", matched, others, scores("others", others), unjudgedVoice, uncheckedVoice, blockedVoice, guestPassed
       if (cutWake + cutSpeech > 0) printf "- Cut-ins while Jarvis was speaking: %d by the wake word, %d by speech (those start a wake recording with no wake word heard).\n", cutWake, cutSpeech
       if (held["wake spoken run"] + held["wake noise run"] > 0) printf "- Noise check on wake words: counted as spoken, %d%s; counted as a noise and ignored, %d%s.\n", held["wake spoken run"], figures("wake spoken"), held["wake noise run"], figures("wake noise")
-      if (held["real run"] + held["false run"] > 0) printf "- Of the wake words counted as spoken: %d led to words%s; %d led to nothing said, a false wake%s. EARS_NOISE_RUN wants a number between the false wakes\047 runs and the real ones\047.\n", held["real run"], runs("real run"), held["false run"], runs("false run")
+      if (held["real run"] + held["false run"] > 0) {
+        printf "- Of the wake words counted as spoken: %d led to words%s; %d led to nothing said, a false wake%s.\n", held["real run"], runs("real run"), held["false run"], runs("false run")
+        table = ""
+        best = 0
+        most = 0
+        for (run = 300; run <= 600; run += 100) {
+          table = table sprintf("%s%d ignores %d of %d false wakes and loses %d of %d real ones", run == 300 ? "" : "; ", run, below("false run", run), held["false run"], below("real run", run), held["real run"])
+          if (below("real run", run) == 0 && below("false run", run) > most) { best = run; most = below("false run", run) }
+        }
+        print "- What EARS_NOISE_RUN would have done to them: " table "."
+        if (held["real run"] < 20 || held["false run"] < 3) printf "- Suggested EARS_NOISE_RUN: not enough yet. It needs at least 20 wake words that led to words and 3 false wakes, and has %d and %d.\n", held["real run"], held["false run"]
+        else if (best == 0) print "- Suggested: leave EARS_NOISE_RUN off. None of 300 to 600 would have ignored a false wake here without losing a real one."
+        else printf "- Suggested: EARS_NOISE_RUN=%d, the lowest that ignores %d of the %d false wakes here and loses no real one.\n", best, most, held["false run"]
+      }
       if (held["cut spoken run"] + held["cut noise run"] > 0) printf "- Noise check on cut-ins while Jarvis was speaking: counted as spoken, %d%s; counted as a noise, so he wasn\047t interrupted, %d%s.\n", held["cut spoken run"], figures("cut spoken"), held["cut noise run"], figures("cut noise")
+      if (held["cut spoken run"] >= 5 && held["cut noise run"] == 0) printf "- All %d cut-ins checked counted as spoken. If some of them were really coughs, the microphone hears Jarvis, so EARS_INTERRUPT_CHECK can\047t help: switch it off.\n", held["cut spoken run"]
       if (held["behind"] + lostCut > 0) printf "- How long \"Hey Jarvis\" took to reach ears after it was said, for the %d taken: %s. Ignored as too late while Jarvis was speaking, so a cut-in was lost: %d.\n", held["behind"], spread("behind"), lostCut
       if (held["quiet"] > 0) printf "- After a cut-in, Jarvis stopped speaking in %s, from %d timed.\n", spread("quiet"), held["quiet"]
       if (finished + more + unsure + unjudged > 0) printf "- Judged by your words: finished, %d; more to come, %d; unsure, %d; not judged, %d. A Jarvis chat gave the answer for %d of them. The text made at a pause was used for %d, so Whisper wasn\047t asked again.\n", finished, more, unsure, unjudged, chat, reused
@@ -651,6 +750,8 @@ if [ "$1" = start ]; then
 fi
 
 if [ "$1" = stop ]; then
+  echo "Ears's wake report up to now, since its log can start again from empty when it's next started:"
+  bash host/ears.sh wake-report
   exec docker compose stop ears whisper openwakeword
 fi
 

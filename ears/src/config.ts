@@ -159,8 +159,8 @@ export const whisperLimits = { least: 5, most: 60 };
 
 export function readWhisperLimit(value: string | undefined): number | null {
   const limit = value?.trim() ?? "";
-  if (limit === "") return null;
-  if (!/^[1-9][0-9]?$/.test(limit) || Number(limit) < whisperLimits.least || Number(limit) > whisperLimits.most) throw new Error(`EARS_WHISPER_LIMIT must be a whole number of seconds from ${whisperLimits.least} to ${whisperLimits.most}, like 20, not "${limit}"`);
+  if (limit === "" || limit === "off") return null;
+  if (!/^[1-9][0-9]?$/.test(limit) || Number(limit) < whisperLimits.least || Number(limit) > whisperLimits.most) throw new Error(`EARS_WHISPER_LIMIT must be off, or a whole number of seconds from ${whisperLimits.least} to ${whisperLimits.most}, like 20, not "${limit}"`);
   return Number(limit) * 1000;
 }
 
@@ -189,4 +189,17 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const micReopen = readMicReopen(env.EARS_MIC_REOPEN);
   const whisperLimitMs = readWhisperLimit(env.EARS_WHISPER_LIMIT);
   return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }) };
+}
+
+export function cutInCheckLine(config: Config): string | null {
+  if (config.interruptCheck !== true) return null;
+  if (!config.wake) return "EARS_INTERRUPT_CHECK is on, but EARS_WAKE is off, so there are no cut-ins to check.";
+  if (config.interrupt === "off") return "EARS_INTERRUPT_CHECK is on, but EARS_INTERRUPT is off, so there are no cut-ins to check.";
+  return "Cut-ins are checked too: a wake word heard while Jarvis speaks, or just after, goes through the noise check, and one that counts as a noise doesn't interrupt him. For that, ears keeps the last few seconds it heard while he speaks as well, in memory only.";
+}
+
+export function micReopenLine(config: Config): string | null {
+  if (config.micReopen !== true) return null;
+  if (!config.wake) return "EARS_MIC_REOPEN is on, but EARS_WAKE is off, so ears never keeps the microphone open to listen, and there's nothing to open again.";
+  return "The microphone is opened again by itself, up to 3 times, if it sends no sound for 5 seconds while ears is listening.";
 }
