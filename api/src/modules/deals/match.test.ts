@@ -647,7 +647,7 @@ test("the catalogue's B660 bundle, Quadro P620 and M.2 adapter searches keep out
     ["b660-bundle", "Intel i5 12400F B660 Motherboard Bundle Kit", 15000, ["timing belt", "cambelt", "water pump", "mazda", "cam belt", "timing kit"]],
     ["quadro-p620", "NVIDIA Quadro P620 2GB", 3000, ["tab", "tablet", "galaxy", "keyboard", "stylus", "screen protector", "cover for", "case for", "sm-p620", "s6 lite"]],
   ];
-  const adapterWords = ["enclosure", "usb", "type c", "external", "macbook", "notebook", "interposer", "wifi", "wi-fi", "a+e key", "key e", "key a", "quad", "4 x m.2", "4 port", "5 port", "6 port", "hyper m.2", "requires bifurcation", "dual nvme", "riser cable", "extension cable", "extender", "oculink", "egpu", "sff-8643", "sff-8612", "u.2", "2230 to 2280", "2242 to 2280", "not for nvme", "not nvme", "non nvme", "no nvme", "optane", "ps5"];
+  const adapterWords = ["enclosure", "usb", "type c", "external", "macbook", "notebook", "interposer", "wifi", "wi-fi", "a+e key", "key e", "key a", "quad", "4 x m.2", "4 port", "5 port", "6 port", "hyper m.2", "requires bifurcation", "dual nvme", "riser cable", "extension cable", "extender", "oculink", "egpu", "sff-8643", "sff-8612", "u.2", "2230 to 2280", "2242 to 2280", "not for nvme", "not nvme", "non nvme", "no nvme", "optane", "ps5", "mac", "apple", "ahci"];
   assert.deepEqual(named("m2-nvme-pcie-adapter").exclude, adapterWords);
   added.push(["m2-nvme-pcie-adapter", "M.2 NVMe to PCIe x4 Adapter Card", 900, adapterWords]);
   for (const [id, base, price, words] of added) {
@@ -664,6 +664,8 @@ test("the catalogue's B660 bundle, Quadro P620 and M.2 adapter searches keep out
     ["m2-nvme-pcie-adapter", "M.2 NVMe SSD to Type-C Adapter Card 10Gbps PCIe Aluminium Case", 900],
     ["m2-nvme-pcie-adapter", "M.2 Key A+E to M.2 Key M NVMe SSD Adapter Card PCIe", 600],
     ["m2-nvme-pcie-adapter", "M.2 NVMe PCIe 2230 to 2280 Extension Adapter Bracket", 400],
+    ["m2-nvme-pcie-adapter", "M Key M.2 NVMe to 12+16 pin AHCI adapter card for Mac Air 2013-2017", 350],
+    ["m2-nvme-pcie-adapter", "NVMe M.2 SSD adapter card for Apple Mac Pro 2013", 400],
   ];
   for (const [id, title, price] of hidden) assert.equal(reason(id, title, price), "words", `${id}: ${title}`);
   const kept: [string, string, number][] = [
@@ -1603,4 +1605,116 @@ test("a title listing several sizes gets no price per unit unless an option was 
   assert.deepEqual(unitPrice(nvme, listing({ title: "WD SN770 2TB NVMe", price: 10000, postage: 0 })), { unit: "TB", amount: 2, pence: 5000 });
   const ram = search({ ...desktopKit, unit: "GB" });
   assert.deepEqual(unitPrice(ram, listing({ title: "Kingston 32GB (2x16GB) DDR4 desktop", price: 9600, postage: 0 })), { unit: "GB", amount: 32, pence: 300 });
+});
+
+test("the catalogue's new words keep out look-alikes in the RAM, SSD, hard drive, power supply, UPS, cooler, case and card searches, and keep the real thing", async () => {
+  const folder = new URL("../../../src/modules/deals/", import.meta.url);
+  const catalogue = await readFile(new URL("catalogue.example.json", folder), "utf8");
+  const list = readSearches(JSON.stringify({ searches: [], more: ["catalogue.json"] }), ["ebay", "hotukdeals"], { "catalogue.json": catalogue });
+  const named = (id: string) => {
+    const found = list.searches.find((one) => one.id === id);
+    assert.ok(found !== undefined, id);
+    return found;
+  };
+  const reason = (id: string, title: string, price: number) => whyNot(named(id), listing({ title, price, postage: 0 }), now);
+  const hidden: [string, string, number, "words" | "looks"][] = [
+    ["ddr4-rdimm-32gb", "32GB 4Rx4 PC3L-12800R server memory", 6000, "words"],
+    ["ddr4-rdimm-32gb", "32GB DDR3L 1600 server RAM module", 6000, "words"],
+    ["ddr4-rdimm-32gb", "32 GB DDR 3 server module 4Rx4", 6000, "words"],
+    ["ddr4-rdimm-32gb", "32GB (8x4GB) PC2-6400 fully buffered", 6000, "words"],
+    ["ddr4-rdimm-32gb", "H410 motherboard with 32GB DDR4 un-buffered", 7000, "words"],
+    ["nvme-2tb", "990 PRO NVMe SSD 1TB 2TB 4TB PCIe 4.0", 11000, "words"],
+    ["nvme-2tb", "1080 PRO M.2 NVMe 2TB", 11000, "words"],
+    ["nvme-2tb", "980 EVO 2TB M.2 internal SSD", 11000, "words"],
+    ["nvme-1tb", "NVMe SSD 512GB 1TB M.2 2280", 5000, "words"],
+    ["sata-ssd-1tb", "8x 2.5 inch 1TB SSD in SATA caddy for servers", 7000, "looks"],
+    ["hdd-4tb", "WD Red 4TB NAS hard drive job lot", 4000, "words"],
+    ["hdd-4tb", "Lot of 3 WD Red 4TB NAS hard drives", 4000, "words"],
+    ["intel-i350-t4", "Low profile bracket for Intel I350-T4", 1000, "words"],
+    ["lsi-9207-8i", "Full height bracket for LSI 9207-8i", 3000, "words"],
+    ["hdd-12tb", "12TB SATA hard drive, SMART caution, 3 reallocated sectors", 15000, "words"],
+    ["hdd-8tb", "8TB NAS hard drive, SMART failed, spares", 12000, "words"],
+    ["hdd-8tb", "8TB NAS hard drive caddy for Synology", 12000, "looks"],
+    ["atx-psu-650w-gold", "Delta 650W 80 Plus Gold hot swap server power supply", 3000, "looks"],
+    ["atx-psu-750w-gold", "750W 80 Plus Gold redundant server power supply", 4000, "looks"],
+    ["atx-psu-550w-gold", "550W 80+ Gold power supply for Dell Precision 3650", 3500, "words"],
+    ["apc-back-ups", "APC Back-UPS 700VA, no batteries", 3500, "words"],
+    ["apc-back-ups", "APC SmartSlot interface card", 3000, "words"],
+    ["noctua-nh-l9i", "Noctua NA-FD1 fan duct for NH-L9i", 1700, "words"],
+    ["fractal-define-7", "Fractal Define 7 accessories kit: ventilated lid and HDD tray kit", 5000, "words"],
+    ["fractal-meshify", "Front dust filter for Fractal Meshify C", 3000, "words"],
+    ["corsair-4000d", "Corsair 4000D airflow 120mm case fan 1200RPM", 3000, "words"],
+    ["lsi-9207-8i", "Fan mount bracket clip for LSI 9207-8i", 1500, "words"],
+    ["intel-i350-t4", "2pcs full height bracket compatible with Intel I350-T4", 1000, "words"],
+    ["intel-i350-t4", "Intel I350-T4 ML2 mezzanine card", 1500, "words"],
+    ["arctic-freezer-36", "2x Arctic 120mm fans from a Freezer 36", 1500, "words"],
+    ["b660-motherboard", "ASUS B660M-A D4 LGA1700, PCIe issues", 4000, "words"],
+    ["apc-back-ups", "APC AP9607 UPS interface expander", 3200, "words"],
+    ["precision-5820", "Dell Precision T5820 CPU0 air baffle", 13000, "looks"],
+    ["hp-z440", "HP Z440 700W PSU", 7000, "looks"],
+    ["ddr4-sodimm-2x16gb", "16GB DDR4 3200 SODIMM 2x8GB kit", 4500, "looks"],
+    ["ryzen-7-5800x", "AMD Ryzen 7 5800X PSB vendor locked to Dell", 13000, "looks"],
+    ["b550m", "32GB DDR4 3200 for ASUS B550M-A motherboard", 6000, "looks"],
+    ["b760m-ddr4", "WiFi antenna for MSI B760M DDR4 motherboard", 6000, "looks"],
+    ["atx-psu-750w-gold", "HPE 750W Gold Flex Slot hot plug power supply", 4000, "looks"],
+    ["atx-psu-650w-gold", "Supermicro PWS-651-1R 650W Gold", 4000, "looks"],
+    ["elitedesk-800-g4-mini", "HP EliteDesk 800 G4 Mini 65W charger power adapter", 9000, "looks"],
+    ["hp-z440", "HP Z440 workstation memory cooling fan kit", 9000, "looks"],
+    ["c246-motherboard", "I/O shield for Supermicro X11SCH-F C246", 9000, "looks"],
+    ["x570-motherboard", "X570 chipset fan replacement for ASUS X570", 9000, "looks"],
+    ["poweredge-t140", "Dell PowerEdge T140 3.5in drive caddy tray x4", 20000, "looks"],
+  ];
+  for (const [id, title, price, rule] of hidden) assert.equal(reason(id, title, price), rule, `${id}: ${title}`);
+  const kept: [string, string, number][] = [
+    ["ddr4-rdimm-32gb", "Samsung 32GB 2Rx4 PC4-2666V-R DDR4 RDIMM ECC", 6000],
+    ["nvme-2tb", "Samsung 990 PRO 2TB NVMe M.2", 13000],
+    ["nvme-1tb", "WD Black SN770 1TB NVMe M.2", 6000],
+    ["sata-ssd-1tb", "Crucial MX500 1TB 2.5 SATA SSD", 6000],
+    ["hdd-4tb", "WD Red Plus 4TB NAS hard drive 5400rpm", 4000],
+    ["atx-psu-650w-gold", "Corsair RM650 650W 80 Plus Gold fully modular ATX", 4500],
+    ["apc-back-ups", "APC Back-UPS BX700U 700VA with new battery", 6000],
+    ["noctua-nh-l9i", "Noctua NH-L9i low profile CPU cooler", 2500],
+    ["fractal-meshify", "Fractal Design Meshify C ATX mid tower case", 5000],
+    ["corsair-4000d", "Corsair 4000D Airflow mid tower case with 2 fans", 5000],
+    ["lsi-9207-8i", "LSI 9207-8i HBA IT mode with SAS cables", 3000],
+    ["intel-i350-t4", "Intel I350-T4 quad port gigabit PCIe network card", 2500],
+    ["arctic-freezer-36", "ARCTIC Freezer 36 CPU cooler AM4 AM5 LGA1700", 2000],
+    ["precision-5820", "Dell Precision 5820 Xeon W-2135 32GB RAM 512GB SSD", 30000],
+    ["hp-z440", "HP Z440 Xeon E5-1650 v3 32GB RAM 512GB SSD with 700W PSU", 15000],
+    ["b660-motherboard", "MSI PRO B660M-A DDR4, fully working, no issues", 7000],
+    ["hdd-4tb", "WD Red 4TB NAS drive, 0 reallocated sectors, no bad sectors", 4000],
+    ["fractal-define-7", "Fractal Define 7 case, boxed with all accessories", 9000],
+    ["fractal-meshify", "Fractal Meshify C with magnetic dust filters on the front", 5000],
+    ["corsair-4000d", "Corsair 4000D Airflow with 3 extra case fans", 6000],
+    ["intel-i350-t4", "Intel I350-T4 quad port with low profile bracket", 2500],
+    ["lsi-9207-8i", "LSI 9207-8i IT mode, full height bracket", 3000],
+    ["intel-i350-t4", "Intel I350-T4 4-port NIC, full height bracket for standard PCs", 2500],
+    ["intel-i350-t4", "Intel I350-T4 quad port NIC with low profile PCI bracket", 2500],
+    ["hdd-4tb", "WD Red 4TB NAS hard drive, lot number on label", 4000],
+    ["sata-ssd-1tb", "Samsung 870 EVO 1TB SATA 2.5 SSD + 2.5 to 3.5 SATA caddy", 7000],
+    ["apc-back-ups", "APC Back-UPS 700VA with USB interface", 6000],
+    ["sata-ssd-1tb", "Samsung 870 EVO 1TB SATA SSD with 3.5in caddy", 6500],
+    ["atx-psu-650w-gold", "Corsair RM650 650W Gold, used in my home server", 4500],
+    ["nvme-2tb", "WD Black SN850X 2TB NVMe with heatsink for PS5", 13000],
+    ["nvme-1tb", "Samsung 990 PRO 1TB NVMe with heatsink for PS5 and PC", 8000],
+    ["hdd-4tb", "WD Red Plus 4TB NAS hard drive, no SMART warnings", 4000],
+    ["ddr4-rdimm-32gb", "Samsung 32GB DDR4 PC25600 3200MHz ECC REG RDIMM", 8000],
+    ["ddr4-rdimm-32gb", "Samsung 32GB DDR4 2666 RDIMM, tested in a Supermicro X11 motherboard", 8000],
+    ["ddr4-rdimm-32gb", "Hynix 32GB PC4-2400T-R RDIMM server memory, not compatible with desktop PCs", 8000],
+    ["sata-ssd-1tb", "Samsung 870 EVO 1TB SATA 2.5 SSD, upgrade for MacBook Pro 2012 / iMac", 7000],
+    ["atx-psu-750w-gold", "Corsair RM750x 750W Gold, not hot-swap, 10 years warranty", 6000],
+    ["sfx-psu", "Corsair SF750 SFX Platinum 750W, perfect for 2U and ITX builds", 7000],
+    ["b550-atx", "MSI B550-A PRO AM4 ATX motherboard (not LGA1200)", 8000],
+    ["b550m", "ASUS TUF Gaming B550M-PLUS WiFi antenna, IO shield, box", 7000],
+    ["i5-9500", "Intel Core i5-9500 6 core, not a mobile chip", 3500],
+    ["precision-5820", "Dell Precision 5820 Tower W-2135 32GB, no drives, 950W power supply", 25000],
+    ["poweredge-t140", "Dell PowerEdge T140 Xeon E-2224 32GB UDIMM, PERC H330, 365W PSU, no disks", 20000],
+    ["pc-rtx-3060-12gb", "RTX 3060 12GB gaming PC 16GB RAM 1TB NVMe 600W PSU", 40000],
+    ["optiplex-7080-sff", "Dell OptiPlex 7080 SFF 10th Gen Intel 16GB 256GB SSD, 200W PSU", 15000],
+    ["hp-z4-g4", "HP Z4 G4 Xeon W-2125 32GB 512GB, NVIDIA T1000 4GB graphics card", 30000],
+    ["ddr4-2x8gb", "16GB (2x8GB) DDR4 3200 desktop, signed for (reg post)", 3500],
+    ["b760m-ddr4", "Gigabyte B760M DS3H DDR4 LGA1700, I/O shield, box", 9000],
+    ["b450-motherboard", "ASUS PRIME B450M-A II AM4 DDR4 mATX, won't take DDR3", 5000],
+  ];
+  for (const [id, title, price] of kept) assert.equal(reason(id, title, price), null, `${id}: ${title}`);
 });

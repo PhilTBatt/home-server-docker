@@ -543,8 +543,15 @@ test("the catalogue in the repo loads beside the example list, every search off 
   const fromEbay = added.filter((search) => search.source === "ebay");
   assert.ok(fromEbay.every((search) => search.guidePrice !== null && ["2026-11-19", "2026-11-20", "2026-11-25"].includes(search.guideDate ?? "")));
   assert.ok(added.filter((search) => search.source === "hotukdeals").length >= 5);
-  assert.deepEqual([...new Set(added.filter((search) => search.categoryId !== null).map((search) => `${search.group} ${search.categoryId}`))], ["motherboard 1244", "ram 170083", "ram 11210", "graphics 27386"]);
-  assert.deepEqual(fromEbay.filter((search) => search.categoryId === "1244").map((search) => search.id), ["b660-motherboard"], "only the B660 board search looks in eBay's Motherboards category, which keeps Mazda parts numbered B660 out");
+  assert.deepEqual([...new Set(added.filter((search) => search.categoryId !== null).map((search) => `${search.group} ${search.categoryId}`))], ["whole pc 179", "server 179", "motherboard 1244", "ram 170083", "ram 11210", "storage 175669", "storage 56083", "graphics 27386", "power supply 42017", "cooling 131486", "ups 99265"]);
+  const boards = fromEbay.filter((search) => search.group === "motherboard");
+  assert.deepEqual(boards.filter((search) => search.categoryId !== "1244").map((search) => search.id), ["am4-b550-bundle", "am4-x570-bundle", "b660-bundle"], "every single-board search looks in eBay's Motherboards category, which keeps out Mazda parts numbered B660, aerials and RAM sold for a board; bundles don't, since they're often listed with the processor");
+  const machines = fromEbay.filter((search) => search.group === "whole pc" || search.group === "server");
+  assert.deepEqual(machines.filter((search) => search.categoryId !== "179").map((search) => search.id), ["microserver-gen10-plus", "microserver-gen8", "poweredge-t140"], "whole PCs and workstations look in PC Desktops & All-in-Ones, which keeps their spare parts out; the three servers don't, since sellers list them as servers too");
+  for (const [group, category] of [["power supply", "42017"], ["ups", "99265"]] as const) assert.ok(fromEbay.filter((search) => search.group === group).every((search) => search.categoryId === category), `${group} searches look in ${category}`);
+  assert.ok(fromEbay.filter((search) => search.group === "storage").every((search) => search.categoryId === (search.id.startsWith("hdd-") ? "56083" : "175669")), "hard drives look in Internal Hard Disk Drives, SSDs in Solid State Drives");
+  assert.deepEqual(fromEbay.filter((search) => search.categoryId === "131486").map((search) => search.id), ["noctua-nh-l9i", "peerless-assassin-120", "arctic-freezer-36"]);
+  assert.ok(added.filter((search) => search.source === "hotukdeals").every((search) => search.categoryId === null));
   assert.equal(added.find((search) => search.id === "b660-bundle")?.categoryId, null, "the B660 bundle search isn't limited to boards, since bundles are often listed with the processor");
   const ram = fromEbay.filter((search) => search.group === "ram");
   assert.ok(ram.every((search) => search.unit === "GB" && (search.categoryId === "11210" || (search.categoryId === "170083" && search.hideDetails !== null))));
@@ -555,7 +562,7 @@ test("the catalogue in the repo loads beside the example list, every search off 
   const cards = fromEbay.filter((search) => search.group === "graphics");
   assert.ok(cards.length >= 8 && cards.every((search) => search.exclude.includes("gaming pc") && search.exclude.includes("prebuilt")), "graphics card searches keep whole PCs out");
   assert.ok(cards.every((search) => search.categoryId === "27386"), "graphics card searches only look in eBay's Graphics/Video Cards category");
-  assert.equal(added.find((search) => search.id === "pc-rtx-3060-12gb")?.categoryId, null, "the whole-PC search isn't limited to the cards' category");
+  assert.equal(added.find((search) => search.id === "pc-rtx-3060-12gb")?.categoryId, "179", "the whole-PC search looks in PC Desktops & All-in-Ones, not the cards' category");
   const gaming = ["rtx-3060-12gb", "rx-6600", "rx-6700-xt", "arc-b580"];
   assert.deepEqual(cards.filter((search) => search.exclude.includes("computer") && search.exclude.includes("desktop pc")).map((search) => search.id), gaming, "only the gaming cards also leave out computer and desktop pc, since small cards are often sold for SFF desktop PCs");
   const storage = fromEbay.filter((search) => search.group === "storage");
