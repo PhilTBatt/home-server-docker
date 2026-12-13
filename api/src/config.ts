@@ -950,6 +950,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const location = readLocation(env, { apiToken, wallToken });
   missing.push(...location.missing);
   notAllowed.push(...location.notAllowed);
+  if (deckbuilderToken !== "" && location.settings !== null && deckbuilderToken === location.settings.token) notAllowed.push("DECKBUILDER_TOKEN (a different token from LOCATION_TOKEN, since the game's token must never post where you are, nor the phone's location app send game runs)");
   const forecastHereOn = readChoice("FORECAST_HERE", ["off", "on"] as const, false) === "on";
   if (forecastHereOn && !forecastOn) notAllowed.push("FORECAST_HERE (on needs FORECAST=on too)");
   if (forecastHereOn && location.settings === null) notAllowed.push("FORECAST_HERE (on needs LOCATION=on too)");

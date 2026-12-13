@@ -30,6 +30,7 @@ export const wrongLoginWindowMs = 60_000;
 export const plainHttpRefused = { error: "Log in at https://hub.home: with LOGIN_GUARD on, logins over plain http are refused" };
 export const sessionsOff = { error: "Logins per device are switched off: set LOGIN_SESSIONS to on in api/.env" };
 export const sessionsAmbiguous = { error: "More than one login starts with that id, so none was logged out" };
+export const sessionsReaders = { error: "Logins are listed and ended from the phone or with the hub's token, never with Jarvis's" };
 export const sessionUnknown = { error: "No login has that id" };
 const cookieLife = 60 * 60 * 24 * 60;
 
@@ -107,6 +108,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
 
   app.get("/sessions", async (request, reply) => {
     if (sessions === undefined) return reply.code(404).send(sessionsOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(sessionsReaders);
     const key = await sessions.keyOf(request.cookies[sessionCookie]);
     reply.header("cache-control", "no-store");
     return { sessions: await sessions.list(key) };
@@ -114,6 +116,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
 
   app.delete<{ Params: { id: string } }>("/sessions/:id", { schema: sessionParams }, async (request, reply) => {
     if (sessions === undefined) return reply.code(404).send(sessionsOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(sessionsReaders);
     const current = await sessions.keyOf(request.cookies[sessionCookie]);
     let removal: Awaited<ReturnType<LoginSessions["remove"]>>;
     try {
@@ -130,6 +133,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
 
   app.post("/sessions/others", async (request, reply) => {
     if (sessions === undefined) return reply.code(404).send(sessionsOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(sessionsReaders);
     const current = await sessions.keyOf(request.cookies[sessionCookie]);
     try {
       return { status: "logged out", count: await sessions.removeOthers(current) };

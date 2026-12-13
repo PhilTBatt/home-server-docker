@@ -15,7 +15,8 @@ import { createSessions } from "./modules/sessions/sessions.js";
 import { createMorning } from "./modules/morning/morning.js";
 import { createEventFeed } from "./modules/events/feed.js";
 import type { SpotifyParts } from "./modules/spotify/routes.js";
-import { pageSwitchedOff } from "./modules/wall/routes.js";
+import { pageSwitchedOff, pairConfirmers } from "./modules/wall/routes.js";
+import { sessionsReaders } from "./modules/auth/routes.js";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -372,6 +373,32 @@ test("with LOGIN_GUARD on, a login with Jarvis's token is a wrong token that cou
   assert.equal((await sessions.app.inject({ method: "GET", url: "/health", headers: jarvisHeader })).statusCode, 200);
   assert.equal((await sessions.app.inject({ method: "GET", url: "/health", cookies: { hub_session: jarvisToken } })).statusCode, 401);
   assert.deepEqual(sessions.seen, ["jarvis", "none"]);
+});
+
+test("Jarvis's token can't let a screen in, list the logins or end one; the hub's token and the phone's login can, and the wall's token and no token never reach them", async () => {
+  const { app } = await callerApp({ jarvisToken, login: { guard: false, sessions: true } });
+  const made = await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } });
+  const phone = { hub_session: made.cookies.find((one) => one.name === "hub_session")?.value ?? "" };
+  const code = async () => (await app.inject({ method: "POST", url: "/wall/pair", payload: {} })).json().code as string;
+  const jarvisCode = await code();
+  const refused = [
+    await app.inject({ method: "POST", url: "/wall/pair/confirm", headers: jarvisHeader, payload: { code: jarvisCode } }),
+    await app.inject({ method: "GET", url: "/auth/sessions", headers: jarvisHeader }),
+    await app.inject({ method: "DELETE", url: "/auth/sessions/0123456789ab", headers: jarvisHeader }),
+    await app.inject({ method: "POST", url: "/auth/sessions/others", headers: jarvisHeader }),
+  ];
+  assert.deepEqual(refused.map((one) => [one.statusCode, one.json()]), [[403, pairConfirmers], [403, sessionsReaders], [403, sessionsReaders], [403, sessionsReaders]]);
+  assert.equal((await app.inject({ method: "GET", url: "/auth/sessions", cookies: phone })).json().sessions.length, 1, "the phone is still logged in");
+  for (const who of [{ headers: { authorization: `Bearer ${config.wall.token}` } }, { cookies: { wall_token: config.wall.token } }, {}]) {
+    assert.equal((await app.inject({ method: "POST", url: "/wall/pair/confirm", ...who, payload: { code: jarvisCode } })).statusCode, 401);
+    assert.equal((await app.inject({ method: "GET", url: "/auth/sessions", ...who })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/auth/sessions/others", ...who })).statusCode, 401);
+  }
+  assert.deepEqual((await app.inject({ method: "POST", url: "/wall/pair/confirm", cookies: phone, payload: { code: jarvisCode } })).json(), { paired: true }, "Jarvis's try didn't use the code up");
+  assert.deepEqual((await app.inject({ method: "POST", url: "/wall/pair/confirm", headers: goodHeader, payload: { code: await code() } })).json(), { paired: true });
+  assert.equal((await app.inject({ method: "GET", url: "/auth/sessions", headers: goodHeader })).statusCode, 200);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/auth/sessions/others", cookies: phone })).json(), { status: "logged out", count: 0 });
+  assert.equal((await app.inject({ method: "DELETE", url: "/auth/sessions/000000000000", headers: goodHeader })).statusCode, 404, "the hub's token gets past the caller check to the route's own answer");
 });
 
 test("with JARVIS_API_TOKEN unset, nothing changes: the same token opens nothing, and the hub's token, a login, the wall's token and the open routes are marked as before", async () => {

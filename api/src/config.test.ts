@@ -1889,6 +1889,14 @@ test("DECKBUILDER is left out unless set to on, then needs its own DECKBUILDER_T
   assert.throws(() => readConfig({ ...complete, API_TOKEN: hubToken, DECKBUILDER: "on", DECKBUILDER_TOKEN: hubToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
   const wallToken = "w".repeat(40);
   assert.throws(() => readConfig({ ...complete, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", DECKBUILDER: "on", DECKBUILDER_TOKEN: wallToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
+  assert.throws(() => readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION: "on", LOCATION_TOKEN: token }), (error: Error) => {
+    assert.match(error.message, /DECKBUILDER_TOKEN \(a different token from LOCATION_TOKEN, since the game's token must never post where you are/);
+    assert.ok(!error.message.includes(token));
+    return true;
+  });
+  const place = readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION: "on", LOCATION_TOKEN: "p".repeat(40) });
+  assert.deepEqual([place.deckbuilder?.token, place.location?.token], [token, "p".repeat(40)], "two tokens of their own are fine");
+  assert.equal(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION_TOKEN: token }).deckbuilder?.token, token, "a LOCATION_TOKEN line with LOCATION off opens nothing, so it isn't compared");
 });
 
 test("HOUSE_MAP is off unless set, takes only off or on, and needs DEVICES on", () => {

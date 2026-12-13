@@ -22,6 +22,7 @@ async function buildApp(features: Features = allOn, waitMs = 40, picture?: () =>
   const pairings = createPairings({ makeCode: () => codes.shift() ?? "999999" });
   const app = Fastify({ trustProxy: true, ...(logs === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } }) });
   await app.register(cookie);
+  app.decorateRequest("caller", "hub");
   app.register(wall, { prefix: "/wall", features, settings, guard, desk, pairings, picture, now: () => clock.at, waitMs, events });
   return { app, clock, desk };
 }
@@ -621,6 +622,7 @@ test("each wrong pairing code is counted for the security page, the one that dro
   const codes = ["123456", "654321"];
   const app = Fastify({ trustProxy: true });
   await app.register(cookie);
+  app.decorateRequest("caller", "hub");
   app.register(wall, { prefix: "/wall", features: allOn, settings, pairings: createPairings({ makeCode: () => codes.shift() ?? "999999" }), tally: { add: (kind) => void counted.push(kind), view: () => ({ token: 0, login: 0, pairing: 0, since: null }) } });
   await startPairing(app);
   for (let i = 0; i < mostWrongCodes; i++) await app.inject({ method: "POST", url: "/wall/pair/confirm", payload: { code: "000000" } });

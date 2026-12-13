@@ -33,6 +33,7 @@ const bodyLimit = 4 * 1024;
 const quiet = { logLevel: "warn" as const };
 
 export const plainHttpPairing = { error: "Pair at https://hub.home: with LOGIN_GUARD on, pairing over plain http is refused" };
+export const pairConfirmers = { error: "A screen is let in from the phone or with the hub's token, never with Jarvis's" };
 export const pairNeedsJson = { error: "Ask for a code with a JSON body, application/json" };
 export const noSuchPage = { error: `page must be one of the wall's pages: ${pageIds.join(", ")}` };
 export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
@@ -152,6 +153,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.post("/pair/confirm", { bodyLimit }, async (request, reply) => {
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(pairConfirmers);
     const code = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>).code : undefined;
     if (typeof code !== "string" || !codePattern.test(code)) return reply.code(400).send({ error: "code must be the 6 digits the screen shows" });
     const result = pairings.confirm(code, now());

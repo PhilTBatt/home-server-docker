@@ -279,6 +279,7 @@ async function buildWithSessions(options: { guard?: boolean; clock?: { at: numbe
   });
   const app = Fastify({ trustProxy: true, logger: options.logs === undefined ? false : { stream } });
   await app.register(cookie);
+  app.decorateRequest("caller", "hub");
   const disk = options.disk;
   const save = async (to: string, text: string) => {
     if (disk?.failing === true) throw new Error("disk full");
