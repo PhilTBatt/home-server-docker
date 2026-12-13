@@ -376,7 +376,7 @@ test("Jarvis starts a resumed chat's look-up tool as if outside text had come in
 });
 
 test("the refusals tell him what's true now: no retry is invited, and a new chat is the way back", () => {
-  assert.equal(afterOutsideRefused, "Text from outside the house has come into this chat, through a tool or a look-up, so no look-up is allowed for the rest of it. Answer with what you have, and say a new chat will let you look things up again.");
+  assert.equal(afterOutsideRefused, "Text from outside the house has come into this chat, through a tool, a look-up or words your own code put into a question, so no look-up is allowed for the rest of it. Answer with what you have, and say a new chat will let you look things up again.");
   assert.equal(afterOutsideHidden, "That question has characters in it that can't be seen, so it can't be put to Phil as it is, and no look-up is allowed for this message. Answer with what you have.");
   for (const text of [afterOutsideRefused, afterOutsideNo, afterOutsideHidden]) assert.doesNotMatch(text, /ask again|try again/, text);
 });

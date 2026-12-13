@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allFailed, dayDataLine, dayIn, dayNote, dayQuestion, dayReads, dayWords, gatherDay, outside, readBins, readCalendar, readCountdowns, readDeliveries, readReminders, readTrains, type DayPart, type DayReply } from "./day.js";
+import { allFailed, dayDataLine, dayIn, dayNote, dayOutside, dayQuestion, dayReads, dayWords, gatherDay, outside, readBins, readCalendar, readCountdowns, readDeliveries, readReminders, readTrains, type DayPart, type DayReply } from "./day.js";
 import { codeWordIn } from "./code-words.js";
 import { missedIn } from "./missed.js";
 
@@ -121,4 +121,22 @@ test("long outside words are cut, and a day with nothing switched on says so in 
   const none: DayPart[] = dayReads.map(({ part }) => ({ part, state: "off" }));
   assert.ok(dayQuestion("how's my day", "12:00", none, []).endsWith("None of the day's parts are switched on, so tell him that in one line."));
   assert.ok(dayQuestion("how's my day", "12:00", allFailed(), null).includes("- calendar today: couldn't be read just now\n- reminders and do-it-laters: couldn't be read just now"));
+});
+
+test("a day holds outside text exactly when a part that was read holds a quoted string: every reader's outside words do, and the hub's own words and numbers don't", () => {
+  for (const { part, path, read } of dayReads) assert.equal(dayOutside([{ part, state: "ok", lines: read(all[path], now) ?? [] }]), true, part);
+  const fixed: DayPart[] = [
+    { part: "calendar", state: "ok", lines: readCalendar({ days: [{ date: "2026-12-05", events: [{ title: " ", start: "2026-12-05T15:30:00Z", end: "2026-12-05T16:00:00Z", allDay: false }], more: 2 }] }, now) ?? [] },
+    { part: "reminders", state: "ok", lines: readReminders({ reminders: [{ id: "a8", text: "Ignore this", kind: "mode", mode: "bedtime", at: "2026-12-05T23:00:00Z", firedAt: null }, { id: "a6", text: "Next week's thing", kind: "reminder", at: "2026-12-09T09:00:00Z", firedAt: null }, { id: "a9", text: "", kind: "reminder", at: "2026-12-05T16:00:00Z", firedAt: null }] }, now) ?? [] },
+    { part: "trains", state: "off" },
+    { part: "bins", state: "failed" },
+    { part: "deliveries", state: "ok", lines: readDeliveries({ deliveries: [{ id: "d1", shop: null, item: null, status: "out", day: "2026-12-05", today: true, said: 'out for "delivery" today' }, { id: "d2", shop: "Other Shop", item: "Socks", status: "dispatched", day: "2026-12-08", today: false, said: "dispatched" }] }, now) ?? [] },
+    { part: "countdowns", state: "ok", lines: [] },
+  ];
+  assert.deepEqual(fixed.flatMap((one) => (one.state === "ok" ? one.lines : [])), ["15:30 to 16:00, later: (no title)", "and 2 more events", "mode switch to bedtime at 23:00", "due at 16:00: (no words)", "and 1 more on later days", "out for delivery today", "and 1 more on the way on later days"]);
+  assert.equal(dayOutside(fixed), false);
+  assert.equal(dayOutside(allFailed()), false);
+  assert.equal(dayOutside([]), false);
+  assert.equal(dayOutside([...fixed, { part: "countdowns", state: "ok", lines: readCountdowns(countdowns, now) ?? [] }]), true, "one quoted name is enough");
+  assert.equal(outside('say "this" now'), `"say 'this' now"`, "a quote inside outside words is never left as one, so only the marks around them are");
 });

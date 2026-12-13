@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergeAloud, aloudBlock, aloudChars, aloudDroppedNote, aloudKeep, aloudLead, aloudNote, emptyAloud, noteAloud, withAloud } from "./said-aloud.js";
+import { mergeAloud, aloudBlock, aloudChars, aloudOutside, aloudDroppedNote, aloudKeep, aloudLead, aloudNote, emptyAloud, noteAloud, withAloud } from "./said-aloud.js";
 
 const at = new Date("2026-12-03T07:55:00Z");
 
@@ -64,4 +64,12 @@ test("lines from a failed question are put back before any said since, keeping t
 test("a code word answered on the phone says so, since it wasn't said in the room", () => {
   const log = noteAloud(emptyAloud(), "Good morning.", "I'm up", at, false, true);
   assert.equal(aloudBlock(log), `${aloudLead}\n- 07:55: Phil said "I'm up" on his phone, and you answered there "Good morning."`);
+});
+
+test("a block holds outside text only when one of its lines was read out from a feed", () => {
+  assert.equal(aloudOutside(emptyAloud()), false);
+  const own = noteAloud(noteAloud(emptyAloud(), "Good morning.", null, at), "It's 07:55.", "what time is it", at, false, true);
+  assert.equal(aloudOutside(own), false);
+  assert.equal(aloudOutside(noteAloud(own, "Reminder: bins out.", null, at, true)), true);
+  assert.equal(aloudOutside(mergeAloud(noteAloud(emptyAloud(), "Train change: the 08:33 is cancelled.", null, at, true), own)), true, "kept from a question that failed, it still counts");
 });

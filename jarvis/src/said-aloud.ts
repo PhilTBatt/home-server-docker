@@ -32,6 +32,10 @@ export function aloudBlock(log: AloudLog): string | null {
   return [aloudLead, ...earlier, ...lines].join("\n");
 }
 
+export function aloudOutside(log: AloudLog): boolean {
+  return log.lines.some((line) => line.outside === true);
+}
+
 export function mergeAloud(earlier: AloudLog, later: AloudLog): AloudLog {
   const lines = [...earlier.lines, ...later.lines];
   const over = Math.max(0, lines.length - aloudKeep);

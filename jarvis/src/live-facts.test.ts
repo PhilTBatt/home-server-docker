@@ -485,7 +485,7 @@ test("the 3D room adds nothing to his live facts, so with ROOM_TWIN off his inst
 
 test("with JARVIS_WEB_AFTER_OUTSIDE on, his facts say his look-up asks or is refused for the rest of a chat once outside text has come in, and nothing is said with it off", () => {
   const ask = liveFacts({ ...all, web: "auto", webAfterOutside: "ask" });
-  assert.ok(ask.includes("Once text from outside the house has come into this chat, from any of your tools but his brain's or from a look-up, then for the rest of the chat your look_up asks him first, showing him the exact question, and he can say no; a new chat starts clean."), ask);
+  assert.ok(ask.includes("Once text from outside the house has come into this chat, from any of your tools but his brain's, from a look-up, or in words from outside that your own code put into one of his questions (a day summary, or lines it read out from a feed), then for the rest of the chat your look_up asks him first, showing him the exact question, and he can say no; a new chat starts clean."), ask);
   const block = liveFacts({ ...all, web: "auto", webAfterOutside: "block" });
   assert.ok(block.includes("then for the rest of the chat your look_up is refused; a new chat starts clean."), block);
   for (const input of [{ ...all, web: "auto" as const }, { ...all, web: "ask" as const, webAfterOutside: "ask" as const }]) assert.ok(!liveFacts(input).includes("from outside the house has come into this chat"), JSON.stringify(input));
@@ -499,7 +499,7 @@ test("with JARVIS_WEB_AFTER_OUTSIDE on, his facts say his look-up asks or is ref
 test("with JARVIS_PAGES_WEB on too, his facts say make_wall_page doesn't count as outside text and is asked about or refused the same way; off, or in a guest chat, they're as before", async () => {
   const { readFileSync } = await import("node:fs");
   const ask = liveFacts({ ...all, web: "auto", webAfterOutside: "ask", pagesWeb: true });
-  assert.ok(ask.includes("from any of your tools but his brain's and make_wall_page, or from a look-up, then for the rest of the chat your look_up asks him first"), ask);
+  assert.ok(ask.includes("from any of your tools but his brain's and make_wall_page, from a look-up, or in words from outside that your own code put into one of his questions (a day summary, or lines it read out from a feed), then for the rest of the chat your look_up asks him first"), ask);
   assert.ok(ask.includes("a new chat starts clean. The same goes for make_wall_page, since Claude Code may search the web with words from its brief: he's asked first, once in a message, and shown the whole brief, which must then be at most 200 characters (an emoji counts as two), and he can say no."), ask);
   const block = liveFacts({ ...all, web: "auto", webAfterOutside: "block", pagesWeb: true });
   assert.ok(block.includes("a new chat starts clean. The same goes for make_wall_page, since Claude Code may search the web with words from its brief: it's refused."), block);
@@ -514,7 +514,7 @@ test("with JARVIS_PAGES_WEB on too, his facts say make_wall_page doesn't count a
 
 test("with look-ups off and pages with the web on, his facts say make_wall_page is asked about or refused after outside text; with look-ups on they're as before, and with the setting off or no web pages nothing is said", () => {
   const ask = liveFacts({ ...all, web: "off", webAfterOutside: "ask", pagesWeb: true });
-  assert.ok(ask.includes("Once text from outside the house has come into this chat, from any of your tools but his brain's and make_wall_page, then for the rest of the chat make_wall_page asks him first, once in a message, showing him the whole brief, which must then be at most 200 characters (an emoji counts as two), and he can say no, since Claude Code may search the web with words from its brief; a new chat starts clean."), ask);
+  assert.ok(ask.includes("Once text from outside the house has come into this chat, from any of your tools but his brain's and make_wall_page, or in words from outside that your own code put into one of his questions (a day summary, or lines it read out from a feed), then for the rest of the chat make_wall_page asks him first, once in a message, showing him the whole brief, which must then be at most 200 characters (an emoji counts as two), and he can say no, since Claude Code may search the web with words from its brief; a new chat starts clean."), ask);
   assert.ok(!ask.includes("look_up"), "he has no look_up to be told about");
   const block = liveFacts({ ...all, web: "ask", webAfterOutside: "block", pagesWeb: true });
   assert.ok(block.includes("then for the rest of the chat make_wall_page is refused, since Claude Code may search the web with words from its brief; a new chat starts clean."), block);
