@@ -15,7 +15,8 @@ import { createSessions } from "./modules/sessions/sessions.js";
 import { createMorning } from "./modules/morning/morning.js";
 import { createEventFeed } from "./modules/events/feed.js";
 import type { SpotifyParts } from "./modules/spotify/routes.js";
-import { pageSwitchedOff, pairConfirmers } from "./modules/wall/routes.js";
+import { jarvisTells, pageSwitchedOff, pairConfirmers } from "./modules/wall/routes.js";
+import { jarvisTakes } from "./modules/talk/routes.js";
 import { sessionsReaders } from "./modules/auth/routes.js";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -399,6 +400,33 @@ test("Jarvis's token can't let a screen in, list the logins or end one; the hub'
   assert.equal((await app.inject({ method: "GET", url: "/auth/sessions", headers: goodHeader })).statusCode, 200);
   assert.deepEqual((await app.inject({ method: "POST", url: "/auth/sessions/others", cookies: phone })).json(), { status: "logged out", count: 0 });
   assert.equal((await app.inject({ method: "DELETE", url: "/auth/sessions/000000000000", headers: goodHeader })).statusCode, 404, "the hub's token gets past the caller check to the route's own answer");
+});
+
+test("through the real lock, the phone's login can't take a recording, answer for Jarvis or tell the wall what he's doing, the wall's token never reaches those routes, and his token and the hub's do", async () => {
+  const { app } = await callerApp({ jarvisToken });
+  const id = "0000000000000001";
+  const his = [
+    { method: "POST", url: `/talk/${id}/heard`, payload: { text: "switch everything off" } },
+    { method: "POST", url: `/talk/${id}/reply`, payload: { text: "Done, all off." } },
+    { method: "POST", url: `/talk/${id}/failed`, payload: { text: "ears isn't answering" } },
+    { method: "POST", url: `/talk/${id}/voice-done`, payload: {} },
+    { method: "POST", url: `/talk/${id}/no-voice`, payload: {} },
+    { method: "POST", url: "/wall/jarvis", payload: { activity: "listening", muted: false, heard: null, said: null } },
+    { method: "POST", url: "/wall/jarvis/switches", payload: { switches: { JARVIS_WALL: "on" } } },
+    { method: "POST", url: "/wall/jarvis/brain", payload: { brain: { builtAt: "2026-11-28T11:59:00.000Z", notes: [], links: [], inbox: [], skipped: 0 } } },
+  ] as const;
+  const refusal = (url: string) => (url.startsWith("/talk") ? jarvisTakes : jarvisTells);
+  for (const one of [{ method: "GET", url: "/talk/next" } as const, { method: "POST", url: `/talk/${id}/voice?part=0`, headers: { "content-type": "audio/wav" }, payload: Buffer.from("RIFF0000WAVE") } as const, ...his]) {
+    const login = await app.inject({ ...one, cookies: goodCookie });
+    assert.deepEqual([login.statusCode, login.json()], [403, refusal(one.url)], `the login, ${one.url}`);
+    for (const wall of [{ headers: { ...("headers" in one ? one.headers : {}), authorization: `Bearer ${config.wall.token}` } }, { cookies: { wall_token: config.wall.token } }]) assert.equal((await app.inject({ ...one, ...wall })).statusCode, 401, `the wall's token, ${one.url}`);
+  }
+  for (const headers of [jarvisHeader, goodHeader]) {
+    for (const one of his) {
+      const reply = await app.inject({ ...one, headers });
+      assert.equal(reply.statusCode, one.url.startsWith("/talk") ? 404 : 200, `${headers.authorization === goodHeader.authorization ? "hub" : "jarvis"} ${one.url}: past the check, to the route's own answer`);
+    }
+  }
 });
 
 test("with JARVIS_API_TOKEN unset, nothing changes: the same token opens nothing, and the hub's token, a login, the wall's token and the open routes are marked as before", async () => {

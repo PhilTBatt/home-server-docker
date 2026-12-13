@@ -16,6 +16,7 @@ import { createShared } from "../shared/shared.js";
 import type { TallyKind } from "../wall/security.js";
 import { elsewhereFacts, loginChecked, loginElsewhere, loginFromElsewhere, loginReadsThatChange } from "./origin.js";
 import { tooManyWrong } from "./routes.js";
+import { jarvisTakes } from "../talk/routes.js";
 import { createLoginSessions } from "./sessions.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "on", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", HUB_HOSTNAME: "home-server", SHARED: "on", COUNTDOWNS: "on", PARTS: "on", WAND: "on" };
@@ -159,7 +160,7 @@ test("with LOGIN_ORIGIN_CHECK off or left out, the phone's login changes things 
     await jarvisListening(app);
     assert.equal((await app.inject({ method: "POST", url: "/talk", cookies: phone, headers: recording, payload: Buffer.alloc(32_000) })).statusCode, 202);
     const taken = await app.inject({ method: "GET", url: "/talk/next", cookies: phone, headers: { "sec-fetch-site": "cross-site" } });
-    assert.equal(taken.statusCode, 200, "a read that takes a recording is let through from anywhere too");
+    assert.deepEqual([taken.statusCode, taken.json()], [403, jarvisTakes], "a read that takes a recording gets past from anywhere too, to the route, which keeps it for Jarvis");
     assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-2", cookies: phone, headers: { "sec-fetch-site": "cross-site" } })).statusCode, 400, "the wand's read answers for itself");
     assert.ok(callers.every((caller) => caller === "login" || caller === "hub" || caller === "jarvis"), "every one of them was let in");
     assert.deepEqual([counted, refusals()], [[], []]);
@@ -222,11 +223,13 @@ test("with it on, reading is untouched from anywhere, a HEAD too, apart from the
   assert.equal(refusals().length, 20);
   assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-2", cookies: phone, headers: { "sec-fetch-site": "same-origin" } })).statusCode, 400, "the wall's own page still reaches the wand's read, which answers for itself");
   assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-2", cookies: phone })).statusCode, 400, "and so does a browser that doesn't say where a read came from");
-  const taken = await app.inject({ method: "GET", url: "/talk/next", cookies: phone, headers: { "sec-fetch-site": "same-origin" } });
+  const own = await app.inject({ method: "GET", url: "/talk/next", cookies: phone, headers: { "sec-fetch-site": "same-origin" } });
+  assert.deepEqual([own.statusCode, own.json()], [403, jarvisTakes], "from the hub's own page it gets past, to the route, which keeps the recording for Jarvis");
+  assert.deepEqual((await app.inject({ method: "GET", url: "/talk/next", cookies: phone })).json(), jarvisTakes, "a browser too old to say where a read came from isn't locked out, and gets the same answer");
+  assert.equal(await waiting(), "waiting");
+  const taken = await app.inject({ method: "GET", url: "/talk/next", headers: jarvis });
   assert.deepEqual([taken.statusCode, taken.headers["talk-id"]], [200, first]);
   assert.notEqual(await waiting(), "waiting");
-  const second = (await say()).json().id as string;
-  assert.equal((await app.inject({ method: "GET", url: "/talk/next", cookies: phone })).headers["talk-id"], second, "a browser too old to say where a read came from isn't locked out");
   assert.equal(refusals().length, 20);
 });
 

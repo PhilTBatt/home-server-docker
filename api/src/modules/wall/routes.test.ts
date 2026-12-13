@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { Caller } from "../../caller.js";
 import type { EventSink } from "../events/feed.js";
 import { test } from "node:test";
 import Fastify from "fastify";
@@ -6,10 +7,11 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff } from "./routes.js";
+import { noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
 import { cardOnlyPages, openOnlyPages, outsideTextPages, pageIds, pageShownMs } from "./pages.js";
 import type { SlideShow } from "./sets.js";
 import { createJarvisSwitches, jarvisSwitchesShape, mostJarvisSwitches } from "./switchboard.js";
+import { createBrainMaps } from "./brain.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
@@ -591,6 +593,7 @@ test("Jarvis tells the wall his switches, they come back on the switches page, a
   const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
   await app.register(cookie);
   const told = createJarvisSwitches();
+  app.decorateRequest("caller", "hub");
   app.register(wall, { prefix: "/wall", features: allOn, settings, jarvisSwitches: told, now: () => 7_000, pageDetails: { switches: async () => told.view(7_000) } });
   const posted = await app.inject({ method: "POST", url: "/wall/jarvis/switches", payload: { switches: { JARVIS_VOICE: "kokoro", JARVIS_WALL: "on", JARVIS_GUEST: "off" } } });
   assert.deepEqual([posted.statusCode, posted.json()], [200, { count: 3 }]);
@@ -645,6 +648,7 @@ test("a look-up coming off the wall posts lookup.finished with how many sites it
     const clock = { at: 1_000_000 };
     const app = Fastify();
     await app.register(cookie);
+    app.decorateRequest("caller", "hub");
     app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, lookUps }, desk: createJarvisDesk(), now: () => clock.at, waitMs: 40, events: withFeed ? events : undefined });
     await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "looking", muted: null, heard: null, said: null, lookUp } });
     clock.at += 1_000;
@@ -663,6 +667,7 @@ test("with WALL_LOOKUPS off a look-up's cards are dropped as they come in, and w
     const desk = createJarvisDesk();
     const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
     await app.register(cookie);
+    app.decorateRequest("caller", "hub");
     app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, lookUps }, desk, now: () => clock.at, waitMs: 40 });
     const posted = await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "looking", muted: null, heard: null, said: null, lookUp } });
     assert.equal(posted.statusCode, 200);
@@ -756,5 +761,37 @@ test("moving the wall's page logs the move, who it's by, its phrase and the page
     ["the wall's page was moved", { do: "next", by: "wand", phrase: "show-next", show: true }],
     ["the wall's page was moved", { do: "close", by: "wand", phrase: "back" }],
   ]);
+  await app.close();
+});
+
+test("only Jarvis, or the hub's token he uses without his own, tells the wall what he's doing, his switches and the brain's summary", async () => {
+  const who: { caller: Caller } = { caller: "login" };
+  const app = Fastify();
+  await app.register(cookie);
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = who.caller));
+  const desk = createJarvisDesk();
+  const switches = createJarvisSwitches();
+  const brainMaps = createBrainMaps();
+  app.register(wall, { prefix: "/wall", features: allOn, settings, desk, jarvisSwitches: switches, brainMaps, now: () => 1_000_000, waitMs: 40 });
+  const brain = { builtAt: "2026-11-28T11:59:00.000Z", notes: [{ path: "me/about.md", title: "About me", about: null, reviewed: null, changedAt: "2026-11-27T10:00:00.000Z" }], links: [], inbox: [], skipped: 0 };
+  const his = [
+    { url: "/wall/jarvis", payload: { activity: "speaking", muted: false, heard: null, said: "Done, all off." } },
+    { url: "/wall/jarvis/switches", payload: { switches: { JARVIS_WALL: "on" } } },
+    { url: "/wall/jarvis/brain", payload: { brain } },
+  ];
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as const) {
+    who.caller = caller;
+    for (const one of his) {
+      const refused = await app.inject({ method: "POST", ...one });
+      assert.deepEqual([refused.statusCode, refused.json()], [403, jarvisTells], `${caller} ${one.url}`);
+    }
+  }
+  assert.equal(desk.view(1_000_000).seq, 0, "nothing was put up as his");
+  assert.deepEqual([switches.view(1_000_000), brainMaps.view(1_000_000)], [null, null], "and no switches or summary were taken as his");
+  for (const caller of ["jarvis", "hub"] as const) {
+    who.caller = caller;
+    for (const one of his) assert.equal((await app.inject({ method: "POST", ...one })).statusCode, 200, `${caller} ${one.url}`);
+  }
   await app.close();
 });

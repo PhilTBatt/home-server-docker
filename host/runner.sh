@@ -12,7 +12,6 @@ output_bytes=4000
 stale_seconds=120
 watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
 switches="ALERTS HEARTBEAT DAILY_SUMMARY MEMORY_INBOX MEMORY_UPLOAD DEALS FIND_PHONE TRAINS TRAIN_ALERTS EXPIRY_ALERTS WATCHERS CATCH_UP MODES REMINDERS CHORES SESSIONS SPOTIFY TALK WALL PROJECTOR EVENTS MORNING SWITCHES"
-switches_by_hand="CHORES SESSIONS TALK WALL SWITCHES"
 apply_both="MORNING REMINDERS COUNTDOWNS GOODNIGHT RECAP WRAPPED MODES TRAINS TRAIN_ALERTS WATCHERS_TRAINS PHRASES TIMINGS EVENTS WALL_PREACT WALL_GLOW_STATES WALL_MODE_LOOKS WALL_LOW_POWER WALL_RETRY WALL_PINS WALL_FOLDERS WALL_PAGE_SETS WALL_SURFACES WALL_SHAPED_ORBIT WALL_CITY_STANDBY WALL_MUSIC WALL_WEATHER WALL_BIG_TIMER WALL_REMEMBER WALL_MORNING_R9 WALL_LEAVE_R9 WALL_DEVICES_R9 WALL_PROJECTS_R9 WALL_CITY WALL_CITY_GROWTH WALL_CITY_WINDOW WALL_SKY WALL_MAP WALL_ROOM_TWIN WALL_SHOW_MUM WALL_GAME_CARD WALL_GAMES_R9 WALL_LIBRARY FIND_PHONE MEMORY_INBOX MEMORY_UPLOAD NFC SPOTIFY LIBRARY ACHIEVEMENTS PARTY_LIGHTS PROJECTOR WLED NETWORK_ADGUARD ALERTS HEARTBEAT DAILY_SUMMARY EXPIRY_ALERTS WATCHERS SERVER_BESZEL HEALTH_KUMA CATCH_UP ROADMAP DEALS PARTS TRAIN_JOURNEYS TRAIN_DIAGRAM TRAIN_MAP_LINE RAIL_RADAR LEAVE_NUDGE TRAINS_HOME TRAINS_CHANGE_WATCH MEDIA_JELLYFIN MEDIA_QBIT MEDIA_RADARR MEDIA_SONARR MEDIA_SEERR"
 apply_off_only="REMINDERS_LATER GOOGLE_CALENDAR GMAIL RECAP_SUNDAY DIARY DOG_LOG COMMUTE_STATS FORECAST FORECAST_HERE TALK ROUTINES SEARCH PATTERNS EXPLAIN TEACH HOUSE_SOUNDS WALL WALL_REMOTE WAND WALL_TOUCH WALL_VOICE WALL_TRACKPAD WALL_LOOKING WALL_CAST WALL_NOTES MUSIC_BARS WALL_LOOKUPS WALL_BUILT_PAGES WALL_PROJECTS_BRAIN WALL_MAP_MARKS WALL_GAMES GUEST_WIFI CONNECTIONS DIAGNOSTICS MISSION PHONE_INBOX SHARED DECK LIBRARY_PLAY LIBRARY_PHONE LIBRARY_YOUTUBE LIBRARY_YOUTUBE_SUBS STEAM XBOX PLAY_TIME GAMES_FRIENDS FOOTBALL PARTY DEVICES DEVICES_PING EXPLORER HOUSE_MAP ROOM_TWIN PROJECTOR_OPEN_HUB NETWORK_TAILSCALE NOTIFY_BATCH WATCHERS_ACT UPDATE_WATCH API_QUIET_LOGS NIGHTLY_TESTS CANVAS MCP_CANVAS CANVAS_PICTURES CANVAS_PAGES CANVAS_JARVIS_PAGES SESSIONS GITHUB PROJECTS_BRAIN DEALS_PAGE PARTS_DEALS LAB_NOTEBOOK DECKBUILDER SETTINGS_GENERAL BINS DELIVERIES DAY_MAP DAY_MAP_MUSIC TRAMS TRAM_TIMETABLE TRAIN_EXPLORER TRAIN_SHARE RAIL_STATIONS REACH_MAP STATION_BOARDS DISRUPTIONS LEAVE_PLANNER PLANES WALL_DAY_MAP LOCATION WHO_HOME MEDIA_REQUESTS MCP_PLACES LOCATION_HOME"
 apply_most=20
@@ -114,6 +113,14 @@ session_job() {
   timeout --kill-after=5 30 tmux -L home-hub kill-session -t "=$tmux" && echo "stopped the tmux session for $name"
 }
 
+lines_for() {
+  LC_ALL=C grep -a -c -E "^[^A-Za-z0-9_#=:.-]*(export[^A-Za-z0-9_#=:.-]+)?$1[^A-Za-z0-9_#=:.-]*([=:]|\$)" api/.env
+}
+
+said_once() {
+  [ "$(LC_ALL=C grep -c -x "$1=$2" api/.env)" = 1 ] && [ "$(lines_for "$1")" = 1 ]
+}
+
 switch_key() {
   local key
   key=$(printf '%s' "$1" | tr 'a-z-' 'A-Z_')
@@ -139,12 +146,12 @@ switch_job() {
     echo "api/.env isn't a plain file, so nothing was changed"
     return 66
   fi
-  if [ "$(grep -c -x 'CHORES=on' api/.env)" != 1 ] || [ "$(grep -c -x 'SWITCHES=on' api/.env)" != 1 ]; then
+  if ! said_once CHORES on || ! said_once SWITCHES on; then
     echo "api/.env doesn't say CHORES=on and SWITCHES=on, so switch chores are off and nothing was changed"
     return 71
   fi
   lines=$(grep -c -E "^${key}=(on|off)\$" api/.env)
-  any=$(grep -c -E "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" api/.env)
+  any=$(lines_for "$key")
   if [ "$lines" != 1 ] || [ "$any" != 1 ]; then
     echo "api/.env doesn't have exactly one ${key}=on or ${key}=off line, so nothing was changed"
     return 67
@@ -252,7 +259,7 @@ apply_job() {
     return 67
   fi
   for key in CHORES SWITCHES SETTINGS_FLIP; do
-    if [ "$(grep -c -x "$key=on" api/.env)" != 1 ] || [ "$(grep -a -c -E "^[^A-Za-z0-9_#=:.-]*(export[^A-Za-z0-9_#=:.-]+)?$key[^A-Za-z0-9_#=:.-]*([=:]|\$)" api/.env)" != 1 ]; then
+    if ! said_once "$key" on; then
       echo "api/.env doesn't say CHORES=on, SWITCHES=on and SETTINGS_FLIP=on, each exactly once, so changing switches from the phone is off and nothing was changed"
       return 71
     fi
@@ -266,7 +273,7 @@ apply_job() {
     fi
     filter+="${filter:+|}$key"
     exact=$(grep -c -E "^$key=(on|off)\$" api/.env)
-    any=$(grep -a -c -E "^[^A-Za-z0-9_#=:.-]*(export[^A-Za-z0-9_#=:.-]+)?$key[^A-Za-z0-9_#=:.-]*([=:]|\$)" api/.env)
+    any=$(lines_for "$key")
     if [ "$any" = 0 ]; then
       adds+=("$key=$value")
       changed+=" $key=$value"
@@ -370,7 +377,7 @@ image_gate() {
     echo "api/.env isn't a plain file, so the update watch is off and nothing was done"
     return 66
   fi
-  if [ "$(grep -c -E '^[[:space:]]*(export[[:space:]]+)?CHORES[[:space:]]*=' api/.env)" != 1 ] || [ "$(grep -c -E '^[[:space:]]*(export[[:space:]]+)?UPDATE_WATCH[[:space:]]*=' api/.env)" != 1 ] || [ "$(grep -c -x 'CHORES=on' api/.env)" != 1 ] || [ "$(grep -c -x 'UPDATE_WATCH=on' api/.env)" != 1 ]; then
+  if ! said_once CHORES on || ! said_once UPDATE_WATCH on; then
     echo "api/.env doesn't say CHORES=on and UPDATE_WATCH=on, so the update watch is off and nothing was done"
     return 71
   fi
@@ -600,7 +607,7 @@ handle() {
     say "request $id refused: a switch that isn't one of the hub's"
     return
   fi
-  if [[ "$job" =~ ^switch-on-(.*)$ ]] && [[ " $switches_by_hand " == *" $(switch_key "${BASH_REMATCH[1]}") "* ]]; then
+  if [[ "$job" =~ ^switch-on-(.*)$ ]] && [[ " $apply_both " != *" $(switch_key "${BASH_REMATCH[1]}") "* ]]; then
     write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"that switch is only switched on in api/.env on the server, never by a chore\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: a switch that's only switched on by hand"
     return

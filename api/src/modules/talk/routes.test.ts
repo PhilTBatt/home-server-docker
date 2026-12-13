@@ -6,7 +6,7 @@ import type { Features } from "../../config.js";
 import { askMs, workMs, createTalkDesk, isWav, keptMs, leastTalkBytes, mostKept, mostTalkBytes, mostTextChars, mostVoicePieces, mostWaiting, pickUpMs, seenMs, tidyText } from "./desk.js";
 import { buildApp as wholeApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { answersFromPhil, askedByJarvis, recordingsFromPhil, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
+import { answersFromPhil, askedByJarvis, jarvisTakes, recordingsFromPhil, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
 import { mock } from "node:test";
 import { mostPointingHeader, pointingHeader, readPointing } from "./pointing.js";
 
@@ -21,14 +21,16 @@ function wav(bytes = 100): Buffer {
   return sound;
 }
 
+const jarvisSide = /^(GET \/talk\/next|GET \/talk\/\w+\/answer|POST \/talk\/\w+\/(heard|reply|failed|ask|withdraw|voice|voice-done|no-voice))(\?|$)/;
+
 function buildApp(features: Features = allOn, waitMs = 50, lines?: string[], wand = true) {
   const clock = { at: 1_000_000 };
   let made = 0;
   const desk = createTalkDesk(() => `${(++made).toString(16).padStart(16, "0")}`);
   const app = Fastify(lines === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
-  const who: { caller: Caller } = { caller: "login" };
+  const who: { caller: Caller | undefined } = { caller: undefined };
   app.decorateRequest("caller", "none");
-  app.addHook("onRequest", async (request) => void (request.caller = request.headers["x-test-caller"] === "jarvis" ? "jarvis" : who.caller));
+  app.addHook("onRequest", async (request) => void (request.caller = request.headers["x-test-caller"] === "jarvis" ? "jarvis" : (who.caller ?? (jarvisSide.test(`${request.method} ${request.url}`) ? "jarvis" : "login"))));
   app.register(talk, { prefix: "/talk", features, wand, desk, now: () => clock.at, waitMs });
   return { app, clock, desk, who };
 }
@@ -567,6 +569,38 @@ test("only Jarvis, or the hub's token he uses without his own, asks the phone a 
     const asked = await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: `Asked by ${caller}?` } });
     assert.equal(asked.statusCode, caller === "jarvis" ? 200 : 409, `${caller}: let through, though the hub's ask finds one already waiting`);
     assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: null }, caller);
+  }
+  await app.close();
+});
+
+test("only Jarvis, or the hub's token he uses without his own, takes a recording and says what he heard, answered, couldn't do or said out loud, so the phone's login can't stand in for him", async () => {
+  const { app, who } = buildApp();
+  const id = await taken(app);
+  const waiting = (await send(app, second)).json().id as string;
+  const his = [
+    { method: "GET", url: "/talk/next" },
+    { method: "POST", url: `/talk/${id}/heard`, payload: { text: "switch everything off" } },
+    { method: "POST", url: `/talk/${id}/reply`, payload: { text: "Done, all off.", voice: true } },
+    { method: "POST", url: `/talk/${id}/failed`, payload: { text: "ears isn't answering" } },
+    { method: "POST", url: `/talk/${id}/voice?part=0`, headers: { "content-type": "audio/wav" }, payload: wav() },
+    { method: "POST", url: `/talk/${id}/voice-done`, payload: {} },
+    { method: "POST", url: `/talk/${id}/no-voice`, payload: {} },
+  ] as const;
+  const before = (await app.inject({ method: "GET", url: `/talk/${id}` })).json();
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as const) {
+    who.caller = caller;
+    for (const one of his) {
+      const refused = await app.inject(one);
+      assert.deepEqual([refused.statusCode, refused.json()], [403, jarvisTakes], `${caller} ${one.method} ${one.url}`);
+    }
+  }
+  who.caller = undefined;
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}` })).json(), before, "nothing was said as his");
+  for (const caller of ["jarvis", "hub"] as const) {
+    who.caller = caller;
+    const next = await app.inject(his[0]);
+    assert.deepEqual([next.statusCode, next.headers["talk-id"]], caller === "jarvis" ? [200, waiting] : [204, undefined], `${caller}: let through, and the recording the others tried for was still there`);
+    for (const one of his.slice(1)) assert.notEqual((await app.inject(one)).statusCode, 403, `${caller} ${one.method} ${one.url}`);
   }
   await app.close();
 });

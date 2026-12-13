@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
+import { fromJarvis } from "../../caller.js";
 import { pointingFromHeader, pointingHeader, pointingToHeader } from "./pointing.js";
 import { createTalkDesk, idPattern, isWav, mostAnswerChars, mostAnswers, mostQuestionChars, mostTalkBytes, mostVoiceBytes, mostVoicePieces, readAnswers, type Changed, type TalkDesk } from "./desk.js";
 
@@ -42,6 +43,7 @@ export const whichQuestion = { error: "This copy of the hub page is out of date,
 export const withdrawnByJarvis = { error: "Only Jarvis takes back a question he asked" };
 export const askedByJarvis = { error: "Only Jarvis asks the phone a question and reads its answer" };
 export const recordingsFromPhil = { error: "A recording comes from the phone or with the hub's token, never with Jarvis's own: it stands for what Phil said" };
+export const jarvisTakes = { error: "Only Jarvis, or the hub's token he uses without his own, takes a recording and says what he heard and answered: the phone's login and the wall's token never do" };
 export const answersFromPhil = { error: "A yes, a no or a tapped answer comes from the phone or with the hub's token, never with Jarvis's own: he can't answer his own question" };
 export const badAnswers = { error: `answers must be a list of 1 to ${mostAnswers} different answers, each at most ${mostAnswerChars} plain letters, numbers, spaces and simple punctuation` };
 
@@ -89,7 +91,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   app.get("/answers", quiet, async (_request, reply) => reply.header("cache-control", "no-store").send(desk.answersNow(now())));
 
   app.put("/answers", { bodyLimit: smallBody }, async (request, reply) => {
-    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(jarvisOnly);
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisOnly);
     const answers = typeof request.body === "object" && request.body !== null ? readAnswers((request.body as Record<string, unknown>).answers) : null;
     if (answers === null) return reply.code(400).send(badAnswers);
     desk.offerAnswers(answers, now());
@@ -98,7 +100,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.delete("/answers", async (request, reply) => {
-    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(jarvisOnly);
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisOnly);
     desk.clearAnswers();
     return { done: true };
   });
@@ -114,6 +116,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.get("/next", quiet, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const taps = tapsAsked(request.query);
     let taken = desk.take(now(), taps);
     if (taken === null) {
@@ -137,12 +140,14 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post<IdParams>("/:id/heard", { bodyLimit: smallBody }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const text = readText(request.body, "text");
     if (text === null) return reply.code(400).send({ error: "text must be what Jarvis heard" });
     return answered(reply, desk.heard(request.params.id, text, now()), "Jarvis already said what he heard");
   });
 
   app.post<IdParams>("/:id/reply", { bodyLimit: smallBody }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const text = readText(request.body, "text");
     if (text === null) return reply.code(400).send({ error: "text must be Jarvis's answer" });
     const voice = (request.body as Record<string, unknown>).voice;
@@ -153,6 +158,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post<IdParams>("/:id/failed", { bodyLimit: smallBody }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const text = readText(request.body, "text");
     if (text === null) return reply.code(400).send({ error: "text must say what went wrong" });
     const changed = desk.fail(request.params.id, text, now());
@@ -161,14 +167,14 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post<IdParams>("/:id/ask", { bodyLimit: smallBody }, async (request, reply) => {
-    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(askedByJarvis);
+    if (!fromJarvis(request.caller)) return reply.code(403).send(askedByJarvis);
     const question = readText(request.body, "question");
     if (question === null) return reply.code(400).send({ error: "question must be what Jarvis wants a yes or no to" });
     return answered(reply, desk.ask(request.params.id, question, now()), "Jarvis can only ask while he's working on it");
   });
 
   app.get<IdParams>("/:id/answer", quiet, async (request, reply) => {
-    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(askedByJarvis);
+    if (!fromJarvis(request.caller)) return reply.code(403).send(askedByJarvis);
     const got = desk.answerFor(request.params.id, now());
     if (got === null) return reply.code(404).send(unknownId);
     return got;
@@ -184,13 +190,14 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
   });
 
   app.post<IdParams>("/:id/withdraw", { bodyLimit: smallBody }, async (request, reply) => {
-    if (request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(withdrawnByJarvis);
+    if (!fromJarvis(request.caller)) return reply.code(403).send(withdrawnByJarvis);
     const changed = desk.withdraw(request.params.id, now());
     if (changed === "done") app.log.info({ talk: { id: request.params.id } }, "Jarvis took back a question the phone hadn't answered");
     return answered(reply, changed, "Jarvis isn't asking anything about that now");
   });
 
   app.post<IdParams>("/:id/voice", { ...quiet, bodyLimit: mostVoiceBytes }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const part = partOf(request.query);
     if (part === null) return reply.code(400).send(badPart);
     if (!Buffer.isBuffer(request.body) || !isWav(request.body)) return reply.code(415).send({ error: "Send the voice as a WAV file, audio/wav" });
@@ -199,9 +206,15 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     return answered(reply, changed, part === undefined ? "The voice only follows Jarvis's answer, once" : "Each piece of his voice comes once, in order, until he says it's done");
   });
 
-  app.post<IdParams>("/:id/voice-done", { bodyLimit: smallBody }, async (request, reply) => answered(reply, desk.voiceDone(request.params.id, now()), "Only an answer with some of its voice, not yet done, can be told it's done"));
+  app.post<IdParams>("/:id/voice-done", { bodyLimit: smallBody }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
+    return answered(reply, desk.voiceDone(request.params.id, now()), "Only an answer with some of its voice, not yet done, can be told it's done");
+  });
 
-  app.post<IdParams>("/:id/no-voice", { bodyLimit: smallBody }, async (request, reply) => answered(reply, desk.noVoice(request.params.id, now()), "Only an answer still waiting for its voice can be told none is coming"));
+  app.post<IdParams>("/:id/no-voice", { bodyLimit: smallBody }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
+    return answered(reply, desk.noVoice(request.params.id, now()), "Only an answer still waiting for its voice can be told none is coming");
+  });
 
   app.get<IdParams>("/:id/voice", quiet, async (request, reply) => {
     const part = partOf(request.query);

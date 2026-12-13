@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features, WallSettings } from "../../config.js";
+import { fromJarvis } from "../../caller.js";
 import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./jarvis.js";
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
@@ -33,6 +34,7 @@ const bodyLimit = 4 * 1024;
 const quiet = { logLevel: "warn" as const };
 
 export const plainHttpPairing = { error: "Pair at https://hub.home: with LOGIN_GUARD on, pairing over plain http is refused" };
+export const jarvisTells = { error: "Only Jarvis, or the hub's token he uses without his own, tells the wall what he's doing, his switches and the brain's summary: the phone's login and the wall's token never do" };
 export const pairConfirmers = { error: "A screen is let in from the phone or with the hub's token, never with Jarvis's" };
 export const pairNeedsJson = { error: "Ask for a code with a JSON body, application/json" };
 export const noSuchPage = { error: `page must be one of the wall's pages: ${pageIds.join(", ")}` };
@@ -194,6 +196,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   };
 
   app.post("/jarvis", { ...quiet, bodyLimit }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTells);
     const report = readReport(request.body);
     if ("refused" in report) return reply.code(400).send({ error: report.refused });
     const at = now();
@@ -203,6 +206,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.post("/jarvis/switches", { ...quiet, bodyLimit }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTells);
     const told = jarvisSwitches.tell(request.body, now());
     if ("refused" in told) return reply.code(400).send({ error: told.refused });
     if (told.changed) app.log.info({ jarvisSwitches: { count: told.count, on: told.on } }, "Jarvis told the wall his switches, and they had changed");
@@ -219,6 +223,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.post("/jarvis/brain", { ...quiet, bodyLimit: brainBodyLimit }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTells);
     const told = brainMaps.tell(request.body, now());
     if ("refused" in told) return reply.code(400).send({ error: told.refused });
     if (told.changed) app.log.info({ brainMap: { notes: told.notes, inbox: told.inbox } }, "Jarvis gave the wall the brain's summary, and it had changed");

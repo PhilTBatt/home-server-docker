@@ -13,3 +13,7 @@ export function bearerCaller(bearer: string, tokens: { hub: string; jarvis?: str
   if (isAuthorized(bearer, tokens.jarvis ?? "")) return "jarvis";
   return null;
 }
+
+export function fromJarvis(caller: Caller): boolean {
+  return caller === "hub" || caller === "jarvis";
+}

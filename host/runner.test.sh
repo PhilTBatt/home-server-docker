@@ -632,6 +632,16 @@ for env in $'CHORES=on\nSWITCHES=off\nREMINDERS=off\n' $'CHORES=off\nSWITCHES=on
   check_has "saying why" "api/.env doesn't say CHORES=on and SWITCHES=on, so switch chores are off" "$(cat "$work/hub/chores/results/$id1.out")"
 done
 
+for env in $'CHORES=on\nSWITCHES=on\nREMINDERS=off\nCHORES=off\n' $'CHORES=on\nSWITCHES=on\nREMINDERS=off\nSWITCHES=off\n' $'CHORES=on\nSWITCHES=on\nREMINDERS=off\nexport CHORES=off\n' $'CHORES=on\nSWITCHES=on\nREMINDERS=off\n\xc2\xa0SWITCHES: off\n'; do
+  fresh
+  raw_env "$env"
+  ask "$id1" switch-on-reminders
+  run > /dev/null
+  check "a second line for CHORES or SWITCHES (compose takes the last one) makes the runner refuse a switch chore too" "$(printf '%s' "$env" | tr '\n' ' ')" "$(tr '\n' ' ' < "$work/hub/api/.env")"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+  check_has "saying why" "api/.env doesn't say CHORES=on and SWITCHES=on, so switch chores are off" "$(cat "$work/hub/chores/results/$id1.out")"
+done
+
 fresh
 raw_env $'CHORES=on\nSWITCHES=on\n'
 ask "$id1" switch-off-switches
@@ -1140,7 +1150,7 @@ hub_by_hand=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/confi
   [ "$way" = both ] || printf '%s ' "$key"
 done | sed 's/ $//')
 check "the hub has main switches the phone can't switch on" "yes" "$([ "$(wc -w <<< "$hub_by_hand")" -ge 3 ] && echo yes)"
-check "and the runner's list of switches only switched on by hand is the same, in the same order" "$hub_by_hand" "$(sed -n -E 's/^switches_by_hand="([A-Z_ ]+)"$/\1/p' "$script")"
+check "and the runner's main switches that aren't in its list of those the phone switches both ways are the same, in the same order" "$hub_by_hand" "$(runner_both=$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script"); for key in $(sed -n -E 's/^switches="([A-Z_ ]+)"$/\1/p' "$script"); do [[ " $runner_both " == *" $key "* ]] || printf '%s ' "$key"; done | sed 's/ $//')"
 check "and Jarvis's own list, which words his yes question, is the same" "$hub_by_hand" "$(sed -n -E 's/^export const switchesOnByHand = \[(.*)\];$/\1/p' "$here/../jarvis/src/hub-tools.ts" | tr -d '",')"
 check "and each of the others is one the phone switches both ways" "" "$(for key in $hub_switches; do [[ " $hub_by_hand " == *" $key "* ]] || grep -q "^  { key: \"$key\",.* phone: \"both\" },$" "$registry" || printf '%s ' "$key"; done)"
 

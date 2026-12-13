@@ -10,14 +10,16 @@ import { movedOn, questionTooLong, talk, unknownId, whichQuestion, withdrawnByJa
 const features = { talk: true } as Features;
 const second = Buffer.alloc(32_000, 1);
 
+const jarvisSide = /^(GET \/talk\/next|GET \/talk\/\w+\/answer|POST \/talk\/\w+\/(heard|reply|failed|ask|withdraw|voice|voice-done|no-voice))(\?|$)/;
+
 function buildApp(lines?: string[]) {
   const clock = { at: 1_000_000 };
   let made = 0;
   const desk = createTalkDesk(() => `${(++made).toString(16).padStart(16, "0")}`);
   const app = Fastify(lines === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
-  const who: { caller: Caller } = { caller: "login" };
+  const who: { caller: Caller | undefined } = { caller: undefined };
   app.decorateRequest("caller", "none");
-  app.addHook("onRequest", async (request) => void (request.caller = request.headers["x-test-caller"] === "jarvis" ? "jarvis" : who.caller));
+  app.addHook("onRequest", async (request) => void (request.caller = request.headers["x-test-caller"] === "jarvis" ? "jarvis" : (who.caller ?? (jarvisSide.test(`${request.method} ${request.url}`) ? "jarvis" : "login"))));
   app.register(talk, { prefix: "/talk", features, desk, now: () => clock.at, waitMs: 20 });
   return { app, clock, desk, who };
 }
