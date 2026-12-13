@@ -35,7 +35,7 @@ import { createChosenStore, createLeaveNudge, createLeaveStore, leaveTickMs, tee
 import { commuteTickMs, createCommute, teeCommute, withCommuteTap } from "./modules/commute/log.js";
 import { sightingOfBoard, sightingOfJourneys } from "./modules/commute/record.js";
 import { commuteWaysFor } from "./modules/commute/settings.js";
-import { expiryCheckerFor } from "./modules/expiry/setup.js";
+import { expiryCheckerFor, expiryLogOf } from "./modules/expiry/setup.js";
 import { expiringLine } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
 import { watchersFor } from "./modules/watchers/setup.js";
@@ -164,10 +164,11 @@ const commute = config.features.trainAlerts && config.commute?.on === true ? cre
 const onBoard = config.features.trainAlerts && (config.trainWatch?.change === true || leaveNudge !== undefined) ? withLeaveTap(withCommuteTap(createOnBoard(), commute), leaveNudge) : undefined;
 
 const expiryChecker = config.features.expiryAlerts
-  ? expiryCheckerFor(config, {
-      listProblem: (message) => (message === null ? app.log.info("the expiry list can be read again") : app.log.error(message)),
-      warn: (message) => app.log.warn(message),
-    })
+  ? expiryCheckerFor(config, expiryLogOf({
+      info: (line) => app.log.info(line),
+      warn: (line) => app.log.warn(line),
+      error: (facts, line) => app.log.error(facts, line),
+    }))
   : undefined;
 
 const tries = { heartbeat: createTries(), alerts: createTries() };

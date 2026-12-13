@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { couldBeSecret, isPlain, isRealDate, loadList, readList } from "./list.js";
+import { couldBeSecret, isPlain, isRealDate, ListProblems, loadList, readList } from "./list.js";
 
 const list = (items: unknown) => JSON.stringify({ items });
 
@@ -117,6 +117,12 @@ test("two items with the same name, in any case, are refused", () => {
   assert.throws(() => readList(list([{ name: "beta", date: "2027-01-01" }, { name: "BETA", date: "2027-01-01" }])), {
     message: "expiry/items.json: entry 2 (BETA) has the same name as entry 1",
   });
+});
+
+test("a list's problems come with how many there are, counting the ones not shown, for the log to give in place of the wording", () => {
+  assert.throws(() => readList(list(["a", "b", "c", "d", "e"])), (error) => error instanceof ListProblems && error.count === 5);
+  assert.throws(() => readList(list([{ name: "Alpha", date: "x" }])), (error) => error instanceof ListProblems && error.count === 1);
+  assert.throws(() => readList("{"), (error) => error instanceof Error && !(error instanceof ListProblems));
 });
 
 test("every problem is named at once, up to three, with a count of the rest", () => {

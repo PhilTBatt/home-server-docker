@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readNoiseCheck, readVoiceIdMode, readVoiceIdSettings, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readNoiseCheck, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -155,6 +155,17 @@ test("voice ID's threshold is 0.5 unless EARS_VOICE_ID_THRESHOLD says a number a
   for (const value of ["0", "0.0", "0.00", "1", "1.0", "0.455", ".5", "0.", "-0.5", "50%", "half", "0,5", "5e-1"]) {
     assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_VOICE_ID_THRESHOLD: value }), { message: `EARS_VOICE_ID_THRESHOLD must be a number above 0 and below 1, with up to 2 decimal places, like 0.5 or 0.45, not "${value}"` }, value);
   }
+});
+
+test("voiceprints' names stay in the log unless EARS_VOICE_QUIET_LOG says on, and anything else stops ears, saying what it must be", () => {
+  for (const value of [undefined, "", "  ", "off", " off "]) {
+    assert.equal(readVoiceQuietLog(value), false, String(value));
+    assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_VOICE_ID: "observe", EARS_VOICE_QUIET_LOG: value }).voiceId, { mode: "observe", threshold: 0.5, owner: "voiceprint" }, String(value));
+  }
+  assert.equal(readVoiceQuietLog(" on "), true);
+  assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_VOICE_ID: "observe", EARS_VOICE_QUIET_LOG: "on" }).voiceId, { mode: "observe", threshold: 0.5, owner: "voiceprint", quietLog: true });
+  assert.deepEqual(readVoiceIdSettings({ EARS_VOICE_QUIET_LOG: "on" }), { mode: "off", threshold: 0.5, owner: "voiceprint", quietLog: true });
+  for (const value of ["ON", "yes", "true", "1", "names"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_VOICE_QUIET_LOG: value }), { message: `EARS_VOICE_QUIET_LOG must be on or off, not "${value}"` });
 });
 
 test("voice ID's two settings can be read on their own, without a token, for the voice tools", () => {

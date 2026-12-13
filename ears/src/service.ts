@@ -80,7 +80,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       throw new Error(`voice ID couldn't start: ${error instanceof Error ? error.message : String(error)}. Set EARS_VOICE_ID=off to go without it`);
     }
   }
-  const voice: VoiceGate | undefined = check === null || voiceId.mode === "off" ? undefined : { check, mode: voiceId.mode, threshold: voiceId.threshold };
+  const voice: VoiceGate | undefined = check === null || voiceId.mode === "off" ? undefined : { check, mode: voiceId.mode, threshold: voiceId.threshold, ...(voiceId.quietLog === true ? { quietLog: true } : {}) };
   const heard = options.toText;
   const words = !options.config.turnWords || heard === undefined ? undefined : voice === undefined || voice.mode !== "require" ? heard : gatedWords(voice.check, heard, () => ears.guestsOn());
   const tuning = options.wake ?? {};

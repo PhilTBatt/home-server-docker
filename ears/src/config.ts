@@ -12,7 +12,7 @@ export type MicSettings = { micLevel: MicLevel; micControl: string; micBoost: Mi
 export const voiceIdModes = ["off", "observe", "require"] as const;
 export type VoiceIdMode = (typeof voiceIdModes)[number];
 
-export type VoiceIdSettings = { mode: VoiceIdMode; threshold: number; owner?: string };
+export type VoiceIdSettings = { mode: VoiceIdMode; threshold: number; owner?: string; quietLog?: true };
 
 export const defaultVoiceOwner = "voiceprint";
 export const voiceNamePattern = /^[a-z0-9-]{1,20}$/;
@@ -112,8 +112,15 @@ export function readVoiceOwner(value: string | undefined): string {
   return owner;
 }
 
+export function readVoiceQuietLog(value: string | undefined): boolean {
+  const setting = value?.trim() ?? "";
+  if (setting === "" || setting === "off") return false;
+  if (setting !== "on") throw new Error(`EARS_VOICE_QUIET_LOG must be on or off, not "${setting}"`);
+  return true;
+}
+
 export function readVoiceIdSettings(env: Record<string, string | undefined>): VoiceIdSettings {
-  return { mode: readVoiceIdMode(env.EARS_VOICE_ID), threshold: readVoiceIdThreshold(env.EARS_VOICE_ID_THRESHOLD), owner: readVoiceOwner(env.EARS_VOICE_OWNER) };
+  return { mode: readVoiceIdMode(env.EARS_VOICE_ID), threshold: readVoiceIdThreshold(env.EARS_VOICE_ID_THRESHOLD), owner: readVoiceOwner(env.EARS_VOICE_OWNER), ...(readVoiceQuietLog(env.EARS_VOICE_QUIET_LOG) ? { quietLog: true as const } : {}) };
 }
 
 export function readNoiseCheck(value: string | undefined): boolean {

@@ -342,6 +342,16 @@ test("a result is described in one line, with the best score to two places, whos
   assert.equal(describeVoice({ verdict: "no speech", score: null, speechMs: 0 }, 0.5), "No speech was heard, so there was nothing to compare.");
 });
 
+test("without names, a result's line says the owner's voiceprint, another person's or nobody's, with the same score, and never whose it was", () => {
+  assert.equal(describeVoice({ verdict: "match", score: 0.7349, speechMs: 2_000, who: "plantedowner", owner: true, against: 3 }, 0.5, false), "Best score of 3 voiceprints: 0.73. At the threshold of 0.5, that counts as the owner's voiceprint.");
+  assert.equal(describeVoice({ verdict: "match", score: 0.66, speechMs: 2_000, who: "plantedvisitor", owner: false, against: 1 }, 0.5, false), "Best score of 1 voiceprint: 0.66. At the threshold of 0.5, that counts as another person's voiceprint.");
+  assert.equal(describeVoice({ verdict: "match", score: 0.66, speechMs: 2_000 }, 0.5, false), "Best score: 0.66. At the threshold of 0.5, that counts as another person's voiceprint.");
+  assert.equal(describeVoice({ verdict: "different", score: 0.12, speechMs: 2_000, who: null, owner: false, against: 2 }, 0.45, false), "Best score of 2 voiceprints: 0.12. At the threshold of 0.45, that counts as nobody's voiceprint.");
+  assert.equal(describeVoice({ verdict: "too short", score: null, speechMs: 600 }, 0.5, false), "Speech was heard for only 0.6 seconds, under the 1 second a voice needs to be compared fairly.");
+  assert.equal(describeVoice({ verdict: "no speech", score: null, speechMs: 0 }, 0.5, false), "No speech was heard, so there was nothing to compare.");
+  assert.equal(describeVoice({ verdict: "match", score: 0.66, speechMs: 2_000, who: "visitor", owner: false, against: 1 }, 0.5, true), describeVoice({ verdict: "match", score: 0.66, speechMs: 2_000, who: "visitor", owner: false, against: 1 }, 0.5));
+});
+
 const realModel = process.env.EARS_VOICE_TEST_MODEL ?? "";
 
 test("the real model, when one is given to test with, gives the same voice for a test sound as the reference code does", { skip: realModel === "" || !existsSync(realModel) ? "no model given in EARS_VOICE_TEST_MODEL" : false, timeout: 60_000 }, async () => {

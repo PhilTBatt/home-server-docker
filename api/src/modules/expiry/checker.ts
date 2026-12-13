@@ -2,7 +2,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { londonTime } from "../notify/daily.js";
 import type { Notification } from "../notify/notifier.js";
 import type { Problem } from "../system/alerts.js";
-import { isRealDate, maxItems, type ExpiryItem } from "./list.js";
+import { isRealDate, ListProblems, maxItems, type ExpiryItem } from "./list.js";
 
 export type ExpiryStatus = ExpiryItem & {
   daysLeft: number;
@@ -143,7 +143,7 @@ export function createExpiryChecker(options: {
   load: () => Promise<ExpiryItem[]>;
   store: SentStore;
   send: (notification: Notification) => Promise<void>;
-  listProblem?: (message: string | null) => void;
+  listProblem?: (message: string | null, problems?: number) => void;
   warn?: (message: string) => void;
 }): ExpiryChecker {
   let sent: Map<string, Warned> | null = null;
@@ -157,7 +157,7 @@ export function createExpiryChecker(options: {
       items = await options.load();
     } catch (error) {
       const message = `The expiry list has a problem: ${error instanceof Error ? error.message : "it couldn't be read"}`;
-      if (message !== listProblem) options.listProblem?.(message);
+      if (message !== listProblem) options.listProblem?.(message, error instanceof ListProblems ? error.count : 1);
       listProblem = message;
       throw new Error(message);
     }

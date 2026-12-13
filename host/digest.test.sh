@@ -84,6 +84,7 @@ pwd > "$HOME/claude.pwd.$n"
 ls -A > "$HOME/claude.ls.$n"
 env | cut -d= -f1 | sort > "$HOME/claude.env.$n"
 [ -f "$HOME/claude.reply" ] && cat "$HOME/claude.reply"
+[ -f "$HOME/claude.errors" ] && cat "$HOME/claude.errors" >&2
 exit "$(cat "$HOME/claude.exit" 2> /dev/null || echo 0)"
 FAKE
   chmod +x "$home/.local/bin/claude"
@@ -255,6 +256,18 @@ check "and the old digest is kept" "old digest" "$(cat "$data/digest.md")"
 check_has "the log says it failed with claude's exit code" '"result":"failed","mode":"force"' "$(cat "$own/digest.jsonl")"
 check_has "and the code" '"exit":3,' "$(cat "$own/digest.jsonl")"
 check "and the state isn't moved on" "" "$(sed -n 's/^last_run=//p' "$own/digest-state")"
+printf 'API Error: 400 Plantedwords from a transcript\nA second line of Plantedwords\n' > "$home/claude.errors"
+output=$(run)
+check "when claude -p fails on the timer's run, so does the run" "1" "$?"
+check_has "the journal gets its exit code and how to see what it said" "claude -p failed with exit code 3. What it said isn't printed here, where it would stay in the journal: run bash host/digest.sh --force from ~/docker to see its first line of errors." "$output"
+check_lacks "and never a word of what claude -p printed" "Plantedwords" "$output"
+check_lacks "nor the start of it" "API Error" "$output"
+output=$(run --force)
+check_has "run by hand with --force, the first line of what it printed is shown" "claude -p failed with exit code 3. Its first line of errors: API Error: 400 Plantedwords from a transcript" "$output"
+check_lacks "and only the first" "A second line" "$output"
+rm "$home/claude.errors"
+output=$(run)
+check_lacks "a failure that printed no errors adds no line about them" "claude -p failed" "$output"
 rm "$home/claude.exit"
 printf '   \n' > "$home/claude.reply"
 run --force > /dev/null

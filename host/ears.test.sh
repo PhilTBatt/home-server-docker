@@ -783,6 +783,20 @@ Not turned into text: the voice in it couldn't be checked against the voiceprint
 LOG
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/voice-log.txt" with_fakes wake-report)
 check "with voice ID on, a last line counts recordings for each voiceprint's name and nobody, with the range of scores for each, how many it stopped and how many guests let through, never any words" "0|- Voice ID: counted as voiceprint (the owner), 2 (scores 0.61 to 0.84, median MEDIAN); visitor, 1 (scores 0.90 to 0.90, median 0.90); nobody, 3 (scores -0.07 to 0.30, median 0.12); too little speech to judge, 3; couldn't be checked, 1. Not turned into text because of the voice: 4. Let through because guests were on: 1." "$?|$(tail -1 <<< "$output" | sed 's/median 0\.7[0-9]/median MEDIAN/')"
+cat > "$work/quiet-voice-log.txt" << 'LOG'
+Voice: Best score of 3 voiceprints: 0.84. At the threshold of 0.5, that counts as the owner's voiceprint.
+Voice: Best score of 3 voiceprints: 0.62. At the threshold of 0.5, that counts as the owner's voiceprint.
+Voice: Best score of 3 voiceprints: 0.90. At the threshold of 0.5, that counts as another person's voiceprint.
+Voice: Best score of 3 voiceprints: 0.70. At the threshold of 0.5, that counts as another person's voiceprint.
+Voice: Best score: 0.55. At the threshold of 0.5, that counts as another person's voiceprint.
+Voice: Best score of 3 voiceprints: 0.12. At the threshold of 0.5, that counts as nobody's voiceprint.
+Not turned into text: the voice in it didn't match any voiceprint.
+LOG
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/quiet-voice-log.txt" with_fakes wake-report)
+check "with EARS_VOICE_QUIET_LOG on, the log's lines have no names, so the last line counts the owner, other people's voiceprints together, and nobody, each with its range of scores" "0|- Voice ID: counted as the owner, 2 (scores 0.62 to 0.84, median 0.73); another person's voiceprint, 3 (scores 0.55 to 0.90, median 0.70); nobody, 1 (scores 0.12 to 0.12, median 0.12); too little speech to judge, 0; couldn't be checked, 0. Not turned into text because of the voice: 1. Let through because guests were on: 0." "$?|$(tail -1 <<< "$output")"
+cat "$work/voice-log.txt" "$work/quiet-voice-log.txt" > "$work/both-voice-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/both-voice-log.txt" with_fakes wake-report)
+check "and a log from before and after the switch counts the named lines by name and the rest without one" "0|- Voice ID: counted as voiceprint (the owner), 2 (scores 0.61 to 0.84, median MEDIAN); visitor, 1 (scores 0.90 to 0.90, median 0.90); the owner, 2 (scores 0.62 to 0.84, median 0.73); another person's voiceprint, 3 (scores 0.55 to 0.90, median 0.70); nobody, 4 (scores -0.07 to 0.30, median 0.12); too little speech to judge, 3; couldn't be checked, 1. Not turned into text because of the voice: 5. Let through because guests were on: 1." "$?|$(tail -1 <<< "$output" | sed 's/0\.61 to 0\.84, median 0\.7[0-9]/0.61 to 0.84, median MEDIAN/')"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/words-log.txt" with_fakes wake-report)
 check "with the word check on, a last line counts how recordings were judged and how often the text made at a pause was used" "0|- Judged by your words: finished, 1; more to come, 1; unsure, 1; not judged, 2. A Jarvis chat gave the answer for 1 of them. The text made at a pause was used for 3, so Whisper wasn't asked again.|4" "$?|$(tail -1 <<< "$output")|$(grep -o 'turned into text, [0-9]*' <<< "$output" | head -1 | grep -o '[0-9]*')"
 check "and a line before it counts the times he was cut in on, by the wake word and by speech" "- Cut-ins while Jarvis was speaking: 1 by the wake word, 1 by speech (those start a wake recording with no wake word heard).|- \"Hey Jarvis\" heard: 4. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(tail -2 <<< "$output" | head -1)|$(sed -n 2p <<< "$output")"

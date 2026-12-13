@@ -374,7 +374,13 @@ if [ "$result" = written ]; then
   } > "$work/digest.md" && mv -T "$work/digest.md" "$digest" && last_run=$now
 fi
 digest_numbers=$(numbers)
-[ "$result" = failed ] && [ -s "$work/claude.err" ] && echo "claude -p failed with exit code $r_exit. Its first line of errors: $(head -n 1 "$work/claude.err" | cut -c1-200 | tr -cd '[:print:]')" >&2
+if [ "$result" = failed ] && [ -s "$work/claude.err" ]; then
+  if [ "$mode" = force ]; then
+    echo "claude -p failed with exit code $r_exit. Its first line of errors: $(head -n 1 "$work/claude.err" | cut -c1-200 | tr -cd '[:print:]')" >&2
+  else
+    echo "claude -p failed with exit code $r_exit. What it said isn't printed here, where it would stay in the journal: run bash host/digest.sh --force from ~/docker to see its first line of errors." >&2
+  fi
+fi
 
 inbox_json='"inbox":"off"'
 if [ "$inbox_on" = on ]; then

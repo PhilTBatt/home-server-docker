@@ -3,7 +3,8 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, mock, test } from "node:test";
-import { expiryCheckerFor } from "./setup.js";
+import Fastify from "fastify";
+import { expiryCheckerFor, expiryLogOf, listProblemLine } from "./setup.js";
 
 afterEach(() => {
   mock.restoreAll();
@@ -36,4 +37,34 @@ test("without a folder given, the checker looks in /expiry", async () => {
   await expiryCheckerFor({ ntfyTopic: "test-topic" }, { listProblem: (message) => reported.push(message) }).run(new Date("2026-11-26T08:00:00Z"));
   assert.equal(reported.length, 1);
   assert.match(String(reported[0]), /^The expiry list has a problem: /);
+});
+
+test("the log's lines for a list with a problem hold fixed words and how many problems, never an item's name, while the checker's own problem keeps the wording for the doctor and the alerts", async () => {
+  mock.method(globalThis, "fetch", async () => new Response(null, { status: 200 }));
+  const dir = await mkdtemp(join(tmpdir(), "expiry-"));
+  const lines: string[] = [];
+  const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
+  const log = expiryLogOf({ info: (line) => app.log.info(line), warn: (line) => app.log.warn(line), error: (facts, line) => app.log.error(facts, line) });
+  const checker = expiryCheckerFor({ ntfyTopic: "test-topic" }, log, dir);
+  await writeFile(join(dir, "items.json"), JSON.stringify({ items: [{ name: "Plantedname", date: "soon" }, { name: "Alpha", date: "2026-12-03" }, { name: "plantedname", date: "2026-12-04" }] }));
+  assert.equal(await checker.run(new Date("2026-11-26T08:00:00Z")), "list problem");
+  assert.equal(await checker.run(new Date("2026-11-26T08:05:00Z")), "list problem");
+  const wording = "The expiry list has a problem: expiry/items.json: entry 1 (Plantedname)'s date must be a real date written YYYY-MM-DD, like 2027-03-31; entry 3 (plantedname) has the same name as entry 1";
+  assert.deepEqual(checker.problems(), [{ code: "expiry-list", message: `${wording}.` }]);
+  await assert.rejects(checker.list(new Date("2026-11-26T08:06:00Z")), { message: wording });
+  await writeFile(join(dir, "items.json"), "{");
+  assert.equal(await checker.run(new Date("2026-11-26T08:10:00Z")), "list problem");
+  await writeFile(join(dir, "items.json"), JSON.stringify({ items: [{ name: "Alpha", date: "2026-12-03" }] }));
+  assert.equal(await checker.run(new Date("2026-11-26T08:15:00Z")), "sent");
+  await app.close();
+  const logged = lines.map((line) => JSON.parse(line) as { level: number; msg: string; expiry?: unknown });
+  assert.deepEqual(logged.map((line) => [line.level, line.msg, line.expiry]), [[50, listProblemLine, { problems: 2 }], [50, listProblemLine, { problems: 1 }], [30, "the expiry list can be read again", undefined]]);
+  assert.equal(listProblemLine, "the expiry list has a problem: GET /expiry and the server doctor say what");
+  assert.ok(!/plantedname|entry|Alpha/i.test(lines.join("")), lines.join(""));
+});
+
+test("the log's hook passes a warning's fixed words on as they are", () => {
+  const said: string[] = [];
+  expiryLogOf({ info: () => undefined, warn: (line) => said.push(line), error: () => undefined }).warn("The expiry warnings already sent couldn't be read, so one may be sent again");
+  assert.deepEqual(said, ["The expiry warnings already sent couldn't be read, so one may be sent again"]);
 });

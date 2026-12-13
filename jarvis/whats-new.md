@@ -61,3 +61,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-09: With SETTINGS_FLIP on, your phone's Switches page gathers changes: tap the switches you want, see a warning straight away if one can't start, then Apply makes them all with one restart.
 - 2026-12-09 JARVIS_VOLUMES_SHOWN: The Settings page on your phone shows my three volumes as numbers, and how long ago I sent them, if SETTINGS_GENERAL is on.
 - 2026-12-09: The Settings page on your phone shows your three walks in minutes: home to the station, the change between trains, and train to tram, if SETTINGS_GENERAL is on.
+- 2026-12-09: Ears can keep voiceprints' names out of its log: with EARS_VOICE_QUIET_LOG on in ears/.env, its line for each recording says only the owner's voiceprint, another person's or nobody's, and I still get the name.

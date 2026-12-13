@@ -143,6 +143,37 @@ test("asked to stop, the recording process is gone before the answer comes", { t
   await service.close();
 });
 
+test("EARS_VOICE_QUIET_LOG reaches the voice check: on, the service's log line for a scored recording has no voiceprint's name while its result still does, and off, the name is logged as before", { timeout: 30_000 }, async () => {
+  for (const quietLog of [true, false]) {
+    const folder = await mkdtemp(join(tmpdir(), "ears-"));
+    folders.push(folder);
+    const switchAt = join(folder, "mute");
+    const lines: string[] = [];
+    const service = await started({
+      config: { token, microphone: "pretend", micLevel: 80, micControl: "Capture", micBoost: "keep", micBoostControl: "Internal Mic Boost", wake: false, wakeEnd: "loudness", wakePauseMs: 1500, turnWords: false, interrupt: "off", voiceId: { mode: "observe", threshold: 0.5, ...(quietLog ? { quietLog: true as const } : {}) } },
+      log: (line) => lines.push(line),
+      switchAt,
+      everyMs: 20,
+      port: 0,
+      host: "127.0.0.1",
+      toText: async () => "What time is it?",
+      loadVoice: async () => async () => ({ verdict: "match", score: 0.81, speechMs: 2_000, who: "plantedvisitor", owner: false, against: 2 }),
+    });
+    const call = async (method: string, path: string) => (await fetch(`http://127.0.0.1:${(service.server.address() as AddressInfo).port}${path}`, { method, headers: { authorization: `Bearer ${token}` } })).json();
+    await writeFile(switchAt, "unmuted 1\n");
+    await until(() => service.ears.view().state === "idle");
+    await call("POST", "/recording/start");
+    await until(() => recorders().length === 1);
+    await pause(250);
+    await call("POST", "/recording/stop");
+    await until(() => service.ears.view().state === "idle" && service.ears.view().last?.text !== null && service.ears.view().last?.text !== undefined, 8000);
+    assert.deepEqual(service.ears.view().last?.voice, { who: "plantedvisitor", owner: false, score: 0.81 });
+    assert.deepEqual(lines.filter((line) => line.startsWith("Voice: ")), [quietLog ? "Voice: Best score of 2 voiceprints: 0.81. At the threshold of 0.5, that counts as another person's voiceprint." : "Voice: Best score of 2 voiceprints: 0.81, plantedvisitor's. At the threshold of 0.5, that counts as plantedvisitor."]);
+    assert.equal(lines.join("\n").includes("planted"), !quietLog);
+    await service.close();
+  }
+});
+
 test("a recording left running is ended at the time limit, process and all", { timeout: 15_000 }, async () => {
   const { service, call, flip, lines } = await setUp(null, 400);
   await flip("unmuted 1\n");

@@ -199,6 +199,14 @@ if [ "$1" = wake-report ]; then
       score["name " who, named[who]] = value + 0
       if (line ~ /, the owner\.$/) owned[who] = 1
     }
+    /^Voice: Best score( of [0-9]+ voiceprints?)?: -?[0-9.]+\. .* counts as (the owner|another person).s voiceprint\.$/ {
+      line = $0
+      value = line; sub(/^Voice: Best score( of [0-9]+ voiceprints?)?: /, "", value); sub(/\. .*$/, "", value)
+      who = line ~ / counts as the owner.s voiceprint\.$/ ? "the owner" : "another person\047s voiceprint"
+      if (!(who in named)) { named[who] = 0; names[++namecount] = who }
+      named[who]++
+      score["name " who, named[who]] = value + 0
+    }
     /^Voice: Best score( of [0-9]+ voiceprints?)?: -?[0-9.]+\. .* counts as nobody.s voiceprint\.$/ { value = $0; sub(/^Voice: Best score( of [0-9]+ voiceprints?)?: /, "", value); sub(/\. .*$/, "", value); others++; score["others", others] = value + 0 }
     /^Voice: (Speech was heard for only|No speech was heard)/ { unjudgedVoice++ }
     /^Voice: couldn.t be checked/ { uncheckedVoice++ }

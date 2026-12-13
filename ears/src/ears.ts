@@ -11,7 +11,7 @@ export type HeardVoice = { who: string | null; owner: boolean; score: number | n
 
 export type LastRecording = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: HeardVoice };
 
-export type VoiceGate = { check: VoiceCheck; mode: "observe" | "require"; threshold: number; limitMs?: number };
+export type VoiceGate = { check: VoiceCheck; mode: "observe" | "require"; threshold: number; limitMs?: number; quietLog?: boolean };
 
 export type EarsView = { state: EarsState; reason: string | null; microphone: Microphone | null; last: LastRecording | null };
 
@@ -176,7 +176,7 @@ export function createEars(deps: EarsDeps): Ears {
           const judged: VoiceResult | string = await orCalledOff(within(gate.limitMs ?? voiceCheckMs, gate.check(stopped.sound)), calledOff.signal).catch((error: unknown) => problem(error));
           if (calledOff.signal.aborted) return;
           const result = typeof judged === "string" ? null : judged;
-          deps.log(result === null ? `Voice: couldn't be checked (${judged}).` : `Voice: ${describeVoice(result, gate.threshold)}`);
+          deps.log(result === null ? `Voice: couldn't be checked (${judged}).` : `Voice: ${describeVoice(result, gate.threshold, gate.quietLog !== true)}`);
           if (result !== null && result.score !== null) heard.voice = { who: result.who ?? null, owner: result.owner === true, score: Math.round(result.score * 1000) / 1000 };
           if (guests && blocksRecording(gate.mode, result, by)) deps.log("Let through: guests are on, so every voice gets through.");
           if (blocksRecording(gate.mode, result, by, guests)) {

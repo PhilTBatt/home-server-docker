@@ -1143,7 +1143,7 @@ const someoneElse: VoiceResult = { verdict: "different", score: 0.21, speechMs: 
 const tooLittle: VoiceResult = { verdict: "too short", score: null, speechMs: 600 };
 const spoke = { speech: { firstMs: 900, speechMs: 1200, longestPauseMs: 100 } };
 
-function setUpVoice(mode: VoiceGate["mode"], answers: (VoiceResult | Error)[]) {
+function setUpVoice(mode: VoiceGate["mode"], answers: (VoiceResult | Error)[], quietLog?: boolean) {
   const lines: string[] = [];
   const recordings: Pretend[] = [];
   const checked: number[] = [];
@@ -1160,6 +1160,7 @@ function setUpVoice(mode: VoiceGate["mode"], answers: (VoiceResult | Error)[]) {
     voice: {
       mode,
       threshold: 0.5,
+      ...(quietLog === undefined ? {} : { quietLog }),
       check: async (sound) => {
         checked.push(sound.length);
         const next = answers.shift() ?? yours;
@@ -1286,6 +1287,33 @@ test("each scored recording tells Jarvis who it was in last.voice, the owner or 
   assert.equal(unscored !== null && "voice" in unscored, false);
   assert.ok(lines.includes("Voice: Best score of 2 voiceprints: 0.81, visitor's. At the threshold of 0.5, that counts as visitor."));
   assert.ok(lines.includes("Voice: Best score of 2 voiceprints: 0.90, voiceprint's. At the threshold of 0.5, that counts as voiceprint, the owner."));
+});
+
+test("with the quiet voice log, each scored recording's line says the owner's voiceprint, another person's or nobody's and never a voiceprint's name, while last.voice still names it for Jarvis; switched off, the line is as before", async () => {
+  const answers = (): VoiceResult[] => [
+    { verdict: "match", score: 0.8123, speechMs: 2_000, who: "plantedvisitor", owner: false, against: 2 },
+    { verdict: "match", score: 0.9, speechMs: 2_000, who: "plantedowner", owner: true, against: 2 },
+    { verdict: "different", score: 0.2, speechMs: 2_000, who: null, owner: false, against: 2 },
+  ];
+  const quiet = setUpVoice("require", answers(), true);
+  await quiet.ears.unmute();
+  assert.deepEqual((await quiet.said("wake"))?.voice, { who: "plantedvisitor", owner: false, score: 0.812 });
+  assert.deepEqual((await quiet.said("wake"))?.voice, { who: "plantedowner", owner: true, score: 0.9 });
+  assert.deepEqual((await quiet.said("wake"))?.voice, { who: null, owner: false, score: 0.2 });
+  assert.deepEqual(quiet.lines.filter((line) => line.startsWith("Voice: ")), [
+    "Voice: Best score of 2 voiceprints: 0.81. At the threshold of 0.5, that counts as another person's voiceprint.",
+    "Voice: Best score of 2 voiceprints: 0.90. At the threshold of 0.5, that counts as the owner's voiceprint.",
+    "Voice: Best score of 2 voiceprints: 0.20. At the threshold of 0.5, that counts as nobody's voiceprint.",
+  ]);
+  assert.ok(!quiet.lines.join("\n").includes("planted"), quiet.lines.join("\n"));
+  const named = setUpVoice("require", answers(), false);
+  await named.ears.unmute();
+  for (let n = 0; n < 3; n++) await named.said("wake");
+  assert.deepEqual(named.lines.filter((line) => line.startsWith("Voice: ")), [
+    "Voice: Best score of 2 voiceprints: 0.81, plantedvisitor's. At the threshold of 0.5, that counts as plantedvisitor.",
+    "Voice: Best score of 2 voiceprints: 0.90, plantedowner's. At the threshold of 0.5, that counts as plantedowner, the owner.",
+    "Voice: Best score of 2 voiceprints: 0.20. At the threshold of 0.5, that counts as nobody's voiceprint.",
+  ]);
 });
 
 test("with voice ID required, a voice matching any voiceprint gets through, and with guests on every voice does, still scored and reported, until guests go off again", async () => {

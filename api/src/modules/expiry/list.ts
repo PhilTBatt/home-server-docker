@@ -55,6 +55,12 @@ function textProblem(label: string, field: string, value: unknown, most: number,
   return null;
 }
 
+export class ListProblems extends Error {
+  constructor(message: string, readonly count: number) {
+    super(message);
+  }
+}
+
 function joined(problems: string[]): string {
   const shown = problems.slice(0, problemsShown).join("; ");
   return problems.length > problemsShown ? `${shown}; and ${problems.length - problemsShown} more` : shown;
@@ -96,7 +102,7 @@ export function readList(text: string): ExpiryItem[] {
     }
     items.push({ name: String(raw.name), date: String(raw.date), note: typeof raw.note === "string" && raw.note !== "" ? raw.note : null });
   });
-  if (problems.length > 0) throw new Error(`${listName}: ${joined(problems)}`);
+  if (problems.length > 0) throw new ListProblems(`${listName}: ${joined(problems)}`, problems.length);
   return items;
 }
 

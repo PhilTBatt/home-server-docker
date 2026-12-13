@@ -209,11 +209,12 @@ export async function loadVoiceId(settings: VoiceIdSettings, deps: VoiceIdDeps =
   return (sound) => scoreVoice(sound, voiceprints, embedder, settings.threshold, owner, fbank);
 }
 
-export function describeVoice(result: VoiceResult, threshold: number): string {
+export function describeVoice(result: VoiceResult, threshold: number, names = true): string {
   if (result.verdict === "no speech") return "No speech was heard, so there was nothing to compare.";
   if (result.verdict === "too short") return `Speech was heard for only ${(result.speechMs / 1000).toFixed(1)} seconds, under the ${shortestSpeechMs / 1000} second a voice needs to be compared fairly.`;
   const of = result.against === undefined ? "" : ` of ${result.against} voiceprint${result.against === 1 ? "" : "s"}`;
   if (result.verdict === "different") return `Best score${of}: ${(result.score ?? 0).toFixed(2)}. At the threshold of ${threshold}, that counts as nobody's voiceprint.`;
+  if (!names) return `Best score${of}: ${(result.score ?? 0).toFixed(2)}. At the threshold of ${threshold}, that counts as ${result.owner === true ? "the owner's voiceprint" : "another person's voiceprint"}.`;
   const who = result.who ?? "a voiceprint";
   return `Best score${of}: ${(result.score ?? 0).toFixed(2)}, ${who}'s. At the threshold of ${threshold}, that counts as ${who}${result.owner === true ? ", the owner" : ""}.`;
 }
