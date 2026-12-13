@@ -73,6 +73,7 @@ test("the smallest search gets every default written out", () => {
     freePostage: false,
     hideVariations: false,
     readOptions: false,
+    titleChecks: true,
     autoCorrect: false,
     sellerType: null,
     postageShown: false,
@@ -112,6 +113,7 @@ test("a search with every setting is read as given, with prices in pence", () =>
     freePostage: true,
     hideVariations: true,
     readOptions: true,
+    titleChecks: false,
     autoCorrect: true,
     sellerType: "business",
     postageShown: true,
@@ -152,6 +154,7 @@ test("a search with every setting is read as given, with prices in pence", () =>
     freePostage: true,
     hideVariations: true,
     readOptions: true,
+    titleChecks: false,
     autoCorrect: true,
     sellerType: "business",
     postageShown: true,
@@ -845,7 +848,8 @@ test("freePostage is true or false, and collection and free postage change the f
 test("a search can say which part it's for, from a fixed list of groups", () => {
   assert.equal(one({ group: "ram" }).group, "ram");
   assert.equal(one().group, null);
-  assert.equal(fingerprint(one({ group: "ram" })), fingerprint(one()));
+  assert.equal(fingerprint(one({ group: "ram", titleChecks: false })), fingerprint(one({ titleChecks: false })), "a group alone doesn't change what a search matches");
+  assert.notEqual(fingerprint(one({ group: "ram" })), fingerprint(one()), "with title checks on, a group changes what they hide");
   for (const odd of ["RAM", "memory", "", 1, null, ["ram"]]) assert.match(problemWith({ group: odd }), /group must be one of: whole pc, server, cpu, motherboard, ram, storage, graphics, power supply, case, cooling, network, expansion, ups, other/, String(odd));
 });
 
@@ -963,6 +967,33 @@ test("with hideVariations off, searches keep the fingerprints they had before it
     assert.equal(print({ ...extra, readOptions: false }, top), was, JSON.stringify(extra));
     assert.notEqual(print({ ...extra, readOptions: true }, top), was, JSON.stringify(extra));
     assert.notEqual(print({ ...extra, readOptions: true, hideVariations: true }, top), print({ ...extra, hideVariations: true }, top), JSON.stringify(extra));
+  }
+});
+
+test("titleChecks is on unless set to false, and anything else is refused", () => {
+  assert.equal(one().titleChecks, true);
+  assert.equal(one({ titleChecks: true }).titleChecks, true);
+  assert.equal(one({ titleChecks: false }).titleChecks, false);
+  for (const odd of ["no", 0, null, "false"]) assert.match(problemWith({ titleChecks: odd }), /titleChecks must be true or false/);
+  assert.equal(readSearches(JSON.stringify({ searches: [{ ...smallest, source: "other", titleChecks: false }] }), ["ebay", "other"]).searches[0].titleChecks, false);
+});
+
+test("with titleChecks on, searches keep the fingerprints they had before it; turning them off starts the search fresh", () => {
+  const optiplex = { id: "optiplex", name: "OptiPlex 7070 SFF", switch: "on", query: "optiplex 7070 sff" };
+  const print = (extra: Record<string, unknown>) => fingerprint(readSearches(JSON.stringify({ searches: [{ ...optiplex, ...extra }] }), ["ebay"]).searches[0]);
+  assert.equal(print({}), "755b0f3ca7146201");
+  assert.equal(print({ titleChecks: true }), "755b0f3ca7146201");
+  assert.notEqual(print({ titleChecks: false }), "755b0f3ca7146201");
+  assert.equal(print({ categoryId: 170083, hideDetails: { "Form Factor": ["SO-DIMM"] }, titleChecks: true }), "6045b6245cf078c7");
+  const grouped = print({ group: "ram" });
+  assert.notEqual(grouped, "755b0f3ca7146201", "a search with a group starts fresh once, since its title checks now hide things");
+  assert.equal(print({ group: "ram", everyMinutes: 60 }), grouped, "other settings still don't restart it");
+  assert.notEqual(print({ group: "ram", name: "DDR4 desktop RAM 2x16GB" }), grouped, "a new name can change what the checks hide, so it starts fresh");
+  assert.notEqual(print({ group: "storage" }), grouped, "and so can a new group");
+  assert.equal(print({ group: "ram", titleChecks: false }), print({ titleChecks: false }), "with the checks off, the name and group don't count");
+  for (const group of ["graphics", "case", "cooling", "network", "expansion", "ups", "other"]) {
+    assert.equal(print({ group }), "755b0f3ca7146201", `the ${group} group has no title checks, so it doesn't start fresh`);
+    assert.equal(print({ group, name: "Another name" }), "755b0f3ca7146201", `nor does renaming a ${group} search`);
   }
 });
 

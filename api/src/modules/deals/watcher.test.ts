@@ -1379,6 +1379,25 @@ function auction(n: number, endsInMinutes: number, overrides: Partial<Listing> =
   return listing(n, { buying: ["AUCTION"], bids: 2, endsAt: at(endsInMinutes).toISOString(), ...overrides });
 }
 
+test("a listing the title checks hide is counted under looks, never alerts and isn't a match, and a search with them off keeps it", async () => {
+  const machine = { ...optiplex, group: "whole pc" };
+  const part = { title: "Dell OptiPlex 7070 SFF 200W PSU power supply" };
+  const { world, watcher } = richSetup([machine]);
+  world.found.set("optiplex", [listing(1)]);
+  await watcher.run(at(0));
+  world.found.set("optiplex", [listing(1), listing(2, part)]);
+  const before = world.sent.length;
+  await watcher.run(at(30));
+  assert.equal(world.sent.length, before, "the part sends nothing");
+  assert.deepEqual(watcher.searches(at(30))[0].hidden, { looks: 1 });
+  assert.deepEqual(watcher.matches(at(30))[0].listings.map((found) => found.id), [listing(1).id]);
+  const off = richSetup([{ ...machine, titleChecks: false }]);
+  off.world.found.set("optiplex", [listing(1), listing(2, part)]);
+  await off.watcher.run(at(0));
+  assert.deepEqual(off.watcher.searches(at(0))[0].hidden, {});
+  assert.equal(off.watcher.matches(at(0))[0].listings.length, 2);
+});
+
 test("each search says how many listings each rule hid at its last check", async () => {
   const { world, watcher } = richSetup([{ ...optiplex, maxPrice: 95, exclude: ["number 3"], avoid: ["faulty"], sellerMinPercent: 99 }]);
   world.found.set("optiplex", [listing(1), listing(2), listing(3), listing(4, { title: "OptiPlex 7070 faulty" }), listing(9), listing(5, { sellerPercent: 90 }), listing(10)]);
@@ -2616,6 +2635,18 @@ test("a search whose titles or item details hide at least half of 200 or more li
     const health = watcher.searches(at(1))[0].health.filter((note) => note.kind === "mostlyHidden");
     assert.deepEqual(health, text === null ? [] : [{ kind: "mostlyHidden", text }], String(found.length));
   }
+});
+
+test("listings the title checks hide count towards the mostly-hidden health note", async () => {
+  const search = { ...optiplex, group: "whole pc" };
+  const { world, watcher } = setup([search]);
+  world.found.set("optiplex", [
+    ...Array.from({ length: 100 }, (_, n) => listing(1000 + n, { title: `Dell OptiPlex 7070 SFF 200W PSU power supply number ${n}` })),
+    ...Array.from({ length: 100 }, (_, n) => listing(2000 + n)),
+  ]);
+  await watcher.run(at(0));
+  assert.deepEqual(watcher.searches(at(1))[0].hidden, { looks: 100 });
+  assert.deepEqual(watcher.searches(at(1))[0].health.map((note) => note.kind), ["mostlyHidden"]);
 });
 
 test("an eBay search that found nothing gets a health note, and a feed that found nothing doesn't", async () => {

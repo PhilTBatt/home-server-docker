@@ -911,7 +911,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
     if (!result.complete) {
       notes.push({ kind: "incomplete", text: `eBay has ${grouped(result.total)} listings for it with its filters, but only the newest ${grouped(result.read)} are read, so older ones can be missed. A category or narrower words would bring eBay's count down.` });
     }
-    const junk = (result.hidden.words ?? 0) + (result.hidden.avoid ?? 0) + (result.hidden.details ?? 0);
+    const junk = (result.hidden.words ?? 0) + (result.hidden.avoid ?? 0) + (result.hidden.looks ?? 0) + (result.hidden.details ?? 0);
     if (result.read >= manyRead && junk * 2 >= result.read) {
       notes.push({ kind: "mostlyHidden", text: `${grouped(junk)} of the ${grouped(result.read)} listings eBay sent were hidden by their titles or item details, and every 200 read costs a call. A category or narrower words would keep them out before eBay counts.` });
     }

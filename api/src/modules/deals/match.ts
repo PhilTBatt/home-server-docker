@@ -37,7 +37,7 @@ export function isAuctionOnly(listing: Listing): boolean {
   return listing.buying.includes("AUCTION") && !listing.buying.includes("FIXED_PRICE");
 }
 
-export const hiddenReasons = ["price", "condition", "place", "buying", "ending", "seller", "postage", "words", "avoid", "details", "options"] as const;
+export const hiddenReasons = ["price", "condition", "place", "buying", "ending", "seller", "postage", "words", "avoid", "looks", "details", "options"] as const;
 
 export type HiddenReason = (typeof hiddenReasons)[number];
 
@@ -96,6 +96,10 @@ function* failingRules(search: Search, listing: Listing, now: Date): Generator<R
     const word = (avoidLists[name] ?? []).find((phrase) => hasPhrase(listing.title, phrase));
     if (word !== undefined) yield { rule: "avoid", setting: "avoid", text: `its title has "${word}", from the ${name} avoid list` };
   }
+  if (search.titleChecks) {
+    const doubt = titleDoubt(search, listing);
+    if (doubt !== null) yield { rule: "looks", setting: "titleChecks", text: doubt };
+  }
   if (listing.hiddenDetail !== undefined) yield { rule: "details", setting: "hideDetails", text: `eBay says its ${listing.hiddenDetail} is one the search hides` };
   if (search.hideVariations && listing.variations && listing.option === undefined) yield { rule: "options", setting: "hideVariations", text: "it has several options, and the search hides those" };
 }
@@ -128,6 +132,262 @@ export function sizeInTitle(title: string): number | null {
   return largest > 0 && largest <= 1_000_000 ? largest : null;
 }
 
+function sizesOnly(text: string): string {
+  const sizes = text
+    .toLowerCase()
+    .replace(/(?<![0-9.])[1-9][0-9]? ?x ?[0-9]{1,3}(?:\.[0-9])? ?(?:gb|tb)(?![a-z0-9])/g, " ")
+    .replace(/(?<![0-9.])[0-9]{1,3} ?(?:gb|tb) ?x ?[1-9][0-9]?(?![a-z0-9])/g, " ")
+    .replace(/[0-9.]+ ?(?:gb|tb|mb)(?:ps| ?\/ ?s)(?![a-z0-9])/g, " ")
+    .replace(/[0-9.]+ ?(?:gb|tb) (?:per platter|cache|lpddr[0-9]?|ddr[0-9]? cache|dram|buffer|hmb)/g, " ")
+    .replace(/[0-9.]+ ?tb ?(?:tbw|endurance|written)(?![a-z0-9])/g, " ")
+    .replace(/[0-9.]+ ?(?:gb|tb) total(?![a-z0-9])/g, " ");
+  return /ssd|nvme|m\.2|hdd|hard drive/.test(sizes) ? sizes.replace(/[0-9.]+ ?gb (?:lp)?ddr[0-9]/g, " ") : sizes;
+}
+
+function singleSizes(text: string): number[] {
+  const found = new Set<number>();
+  for (const single of sizesOnly(text).matchAll(/(?<![0-9.])([0-9]{1,4}(?:\.[0-9])?) ?(gb|tb)(?![a-z0-9])/g)) found.add(Number(single[1]) * (single[2] === "tb" ? 1000 : 1));
+  return [...found];
+}
+
+type Kit = { sticks: number; size: number };
+
+const oneStick = /(?<![a-z0-9])(?:single(?![- ](?:rank|sided|side|channel))|one stick|1 stick|1 ?x(?! (?:[a-z0-9-]+ ){0,4}(?:kit|pair)(?![a-z]))|one of (?:a |the |my )?(?:pair|kit))(?![a-z0-9])/;
+
+function sticksSaid(text: string): number | null {
+  if (/(?<![a-z0-9])(?:matched |a )?pair(?![a-z0-9])|(?<![a-z0-9])twin(?: pack)?(?![a-z0-9])/.test(text)) return 2;
+  const counted = text.match(/^\s*([1-9]) ?x ?(?![0-9])|(?<![a-z0-9])x ?([1-9])(?![0-9a-z])|(?<![0-9a-z])([1-9]) ?(?:pcs|pieces|sticks|modules)(?![a-z])/);
+  if (counted === null) return null;
+  return Number(counted[1] ?? counted[2] ?? counted[3]);
+}
+
+function kitsIn(text: string): Kit[] {
+  const found: Kit[] = [];
+  for (const kit of text.matchAll(/(?<![0-9.])([1-9][0-9]?) ?x ?([0-9]{1,3}) ?gb(?![a-z0-9])/g)) found.push({ sticks: Number(kit[1]), size: Number(kit[2]) });
+  for (const kit of text.matchAll(/(?<![0-9.])([0-9]{1,3}) ?gb ?x ?([1-9][0-9]?)(?![a-z0-9])/g)) found.push({ sticks: Number(kit[2]), size: Number(kit[1]) });
+  return found;
+}
+
+const wholeWord = (words: string) => new RegExp(`(?<![a-z0-9])(?:${words})(?![a-z0-9])`);
+const negation = "(?:non|no|not|never|without|won'?t take|doesn'?t take|won'?t fit|doesn'?t fit|won'?t work (?:in|with)|doesn'?t support|does not support|isn'?t|is not|not an?|not for|not suitable for|not compatible with)";
+const notSaid = `(?<!${negation}[- ]?(?:(?:laptop|notebook|desktop|pc|server|ecc|registered|nvme|sata|pcie) )?)`;
+const elsewhere = "(?<!(?:to|for|from|into|of|than|vs|over|replaces|replace|replacing)(?: (?:an?|my|the|old|new|previous|current|another|your|intel|amd))* )";
+const comesWith = (words: string) =>
+  new RegExp(`(?:(?<![a-z0-9])(?:with|inc\\.?|incl\\.?|including|includes|and)\\s+|(?<![a-z0-9])(?:w\\/|c\\/w)\\s*|(?<![0-9])[+&]\\s*)(?:the |a |an )?(?:[a-z0-9.-]+ ){0,5}?(?:${words})(?![a-z0-9])`, "g");
+const without = (text: string, pattern: RegExp) => text.replace(pattern, " ").replace(/\s+/g, " ");
+const ramGenerationIn = (text: string) =>
+  new Set([...text.matchAll(/(?<![a-z0-9])(?<!(?:non|no|not)[- ])(?:ddr ?([2-5])(?![0-9])|pc([2-5])l?(?![0-9a-z]))/g)].map((found) => Number(found[1] ?? found[2])));
+const laptopRam = new RegExp(`${notSaid}(?:s[o0][- ]?dimm|(?<![a-z0-9])(?:laptop|notebook|260[- ]?pin|204[- ]?pin|for (?:an? |the )?(?:macbook|imac|mac mini))(?![a-z0-9])|(?<![a-z0-9])(?:hma[0-9a-z]{2}gs[0-9]|m471a|kvr[0-9]{2}s))`);
+const desktopRam = new RegExp(`(?<![a-z0-9])${notSaid}(?:desktop|udimm|rdimm|lrdimm|288[- ]?pin|240[- ]?pin)(?![a-z0-9])`);
+const registeredRam = [
+  new RegExp(`(?<![a-z0-9])${notSaid}(?:rdimm|lrdimm|registered|reg ecc|ecc reg|reg dimm|reg memory|fully buffered|fb-?dimm)(?![a-z0-9])`),
+  new RegExp(`(?<![a-z0-9])${notSaid}reg(?=\\.?\\s*(?:$|[,)/|;]))`),
+  new RegExp(`(?<![a-z0-9])${notSaid}registered`),
+  /(?<![a-z0-9])pc[2-5]l?[- ]?[0-9]{4,5}[a-z]{0,2}[- ]?[rl](?:[a-z]?[0-9])?(?![a-z0-9])/,
+  /(?<![a-z0-9])hma[0-9a-z]{2}g[rl][0-9]/,
+  /(?<![a-z0-9])m39[36]a/,
+  /(?<![a-z0-9])mta[0-9]+[a-z]+[0-9]+g72[pl]/,
+  /(?<![a-z0-9])ksm[0-9]{2}r/,
+  /(?<![a-z0-9])kth-?pl[0-9]{3}(?!e)/,
+];
+const eccRam = new RegExp(`(?<![a-z])${notSaid}(?<!(?:on[- ]?die|on[- ]?chip|built[- ]?in|integrated)[- ]?)ecc(?![a-z])(?![- ]?(?:on[- ]?die|on[- ]?chip|built[- ]?in|integrated))(?!:? ?-? ?(?:no|none|n\\/a)(?![a-z]))`);
+const nonEcc = /non[- ]?ecc/;
+const plainDesktopPart = /(?<![a-z0-9])(?:mta[0-9]+[a-z]+[0-9]+g64a|hma[0-9a-z]{2}gu6|m378a|kvr[0-9]{2}n)/;
+const partWords = wholeWord(
+  "psu|power supply|power supply unit|heat ?sink|heatsinks|baffle|shroud|graphics card|video card|flex bay|adapter card|motherboard|mainboard|system board|barebones?|chassis|riser|cooler|bezel|front panel|side panel|drive caddy|caddy trays?|drive trays?|tower case|sff case|pc case|computer case|i/?o shield|enablement kit|fan kit|cooling fan|fan assembly|charger|power adapter|wi-?fi card|wireless card|dust cover|dust filter|vertical stand|bottom cover|top cover|cover case|bottom case|case only|caddy set|caddies|gpu",
+);
+const machineCpu =
+  /(?<![a-z0-9])(?:i[3579](?:[- ]?[0-9]{4,5}[a-z]{0,2})?|core i[3579]|core ultra|[0-9]{1,2}(?:st|nd|rd|th) gen|xeon|ryzen|r[3579] [0-9]{4}|pentium|celeron|athlon|n(?:95|97|100|150|200|305)|[ew][0-9]?-?[0-9]{4,5}[a-z]?(?:v[0-9])?|g[0-9]{4}t?)(?![0-9])/;
+const machineStore =
+  /[0-9] ?gb ?(?:ram|ddr[2-5]?|memory|ecc|udimm|rdimm)|(?<![a-z0-9])(?:ssd|nvme|hdd|emmc|no drives?|no disks?|no hdds?|[0-9] ?bays?)(?![a-z0-9])|[0-9] ?tb(?![a-z0-9])|[0-9]{1,2} ?gb[^a-z0-9]+[0-9]{3,4} ?gb/;
+const bareMemory = /(?<![0-9.])[0-9]{1,3} ?gb(?![a-z0-9/])/;
+const machineGpu = /(?<![a-z0-9])(?:rtx ?a?[0-9]{4}|gtx ?[0-9]{3,4}|gt ?[0-9]{3,4}|rx ?[0-9]{3,4}|quadro|radeon|firepro|geforce|nvs|arc [ab][0-9]{3}|t(?:400|600|1000|1200)|nvidia [a-z]?[0-9]{3,4})(?![0-9])/;
+const windows = /(?<![a-z0-9])(?:windows®?|win|w)[- ]?(?:1[01]|7|8)(?:p|pro|home)?(?![0-9a-z])(?! (?:ready|compatible|capable|upgrade|licen[cs]e|key|coa))/;
+const gamingPcFirst = /^(?:[a-z0-9-]+ ){0,3}gaming (?:pc|computer|desktop|tower|rig)(?![a-z])/;
+const towerServer = wholeWord("tower server");
+const partNumber = /(?<![a-z0-9])(?:[0-9]{6}-(?!4[0-9]{2})[0-9]{3}|l[0-9]{5}-[0-9]{3}|0(?=[a-z0-9]{0,4}[a-z])(?=[a-z0-9]{0,4}[0-9])[a-z0-9]{5}|0[0-9][a-z]{2}[0-9]{3}|[0-9]{2}[a-z][0-9]{4})(?![a-z0-9-])/;
+const pulledFrom = /(?<![a-z0-9])(?:(?:pulled|taken|removed|salvaged|came) (?:from|out of)(?! (?:the |a |my )?(?:drive|disk|ssd|hdd|service|use|box|data)(?![a-z]))|(?<!(?:upgraded|upgrade|moved|switched) )from (?:my|a|the) (?:old )?(?:gaming )?(?:pc|rig|computer)|used in (?:my|a) (?:[a-z0-9-]+ ){0,4}(?:pc|build|rig|computer|system))(?![a-z0-9])/;
+const partIntent = /(?<![a-z0-9])(?:replacement|spare|upgrade kit|supported|works with|works in)(?![a-z])|(?<![a-z0-9])(?<!(?:win(?:dows)? ?1[01]|tpm(?: 2\.0)?|vesa) )compatible(?![a-z])/;
+const partFor = /(?<![a-z0-9])(?:psu|power supply|power adapter|charger|heat ?sink|cooler|fan|caddy|caddies|tray|bezel|baffle|riser|shroud|card|gpu|bracket|stand|cover|chassis|licen[cs]e) (?:for|to fit|fits)(?![a-z0-9])/;
+const forMachine = /(?<![a-z0-9])(?:ssd|nvme|hdd|ram|memory|so-?dimm|dimm|ddr[2-5]|[0-9]+ ?(?:gb|tb))(?: [a-z0-9().-]+){0,3} for (?:an? |the |your )?(?:dell|hp|hpe|lenovo|fujitsu|optiplex|elitedesk|prodesk|thinkcentre|thinkstation|precision|poweredge|proliant|microserver)(?![a-z])/;
+const gpuForSale = /^(?:[a-z0-9-]+ ){0,3}(?:rtx|gtx|rx|quadro|radeon|geforce|nvidia|arc)(?![a-z])/;
+const cpuOnly = /(?<![a-z0-9])cpu(?: processor| upgrade| only| chip)?[^a-z0-9]*(?:[0-9.]+ ?ghz)?[^a-z0-9]*$|cpu processor|processor (?:only|upgrade)(?![a-z])|(?<![a-z0-9])sr[0-9a-z]{3}(?![a-z0-9])/;
+const coolingPart = new RegExp(`(?<![a-z0-9])${notSaid}(?:cpu (?:heat ?sink|cooler|fan)|heat ?sink (?:and|&) fan|heat ?sink assembly|fan assembly)(?![a-z])`);
+const ramOnly = /(?<![a-z0-9])(?:ram|memory) (?:stick|kit|module|upgrade)s?(?![a-z])|(?<![a-z0-9])(?:r|u|so-?)?dimms?(?![a-z])/;
+const onlyAPart = /(?<![a-z0-9])(?:(?:psu|power supply|heat ?sink|chassis|case|board|card|fan|cooler)s? only(?! (?:[0-9]+|a|a few|one|two|three|six) (?:months?|years?|weeks?|days?|hours?))|no cpu(?! (?:fan|cooler|bottleneck|throttling))|without (?:a )?cpu|cpu not included)(?![a-z0-9])/;
+const comesWithPart = comesWith("psu fan|psu|power supply|power adapter|power brick|charger|ac adapter|cooler|heat ?sink|riser|bezel|graphics card|licen[cs]e key|licen[cs]e|product key|coa");
+const fittedPart = /(?<![a-z0-9])(?:new |upgraded )?(?:psu fan|psu|power supply|power adapter|charger|cooler|riser|heat ?sink|fan|bezel|graphics card|gpu|caddies|caddy|trays?)(?: (?:&|and) [a-z]+)?(?: (?:included|fitted|inc|incl|upgrade|upgraded|replaced))(?![a-z])(?! kit)/g;
+const licence = wholeWord("licen[cs]e|licen[cs]es|product key|coa|coa sticker");
+const licenceSticker = wholeWord("coa sticker|coa label|licen[cs]e key|licen[cs]e sticker|product key");
+const vram = /(?<![a-z0-9])(?:rtx|gtx|gt|rx|arc|quadro|nvidia)[ -]?[a-z]?[0-9]{3,4}(?: ?(?:ti|super|xt|xtx))? ?[0-9]{1,2} ?gb/g;
+
+function machineDoubt(text: string): string | null {
+  const plain = without(without(text, comesWithPart), fittedPart);
+  const cpu = machineCpu.test(plain);
+  const store = machineStore.test(plain) || (cpu && bareMemory.test(without(plain, vram)));
+  const gpu = machineGpu.test(plain);
+  const spare = "its title reads like a spare part, not a whole machine";
+  if (onlyAPart.test(plain) || pulledFrom.test(plain) || partFor.test(plain) || forMachine.test(plain)) return spare;
+  if (!(cpu && store) && partIntent.test(plain)) return spare;
+  if (gpuForSale.test(plain) && /(?<![a-z0-9])(?:gpu|graphics card|video card)(?![a-z])/.test(plain) && !store) return spare;
+  if (!store && !gpu && (cpuOnly.test(plain) || coolingPart.test(plain))) return spare;
+  const drive = /(?<![a-z0-9])(?:ssd|nvme|hdd|emmc|[0-9] ?tb)(?![a-z0-9])/.test(plain);
+  if (!cpu && !gpu && !drive && !windows.test(plain) && (ramOnly.test(plain) || /(?<![a-z0-9])ddr[2-5] (?:ram|memory)\s*$/.test(plain))) return spare;
+  if (!store && !gpu && (licenceSticker.test(plain) || (!(cpu && windows.test(plain)) && licence.test(plain)))) return spare;
+  if (!partWords.test(plain)) return null;
+  if (windows.test(plain)) return null;
+  if (partNumber.test(plain) && !store) return spare;
+  const signs = [cpu, store, gpu, gamingPcFirst.test(plain), towerServer.test(plain)].filter(Boolean).length;
+  return signs >= 2 ? null : spare;
+}
+const hddSigns = new RegExp(`(?<![a-z0-9])${elsewhere}${notSaid}(?:hdd|hard disk|hard drive|hard disc|[0-9]{4} ?rpm)(?![a-z0-9])`);
+const hybridDrive = wholeWord("sshd|hybrid drive|hybrid hdd|hybrid");
+const ssdSigns = new RegExp(`(?<![a-z0-9])${elsewhere}${notSaid}(?:ssd|nvme|solid[- ]?state)(?![a-z0-9])`);
+const appleParts = new RegExp(`(?<![a-z0-9])${notSaid}(?:macbook|imac|for (?:an? |the )?(?:apple|mac)(?![a-z])|genuine apple|apple (?:[0-9]+ ?(?:gb|tb) )?(?:ssd|blade|flash)|655-[0-9]{4})`);
+const caddyFor = /(?<![a-z0-9])(?:caddy|caddies|tray|trays|caddy set) for(?![a-z0-9])/;
+const comesWithCaddy = comesWith("caddy tray|drive tray|caddies|caddy|trays|tray");
+const caddyIncluded = /(?<![a-z0-9])(?:caddy|caddies|trays?)(?: for [a-z0-9 .-]{1,30}?)? (?:included|inc|incl|fitted)(?![a-z])/g;
+
+const serverPower = new RegExp(
+  `(?<![a-z0-9])${notSaid}(?<!not for (?:hp|hpe|dell|an?|the) )(?:(?<!home )server (?:psu|power supply|power module)|hot ?swap|hot-swap|hot ?plug|hot-plug|redundant (?:psu|power|module|pair)(?!.*(?:from|after) (?:my |an? |the )?(?:upgrade|build|rebuild|pc))|1\\+1 redundant|(?:psu|power|power supply) module|[12]u (?:psu|power supply)|(?:psu|power supply) [12]u|common slot|for (?:dell |hp |hpe )?(?:r[0-9]{3}|dl[0-9]{3}|ml[0-9]{2,3})|proliant|poweredge|flex ?slot|crps)(?![a-z0-9])`,
+);
+
+function searchText(search: Search): string {
+  return `${search.name} ${search.query} ${search.mustInclude.join(" ")}`.toLowerCase();
+}
+
+function ramDoubt(wanted: string, text: string, sized: string, fromEbay: boolean): string | null {
+  const want = ramGenerationIn(wanted);
+  const have = ramGenerationIn(text);
+  if (want.size === 1 && have.size > 0 && ![...have].some((generation) => want.has(generation))) {
+    return `its title says DDR${[...have].join(" or DDR")}, and the search is for DDR${[...want][0]}`;
+  }
+  const wantsLaptop = laptopRam.test(wanted);
+  const isLaptop = laptopRam.test(text);
+  const isDesktop = desktopRam.test(text);
+  if (wantsLaptop && isDesktop && !isLaptop) return "its title says desktop RAM, and the search is for laptop RAM";
+  if (!wantsLaptop && isLaptop && !isDesktop) return "its title says laptop RAM, and the search is for desktop RAM";
+  const wantsRegistered = /rdimm|registered/.test(wanted);
+  if (fromEbay && !wantsRegistered && registeredRam.some((pattern) => pattern.test(text))) return "its title looks like registered server RAM, which a desktop won't start with";
+  if (wantsRegistered && !registeredRam.some((pattern) => pattern.test(text)) && new RegExp(`(?<![a-z0-9])${notSaid}(?:udimm|unbuffered|un-buffered|non-ecc|non ecc|desktop|non-?registered|not registered|unregistered|non-?reg)(?![a-z0-9])`).test(text)) return "its title says unbuffered desktop RAM, and the search is for registered RAM";
+  if (fromEbay && !wantsRegistered && !/ecc/.test(wanted) && eccRam.test(text) && !nonEcc.test(text) && !plainDesktopPart.test(text)) return "its title says ECC RAM, which a desktop that takes non-ECC may not run";
+  const kits = kitsIn(sized);
+  const totals = new Set(kits.map((kit) => kit.sticks * kit.size));
+  if (totals.size > 1) return `its title gives two different sizes (${kits.map((kit) => `${kit.sticks}x${kit.size}GB`).join(", ")})`;
+  const wantedKit = kitsIn(wanted)[0] ?? null;
+  const stick = wanted.match(/(?<![0-9])([0-9]{1,3}) ?gb[- ]stick/);
+  const want2 = wantedKit ?? (stick === null ? null : { sticks: 1, size: Number(stick[1]) });
+  if (want2 === null) return null;
+  const wantedText = want2.sticks === 1 ? `one ${want2.size}GB stick` : `${want2.sticks}x${want2.size}GB`;
+  if (want2.sticks > 1 && oneStick.test(sized)) {
+    const size = Math.max(0, ...singleSizes(sized));
+    return `it's one ${size === 0 ? "" : `${size}GB `}stick, and the search is for ${wantedText}`;
+  }
+  if (kits.length > 0) {
+    const kit = kits[0];
+    if (kit.sticks === want2.sticks && kit.size === want2.size) return null;
+    return `it's ${kit.sticks}x${kit.size}GB, and the search is for ${wantedText}`;
+  }
+  const largest = Math.max(0, ...singleSizes(sized));
+  if (largest === 0) return null;
+  if (singleSizes(sized).length === 1 && largest === want2.size && want2.sticks > 1 && sticksSaid(sized) === want2.sticks) return null;
+  if (largest === want2.sticks * want2.size) return null;
+  return `it's ${largest}GB, and the search is for ${wantedText}`;
+}
+
+const otherChipBefore = /(?:from|replaces?|replacing|than|instead of|vs\.?|over|in (?:my|a|an)|out of (?:my|a|an)|was)[ :]+(?:(?:my|a|an|the|old|intel|amd|core|ryzen|xeon|[3579]|-)[ :]+)*$/;
+const otherChipAfter = /^[ :]*(?:series|owners|users|build|system|setup|pc|to)(?![a-z])/;
+
+function cpuModels(text: string): string[] {
+  const found: [number, string][] = [];
+  const patterns = [
+    /(?<![a-z0-9])i[3579][- ]?([0-9]{4,5})(?: (f|k|kf|t|ks)(?![a-z0-9])|([a-z]{0,2})(?![a-z0-9]))/g,
+    /(?<![a-z0-9])ryzen(?: [3579])?(?: pro)?[- ]([0-9]{4})([a-z0-9]{0,3})(?![a-z0-9])/g,
+    /(?<![a-z0-9])(?:or|and|\/) ([0-9]{4})(x3d|xt|x|g|ge|f|k|kf)(?![a-z0-9])/g,
+    /(?<![a-z0-9])(?:e|w)-?([0-9]{4})([a-z]?)(?![a-z0-9-])/g,
+  ];
+  for (const pattern of patterns) {
+    for (const model of text.matchAll(pattern)) {
+      const at = model.index ?? 0;
+      if (otherChipBefore.test(text.slice(Math.max(0, at - 40), at)) || otherChipAfter.test(text.slice(at + model[0].length))) continue;
+      found.push([at, `${model[1]}${model[2] ?? model[3] ?? ""}`]);
+    }
+  }
+  return found.sort((a, b) => a[0] - b[0]).map(([, model]) => model);
+}
+
+const sameChip = ["", "k", "x", "xt"];
+const makers = "dell|hp|lenovo|alienware";
+const makerOnly = new RegExp(`(?<![a-z0-9])for (?:${makers})[^,|()[\\]]{0,40}(?<![a-z0-9])only(?![a-z0-9])|(?<![a-z0-9])only (?:for|fits|works (?:in|with)) (?:${makers})|(?<![a-z0-9])(?:${makers})[- ]only(?![a-z0-9])`);
+const makerLocked = new RegExp(
+  `(?<![a-z0-9])${notSaid}(?:vendor[- ]?locked|locked to (?:${makers})|(?:${makers}|oem|psb)[^a-z0-9]{0,3}(?:oem[^a-z0-9]{1,3})?locked)(?![a-z0-9])(?![?:] ?(?:no|none)(?![a-z]))`,
+);
+const psbSaid = new RegExp(`(?<![a-z0-9])${notSaid}psb(?![a-z0-9])`);
+const notLocked = /(?<![a-z0-9])psb ?[:-]? ?(?:no|none|n\/a|free)(?![a-z])/;
+const sample = new RegExp(
+  `(?<![a-z0-9])(?<!(?:not|no|never|isn'?t|is not) (?:an? )?(?:(?:es|qs|engineering)(?: (?:or|and) | ?\\/ ?))?)(?:engineering|qualification sample|(?:es|qs)(?: |-)?(?:cpu|chip|version|sample|processor)(?![a-z0-9])|qs(?![a-z0-9]))`,
+);
+
+function cpuDoubt(wanted: string, text: string): string | null {
+  if (/ryzen/.test(`${wanted} ${text}`) && (makerOnly.test(text) || makerLocked.test(text) || (psbSaid.test(text) && !notLocked.test(text)))) return "its title says it's only for one maker's PCs, and chips sold that way are often locked to them";
+  if (sample.test(text)) return "its title says it's an engineering or qualification sample";
+  if (new RegExp(`(?<![a-z0-9])${notSaid}(?:(?:laptop|mobile|notebook) (?:cpu|processor|chip|version)|(?:for|from) (?:an? |my |the )?(?:laptop|notebook)s?(?![a-z]))`).test(text)) return "its title says it's a laptop chip";
+  const want = cpuModels(wanted);
+  const have = cpuModels(text);
+  if (want.length === 0 || have.length === 0) return null;
+  const number = (model: string) => model.match(/^[0-9]+/)?.[0] ?? "";
+  const suffix = (model: string) => model.slice(number(model).length);
+  const fits = (model: string) => want.some((named) => named === model || (number(named) === number(model) && suffix(named) === "" && sameChip.includes(suffix(model))));
+  if (fits(have[0])) return null;
+  return `its title names ${have[0].toUpperCase()}, and the search is for ${[...new Set(want)].map((model) => model.toUpperCase()).join(" or ")}`;
+}
+
+function boardDoubt(wanted: string, text: string): string | null {
+  const bundle = /bundle|combo/.test(wanted) || /bundle|combo|\+ ?(?:ryzen|intel|amd|core|i[3579]|cpu|[0-9]+ ?gb|ram|ddr)|(?:ryzen [0-9 ]*[0-9]{4}[a-z0-9]*|i[3579][- ][0-9]{4,5}[a-z]*|cpu|ram|[0-9]+ ?gb) ?\+/.test(text);
+  if (!bundle && (/^\s*[0-9]+ ?gb (?:ram|memory|ddr[2-5])(?![a-z0-9])(?! (?:[a-z0-9-]+ )?(?:support|supported|max|capacity))/.test(text) || /(?<![a-z0-9])[0-9]+ ?gb (?:ddr[2-5] )?(?:ram|memory)(?: kit)? for(?![a-z0-9])/.test(text))) return "its title reads like RAM made for that board, not the board";
+  const board = wholeWord("motherboard|mainboard|mobo").test(text);
+  const bare = without(text, comesWith("antennas?|aerials?|wi-?fi antennas?"));
+  if (/(?<![a-z0-9])(?:antenna|antennas|aerial|aerials) (?:for|2t2r|4t4r|magnetic|extension)(?![a-z0-9])/.test(bare) || (/(?<![a-z0-9])(?:antenna|antennas|aerial|aerials) (?:kit|only)(?![a-z0-9])/.test(bare) && !board)) {
+    return "its title reads like an aerial, not a board";
+  }
+  if (/(?<![a-z0-9])(?:chipset fan|i\/?o shield|io shield)(?: backplate)? (?:for|replacement)(?![a-z0-9])/.test(text) || (!board && !bundle && /(?<![a-z0-9])(?:chipset fan|i\/?o shield|io shield) only(?![a-z0-9])/.test(text))) return "its title reads like a part for a board, not the board";
+  if (new RegExp(`(?<![a-z0-9])${elsewhere}${notSaid}ddr3(?![a-z0-9])`).test(text) && !wholeWord("ddr3").test(wanted)) return "its title says DDR3, an older kind of board";
+  if (bundle || wholeWord("cooler|coolers|cooling|bracket|brackets|mount|mounting").test(text)) return null;
+  const amd = /(?<![a-z0-9])(?:am4|am5|a[3-6]20m?|b[3-8]50m?|x[3-8]70m?)(?![0-9])/.test(wanted);
+  const intel = /(?<![a-z0-9])(?:lga ?1[0-9]{3}|b[2-7]60m?|b365m?|b250m?|[hzq][1-8][0-9]0m?|c2[0-9]{2})(?![0-9])/.test(wanted);
+  const amdSocket = /(?<![a-z0-9])(?:am4|am5)(?![a-z0-9])/.test(text);
+  const intelSocket = /(?<![a-z0-9])lga ?[0-9]{3,4}(?![0-9])/.test(text);
+  if (amd && !intel && !amdSocket && new RegExp(`(?<![a-z0-9])${elsewhere}${notSaid}lga ?[0-9]{3,4}(?![0-9])`).test(text)) return "its title says an Intel socket, and the search is for an AMD board";
+  if (intel && !amd && !intelSocket && new RegExp(`(?<![a-z0-9])${elsewhere}${notSaid}(?:am4|am5)(?![a-z0-9])`).test(text)) return "its title says an AMD socket, and the search is for an Intel board";
+  return null;
+}
+
+export function titleDoubt(search: Search, listing: Listing): string | null {
+  const wanted = searchText(search);
+  const text = listing.title.toLowerCase().replace(/[\u2018\u2019`\u00b4]/g, "'");
+  const chosen = typeof listing.option === "string";
+  const sized = chosen ? (listing.option as string).toLowerCase() : text;
+  const group = search.group;
+  if ((group === "ram" || group === "storage") && search.source === "ebay" && !chosen && singleSizes(text).length >= 3) return "its title lists several sizes, so its price is likely for the smallest";
+  if (group === "whole pc" || group === "server") return machineDoubt(text);
+  if (group === "ram") return ramDoubt(wanted, text, sized, search.source === "ebay");
+  if (group === "storage") {
+    const wantsSsd = wholeWord("ssd|nvme|m\\.2").test(wanted);
+    if (wantsSsd && !wholeWord("sshd|hybrid").test(wanted) && hybridDrive.test(text)) return "its title reads like a hybrid hard disk, and the search is for an SSD";
+    if (wantsSsd && hddSigns.test(text) && !ssdSigns.test(text)) return "its title reads like a hard disk, and the search is for an SSD";
+    if (wholeWord("nvme").test(wanted) && new RegExp(`(?<![a-z0-9])${elsewhere}${notSaid}(?:sata|ngff|b ?(?:\\+|&|and) ?m key)(?![a-z0-9])`).test(text) && (!wholeWord("nvme").test(text) || /(?:not|no|non)[- ](?:an? )?(?:pcie )?nvme/.test(text))) return "its title says SATA, and the search is for NVMe";
+    const unboxed = without(without(text, comesWithCaddy), caddyIncluded);
+    if (/(?<![a-z0-9])(?:caddy|caddies|tray)(?![a-z0-9])/.test(unboxed) && !/(?<![a-z0-9])(?:hdd|ssd|nvme|hard (?:drive|disk)|drives?|disks?|sas|sata)(?![a-z0-9])/.test(unboxed)) return "its title reads like a drive caddy, not a drive";
+    if (caddyFor.test(unboxed)) return "its title reads like a drive caddy, not a drive";
+    if (wholeWord("nvme|m\\.2").test(wanted) && appleParts.test(text)) return "its title says it's made for Apple Macs, which use their own connector";
+    return null;
+  }
+  if (group === "cpu") return cpuDoubt(wanted, text);
+  if (group === "motherboard") return boardDoubt(wanted, text);
+  if (group === "power supply" && (serverPower.test(text) || /(?<![a-z0-9])(?:pws|dps)-[0-9]/.test(text))) return "its title reads like a server power supply, which won't fit an ATX or SFX case";
+  return null;
+}
+
 export type UnitPrice = {
   unit: "GB" | "TB";
   amount: number;
@@ -140,6 +400,7 @@ export function priceKnown(listing: Listing): boolean {
 
 export function unitPrice(search: Search, listing: Listing): UnitPrice | null {
   if (search.unit === null || !priceKnown(listing) || isAuctionOnly(listing)) return null;
+  if (typeof listing.option !== "string" && singleSizes(listing.title).length >= 3) return null;
   const gigabytes = sizeInTitle(listing.variations ? (listing.option ?? "") : listing.title);
   if (gigabytes === null) return null;
   const amount = search.unit === "TB" ? gigabytes / 1000 : gigabytes;

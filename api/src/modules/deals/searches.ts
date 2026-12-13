@@ -33,6 +33,8 @@ export const groups = ["whole pc", "server", "cpu", "motherboard", "ram", "stora
 
 export type Group = (typeof groups)[number];
 
+export const checkedGroups: readonly Group[] = ["whole pc", "server", "cpu", "motherboard", "ram", "storage", "power supply"];
+
 export type Buying = (typeof buyingOptions)[number];
 
 export type Search = {
@@ -63,6 +65,7 @@ export type Search = {
   freePostage: boolean;
   hideVariations: boolean;
   readOptions: boolean;
+  titleChecks: boolean;
   autoCorrect: boolean;
   sellerType: "business" | "private" | null;
   postageShown: boolean;
@@ -143,6 +146,7 @@ const searchSettings = [
   "freePostage",
   "hideVariations",
   "readOptions",
+  "titleChecks",
   "autoCorrect",
   "sellerType",
   "postageShown",
@@ -359,6 +363,11 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
   const freePostage = flag("freePostage");
   const hideVariations = flag("hideVariations");
   const readOptions = flag("readOptions");
+  let titleChecks = true;
+  if (has("titleChecks")) {
+    if (typeof raw.titleChecks !== "boolean") problems.push("titleChecks must be true or false");
+    else titleChecks = raw.titleChecks;
+  }
 
   let collection: Search["collection"] = null;
   if (has("collectionMiles")) {
@@ -445,6 +454,7 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
     freePostage,
     hideVariations,
     readOptions,
+    titleChecks,
     autoCorrect,
     sellerType: sellerType as "business" | "private" | null,
     postageShown,
@@ -663,5 +673,7 @@ export function fingerprint(search: Search): string {
   if (JSON.stringify(newer) !== "[null,null,false]") criteria.push(newer);
   if (search.hideVariations) criteria.push(["hideVariations"]);
   if (search.readOptions) criteria.push(["readOptions"]);
+  if (!search.titleChecks) criteria.push(["titleChecksOff"]);
+  else if (search.group !== null && checkedGroups.includes(search.group)) criteria.push(["titleChecks", search.group, search.name.toLowerCase()]);
   return createHash("sha256").update(JSON.stringify(criteria)).digest("hex").slice(0, 16);
 }
