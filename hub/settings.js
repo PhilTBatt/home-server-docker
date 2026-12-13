@@ -1,5 +1,5 @@
 // @ts-check
-import { foundWords, isGeneralPage, linkWords, settingsError, shownGroups, titled } from "./settings-view.js";
+import { foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
 
 /** @typedef {import("./settings-view.js").GeneralPage} GeneralPage */
 
@@ -77,7 +77,7 @@ async function load() {
       return;
     }
     if (!response.ok) {
-      message.textContent = `Couldn't load the settings: ${settingsError(reply, response.status)}.`;
+      message.textContent = loadWords("the settings", reply, response.status);
       return;
     }
     if (!isGeneralPage(reply)) {

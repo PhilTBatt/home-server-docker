@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { hubDownSays } from "./settings-view.js";
 import { axisRatio, movePath, requestFor, sendGapMs, showTrackpad, statusWords, strokeOf, swipeLeastPx, swipeMostMs, swipeMoves, tapMostMs, tapMostPx } from "./trackpad.js";
 
 test("a stroke is left, right, up, down, a tap or nothing: long enough, quick enough and clearly along one axis", () => {
@@ -38,7 +39,9 @@ test("the card says what happened in plain words, and outside text is cut short"
   assert.equal(statusWords("next", 200, { ended: true }), "That was the last one in the slideshow.");
   assert.equal(statusWords("up", 409, { error: "That's the top: every page is already on the wall" }), "That's the top: every page is already on the wall");
   assert.equal(statusWords("up", 409, "<html>"), "Nothing to move to.");
-  assert.deepEqual([statusWords("up", 401, null), statusWords("up", 403, null), statusWords("up", 404, null), statusWords("up", 502, null)], ["Log in on the hub page again.", "That one's private while the hub is in guest mode.", "The trackpad is switched off on the hub.", "The hub replied 502."]);
+  assert.deepEqual([statusWords("up", 401, null), statusWords("up", 403, null), statusWords("up", 404, null), statusWords("up", 502, null)], ["Log in on the hub page again.", "That one's private while the hub is in guest mode.", "The trackpad is switched off on the hub.", hubDownSays]);
+  assert.deepEqual([statusWords("up", 503, null), statusWords("up", 504, null), statusWords("up", 500, null)], [hubDownSays, hubDownSays, "The hub replied 500."], "a hub that's restarting is called that, and anything else still gives its number");
+  assert.equal(hubDownSays, "The hub isn't answering just now. It may be restarting, so try again in a minute.");
   assert.equal(statusWords("next", 200, { title: "x".repeat(500) }).length, 60);
   assert.equal(statusWords("up", 409, { error: "y".repeat(500) }).length, 120);
 });
@@ -129,7 +132,7 @@ test("on a stand-in page the pad keeps the finger it was given, forgets a finish
     assert.equal(sent.length, 4, "and after one that timed out");
     answers[3](new Response("<html>", { status: 502 }));
     await fourth;
-    assert.equal(status.textContent, "The hub replied 502.");
+    assert.equal(status.textContent, hubDownSays);
     assert.deepEqual(kept, [7, 7, 7, 7, 7], "one finger kept for each touch that went down");
   } finally {
     globalThis.fetch = saved.fetch;

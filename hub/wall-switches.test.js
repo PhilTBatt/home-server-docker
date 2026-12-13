@@ -232,7 +232,7 @@ test("with categories the page is a block for each and then Jarvis's: a dot for 
 test("in categories the words at the bottom say what a lit dot means and where the names are, and don't speak of marks that aren't drawn", () => {
   for (const flipping of ["on", "chores-off", "off"]) {
     const words = howWordsByCategory(flipping, 23);
-    assert.match(words, /^A lit dot is a switch that's on in api\/\.env, as the hub read it when it started\. Only switches that are on are named here; every switch's name is on the phone's Switches page\. /);
+    assert.match(words, /^A lit dot is a switch that's on, or set to a choice, in api\/\.env, as the hub read it when it started\. Only switches that are on are named here; every switch's name is on the phone's Switches page\. /);
     assert.match(words, /Jarvis's own switches change in jarvis\/\.env\.$/);
     assert.equal(/by hand/.test(words), false);
   }
@@ -240,6 +240,14 @@ test("in categories the words at the bottom say what a lit dot means and where t
   assert.match(howWordsByCategory("chores-off", 23), /Dev chores are off \(CHORES\), so nothing is flipped for you/);
   assert.match(howWordsByCategory("off", 23), /Switch flipping is off \(SWITCHES\), so nothing is flipped for you/);
   assert.equal(switchboardView({ ...board(), flipping: "off", categories: [category("day", 1, 1)] }, {}, 0).view.how, howWordsByCategory("off", 2));
+});
+
+test("with the phone's Apply on, the words at the bottom say most switches can be changed there too, and only then", () => {
+  assert.equal(howWordsByCategory("on", 23, true), `${howWordsByCategory("on", 23).replace(" Jarvis's own", " Or change most of them on the phone's Switches page, then Apply. Jarvis's own")}`);
+  for (const flipping of ["chores-off", "off"]) assert.equal(howWordsByCategory(flipping, 23, true), howWordsByCategory(flipping, 23));
+  assert.equal(switchboardView({ ...board(), phone: true, categories: [category("day", 1, 1)] }, {}, 0).view.how, howWordsByCategory("on", 2, true));
+  assert.equal(switchboardView({ ...board(), categories: [category("day", 1, 1)] }, {}, 0).view.how, howWordsByCategory("on", 2));
+  assert.equal(/Apply/.test(howWordsByCategory("on", 2)), false);
 });
 
 test("a category switch that changed since the last read is ringed and named first, on or off, for a few seconds", () => {

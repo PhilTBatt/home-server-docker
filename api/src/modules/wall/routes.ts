@@ -5,7 +5,7 @@ import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
 import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow, type PageBy } from "./pages.js";
-import { atTheTop, moveCallers, movePhrases, moveShape, nothingBeside, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
+import { atTheTop, moveCallers, movePhrases, moveShape, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { notSwiped } from "../wand/wand.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import { volumeNames, volumesBodyLimit, volumesCallers, volumesNotTaken, type JarvisVolumes } from "./jarvis-volumes.js";
@@ -338,7 +338,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const target = asked.move === "up" ? upTarget(level, foldersOn) : sideTarget(level, asked.move, canShow);
     if (target === "nothing") return reply.code(409).send(nothingOpen);
     if (target === "top") return reply.code(409).send(atTheTop);
-    if (target === null) return reply.code(409).send(nothingBeside);
+    if (target === null) return reply.code(409).send(nothingBesideAt(level, foldersOn));
     const answer = await openAsked({ page: target, by: asked.by });
     if (!("open" in answer.body)) return reply.code(answer.code).send(answer.body);
     app.log.info({ move: { do: asked.move, by: asked.by, phrase, open: answer.body.open } }, "the wall's page was moved");

@@ -729,7 +729,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
     train: trainsShown === undefined ? undefined : leaveR9 ? async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day) : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname, options.config.wall.city === true),
-    switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now()), options.config.settings === undefined || guestNow() ? undefined : settingsPage(options.config.settings.seen, features, null)),
+    switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now()), options.config.settings === undefined || guestNow() ? undefined : settingsPage(options.config.settings.seen, features, null), options.config.settings?.flip === true),
     how: async () => howPage(features, jarvisSwitches.view(Date.now()), timingsStore?.summary(new Date())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
     roadmap: roadmapReader === undefined ? undefined : async () => roadmapPage(await roadmapReader.read()),

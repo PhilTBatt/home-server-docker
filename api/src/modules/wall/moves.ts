@@ -11,10 +11,19 @@ export const trackpadOff = { error: "The trackpad is switched off: set WALL_TRAC
 export const moveCallers = { error: "The wall's pages are moved from the phone or with the hub's or Jarvis's token, never the wall's own" };
 export const moveShape = { error: `Send exactly { move, by }: move is one of ${moves.join(", ")}, and by is words, jarvis or wand` };
 export const nothingOpen = { error: "Nothing is open on the wall, so there's nothing to go up from" };
-export const atTheTop = { error: "That's the top: every page is already on the wall" };
+export const atTheTop = { error: "That's the top: the map of every page is already up" };
 export const nothingBeside = { error: "There's nothing beside this to move to" };
+export const besideInFolder = { error: `${nothingBeside.error}: swipe up for its folder` };
+export const besideNoFolders = { error: `${nothingBeside.error}: swipe up for every page` };
+export const besideTheMap = { error: `${nothingBeside.error}: swipe down to close it` };
 
 export type Level = { open: string | null; folder: string | null };
+
+export function nothingBesideAt(level: Level, foldersOn: boolean): { error: string } {
+  if (level.open === null) return nothingBeside;
+  if (level.open === "pages") return level.folder === null ? besideTheMap : nothingBeside;
+  return foldersOn ? besideInFolder : besideNoFolders;
+}
 
 export function readMove(body: unknown): { move: Move; by: PageBy } | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;

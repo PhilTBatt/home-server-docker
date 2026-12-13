@@ -3,17 +3,13 @@ import { switchJobOf } from "../chores/chores.js";
 import { flippingOf, type Flipping, type JarvisSwitchesView } from "../wall/switchboard.js";
 import { howGroups } from "../wall/how.js";
 import { choreSwitchesOn, phoneTap, switchState } from "./flip.js";
-import { hubSettings, isOn, jarvisNames, settingCategories, settingUnset, settingWord, type Seen } from "./registry.js";
+import { hubSettings, isOn, jarvisNameOf, settingCategories, settingUnset, settingWord, type Seen } from "./registry.js";
 
 export type SettingRow = { key: string; name: string; value: string; given: boolean; on: boolean; flip: string | null; say: string | null; tap: boolean; warning: string | null };
 export type SettingGroup = { id: string; name: string; about: string; on: number; rows: SettingRow[] };
 export type SettingsPage = { flipping: Flipping; tapping: boolean; hub: { on: number; off: number; groups: SettingGroup[] }; jarvis: { on: number; off: number; ageMs: number; groups: SettingGroup[] } | null };
 
 export const jarvisOtherGroup = { id: "other", name: "Everything else of his", about: "Switches of his that aren't in a group yet" };
-
-function jarvisName(key: string): string {
-  return jarvisNames[key] ?? key.slice("JARVIS_".length).toLowerCase().replace(/_/g, " ");
-}
 
 export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Features, jarvis: JarvisSwitchesView | null, taps = false): SettingsPage {
   const flipping = flippingOf(features);
@@ -41,7 +37,7 @@ export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Fea
     const said = told.get(key);
     const value = said !== undefined && settingWord.test(said) ? said : settingUnset;
     const given = value !== settingUnset;
-    return { key, name: jarvisName(key), value, given, on: isOn({ value, given }), flip: null, say: null, tap: false, warning: null };
+    return { key, name: jarvisNameOf(key), value, given, on: isOn({ value, given }), flip: null, say: null, tap: false, warning: null };
   };
   const his: SettingGroup[] = howGroups
     .map((group) => {

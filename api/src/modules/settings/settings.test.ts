@@ -132,7 +132,7 @@ test("the page groups the hub's settings by category with counts, names a flip o
   const talkOn = settingsPage(readConfig({ ...fewest, SETTINGS: "on", CHORES: "on", SWITCHES: "on", TALK: "on" }).settings?.seen ?? {}, config.features, null).hub.groups.flatMap((group) => group.rows).find((one) => one.key === "TALK");
   assert.deepEqual([talkOn?.flip, talkOn?.say], ["switch-off-talk", "talk to Jarvis"], "what to say is the name Jarvis knows it by, whatever the page calls it");
   assert.deepEqual(row("SEARCH"), { key: "SEARCH", name: "search everything the hub keeps", value: "off", given: false, on: false, flip: null, say: null, tap: false, warning: null });
-  assert.deepEqual(row("FIND_PHONE_RING"), { key: "FIND_PHONE_RING", name: "how find my phone rings", value: "once", given: false, on: false, flip: null, say: null, tap: false, warning: null });
+  assert.deepEqual(row("FIND_PHONE_RING"), { key: "FIND_PHONE_RING", name: "how Find my phone rings", value: "once", given: false, on: false, flip: null, say: null, tap: false, warning: null });
   for (const group of page.hub.groups) assert.equal(group.on, group.rows.filter((one) => one.on).length, group.id);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.flip !== null, (Object.values(switchKeys) as string[]).includes(one.key) && (one.on || !byHand.includes(one.key)), one.key);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.say === null, one.flip === null, one.key);

@@ -1,4 +1,5 @@
 // @ts-check
+import { hubDown, hubDownSays } from "./settings-view.js";
 
 export const swipeLeastPx = 48;
 export const tapMostPx = 12;
@@ -64,7 +65,7 @@ export function statusWords(move, status, reply) {
   if (status === 403) return "That one's private while the hub is in guest mode.";
   if (status === 404) return "The trackpad is switched off on the hub.";
   if (status === 409) return typeof fields.error === "string" && fields.error !== "" ? fields.error.slice(0, 120) : "Nothing to move to.";
-  return `The hub replied ${status}.`;
+  return hubDown(status) ? hubDownSays : `The hub replied ${status}.`;
 }
 
 /**

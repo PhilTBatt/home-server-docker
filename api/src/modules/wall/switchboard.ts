@@ -2,6 +2,7 @@ import { featureLabels, switchKeys, type Features } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
 import { choreSwitchesOn } from "../settings/flip.js";
 import type { SettingsPage } from "../settings/page.js";
+import { jarvisNameOf } from "../settings/registry.js";
 
 export const jarvisSwitchesKeptMs = 15 * 60_000;
 export const mostJarvisSwitches = 100;
@@ -13,7 +14,7 @@ export type SwitchGroup = { id: "hub" | "hand" | "jarvis"; rows: SwitchRow[] };
 export type Flipping = "on" | "chores-off" | "off";
 export type SwitchDot = { key: string; name: string; on: boolean };
 export type SwitchCategory = { id: string; name: string; rows: SwitchDot[] };
-export type SwitchboardPage = { kind: "switches"; flipping: Flipping; groups: SwitchGroup[]; jarvisAgeMs: number | null; categories?: SwitchCategory[] };
+export type SwitchboardPage = { kind: "switches"; flipping: Flipping; groups: SwitchGroup[]; jarvisAgeMs: number | null; categories?: SwitchCategory[]; phone?: true };
 export type JarvisSwitchesView = { switches: [string, string][]; ageMs: number };
 export type JarvisSwitches = {
   tell(body: unknown, at: number): { count: number; on: number; changed: boolean } | { refused: string };
@@ -57,15 +58,11 @@ export function flippingOf(features: Features): Flipping {
   return features.switches ? "on" : "off";
 }
 
-function jarvisLabel(key: string): string {
-  return key.slice("JARVIS_".length).toLowerCase().replace(/_/g, " ");
-}
-
 export function switchCategories(settings: SettingsPage): SwitchCategory[] {
   return settings.hub.groups.map((group) => ({ id: group.id, name: group.name, rows: group.rows.map((row) => ({ key: row.key, name: row.name, on: row.on })) }));
 }
 
-export function switchboardPage(features: Features, byHand: ByHand, jarvis: JarvisSwitchesView | null, settings?: SettingsPage): SwitchboardPage {
+export function switchboardPage(features: Features, byHand: ByHand, jarvis: JarvisSwitchesView | null, settings?: SettingsPage, phone = false): SwitchboardPage {
   const flipping = flippingOf(features);
   const onOff = (on: boolean) => (on ? "on" : "off");
   const hub: SwitchRow[] = (Object.keys(switchKeys) as (keyof Features)[]).map((name) => {
@@ -78,7 +75,7 @@ export function switchboardPage(features: Features, byHand: ByHand, jarvis: Jarv
     { key: "LOGIN_GUARD", label: "login guard", on: byHand.loginGuard, value: onOff(byHand.loginGuard), flip: null },
     { key: "LOGIN_SESSIONS", label: "a login per device", on: byHand.loginSessions, value: onOff(byHand.loginSessions), flip: null },
   ];
-  const jarvisRows: SwitchRow[] = (jarvis?.switches ?? []).map(([key, value]) => ({ key, label: jarvisLabel(key), on: value !== "off", value, flip: null }));
+  const jarvisRows: SwitchRow[] = (jarvis?.switches ?? []).map(([key, value]) => ({ key, label: jarvisNameOf(key), on: value !== "off", value, flip: null }));
   return {
     kind: "switches",
     flipping,
@@ -89,5 +86,6 @@ export function switchboardPage(features: Features, byHand: ByHand, jarvis: Jarv
     ],
     jarvisAgeMs: jarvis?.ageMs ?? null,
     ...(settings === undefined ? {} : { categories: switchCategories(settings) }),
+    ...(settings !== undefined && phone && flipping === "on" ? { phone: true as const } : {}),
   };
 }

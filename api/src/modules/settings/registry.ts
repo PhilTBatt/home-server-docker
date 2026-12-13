@@ -106,7 +106,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MISSION", name: "what the lab did overnight", category: "lab", phone: "off-only" },
   { key: "MEMORY_WATCH", name: "watching the server's memory", category: "watching", phone: "desk" },
   { key: "FIND_PHONE", name: "find my phone", category: "phone", phone: "both" },
-  { key: "FIND_PHONE_RING", name: "how find my phone rings", category: "phone", words: ["once", "clear", "repeat"], phone: "desk" },
+  { key: "FIND_PHONE_RING", name: "how Find my phone rings", category: "phone", words: ["once", "clear", "repeat"], phone: "desk" },
   { key: "PHONE_INBOX", name: "answers from Jarvis sent to your phone", category: "phone", phone: "off-only" },
   { key: "SHARED", name: "share to the hub from any app", category: "phone", phone: "off-only" },
   { key: "MEMORY_INBOX", name: "reading the brain's inbox", category: "phone", phone: "both" },
@@ -352,3 +352,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_WHATS_NEW: "tells you what is new",
   JARVIS_WHY: "why did you say that",
 };
+
+export function jarvisNameOf(key: string): string {
+  return jarvisNames[key] ?? key.slice("JARVIS_".length).toLowerCase().replace(/_/g, " ");
+}

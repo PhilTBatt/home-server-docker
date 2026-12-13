@@ -142,3 +142,23 @@ export function settingsError(reply, status) {
   const said = isObject(reply) && typeof reply.error === "string" ? reply.error.slice(0, 200) : "";
   return said === "" ? `the hub replied ${status}` : said;
 }
+
+export const hubDownSays = "The hub isn't answering just now. It may be restarting, so try again in a minute.";
+
+/**
+ * @param {number | null} status
+ * @returns {boolean}
+ */
+export function hubDown(status) {
+  return status === 502 || status === 503 || status === 504;
+}
+
+/**
+ * @param {string} what
+ * @param {unknown} reply
+ * @param {number} status
+ * @returns {string}
+ */
+export function loadWords(what, reply, status) {
+  return hubDown(status) ? hubDownSays : `Couldn't load ${what}: ${settingsError(reply, status)}.`;
+}

@@ -211,7 +211,7 @@ These were my picks, not discussed with Phil: the most at once (20), reading "de
 | Setting | What it is | From the phone | Why |
 | --- | --- | --- | --- |
 | `FIND_PHONE` | find my phone | both | one of the 23 main switches: keeps the rule it had |
-| `FIND_PHONE_RING` | how find my phone rings | desk | a choice of words, not on or off: the job only writes on or off |
+| `FIND_PHONE_RING` | how Find my phone rings | desk | a choice of words, not on or off: the job only writes on or off |
 | `PHONE_INBOX` | answers from Jarvis sent to your phone | off only | on lets Jarvis send things to your phone and keeps them |
 | `SHARED` | share to the hub from any app | off only | on takes text and links from other apps into the hub |
 | `MEMORY_INBOX` | reading the brain's inbox | both | one of the 23 main switches: keeps the rule it had |

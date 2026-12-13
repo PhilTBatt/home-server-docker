@@ -16,7 +16,7 @@ export const blockBox = { width: 1216, height: 560, gap: 12, padX: 12, padY: 10,
  * @typedef {{ id: string, rows: SwitchRow[] }} SwitchGroup
  * @typedef {{ key: string, name: string, on: boolean }} SwitchDot
  * @typedef {{ id: string, name: string, rows: SwitchDot[] }} SwitchCategory
- * @typedef {{ kind: "switches", flipping: string, groups: SwitchGroup[], jarvisAgeMs: number | null, categories?: unknown }} Switchboard
+ * @typedef {{ kind: "switches", flipping: string, groups: SwitchGroup[], jarvisAgeMs: number | null, categories?: unknown, phone?: unknown }} Switchboard
  * @typedef {{ key: string, label: string, on: boolean, sub: string, hand: boolean, flipped: boolean }} SwitchView
  * @typedef {{ id: string, title: string, count: string, rows: SwitchView[], empty: string }} PanelView
  * @typedef {{ text: string, on: boolean, flipped: boolean }} DotRow
@@ -116,14 +116,17 @@ export function howWords(flipping) {
   return "Switch flipping is off (SWITCHES), so nothing here is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.";
 }
 
+export const phoneApplySays = "Or change most of them on the phone's Switches page, then Apply.";
+
 /**
  * @param {string} flipping
  * @param {number} main
+ * @param {boolean} [phone]
  * @returns {string}
  */
-export function howWordsByCategory(flipping, main) {
-  const lit = "A lit dot is a switch that's on in api/.env, as the hub read it when it started. Only switches that are on are named here; every switch's name is on the phone's Switches page.";
-  if (flipping === "on") return `${lit} With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first, for the ${main} main switches. Jarvis's own switches change in jarvis/.env.`;
+export function howWordsByCategory(flipping, main, phone = false) {
+  const lit = "A lit dot is a switch that's on, or set to a choice, in api/.env, as the hub read it when it started. Only switches that are on are named here; every switch's name is on the phone's Switches page.";
+  if (flipping === "on") return `${lit} With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first, for the ${main} main switches.${phone ? ` ${phoneApplySays}` : ""} Jarvis's own switches change in jarvis/.env.`;
   return `${lit} ${flipping === "chores-off" ? "Dev chores are off (CHORES)" : "Switch flipping is off (SWITCHES)"}, so nothing is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.`;
 }
 
@@ -196,7 +199,7 @@ export function switchboardView(board, seen, now) {
       ],
       how: howWords(board.flipping),
       said: categories === undefined ? "Every switch, and whether it's on" : categories === null ? "The list by category can't be drawn, so these are the main switches only" : `${every.filter((row) => row.on).length} of ${every.length} of the hub's switches on${jarvis.rows.length === 0 ? "" : ` · ${jarvis.rows.filter((row) => row.on).length} of ${jarvis.rows.length} of Jarvis's`}`,
-      ...(categories === undefined || categories === null ? {} : { how: howWordsByCategory(board.flipping, hub.rows.length), rows: blockRows, blocks: [...blocks, blockOf("Jarvis", jarvisRows.map((row) => ({ text: row.label, on: row.on, flipped: row.flipped })), blockColumns - (blocks.length % blockColumns), blockRows, true)] }),
+      ...(categories === undefined || categories === null ? {} : { how: howWordsByCategory(board.flipping, hub.rows.length, "phone" in board && board.phone === true), rows: blockRows, blocks: [...blocks, blockOf("Jarvis", jarvisRows.map((row) => ({ text: row.label, on: row.on, flipped: row.flipped })), blockColumns - (blocks.length % blockColumns), blockRows, true)] }),
     },
     seen: next,
   };

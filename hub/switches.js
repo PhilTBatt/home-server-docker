@@ -1,5 +1,6 @@
 // @ts-check
-import { agoWords, applyAsk, askScrollWords, askWords, barWords, canApply, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, isSettingsPage, keptWaiting, markWords, queryOf, runCheck, runFlip, settingsError, shownGroups, toggledWaiting, unreadable, valueWords } from "./switches-view.js";
+import { loadWords } from "./settings-view.js";
+import { agoWords, applyAsk, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, isSettingsPage, keptWaiting, markWords, queryOf, runCheck, putBackSays, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
@@ -54,6 +55,8 @@ let waiting = [];
 /** @type {CheckState} */
 let check = { state: "none", answer: null, said: "" };
 let checks = 0;
+/** @type {import("./switches-view.js").Change[]} */
+let putBack = [];
 
 /**
  * @param {string} tag
@@ -140,7 +143,7 @@ function render() {
   hubCount.textContent = countWords(page.hub);
   jarvisCount.textContent = page.jarvis === null ? "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on." : `${countWords(page.jarvis)}, as he last told the hub ${agoWords(page.jarvis.ageMs)}.`;
   bar.hidden = waiting.length === 0;
-  barSays.textContent = barWords(waiting, check, gate.busy());
+  barSays.textContent = barWords(waiting, check, gate.busy(), sameChanges(changesOf(waiting), putBack));
   applyButton.disabled = !canApply(waiting.length, check, gate.busy());
   clearButton.disabled = gate.busy();
   recheckButton.hidden = check.state !== "blocked" && check.state !== "failed";
@@ -177,6 +180,7 @@ function mark(row) {
   const next = toggledWaiting(waiting, row);
   if (next === waiting) return;
   waiting = next;
+  status("");
   void recheck();
 }
 
@@ -253,7 +257,9 @@ async function readBack() {
 async function flip(rows) {
   try {
     render();
-    status(await runFlip({ ask: asked, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now(), say: status, read: readBack }, rows));
+    const said = await runFlip({ ask: asked, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now(), say: status, read: readBack }, rows);
+    putBack = said.includes(putBackSays) ? changesOf(rows) : [];
+    status(said);
   } catch {
     status("Something went wrong on this page while it was checking. Reload it to see the switches as they are now.");
   } finally {
@@ -280,6 +286,7 @@ recheckButton.addEventListener("click", () => {
 clearButton.addEventListener("click", () => {
   if (gate.busy() || ask.open) return;
   waiting = [];
+  status("");
   void recheck();
 });
 
@@ -293,7 +300,7 @@ async function load() {
       return;
     }
     if (!response.ok) {
-      message.textContent = `Couldn't load the switches: ${settingsError(reply, response.status)}.`;
+      message.textContent = loadWords("the switches", reply, response.status);
       return;
     }
     if (!isSettingsPage(reply)) {

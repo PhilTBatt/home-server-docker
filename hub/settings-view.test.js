@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { foundWords, isGeneralPage, linkWords, queryOf, settingsError, settingsLinks, shownGroups, titled, unreadable } from "./settings-view.js";
+import { foundWords, hubDown, hubDownSays, isGeneralPage, linkWords, loadWords, queryOf, settingsError, settingsLinks, shownGroups, titled, unreadable } from "./settings-view.js";
 
 const row = (/** @type {Partial<import("./settings-view.js").GeneralRow>} */ more = {}) => ({ id: "office-days", name: "office days", value: "Tue and Thu", set: true, where: "The OFFICE_DAYS line in api/.env on the server.", link: null, ...more });
 const group = (/** @type {import("./settings-view.js").GeneralRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The days and minutes the hub plans around", rows });
@@ -81,6 +81,10 @@ test("the words are plain", () => {
   assert.deepEqual(settingsLinks.map(linkWords), ["Open the Switches page", "Open the Server tab", "Open the hub page"]);
   assert.equal(settingsError({ error: "The Settings page is switched off" }, 404), "The Settings page is switched off");
   assert.equal(settingsError("<html>", 502), "the hub replied 502");
+  assert.deepEqual([502, 503, 504].map((status) => loadWords("the settings", "<html>", status)), [hubDownSays, hubDownSays, hubDownSays], "a hub that's restarting is called that");
+  assert.deepEqual([loadWords("the settings", "<html>", 500), loadWords("the switches", { error: "The Settings page is switched off" }, 404)], ["Couldn't load the settings: the hub replied 500.", "Couldn't load the switches: The Settings page is switched off."]);
+  assert.deepEqual([hubDown(null), hubDown(500), hubDown(501), hubDown(505)], [false, false, false, false]);
+  for (const [file, what] of [["settings.js", "the settings"], ["switches.js", "the switches"]]) assert.match(readFileSync(new URL(file, import.meta.url), "utf8"), new RegExp(`if \\(!response\\.ok\\) \\{\\n      message\\.textContent = loadWords\\("${what}", reply, response\\.status\\);`), file);
 });
 
 test("the Settings page draws with textContent only, makes one read and changes nothing, and the phone links to it only when the hub says it's on", () => {

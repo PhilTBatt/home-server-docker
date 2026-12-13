@@ -7,7 +7,7 @@ import { createModes } from "../modes/modes.js";
 import { nextPage, notSwiped } from "../wand/wand.js";
 import { createBuiltPages } from "./built.js";
 import { createFolderPick, folderIds, guessedHome, homeOf } from "./folders.js";
-import { atTheTop, folderOrder, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
+import { atTheTop, besideInFolder, besideNoFolders, besideTheMap, folderOrder, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { cardOnlyPages, pageShownMs, wallFolders, wallPages } from "./pages.js";
 import { createJarvisDesk } from "./jarvis.js";
 import { privateInGuest, wall as wallRoutes, wallReads } from "./routes.js";
@@ -204,7 +204,7 @@ test("left and right go round the open page's folder and no further, whether fol
     await open(alone);
     for (const way of ["next", "previous"]) {
       const none = await move(way);
-      assert.deepEqual([none.statusCode, none.json()], [409, nothingBeside], `${said}: ${way} from ${alone}`);
+      assert.deepEqual([none.statusCode, none.json()], [409, more.WALL_FOLDERS === "on" ? besideInFolder : besideNoFolders], `${said}: ${way} from ${alone}`);
     }
     assert.equal(await onWall(), alone, `${said}: and the page stayed up`);
     for (const id of cardOnlyPages) assert.ok(!opens.includes(id), `${id} is never walked onto`);
@@ -224,7 +224,7 @@ test("the route with folders off: with nothing open next opens the touch swipe's
   assert.deepEqual([up.statusCode, up.json().open, up.json().phrase], [200, "pages", "up-a-level"]);
   for (const way of ["next", "previous"]) {
     const side = await move(way);
-    assert.deepEqual([side.statusCode, side.json()], [409, nothingBeside], `${way} at the list of every page`);
+    assert.deepEqual([side.statusCode, side.json()], [409, besideTheMap], `${way} at the list of every page`);
   }
   assert.equal(await onWall(), "pages", "the list of every page stayed up");
   const top = await move("up");
@@ -251,7 +251,7 @@ test("the route with folders on: up from a page opens its folder, then every pag
   const all = await move("up");
   assert.deepEqual([all.statusCode, all.json().open], [200, "pages"]);
   const side = await move("next");
-  assert.deepEqual([side.statusCode, side.json()], [409, nothingBeside]);
+  assert.deepEqual([side.statusCode, side.json()], [409, besideTheMap]);
   const top = await move("up");
   assert.deepEqual([top.statusCode, top.json()], [409, atTheTop]);
   await app.close();
@@ -273,7 +273,7 @@ test("in guest mode a private page is stepped over and not counted, whether fold
     await open(pair[0]);
     for (const way of ["next", "previous"]) {
       const none = await move(way);
-      assert.deepEqual([none.statusCode, none.json()], [409, nothingBeside], `${said}: the private page isn't counted, so ${way} from the one page left finds nothing`);
+      assert.deepEqual([none.statusCode, none.json()], [409, more.WALL_FOLDERS === "on" ? besideInFolder : besideNoFolders], `${said}: the private page isn't counted, so ${way} from the one page left finds nothing`);
     }
     assert.equal(await onWall(), pair[0]);
     const up = await move("up");
@@ -361,7 +361,7 @@ test("a walk round every folder never lands on a kept page's holder, a card-only
       for (let step = 0; step < inside.length; step += 1) {
         const reply = await move("next");
         if (reply.statusCode === 200) round.push(reply.json().open);
-        else assert.deepEqual([inside.length, reply.statusCode, reply.json()], [1, 409, nothingBeside], `${said}: ${folder.id}`);
+        else assert.deepEqual([inside.length, reply.statusCode, reply.json()], [1, 409, foldersOn ? besideInFolder : besideNoFolders], `${said}: ${folder.id}`);
       }
       assert.deepEqual(round, inside.length === 1 ? [] : [...inside.slice(1), inside[0]], `${said}: next goes round ${folder.id} and comes back to its first page`);
       landed.push(...inside);
@@ -382,4 +382,12 @@ test("a walk round every folder never lands on a kept page's holder, a card-only
     assert.notEqual(next, "server");
     await app.close();
   }
+});
+
+test("with nothing beside, the trackpad's answer says which swipe goes on from there", () => {
+  assert.deepEqual(nothingBesideAt({ open: "weather", folder: null }, true), { error: "There's nothing beside this to move to: swipe up for its folder" });
+  assert.deepEqual(nothingBesideAt({ open: "weather", folder: null }, false), { error: "There's nothing beside this to move to: swipe up for every page" });
+  for (const foldersOn of [true, false]) assert.deepEqual(nothingBesideAt({ open: "pages", folder: null }, foldersOn), { error: "There's nothing beside this to move to: swipe down to close it" });
+  assert.deepEqual([nothingBesideAt({ open: null, folder: null }, true), nothingBesideAt({ open: "pages", folder: "server" }, true)], [nothingBeside, nothingBeside]);
+  assert.equal(atTheTop.error, "That's the top: the map of every page is already up");
 });

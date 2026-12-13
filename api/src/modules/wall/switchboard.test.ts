@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { featureLabels, readConfig, switchKeys, type Features } from "../../config.js";
 import { switchOfJob } from "../chores/chores.js";
 import { settingsPage } from "../settings/page.js";
-import { hubSettings, seenOf, settingCategories } from "../settings/registry.js";
+import { hubSettings, jarvisNames, seenOf, settingCategories } from "../settings/registry.js";
 import { createJarvisSwitches, flippingOf, jarvisSwitchesKeptMs, jarvisSwitchesShape, mostJarvisSwitches, readJarvisSwitches, switchboardPage, switchCategories } from "./switchboard.js";
 
 const allOn = Object.fromEntries(Object.keys(switchKeys).map((key) => [key, true])) as Features;
@@ -54,9 +54,9 @@ test("Jarvis's group is what he last told the hub, in his order, and never has a
   assert.deepEqual(page.groups[2], {
     id: "jarvis",
     rows: [
-      { key: "JARVIS_HUB_TOOLS", label: "hub tools", on: true, value: "on", flip: null },
-      { key: "JARVIS_VOICE", label: "voice", on: true, value: "kokoro", flip: null },
-      { key: "JARVIS_GUEST", label: "guest", on: false, value: "off", flip: null },
+      { key: "JARVIS_HUB_TOOLS", label: "reading the hub", on: true, value: "on", flip: null },
+      { key: "JARVIS_VOICE", label: "his voice", on: true, value: "kokoro", flip: null },
+      { key: "JARVIS_GUEST", label: "guest mode", on: false, value: "off", flip: null },
     ],
   });
   assert.equal(page.jarvisAgeMs, 3_000);
@@ -113,6 +113,25 @@ test("without the settings list the page is the three groups it always was, with
   const { categories, ...rest } = switchboardPage(features, byHand, told, settingsPage(seenOf({}, {}), features, told));
   assert.equal(categories?.length, settingCategories.length);
   assert.equal(JSON.stringify(rest), JSON.stringify(page), "everything but the categories is byte for byte the same");
+});
+
+test("the wall is told the phone's Apply is on only with SETTINGS_FLIP on, switch flipping on and the list sent, and nothing else changes with it off", () => {
+  const settings = settingsPage(seenOf({}, {}), allOn, null);
+  const off = switchboardPage(allOn, byHand, null, settings);
+  assert.equal(JSON.stringify(switchboardPage(allOn, byHand, null, settings, false)), JSON.stringify(off), "byte for byte the same with it off");
+  assert.equal("phone" in off, false);
+  const { phone, ...rest } = switchboardPage(allOn, byHand, null, settings, true);
+  assert.deepEqual([phone, JSON.stringify(rest)], [true, JSON.stringify(off)]);
+  assert.equal("phone" in switchboardPage(allOn, byHand, null, undefined, true), false, "not without the list, as in guest mode");
+  assert.equal("phone" in switchboardPage({ ...allOn, switches: false }, byHand, null, settings, true), false, "not while switch flipping is off");
+});
+
+test("Jarvis's switches on the wall have the phone's plain names, and every one fits the wall's 40 letters", () => {
+  for (const [key, name] of Object.entries(jarvisNames)) {
+    assert.ok(name.length <= 40, key);
+    assert.equal(switchboardPage(allOn, byHand, { switches: [[key, "on"]], ageMs: 0 }).groups[2].rows[0].label, name);
+  }
+  assert.equal(switchboardPage(allOn, byHand, { switches: [["JARVIS_SOMETHING_NEW", "on"]], ageMs: 0 }).groups[2].rows[0].label, "something new");
 });
 
 test("with the settings list the page has every hub switch by category: its key, its plain name and whether the list counts it as on", () => {

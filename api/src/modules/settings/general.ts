@@ -155,7 +155,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
           : facts.walk === "unused"
             ? row("walk", "the walk from home to the station", "Not used", false, "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with LEAVE_NUDGE on.")
             : row("walk", "the walk from home to the station", minutes(facts.walk), true, "The LEAVE_WALK_MINUTES line in api/.env. The hub says leave this long before your train is expected to go, plus any LEAVE_SPARE_MINUTES."),
-        ...(facts.trainChange === null ? [] : [row("train-change", "the change between trains", minutes(facts.trainChange), true, "TRAINS_CHANGE_MINUTES in api/.env, for the way in (the way home uses TRAINS_HOME_CHANGE_MINUTES if set). Counted from the board's expected time in to the next train leaving; shorter is tight.")]),
+        ...(facts.trainChange === null ? [] : [row("train-change", "the change between trains", minutes(facts.trainChange), true, "TRAINS_CHANGE_MINUTES in api/.env, for the way in (the way home uses TRAINS_HOME_CHANGE_MINUTES if set). Counted from the board's expected time in to the next train leaving; shorter is shown as tight.")]),
         facts.tramChange === null
           ? row("tram-change", "from the train to the tram", "Not used", false, "The TRAMS_CHANGE_MINUTES line in api/.env, once TRAMS or TRAM_TIMETABLE is on with your stops.")
           : facts.tramChange.given

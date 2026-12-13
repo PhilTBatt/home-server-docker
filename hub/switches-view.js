@@ -1,4 +1,5 @@
 // @ts-check
+import { hubDown, hubDownSays } from "./settings-view.js";
 
 export const settingsQueryMost = 40;
 export const settingsFlipSays = "It can be switched by asking Jarvis";
@@ -10,10 +11,12 @@ export const flipUnknownWaitMs = 20_000;
 export const flipGonesToEnd = 3;
 export const flipSlowMs = 60_000;
 export const flipGiveUpMs = 6 * 60_000;
+export const flipUnpickedMs = 150_000;
 export const flipAskedSays = "Asked. Waiting for the hub's runner to pick it up.";
 export const flipRunningSays = "Changing the settings file and restarting the hub.";
 export const flipDownSays = "The hub is restarting. This page carries on by itself.";
 export const flipSlowSays = "This is taking longer than usual. Still checking.";
+export const flipUnpickedSays = "The server's runner didn't pick this up within 2 minutes, so nothing changed. At the desk, systemctl is-active \"home-hub-runner@$USER.path\" should print active.";
 export const flipGaveUpSays = "I've stopped checking after 6 minutes. Open this page again in a few minutes to see how it ended.";
 export const flipUnknownSays = "I couldn't read the hub's answer, so I can't tell whether it took that. Checking the switches in a moment.";
 export const flipUnknownDetail = "The hub's answer to the flip didn't arrive or couldn't be read, so it may still be about to change: look again in a minute.";
@@ -27,7 +30,11 @@ export const checkLoginSays = "The hub wants you to log in again before it will 
 export const checkOddSays = "The hub's answer to the check wasn't what this page expects. Reload the page once.";
 export const checkElsewhereSays = "The hub says something would stop it starting, but names none of these. Check again, or look at api/.env on the server.";
 export const putBackSays = "The hub didn't come back healthy, so its settings file was put back as it was.";
-export const notPutBackSays = "The hub couldn't put its settings file back, so this needs fixing in api/.env on the server.";
+export const keptStepsSays = "At the desk, from ~/docker: open api/.env in VS Code and make the lines from this list as you want them (a switch that had no line has it at the end), then delete the copy with rm api/.env.kept.*, then recreate the API with docker compose up -d api. Until the copy is gone, every list from this page is refused.";
+export const notPutBackSays = `The hub couldn't put its settings file back, and the runner kept a copy of the old one beside it. ${keptStepsSays}`;
+export const keptCopySays = "A copy of api/.env from an earlier run that didn't finish is still beside it, so the runner won't take a list. At the desk, from ~/docker: open api/.env and the copy (its name starts api/.env.kept.) in VS Code, the copy being the file as it was before that run, and make api/.env as you want it; then delete the copy with rm api/.env.kept.*, then recreate the API with docker compose up -d api. Until the copy is gone, every list from this page is refused.";
+export const putBackAgainSays = "This list stopped the hub starting last time, so its settings were put back as they were, and that failed start's log went with it. To find which switch did it, take one out and try again.";
+export const deskAfterSays = "This check only sees the settings the hub started with, so after changing api/.env, recreate the API at the desk with docker compose up -d api (from ~/docker), then Check again.";
 
 /**
  * @typedef {object} SettingRow
@@ -53,7 +60,7 @@ export const notPutBackSays = "The hub couldn't put its settings file back, so t
 /** @typedef {{ state: "none" | "checking" | "ok" | "blocked" | "failed", answer: CheckAnswer | null, said: string }} CheckState */
 
 /**
- * @typedef {{ kind: "down" } | { kind: "odd", status: number } | { kind: "login" } | { kind: "gone" } | { kind: "waiting" } | { kind: "running" } | { kind: "done", exit: number, last: string } | { kind: "stopped", why: string }} FlipAnswer
+ * @typedef {{ kind: "down" } | { kind: "odd", status: number } | { kind: "login" } | { kind: "gone" } | { kind: "waiting" } | { kind: "running" } | { kind: "done", exit: number, last: string } | { kind: "stopped", why: string } | { kind: "unpicked" }} FlipAnswer
  */
 
 /**
@@ -372,7 +379,7 @@ export function checkRowWords(found, row) {
   if (found.missing.length > 0) parts.push(`${name} needs ${listWords(found.missing)} set in api/.env first.`);
   if (others.length > 0) parts.push(`${found.missing.length > 0 ? "It" : name} doesn't fit with ${listWords(others)} as ${others.length === 1 ? "it is" : "they are"} now: change them together, or sort it out in api/.env first.`);
   if (parts.length === 0) parts.push(`The hub wouldn't start with ${row.name} switched ${row.on ? "off" : "on"}. That needs sorting out in api/.env first.`);
-  return parts.join(" ");
+  return [...parts, deskAfterSays].join(" ");
 }
 
 /**
@@ -397,20 +404,21 @@ export function checkRowOf(check, key) {
  * @param {SettingRow[]} rows
  * @param {CheckState} check
  * @param {boolean} busy
+ * @param {boolean} [again]
  * @returns {string}
  */
-export function barWords(rows, check, busy) {
+export function barWords(rows, check, busy, again = false) {
   const count = rows.length;
   if (busy) return count === 1 ? "Making this change now." : `Making these ${count} changes now.`;
   const waiting = `${count} ${count === 1 ? "change" : "changes"} waiting${count >= applyMost ? ` (${applyMost} is the most at once)` : ""}.`;
   if (check.state === "checking") return `${waiting} Checking the hub would start with ${count === 1 ? "it" : "them"}.`;
-  if (check.state === "ok") return `${waiting} Nothing changes until you apply.`;
+  if (check.state === "ok") return `${waiting} ${again ? putBackAgainSays : "Nothing changes until you apply."}`;
   if (check.state === "failed") return `${waiting} ${check.said}`;
   if (check.state !== "blocked" || check.answer === null) return waiting;
   const stuck = check.answer.rows.flatMap((found) => rows.filter((row) => row.key === found.key).slice(0, 1).map((row) => ({ found, row })));
-  const first = stuck.length === 1 ? ` ${checkRowWords(stuck[0].found, stuck[0].row)} Take it out, or fix that at the desk.` : "";
-  const many = stuck.length > 1 ? ` ${stuck.length} can't go through yet: ${listWords(stuck.map((one) => one.row.name))}. The reason is under each one. Take them out, or fix them at the desk.` : "";
-  return `${waiting}${first}${many}${check.answer.general === null ? "" : ` ${generalWords(check.answer.general)}`}`;
+  const first = stuck.length === 1 ? ` ${checkRowWords(stuck[0].found, stuck[0].row)} Or take it out.` : "";
+  const many = stuck.length > 1 ? ` ${stuck.length} can't go through yet: ${listWords(stuck.map((one) => one.row.name))}. The reason is under each one. Take them out, or fix them in api/.env and recreate the API at the desk with docker compose up -d api, then Check again.` : "";
+  return `${waiting}${first}${many}${check.answer.general === null ? "" : ` ${generalWords(check.answer.general)}${stuck.length === 0 ? ` ${deskAfterSays}` : ""}`}`;
 }
 
 /**
@@ -432,6 +440,7 @@ export async function runCheck(ask, waiting) {
   const { status, reply } = await ask("/api/settings/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes: changesOf(waiting) }) }, flipPostMs);
   if (status === null) return { state: "failed", answer: null, said: checkUnreachedSays };
   if (status === 401) return { state: "failed", answer: null, said: checkLoginSays };
+  if (hubDown(status)) return { state: "failed", answer: null, said: hubDownSays };
   if (status !== 200) return { state: "failed", answer: null, said: `The hub won't take this list: ${settingsError(reply, status)}.` };
   if (!isCheckAnswer(reply)) return { state: "failed", answer: null, said: checkOddSays };
   if (!reply.ok && reply.general === null && !reply.rows.some((found) => waiting.some((row) => row.key === found.key))) return { state: "failed", answer: null, said: checkElsewhereSays };
@@ -461,7 +470,8 @@ export function flipAnswerOf(status, reply) {
   const lines = Array.isArray(reply.output) ? reply.output.filter((line) => typeof line === "string" && line.trim() !== "") : [];
   const last = lines.length === 0 ? "" : String(lines[lines.length - 1]).slice(0, 200);
   if (reply.state === "done") return { kind: "done", exit: typeof reply.exit === "number" ? reply.exit : -1, last };
-  if (reply.state === "refused" || reply.state === "dropped") return { kind: "stopped", why: typeof reply.why === "string" && reply.why !== "" ? reply.why.slice(0, 200) : "the hub's runner didn't take it" };
+  if (reply.state === "dropped") return { kind: "unpicked" };
+  if (reply.state === "refused") return { kind: "stopped", why: typeof reply.why === "string" && reply.why !== "" ? reply.why.slice(0, 200) : "the hub's runner didn't take it" };
   return { kind: "down" };
 }
 
@@ -474,7 +484,8 @@ export function flipAnswerOf(status, reply) {
 export function flipStep(answer, elapsedMs, gones = flipGonesToEnd) {
   if (answer.kind === "login") return { say: flipLoginSays, end: "stop", detail: "" };
   if (answer.kind === "stopped") return { say: `It wasn't changed: ${answer.why}${/[.?!]$/.test(answer.why) ? "" : "."}`, end: "stop", detail: "" };
-  if (answer.kind === "done") return { say: "", end: "read", detail: answer.exit === 0 ? "" : answer.exit === 69 ? notPutBackSays : answer.exit === 70 ? putBackSays : answer.last };
+  if (answer.kind === "unpicked" || (answer.kind === "waiting" && elapsedMs >= flipUnpickedMs)) return { say: flipUnpickedSays, end: "stop", detail: "" };
+  if (answer.kind === "done") return { say: "", end: "read", detail: answer.exit === 0 ? "" : answer.exit === 69 ? notPutBackSays : answer.exit === 70 ? putBackSays : answer.exit === 68 && answer.last.includes(".env.kept.") ? keptCopySays : capital(answer.last) };
   if (answer.kind === "gone" && gones >= flipGonesToEnd) return { say: "", end: "read", detail: "" };
   if (elapsedMs >= flipGiveUpMs) return { say: flipGaveUpSays, end: "read", detail: flipGaveUpSays };
   const say = answer.kind === "waiting" ? flipAskedSays : answer.kind === "running" || answer.kind === "gone" ? flipRunningSays : answer.kind === "odd" ? `The hub answered ${answer.status} when asked how it's going. Still checking.` : flipDownSays;
@@ -576,4 +587,13 @@ export async function runFlip(deps, rows) {
  */
 export function cutAfter(ms) {
   return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(ms) : undefined;
+}
+
+/**
+ * @param {Change[]} now
+ * @param {Change[]} before
+ * @returns {boolean}
+ */
+export function sameChanges(now, before) {
+  return now.length > 0 && now.length === before.length && now.every((one) => before.some((was) => was.key === one.key && was.on === one.on));
 }

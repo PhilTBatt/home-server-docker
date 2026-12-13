@@ -1194,6 +1194,10 @@ test("with the settings list on, the wall's token reads every switch by category
   const { categories, ...rest } = reply.json().details;
   assert.equal(JSON.stringify(rest), JSON.stringify(before), "the rest of the page is byte for byte the same");
   assert.equal(categories.length, 16);
+  assert.equal("phone" in reply.json().details, false, "with SETTINGS_FLIP off the wall isn't told about the phone's Apply");
+  const flipping = { ...config, features: { ...config.features, chores: true, switches: true } };
+  const told = async (flip: boolean) => read(await buildRealApp({ logger: false, config: { ...flipping, settings: { on: true as const, seen, flip } } }));
+  assert.deepEqual([(await told(true)).phone, "phone" in (await told(false)), (await told(false)).flipping], [true, false, "on"], "with SETTINGS_FLIP on and switch flipping on, the wall says the phone can change them");
   assert.deepEqual(categories[0].rows.slice(0, 2), [{ key: "MORNING", name: "the wake-up in the morning", on: false }, { key: "REMINDERS", name: "reminders", on: true }]);
   assert.deepEqual(Object.keys(categories[0]), ["id", "name", "rows"]);
   assert.equal(reply.body.includes("plantedvalue"), false, "a setting's value never goes to the wall");
