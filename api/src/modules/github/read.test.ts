@@ -300,7 +300,7 @@ test("callers asking at once share one round, and start runs a round at once the
     twice.start();
     await until(() => quick.length >= 2, 3_000);
     twice.stop();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await twice.refresh();
     const stoppedAt = quick.length;
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.equal(quick.length, stoppedAt, "a second start sets no second timer, so stop stops every round");
