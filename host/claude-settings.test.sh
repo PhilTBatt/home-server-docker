@@ -55,5 +55,9 @@ check "get_wrapped isn't allowed ahead, so Claude Code asks before reading Phil'
 
 check "update_container, save_room_layout, party_skip_vote, party_playing, show_on_map and clear_map sit in the ask list, so Claude Code asks every time, and nowhere else" "6 6" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -E '"mcp__hub__(update_container|save_room_layout|party_skip_vote|party_playing|show_on_map|clear_map)"') $(grep -c -E '"mcp__hub__(update_container|save_room_layout|party_skip_vote|party_playing|show_on_map|clear_map)"' <<< "$settings")"
 
+check "Claude Code is told not to run the deal report however it's started, since it prints listings whatever DEALS_AI says" "1" "$(sed -n '/"deny": \[/,/\]/p' <<< "$settings" | grep -c -F '"Bash(*deal-report.sh*)"')"
+check "the same goes for the deal audit" "1" "$(sed -n '/"deny": \[/,/\]/p' <<< "$settings" | grep -c -F '"Bash(*deal-audit.sh*)"')"
+check "neither is allowed ahead anywhere" "0" "$(sed -n '/"allow": \[/,/\]/p' <<< "$settings" | grep -c -E 'deal-(report|audit)')"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -200,6 +200,8 @@
       "Read(./ears/voice/**)",
       "Bash(bash host/ears.sh unmute *)",
       "Bash(bash host/ears.sh talk *)",
+      "Bash(*deal-report.sh*)",
+      "Bash(*deal-audit.sh*)",
       "WebFetch(domain:ebay.co.uk)",
       "WebFetch(domain:*.ebay.co.uk)",
       "WebFetch(domain:ebay.com)",

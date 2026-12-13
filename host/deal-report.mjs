@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 const pounds = (pence) => (typeof pence === "number" ? `£${(pence / 100).toFixed(2)}` : "£?");
 const time = (iso) => (typeof iso === "string" ? iso.slice(5, 16).replace("T", " ") : "never");
 const plain = (text, width) => {
-  const flat = String(text ?? "").replace(/\s+/g, " ").trim();
+  const flat = String(text ?? "").replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").replace(/\s+/g, " ").trim();
   return flat.length > width ? `${flat.slice(0, width - 1)}…` : flat;
 };
 
@@ -43,7 +43,7 @@ function listingLine(listing) {
   if (listing.perUnit) parts.push(`${pounds(listing.perUnit.pence)}/${listing.perUnit.unit}`);
   parts.push(listing.condition ?? "condition ?");
   parts.push(`${listing.sellerType ?? "seller ?"} ${listing.sellerPercent ?? "?"}%/${listing.sellerFeedback ?? "?"}${listing.topRated ? " top" : ""}`);
-  if (Array.isArray(listing.buying) && listing.buying.includes("auction")) parts.push(`AUCTION ${listing.bids ?? 0} bids, ends ${time(listing.endsAt)}`);
+  if (Array.isArray(listing.buying) && listing.buying.some((option) => String(option).toUpperCase() === "AUCTION")) parts.push(`AUCTION ${listing.bids ?? 0} bids, ends ${time(listing.endsAt)}`);
   if (listing.variations) parts.push(listing.option ? `option: ${plain(listing.option, 30)}` : "options, lowest shown");
   if (listing.detailsMatch === false) parts.push("details disagree");
   if (listing.country && listing.country !== "GB") parts.push(`from ${listing.country}`);
@@ -63,14 +63,30 @@ function printMatches(groups) {
   }
 }
 
-let data;
-try {
-  data = JSON.parse(readFileSync(0, "utf8"));
-} catch {
-  console.error("The API's replies weren't JSON. Is the API up? Try: bash host/hub-get.sh /deals/status");
-  process.exit(1);
+export function render(data) {
+  const lines = [];
+  const log = console.log;
+  console.log = (...parts) => lines.push(parts.join(" "));
+  try {
+    console.log("Deal report. Nothing was saved. Times are UTC, as month-day hour:minute.");
+    printStatus(data.status);
+    printSearches(data.searches);
+    printMatches(data.matches);
+  } finally {
+    console.log = log;
+  }
+  return lines;
 }
-console.log("Deal report. Nothing was saved. Times are UTC, as month-day hour:minute.");
-printStatus(data.status);
-printSearches(data.searches);
-printMatches(data.matches);
+
+function main() {
+  let data;
+  try {
+    data = JSON.parse(readFileSync(0, "utf8"));
+  } catch {
+    console.error("The API's replies weren't JSON. Is the API up? Try: bash host/hub-get.sh /deals/status");
+    process.exit(1);
+  }
+  for (const line of render(data)) console.log(line);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();
