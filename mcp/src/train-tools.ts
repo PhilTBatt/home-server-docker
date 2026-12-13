@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 import { disruptionReadTools, registerDisruptionReads } from "./disruption-tools.js";
 
 export const trainReadTools = ["get_train_run", "get_journeys", ...disruptionReadTools];
@@ -63,10 +64,6 @@ export function journeysQuery(input: z.infer<typeof journeysInput>): Record<stri
   if (input.via !== undefined) query.via = input.via;
   if (input.change !== undefined) query.change = String(input.change);
   return query;
-}
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
 }
 
 export function trainRunPath(input: z.infer<typeof trainRunInput>): string {

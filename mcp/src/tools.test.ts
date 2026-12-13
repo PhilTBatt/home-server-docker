@@ -464,8 +464,10 @@ test("read-only can still read one listing, because it only reads", async () => 
 
 test("the deal tools say they fail while the watcher is switched off, so a 404 isn't mistaken for a fault", async () => {
   const { listTools } = await connect(fakeApi());
-  for (const tool of (await listTools()).filter((t) => t.name.includes("deal"))) {
-    assert.match(tool.description ?? "", /404 while the deal watcher is switched off/);
+  const deals = (await listTools()).filter((t) => t.name.includes("deal"));
+  assert.deepEqual(deals.map((tool) => tool.name).sort(), ["explain_deal_listing", "get_deal_hidden", "get_deal_listing", "get_deal_matches", "get_deal_page", "get_deal_search_cuts", "get_deal_searches", "get_deal_status", "lookup_deal_categories", "lookup_deal_details"]);
+  for (const tool of deals) {
+    assert.match(tool.description ?? "", /404 while the deal watcher is switched off/, tool.name);
   }
 });
 test("get_deal_matches turns its filters into the route's query, with the price in pounds and pence", async () => {
@@ -1920,14 +1922,20 @@ test("party_playing refuses a name the hub would refuse before asking, and party
   assert.deepEqual(fake.calls, []);
 });
 
-test("show_on_wall and get_wall_answers are offered only with MCP_CANVAS on (or jarvis, for Jarvis's copy), with or without the actions, after the wall's tools and before the actions", async () => {
+test("show_on_wall and get_wall_answers are offered only with MCP_CANVAS on (or jarvis, for Jarvis's copy), after the wall's tools and before the actions; read-only, Claude Code's copy keeps only get_wall_answers, and Jarvis's, which his own switch turns on, keeps both", async () => {
   for (const actions of [false, true]) {
     const off = (await (await connect(fakeApi(), actions)).listTools()).map((tool) => tool.name);
     assert.ok(!off.includes("show_on_wall") && !off.includes("get_wall_answers"), `off, with actions ${actions}`);
     for (const canvas of ["on", "jarvis"] as const) {
-      const names = (await (await connect(fakeApi(), actions, false, false, false, false, false, canvas)).listTools()).map((tool) => tool.name);
-      assert.deepEqual(names.filter((name) => !off.includes(name)), ["show_on_wall", "get_wall_answers"], `${canvas}, with actions ${actions}`);
-      assert.equal(names.indexOf("show_on_wall"), names.indexOf("get_wrapped") + 1, "straight after the reads, before any action");
+      const fake = fakeApi();
+      const { listTools, callTool } = await connect(fake, actions, false, false, false, false, false, canvas);
+      const names = (await listTools()).map((tool) => tool.name);
+      const shows = actions || canvas === "jarvis";
+      assert.deepEqual(names.filter((name) => !off.includes(name)), shows ? ["show_on_wall", "get_wall_answers"] : ["get_wall_answers"], `${canvas}, with actions ${actions}`);
+      assert.equal(names.indexOf(shows ? "show_on_wall" : "get_wall_answers"), names.indexOf("get_wrapped") + 1, "straight after the reads, before any action");
+      const sent = await callTool("show_on_wall", { version: 1 });
+      assert.deepEqual(fake.calls, shows ? ['POST /canvas {"version":1}'] : [], `${canvas}, with actions ${actions}`);
+      assert.equal(sent.error === undefined && (sent.result as CallResult).isError !== true, shows, `${canvas}, with actions ${actions}`);
     }
   }
   const withWall = (await (await connect(fakeApi(), true, true, true, true, true, true, "jarvis")).listTools()).map((tool) => tool.name);
@@ -1937,18 +1945,18 @@ test("show_on_wall and get_wall_answers are offered only with MCP_CANVAS on (or 
 test("show_on_wall sends the envelope to POST /canvas exactly as given, odd fields and wrong types too, and gives back the hub's answer", async () => {
   const envelope = { version: 1, kind: "card", id: "shopping-list", title: "Shopping list", from: "claude-code", showOn: ["wall", "phone"], seconds: "120", private: false, body: { parts: [{ type: "list", items: ["Milk", "Bread"], url: "x" }] }, extra: { kept: true } };
   const fake = fakeApi({ shown: { wall: true, phone: true }, id: "shopping-list", seconds: 120 });
-  const { callTool } = await connect(fake, false, false, false, false, false, false, "on");
+  const { callTool } = await connect(fake, true, false, false, false, false, false, "on");
   const reply = await callTool("show_on_wall", envelope);
   assert.deepEqual(fake.calls, [`POST /canvas ${JSON.stringify(envelope)}`]);
   assert.deepEqual(JSON.parse((reply.result as CallResult).content[0].text), { shown: { wall: true, phone: true }, id: "shopping-list", seconds: 120 });
   const image = { ...envelope, body: { parts: [{ type: "image", mime: "image/png", file: "disk-week.png", alt: "A line", caption: "Disk" }] } };
   const again = fakeApi();
-  const refusedPicture = await (await connect(again, false, false, false, false, false, false, "on")).callTool("show_on_wall", image);
+  const refusedPicture = await (await connect(again, true, false, false, false, false, false, "on")).callTool("show_on_wall", image);
   assert.ok(refused(refusedPicture));
   assert.match(JSON.stringify(refusedPicture), /Pictures aren't switched on on this hub/);
   assert.deepEqual(again.calls, [], "with pictures off, a picture's file is refused and nothing reaches the hub");
   const data = { ...envelope, body: { parts: [{ type: "image", mime: "image/png", data: "iVBORw0KGgoAAAANSUhEUg==", alt: "A line", caption: "Disk" }] } };
-  await (await connect(again, false, false, false, false, false, false, "on")).callTool("show_on_wall", data);
+  await (await connect(again, true, false, false, false, false, false, "on")).callTool("show_on_wall", data);
   assert.deepEqual(again.calls, [`POST /canvas ${JSON.stringify(data)}`], "data with no file still goes to the hub unchanged, which refuses it while pictures are off");
 });
 
@@ -1956,7 +1964,7 @@ test("a refused card comes back with the hub's words and each problem line", asy
   const refusing: ApiPost = async () => {
     throw new Error("The API replied 400 to /canvas: That card doesn't fit the format (parts[0].items[2] must be plain text: no tags, entities, markdown, links or hidden characters)");
   };
-  const { callTool } = await connect({ get: fakeApi().get, post: refusing }, false, false, false, false, false, false, "on");
+  const { callTool } = await connect({ get: fakeApi().get, post: refusing }, true, false, false, false, false, false, "on");
   const reply = await callTool("show_on_wall", { version: 1 });
   assert.ok(refused(reply));
   assert.match(JSON.stringify(reply), /parts\[0\]\.items\[2\] must be plain text/);

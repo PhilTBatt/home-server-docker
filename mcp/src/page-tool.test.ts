@@ -23,7 +23,7 @@ async function connect(api: ReturnType<typeof fakeApi>, options: { canvas?: Canv
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(api.get, api.post, options.actions ?? false, api.get, async () => ({}), { lockdown: options.lockdown, canvas: options.canvas ?? "on", pictureFolder: options.folder, pages: options.pages ?? true }).connect(serverSide);
+  await buildServer(api.get, api.post, options.actions ?? true, api.get, async () => ({}), { lockdown: options.lockdown, canvas: options.canvas ?? "on", pictureFolder: options.folder, pages: options.pages ?? true }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {
@@ -38,13 +38,14 @@ async function connect(api: ReturnType<typeof fakeApi>, options: { canvas?: Canv
   return { list: async () => (await request("tools/list")).result?.tools ?? [], call: async (name: string, args: Record<string, unknown>) => (await request("tools/call", { name, arguments: args })).result };
 }
 
-test("show_page_on_wall is offered only with pages on and MCP_CANVAS=on, with or without the actions, straight after show_on_wall, and never to Jarvis's copy", async () => {
+test("show_page_on_wall is offered only with pages on, MCP_CANVAS=on and the actions, straight after show_on_wall, never read-only and never to Jarvis's copy", async () => {
   for (const actions of [false, true]) {
     const off = (await (await connect(fakeApi(), { actions, pages: false })).list()).map((tool) => tool.name);
     const on = (await (await connect(fakeApi(), { actions })).list()).map((tool) => tool.name);
     assert.ok(!off.includes(pageTool.name), `off, with actions ${actions}`);
     assert.deepEqual(on.filter((name) => name !== pageTool.name), off, "nothing else changes");
-    assert.deepEqual(on.slice(on.indexOf("show_on_wall"), on.indexOf("show_on_wall") + 3), ["show_on_wall", pageTool.name, "get_wall_answers"]);
+    if (actions) assert.deepEqual(on.slice(on.indexOf("show_on_wall"), on.indexOf("show_on_wall") + 3), ["show_on_wall", pageTool.name, "get_wall_answers"]);
+    else assert.deepEqual([on.includes(pageTool.name), on.includes("show_on_wall"), on.includes("get_wall_answers")], [false, false, true], "read-only sends nothing to the wall, and still reads what was tapped");
     for (const pages of [false, true]) assert.ok(!(await (await connect(fakeApi(), { actions, pages, canvas: "jarvis" })).list()).some((tool) => tool.name === pageTool.name), `Jarvis's copy, pages ${pages}`);
     assert.ok(!(await (await connect(fakeApi(), { actions, canvas: "off" })).list()).some((tool) => tool.name === pageTool.name || tool.name === "show_on_wall"), "nor without MCP_CANVAS");
   }

@@ -70,7 +70,7 @@ check "and that setting is passed into the container by name too" "1" "$(grep -c
 
 printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\n' > "$work/repo/api/.env"
 run read-only > /dev/null
-check "with MCP_CANVAS=on, it's on, even read-only, since the card tools only show and read" "MCP_CANVAS=on" "$(grep MCP_CANVAS "$DOCKER_ENV")"
+check "with MCP_CANVAS=on, it's on, even read-only, where the MCP server gives only get_wall_answers, which reads" "MCP_CANVAS=on" "$(grep MCP_CANVAS "$DOCKER_ENV")"
 
 printf 'API_TOKEN=test-token\nMCP_CANVAS=jarvis\nMCP_CANVAS=on # not quite\n' > "$work/repo/api/.env"
 run > /dev/null

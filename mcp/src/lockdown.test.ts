@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, mock, test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
-import type { ApiGet, ApiPost } from "./api.js";
+import { ApiReplied, createApiGet, cutShortWords, mostReplyBytes, notJsonWords, slowWords, tooBigWords, unreachedWords, type ApiGet, type ApiPost } from "./api.js";
 import { readConfig } from "./config.js";
-import { buildServer, lockdownCheck, lockdownTool, lockedToolWhy, type LockState } from "./tools.js";
+import { buildServer, lockdownCheck, lockdownTool, lockedToolWhy, lockUnknownWhy, type LockState } from "./tools.js";
+
+afterEach(() => {
+  mock.restoreAll();
+});
 
 type Reply = { id: number; result?: { content: Array<{ type: string; text: string }>; isError?: boolean }; error?: { message: string } };
 
@@ -70,23 +74,76 @@ test("open, tools work as before, and with no check given (MCP_LOCKDOWN off) not
   assert.deepEqual(api.calls, ["GET /system/status"]);
 });
 
-test("only a 200 that says locked true counts as locked; a 404, an error or anything else passes through as before", async () => {
+test("only a 404 (LOCKDOWN off) or a 200 that says locked false is open; locked true is locked; a timeout, an error, any other status or any other body can't be read, so the tools stay shut", async () => {
   let answer: () => unknown = () => ({ locked: true });
   const asked: string[] = [];
   const check = lockdownCheck(async (path) => {
     asked.push(path);
     return answer();
   });
+  const replied = (status: number, why = "") => () => {
+    throw new ApiReplied(status, `The API replied ${status} to /lockdown${why}`);
+  };
+  const failed = (words: string) => () => {
+    throw new Error(words);
+  };
   assert.equal(await check(), "locked");
-  for (const other of [() => ({ locked: false }), () => ({ locked: "yes" }), () => null, () => [], () => {
-    throw new Error("The API replied 404 to /lockdown: Lockdown is switched off");
-  }, () => {
-    throw new Error("Couldn't reach the API");
-  }]) {
-    answer = other;
+  answer = () => ({ locked: true, since: "2026-11-30T21:00:00.000Z", by: "voice", unreadable: true, confirm: true });
+  assert.equal(await check(), "locked");
+  for (const open of [() => ({ locked: false }), () => ({ locked: false, since: null, by: null, unreadable: false, confirm: true }), replied(404, ": Lockdown is switched off"), replied(404)]) {
+    answer = open;
     assert.equal(await check(), "open");
   }
-  assert.ok(asked.every((path) => path === "/lockdown"));
+  const unreadable = [() => ({ locked: "yes" }), () => ({ locked: "false" }), () => ({ locked: 0 }), () => ({ locked: null }), () => ({}), () => ({ Locked: false }), () => null, () => undefined, () => [], () => [{ locked: false }], () => "false", () => false, replied(500), replied(401, ": Unauthorized"), replied(403), replied(423), replied(429), replied(502), replied(503), failed(slowWords), failed(unreachedWords), failed(notJsonWords), failed(tooBigWords), failed(cutShortWords), failed("The API replied 404 to /lockdown: Lockdown is switched off")];
+  for (const [at, other] of unreadable.entries()) {
+    answer = other;
+    assert.equal(await check(), "unknown", `case ${at}`);
+  }
+  assert.ok(asked.length === unreadable.length + 6 && asked.every((path) => path === "/lockdown"));
+});
+
+test("the same through the real reader: a 404 and locked false open, locked true locks, and a 500, a 401, a page that isn't JSON, a reply that's too big, an API that can't be reached or doesn't answer in time all keep the tools shut", async () => {
+  const check = lockdownCheck(createApiGet("test-token", 50));
+  const cases: Array<[() => Promise<Response>, LockState]> = [
+    [async () => new Response(JSON.stringify({ error: "Lockdown is switched off" }), { status: 404 }), "open"],
+    [async () => new Response(JSON.stringify({ locked: false, since: null, by: null, unreadable: false }), { status: 200 }), "open"],
+    [async () => new Response(JSON.stringify({ locked: true, since: "2026-11-30T21:00:00.000Z", by: "phone", unreadable: false }), { status: 200 }), "locked"],
+    [async () => new Response(JSON.stringify({ error: "Internal Server Error" }), { status: 500 }), "unknown"],
+    [async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }), "unknown"],
+    [async () => new Response("<html>locked: false</html>", { status: 200 }), "unknown"],
+    [async () => new Response(JSON.stringify({ locked: false, pad: "x".repeat(mostReplyBytes) }), { status: 200 }), "unknown"],
+    [async () => new Response(JSON.stringify({ locked: "false" }), { status: 200 }), "unknown"],
+    [async () => {
+      throw new TypeError("fetch failed");
+    }, "unknown"],
+  ];
+  for (const [at, [reply, state]] of cases.entries()) {
+    mock.restoreAll();
+    mock.method(globalThis, "fetch", reply);
+    assert.equal(await check(), state, `case ${at}`);
+  }
+  mock.restoreAll();
+  mock.method(globalThis, "fetch", (_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason))));
+  const started = Date.now();
+  assert.equal(await check(), "unknown");
+  assert.ok(Date.now() - started < 2_000);
+  mock.restoreAll();
+});
+
+test("when the hub can't be asked, every other tool is refused before it asks anything, in words that say the hub couldn't be asked and not that it's locked down, and get_lockdown is still tried", async () => {
+  const { call, list, api } = await connect(() => "unknown");
+  const names = (await list()).map((one) => one.name).filter((name) => name !== lockdownTool);
+  const args: Record<string, Record<string, unknown>> = { run_chore: { job: "run-tests" }, set_reminder: { text: "Stretch", at: "2026-01-31T07:00:00Z" }, open_wall_page: { page: "server" } };
+  for (const name of ["get_status", "get_mode", "run_chore", "set_reminder", "spotify_pause", "open_wall_page", "get_catch_up", "wall_back"]) {
+    assert.ok(names.includes(name), name);
+    const reply = await call(name, args[name] ?? {});
+    assert.deepEqual([reply.result?.isError, reply.result?.content[0].text], [true, lockUnknownWhy], name);
+  }
+  assert.deepEqual(api.calls, []);
+  assert.equal((await call(lockdownTool)).result?.isError, undefined);
+  assert.deepEqual(api.calls, ["GET /lockdown"]);
+  assert.equal(lockUnknownWhy, "The hub couldn't be asked whether it's locked down, so its tools are paused for Claude Code and Jarvis until it answers. Only get_lockdown works: try again in a minute, and say the hub isn't answering rather than that it's locked down.");
+  assert.notEqual(lockUnknownWhy, lockedToolWhy);
 });
 
 test("MCP_LOCKDOWN is off unless on, and anything else is refused", () => {
@@ -100,7 +157,7 @@ test("while locked, show_on_wall and get_wall_answers are refused too, before th
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (reply: Reply) => void>();
   client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
-  await buildServer(api.get, api.post, false, api.get, async () => ({}), { lockdown: async () => "locked", canvas: "on" }).connect(serverSide);
+  await buildServer(api.get, api.post, true, api.get, async () => ({}), { lockdown: async () => "locked", canvas: "on" }).connect(serverSide);
   await client.start();
   let nextId = 1;
   const request = (method: string, params: Record<string, unknown> = {}) => {

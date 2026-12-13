@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet } from "./api.js";
+import { asText } from "./as-text.js";
 
 export const reachReadTools = ["get_reach_map"];
 
@@ -15,10 +16,6 @@ export const reachTool = {
 
 export function reachPath(input: z.infer<typeof reachInput>): string {
   return input.from === undefined ? "/reach" : `/reach?from=${input.from}`;
-}
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
 }
 
 export function registerReachReads(server: McpServer, get: ApiGet): void {

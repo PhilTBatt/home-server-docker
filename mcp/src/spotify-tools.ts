@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 
 export const spotifyReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const spotifyPlaybackTools = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer"];
@@ -33,10 +34,6 @@ const playlistsInput = z.object({
   limit: z.number().int().min(1).max(50).optional().describe("How many playlists, 1 to 50; 20 if left out."),
   offset: z.number().int().min(0).max(1000).optional().describe("How many to skip, for the next page; 0 if left out."),
 });
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
 
 function withQuery(path: string, query: Record<string, string | undefined>): string {
   const params = new URLSearchParams();

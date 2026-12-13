@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
+import { ApiReplied, type ApiDelete, type ApiGet, type ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 import { withPictures } from "./pictures.js";
 import { registerSpotifyActions, registerSpotifyReads } from "./spotify-tools.js";
 import { registerStationTools } from "./station-tools.js";
@@ -430,13 +431,20 @@ export const morningTools = [
 
 export const lockdownTool = "get_lockdown";
 export const lockedToolWhy = "The hub is locked down, so its tools are paused for Claude Code and Jarvis until Phil undoes it from his phone. Only get_lockdown works, and nothing here can undo it.";
-export type LockState = "open" | "locked";
+export const lockUnknownWhy = "The hub couldn't be asked whether it's locked down, so its tools are paused for Claude Code and Jarvis until it answers. Only get_lockdown works: try again in a minute, and say the hub isn't answering rather than that it's locked down.";
+export type LockState = "open" | "locked" | "unknown";
 export type LockdownCheck = () => Promise<LockState>;
 
 export function lockdownCheck(get: ApiGet): LockdownCheck {
   return async () => {
-    const view = await get("/lockdown").catch(() => null);
-    return typeof view === "object" && view !== null && !Array.isArray(view) && (view as Record<string, unknown>).locked === true ? "locked" : "open";
+    let view: unknown;
+    try {
+      view = await get("/lockdown");
+    } catch (error) {
+      return error instanceof ApiReplied && error.status === 404 ? "open" : "unknown";
+    }
+    const locked = typeof view === "object" && view !== null && !Array.isArray(view) ? (view as Record<string, unknown>).locked : undefined;
+    return locked === false ? "open" : locked === true ? "locked" : "unknown";
   };
 }
 
@@ -446,7 +454,7 @@ function gatedTools(server: McpServer, check: LockdownCheck): void {
     register(name, config, name === lockdownTool ? handler : async (...args: unknown[]) => {
       const state = await check();
       if (state === "open") return handler(...args);
-      return { content: [{ type: "text" as const, text: lockedToolWhy }], isError: true };
+      return { content: [{ type: "text" as const, text: state === "locked" ? lockedToolWhy : lockUnknownWhy }], isError: true };
     });
   server.registerTool = gated as unknown as typeof server.registerTool;
 }
@@ -777,10 +785,6 @@ function deckbuilderCardBody(input: z.infer<typeof deckbuilderCardInput>): Recor
   return body;
 }
 
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
-
 function lookupPath(path: string, query: Record<string, string | undefined>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, value);
@@ -980,16 +984,16 @@ export function answersPath(who: Exclude<CanvasTools, "off">, after: number | un
   return after === undefined ? `/canvas/answers?from=${from}` : `/canvas/answers?from=${from}&after=${after}`;
 }
 
-function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Exclude<CanvasTools, "off">, pictureFolder?: string, pages = false): void {
+function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Exclude<CanvasTools, "off">, shows: boolean, pictureFolder?: string, pages = false): void {
   const jarvis = who === "jarvis";
   const folder = jarvis ? null : (pictureFolder ?? null);
-  server.registerTool(canvasTools.show.name, { description: jarvis ? jarvisCanvasTools.show : showDescription(folder !== null, pages), inputSchema: envelopeInput }, async (input) => {
+  if (shows) server.registerTool(canvasTools.show.name, { description: jarvis ? jarvisCanvasTools.show : showDescription(folder !== null, pages), inputSchema: envelopeInput }, async (input) => {
     if ((input as Record<string, unknown>).kind === "page") return { content: [{ type: "text" as const, text: jarvis ? jarvisPageWords : pageToolWords }], isError: true };
     const filled = await withPictures(input as Record<string, unknown>, folder, jarvis);
     if ("refused" in filled) return { content: [{ type: "text" as const, text: filled.refused }], isError: true };
     return sendToWall(post, filled.envelope);
   });
-  if (pages && !jarvis) server.registerTool(pageTool.name, { description: pageTool.description, inputSchema: pageInput }, async (input) => ((input as Record<string, unknown>).kind === "page" ? sendToWall(post, input as Record<string, unknown>) : { content: [{ type: "text" as const, text: cardToolWords }], isError: true }));
+  if (shows && pages && !jarvis) server.registerTool(pageTool.name, { description: pageTool.description, inputSchema: pageInput }, async (input) => ((input as Record<string, unknown>).kind === "page" ? sendToWall(post, input as Record<string, unknown>) : { content: [{ type: "text" as const, text: cardToolWords }], isError: true }));
   server.registerTool(canvasTools.answers.name, { description: jarvis ? jarvisCanvasTools.answers : pages ? `${canvasTools.answers.description} ${pageAnswerWords}` : canvasTools.answers.description, inputSchema: answersInput }, async ({ after }) => asText(await get(answersPath(who, after))));
 }
 
@@ -1184,7 +1188,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   server.registerTool(wrappedTool.name, { description: wrappedTool.description }, async () => asText(await get(wrappedPath(places))));
   if (wallPages && builtPages) server.registerTool(showCardsTool.name, { description: showCardsTool.description, inputSchema: showCardsInput }, async ({ title, cards }) => asText(await post("/wall/built", { title, cards, by: "jarvis" })));
   if (wallPages && pageSets) registerSlideshow(server, post, "jarvis");
-  if (canvas !== "off") registerCanvas(server, get, post, canvas, pictureFolder, pages);
+  if (canvas !== "off") registerCanvas(server, get, post, canvas, actions || canvas === "jarvis", pictureFolder, pages);
   if (wallPages && mapMarks) registerMapTools(server, post, "jarvis", places);
   if (!actions) return server;
 

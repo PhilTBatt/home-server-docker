@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 
 export const leavePlanReadTools = ["get_leave_plan"];
 export const leavePlanActionTools = ["set_leave_plan", "clear_leave_plan"];
@@ -41,10 +42,6 @@ export const clearLeavePlanTool = {
   name: "clear_leave_plan",
   description: "Puts the leave-now nudge back to Phil's usual train (LEAVE_TRAIN) for today or tomorrow, undoing set_leave_plan. Refused with a 409 once today's nudge has already buzzed for the train that was set. Gives cleared and chosen (the days that still have a train set). Fails with a 404 while LEAVE_PLANNER is off.",
 };
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
 
 export function leavePlanPath(input: z.infer<typeof leavePlanInput>): string | null {
   if (input.place === undefined && input.arrive === undefined) return input.day === undefined ? "/leave-plan" : null;

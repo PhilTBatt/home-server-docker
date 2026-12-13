@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 import { journeysInput, journeysQuery, trainRunInput } from "./train-tools.js";
 
 export const trainLinesReadTools = ["get_train_lines"];
@@ -29,10 +30,6 @@ export const showTrainLinesTool = {
   name: "show_train_lines",
   description: "Puts the train diagram (view diagram: stations down the side, time along the bottom, every train a glowing line, a change where two lines meet at one station, up to three journeys compared) or the train map (view map: each train's route as a line on the map with a dot where it is now, the explorer's train and any watched trains) on the screen in Phil's room for two minutes, for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. It only shows. With train or journeys it puts those up first (searching or finding the train, and failing the way show_train_run or show_journeys would); with neither it shows whatever was put up last. Use it when Phil asks to see trains or journeys on the diagram or on the map. Fails with a 400 for train and journeys together or journeys on the map, a 403 while the page is private in guest mode, and a 404 while TRAIN_DIAGRAM or TRAIN_MAP_LINE, or the wall's pages they need (WALL_PREACT, and WALL_MAP for the map), are off.",
 };
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
 
 function refused(text: string) {
   return { isError: true, content: [{ type: "text" as const, text }] };

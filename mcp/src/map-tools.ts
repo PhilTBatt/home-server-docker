@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 
 export const mapTools = ["show_on_map", "clear_map"];
 export const mapArea = { west: -8.65, south: 49.86, east: 1.77, north: 60.86 } as const;
@@ -52,10 +53,6 @@ export function showOnMapDescription(places: boolean): string {
 }
 
 export const clearMapDescription = "Takes the marks off the wall's map, leaving the map page as it is. Use it when Phil asks for the pins or lines to go. It changes nothing else. Fails with a 404 while the map's marks are switched off (WALL_MAP_MARKS).";
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
 
 export function registerMapTools(server: McpServer, post: ApiPost, by: "jarvis" | "claude", places: boolean): void {
   server.registerTool("show_on_map", { description: showOnMapDescription(places), inputSchema: mapInput(places) }, async (input) => {

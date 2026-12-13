@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 
 export const pinLongestMinutes = 720;
 export const pinActionTools = ["pin_wall_page", "let_go_wall_page", "pace_slideshow"] as const;
@@ -40,10 +41,6 @@ export const paceSlideshowTool = {
   name: "pace_slideshow",
   description: "Changes the wall's running slideshow: its speed (seconds between pages, 5 to 600) and whether it loops round the pages until stopped (up to 12 hours; stopped at bedtime or when guests come) instead of ending after one round. Start one with start_slideshow first. It changes nothing else. Fails with a 409 when no show is running, and a 404 while WALL_PINS or page sets (WALL_PAGE_SETS) are off.",
 };
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
 
 export function registerPinRead(server: McpServer, get: ApiGet): void {
   server.registerTool(getWallPinTool.name, { description: getWallPinTool.description }, async () => asText(await get(getWallPinTool.path)));

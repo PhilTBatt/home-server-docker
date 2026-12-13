@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { ApiGet, ApiPost } from "./api.js";
+import { asText } from "./as-text.js";
 
 export const stationReadTools = ["get_station_board"];
 export const stationWallTools = ["show_station_board"];
@@ -28,10 +29,6 @@ export const showStationBoardTool = {
   name: "show_station_board",
   description: `Puts one station's live departure board on the screen in Phil's room for two minutes, in the classic orange dot-matrix look, for anyone in the room to see, guests included; then the wall goes back to its main page, or sooner if Phil says back. Use it when Phil asks to see a station's board, such as show me the board for a station. It reads the board first: the reply gives shown (the code), name (the station's name as National Rail's board gives it: if it isn't the station he asked for, say so), trains (how many are on it) and seconds. It changes nothing else. Fails with a 400 (and names, his own station names) for something that isn't a three-letter code or one of his names, a 502 when National Rail didn't answer (nothing is put up), a 403 while guests are here and the page is private, and a 404 while station boards (STATION_BOARDS) or the wall's Preact pages (WALL_PREACT) are switched off.`,
 };
-
-function asText(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
-}
 
 export function stationBoardPath(station: string): string {
   return `/stations/board?station=${encodeURIComponent(station)}`;

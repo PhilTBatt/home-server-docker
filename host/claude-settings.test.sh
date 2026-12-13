@@ -53,5 +53,7 @@ check "send_to_phone sits in the ask list and nowhere else, so Claude Code asks 
 
 check "get_wrapped isn't allowed ahead, so Claude Code asks before reading Phil's year, with its places when MCP_PLACES is on" "0" "$(count '"mcp__hub__get_wrapped"')"
 
+check "update_container, save_room_layout, party_skip_vote, party_playing, show_on_map and clear_map sit in the ask list, so Claude Code asks every time, and nowhere else" "6 6" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -E '"mcp__hub__(update_container|save_room_layout|party_skip_vote|party_playing|show_on_map|clear_map)"') $(grep -c -E '"mcp__hub__(update_container|save_room_layout|party_skip_vote|party_playing|show_on_map|clear_map)"' <<< "$settings")"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
