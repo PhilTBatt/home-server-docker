@@ -5,7 +5,8 @@ import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import { nextPage, notSwiped } from "../wand/wand.js";
-import { folderIds, homeOf } from "./folders.js";
+import { createBuiltPages } from "./built.js";
+import { createFolderPick, folderIds, guessedHome, homeOf } from "./folders.js";
 import { atTheTop, folderOrder, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { cardOnlyPages, pageShownMs, wallFolders, wallPages } from "./pages.js";
 import { createJarvisDesk } from "./jarvis.js";
@@ -27,8 +28,14 @@ async function hubWith(more: Record<string, string> = {}) {
   const opens: string[] = [];
   for (const page of wallPages) if (!notSwiped.includes(page.id) && (await open(page.id)).statusCode === 200) opens.push(page.id);
   await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "wand" } });
-  return { app, modes, move, open, opens, canShow: (id: string) => opens.includes(id) };
+  const canShow = (id: string) => opens.includes(id);
+  const inFolderOf = (id: string) => folderOrder(homeOf(id)?.folder ?? "").filter((one) => one !== "pages" && canShow(one));
+  const onWall = async () => (await app.inject({ url: "/wall/jarvis", headers: hub })).json().page?.id ?? null;
+  return { app, modes, move, open, opens, canShow, inFolderOf, onWall };
 }
+
+const foldersEitherWay: readonly Record<string, string>[] = [{}, { WALL_FOLDERS: "on" }];
+const walkedOnto = (id: string) => id !== "pages" && !notSwiped.includes(id) && !cardOnlyPages.includes(id);
 
 test("each move names a phrase, a body is exactly a move and who it's by, and every page on the wall has a folder to go up to", () => {
   assert.deepEqual(moves, ["next", "previous", "up", "close"]);
@@ -55,25 +62,27 @@ test("left and right walk the pages of the open page's folder in the folder's ow
   const day = wallFolders[0];
   const order = folderOrder(day.id);
   assert.ok(order.length >= 4 && order.every((id) => homeOf(id)?.folder === day.id));
+  assert.deepEqual(order, day.sections.flatMap((section) => section.ids), "the folder's own order is its sections, one after another");
+  assert.notDeepEqual(order, wallPages.map((page) => page.id).filter((id) => order.includes(id)), "which is not the order the pages are listed in");
   const all = () => true;
-  assert.equal(sideTarget({ open: order[0], folder: null }, "next", true, all), order[1]);
-  assert.equal(sideTarget({ open: order[1], folder: null }, "previous", true, all), order[0]);
-  assert.equal(sideTarget({ open: order[0], folder: null }, "previous", true, all), order[order.length - 1], "wraps at the start");
-  assert.equal(sideTarget({ open: order[order.length - 1], folder: null }, "next", true, all), order[0], "and at the end");
-  assert.equal(sideTarget({ open: order[0], folder: null }, "next", true, (id) => id !== order[1]), order[2], "a page that can't be shown is stepped over");
-  assert.equal(sideTarget({ open: order[1], folder: null }, "next", true, (id) => id !== order[1]), order[2], "the open page keeps its place even if it couldn't be opened again");
-  assert.equal(sideTarget({ open: order[0], folder: null }, "next", true, (id) => id === order[0]), null, "a folder with one page that can be shown has nothing beside it");
+  assert.equal(sideTarget({ open: order[0], folder: null }, "next", all), order[1]);
+  assert.equal(sideTarget({ open: order[1], folder: null }, "previous", all), order[0]);
+  assert.equal(sideTarget({ open: order[0], folder: null }, "previous", all), order[order.length - 1], "wraps at the start");
+  assert.equal(sideTarget({ open: order[order.length - 1], folder: null }, "next", all), order[0], "and at the end");
+  assert.equal(sideTarget({ open: order[0], folder: null }, "next", (id) => id !== order[1]), order[2], "a page that can't be shown is stepped over");
+  assert.equal(sideTarget({ open: order[1], folder: null }, "next", (id) => id !== order[1]), order[2], "the open page keeps its place even if it couldn't be opened again");
+  assert.equal(sideTarget({ open: order[0], folder: null }, "next", (id) => id === order[0]), null, "a folder with one page that can be shown has nothing beside it");
   for (const folder of wallFolders) {
     const inside = folderOrder(folder.id).filter((id) => id !== "pages");
     for (const way of ["next", "previous"] as const) {
       if (inside.length === 1) {
-        assert.equal(sideTarget({ open: inside[0], folder: null }, way, true, all), null, `${folder.id} has one page, so nothing is beside it`);
+        assert.equal(sideTarget({ open: inside[0], folder: null }, way, all), null, `${folder.id} has one page, so nothing is beside it`);
         continue;
       }
       const walked: string[] = [];
       let at: string | null = inside[0];
       for (let step = 0; step < inside.length && at !== null; step += 1) {
-        at = sideTarget({ open: at, folder: null }, way, true, all);
+        at = sideTarget({ open: at, folder: null }, way, all);
         if (at !== null) walked.push(at);
       }
       assert.deepEqual([...walked].sort(), [...inside].sort(), `${way} from the first page of ${folder.id} visits every page in it once and comes back round`);
@@ -81,16 +90,61 @@ test("left and right walk the pages of the open page's folder in the folder's ow
     }
   }
   assert.ok(folderOrder("folderjarvis").includes("pages"), "one folder lists the map of every page as a member");
-  assert.equal(sideTarget({ open: "today", folder: null }, "next", true, all) === "pages" || sideTarget({ open: "mum", folder: null }, "next", true, all) === "pages", false, "which is a level up, not a page beside the others, so a sideways move never lands on it");
-  assert.equal(sideTarget({ open: "pages", folder: folderIds[0] }, "next", true, all), folderIds[1], "at a folder, left and right are the folders beside it");
-  assert.equal(sideTarget({ open: "pages", folder: folderIds[0] }, "previous", true, all), folderIds[folderIds.length - 1]);
-  assert.equal(sideTarget({ open: "pages", folder: null }, "next", true, all), null, "every page is one thing: nothing beside it");
+  assert.equal(sideTarget({ open: "today", folder: null }, "next", all) === "pages" || sideTarget({ open: "mum", folder: null }, "next", all) === "pages", false, "which is a level up, not a page beside the others, so a sideways move never lands on it");
+  assert.equal(sideTarget({ open: "pages", folder: folderIds[0] }, "next", all), folderIds[1], "at a folder, left and right are the folders beside it");
+  assert.equal(sideTarget({ open: "pages", folder: folderIds[0] }, "previous", all), folderIds[folderIds.length - 1]);
+  assert.equal(sideTarget({ open: "pages", folder: null }, "next", all), null, "every page is one thing: nothing beside it");
+  assert.equal(sideTarget({ open: "pages", folder: null }, "previous", all), null);
   const firstPages = wallPages.map((page) => page.id).filter((id) => !notSwiped.includes(id));
   const shown = (id: string) => !notSwiped.includes(id);
-  assert.equal(sideTarget({ open: null, folder: null }, "next", true, shown), firstPages[0], "with nothing open, the first page the touch swipe would open");
-  assert.equal(sideTarget({ open: null, folder: null }, "previous", true, shown), firstPages[firstPages.length - 1]);
-  for (const open of [firstPages[0], firstPages[3], firstPages[firstPages.length - 1]]) for (const way of ["next", "previous"] as const) assert.equal(sideTarget({ open, folder: null }, way, false, shown), nextPage(open, way === "next" ? "next" : "back", shown), "with folders off it's the touch swipe's order exactly");
-  assert.equal(sideTarget({ open: firstPages[0], folder: null }, "next", false, (id) => id === firstPages[0]), null);
+  assert.equal(sideTarget({ open: null, folder: null }, "next", shown), firstPages[0], "with nothing open, the first page the touch swipe would open");
+  assert.equal(sideTarget({ open: null, folder: null }, "previous", shown), firstPages[firstPages.length - 1]);
+  assert.equal(sideTarget({ open: null, folder: null }, "next", () => false), null, "and nothing at all when no page can be shown");
+});
+
+test("from any page the walk never leaves that page's folder, never lands on a page that can't be shown and never counts one", () => {
+  for (const folder of wallFolders) {
+    const inside = folderOrder(folder.id).filter((id) => id !== "pages");
+    const shownHere = inside.filter((_, at) => at % 2 === 0);
+    const can = (id: string) => shownHere.includes(id);
+    for (const start of shownHere) {
+      const from = shownHere.indexOf(start);
+      const round: (string | null)[] = [];
+      let at: string | null = start;
+      for (let step = 0; step < shownHere.length && at !== null; step += 1) {
+        at = sideTarget({ open: at, folder: null }, "next", can);
+        round.push(at);
+      }
+      assert.deepEqual(round, shownHere.length === 1 ? [null] : [...shownHere.slice(from + 1), ...shownHere.slice(0, from + 1)], `${folder.id} from ${start}: only the pages that can be shown, in the folder's order, then round to the start`);
+      const back = sideTarget({ open: start, folder: null }, "previous", can);
+      assert.equal(back, shownHere.length === 1 ? null : shownHere[(from - 1 + shownHere.length) % shownHere.length]);
+    }
+  }
+  const first = wallPages.map((page) => page.id).filter(walkedOnto)[0];
+  const itsFolder = folderOrder(homeOf(first)?.folder ?? "");
+  assert.notEqual(nextPage(first, "next", walkedOnto), sideTarget({ open: first, folder: null }, "next", walkedOnto), "the touch swipe's next page is another folder's here, so this isn't the touch swipe's order");
+  assert.ok(!itsFolder.includes(nextPage(first, "next", walkedOnto) ?? ""));
+});
+
+test("the edges of the walk: a page with no folder counts as last in the folder the map of maps files it under, and an open kept or card-only page keeps its place but is never walked onto", () => {
+  const all = () => true;
+  const guessed = folderOrder(guessedHome.folder);
+  assert.equal(homeOf("not-a-page"), null);
+  assert.equal(sideTarget({ open: "not-a-page", folder: null }, "next", all), guessed[0], "next from the end of that folder wraps to its first page");
+  assert.equal(sideTarget({ open: "not-a-page", folder: null }, "previous", all), guessed[guessed.length - 1], "and previous is its last listed page");
+  assert.deepEqual([upTarget({ open: "not-a-page", folder: null }, true), upTarget({ open: "not-a-page", folder: null }, false)], [guessedHome.folder, "pages"]);
+  for (const open of [...notSwiped, ...cardOnlyPages]) {
+    const home = homeOf(open)?.folder ?? "";
+    assert.equal(home, "folderjarvis", `${open} is in the Jarvis folder`);
+    const order = folderOrder(home);
+    const at = order.indexOf(open);
+    const others = [...order.slice(at + 1), ...order.slice(0, at)].filter(walkedOnto);
+    assert.ok(others.length >= 2);
+    assert.equal(sideTarget({ open, folder: null }, "next", walkedOnto), others[0], `next from ${open}`);
+    assert.equal(sideTarget({ open, folder: null }, "previous", walkedOnto), others[others.length - 1], `previous from ${open}`);
+    assert.deepEqual([upTarget({ open, folder: null }, true), upTarget({ open, folder: null }, false)], [home, "pages"]);
+    for (const start of others) for (const way of ["next", "previous"] as const) assert.notEqual(sideTarget({ open: start, folder: null }, way, walkedOnto), open, `${way} from ${start} never lands on ${open}`);
+  }
 });
 
 test("WALL_TRACKPAD is left out unless on and needs WALL; off, the route is a 404 and the phone isn't told of it", async () => {
@@ -130,18 +184,49 @@ test("the phone, the hub's token and Jarvis's token move the wall; the wall's ow
   await app.close();
 });
 
-test("the route with folders off: next and previous open what the touch swipe would, and up opens every page, then says it's the top", async () => {
-  const { app, move, open, opens, canShow } = await hubWith();
+test("left and right go round the open page's folder and no further, whether folders are on or off, and a folder with one page has nothing beside it", async () => {
+  for (const more of foldersEitherWay) {
+    const { app, move, open, opens, canShow, inFolderOf, onWall } = await hubWith(more);
+    const said = JSON.stringify(more);
+    const page = opens.find(walkedOnto) ?? "";
+    const inFolder = inFolderOf(page);
+    const from = inFolder.indexOf(page);
+    assert.ok(inFolder.length >= 3 && opens.some((id) => walkedOnto(id) && !inFolder.includes(id)), `${said}: a folder of at least three, and pages outside it`);
+    assert.ok(!inFolder.includes(nextPage(page, "next", canShow) ?? ""), `${said}: the touch swipe's next page is in another folder`);
+    await open(page);
+    const round: string[] = [];
+    for (let step = 0; step < inFolder.length; step += 1) round.push((await move("next")).json().open);
+    assert.deepEqual(round, [...inFolder.slice(from + 1), ...inFolder.slice(0, from + 1)], `${said}: next goes round the folder in its own order and comes back to where it started`);
+    const before = await move("previous", { cookies: phone });
+    assert.deepEqual([before.statusCode, before.json().open, before.json().phrase, before.json().title], [200, inFolder[(from - 1 + inFolder.length) % inFolder.length], "show-back", wallPages.find((one) => one.id === before.json().open)?.title], `${said}: previous wraps the other way`);
+    const alone = opens.find((id) => walkedOnto(id) && inFolderOf(id).length === 1) ?? "";
+    assert.equal(inFolderOf(alone).length, 1, `${said}: one folder has a single page that opens`);
+    await open(alone);
+    for (const way of ["next", "previous"]) {
+      const none = await move(way);
+      assert.deepEqual([none.statusCode, none.json()], [409, nothingBeside], `${said}: ${way} from ${alone}`);
+    }
+    assert.equal(await onWall(), alone, `${said}: and the page stayed up`);
+    for (const id of cardOnlyPages) assert.ok(!opens.includes(id), `${id} is never walked onto`);
+    await app.close();
+  }
+});
+
+test("the route with folders off: with nothing open next opens the touch swipe's first page, up opens every page, where left and right find nothing, then says it's the top", async () => {
+  const { app, move, open, opens, onWall } = await hubWith();
   const first = await move("next");
   assert.deepEqual([first.statusCode, first.json().open, first.json().phrase, first.json().title], [200, opens[0], "show-next", wallPages.find((page) => page.id === opens[0])?.title]);
-  assert.equal((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page.id, opens[0]);
-  assert.equal((await move("next")).json().open, nextPage(opens[0], "next", canShow));
-  assert.equal((await move("previous")).json().open, opens[0]);
-  assert.equal((await move("previous", { cookies: phone })).json().open, opens[opens.length - 1], "wrapping, as the swipe does");
-  for (const id of cardOnlyPages) assert.ok(!opens.includes(id), `${id} is never walked onto`);
+  assert.equal(await onWall(), opens[0]);
+  await move("close");
+  assert.equal((await move("previous")).json().open, opens[opens.length - 1], "and previous the last, as the swipe does");
   await open(opens[2]);
   const up = await move("up");
   assert.deepEqual([up.statusCode, up.json().open, up.json().phrase], [200, "pages", "up-a-level"]);
+  for (const way of ["next", "previous"]) {
+    const side = await move(way);
+    assert.deepEqual([side.statusCode, side.json()], [409, nothingBeside], `${way} at the list of every page`);
+  }
+  assert.equal(await onWall(), "pages", "the list of every page stayed up");
   const top = await move("up");
   assert.deepEqual([top.statusCode, top.json()], [409, atTheTop]);
   await app.close();
@@ -172,30 +257,48 @@ test("the route with folders on: up from a page opens its folder, then every pag
   await app.close();
 });
 
-test("in guest mode a private page is stepped over, and going up to a private list of pages is refused as opening it would be", async () => {
+test("in guest mode a private page is stepped over and not counted, whether folders are on or off, and going up to a private list of pages is refused as opening it would be", async () => {
   const bare = await hubWith();
-  const [first, second, third] = bare.opens;
+  const [first, second, third] = bare.inFolderOf(bare.opens.find(walkedOnto) ?? "");
+  const pair = bare.inFolderOf(bare.opens.find((id) => walkedOnto(id) && bare.inFolderOf(id).length === 2) ?? "");
   await bare.app.close();
-  const { app, modes, move, open } = await hubWith({ WALL_PRIVATE_PAGES: `${second},pages` });
-  await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
-  await open(first);
-  assert.equal((await move("next")).json().open, third, "the private one is skipped");
-  const up = await move("up");
-  assert.deepEqual([up.statusCode, up.json()], [403, privateInGuest]);
-  await app.close();
+  assert.ok(third !== undefined && pair.length === 2, "a folder of three or more and a folder of two");
+  for (const more of foldersEitherWay) {
+    const { app, modes, move, open, onWall } = await hubWith({ ...more, WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });
+    const said = JSON.stringify(more);
+    await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+    await open(first);
+    assert.equal((await move("next")).json().open, third, `${said}: the private one is skipped`);
+    assert.equal((await move("previous")).json().open, first, `${said}: both ways`);
+    await open(pair[0]);
+    for (const way of ["next", "previous"]) {
+      const none = await move(way);
+      assert.deepEqual([none.statusCode, none.json()], [409, nothingBeside], `${said}: the private page isn't counted, so ${way} from the one page left finds nothing`);
+    }
+    assert.equal(await onWall(), pair[0]);
+    const up = await move("up");
+    assert.deepEqual([up.statusCode, up.json()], [403, privateInGuest], said);
+    await app.close();
+  }
 });
 
-test("while a slideshow runs, next and previous step the show, as the phrases they're tied to do, and don't take it over", async () => {
-  const { app, move } = await hubWith({ WALL_PREACT: "on", WALL_PAGE_SETS: "on" });
-  const started = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { sets: ["visual"], by: "words" } });
-  assert.equal(started.statusCode, 200);
-  const before = (await app.inject({ url: "/wall/sets", headers: hub })).json().show;
-  const stepped = await move("next");
-  assert.equal(stepped.statusCode, 200);
-  assert.deepEqual([stepped.json().move, stepped.json().phrase, "show" in stepped.json() || stepped.json().ended === true, "open" in stepped.json()], ["next", "show-next", true, false]);
-  const after = (await app.inject({ url: "/wall/sets", headers: hub })).json().show;
-  assert.ok(after === null || after.at !== before.at || JSON.stringify(after) !== JSON.stringify(before), "the show moved on");
-  await app.close();
+test("while a slideshow runs, next and previous step the show, as the phrases they're tied to do, and don't take it over, whether folders are on or off", async () => {
+  for (const more of foldersEitherWay) {
+    const { app, move } = await hubWith({ ...more, WALL_PREACT: "on", WALL_PAGE_SETS: "on" });
+    const said = JSON.stringify(more);
+    const started = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { sets: ["visual"], by: "words" } });
+    assert.equal(started.statusCode, 200, said);
+    for (const way of ["next", "previous"]) {
+      const before = (await app.inject({ url: "/wall/sets", headers: hub })).json().show;
+      assert.ok(before !== null, `${said}: the show is running before ${way}`);
+      const stepped = await move(way);
+      assert.equal(stepped.statusCode, 200);
+      assert.deepEqual([stepped.json().move, stepped.json().phrase, "show" in stepped.json() || stepped.json().ended === true, "open" in stepped.json()], [way, movePhrases[way as "next" | "previous"], true, false], said);
+      const after = (await app.inject({ url: "/wall/sets", headers: hub })).json().show;
+      assert.ok(after === null || after.at !== before.at || JSON.stringify(after) !== JSON.stringify(before), `${said}: the show moved on ${way}`);
+    }
+    await app.close();
+  }
 });
 
 test("the route checks who's asking for itself, and a page that's had its time on the wall no longer counts as open", async () => {
@@ -232,27 +335,51 @@ test("the route checks who's asking for itself, and a page that's had its time o
   await app.close();
 });
 
-test("a walk all the way round never lands on a kept page's holder or a card-only page, and a private page left open when guest mode starts counts as nothing open", async () => {
-  const config = readConfig({ ...env, WALL_PRIVATE_PAGES: "server" });
-  const clock = { at: 1_000_000 };
-  const mode: { now: string | null } = { now: null };
-  const desk = createJarvisDesk();
-  const app = Fastify();
-  app.decorateRequest("caller", "hub");
-  const details = Object.fromEntries(wallPages.map((page) => [page.id, async () => ({})]));
-  app.register(wallRoutes, { prefix: "/wall", features: config.features, settings: config.wall, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails: details });
-  await app.ready();
-  const move = (what: string) => app.inject({ method: "POST", url: "/wall/page/move", payload: { move: what, by: "wand" } });
-  const landed: string[] = [];
-  for (let step = 0; step < wallPages.length + 2; step += 1) landed.push((await move("next")).json().open);
-  assert.ok(new Set(landed).size >= wallPages.length - notSwiped.length - cardOnlyPages.length - 1, `${new Set(landed).size} pages walked`);
-  for (const never of [...notSwiped, ...cardOnlyPages]) assert.ok(!landed.includes(never), `${never} is never walked onto`);
-  assert.equal(landed[0], landed[new Set(landed).size], "and it comes back round to the first");
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "server", by: "wand" } })).statusCode, 200);
-  mode.now = "guest";
-  const up = await move("up");
-  assert.deepEqual([up.statusCode, up.json()], [409, nothingOpen], "the private page still on the desk is as good as closed to a guest");
-  const next = (await move("next")).json().open;
-  assert.notEqual(next, "server");
-  await app.close();
+test("a walk round every folder never lands on a kept page's holder, a card-only page or the map of every page, whether folders are on or off; an open kept page is in the Jarvis folder; and a private page left open when guest mode starts counts as nothing open", async () => {
+  for (const foldersOn of [false, true]) {
+    const config = readConfig({ ...env, WALL_PRIVATE_PAGES: "server" });
+    const clock = { at: 1_000_000 };
+    const mode: { now: string | null } = { now: null };
+    const desk = createJarvisDesk();
+    const built = createBuiltPages({ file: "/nowhere/built.json", save: async () => {} });
+    built.show({ title: "Earlier", cards: ["train", "weather"] });
+    const kept = await built.keep(new Date(clock.at));
+    assert.ok("kept" in kept);
+    const app = Fastify();
+    app.decorateRequest("caller", "hub");
+    const details = Object.fromEntries(wallPages.map((page) => [page.id, async () => ({})]));
+    app.register(wallRoutes, { prefix: "/wall", features: config.features, settings: config.wall, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails: details, built, ...(foldersOn ? { folders: createFolderPick() } : {}) });
+    await app.ready();
+    const said = foldersOn ? "folders on" : "folders off";
+    const move = (what: string) => app.inject({ method: "POST", url: "/wall/page/move", payload: { move: what, by: "wand" } });
+    const open = (page: string) => app.inject({ method: "POST", url: "/wall/page", payload: { page, by: "wand" } });
+    const landed: string[] = [];
+    for (const folder of wallFolders) {
+      const inside = folderOrder(folder.id).filter(walkedOnto);
+      assert.equal((await open(inside[0])).statusCode, 200);
+      const round: string[] = [];
+      for (let step = 0; step < inside.length; step += 1) {
+        const reply = await move("next");
+        if (reply.statusCode === 200) round.push(reply.json().open);
+        else assert.deepEqual([inside.length, reply.statusCode, reply.json()], [1, 409, nothingBeside], `${said}: ${folder.id}`);
+      }
+      assert.deepEqual(round, inside.length === 1 ? [] : [...inside.slice(1), inside[0]], `${said}: next goes round ${folder.id} and comes back to its first page`);
+      landed.push(...inside);
+    }
+    assert.equal(new Set(landed).size, wallPages.length - notSwiped.length - cardOnlyPages.length - 1, `${said}: every page that's walked onto is in one folder's round`);
+    for (const never of [...notSwiped, ...cardOnlyPages, "pages"]) assert.ok(!landed.includes(never), `${never} is never walked onto`);
+    const jarvisPages = folderOrder("folderjarvis").filter(walkedOnto);
+    assert.deepEqual([(await open(kept.kept.id)).json().open, (await move("next")).json().open], [kept.kept.id, jarvisPages[0]], `${said}: next from a kept page wraps to the Jarvis folder's first page`);
+    await open(kept.kept.id);
+    assert.equal((await move("previous")).json().open, jarvisPages[jarvisPages.length - 1], `${said}: and previous is the last page that's walked onto there`);
+    await open(kept.kept.id);
+    assert.equal((await move("up")).json().open, foldersOn ? "folderjarvis" : "pages", `${said}: up from a kept page`);
+    assert.equal((await open("server")).statusCode, 200);
+    mode.now = "guest";
+    const up = await move("up");
+    assert.deepEqual([up.statusCode, up.json()], [409, nothingOpen], "the private page still on the desk is as good as closed to a guest");
+    const next = (await move("next")).json().open;
+    assert.notEqual(next, "server");
+    await app.close();
+  }
 });

@@ -333,7 +333,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const level = { open, folder: open === "pages" ? (options.folders?.opened(view.opens) ?? null) : null };
     const foldersOn = options.folders !== undefined;
     const canShow = (id: string) => !notSwiped.includes(id) && !cardOnlyPages.includes(id) && !switchedOffPage(id) && !hidden(id);
-    const target = asked.move === "up" ? upTarget(level, foldersOn) : sideTarget(level, asked.move, foldersOn, canShow);
+    const target = asked.move === "up" ? upTarget(level, foldersOn) : sideTarget(level, asked.move, canShow);
     if (target === "nothing") return reply.code(409).send(nothingOpen);
     if (target === "top") return reply.code(409).send(atTheTop);
     if (target === null) return reply.code(409).send(nothingBeside);

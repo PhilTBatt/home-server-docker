@@ -36,11 +36,8 @@ export function folderOrder(folder: string): string[] {
   return (wallFolders.find((one) => one.id === folder)?.sections ?? []).flatMap((section) => section.ids);
 }
 
-export function sideTarget(level: Level, way: "next" | "previous", foldersOn: boolean, canShow: (id: string) => boolean): string | null {
-  if (!foldersOn || level.open === null) {
-    const found = nextPage(level.open, way === "next" ? "next" : "back", canShow);
-    return found === level.open ? null : found;
-  }
+export function sideTarget(level: Level, way: "next" | "previous", canShow: (id: string) => boolean): string | null {
+  if (level.open === null) return nextPage(null, way === "next" ? "next" : "back", canShow);
   if (level.open === "pages") return level.folder === null ? null : beside(folderIds, level.folder, way);
   const home = homeOf(level.open) ?? guessedHome;
   return beside(folderOrder(home.folder).filter((id) => id !== "pages" && (id === level.open || canShow(id))), level.open, way);
