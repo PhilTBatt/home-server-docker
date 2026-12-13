@@ -19,7 +19,7 @@ export type Refused = { ok: false; error: string; gone?: true };
 
 export type Current = { id: number; by: By; claimed: boolean };
 
-export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean; textKeptMs?: number };
+export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean; textKeptMs?: number; slowTextMs?: number };
 
 export type Ears = {
   view(): EarsView;
@@ -36,6 +36,7 @@ export type Ears = {
   stopping(): boolean;
   guests(on: boolean): void;
   guestsOn(): boolean;
+  trouble(): string | null;
 };
 
 export const startsMuted = "ears starts muted after every start, and waits to be unmuted";
@@ -90,6 +91,11 @@ export const cancelledBeforeText = "it was cancelled before it was turned into t
 export const clearedByMute = "it was cleared by a mute";
 export const clearedByCancel = "it was cancelled after it was turned into text, so it was cleared";
 export const textKeptMs = 30_000;
+export const slowTextMs = 10_000;
+
+export function slowText(ms: number): string {
+  return `Whisper has taken over ${secondsText(ms)} on the last recording, and ears can't hear you until it answers or gives up`;
+}
 
 export function clearedLater(ms: number): string {
   return `it was cleared ${secondsText(ms)} after it was turned into text, since ears doesn't keep what it heard`;
@@ -138,6 +144,7 @@ export function createEars(deps: EarsDeps): Ears {
   let claimTimer: ReturnType<typeof setTimeout> | null = null;
   let muteSelf: (why: string) => Promise<void> = async () => {};
   let guests = false;
+  let slow = false;
   const ids = new WeakMap<Recording, number>();
   const changed = () => deps.changed?.();
   const now = deps.now ?? (() => performance.now());
@@ -185,6 +192,7 @@ export function createEars(deps: EarsDeps): Ears {
     changed();
     const calledOff = new AbortController();
     const by = lastBy;
+    const slowAfter = deps.slowTextMs ?? slowTextMs;
     const done = (async () => {
       try {
         if (deps.voice !== undefined) {
@@ -201,6 +209,13 @@ export function createEars(deps: EarsDeps): Ears {
             return;
           }
         }
+        const slowTimer = setTimeout(() => {
+          if (working?.calledOff !== calledOff) return;
+          slow = true;
+          deps.log(`Whisper is slow: over ${secondsText(slowAfter)} on a recording of ${secondsText(heard.seconds * 1000)}, and still going.`);
+          changed();
+        }, slowAfter);
+        slowTimer.unref();
         const began = now();
         const text = await orCalledOff(turn(stopped.sound, calledOff.signal), calledOff.signal);
         if (calledOff.signal.aborted) return;
@@ -223,6 +238,7 @@ export function createEars(deps: EarsDeps): Ears {
         heard.textProblem = problem(error);
         deps.log(`Couldn't turn it into text: ${heard.textProblem}.`);
       } finally {
+        slow = false;
         if (working?.calledOff === calledOff) {
           working = null;
           if (state === "working") state = "idle";
@@ -430,6 +446,7 @@ export function createEars(deps: EarsDeps): Ears {
       changed();
     },
     guestsOn: () => guests,
+    trouble: () => (slow ? slowText(deps.slowTextMs ?? slowTextMs) : null),
   };
   muteSelf = (why) => ears.mute(why);
   return ears;

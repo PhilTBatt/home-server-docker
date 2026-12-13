@@ -244,6 +244,13 @@ if [ "$1" = wake-report ]; then
     /^The wake word reached ears [0-9]+ ms after its own time\.$/ { add("behind", $6 + 0) }
     /^Heard the wake word, but too late to trust .* It came while Jarvis was speaking, so a cut-in was lost\.$/ { lostCut++ }
     /^Jarvis stopped speaking [0-9]+ ms after the cut-in\.$/ { add("quiet", $4 + 0) }
+    /^Turned into text in [0-9.]+ seconds?\.$/ { add("whisper", $5 * 1000) }
+    /^Whisper is slow: over / { slowText++ }
+    /^Couldn.t turn it into text: Whisper took longer than / { gaveUpText++ }
+    /^The microphone has gone quiet: / { micQuiet++ }
+    /^Opening the microphone again \(try / { micOpened++ }
+    /^Opening the microphone again [0-9]+ times didn.t / { micGaveUp++ }
+    /^The microphone is sending sound again, after [0-9.]+ seconds? of none\.$/ { micBack++; if ($8 + 0 > micLongest) micLongest = $8 + 0 }
     function sort(k, which, count,   i, j, value) {
       for (i = 1; i <= count; i++) {
         value = which == "first" ? first[k, i] : which == "amount" ? amount[k, i] : pause[k, i]
@@ -301,6 +308,8 @@ if [ "$1" = wake-report ]; then
       printf "- Follow-up windows: %d. Of them: no speech in time, %d; %s\n", started["follow"], quiet["follow"], outcomes("follow")
       printf "- Talk-button recordings: %d, and %d that failed to start. A chat took %d, and no chat took %d in time. Of them: no speech in time, so not sent to Whisper, %d; %s\n", started["button"], unpressed, pressTaken, untaken["button"], quiet["button"], outcomes("button")
       printf "- Other recordings (/talk, or ask.js start): %d. Of them: %s\n", started["other"], outcomes("other")
+      if (held["whisper"] + slowText + gaveUpText > 0) printf "- Whisper: turned %d recordings into text, in %s. Slow (over 10 seconds, and ears hears nothing meanwhile): %d. Given up at its limit: %d.\n", held["whisper"], spread("whisper"), slowText, gaveUpText
+      if (micQuiet > 0) printf "- The microphone went quiet while it was open: %d times, and sound came back %d times (after %.1f seconds at the longest). Ears opened it again %d times, and gave up doing that %d times.\n", micQuiet, micBack, micLongest, micOpened, micGaveUp
       print speech("wake", "wake recordings")
       print speech("follow", "follow-up windows")
       print speech("button", "talk-button recordings")

@@ -9,6 +9,10 @@ export type ToText = (sound: Uint8Array, signal: AbortSignal) => Promise<string>
 
 export type WhisperOptions = { host?: string; port?: number; limitMs?: number };
 
+export function whisperOptions(config: { whisperLimitMs?: number }): WhisperOptions {
+  return config.whisperLimitMs === undefined ? {} : { limitMs: config.whisperLimitMs };
+}
+
 export function whisperText(options: WhisperOptions = {}): ToText {
   const host = options.host ?? whisperHost;
   const port = options.port ?? whisperPort;

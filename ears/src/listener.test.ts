@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { EarsState } from "./ears.js";
 import { frameBytes, frameLevel } from "./levels.js";
-import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpanMs, checkSpeechMs, createListener, createRecent, cutInMs, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
+import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpanMs, checkSpeechMs, createListener, createRecent, cutInMs, howToRestart, micGaveUpProblem, micQuietMs, micQuietProblem, micReopeningProblem, micReopens, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { Detector } from "./silero.js";
 import type { By, Tap } from "./tap.js";
@@ -1982,4 +1982,137 @@ test("the sound from while Jarvis speaks is kept for the check only with cut-ins
     listener.release("aa");
     await listener.close();
   }
+});
+
+const backLine = /^The microphone is sending sound again, after [0-9.]+ seconds? of none\.$/;
+
+test("a microphone that stays open but sends no sound is a problem a waiting chat is told of, said once, and it clears when sound comes back", { timeout: 10_000 }, async () => {
+  assert.deepEqual([micQuietMs, micReopens, howToRestart], [5000, 3, "bash host/ears.sh stop, then start, then unmute"]);
+  assert.equal(micQuietProblem(micQuietMs), "the microphone has sent no sound for 5 seconds, so ears can't hear you. If it stays like this, run bash host/ears.sh stop, then start, then unmute");
+  for (const text of [micQuietProblem(micQuietMs), micReopeningProblem(micQuietMs, 3), micGaveUpProblem]) assert.ok(text.length <= 200, `Jarvis cuts a problem at 200 characters: ${text.length}`);
+  const { listener, connected, streams, sound, lines, failed, changes } = setUp({ micQuietMs: 60 });
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20));
+  assert.equal(listener.view().problem, null);
+  const before = changes();
+  await until(() => listener.view().problem !== null, 8_000);
+  assert.equal(listener.view().problem, micQuietProblem(60));
+  assert.ok(changes() > before, "a waiting chat hears of it");
+  await pause(150);
+  assert.equal(lines.filter((line) => line === "The microphone has gone quiet: no sound for 0.1 seconds while it's open.").length, 1);
+  assert.deepEqual([streams.length, streams[0].stopped.length, failed.length, listener.view().micReopen], [1, 0, 0, undefined], "it's only said: the microphone is left as it is");
+  const told = changes();
+  streams[0].onSound(sound(20));
+  assert.equal(listener.view().problem, null);
+  assert.match(lines.at(-1) ?? "", backLine);
+  assert.ok(changes() > told);
+  await until(() => listener.view().problem !== null, 8_000);
+  assert.equal(lines.filter((line) => line.startsWith("The microphone has gone quiet")).length, 2, "and a second time is said again");
+  await listener.close();
+});
+
+test("a microphone that's closed because nobody is listening takes its problem with it, and one that never sent a sound is caught too", { timeout: 10_000 }, async () => {
+  const { listener, connected, streams, lines } = setUp({ micQuietMs: 40, presenceMs: 150 });
+  const done = listener.waiting();
+  await connected(1);
+  await until(() => listener.view().problem === micQuietProblem(40), 8_000);
+  done();
+  await until(() => streams[0].stopped.length === 1, 8_000);
+  assert.equal(listener.view().problem, null);
+  assert.equal(lines.some((line) => backLine.test(line)), false, "no sound came back, so it isn't said that it did");
+  await listener.close();
+});
+
+test("a quiet microphone is said before a wake-word server that can't be reached, and neither clears the other", { timeout: 10_000 }, async () => {
+  const { listener, streams, sound, earsState } = setUp({ failConnects: 99, micQuietMs: 60, retryMs: 5_000 });
+  listener.waiting();
+  await until(() => listener.view().problem !== null, 8_000);
+  const serverProblem = listener.view().problem;
+  assert.match(serverProblem ?? "", /^the wake-word server can't be reached/);
+  earsState.state = "recording";
+  listener.tap("push");
+  await until(() => streams.length === 1);
+  await until(() => listener.view().problem === micQuietProblem(60), 8_000);
+  streams[0].onSound(sound(20));
+  assert.equal(listener.view().problem, serverProblem);
+  earsState.state = "idle";
+  await listener.close();
+});
+
+test("with reopening on, a quiet microphone is closed and opened again, three times at most until sound comes back, saying each try", { timeout: 20_000 }, async () => {
+  const { listener, connected, streams, sound, lines, failed } = setUp({ micQuietMs: 60, micReopen: true });
+  assert.equal(listener.view().micReopen, true);
+  listener.waiting();
+  await connected(1);
+  await until(() => streams.length === 2, 8_000);
+  assert.equal(listener.view().problem, micReopeningProblem(60, 1));
+  assert.deepEqual(streams[0].stopped, ["it sent no sound for 0.1 seconds, so ears is opening it again"]);
+  await until(() => listener.view().problem === micGaveUpProblem, 15_000);
+  assert.equal(streams.length, 4);
+  await pause(300);
+  assert.equal(streams.length, 4, "it stops at three, so it can't go round for ever");
+  assert.deepEqual(lines.filter((line) => line.startsWith("Opening the microphone again")), ["Opening the microphone again (try 1 of 3).", "Opening the microphone again (try 2 of 3).", "Opening the microphone again (try 3 of 3).", "Opening the microphone again 3 times didn't bring the sound back, so ears has stopped trying."]);
+  assert.equal(lines.filter((line) => line.startsWith("The microphone has gone quiet")).length, 1);
+  assert.equal(failed.length, 0, "ears itself isn't failed by it");
+  streams[2].onSound(sound(20));
+  assert.equal(listener.view().problem, micGaveUpProblem, "sound from a microphone already closed doesn't count");
+  streams[3].onSound(sound(20));
+  assert.equal(listener.view().problem, null);
+  assert.match(lines.at(-1) ?? "", backLine);
+  await until(() => streams.length === 5, 8_000);
+  assert.equal(listener.view().problem, micReopeningProblem(60, 1), "once sound has come back it has its three tries again");
+  await listener.close();
+});
+
+test("a mute while a quiet microphone is still closing for another try takes its problem and its tries with it, so after it the tries start again at one", { timeout: 20_000 }, async () => {
+  const { listener, connected, streams, sound, lines, earsState } = setUp({ micQuietMs: 60, micReopen: true, slowStop: true });
+  listener.waiting();
+  await connected(1);
+  await until(() => streams[0].stopped.length === 1, 8_000);
+  assert.equal(listener.view().problem, micReopeningProblem(60, 1));
+  earsState.state = "muted";
+  listener.update();
+  assert.equal(listener.view().problem, null, "muted, it's no longer the microphone's problem");
+  streams[0].finish();
+  await pause(30);
+  assert.equal(streams.length, 1, "nothing is opened while muted");
+  earsState.state = "idle";
+  listener.update();
+  await connected(2);
+  await until(() => streams.length === 2, 8_000);
+  streams[1].onSound(sound(20));
+  assert.equal(lines.filter((line) => backLine.test(line)).length, 0, "the muted time isn't counted as the microphone being quiet");
+  await until(() => lines.filter((line) => line.startsWith("Opening the microphone again")).length === 2, 8_000);
+  assert.deepEqual(lines.filter((line) => line.startsWith("Opening the microphone again")), ["Opening the microphone again (try 1 of 3).", "Opening the microphone again (try 1 of 3)."]);
+  streams[1].finish();
+  await listener.close();
+});
+
+test("once ears has stopped opening a quiet microphone again, that's said once, however often it looks again", { timeout: 20_000 }, async () => {
+  const { listener, connected, streams, lines } = setUp({ micQuietMs: 60, micReopen: true });
+  listener.waiting();
+  await connected(1);
+  await until(() => listener.view().problem === micGaveUpProblem, 15_000);
+  for (let look = 0; look < 3; look++) listener.update();
+  await pause(150);
+  assert.equal(lines.filter((line) => line.startsWith("Opening the microphone again 3 times")).length, 1);
+  assert.equal(streams.length, 4);
+  await listener.close();
+});
+
+test("a quiet microphone that then ends by itself takes its problem with it, so the failure isn't hidden and sound after it isn't said to have come back", { timeout: 10_000 }, async () => {
+  const { listener, connected, streams, sound, lines, failed, earsState } = setUp({ micQuietMs: 60 });
+  listener.waiting();
+  await connected(1);
+  await until(() => listener.view().problem === micQuietProblem(60), 8_000);
+  streams[0].die("arecord exited");
+  await until(() => failed.length === 1, 8_000);
+  assert.equal(listener.view().problem, null);
+  earsState.state = "idle";
+  listener.update();
+  await until(() => streams.length === 2, 8_000);
+  streams[1].onSound(sound(20));
+  assert.equal(lines.some((line) => backLine.test(line)), false);
+  await listener.close();
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -208,4 +208,19 @@ test("cut-ins aren't checked unless EARS_INTERRUPT_CHECK says on, which needs th
   for (const check of [undefined, "off"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_NOISE_CHECK: check, EARS_INTERRUPT_CHECK: "on" }), { message: "EARS_INTERRUPT_CHECK is on, but it's the noise check that does the checking, so it needs EARS_NOISE_CHECK=on too. Set that, or set EARS_INTERRUPT_CHECK=off" });
   assert.equal(readInterruptCheck("on", true), true);
   assert.equal(readInterruptCheck(undefined, false), false);
+});
+
+test("the microphone isn't opened again by itself unless EARS_MIC_REOPEN says on, and anything else stops ears, saying what it must be", () => {
+  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal("micReopen" in readConfig({ EARS_TOKEN: token, EARS_MIC_REOPEN: value }), false, String(value));
+  assert.equal(readConfig({ EARS_TOKEN: token, EARS_MIC_REOPEN: " on " }).micReopen, true);
+  for (const value of ["ON", "yes", "true", "1", "3"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MIC_REOPEN: value }), { message: `EARS_MIC_REOPEN must be on or off, not "${value}"` }, value);
+  assert.deepEqual([readMicReopen("on"), readMicReopen(undefined)], [true, false]);
+});
+
+test("Whisper's limit is left at its usual minute unless EARS_WHISPER_LIMIT gives 5 to 60 seconds", () => {
+  assert.deepEqual(whisperLimits, { least: 5, most: 60 });
+  for (const value of [undefined, "", "  "]) assert.equal("whisperLimitMs" in readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }), false, String(value));
+  for (const [value, ms] of [["5", 5_000], [" 20 ", 20_000], ["60", 60_000]] as const) assert.equal(readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }).whisperLimitMs, ms, value);
+  for (const value of ["4", "61", "0", "020", "20s", "7.5", "-20", "off", "100"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_WHISPER_LIMIT: value }), { message: `EARS_WHISPER_LIMIT must be a whole number of seconds from 5 to 60, like 20, not "${value}"` }, value);
+  assert.deepEqual([readWhisperLimit("20"), readWhisperLimit(undefined)], [20_000, null]);
 });

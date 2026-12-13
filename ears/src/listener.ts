@@ -26,12 +26,30 @@ export const checkMs = 1_500;
 export const checkSpeechMs = 300;
 export const checkLimitMs = 1_000;
 export const checkSpanMs = 1_000;
+export const micQuietMs = 5_000;
+export const micReopens = 3;
+export const howToRestart = "bash host/ears.sh stop, then start, then unmute";
+
+function secondsOf(ms: number): string {
+  const value = Math.round(ms / 100) / 10;
+  return `${value} second${value === 1 ? "" : "s"}`;
+}
+
+export function micQuietProblem(ms: number): string {
+  return `the microphone has sent no sound for ${secondsOf(ms)}, so ears can't hear you. If it stays like this, run ${howToRestart}`;
+}
+
+export function micReopeningProblem(ms: number, attempt: number): string {
+  return `the microphone sent no sound for ${secondsOf(ms)}, so ears is opening it again (try ${attempt} of ${micReopens})`;
+}
+
+export const micGaveUpProblem = `the microphone sends no sound, and opening it again ${micReopens} times didn't bring it back, so ears can't hear you. Run ${howToRestart}`;
 
 const format = { rate: recordingRate, width: 2, channels: 1 };
 
 export type Interrupt = "off" | "wake" | "speech";
 
-export type WakeView = { on: boolean; listening: boolean; held: boolean; problem: string | null; late: { count: number; behindMs: number | null }; interrupt?: "wake" | "speech"; noise?: number; noiseRunMs?: number; interruptCheck?: true };
+export type WakeView = { on: boolean; listening: boolean; held: boolean; problem: string | null; late: { count: number; behindMs: number | null }; interrupt?: "wake" | "speech"; noise?: number; noiseRunMs?: number; interruptCheck?: true; micReopen?: true };
 
 export const wakeOff: WakeView = { on: false, listening: false, held: false, problem: null, late: { count: 0, behindMs: null } };
 
@@ -68,6 +86,8 @@ export type ListenerDeps = {
   loudness?: Loudness;
   sounds?: Sounds;
   recent?: (keep: number) => Recent;
+  micQuietMs?: number;
+  micReopen?: boolean;
 };
 
 export type Listener = {
@@ -176,6 +196,12 @@ export function createListener(deps: ListenerDeps): Listener {
   let heardBytes = 0;
   let cleanFrom = 0;
   let cutInAt: number | null = null;
+  const quietLimit = deps.micQuietMs ?? micQuietMs;
+  const reopening = deps.micReopen === true;
+  let soundAt = -Infinity;
+  let quietSince: number | null = null;
+  let micProblem: string | null = null;
+  let reopens = 0;
   let checking = false;
   let voiceAt = -Infinity;
   let levels: number[] = [];
@@ -205,6 +231,19 @@ export function createListener(deps: ListenerDeps): Listener {
     if (text === problem) return;
     problem = text;
     deps.log(`The wake word isn't working: ${text}.`);
+  };
+  const micForget = () => {
+    quietSince = null;
+    micProblem = null;
+    reopens = 0;
+  };
+  const micHeard = () => {
+    soundAt = now();
+    if (quietSince === null) return;
+    deps.log(`The microphone is sending sound again, after ${secondsOf(soundAt - quietSince)} of none.`);
+    micForget();
+    schedule();
+    deps.changed();
   };
   const forget = () => {
     loudFrames = 0;
@@ -450,13 +489,17 @@ export function createListener(deps: ListenerDeps): Listener {
   const openStream = () => {
     carry = null;
     const opened = deps.stream((chunk) => {
-      if (stream === opened) onSound(chunk);
+      if (stream !== opened) return;
+      micHeard();
+      onSound(chunk);
     });
     stream = opened;
+    soundAt = now();
     deps.log("The microphone is open.");
     void opened.ended.then((end) => {
       if (stream !== opened) return;
       stream = null;
+      micForget();
       stopFeeding();
       const why = `the microphone stopped (${end.reason})`;
       deps.log(`The microphone is closed: ${why}.`);
@@ -467,10 +510,11 @@ export function createListener(deps: ListenerDeps): Listener {
       update();
     });
   };
-  const closeStream = (why: string) => {
+  const closeStream = (why: string, again = false) => {
     const open = stream;
     if (open === null) return closing ?? Promise.resolve();
     stream = null;
+    if (!again) micForget();
     stopFeeding();
     deps.log(`The microphone is closed: ${why}.`);
     const done = open.stop(why).then(
@@ -485,11 +529,28 @@ export function createListener(deps: ListenerDeps): Listener {
     });
     return done;
   };
+  const micQuiet = () => {
+    if (quietSince === null) {
+      quietSince = soundAt;
+      deps.log(`The microphone has gone quiet: no sound for ${secondsOf(quietLimit)} while it's open.`);
+    }
+    if (reopening && reopens < micReopens) {
+      reopens++;
+      micProblem = micReopeningProblem(quietLimit, reopens);
+      deps.log(`Opening the microphone again (try ${reopens} of ${micReopens}).`);
+      void closeStream(`it sent no sound for ${secondsOf(quietLimit)}, so ears is opening it again`, true);
+      return;
+    }
+    const text = reopening ? micGaveUpProblem : micQuietProblem(quietLimit);
+    if (micProblem === text) return;
+    micProblem = text;
+    if (reopening) deps.log(`Opening the microphone again ${micReopens} times didn't bring the sound back, so ears has stopped trying.`);
+  };
   const schedule = (at = now()) => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
     if (closed) return;
-    const times = [heldUntil(), gapUntil, waits === 0 ? lastWaitEnd + (deps.presenceMs ?? presenceMs) : -Infinity, detector === null && connecting === null ? retryAt : -Infinity].filter((time) => time > at && Number.isFinite(time));
+    const times = [stream !== null ? soundAt + quietLimit : -Infinity, heldUntil(), gapUntil, waits === 0 ? lastWaitEnd + (deps.presenceMs ?? presenceMs) : -Infinity, detector === null && connecting === null ? retryAt : -Infinity].filter((time) => time > at && Number.isFinite(time));
     if (times.length === 0) return;
     timer = setTimeout(update, Math.max(1, Math.ceil(Math.min(...times) - at)));
   };
@@ -503,10 +564,12 @@ export function createListener(deps: ListenerDeps): Listener {
       connecting?.abort();
       connecting = null;
       dropDetector();
+      if (tap === null) micForget();
     }
     const hearing = wanted && detector !== null;
     if ((tap !== null || hearing) && stream === null && closing === null) openStream();
     if (tap === null && !hearing && stream !== null) void closeStream(!live(state) ? `ears is ${state}` : !here ? "no Jarvis chat is listening for the wake word" : "the wake-word server can't be used");
+    if (stream !== null && closing === null && at - soundAt >= quietLimit) micQuiet();
     if (wanted && detector === null && connecting === null && now() >= retryAt) void connectDetector();
     if (feeding && !canFeed()) stopFeeding();
     schedule(at);
@@ -514,7 +577,7 @@ export function createListener(deps: ListenerDeps): Listener {
   }
 
   return {
-    view: () => ({ on: true, listening: feeding, held: held(), problem, late: ignored, ...(interrupt === "off" ? {} : { interrupt }), ...(deps.check === undefined ? {} : { noise }), ...(checkRun === undefined ? {} : { noiseRunMs: checkRun }), ...(interruptCheck ? { interruptCheck: true as const } : {}) }),
+    view: () => ({ on: true, listening: feeding, held: held(), problem: micProblem ?? problem, late: ignored, ...(interrupt === "off" ? {} : { interrupt }), ...(deps.check === undefined ? {} : { noise }), ...(checkRun === undefined ? {} : { noiseRunMs: checkRun }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(reopening ? { micReopen: true as const } : {}) }),
     tap(by) {
       const follow = by === "follow" ? pendingFollow : null;
       const pressed = by === "button" ? pendingPress : null;

@@ -693,6 +693,7 @@ expected_report='- "Hey Jarvis" heard: 8. Ignored: 3 as too late to trust (or wi
 - Follow-up windows: 4. Of them: no speech in time, 1; cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 1.
 - Talk-button recordings: 4, and 1 that failed to start. A chat took 3, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper, 1; cancelled, muted or failed, 0; turned into text, 2; not turned into text after all, 0.
 - Other recordings (/talk, or ask.js start): 4. Of them: cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 2.
+- Whisper: turned 6 recordings into text, in a median of 750 ms, 500 to 1000. Slow (over 10 seconds, and ears hears nothing meanwhile): 0. Given up at its limit: 0.
 - Speech in wake recordings, from 2 with speech (leaving out any cut short): first heard after a median of 1.1 s (0.9 to 1.3 s); a median of 2.5 s of speech; longest pause between words a median of 0.6 s, at most 0.9 s.
 - Speech in follow-up windows, from 2 with speech (leaving out any cut short): first heard after a median of 1.0 s (1.0 to 1.0 s); a median of 0.4 s of speech; longest pause between words a median of 0.0 s, at most 0.0 s.
 - Speech in talk-button recordings, from 2 with speech (leaving out any cut short): first heard after a median of 0.9 s (0.7 to 1.1 s); a median of 0.6 s of speech; longest pause between words a median of 0.2 s, at most 0.3 s.'
@@ -885,6 +886,44 @@ check "how late a wake word came" "1" "$(grep -cF 'The wake word reached ears ${
 check "a cut-in lost as too late" "1" "$(grep -cF 'It came while Jarvis was speaking, so a cut-in was lost.' "$here/../ears/src/listener.ts")"
 check "a cut-in refused" "1" "$(grep -cF "It came while Jarvis was speaking, so he wasn't interrupted." "$here/../ears/src/listener.ts")"
 check "and how long he took to stop" "1" "$(grep -cF 'Jarvis stopped speaking ${Math.round(now() - cutInAt)} ms after the cut-in.' "$here/../ears/src/listener.ts")"
+cat > "$work/deaf-log.txt" << 'LOG'
+The microphone is open.
+The microphone has gone quiet: no sound for 5 seconds while it's open.
+The microphone is sending sound again, after 12.4 seconds of none.
+The microphone has gone quiet: no sound for 5 seconds while it's open.
+Opening the microphone again (try 1 of 3).
+The microphone is closed: it sent no sound for 5 seconds, so ears is opening it again.
+The microphone is open.
+The microphone is sending sound again, after 6.1 seconds of none.
+The microphone has gone quiet: no sound for 5 seconds while it's open.
+Opening the microphone again (try 1 of 3).
+Opening the microphone again (try 2 of 3).
+Opening the microphone again (try 3 of 3).
+Opening the microphone again 3 times didn't bring the sound back, so ears has stopped trying.
+Recording started.
+Recording stopped after 3 seconds: asked to stop.
+Whisper is slow: over 10 seconds on a recording of 3 seconds, and still going.
+Turned into text in 14.5 seconds.
+Recording started.
+Recording stopped after 4 seconds: asked to stop.
+Whisper is slow: over 10 seconds on a recording of 4 seconds, and still going.
+Couldn't turn it into text: Whisper took longer than 20 seconds.
+Recording started.
+Recording stopped after 2 seconds: asked to stop.
+Turned into text in 1 second.
+Recording started.
+Recording stopped after 2 seconds: asked to stop.
+Turned into text in 0 seconds: the text made while you paused was used.
+LOG
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/deaf-log.txt" with_fakes wake-report)
+check "the report says how long Whisper took, how often it was slow and gave up, leaving out text it didn't have to make, and how often the microphone went quiet, came back and was opened again" "0|- Whisper: turned 2 recordings into text, in a median of 7750 ms, 1000 to 14500. Slow (over 10 seconds, and ears hears nothing meanwhile): 2. Given up at its limit: 1.
+- The microphone went quiet while it was open: 3 times, and sound came back 2 times (after 12.4 seconds at the longest). Ears opened it again 4 times, and gave up doing that 1 times." "$?|$(grep -e '^- Whisper' -e '^- The microphone' <<< "$output")"
+check "and a log with no text made and a microphone that never went quiet has neither line" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/voice-log.txt" with_fakes wake-report | grep -c -e '^- Whisper' -e '^- The microphone')"
+check "the report reads these lines word for word too: a quiet microphone" "1" "$(grep -cF 'The microphone has gone quiet: no sound for ${secondsOf(quietLimit)} while it'"'"'s open.' "$here/../ears/src/listener.ts")"
+check "sound coming back" "1" "$(grep -cF 'The microphone is sending sound again, after ${secondsOf(soundAt - quietSince)} of none.' "$here/../ears/src/listener.ts")"
+check "each time it's opened again, and giving up" "1|1" "$(grep -cF 'Opening the microphone again (try ${reopens} of ${micReopens}).' "$here/../ears/src/listener.ts")|$(grep -cF 'Opening the microphone again ${micReopens} times didn'"'"'t bring the sound back' "$here/../ears/src/listener.ts")"
+check "a slow Whisper, and one given up on" "1|1" "$(grep -cF 'Whisper is slow: over ${secondsText(slowAfter)} on a recording of ' "$here/../ears/src/ears.ts")|$(grep -cF 'Whisper took longer than ${limitMs / 1000} seconds' "$here/../ears/src/whisper.ts")"
+check "and the report's 10 seconds is ears's own" "1" "$(grep -c '^export const slowTextMs = 10_000;$' "$here/../ears/src/ears.ts")"
 output=$(FAKE_EARS_LOG="$report_log" with_fakes wake-report)
 check "with no ears container, it says to start ears, and doesn't ask for a log" "1|Ears has no log yet. Start it with bash host/ears.sh start.|1" "$?|$output|$(wc -l < "$DOCKER_LOG")"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" DOCKER_EXIT=1 with_fakes wake-report)

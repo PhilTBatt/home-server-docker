@@ -19,7 +19,7 @@ export const voiceNamePattern = /^[a-z0-9-]{1,20}$/;
 
 export const defaultVoiceIdThreshold = 0.5;
 
-export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true } & MicSettings;
+export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number } & MicSettings;
 
 export const wakePauses = { least: 1, most: 5, usual: 1.5 };
 
@@ -148,6 +148,22 @@ export function readInterruptCheck(value: string | undefined, noiseCheck: boolea
   return true;
 }
 
+export function readMicReopen(value: string | undefined): boolean {
+  const setting = value?.trim() ?? "";
+  if (setting === "" || setting === "off") return false;
+  if (setting !== "on") throw new Error(`EARS_MIC_REOPEN must be on or off, not "${setting}"`);
+  return true;
+}
+
+export const whisperLimits = { least: 5, most: 60 };
+
+export function readWhisperLimit(value: string | undefined): number | null {
+  const limit = value?.trim() ?? "";
+  if (limit === "") return null;
+  if (!/^[1-9][0-9]?$/.test(limit) || Number(limit) < whisperLimits.least || Number(limit) > whisperLimits.most) throw new Error(`EARS_WHISPER_LIMIT must be a whole number of seconds from ${whisperLimits.least} to ${whisperLimits.most}, like 20, not "${limit}"`);
+  return Number(limit) * 1000;
+}
+
 function readWake(value: string | undefined, microphone: Microphone | null): boolean {
   const wake = value?.trim() ?? "";
   if (wake === "" || wake === "off") return false;
@@ -170,5 +186,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const noiseCheck = readNoiseCheck(env.EARS_NOISE_CHECK);
   const noiseRunMs = readNoiseRun(env.EARS_NOISE_RUN, noiseCheck);
   const interruptCheck = readInterruptCheck(env.EARS_INTERRUPT_CHECK, noiseCheck);
-  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}) };
+  const micReopen = readMicReopen(env.EARS_MIC_REOPEN);
+  const whisperLimitMs = readWhisperLimit(env.EARS_WHISPER_LIMIT);
+  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }) };
 }

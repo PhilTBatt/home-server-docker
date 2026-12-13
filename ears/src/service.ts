@@ -35,7 +35,7 @@ export type ServiceOptions = {
   setBoost?: (card: number, control: string, steps: number) => Promise<void>;
   loadSilero?: () => Promise<SileroStep>;
   loadVoice?: () => Promise<VoiceCheck | null>;
-  wake?: Partial<Pick<ListenerDeps, "connect" | "presenceMs" | "holdMs" | "gapMs" | "retryMs" | "settleMs" | "startWithinMs" | "quietForMs">> & { claimMs?: number; waitMs?: number };
+  wake?: Partial<Pick<ListenerDeps, "connect" | "presenceMs" | "holdMs" | "gapMs" | "retryMs" | "settleMs" | "startWithinMs" | "quietForMs">> & { claimMs?: number; waitMs?: number; slowTextMs?: number };
 };
 
 export type Service = { ears: Ears; server: Server; microphone: string; wake: WakeApi; close(): Promise<void> };
@@ -94,6 +94,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     voice,
     onlySounds: options.config.noiseCheck === true,
     claimMs: tuning.claimMs,
+    slowTextMs: tuning.slowTextMs,
     idsAfter: Date.now(),
     changed: () => {
       listener?.update();
@@ -106,7 +107,11 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     const current = ears.current();
     return asking === null || current === null ? {} : { asking: { id: current.id, ...asking } };
   };
-  const full = () => ({ ...ears.view(), lastId: ears.lastId(), current: ears.current(), wake: { ...(listener?.view() ?? wakeOff), guests: ears.guestsOn() }, ...asked() });
+  const wakeView = () => {
+    const view = listener?.view() ?? wakeOff;
+    return { ...view, problem: view.problem ?? (listener === null ? null : ears.trouble()), guests: ears.guestsOn() };
+  };
+  const full = () => ({ ...ears.view(), lastId: ears.lastId(), current: ears.current(), wake: wakeView(), ...asked() });
   changes = createChanges(full);
   const seen = changes;
   const meter = options.config.loudness === true ? createLoudness() : undefined;
@@ -122,6 +127,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       check: silero === null || !noiseCheck ? undefined : () => createDetector(silero),
       checkRunMs: options.config.noiseRunMs,
       interruptCheck: options.config.interruptCheck === true,
+      micReopen: options.config.micReopen === true,
       words,
       interrupt: options.config.interrupt,
       loudness: meter,

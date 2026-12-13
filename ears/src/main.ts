@@ -2,13 +2,13 @@ import { readConfig } from "./config.js";
 import { secondsText } from "./ears.js";
 import { startService } from "./service.js";
 import { doneAfterMs, moreAfterMs } from "./turn.js";
-import { whisperText } from "./whisper.js";
+import { textLimitMs, whisperOptions, whisperText } from "./whisper.js";
 
 const log = (line: string) => process.stdout.write(`${line}\n`);
 
 try {
   const config = readConfig(process.env);
-  const service = await startService({ config, log, toText: whisperText() });
+  const service = await startService({ config, log, toText: whisperText(whisperOptions(config)) });
   process.on("SIGTERM", () => void service.close());
   process.on("SIGINT", () => void service.close());
   log(`Ears is ready and muted, with ${service.microphone}. Unmute it with bash host/ears.sh unmute.`);
@@ -19,6 +19,8 @@ try {
   if (config.sounds === "beeps") log("House sounds are on, for beeps only: while ears listens for the wake word, it looks for a run of short beeps on one note, like an appliance finishing, and keeps only the word beeping and the time, for 10 minutes. No sound is kept or sent, and a mute forgets them.");
   if (config.noiseCheck === true) log(config.wake ? `The noise check is on: when the wake word is heard, the speech detector checks the 1.5 seconds before it for speech, and a wake word with ${config.noiseRunMs === undefined ? "less than 0.3 seconds of speech" : `no unbroken run of ${config.noiseRunMs} ms of speech in its last second`}, like a cough, is ignored. Text that is only sounds, like [coughing], isn't passed on.` : "The noise check is on: text that is only sounds, like [coughing], isn't passed on. With EARS_WAKE=on it also checks each wake word for speech.");
   if (config.wake && config.interruptCheck === true) log("Cut-ins are checked too: a wake word heard while Jarvis speaks, or just after, goes through the noise check, and one that counts as a noise doesn't interrupt him. For that, ears keeps the last few seconds it heard while he speaks as well, in memory only.");
+  if (config.whisperLimitMs !== undefined) log(`Whisper's limit is ${secondsText(config.whisperLimitMs)}, not the usual ${secondsText(textLimitMs)}: a recording it hasn't turned into text by then is given up, so ears can hear you again.`);
+  if (config.wake && config.micReopen === true) log("The microphone is opened again by itself, up to 3 times, if it sends no sound for 5 seconds while ears is listening.");
   if (config.loudness === true) log("The room's loudness is on: while ears listens for the wake word, it keeps a number for how loud the room is over the last half second, for the music bars on the wall. No sound is kept or sent.");
   if (config.voiceId.mode === "observe") log(`Voice ID is on to observe: each recording's voice is scored against your voiceprint and the score is logged, against a threshold of ${config.voiceId.threshold}. Nothing is blocked.`);
   if (config.voiceId.mode !== "off" && config.voiceId.quietLog === true) log("Voice ID's log lines leave out names: each says only whether the best match was the owner's voiceprint, another person's or nobody's.");

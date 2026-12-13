@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { afterEach, test } from "node:test";
-import { textLimitMs, whisperHost, whisperPort, whisperText } from "./whisper.js";
+import { textLimitMs, whisperHost, whisperOptions, whisperPort, whisperText } from "./whisper.js";
 import { createEventReader, encodeEvent, type WyomingEvent } from "./wyoming.js";
 
 type StandIn = { port: number; heard: WyomingEvent[]; closed: Promise<void>; server: Server; sockets: Set<Socket> };
@@ -109,4 +109,10 @@ test("Whisper's own refusal and a Whisper that isn't there come through as error
   const port = gone.port;
   await stopped(gone);
   await assert.rejects(whisperText({ host: "127.0.0.1", port })(Uint8Array.of(1, 2), new AbortController().signal), { message: `Couldn't reach the Wyoming server at 127.0.0.1:${port} (ECONNREFUSED)` });
+});
+
+test("Whisper's limit is the one set, or its usual minute when none is", () => {
+  assert.equal(textLimitMs, 60_000);
+  assert.deepEqual(whisperOptions({}), {});
+  assert.deepEqual(whisperOptions({ whisperLimitMs: 20_000 }), { limitMs: 20_000 });
 });

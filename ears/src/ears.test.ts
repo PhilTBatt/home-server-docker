@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
+import { onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { VoiceResult } from "./voice-id.js";
 import type { ToText } from "./whisper.js";
@@ -1394,4 +1394,93 @@ test("an older recording's timer never clears a newer one's text, and text a can
   await later(1);
   assert.equal(cancelled.ears.view().last?.textProblem, clearedByCancel);
   assert.equal(cancelled.lines.some((line) => line.startsWith("Cleared the last recording's text, 0")), false);
+});
+
+function slowWhisper(slowMs: number) {
+  const whisper = pretendWhisper();
+  const lines: string[] = [];
+  let changes = 0;
+  const ears = createEars({ microphone: "card", record: () => pretendRecording(), log: (line) => lines.push(line), toText: whisper.toText, slowTextMs: slowMs, changed: () => void changes++ });
+  const stopOne = async () => {
+    const before = whisper.asked.length;
+    ears.start();
+    const stopping = ears.stop();
+    await until(() => whisper.asked.length === before + 1);
+    return stopping;
+  };
+  return { ears, lines, whisper, stopOne, changes: () => changes };
+}
+
+test("a Whisper that's slow is said while ears waits for it, with numbers only, and it clears when the text comes", { timeout: 10_000 }, async () => {
+  assert.equal(slowTextMs, 10_000);
+  assert.equal(slowText(slowTextMs), "Whisper has taken over 10 seconds on the last recording, and ears can't hear you until it answers or gives up");
+  assert.ok(slowText(slowTextMs).length <= 200);
+  const { ears, lines, whisper, stopOne, changes } = slowWhisper(40);
+  await ears.unmute();
+  assert.equal(ears.trouble(), null);
+  const stopping = stopOne();
+  await until(() => whisper.asked.length === 1);
+  assert.equal(ears.trouble(), null, "not yet");
+  const before = changes();
+  await until(() => ears.trouble() !== null, 8_000);
+  assert.equal(ears.trouble(), slowText(40));
+  assert.equal(lines.at(-1), "Whisper is slow: over 0 seconds on a recording of 1.2 seconds, and still going.");
+  assert.ok(changes() > before, "a waiting chat hears of it");
+  whisper.asked[0].answer("Lights on.");
+  await stopping;
+  assert.deepEqual([ears.trouble(), ears.view().state, ears.view().last?.text], [null, "idle", "Lights on."]);
+  assert.equal(lines.filter((line) => line.startsWith("Whisper is slow")).length, 1);
+});
+
+test("the time the voice check takes isn't counted as Whisper being slow, and a slow Whisper after it still is", { timeout: 10_000 }, async () => {
+  const whisper = pretendWhisper();
+  const lines: string[] = [];
+  let checking: (result: VoiceResult) => void = () => {};
+  const ears = createEars({
+    microphone: "card",
+    record: () => pretendRecording(),
+    log: (line) => lines.push(line),
+    toText: whisper.toText,
+    slowTextMs: 40,
+    voice: { mode: "observe", threshold: 0.5, check: () => new Promise<VoiceResult>((resolve) => (checking = resolve)) },
+  });
+  await ears.unmute();
+  ears.start();
+  const stopping = ears.stop();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(ears.trouble(), null, "still checking the voice, which isn't Whisper");
+  checking(yours);
+  await until(() => whisper.asked.length === 1);
+  assert.equal(lines.some((line) => line.startsWith("Whisper is slow")), false);
+  await until(() => ears.trouble() !== null, 8_000);
+  assert.equal(lines.filter((line) => line.startsWith("Whisper is slow")).length, 1);
+  whisper.asked[0].answer("Lights on.");
+  await stopping;
+  assert.deepEqual([ears.trouble(), ears.view().last?.text], [null, "Lights on."]);
+});
+
+test("a Whisper that answers in time is never called slow, and a slow one that's cancelled stops being a problem at once, whatever it does later", { timeout: 10_000 }, async () => {
+  const quick = slowWhisper(60);
+  await quick.ears.unmute();
+  const stopping = quick.stopOne();
+  await until(() => quick.whisper.asked.length === 1);
+  quick.whisper.asked[0].answer("One.");
+  await stopping;
+  await later(60);
+  await later(1);
+  assert.deepEqual([quick.ears.trouble(), quick.lines.some((line) => line.startsWith("Whisper is slow"))], [null, false]);
+  const { ears, whisper, stopOne } = slowWhisper(40);
+  await ears.unmute();
+  void stopOne();
+  await until(() => ears.trouble() !== null, 8_000);
+  await ears.cancel();
+  assert.deepEqual([ears.trouble(), ears.view().state], [null, "idle"]);
+  void stopOne();
+  await until(() => ears.trouble() !== null, 8_000);
+  whisper.asked[0].answer("Too late.");
+  await later(1);
+  assert.equal(ears.trouble(), slowText(40), "the one it gave up on answering doesn't clear the one it's waiting for now");
+  whisper.asked[1].answer("Two.");
+  await until(() => ears.view().state === "idle");
+  assert.deepEqual([ears.trouble(), ears.view().last?.text], [null, "Two."]);
 });

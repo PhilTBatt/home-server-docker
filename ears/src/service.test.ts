@@ -5,7 +5,7 @@ import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { movedOn } from "./ears.js";
+import { movedOn, slowText } from "./ears.js";
 import { notAsking, wakeOffError } from "./server.js";
 import { gatedWords, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
 import type { SileroStep } from "./silero.js";
@@ -619,6 +619,45 @@ test("the noise check's two extra settings reach the listener only when they're 
   const set = await startService({ ...base, config: { ...plain, noiseRunMs: 400, interruptCheck: true } });
   services.push(set);
   assert.deepEqual(set.wake.full().wake, { on: true, listening: false, held: false, problem: null, late: { count: 0, behindMs: null }, interrupt: "wake", noise: 0, noiseRunMs: 400, interruptCheck: true, guests: false });
+});
+
+test("a slow Whisper shows as the wake word's problem while ears waits for it, and reopening the microphone reaches the listener only when it's set", { timeout: 20_000 }, async () => {
+  const switchAt = await quietSwitch();
+  let answer: (text: string) => void = () => {};
+  const base = { log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", wake: { waitMs: 50, slowTextMs: 30 }, toText: () => new Promise<string>((resolve) => (answer = resolve)) };
+  const plain = { token, microphone: "pretend" as const, micLevel: 80, micControl: "Capture", micBoost: "keep" as const, micBoostControl: "Internal Mic Boost", wake: true, wakeEnd: "loudness" as const, wakePauseMs: 1500, turnWords: false, interrupt: "off" as const, voiceId: { mode: "off" as const, threshold: 0.5 } };
+  const service = await startService({ ...base, config: plain });
+  services.push(service);
+  const wake = () => service.wake.full().wake as { problem: string | null; micReopen?: true };
+  assert.deepEqual([wake().problem, "micReopen" in wake()], [null, false]);
+  await writeFile(switchAt, "unmuted 2");
+  await until(() => service.ears.view().state === "idle");
+  service.ears.start();
+  const stopping = service.ears.stop();
+  await until(() => wake().problem !== null, 8_000);
+  assert.equal(wake().problem, slowText(30));
+  answer("Hello there.");
+  await stopping;
+  assert.equal(wake().problem, null);
+  const reopening = await startService({ ...base, config: { ...plain, micReopen: true } });
+  services.push(reopening);
+  assert.equal((reopening.wake.full().wake as { micReopen?: true }).micReopen, true);
+});
+
+test("with the wake word off, a slow Whisper isn't put in the wake word's view, which stays off", { timeout: 20_000 }, async () => {
+  const switchAt = await quietSwitch();
+  let answer: (text: string) => void = () => {};
+  const config = { token, microphone: "pretend" as const, micLevel: 80, micControl: "Capture", micBoost: "keep" as const, micBoostControl: "Internal Mic Boost", wake: false, wakeEnd: "loudness" as const, wakePauseMs: 1500, turnWords: false, interrupt: "off" as const, voiceId: { mode: "off" as const, threshold: 0.5 } };
+  const service = await startService({ log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", wake: { waitMs: 50, slowTextMs: 30 }, toText: () => new Promise<string>((resolve) => (answer = resolve)), config });
+  services.push(service);
+  await writeFile(switchAt, "unmuted 2");
+  await until(() => service.ears.view().state === "idle");
+  service.ears.start();
+  const stopping = service.ears.stop();
+  await until(() => service.ears.trouble() !== null, 8_000);
+  assert.deepEqual(service.wake.full().wake, { on: false, listening: false, held: false, problem: null, late: { count: 0, behindMs: null }, guests: false });
+  answer("Hello there.");
+  await stopping;
 });
 
 test("with the wake word on and EARS_WAKE_END=silero, the speech detector is loaded once at start, and one that won't load stops ears, saying how to go back", { timeout: 20_000 }, async () => {
