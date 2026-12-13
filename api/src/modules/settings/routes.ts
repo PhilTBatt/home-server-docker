@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Features } from "../../config.js";
 import type { Chores } from "../chores/chores.js";
 import { flippingOf, type JarvisSwitches } from "../wall/switchboard.js";
+import type { JarvisVolumes } from "../wall/jarvis-volumes.js";
 import { generalPage, type GeneralFacts } from "./general.js";
 import type { Change, CheckAnswer } from "./check.js";
 import { flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotRunning, flipOff, flipWontStart, fromOwnPage, phoneTap, switchState } from "./flip.js";
@@ -14,7 +15,7 @@ export const generalOff = { error: "The Settings page is switched off: set SETTI
 export const generalReaders = { error: "The Settings page is read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const settingsGuest = { error: "The hub's in guest mode, so its settings aren't shown until that's off" };
 
-export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; check?: (changes: readonly Change[]) => CheckAnswer; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his">>; features: Features; jarvisSwitches: JarvisSwitches; guest: () => boolean; now?: () => number };
+export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; check?: (changes: readonly Change[]) => CheckAnswer; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his" | "volumes">>; features: Features; jarvisSwitches: JarvisSwitches; jarvisVolumes?: JarvisVolumes; guest: () => boolean; now?: () => number };
 
 export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
@@ -32,7 +33,7 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
     if (options.guest()) return reply.code(403).send(settingsGuest);
     const his = options.jarvisSwitches.view(now());
     const switches = options.seen === undefined ? null : settingsPage(options.seen, options.features, his);
-    return reply.header("cache-control", "no-store").send(generalPage({ ...(await options.general()), switches: switches === null ? null : { on: switches.hub.on, off: switches.hub.off }, jarvis: switches === null || switches.jarvis === null ? null : { on: switches.jarvis.on, off: switches.jarvis.off }, his: his === null ? null : Object.fromEntries(his.switches) }));
+    return reply.header("cache-control", "no-store").send(generalPage({ ...(await options.general()), switches: switches === null ? null : { on: switches.hub.on, off: switches.hub.off }, jarvis: switches === null || switches.jarvis === null ? null : { on: switches.jarvis.on, off: switches.jarvis.off }, his: his === null ? null : Object.fromEntries(his.switches), volumes: options.jarvisVolumes?.view(now()) ?? null }));
   });
 
   type Refusal = { status: 400 | 403 | 404 | 409; body: { error: string; key?: string } };

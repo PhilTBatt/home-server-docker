@@ -112,6 +112,7 @@ import type { Wand } from "./modules/wand/wand.js";
 import { createTrainSeen, trainPage, trainPageMore } from "./modules/wall/page-data.js";
 import { serverMapPage } from "./modules/wall/server-map.js";
 import { createJarvisSwitches, switchboardPage } from "./modules/wall/switchboard.js";
+import { createJarvisVolumes } from "./modules/wall/jarvis-volumes.js";
 import { createTally, readBootTime, securityPage, type Tally } from "./modules/wall/security.js";
 import { healthPage } from "./modules/wall/health.js";
 import { codePage, commitsOf, heatDays, testsOf } from "./modules/wall/code.js";
@@ -530,6 +531,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const remindersShown = shown.reminders;
   const notesShown = shown.notes;
   const jarvisSwitches = createJarvisSwitches();
+  const jarvisVolumes = options.config.settingsGeneral?.on === true ? createJarvisVolumes() : undefined;
   const timingsStore = options.config.timings?.on === true ? (options.timings ?? createTimings()) : undefined;
   const phrasesStore = options.config.phrases?.on === true ? (options.phrases ?? createPhrases()) : undefined;
   const brainMaps = createBrainMaps();
@@ -896,8 +898,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
           keys: generalKeys,
         });
   const startEnv = options.config.settings?.startEnv;
-  app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow() });
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
+  app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow() });
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, brainMaps, tally, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}), ...(folderPick === undefined ? {} : { folders: true as const }) };
   app.register(canvasRoutes, { prefix: "/canvas", ...canvasOptions, pages: pagesWiring });

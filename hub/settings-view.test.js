@@ -33,6 +33,23 @@ test("the page takes only the shape the hub sends: groups of rows of plain words
   assert.equal([...api.matchAll(/generalLinks = \{([^}]*)\}/g)][0][1].split(",").length, settingsLinks.length, "and no link this page would refuse");
 });
 
+test("the volume rows pass as numbers with their age, as a default, in quiet mode and as not known, and a volume sent as anything but words is refused", () => {
+  const say = 'Say "set your volume to 60", or ask "what\'s your volume" to hear it.';
+  const sound = (/** @type {unknown[]} */ values) => ({ groups: [group(values.map((value, index) => /** @type {import("./settings-view.js").GeneralRow} */ ({ id: ["voice", "alarm", "reminders"][index], name: "Jarvis's voice: volume", value, set: index === 0, where: say, link: null })), "sound", "Sound")] });
+  for (const values of [
+    ["60, sent 3 minutes ago", "37 (his default), sent 3 minutes ago", "41, sent just now"],
+    ["25 in quiet mode, sent 15 minutes ago", "100 (his default), sent 1 minute ago", "0 in quiet mode, sent just now"],
+    ["Not known: Jarvis last sent them over 15 minutes ago", "Not known: Jarvis hasn't sent his volumes yet", "Kept by Jarvis, who doesn't tell the hub"],
+  ]) assert.equal(isGeneralPage(sound(values)), true, values.join(" | "));
+  for (const values of [[60, "37", "41"], [{ level: 60, ageMs: 1000 }, "37", "41"], [["60"], "37", "41"], [null, "37", "41"], ["", "37", "41"], [`60, sent ${"9".repeat(80)} minutes ago`, "37", "41"]]) assert.equal(isGeneralPage(sound(values)), false, JSON.stringify(values).slice(0, 80));
+  const api = readFileSync(new URL("../api/src/modules/settings/general.ts", import.meta.url), "utf8");
+  for (const words of ["Not known: Jarvis last sent them over 15 minutes ago", "Not known: Jarvis hasn't sent his volumes yet"]) {
+    assert.ok(api.includes(`"${words}"`), words);
+    assert.equal(isGeneralPage(sound([words, words, words])), true);
+  }
+  assert.deepEqual(shownGroups(sound(["60, sent 3 minutes ago", "37 (his default), sent 3 minutes ago", "25 in quiet mode, sent just now"]).groups, "quiet").map((one) => one.rows.map((each) => each.id)), [["reminders"]], "a row's number and its words are searched like any other value");
+});
+
 test("search looks in a row's group, name, value and where it's changed, every word having to match", () => {
   assert.equal(queryOf("  Office   DAYS!! "), "office days");
   assert.deepEqual(shownGroups(page().groups, "").map((one) => one.rows.length), [2, 2]);

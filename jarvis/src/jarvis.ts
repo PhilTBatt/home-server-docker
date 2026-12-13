@@ -59,6 +59,7 @@ import { dayGatherer } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { fileVolumes } from "./volumes.js";
+import { tellHubVolumes, volumesToHub, watchedVolumes, type VolumesTeller } from "./volumes-told.js";
 import { loadWhatsNew } from "./whats-new.js";
 import { cacheLine } from "./cache.js";
 import { cantDoFile, cantDoStore } from "./cant-do.js";
@@ -109,6 +110,7 @@ let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
 let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
+let volumesTeller: VolumesTeller | undefined;
 let phrasesTeller: PhrasesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
@@ -149,6 +151,8 @@ try {
   const tapsWall = wall;
   tapAnswers = config.tapAnswers === true && config.phone && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
+  volumesTeller = config.volumesShown === true && config.volumes === true && config.wall && config.hubToken !== null ? tellHubVolumes({ send: volumesToHub(config.hubToken), usual: config.volume, note: noteLine }) : undefined;
+  const volumesSeen = volumesTeller;
   const phrasesShown = config.phrases === true ? phrasesNow(switchesOf(config)) : [];
   phrasesTeller = config.phrases === true && config.hubToken !== null ? tellPhrases({ send: phrasesToHub(config.hubToken), shown: phrasesShown, note: noteLine }) : undefined;
   barsRelay = config.musicBars === true && config.hubToken !== null && config.earsToken !== null ? relayBars({ read: earsLevel(config.earsToken), send: levelToHub(config.hubToken) }) : undefined;
@@ -433,7 +437,7 @@ try {
       ? {
           volumes: {
             usual: config.volume,
-            store: fileVolumes(),
+            store: volumesSeen === undefined ? fileVolumes() : watchedVolumes(fileVolumes(), (volumes) => volumesSeen.now(volumes)),
             set: async (level: number, answers: boolean) => {
               if (answers) levels.answers = level;
               if (soundCard !== null) await setVolume(soundCard, level);
@@ -471,6 +475,7 @@ try {
   wall?.close();
   tapAnswers?.close();
   switchTeller?.close();
+  volumesTeller?.close();
   phrasesTeller?.close();
   brainTeller?.close();
   spendWatch?.close();

@@ -8,6 +8,7 @@ import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPa
 import { atTheTop, moveCallers, movePhrases, moveShape, nothingBeside, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { notSwiped } from "../wand/wand.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
+import { volumeNames, volumesBodyLimit, volumesCallers, volumesNotTaken, type JarvisVolumes } from "./jarvis-volumes.js";
 import type { Tally } from "./security.js";
 import { brainBodyLimit, createBrainMaps, type BrainMaps } from "./brain.js";
 import type { WeatherTop } from "./weather.js";
@@ -70,7 +71,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -204,6 +205,15 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if ("refused" in told) return reply.code(400).send({ error: told.refused });
     if (told.changed) app.log.info({ jarvisSwitches: { count: told.count, on: told.on } }, "Jarvis told the wall his switches, and they had changed");
     return { count: told.count };
+  });
+
+  app.post("/jarvis/volumes", { ...quiet, bodyLimit: volumesBodyLimit }, async (request, reply) => {
+    if (options.jarvisVolumes === undefined) return reply.code(404).send(volumesNotTaken);
+    if (request.caller !== "jarvis") return reply.code(403).send(volumesCallers);
+    const told = options.jarvisVolumes.tell(request.body, now());
+    if ("refused" in told) return reply.code(400).send({ error: told.refused });
+    if (told.changed) app.log.info({ jarvisVolumes: { count: volumeNames.length, defaults: told.defaults } }, "Jarvis told the hub his volumes, and they had changed");
+    return { count: volumeNames.length };
   });
 
   app.post("/jarvis/brain", { ...quiet, bodyLimit: brainBodyLimit }, async (request, reply) => {

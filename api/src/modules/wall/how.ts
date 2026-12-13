@@ -71,7 +71,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "voice",
     name: "His voice",
     says: "Kokoro or Piper, the wall's speaker, a filler while tools run, instant short lines, done sounds, a volume for each sound",
-    switches: ["JARVIS_VOICE", "JARVIS_SPEECH_BUNDLE", "JARVIS_SPEAKS_ON", "JARVIS_FILLER", "JARVIS_INSTANT_LINES", "JARVIS_DONE_SOUNDS", "JARVIS_VOLUMES"],
+    switches: ["JARVIS_VOICE", "JARVIS_SPEECH_BUNDLE", "JARVIS_SPEAKS_ON", "JARVIS_FILLER", "JARVIS_INSTANT_LINES", "JARVIS_DONE_SOUNDS", "JARVIS_VOLUMES", "JARVIS_VOLUMES_SHOWN"],
     tools: [],
   },
   {

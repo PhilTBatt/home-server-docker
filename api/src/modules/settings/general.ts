@@ -39,10 +39,15 @@ export type GeneralPage = { groups: GeneralGroup[] };
 
 export const generalLinks = { switches: "switches.html", privacy: "/#server", hub: "/" } as const;
 
+export const soundIds = ["voice", "alarm", "reminders"] as const;
+export type SoundId = (typeof soundIds)[number];
+export type GeneralVolumes = ({ state: "known"; ageMs: number; quiet: boolean; defaults: readonly string[] } & Record<SoundId, number>) | { state: "old" } | { state: "never" };
+
 export type GeneralFacts = {
   switches: { on: number; off: number } | null;
   jarvis: { on: number; off: number } | null;
   his: Readonly<Record<string, string>> | null;
+  volumes: GeneralVolumes | null;
   officeDays: readonly string[] | null;
   walk: number | null;
   tramChange: { minutes: number; given: boolean } | null;
@@ -84,14 +89,30 @@ function minutes(count: number): string {
   return counted(count, "minute", "minutes");
 }
 
+export function sentAgo(ageMs: number): string {
+  const whole = Math.floor(ageMs / 60_000);
+  return whole < 1 ? "sent just now" : `sent ${minutes(whole)} ago`;
+}
+
+export function volumeWords(volumes: Extract<GeneralVolumes, { state: "known" }>, id: SoundId): string {
+  const level = volumes[id];
+  const how = volumes.quiet && id !== "alarm" ? `${level} in quiet mode` : volumes.defaults.includes(id) ? `${level} (his default)` : String(level);
+  return `${how}, ${sentAgo(volumes.ageMs)}`;
+}
+
+export const volumesOld = "Not known: Jarvis last sent them over 15 minutes ago";
+export const volumesNever = "Not known: Jarvis hasn't sent his volumes yet";
+
 export function generalPage(facts: GeneralFacts): GeneralPage {
   const row = (id: string, name: string, value: string, set: boolean, where: string, link: string | null = null): GeneralRow => ({ id, name, value, set, where, link });
   const heard = "Kept by Jarvis, who doesn't tell the hub";
   const his = (key: string): "on" | "off" | "unknown" => (facts.his === null ? "unknown" : facts.his[key] === "on" ? "on" : "off");
   const volumes = his("JARVIS_VOLUMES");
-  const sound = (id: string, name: string, say: string): GeneralRow =>
+  const told = his("JARVIS_VOLUMES_SHOWN") === "on" ? facts.volumes : null;
+  const loud = (id: SoundId): { value: string; set: boolean } => (told === null ? { value: heard, set: true } : told.state === "known" ? { value: volumeWords(told, id), set: !told.defaults.includes(id) } : { value: told.state === "old" ? volumesOld : volumesNever, set: false });
+  const sound = (id: SoundId, name: string, say: string): GeneralRow =>
     volumes === "on"
-      ? row(id, `${name}: volume`, heard, true, `Say "${say}", or ask "what's your volume" to hear it.`)
+      ? row(id, `${name}: volume`, loud(id).value, loud(id).set, `Say "${say}", or ask "what's your volume" to hear it.`)
       : volumes === "off"
         ? row(id, `${name}: volume`, "One volume for everything he says", false, "The JARVIS_VOLUME line in jarvis/.env. A volume for each kind needs JARVIS_VOLUMES on there.")
         : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.");
