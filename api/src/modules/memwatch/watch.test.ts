@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { Notification } from "../notify/notifier.js";
 import { beszelRead, host } from "./fixtures.test.js";
-import { createMemoryWatch, memorySentFile, readSentDay, startMemoryWatch, type MemoryLog } from "./watch.js";
+import { createMemoryWatch, memorySentFile, readSentDay, startMemoryWatch, type MemoryLog, type MemoryWatch } from "./watch.js";
 
 const high = beszelRead({ host: host({ swap: { totalMB: 4096, usedMB: 3500 } }) });
 const fine = beszelRead();
@@ -98,14 +98,27 @@ test("the timer checks straight away and again on its interval, and a failed rea
   const lines: string[] = [];
   let reads = 0;
   const stop = startMemoryWatch({ watch, read: async () => (reads++, high), log: (facts, line) => lines.push(`${JSON.stringify(facts)} ${line}`), every: 20 });
-  await new Promise((resolve) => setTimeout(resolve, 70));
+  await until(() => reads >= 2 && lines.length >= 1);
   stop();
   assert.ok(reads >= 2);
   assert.ok(lines.length >= 1);
   for (const line of lines) assert.equal(line, '{"event":"not sent"} a swap warning couldn\'t be sent to the phone and will be tried again');
   const failedRead = watchIn(join(await folder(t), "sent2.json"));
-  const stopRead = startMemoryWatch({ watch: failedRead.watch, read: async () => Promise.reject(new Error("no")), log: () => undefined, every: 1000 });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  const checked: string[] = [];
+  const checking: MemoryWatch = {
+    check: async (read, at) => {
+      const said = await failedRead.watch.check(read, at);
+      checked.push(`${read === null ? "nothing read" : "a read"}: ${said}`);
+      return said;
+    },
+  };
+  const stopRead = startMemoryWatch({ watch: checking, read: async () => Promise.reject(new Error("no")), log: () => undefined, every: 1000 });
+  await until(() => checked.length >= 1);
   stopRead();
+  assert.equal(checked[0], "nothing read: unread", "a read that failed is checked as nothing read");
   assert.equal(failedRead.sent.length, 0);
 });
+
+async function until(check: () => boolean) {
+  for (let tries = 0; tries < 3_000 && !check(); tries++) await new Promise((resolve) => setTimeout(resolve, 10));
+}

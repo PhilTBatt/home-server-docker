@@ -286,12 +286,24 @@ test("callers asking at once share one round, and start runs a round at once the
     const [one, two] = await Promise.all([reader.refresh(), reader.refresh()]);
     assert.equal(one, two);
     assert.equal(stand.asked.filter((path) => path === "/user").length, 1);
-    const started = createGithub({ on: true, token }, { folder: await scratch(), fetcher: stand.fetcher, everyMs: 60_000 });
+    const rounds: GithubFacts[] = [];
+    const started = createGithub({ on: true, token }, { folder: await scratch(), fetcher: stand.fetcher, everyMs: 60_000, log: (one) => rounds.push(one) });
     started.start();
     started.start();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await until(() => rounds.length > 0, 3_000);
     started.stop();
+    assert.equal(rounds.length, 1, "starting twice runs one round");
     assert.equal(stand.asked.filter((path) => path === "/user").length, 2);
+    const quick: GithubFacts[] = [];
+    const twice = createGithub({ on: true, token }, { folder: await scratch(), fetcher: stand.fetcher, everyMs: 20, log: (one) => quick.push(one) });
+    twice.start();
+    twice.start();
+    await until(() => quick.length >= 2, 3_000);
+    twice.stop();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const stoppedAt = quick.length;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(quick.length, stoppedAt, "a second start sets no second timer, so stop stops every round");
   } finally {
     await stand.close();
   }
@@ -310,8 +322,8 @@ test("the log line holds counts, milliseconds and the state only, never the toke
   for (const hidden of [token, "example-user", "alpha", "Bump a thing", "tests"]) assert.ok(!logged.includes(hidden), hidden);
 });
 
-async function until(check: () => boolean) {
-  for (let i = 0; i < 200 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+async function until(check: () => boolean, tries = 200) {
+  for (let i = 0; i < tries && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
 test("a good read keeps its time in last.json and itself in last-read.json, only the hub can read them, written whole, never the token", async () => {

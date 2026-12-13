@@ -193,7 +193,7 @@ test("start reads at once and then every 5 minutes; stop ends it", async () => {
   const xbox = createXbox({ on: true, key }, { fetcher, folder: null, everyMs: 20 });
   xbox.start();
   xbox.start();
-  await new Promise((done) => setTimeout(done, 70));
+  for (let tries = 0; tries < 3_000 && asked.filter((line) => line.endsWith("/presence")).length < 2; tries++) await new Promise((done) => setTimeout(done, 10));
   xbox.stop();
   const count = asked.filter((line) => line.endsWith("/presence")).length;
   assert.ok(count >= 2, String(count));

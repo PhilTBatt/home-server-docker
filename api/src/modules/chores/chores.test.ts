@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { switchKeys, type Features } from "../../config.js";
-import { choreJobFor, createChores, outputLines, pickUpMs, readResult, switchJobOf, switchOfJob } from "./chores.js";
+import { choreJobFor, choresLockedWhy, createChores, outputLines, pauseChoresWith, pickUpMs, readResult, switchJobOf, switchOfJob } from "./chores.js";
 import { chores } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
@@ -289,4 +289,21 @@ test("a request is only called dropped when it really was removed, and a result 
   await utimes(join(dir, "other", "keep.job"), old, old);
   assert.equal(await chores.result("../other/keep"), null);
   assert.deepEqual(await readdir(join(dir, "other")), ["keep.job"], "a made-up id can't reach a file outside the requests folder");
+});
+
+test("while paused every request is refused before anything is written, and once it's lifted they go again", async () => {
+  const dir = await folder();
+  const { kept, logs } = setUp(dir);
+  let shut = true;
+  pauseChoresWith(() => shut);
+  try {
+    for (const job of ["run-tests", "rebuild-api", "pull-images"]) assert.deepEqual(await kept.request(job, new Date()), { refused: choresLockedWhy, status: 409 }, job);
+    assert.deepEqual(await readdir(join(dir, "requests")), []);
+    assert.deepEqual(logs.map((line) => line.message), ["chore refused: the hub is locked down", "chore refused: the hub is locked down", "chore refused: the hub is locked down"]);
+    shut = false;
+    assert.deepEqual(Object.keys(await kept.request("run-tests", new Date())), ["id", "job", "requestedAt"]);
+    assert.deepEqual(await readdir(join(dir, "requests")), ["0123456789abcdef.job"]);
+  } finally {
+    pauseChoresWith(undefined);
+  }
 });

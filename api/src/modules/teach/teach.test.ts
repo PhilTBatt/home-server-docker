@@ -180,7 +180,10 @@ function teachConfig(teach: boolean): Config {
 }
 
 function fakeCatchUp(): CatchUp {
-  return { read: async () => Promise.reject(new Error("not used")), commits: async () => [report(commits.map((commit) => ({ ...commit, at: new Date(Date.now() - 3_600_000).toISOString() })))] };
+  return { read: async () => Promise.reject(new Error("not used")), commits: async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    return [report(commits.map((commit) => ({ ...commit, at })))];
+  } };
 }
 
 const hubToken = { authorization: "Bearer test-token-0123456789abcdef0123456789" };

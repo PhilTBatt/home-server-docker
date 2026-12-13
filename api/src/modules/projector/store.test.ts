@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -46,6 +46,17 @@ test("a pairing file that can't be opened at all is reported as such, and left w
   await writeFile(join(folder, "remote.json"), JSON.stringify({ key, cert, pairedAt }), { mode: 0o000 });
   assert.equal(await createPairingStore(folder).load(), "unreadable");
   assert.deepEqual(await readdir(folder), ["remote.json"]);
+});
+
+test("a pairing file that can't be opened because it's a folder, or because what it's kept in isn't one, is reported the same way and left where it is, whoever the API runs as", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "projector-"));
+  await mkdir(join(folder, "remote.json"));
+  await writeFile(join(folder, "remote.json", "inside"), "kept");
+  assert.equal(await createPairingStore(folder, () => 1234).load(), "unreadable");
+  assert.deepEqual([await readdir(folder), await readdir(join(folder, "remote.json"))], [["remote.json"], ["inside"]], "nothing was moved aside or removed");
+  await writeFile(join(folder, "not-a-folder"), "x");
+  assert.equal(await createPairingStore(join(folder, "not-a-folder")).load(), "unreadable");
+  assert.equal(await createPairingStore(join(folder, "never-made")).load(), "missing", "only a file that simply isn't there counts as not paired");
 });
 
 test("a pairing is written readable only by the API even over an old half-written copy that anyone could read", async () => {

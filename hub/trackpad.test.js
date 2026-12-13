@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { axisRatio, movePath, requestFor, statusWords, strokeOf, swipeLeastPx, swipeMostMs, swipeMoves, tapMostMs, tapMostPx } from "./trackpad.js";
+import { axisRatio, movePath, requestFor, sendGapMs, showTrackpad, statusWords, strokeOf, swipeLeastPx, swipeMostMs, swipeMoves, tapMostMs, tapMostPx } from "./trackpad.js";
 
 test("a stroke is left, right, up, down, a tap or nothing: long enough, quick enough and clearly along one axis", () => {
   assert.deepEqual([strokeOf(-80, 5, 200), strokeOf(80, -5, 200), strokeOf(5, -80, 200), strokeOf(-5, 80, 200)], ["left", "right", "up", "down"]);
@@ -67,4 +67,72 @@ test("the card starts hidden, the pad takes the swipe away from the page, and th
   assert.match(script, /error\.name === "TimeoutError" \? "The hub didn't answer in time\. Look at the wall to see whether it moved\."/, "a send that timed out isn't called a failure to reach the hub");
   assert.doesNotMatch(index, /id="trackpad-pad"[^>]*role=/, "the pad claims no role it doesn't keep");
   assert.deepEqual(script.split("\n").filter((line) => /^\s*\/\/(?! @ts-check)/.test(line)), [], "no comments but the type check line");
+});
+
+test("on a stand-in page the pad keeps the finger it was given, forgets a finished touch before it sends, sends one move at a time, and is free again whether the hub answers, can't be reached or is too slow", async () => {
+  const saved = { fetch: globalThis.fetch, document: globalThis.document };
+  /** @type {Record<string, (event: object) => unknown>} */
+  const handlers = {};
+  /** @type {number[]} */
+  const kept = [];
+  const card = { hidden: true };
+  const status = { textContent: "" };
+  const pad = { addEventListener: (/** @type {string} */ kind, /** @type {(event: object) => unknown} */ done) => void (handlers[kind] = done), setPointerCapture: (/** @type {number} */ id) => void kept.push(id) };
+  /** @type {Record<string, object>} */
+  const parts = { "trackpad-card": card, "trackpad-pad": pad, "trackpad-status": status };
+  /** @type {{ path: string, method: string | undefined, body: unknown }[]} */
+  const sent = [];
+  /** @type {((answer: Response | Error) => void)[]} */
+  const answers = [];
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: (/** @type {string} */ id) => parts[id] ?? null }));
+  globalThis.fetch = /** @type {typeof fetch} */ (
+    (path, init) => {
+      sent.push({ path: String(path), method: init?.method, body: JSON.parse(String(init?.body)) });
+      return new Promise((resolve, reject) => answers.push((answer) => (answer instanceof Error ? reject(answer) : resolve(answer))));
+    }
+  );
+  try {
+    showTrackpad(false);
+    assert.deepEqual([card.hidden, Object.keys(handlers)], [true, []], "switched off, the card stays hidden and the pad listens to nothing");
+    showTrackpad(true);
+    showTrackpad(true);
+    assert.equal(card.hidden, false);
+    const finger = (/** @type {string} */ kind, /** @type {{ x: number, at: number, id?: number, isPrimary?: boolean }} */ where) => handlers[kind]({ isPrimary: where.isPrimary ?? true, pointerId: where.id ?? 7, clientX: where.x, clientY: 0, timeStamp: where.at });
+    finger("pointerdown", { x: 200, at: 1000, id: 9, isPrimary: false });
+    assert.deepEqual(kept, [], "a second finger is given nothing");
+    finger("pointerdown", { x: 200, at: 1000 });
+    assert.deepEqual(kept, [7], "the pad keeps the finger that went down, even if it leaves the box");
+    const first = finger("pointerup", { x: 100, at: 1200 });
+    assert.deepEqual(sent, [{ path: movePath, method: "POST", body: { move: "next", by: "wand" } }]);
+    finger("pointerdown", { x: 100, at: 1300 });
+    void finger("pointerup", { x: 200, at: 1300 + sendGapMs + 200 });
+    assert.equal(sent.length, 1, "while one move is out, another swipe sends nothing");
+    answers[0](Response.json({ move: "next", open: "weather", title: "The weather" }));
+    await first;
+    assert.equal(status.textContent, "The weather");
+    finger("pointerdown", { x: 100, at: 3000 });
+    const second = finger("pointerup", { x: 200, at: 3200 });
+    assert.deepEqual(sent.map((one) => one.body), [{ move: "next", by: "wand" }, { move: "previous", by: "wand" }], "after an answer the pad is free again");
+    answers[1](new Error("offline"));
+    await second;
+    assert.equal(status.textContent, "Couldn't reach the hub.");
+    void finger("pointerup", { x: 200, at: 3200 + sendGapMs + 100 });
+    assert.equal(sent.length, 2, "the finished touch was forgotten, so a lift with no touch before it sends nothing");
+    finger("pointerdown", { x: 200, at: 5000 });
+    const third = finger("pointerup", { x: 100, at: 5200 });
+    assert.equal(sent.length, 3, "after a send that failed the pad is free again");
+    answers[2](Object.assign(new Error("too slow"), { name: "TimeoutError" }));
+    await third;
+    assert.equal(status.textContent, "The hub didn't answer in time. Look at the wall to see whether it moved.");
+    finger("pointerdown", { x: 200, at: 7000 });
+    const fourth = finger("pointerup", { x: 100, at: 7200 });
+    assert.equal(sent.length, 4, "and after one that timed out");
+    answers[3](new Response("<html>", { status: 502 }));
+    await fourth;
+    assert.equal(status.textContent, "The hub replied 502.");
+    assert.deepEqual(kept, [7, 7, 7, 7, 7], "one finger kept for each touch that went down");
+  } finally {
+    globalThis.fetch = saved.fetch;
+    globalThis.document = saved.document;
+  }
 });

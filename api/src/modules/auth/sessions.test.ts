@@ -56,6 +56,12 @@ test("a session's label is fixed words picked from the User-Agent, never any of 
   assert.ok((browserWords as readonly string[]).includes(browser));
 });
 
+test("a device's label reads only the first 512 characters of its User-Agent", () => {
+  assert.equal(labelFor(`${"x".repeat(508)}Xbox Firefox/130.0`), "Xbox · Other browser", "the device's word ends at character 512 and is read; the browser's comes after and isn't");
+  assert.equal(labelFor(`${"x".repeat(512)} Xbox Firefox/130.0`), labelFor("x".repeat(512)));
+  assert.equal(labelFor(`${"x".repeat(400)} Xbox Firefox/130.0`), "Xbox · Firefox", "the same words inside the first 512 are both read");
+});
+
 test("a login gives 32 random bytes as base64url, and the file keeps only its SHA-256, the label and the times, at mode 600", async () => {
   const { file, store } = await setUp();
   const cookie = await store.create(agents[0][0]);

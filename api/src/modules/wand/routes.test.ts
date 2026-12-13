@@ -258,28 +258,41 @@ test("refused private flicks in guest mode count toward the gesture limit, so a 
 });
 
 test("at most 8 wall long polls wait at once; more are answered straight away with the state now", { timeout: 10_000 }, async () => {
-  const { app, kept } = await buildApp({ waitMs: 3_000 });
+  const { app, kept } = await buildApp({ waitMs: 30_000 });
   const stop = new AbortController();
+  const held = { began: 0, ended: 0 };
+  const wait = kept.waitForChange;
+  kept.waitForChange = (after, ms, signal) => {
+    held.began++;
+    return wait(after, ms, signal).finally(() => void held.ended++);
+  };
+  const until = async (check: () => boolean) => {
+    for (let tries = 0; tries < 800 && !check(); tries++) await new Promise((resolve) => setTimeout(resolve, 10));
+  };
   try {
     await app.listen({ port: 0, host: "127.0.0.1" });
     const address = app.server.address();
     const url = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}/wall/wand?after=0`;
     const waiting = Array.from({ length: mostWaiting }, () => fetch(url, { signal: stop.signal }).then((answer) => answer.json()).catch(() => null));
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    const started = Date.now();
+    await until(() => held.began === mostWaiting);
+    assert.deepEqual(held, { began: mostWaiting, ended: 0 }, "eight polls are held");
     const extra = await fetch(url);
     assert.equal(extra.status, 200);
     assert.deepEqual((await extra.json()).seq, 0);
-    assert.ok(Date.now() - started < 1_000, "the ninth isn't held");
+    assert.deepEqual(held, { began: mostWaiting, ended: 0 }, "the ninth isn't held, and the eight still are");
     stop.abort();
     await Promise.all(waiting);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const freed = Date.now();
-    const again = app.inject({ method: "GET", url: "/wall/wand?after=0" });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await until(() => held.ended === mostWaiting);
+    assert.equal(held.ended, mostWaiting, "the hub saw all eight go");
+    let answered = false;
+    const again = app.inject({ method: "GET", url: "/wall/wand?after=0" }).then((answer) => {
+      answered = true;
+      return answer;
+    });
+    await until(() => held.began === mostWaiting + 1);
+    assert.deepEqual([held.began, answered], [mostWaiting + 1, false], "once they've gone, a poll waits again");
     kept.move({ seq: 1, x: 0, y: 0 }, Date.now());
     assert.equal((await again).json().seq, 1);
-    assert.ok(Date.now() - freed >= 200, "once they've gone, a poll waits again");
   } finally {
     stop.abort();
     app.server.closeAllConnections();

@@ -200,7 +200,7 @@ test("startBackupWatch checks at once and then on its timer, with the drill's al
     every: 20,
   });
   t.after(stop);
-  await new Promise((resolve) => setTimeout(resolve, 70));
+  for (let tries = 0; tries < 3_000 && (seen.length < 2 || logged.length < 2); tries++) await new Promise((resolve) => setTimeout(resolve, 10));
   stop();
   assert.ok(seen.length >= 2);
   assert.deepEqual(seen[0], { backup: never, drill: drillFailed });

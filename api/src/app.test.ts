@@ -2867,8 +2867,12 @@ test("with PARTY on, the hub's token runs the party, the wall's token reads only
       assert.equal((await app.inject({ method: "POST", url: "/party/skip", payload: {}, ...auth })).statusCode, 401);
     }
     assert.equal((await app.inject({ method: "POST", url: "/party/start", headers: goodHeader, payload: { guests: 4 } })).statusCode, 200);
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    const page = (await app.inject({ method: "GET", url: "/party", headers: goodHeader })).json();
+    const partyNow = async () => (await app.inject({ method: "GET", url: "/party", headers: goodHeader })).json();
+    let page = await partyNow();
+    for (let tries = 0; tries < 3_000 && (page.songs?.count !== 1 || page.playing?.name !== "Rocket League"); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      page = await partyNow();
+    }
     assert.deepEqual([page.on, page.guests, page.music.playing.song], [true, 4, "Neon Harbour"]);
     assert.equal(page.songs.count, 1, "the song playing was heard while the party's on");
     assert.deepEqual([page.playing?.name, page.playing?.by], ["Rocket League", "console"], "the Xbox's game was tracked while the party's on");

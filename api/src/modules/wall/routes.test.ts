@@ -6,8 +6,9 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { noPageDetails, noSuchCode, noSuchPage, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff } from "./routes.js";
-import { cardOnlyPages, openOnlyPages, pageIds, pageShownMs } from "./pages.js";
+import { noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff } from "./routes.js";
+import { cardOnlyPages, openOnlyPages, outsideTextPages, pageIds, pageShownMs } from "./pages.js";
+import type { SlideShow } from "./sets.js";
 import { createJarvisSwitches, jarvisSwitchesShape, mostJarvisSwitches } from "./switchboard.js";
 import { createPairings, mostPairings, mostWrongCodes, pairCookie, pairingMs } from "./pairing.js";
 
@@ -705,4 +706,53 @@ test("the weather along the top is a no-store read of the hub's small answer, qu
   wallOff.register(wall, { prefix: "/wall", features: { ...allOn, wall: false }, settings, weatherTop: () => top });
   assert.deepEqual((await wallOff.inject({ method: "GET", url: "/wall/weather" })).json(), switchedOff);
   await Promise.all([app.close(), off.close(), wallOff.close()]);
+});
+
+test("Jarvis's token never reads the details of a page that holds outside text, whichever page that is; the wall, the phone and the hub's token do", async () => {
+  assert.ok(outsideTextPages.length > 0);
+  for (const id of outsideTextPages) {
+    assert.ok(pageIds.includes(id), id);
+    const desk = createJarvisDesk();
+    desk.openPage(id, "words", 1_000_000);
+    let reads = 0;
+    const ask = { hidden: () => false, desk, now: () => 1_000_100, warn: () => undefined, pageDetails: { [id]: async () => ({ read: ++reads }) } };
+    assert.deepEqual(await readPageDetails(id, { ...ask, caller: "jarvis" }), { code: 403, body: notForJarvis }, id);
+    assert.equal(reads, 0, `${id} wasn't read for him at all`);
+    for (const caller of ["wall", "login", "hub"]) assert.equal((await readPageDetails(id, { ...ask, caller })).code, 200, `${id} for ${caller}`);
+    assert.equal(reads, 3);
+  }
+  const desk = createJarvisDesk();
+  desk.openPage("server", "words", 1_000_000);
+  const plain = await readPageDetails("server", { caller: "jarvis", hidden: () => false, desk, now: () => 1_000_100, warn: () => undefined, pageDetails: { server: async () => ({ nodes: 3 }) } });
+  assert.equal(plain.code, 200, "a page of the hub's own words is still his to read");
+});
+
+test("moving the wall's page logs the move, who it's by, its phrase and the page's short name, never a page's or a slideshow's title", async () => {
+  const logs: string[] = [];
+  const planted = "Quokka Dossier Nine";
+  const stepped = { name: `${planted} set`, sets: [], page: { id: "server", title: planted }, position: 1, count: 2, upNext: [{ id: "deals", title: `${planted} next` }], gapSeconds: 30, order: "in order", held: null, leftSeconds: 20, minutesLeft: 5, by: "words" };
+  let running = false;
+  const show = { control: () => (running ? stepped : null), tick: () => undefined, takenOver: () => undefined, view: () => null, lastEnd: () => null } as unknown as SlideShow;
+  const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
+  app.decorateRequest("caller", "hub");
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, trackpad: true }, desk: createJarvisDesk(), now: () => 1_000_000, waitMs: 40, pageDetails: openOnlyDetails, show });
+  const move = async (what: string) => (await app.inject({ method: "POST", url: "/wall/page/move", payload: { move: what, by: "wand" } })).json();
+  const next = await move("next");
+  const up = await move("up");
+  running = true;
+  const step = await move("next");
+  running = false;
+  const closed = await move("close");
+  assert.deepEqual([typeof next.open, up.open, step.show.page.title, closed.back], ["string", "pages", planted, true], "a page was opened, then the level above it, a slideshow was stepped and the wall was sent back");
+  const titles = [next.title, up.title, planted];
+  for (const title of titles) assert.ok(typeof title === "string" && title.length > 3 && title !== next.open && title !== up.open, `${title} is a title, not a short name`);
+  const all = logs.join("\n");
+  for (const title of titles) assert.ok(!all.includes(title), `${title} is in the log`);
+  assert.deepEqual(logs.map((line) => JSON.parse(line)).filter((line) => line.move !== undefined).map((line) => [line.msg, line.move]), [
+    ["the wall's page was moved", { do: "next", by: "wand", phrase: "show-next", open: next.open }],
+    ["the wall's page was moved", { do: "up", by: "wand", phrase: "up-a-level", open: "pages" }],
+    ["the wall's page was moved", { do: "next", by: "wand", phrase: "show-next", show: true }],
+    ["the wall's page was moved", { do: "close", by: "wand", phrase: "back" }],
+  ]);
+  await app.close();
 });

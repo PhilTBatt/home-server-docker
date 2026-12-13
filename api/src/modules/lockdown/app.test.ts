@@ -180,6 +180,45 @@ test("the yes belongs to the login that asked for it; with no PIN set it can't b
   void laptop;
 });
 
+test("an undo with a PIN longer than 12 characters is a 400 before the yes or the PIN is looked at, so it uses up neither the yes nor a try at the PIN", async () => {
+  const { lockdown } = await madeLockdown();
+  const { app, logIn } = await phoneApp(lockdown);
+  const phone = await logIn();
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin } })).statusCode, 200);
+  await lockdown.lock("phone", new Date());
+  const challengeOf = async () => ((await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: phone })).json() as { challenge: string }).challenge;
+  const challenge = await challengeOf();
+  for (let tries = 0; tries < 6; tries++) {
+    const long = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge, pin: "1".repeat(13) } });
+    assert.equal(long.statusCode, 400, `try ${tries}`);
+    assert.match(long.json().error, /^Send a JSON object with challenge/);
+  }
+  assert.equal(lockdown.locked(), true);
+  const edge = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge, pin: "1".repeat(12) } });
+  assert.deepEqual([edge.statusCode, edge.json()], [403, wrongPin], "12 characters is still a PIN to check, and the yes from before the six long ones is still good");
+  const undone = await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge: await challengeOf(), pin } });
+  assert.deepEqual([undone.statusCode, undone.json().locked], [200, false], "six long PINs didn't shut the PIN, as five wrong ones would have");
+});
+
+test("changing the PIN with an old PIN longer than 12 characters is a 400 before it's checked, so it doesn't count as a wrong PIN", async () => {
+  const { lockdown } = await madeLockdown();
+  const { app, logIn } = await phoneApp(lockdown);
+  const phone = await logIn();
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin } })).statusCode, 200);
+  for (let tries = 0; tries < 6; tries++) {
+    const long = await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin: "135790", oldPin: "1".repeat(13) } });
+    assert.equal(long.statusCode, 400, `try ${tries}`);
+    assert.match(long.json().error, /^Send a JSON object with pin/);
+  }
+  const edge = await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin: "135790", oldPin: "1".repeat(12) } });
+  assert.deepEqual([edge.statusCode, edge.json()], [403, wrongPin], "12 characters is still a PIN to check");
+  const changed = await app.inject({ method: "POST", url: "/lockdown/pin", cookies: phone, payload: { pin: "135790", oldPin: pin } });
+  assert.deepEqual([changed.statusCode, changed.json().pinSet], [200, true], "six long old PINs didn't shut the PIN, as five wrong ones would have");
+  await lockdown.lock("phone", new Date());
+  const { challenge } = (await app.inject({ method: "POST", url: "/lockdown/undo/ask", cookies: phone })).json() as { challenge: string };
+  assert.equal((await app.inject({ method: "POST", url: "/lockdown/undo", cookies: phone, payload: { challenge, pin: "135790" } })).statusCode, 200, "and the new PIN is the one that undoes");
+});
+
 test("while locked the wall's token reads only GET /wall and GET /wall/jarvis, with a 423 (never a 401 that would send it to pairing); the hub's token is unaffected", async () => {
   const { lockdown } = await madeLockdown();
   const app = await built({ LOCKDOWN: "on" }, { lockdown });

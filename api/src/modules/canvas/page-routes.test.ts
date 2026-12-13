@@ -336,6 +336,22 @@ test("a private page is refused in guest mode, and with the page view private in
   for (const [url, payload] of [["/canvas/pages/keep", { from: "claude-code", id: "secret" }], ["/canvas/pages/forget", { from: "claude-code", id: "secret", state: "draft" }], ["/canvas/pages/show", { from: "claude-code", id: "secret", state: "draft" }]] as const) assert.equal((await app.inject({ method: "POST", url, headers: hub, payload })).statusCode, 403, url);
 });
 
+test("an answer to a private page that's on the wall is refused once guest mode is on, and its sender hears nothing of it", async () => {
+  const mode = { now: "normal" as Mode };
+  const desk = createJarvisDesk();
+  const { app } = await built(on, { mode, desk });
+  assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page({ private: true }) })).statusCode, 200);
+  assert.equal(desk.view(Date.now()).page?.id, "claudepage", "the private page is on the wall");
+  const answer = (value: string) => ({ from: "claude-code", id: "good-page", answer: { type: "page", message: "done", value } });
+  mode.now = "guest";
+  const refused = await app.inject({ method: "POST", url: "/canvas/answer", headers: wall, payload: answer("guest") });
+  assert.deepEqual([refused.statusCode, refused.json()], [409, pageNotOnWall]);
+  mode.now = "normal";
+  assert.deepEqual((await app.inject({ method: "GET", url: "/canvas/answers", headers: hub })).json().answers, [], "nothing was kept for its sender");
+  const taken = await app.inject({ method: "POST", url: "/canvas/answer", headers: wall, payload: answer("owner") });
+  assert.deepEqual([taken.statusCode, taken.json()], [200, { seq: 1, answer: { type: "page", message: "done", value: "owner" } }], "with the guests gone the same page takes the same answer");
+});
+
 test("a private page on the wall can't be kept once guests are here, and with the page view private nothing is put on the wall again", async () => {
   const mode = { now: "normal" as Mode };
   const { app } = await built({ ...on, WALL_PRIVATE_PAGES: "claudepage" }, { mode });
