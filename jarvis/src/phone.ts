@@ -1,5 +1,5 @@
 import { errorOf, hubAsk, reasonOf } from "./code-words.js";
-import { hubApiUrl, typeYes } from "./hub-tools.js";
+import { hubApiUrl, mostPhoneQuestion, typeYes } from "./hub-tools.js";
 import { createSentences } from "./sentences.js";
 import type { SpeechEngine } from "./speech.js";
 import { ModesOff, hubModes, type Mode } from "./modes.js";
@@ -17,6 +17,7 @@ export const retryMs = 10_000;
 export const nudgeMs = 2_000;
 export const shortestLoopMs = 1_000;
 export const askPollMs = 1_000;
+export const withdrawMs = 5_000;
 export const mostVoiceSeconds = 120;
 export const idPattern = /^[0-9a-f]{16}$/;
 
@@ -113,8 +114,16 @@ export function phoneVoiceCutNote(sent: number, why: string): string {
   return `the phone got the first ${sent} piece${sent === 1 ? "" : "s"} of his voice, then the rest couldn't be sent: ${why}`;
 }
 
+export function fitsPhone(question: string): boolean {
+  return phoneQuestion(question).length <= mostPhoneQuestion;
+}
+
+export function phoneTooLongNote(length: number): string {
+  return `a question of ${length} characters is longer than the phone shows (${mostPhoneQuestion}), so it wasn't asked there and nothing was done`;
+}
+
 export function phoneAskingNote(question: string): string {
-  return `${phoneQuestion(question)} Answer yes or no on your phone`;
+  return fitsPhone(question) ? `${phoneQuestion(question)} Answer yes or no on your phone` : phoneTooLongNote(phoneQuestion(question).length);
 }
 
 export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string };
@@ -129,6 +138,7 @@ export type PhoneDesk = {
   failed(id: string, text: string, signal: AbortSignal): Promise<void>;
   ask(id: string, question: string, signal: AbortSignal): Promise<void>;
   answer(id: string, signal: AbortSignal): Promise<"yes" | "no" | null>;
+  withdraw(id: string, signal: AbortSignal): Promise<void>;
   voice(id: string, wav: Uint8Array<ArrayBuffer>, signal: AbortSignal, part?: number): Promise<void>;
   voiceDone(id: string, signal: AbortSignal): Promise<void>;
   noVoice(id: string, signal: AbortSignal): Promise<void>;
@@ -198,6 +208,9 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false): PhoneDesk
       const { status, fields } = await hubAsk(`/talk/${id}/answer`, { headers: auth }, signal, url);
       if (status !== 200) throw new Error(`the hub said: ${errorOf(fields, status)}`);
       return fields.answer === "yes" || fields.answer === "no" ? fields.answer : null;
+    },
+    async withdraw(id, signal) {
+      await sent(`/talk/${id}/withdraw`, {}, signal);
     },
     async noVoice(id, signal) {
       await sent(`/talk/${id}/no-voice`, {}, signal);
@@ -334,16 +347,35 @@ export async function phoneVoice(engine: SpeechEngine, text: string, signal: Abo
 }
 
 export async function askOnPhone(parts: Pick<PhoneParts, "desk" | "askPollMs" | "askMs" | "wait">, id: string, question: string, signal: AbortSignal): Promise<string | null> {
+  if (!fitsPhone(question)) return null;
   const wait = parts.wait ?? pause;
   const within = AbortSignal.any([signal, AbortSignal.timeout(parts.askMs ?? 60_000)]);
-  await parts.desk.ask(id, phoneQuestion(question), within);
-  while (!within.aborted) {
-    await wait(parts.askPollMs ?? askPollMs, within);
-    if (within.aborted) break;
-    const answer = await parts.desk.answer(id, within);
-    if (answer !== null) return answer;
+  let settled = false;
+  try {
+    await parts.desk.ask(id, phoneQuestion(question), within);
+    while (!within.aborted) {
+      await wait(parts.askPollMs ?? askPollMs, within);
+      if (within.aborted) break;
+      const answer = await parts.desk.answer(id, within);
+      if (answer === null) continue;
+      settled = true;
+      return answer;
+    }
+    settled = true;
+  } finally {
+    if (!settled) await withdrawn(parts.desk, id);
   }
-  return null;
+  if ((await withdrawn(parts.desk, id)) || signal.aborted) return null;
+  return await parts.desk.answer(id, AbortSignal.timeout(withdrawMs)).catch(() => null);
+}
+
+async function withdrawn(desk: PhoneDesk, id: string): Promise<boolean> {
+  try {
+    await desk.withdraw(id, AbortSignal.timeout(withdrawMs));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function hubModeCheck(token: string, url = hubApiUrl): (signal: AbortSignal) => Promise<Mode | "off"> {

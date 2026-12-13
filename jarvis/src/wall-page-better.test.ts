@@ -434,7 +434,7 @@ test("Phil's own words are what he typed, said in his own voice or asked from hi
     yield { kind: "phone" as const };
     await new Promise((resolve) => setTimeout(resolve, 200));
   })();
-  const desk = { next: async () => Promise.reject(new Error("unused")), heard: async () => {}, reply: async () => {}, failed: async () => {}, ask: async () => {}, answer: async () => "no" as const, voice: async () => {}, voiceDone: async () => {}, noVoice: async () => {} };
+  const desk = { next: async () => Promise.reject(new Error("unused")), heard: async () => {}, reply: async () => {}, failed: async () => {}, ask: async () => {}, answer: async () => "no" as const, withdraw: async () => {}, voice: async () => {}, voiceDone: async () => {}, noVoice: async () => {} };
   const lines = (async function* () {
     await new Promise((resolve) => setTimeout(resolve, 300));
   })();

@@ -253,6 +253,7 @@ test("a question from the phone shows him working and needing you, but never its
     failed: async () => {},
     ask: async () => {},
     answer: async () => "yes",
+    withdraw: async () => {},
     voice: async () => {},
     voiceDone: async () => {},
     noVoice: async () => {},

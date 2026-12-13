@@ -1,6 +1,7 @@
 // @ts-check
 import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
+import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isTvsView, openedLine, otherTvs, tvThing, tvTitle } from "./tvs-card.js";
@@ -676,8 +677,8 @@ const talkLeastMs = 400;
 const talkPollMs = 700;
 const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
-/** @type {{ attempt: number, asks: number, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
-const talking = { attempt: 0, asks: 0, misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
+/** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
+const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -3713,6 +3714,7 @@ function clearTalk() {
   talking.fetching = null;
   talking.played = false;
   talking.asks = 0;
+  talking.late = "";
   talking.misses = 0;
   talkQuestion.textContent = "";
   talkHeard.hidden = true;
@@ -3863,7 +3865,7 @@ function showTalkView(view) {
     answered: view.voiceComing && voicePieces(view) === 0 ? "His voice is on its way..." : "",
     failed: "Jarvis couldn't answer.",
   };
-  talkStatus.textContent = words[view.state];
+  talkStatus.textContent = statusWith(talking.late, view.state, words[view.state]);
 }
 
 async function pollTalk() {
@@ -3974,21 +3976,29 @@ async function fetchVoices(id, pieces) {
  */
 async function answerTalk(yes) {
   const id = talking.id;
+  const asks = talking.asks;
   if (id === null) return;
   talkYes.disabled = true;
   talkNo.disabled = true;
   try {
-    const response = await fetch(`/api/talk/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yes }) });
+    const response = await fetch(`/api/talk/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: answerBody(yes, asks) });
     if (!response.ok) {
       /** @type {unknown} */
       const reply = await response.json().catch(() => null);
-      talkStatus.textContent = `Couldn't send your answer: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+      if (talking.id !== id) return;
+      talking.late = refusedNote(response.status, reply);
+      talkStatus.textContent = talking.late;
+      talking.asks = 0;
       return;
     }
+    talking.late = "";
     talkAsking.hidden = true;
     talkStatus.textContent = yes ? "Told him yes." : "Told him no.";
   } catch {
-    talkStatus.textContent = "Couldn't reach the API.";
+    if (talking.id !== id) return;
+    talking.late = "Couldn't reach the API, so your answer wasn't sent.";
+    talkStatus.textContent = talking.late;
+    talking.asks = 0;
   }
 }
 

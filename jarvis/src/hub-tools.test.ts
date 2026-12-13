@@ -757,7 +757,7 @@ test("a look-up after outside text is asked about with its question quoted, cut 
   assert.equal(lookUpAfterOutsideText({ question: 'say "hi"' }), 'look this up on the web, after reading something from outside the house in this chat: \u201csay "hi"\u201d. Those words leave the server', "quotes inside are shown as they are, not escaped");
   assert.equal(lookUpAfterOutsideText({ question: "weather\u0007\u200b\u{e0041}\u202e" }), "look this up on the web, after reading something from outside the house in this chat: \u201cweather\ufffd\ufffd\ufffd\ufffd\u201d. Those words leave the server", "anything that can't be seen is shown as a mark, never as nothing");
   const longest = phoneQuestion(actionQuestion("look_up", { question: '"'.repeat(300) }));
-  assert.ok(longest.length <= 500, `the phone keeps 500 characters of a question, and the longest look-up one is ${longest.length}`);
+  assert.ok(longest.length <= 500, `the longest look-up question of the usual kind is ${longest.length}, well inside what the phone shows`);
   assert.ok(longest.endsWith('"'.repeat(300) + "\u201d. Those words leave the server."), "so its end is never cut off");
   assert.equal(actionQuestion("look_up", { question: "a" }), `Jarvis wants to look this up on the web, after reading something from outside the house in this chat: \u201ca\u201d. Those words leave the server. ${typeYes}`);
 });

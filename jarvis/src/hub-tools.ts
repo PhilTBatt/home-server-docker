@@ -41,6 +41,7 @@ export const lookupMs = 5_000;
 export const nameLimit = 80;
 export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
+export const mostPhoneQuestion = 1500;
 
 export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean; morning?: boolean; later?: boolean };
 

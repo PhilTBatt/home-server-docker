@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createSocketServer, type AddressInfo, type Socket } from "node:net";
 import { test } from "node:test";
-import { typeYes } from "./hub-tools.js";
-import { pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
+import { mostPhoneQuestion, typeYes } from "./hub-tools.js";
+import { pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
 import type { SpeechEngine } from "./speech.js";
 import { createEventReader, encodeEvent, type WyomingEvent } from "./wyoming.js";
 
@@ -287,7 +287,7 @@ test("a yes asked on the phone is put to the hub, then its answer is checked unt
 });
 
 test("a yes the phone never answers gives no answer once the time is up, and stops at once when called off", async () => {
-  const desk = { ask: async () => {}, answer: async () => null } as unknown as PhoneDesk;
+  const desk = { ask: async () => {}, answer: async () => null, withdraw: async () => {} } as unknown as PhoneDesk;
   const started = Date.now();
   assert.equal(await askOnPhone({ desk, askPollMs: 5, askMs: 60 }, "00000000000000a1", "Sure?", new AbortController().signal), null);
   assert.ok(Date.now() - started < 1_000);
@@ -295,6 +295,108 @@ test("a yes the phone never answers gives no answer once the time is up, and sto
   const asking = askOnPhone({ desk, askPollMs: 5, askMs: 60_000 }, "00000000000000a1", "Sure?", control.signal);
   setTimeout(() => control.abort(), 20);
   assert.equal(await asking, null);
+});
+
+function askingDesk(answers: Array<"yes" | "no" | null | Error>, options: { askFails?: boolean; withdrawFails?: boolean } = {}) {
+  const calls: string[] = [];
+  const withdrawSignals: AbortSignal[] = [];
+  const desk = {
+    ask: async (id: string) => {
+      calls.push(`ask ${id}`);
+      if (options.askFails === true) throw new Error("the hub said: no");
+    },
+    answer: async (id: string) => {
+      calls.push(`answer ${id}`);
+      const next = answers.shift() ?? null;
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    withdraw: async (id: string, signal: AbortSignal) => {
+      calls.push(`withdraw ${id}`);
+      withdrawSignals.push(signal);
+      if (options.withdrawFails === true) throw new Error("the hub said: Jarvis isn't asking anything about that now");
+    },
+  } as unknown as PhoneDesk;
+  return { desk, calls, withdrawSignals };
+}
+
+test("when Jarvis gives up on a yes he asked on the phone, he tells the hub to take the question back, so its buttons go", { timeout: 5_000 }, async () => {
+  const id = "00000000000000a1";
+  const timedOut = askingDesk([]);
+  assert.equal(await askOnPhone({ desk: timedOut.desk, askPollMs: 5, askMs: 40 }, id, "Sure?", new AbortController().signal), null);
+  assert.equal(timedOut.calls[0], `ask ${id}`);
+  assert.equal(timedOut.calls.at(-1), `withdraw ${id}`, "the time ran out, so the question is taken back");
+  assert.equal(timedOut.calls.filter((call) => call.startsWith("withdraw")).length, 1);
+
+  const calledOff = askingDesk([]);
+  const control = new AbortController();
+  const asking = askOnPhone({ desk: calledOff.desk, askPollMs: 5, askMs: 60_000 }, id, "Sure?", control.signal);
+  setTimeout(() => control.abort(), 20);
+  assert.equal(await asking, null);
+  assert.equal(calledOff.calls.at(-1), `withdraw ${id}`, "called off, so the question is taken back");
+  assert.equal(calledOff.withdrawSignals[0].aborted, false, "and the taking back isn't stopped by what called the question off");
+
+  for (const answer of ["yes", "no"] as const) {
+    const answered = askingDesk([null, answer]);
+    assert.equal(await askOnPhone({ desk: answered.desk, askPollMs: 5, wait: async () => {} }, id, "Sure?", new AbortController().signal), answer);
+    assert.deepEqual(answered.calls, [`ask ${id}`, `answer ${id}`, `answer ${id}`], `a ${answer} leaves nothing to take back`);
+  }
+
+  const cantAsk = askingDesk([], { askFails: true });
+  await assert.rejects(askOnPhone({ desk: cantAsk.desk, askPollMs: 5, wait: async () => {} }, id, "Sure?", new AbortController().signal), { message: "the hub said: no" });
+  assert.deepEqual(cantAsk.calls, [`ask ${id}`, `withdraw ${id}`], "a question the hub may or may not have taken is taken back too");
+
+  const cantRead = askingDesk([null, new Error("the hub said: gone")]);
+  await assert.rejects(askOnPhone({ desk: cantRead.desk, askPollMs: 5, wait: async () => {} }, id, "Sure?", new AbortController().signal), { message: "the hub said: gone" });
+  assert.equal(cantRead.calls.at(-1), `withdraw ${id}`);
+
+  const alreadyGone = askingDesk([], { withdrawFails: true });
+  assert.equal(await askOnPhone({ desk: alreadyGone.desk, askPollMs: 5, askMs: 40 }, id, "Sure?", new AbortController().signal), null, "a hub that had already dropped the question changes nothing: it's still no answer");
+
+  const lastSecond = askingDesk([], { withdrawFails: true });
+  let reads = 0;
+  const lateDesk = { ...lastSecond.desk, answer: async (askedId: string) => { lastSecond.calls.push(`answer ${askedId}`); reads += 1; return reads > 1 && lastSecond.calls.includes(`withdraw ${id}`) ? "yes" : null; } } as unknown as PhoneDesk;
+  assert.equal(await askOnPhone({ desk: lateDesk, askPollMs: 5, askMs: 40 }, id, "Sure?", new AbortController().signal), "yes", "a yes that reached the hub in the last moment, so the question couldn't be taken back, is read once more and counts, as the phone said it would");
+  assert.equal(lastSecond.calls.at(-1), `answer ${id}`);
+
+  const lateCalledOff = askingDesk([], { withdrawFails: true });
+  const lateControl = new AbortController();
+  const lateCalledOffDesk = { ...lateCalledOff.desk, answer: async () => (lateCalledOff.calls.includes(`withdraw ${id}`) ? "yes" : null) } as unknown as PhoneDesk;
+  const lateAsking = askOnPhone({ desk: lateCalledOffDesk, askPollMs: 5, askMs: 60_000 }, id, "Sure?", lateControl.signal);
+  setTimeout(() => lateControl.abort(), 20);
+  assert.equal(await lateAsking, null, "but a question called off by Jarvis himself stays called off");
+});
+
+test("a question longer than the phone shows is never asked there, so it counts as not answered and nothing is done", { timeout: 5_000 }, async () => {
+  const id = "00000000000000a1";
+  const fits = `${"a".repeat(mostPhoneQuestion)} ${typeYes}`;
+  const over = `${"a".repeat(mostPhoneQuestion + 1)} ${typeYes}`;
+  assert.equal(fitsPhone(fits), true, "the typed-yes wording isn't shown on the phone, so it isn't counted");
+  assert.equal(fitsPhone(over), false);
+  const long = askingDesk(["yes"]);
+  assert.equal(await askOnPhone({ desk: long.desk, askPollMs: 5, wait: async () => {} }, id, over, new AbortController().signal), null);
+  assert.deepEqual(long.calls, [], "the hub is never sent it, so there's nothing on the phone to say yes to");
+  const whole = askingDesk(["yes"]);
+  assert.equal(await askOnPhone({ desk: whole.desk, askPollMs: 5, wait: async () => {} }, id, fits, new AbortController().signal), "yes");
+  assert.equal(whole.calls[0], `ask ${id}`);
+  assert.equal(phoneAskingNote(over), phoneTooLongNote(mostPhoneQuestion + 1));
+  assert.equal(phoneTooLongNote(1501), `a question of 1501 characters is longer than the phone shows (${mostPhoneQuestion}), so it wasn't asked there and nothing was done`);
+  assert.ok(!phoneAskingNote(over).includes("aaaa"), "his window gets the count, never the words that weren't asked");
+  assert.equal(phoneAskingNote("Sure?"), "Sure? Answer yes or no on your phone");
+});
+
+test("taking a question back posts to the hub's withdraw route with the token", { timeout: 5_000 }, async () => {
+  let status = 200;
+  const hub = await standInHub((_seen, response) => json(response, status, status === 200 ? { done: true } : { error: "Jarvis isn't asking anything about that now" }));
+  try {
+    const desk = hubDesk("a-token", hub.url);
+    await desk.withdraw("00000000000000a1", new AbortController().signal);
+    assert.deepEqual([hub.seen[0].method, hub.seen[0].url, hub.seen[0].auth, hub.seen[0].body.toString()], ["POST", "/talk/00000000000000a1/withdraw", "Bearer a-token", "{}"]);
+    status = 409;
+    await assert.rejects(desk.withdraw("00000000000000a1", new AbortController().signal), { message: "the hub said: Jarvis isn't asking anything about that now" });
+  } finally {
+    await hub.close();
+  }
 });
 
 test("the phone's recording goes to Whisper as 16-bit mono at 16,000 a second, in English, and comes back tidied", { timeout: 5_000 }, async () => {

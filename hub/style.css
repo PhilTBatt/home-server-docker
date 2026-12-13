@@ -829,6 +829,10 @@ dialog::backdrop {
   gap: 8px;
 }
 
+#talk-question {
+  overflow-wrap: anywhere;
+}
+
 #talk-yes {
   border-color: var(--mint);
 }

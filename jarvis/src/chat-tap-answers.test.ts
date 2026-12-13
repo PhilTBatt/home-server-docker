@@ -90,6 +90,7 @@ function tapChat(options: { answering?: Answering; whole?: boolean; words?: bool
     failed: async (id, text) => void calls.push(["failed", id, text]),
     ask: async (id, question) => void calls.push(["ask", id, question]),
     answer: async (id) => (calls.push(["answer", id]), phoneAnswers.length === 0 ? null : (phoneAnswers.shift() ?? null)),
+    withdraw: async () => {},
     voice: async () => {},
     voiceDone: async () => {},
     noVoice: async () => {},

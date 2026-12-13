@@ -90,6 +90,7 @@ function dayChat(options: { day?: DayGather | "off"; shortSpoken?: boolean; miss
     failed: async (id, text) => void calls.push(["failed", id, text]),
     ask: async (id, question) => void calls.push(["ask", id, question]),
     answer: async () => null,
+    withdraw: async () => {},
     voice: async () => {},
     voiceDone: async () => {},
     noVoice: async () => {},

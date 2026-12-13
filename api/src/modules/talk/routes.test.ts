@@ -6,7 +6,7 @@ import type { Features } from "../../config.js";
 import { askMs, workMs, createTalkDesk, isWav, keptMs, leastTalkBytes, mostKept, mostTalkBytes, mostTextChars, mostVoicePieces, mostWaiting, pickUpMs, seenMs, tidyText } from "./desk.js";
 import { buildApp as wholeApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { answersFromPhil, recordingsFromPhil, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
+import { answersFromPhil, askedByJarvis, recordingsFromPhil, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
 import { mock } from "node:test";
 import { mostPointingHeader, pointingHeader, readPointing } from "./pointing.js";
 
@@ -28,7 +28,7 @@ function buildApp(features: Features = allOn, waitMs = 50, lines?: string[], wan
   const app = Fastify(lines === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
   const who: { caller: Caller } = { caller: "login" };
   app.decorateRequest("caller", "none");
-  app.addHook("onRequest", async (request) => void (request.caller = who.caller));
+  app.addHook("onRequest", async (request) => void (request.caller = request.headers["x-test-caller"] === "jarvis" ? "jarvis" : who.caller));
   app.register(talk, { prefix: "/talk", features, wand, desk, now: () => clock.at, waitMs });
   return { app, clock, desk, who };
 }
@@ -162,7 +162,7 @@ test("Jarvis's small messages about a recording can be at most 16 KB each", asyn
     return body.replace('"text":""', `"text":"${"x".repeat(bytes - body.length)}"`);
   };
   assert.equal(Buffer.byteLength(sized(16 * 1024)), 16 * 1024);
-  for (const route of ["heard", "reply", "failed", "ask", "answer", "no-voice"]) {
+  for (const route of ["heard", "reply", "failed", "ask", "answer", "withdraw", "no-voice"]) {
     const over = await app.inject({ method: "POST", url: `/talk/${id}/${route}`, headers: { "content-type": "application/json" }, payload: sized(16 * 1024 + 1) });
     assert.equal(over.statusCode, 413, route);
     const fits = await app.inject({ method: "POST", url: `/talk/${id}/${route}`, headers: { "content-type": "application/json" }, payload: sized(16 * 1024) });
@@ -221,23 +221,23 @@ test("when Jarvis can't answer, the phone is told why", async () => {
 test("a yes or no Jarvis needs goes to the phone and back once, and the question goes after a minute unanswered", async () => {
   const { app, clock } = buildApp();
   const id = await taken(app);
-  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).statusCode, 409);
-  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "Switch to bedtime?" } })).json(), { done: true });
+  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true, asks: 1 } })).statusCode, 409);
+  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/ask`, headers: { "x-test-caller": "jarvis" }, payload: { question: "Switch to bedtime?" } })).json(), { done: true });
   assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}` })).json(), { id, state: "asking", heard: null, text: null, question: "Switch to bedtime?", asks: 1, voiceComing: false, voice: false, voices: 0 });
-  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: null });
-  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: "yes" } })).statusCode, 400);
-  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).json(), { done: true });
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer`, headers: { "x-test-caller": "jarvis" } })).json(), { answer: null });
+  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: "yes", asks: 1 } })).statusCode, 400);
+  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true, asks: 1 } })).json(), { done: true });
   assert.equal((await app.inject({ method: "GET", url: `/talk/${id}` })).json().question, null);
-  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: "yes" });
-  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: null });
-  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "And the lights?" } })).statusCode, 200);
-  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: false } })).json(), { done: true });
-  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: "no" });
-  await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "One more?" } });
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer`, headers: { "x-test-caller": "jarvis" } })).json(), { answer: "yes" });
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer`, headers: { "x-test-caller": "jarvis" } })).json(), { answer: null });
+  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/ask`, headers: { "x-test-caller": "jarvis" }, payload: { question: "And the lights?" } })).statusCode, 200);
+  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: false, asks: 2 } })).json(), { done: true });
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer`, headers: { "x-test-caller": "jarvis" } })).json(), { answer: "no" });
+  await app.inject({ method: "POST", url: `/talk/${id}/ask`, headers: { "x-test-caller": "jarvis" }, payload: { question: "One more?" } });
   assert.equal((await app.inject({ method: "GET", url: `/talk/${id}` })).json().asks, 3, "each question is counted, so the phone can tell the same question asked again");
   clock.at += askMs + 1;
   assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}` })).json(), { id, state: "heard", heard: null, text: null, question: null, asks: 3, voiceComing: false, voice: false, voices: 0 });
-  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).statusCode, 409);
+  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true, asks: 3 } })).statusCode, 409);
 });
 
 test("ids that aren't ours, and anything forgotten after 10 minutes, are a 404 that says so", async () => {
@@ -276,7 +276,7 @@ test("bodies with no text are refused with what was expected", async () => {
   const id = await taken(app);
   for (const [path, key, error] of [["heard", "text", "text must be what Jarvis heard"], ["reply", "text", "text must be Jarvis's answer"], ["failed", "text", "text must say what went wrong"], ["ask", "question", "question must be what Jarvis wants a yes or no to"]]) {
     for (const payload of [{}, { [key]: "   " }, { [key]: 5 }]) {
-      const reply = await app.inject({ method: "POST", url: `/talk/${id}/${path}`, payload });
+      const reply = await app.inject({ method: "POST", url: `/talk/${id}/${path}`, headers: { "x-test-caller": "jarvis" }, payload });
       assert.deepEqual([reply.statusCode, reply.json()], [400, { error }], `${path} ${JSON.stringify(payload)}`);
     }
   }
@@ -304,7 +304,7 @@ test("a recording Jarvis took but never answered, as when he was restarted, fail
   for (const step of ["taken", "heard", "asking"]) {
     const id = await taken(app);
     if (step !== "taken") await app.inject({ method: "POST", url: `/talk/${id}/heard`, payload: { text: "hi" } });
-    if (step === "asking") await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "Sure?" } });
+    if (step === "asking") await app.inject({ method: "POST", url: `/talk/${id}/ask`, headers: { "x-test-caller": "jarvis" }, payload: { question: "Sure?" } });
     clock.at += workMs - 1;
     assert.equal((await app.inject({ method: "GET", url: `/talk/${id}` })).json().state, step === "asking" ? "heard" : step, step);
     clock.at += 2;
@@ -517,16 +517,16 @@ test("a yes or a no is taken from the phone or with the hub's token, and never w
   const { app, who } = buildApp();
   const id = await taken(app);
   who.caller = "jarvis";
-  await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "Stop the download?" } });
-  const refused = await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } });
+  await app.inject({ method: "POST", url: `/talk/${id}/ask`, headers: { "x-test-caller": "jarvis" }, payload: { question: "Stop the download?" } });
+  const refused = await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true, asks: 1 } });
   assert.deepEqual([refused.statusCode, refused.json()], [403, answersFromPhil]);
-  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: null }, "nothing was answered");
+  assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer`, headers: { "x-test-caller": "jarvis" } })).json(), { answer: null }, "nothing was answered");
   for (const caller of ["wall", "deckbuilder", "location", "none"] as const) {
     who.caller = caller;
-    assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).statusCode, 403, caller);
+    assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true, asks: 1 } })).statusCode, 403, caller);
   }
   who.caller = "login";
-  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true } })).json(), { done: true });
+  assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/answer`, payload: { yes: true, asks: 1 } })).json(), { done: true });
 });
 
 test("a recording, which stands for what Phil said, is taken from the phone or with the hub's token and never with Jarvis's own, through the real lock", async () => {
@@ -549,4 +549,24 @@ test("a recording, which stands for what Phil said, is taken from the phone or w
   assert.equal((await whole.inject({ method: "POST", url: "/talk/tap", headers: { authorization: `Bearer ${env.JARVIS_API_TOKEN}` }, payload: { answer: "yes" } })).statusCode, 403);
   assert.notEqual((await whole.inject({ method: "POST", url: "/talk", headers: sound, cookies: { hub_token: env.API_TOKEN }, payload: second })).statusCode, 403, "the phone's login isn't turned away for who it is (with Jarvis not running, it's told that instead)");
   await whole.close();
+});
+
+test("only Jarvis, or the hub's token he uses without his own, asks the phone a question and reads its answer, so nobody else can swap the question he's waiting on or take its answer first", async () => {
+  const { app, who } = buildApp();
+  const id = await taken(app);
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as const) {
+    who.caller = caller;
+    const asked = await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: "Switch everything off?" } });
+    assert.deepEqual([asked.statusCode, asked.json()], [403, askedByJarvis], caller);
+    const read = await app.inject({ method: "GET", url: `/talk/${id}/answer` });
+    assert.deepEqual([read.statusCode, read.json()], [403, askedByJarvis], caller);
+  }
+  assert.equal((await app.inject({ method: "GET", url: `/talk/${id}` })).json().question, null, "nothing was asked");
+  for (const caller of ["jarvis", "hub"] as const) {
+    who.caller = caller;
+    const asked = await app.inject({ method: "POST", url: `/talk/${id}/ask`, payload: { question: `Asked by ${caller}?` } });
+    assert.equal(asked.statusCode, caller === "jarvis" ? 200 : 409, `${caller}: let through, though the hub's ask finds one already waiting`);
+    assert.deepEqual((await app.inject({ method: "GET", url: `/talk/${id}/answer` })).json(), { answer: null }, caller);
+  }
+  await app.close();
 });

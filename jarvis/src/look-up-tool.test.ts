@@ -470,7 +470,7 @@ test("the yes for a page says it's a page with the web after outside text, and q
   const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
   for (const brief of [long, "\u{1f50b}".repeat(1000), `a${"\u{1f50b}".repeat(999)}`, "\u{1f468}\u200d\u{1f469}".repeat(400), "x".repeat(2000)]) {
     const shown = phoneQuestion(actionQuestion("make_wall_page", { brief }));
-    assert.ok(shown.length <= 500, `${shown.length} UTF-16 units: the hub cuts the phone's question at 500 (mostQuestionChars in api/src/modules/talk/desk.ts)`);
+    assert.ok(shown.length <= 500, `${shown.length} UTF-16 units: a page question stays within 500, well inside what the phone shows (mostQuestionChars in api/src/modules/talk/desk.ts)`);
     assert.ok(shown.endsWith("\u201d. Those words leave the server."), "so its end is never cut off");
     assert.doesNotMatch(shown, lone, "and no emoji is split in half");
   }

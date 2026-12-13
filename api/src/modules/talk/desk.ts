@@ -8,7 +8,7 @@ export const leastTalkBytes = talkRate / 2;
 export const mostVoiceBytes = 6 * 1024 * 1024;
 export const mostVoicePieces = 120;
 export const mostTextChars = 4000;
-export const mostQuestionChars = 500;
+export const mostQuestionChars = 1500;
 export const mostWaiting = 3;
 export const mostKept = 20;
 export const seenMs = 45_000;
@@ -28,7 +28,7 @@ export type TalkView = { id: string; state: TalkState; heard: string | null; tex
 
 export type Added = { id: string } | { refused: string; status: 400 | 409 | 503 };
 
-export type Changed = "done" | "unknown" | "wrong state" | "too big";
+export type Changed = "done" | "unknown" | "wrong state" | "too big" | "too long" | "moved on";
 
 export type Answers = { taps: boolean; key: string | null; answers: string[] };
 
@@ -64,7 +64,8 @@ export type TalkDesk = {
   reply(id: string, text: string, voiceComing: boolean, at: number): Changed;
   fail(id: string, text: string, at: number): Changed;
   ask(id: string, question: string, at: number): Changed;
-  answer(id: string, yes: boolean, at: number): Changed;
+  answer(id: string, yes: boolean, asks: number, at: number): Changed;
+  withdraw(id: string, at: number): Changed;
   answerFor(id: string, at: number): { answer: "yes" | "no" | null } | null;
   addVoice(id: string, wav: Buffer, at: number, part?: number): Changed;
   voiceDone(id: string, at: number): Changed;
@@ -244,18 +245,32 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       });
     },
     ask(id, question, at) {
-      return change(id, at, ["taken", "heard"], (entry) => {
-        entry.state = "asking";
-        entry.question = tidyText(question, mostQuestionChars);
-        entry.askedAt = at;
-        entry.asks += 1;
-        entry.answer = null;
-      });
+      const tidied = tidyText(question, mostQuestionChars + 1);
+      const entry = found(id, at);
+      if (entry === null) return "unknown";
+      if (entry.state !== "taken" && entry.state !== "heard") return "wrong state";
+      if (tidied.length > mostQuestionChars) return "too long";
+      entry.state = "asking";
+      entry.question = tidied;
+      entry.askedAt = at;
+      entry.asks += 1;
+      entry.answer = null;
+      return "done";
     },
-    answer(id, yes, at) {
+    answer(id, yes, asks, at) {
+      const entry = found(id, at);
+      if (entry === null) return "unknown";
+      if (entry.state !== "asking") return "wrong state";
+      if (asks !== entry.asks) return "moved on";
+      entry.state = "heard";
+      entry.answer = yes ? "yes" : "no";
+      entry.question = null;
+      entry.askedAt = null;
+      return "done";
+    },
+    withdraw(id, at) {
       return change(id, at, ["asking"], (entry) => {
         entry.state = "heard";
-        entry.answer = yes ? "yes" : "no";
         entry.question = null;
         entry.askedAt = null;
       });

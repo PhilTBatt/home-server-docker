@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { runChat, type ChatDeps, type NewChat } from "./chat.js";
+import { confirmNotes, runChat, type ChatDeps, type NewChat } from "./chat.js";
+import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
 import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.js";
@@ -12,7 +13,7 @@ import { phoneRoutineSay } from "./routines.js";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { examplePages } from "./phrases.js";
 import { phoneWordNotDoneSay, phoneFindSay, phoneWordDoneSay, phoneWordNoSay, phoneWordUnansweredSay } from "./phone-words.js";
-import { phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
+import { phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneQuestion, phoneTooLongNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 
@@ -89,6 +90,7 @@ function fakeDesk(options: { answers?: Array<"yes" | "no" | null>; failTelling?:
       calls.push(["answer", id]);
       return answers.length === 0 ? null : (answers.shift() ?? null);
     },
+    withdraw: async (id) => void calls.push(["withdraw", id]),
     voice: async (id, wav, _signal, part) => {
       calls.push(["voice", id, wav.length, part]);
       if (options.refusePart === part) throw new Error("the hub said: An answer's voice can be at most 60 pieces");
@@ -331,6 +333,33 @@ test("a yes Jarvis needs for a phone question is asked on the phone, not typed, 
   await no.record();
   assert.deepEqual(no.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "Left it as it is.", true]);
   await no.end();
+});
+
+test("a yes nobody answers on the phone is taken back at the hub before Jarvis carries on, and one too long for the phone is never asked there", { timeout: 5_000 }, async () => {
+  const silent = phoneChat({ answering: needsYes, answers: [] });
+  const started = Date.now();
+  await silent.record();
+  while (!silent.calls.some((call) => call[0] === "reply") && Date.now() - started < 4_000) await new Promise((resolve) => setTimeout(resolve, 20));
+  const kinds = silent.calls.map((call) => call[0]);
+  assert.deepEqual(silent.calls.filter((call) => call[0] === "withdraw"), [["withdraw", recording.id]]);
+  assert.ok(kinds.indexOf("ask") < kinds.indexOf("withdraw") && kinds.indexOf("withdraw") < kinds.indexOf("reply"), "asked, taken back, then answered without it");
+  assert.deepEqual(silent.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "Left it as it is.", true]);
+  assert.ok(silent.output().includes(`(${confirmNotes.none})`));
+  await silent.end();
+  const answered = phoneChat({ answering: needsYes, answers: ["yes"] });
+  await answered.record();
+  assert.deepEqual(answered.calls.filter((call) => call[0] === "withdraw"), [], "an answered question has nothing to take back");
+  await answered.end();
+  const repeat = "every day ".repeat(200);
+  const tooLong: Answering = async (_question, listener) => ((await listener.confirm?.("set_reminder", { text: "Bins", repeat })) === true ? "Set." : "Left it as it is.");
+  const long = phoneChat({ answering: tooLong, answers: ["yes"] });
+  await long.record();
+  assert.deepEqual(long.calls.filter((call) => call[0] === "ask" || call[0] === "answer"), [], "nothing of it reaches the phone, so there's nothing there to say yes to");
+  assert.deepEqual(long.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "Left it as it is.", true]);
+  assert.ok(long.output().includes(`(${phoneTooLongNote(phoneQuestion(actionQuestion("set_reminder", { text: "Bins", repeat })).length)})`), long.output());
+  assert.ok(!long.output().includes("every day every day"), "his window gets the count, not the words");
+  assert.ok(long.output().includes(`(${confirmNotes.none})`));
+  await long.end();
 });
 
 test("a phone that never answers the yes counts as no", { timeout: 5_000 }, async () => {
