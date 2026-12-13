@@ -21,6 +21,17 @@ export function switchJobOf(key: string, on: boolean): string {
   return `switch-${on ? "on" : "off"}-${key.toLowerCase().replace(/_/g, "-")}`;
 }
 
+export const applyJob = "switches-apply";
+export const applyMost = 20;
+export const applyLine = /^[A-Z][A-Z0-9_]{1,40}=(?:on|off)$/;
+
+export function applyLines(changes: readonly { key: string; on: boolean }[]): string[] | null {
+  const lines = changes.map((change) => `${change.key}=${change.on ? "on" : "off"}`);
+  const keys = changes.map((change) => change.key);
+  if (lines.length < 1 || lines.length > applyMost || lines.some((line) => !applyLine.test(line)) || keys.some((key, at) => keys.indexOf(key) !== at)) return null;
+  return lines;
+}
+
 export function choreJobFor(sessions: boolean, switches = false): (job: string) => boolean {
   return (job) => (choreJobs as readonly string[]).includes(job) || (sessions && sessionJobPattern.test(job)) || (switches && switchOfJob(job) !== null);
 }
@@ -49,6 +60,7 @@ export type ChoreLog = {
 };
 export type Chores = {
   request(job: string, now: Date): Promise<Requested | { refused: string; status: 409 | 500 }>;
+  apply?(changes: readonly { key: string; on: boolean }[], now: Date): Promise<Requested | { refused: string; status: 409 | 500 }>;
   result(id: string, now?: Date): Promise<ChoreResult | null>;
   latest(job: string): Promise<ChoreResult | null>;
 };
@@ -95,7 +107,7 @@ export function readResult(id: string, text: string): Omit<ChoreResult, "output"
   if (!isObject(parsed) || parsed.id !== id) return null;
   const state = (["running", "done", "refused"] as const).find((one) => one === parsed.state);
   if (state === undefined) return null;
-  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === "explain" || isImageJob(parsed.job)) ? parsed.job : null;
+  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job)) ? parsed.job : null;
   return {
     id,
     state,
@@ -123,7 +135,7 @@ export function outputLines(text: string): string[] {
 
 const droppedByDir = new Map<string, Map<string, string>>();
 
-export function createChores(options: { dir: string; jobs?: (job: string) => boolean; makeId?: () => string; log?: ChoreLog }): Chores {
+export function createChores(options: { dir: string; jobs?: (job: string) => boolean; apply?: boolean; makeId?: () => string; log?: ChoreLog }): Chores {
   const requests = join(options.dir, "requests");
   const results = join(options.dir, "results");
   const isJob = options.jobs ?? choreJobFor(false);
@@ -163,37 +175,40 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
     return null;
   }
 
+  async function queue(job: string, lines: readonly string[] | null, now: Date): Promise<Requested | { refused: string; status: 409 | 500 }> {
+    if (paused?.() === true) {
+      log?.info?.({ job }, "chore refused: the hub is locked down");
+      return { refused: choresLockedWhy, status: 409 };
+    }
+    if (lines === null) return { refused: "That isn't a chore", status: 409 };
+    const pending = await waiting(now);
+    if (pending !== null) {
+      log?.info?.({ job, waiting: pending }, "chore refused: one is waiting for the runner");
+      return { refused: "A chore is already waiting for the runner to pick it up", status: 409 };
+    }
+    const busy = await running(now);
+    if (busy !== null) {
+      log?.info?.({ job, running: busy.id, runningJob: busy.job }, "chore refused: one is running");
+      return { refused: `${busy.job ?? "A chore"} is already running, since ${busy.startedAt}: one at a time`, status: 409 };
+    }
+    const id = makeId();
+    if (!idPattern.test(id)) return { refused: "That isn't a chore", status: 409 };
+    const writing = join(requests, `.${id}.tmp`);
+    try {
+      await writeFile(writing, [job, ...lines, ""].join("\n"), { mode: 0o600, flag: "wx" });
+      await rename(writing, join(requests, `${id}.job`));
+    } catch {
+      await unlink(writing).catch(() => {});
+      log?.warn?.({ job }, "a chore request couldn't be written");
+      return { refused: "Couldn't write the request: is chores/requests there and mounted?", status: 500 };
+    }
+    log?.info?.({ id, job }, "chore requested");
+    return { id, job, requestedAt: now.toISOString() };
+  }
+
   return {
-    async request(job, now) {
-      if (paused?.() === true) {
-        log?.info?.({ job }, "chore refused: the hub is locked down");
-        return { refused: choresLockedWhy, status: 409 };
-      }
-      if (!isJob(job)) return { refused: "That isn't a chore", status: 409 };
-      const pending = await waiting(now);
-      if (pending !== null) {
-        log?.info?.({ job, waiting: pending }, "chore refused: one is waiting for the runner");
-        return { refused: "A chore is already waiting for the runner to pick it up", status: 409 };
-      }
-      const busy = await running(now);
-      if (busy !== null) {
-        log?.info?.({ job, running: busy.id, runningJob: busy.job }, "chore refused: one is running");
-        return { refused: `${busy.job ?? "A chore"} is already running, since ${busy.startedAt}: one at a time`, status: 409 };
-      }
-      const id = makeId();
-      if (!idPattern.test(id)) return { refused: "That isn't a chore", status: 409 };
-      const writing = join(requests, `.${id}.tmp`);
-      try {
-        await writeFile(writing, `${job}\n`, { mode: 0o600, flag: "wx" });
-        await rename(writing, join(requests, `${id}.job`));
-      } catch {
-        await unlink(writing).catch(() => {});
-        log?.warn?.({ job }, "a chore request couldn't be written");
-        return { refused: "Couldn't write the request: is chores/requests there and mounted?", status: 500 };
-      }
-      log?.info?.({ id, job }, "chore requested");
-      return { id, job, requestedAt: now.toISOString() };
-    },
+    request: (job, now) => queue(job, isJob(job) ? [] : null, now),
+    apply: (changes, now) => queue(applyJob, options.apply === true ? applyLines(changes) : null, now),
     async latest(job) {
       const names = (await readdir(results).catch(() => [] as string[])).filter((name) => /^[0-9a-f]{16}\.json$/.test(name));
       let best: Omit<ChoreResult, "output"> | null = null;

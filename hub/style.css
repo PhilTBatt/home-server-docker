@@ -4829,6 +4829,76 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+.switches-mark {
+  font-weight: 600;
+}
+
+.switches-row.is-waiting {
+  margin: 0 -8px;
+  padding: 8px;
+  border-left: 4px solid currentColor;
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.switches-row .switches-warning {
+  margin-top: 6px;
+}
+
+.switches-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 1rem;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.switches-bar p {
+  margin: 0 0 8px;
+}
+
+.switches-bar-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.switches-bar-buttons button {
+  flex: 1 1 auto;
+  justify-content: center;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.switches-bar-buttons button[hidden] {
+  display: none;
+}
+
+.switches-ask {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.switches-ask-scroll {
+  font-weight: 600;
+}
+
+.switches-ask-list {
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+}
+
+.switches-ask-list li {
+  padding: 4px 0;
+}
+
+.switches-ask-list .switches-warning {
+  display: block;
+  margin-top: 4px;
+}
+
 .switches-ask-buttons {
   display: flex;
   gap: 8px;

@@ -192,7 +192,7 @@ const chores = config.features.chores
   ? choresFor(config.features.sessions, {
       info: (fields, message) => app.log.info({ chores: fields }, message),
       warn: (fields, message) => app.log.warn({ chores: fields }, message),
-    }, undefined, config.features.switches)
+    }, undefined, config.features.switches, config.settings?.flip === true)
   : undefined;
 
 const nightly = chores !== undefined && config.nightly?.on === true

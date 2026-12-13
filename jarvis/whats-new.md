@@ -58,3 +58,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-08: Your phone has a Switches page with every switch in categories you can search, if SETTINGS is on, and with SETTINGS_FLIP on a button there flips one after you say yes.
 - 2026-12-08: Your phone has a Settings page that says how things are set up and where each is changed, if SETTINGS_GENERAL is on.
 - 2026-12-08 JARVIS_PAGE_MOVES: Say "up a level" to go from a page on the wall to its folder, and, with page sets on, "next page" or "previous page" to move along. The trackpad on your phone does the same with a swipe, if WALL_TRACKPAD is on.
+- 2026-12-09: With SETTINGS_FLIP on, your phone's Switches page gathers changes: tap the switches you want, see a warning straight away if one can't start, then Apply makes them all with one restart.

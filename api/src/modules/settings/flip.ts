@@ -1,4 +1,7 @@
 import { switchKeys, type Features } from "../../config.js";
+import { applyMost } from "../chores/chores.js";
+import type { Change } from "./check.js";
+import { hubSettings, type Seen } from "./registry.js";
 
 export type FlipWay = "both" | "off-only" | "never";
 export type FlipRule = { way: FlipWay; offWarning?: string };
@@ -33,8 +36,11 @@ export const flipOff = { error: "Flipping a switch from the phone is switched of
 export const flipCallers = { error: "A switch is flipped here from the phone's own page or with the hub's token. Jarvis asks for the chore himself, with his own question" };
 export const flipGuest = { error: "The hub's in guest mode, so no switch is flipped from the phone until that's off" };
 export const flipElsewhere = { error: "That didn't come from the hub's own page, so nothing was changed" };
-export const flipBody = { error: 'Send exactly { "key": "REMINDERS", "on": true }: one of the hub\'s switches and true or false' };
-export const flipNotASwitch = { error: "That isn't one of the switches the hub can flip" };
+export const flipBody = { error: `Send exactly { "changes": [{ "key": "REMINDERS", "on": true }] }: 1 to ${applyMost} of the hub's switches, each once, with true or false` };
+export const flipNotASwitch = { error: "That isn't one of the hub's switches" };
+export const flipWontStart = { error: "The hub wouldn't start with those changes" };
+export const offOnlyWarning = "From the phone this can only be switched off. Switching it back on is done in api/.env on the server.";
+export const applyByPage = { error: "That job is only asked for by the phone's Switches page, through POST /settings/flip, which checks every change first" };
 export const flipNotRunning = { error: "The hub can't flip switches right now: that needs CHORES and SWITCHES both on" };
 export const choreByPage = { error: "From the phone, a switch is flipped on the Switches page, which asks first. The hub's token and Jarvis still ask for the chore here" };
 
@@ -49,12 +55,48 @@ export function tapFor(feature: keyof Features, on: boolean): { allowed: true; w
   return { allowed: true, warning: on ? null : (rule.offWarning ?? null) };
 }
 
-export function flipBodyOf(body: unknown): { key: string; on: boolean } | null {
+function changeOf(item: unknown): Change | null {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) return null;
+  const fields = item as Record<string, unknown>;
+  if (Object.keys(fields).length !== 2 || typeof fields.key !== "string" || typeof fields.on !== "boolean") return null;
+  return /^[A-Z][A-Z0-9_]{1,40}$/.test(fields.key) ? { key: fields.key, on: fields.on } : null;
+}
+
+export function flipBodyOf(body: unknown): Change[] | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const fields = body as Record<string, unknown>;
-  const names = Object.keys(fields);
-  if (names.length !== 2 || typeof fields.key !== "string" || typeof fields.on !== "boolean") return null;
-  return /^[A-Z][A-Z0-9_]{1,40}$/.test(fields.key) ? { key: fields.key, on: fields.on } : null;
+  if (Object.keys(fields).length !== 1 || !Array.isArray(fields.changes) || fields.changes.length < 1 || fields.changes.length > applyMost) return null;
+  const changes = fields.changes.map(changeOf);
+  if (changes.some((change) => change === null)) return null;
+  const keys = changes.map((change) => change?.key);
+  return keys.some((key, at) => keys.indexOf(key) !== at) ? null : (changes as Change[]);
+}
+
+export type PhoneTap = { allowed: true; warning: string | null } | { allowed: false; status: 400 | 403; why: string };
+
+export function phoneTap(key: string, on: boolean): PhoneTap {
+  const entry = hubSettings.find((one) => one.key === key);
+  if (entry === undefined) return { allowed: false, status: 400, why: flipNotASwitch.error };
+  const feature = featureOfSwitch(key);
+  if (feature !== null) {
+    const tap = tapFor(feature, on);
+    if (!tap.allowed) return { ...tap, status: 403 };
+    return { allowed: true, warning: tap.warning ?? (!on && entry.phone === "off-only" ? offOnlyWarning : null) };
+  }
+  if (entry.phone === "desk") return { allowed: false, status: 403, why: `${key} is only changed in api/.env on the server, never from the phone` };
+  if (entry.phone === "off-only" && on) return { allowed: false, status: 403, why: `${key} can be switched off from the phone, but it's only switched on in api/.env on the server` };
+  return { allowed: true, warning: !on && entry.phone === "off-only" ? offOnlyWarning : null };
+}
+
+export function switchState(key: string, features: Features, seen: Readonly<Record<string, Seen>>): boolean | null {
+  const feature = featureOfSwitch(key);
+  if (feature !== null) return features[feature];
+  const value = seen[key]?.value;
+  return value === "on" ? true : value === "off" ? false : null;
+}
+
+export function phoneKeys(way: "both" | "off-only"): string[] {
+  return hubSettings.filter((entry) => entry.phone === way).map((entry) => entry.key);
 }
 
 export const hubOrigin = "https://hub.home";

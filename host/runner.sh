@@ -12,6 +12,12 @@ output_bytes=4000
 stale_seconds=120
 watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
 switches="ALERTS HEARTBEAT DAILY_SUMMARY MEMORY_INBOX MEMORY_UPLOAD DEALS FIND_PHONE TRAINS TRAIN_ALERTS EXPIRY_ALERTS WATCHERS CATCH_UP MODES REMINDERS CHORES SESSIONS SPOTIFY TALK WALL PROJECTOR EVENTS MORNING SWITCHES"
+apply_both="MORNING REMINDERS COUNTDOWNS GOODNIGHT RECAP WRAPPED MODES TRAINS TRAIN_ALERTS WATCHERS_TRAINS PHRASES TIMINGS EVENTS WALL_PREACT WALL_GLOW_STATES WALL_MODE_LOOKS WALL_LOW_POWER WALL_RETRY WALL_PINS WALL_FOLDERS WALL_PAGE_SETS WALL_SURFACES WALL_SHAPED_ORBIT WALL_CITY_STANDBY WALL_MUSIC WALL_WEATHER WALL_BIG_TIMER WALL_REMEMBER WALL_MORNING_R9 WALL_LEAVE_R9 WALL_DEVICES_R9 WALL_PROJECTS_R9 WALL_CITY WALL_CITY_GROWTH WALL_CITY_WINDOW WALL_SKY WALL_MAP WALL_ROOM_TWIN WALL_SHOW_MUM WALL_GAME_CARD WALL_GAMES_R9 WALL_LIBRARY FIND_PHONE MEMORY_INBOX MEMORY_UPLOAD NFC SPOTIFY LIBRARY ACHIEVEMENTS PARTY_LIGHTS PROJECTOR WLED NETWORK_ADGUARD ALERTS HEARTBEAT DAILY_SUMMARY EXPIRY_ALERTS WATCHERS SERVER_BESZEL HEALTH_KUMA CATCH_UP ROADMAP DEALS PARTS TRAIN_JOURNEYS TRAIN_DIAGRAM TRAIN_MAP_LINE RAIL_RADAR LEAVE_NUDGE TRAINS_HOME TRAINS_CHANGE_WATCH MEDIA_JELLYFIN MEDIA_QBIT MEDIA_RADARR MEDIA_SONARR MEDIA_SEERR"
+apply_off_only="REMINDERS_LATER GOOGLE_CALENDAR GMAIL RECAP_SUNDAY DIARY DOG_LOG COMMUTE_STATS FORECAST FORECAST_HERE TALK ROUTINES SEARCH PATTERNS EXPLAIN TEACH HOUSE_SOUNDS WALL WALL_REMOTE WAND WALL_TOUCH WALL_VOICE WALL_TRACKPAD WALL_LOOKING WALL_CAST WALL_NOTES MUSIC_BARS WALL_LOOKUPS WALL_BUILT_PAGES WALL_PROJECTS_BRAIN WALL_MAP_MARKS WALL_GAMES GUEST_WIFI CONNECTIONS DIAGNOSTICS MISSION PHONE_INBOX SHARED DECK LIBRARY_PLAY LIBRARY_PHONE LIBRARY_YOUTUBE LIBRARY_YOUTUBE_SUBS STEAM XBOX PLAY_TIME GAMES_FRIENDS FOOTBALL PARTY DEVICES DEVICES_PING EXPLORER HOUSE_MAP ROOM_TWIN PROJECTOR_OPEN_HUB NETWORK_TAILSCALE NOTIFY_BATCH WATCHERS_ACT UPDATE_WATCH API_QUIET_LOGS NIGHTLY_TESTS CANVAS MCP_CANVAS CANVAS_PICTURES CANVAS_PAGES CANVAS_JARVIS_PAGES SESSIONS GITHUB PROJECTS_BRAIN DEALS_PAGE PARTS_DEALS LAB_NOTEBOOK DECKBUILDER SETTINGS_GENERAL BINS DELIVERIES DAY_MAP DAY_MAP_MUSIC TRAMS TRAM_TIMETABLE TRAIN_EXPLORER TRAIN_SHARE RAIL_STATIONS REACH_MAP STATION_BOARDS DISRUPTIONS LEAVE_PLANNER PLANES WALL_DAY_MAP LOCATION WHO_HOME MEDIA_REQUESTS MCP_PLACES LOCATION_HOME"
+apply_most=20
+apply_bytes=1024
+apply_changes=()
+apply_why=""
 
 say() {
   echo "home-hub-runner: $*"
@@ -67,6 +73,7 @@ limit_for() {
     run-tests) echo 2400 ;;
     pull-images) echo 1200 ;;
     explain) echo 300 ;;
+    switches-apply) echo 300 ;;
     *) echo 0 ;;
   esac
 }
@@ -157,6 +164,180 @@ switch_job() {
   fi
   set_switch "$key" "$was" || { echo "the API didn't come back with ${key}=${value}, and api/.env couldn't be put back: set ${key}=${was} by hand"; return 69; }
   echo "the API didn't come back with ${key}=${value}, so it was put back to ${key}=${was}"
+  timeout --kill-after=15 120 docker compose --ansi never up -d --no-deps --force-recreate --wait api
+  return 70
+}
+
+apply_read() {
+  local copy status=1
+  apply_changes=()
+  apply_why="the list of changes couldn't be read"
+  copy=$(mktemp "$results/.apply-XXXXXX") || return 1
+  if head -c $((apply_bytes + 1)) -- "$1" > "$copy"; then
+    if [ "$(stat -c %s -- "$copy")" -gt "$apply_bytes" ]; then
+      apply_why="the list of changes was too long"
+    else
+      apply_parse "$copy"
+      status=$?
+    fi
+  fi
+  rm -f -- "$copy"
+  return "$status"
+}
+
+apply_parse() {
+  local LC_ALL=C held="$1" line key value seen=" " at=0
+  if [ "$(LC_ALL=C tr -d 'A-Za-z0-9_=\n-' < "$held" | wc -c)" != 0 ]; then
+    apply_why="the list of changes had a character that isn't a letter, a digit, _, = or -"
+    return 1
+  fi
+  if [ "$(tail -c 1 -- "$held" | od -An -tx1 | tr -d ' \n')" != 0a ]; then
+    apply_why="the list of changes didn't end with a whole line"
+    return 1
+  fi
+  while IFS= read -r line; do
+    at=$((at + 1))
+    if [ "$at" = 1 ]; then
+      [ "$line" = switches-apply ] || return 1
+      continue
+    fi
+    if [ "$at" -gt $((apply_most + 1)) ]; then
+      apply_why="the list had more than $apply_most changes"
+      return 1
+    fi
+    if ! [[ "$line" =~ ^([A-Z][A-Z0-9_]{1,40})=(on|off)$ ]]; then
+      apply_why="line $at of the list isn't NAME=on or NAME=off"
+      return 1
+    fi
+    key="${BASH_REMATCH[1]}"
+    value="${BASH_REMATCH[2]}"
+    if [[ " $apply_off_only " == *" $key "* ]]; then
+      if [ "$value" = on ]; then
+        apply_why="$key can only be switched off from the phone"
+        return 1
+      fi
+    elif [[ " $apply_both " != *" $key "* ]]; then
+      apply_why="line $at of the list names something the phone can't change"
+      return 1
+    fi
+    if [[ "$seen" == *" $key "* ]]; then
+      apply_why="$key is in the list twice"
+      return 1
+    fi
+    seen+="$key "
+    apply_changes+=("$key=$value")
+  done < "$held"
+  if [ "${#apply_changes[@]}" = 0 ]; then
+    apply_why="the list had no changes in it"
+    return 1
+  fi
+}
+
+apply_job() {
+  local pair key value exact any was keep part sum names="" filter="" already="" changed="" added=0
+  local edits=() adds=()
+  export LC_ALL=C
+  rm -f api/.env.switch.*
+  if [ ! -f api/.env ] || [ -L api/.env ]; then
+    echo "api/.env isn't a plain file, so nothing was changed"
+    return 66
+  fi
+  if [ "$(ls -A api | grep -c '^\.env\.kept\.')" != 0 ]; then
+    echo "a copy of api/.env from a run that didn't finish is beside it (its name starts .env.kept.), so nothing was changed: check api/.env is as you want it, then delete the copy"
+    return 68
+  fi
+  if grep -a -q -E "^[^#=\"']*=[^!-~]*(\"([^\"]|\\\\\")*|'([^']|\\\\')*)\$" api/.env; then
+    echo "api/.env has a line that opens a quote and doesn't close it, so the runner can't tell which lines count and nothing was changed"
+    return 67
+  fi
+  for key in CHORES SWITCHES SETTINGS_FLIP; do
+    if [ "$(grep -c -x "$key=on" api/.env)" != 1 ] || [ "$(grep -a -c -E "^[^A-Za-z0-9_#=:.-]*(export[^A-Za-z0-9_#=:.-]+)?$key[^A-Za-z0-9_#=:.-]*([=:]|\$)" api/.env)" != 1 ]; then
+      echo "api/.env doesn't say CHORES=on, SWITCHES=on and SETTINGS_FLIP=on, each exactly once, so changing switches from the phone is off and nothing was changed"
+      return 71
+    fi
+  done
+  for pair in "${apply_changes[@]}"; do
+    key="${pair%%=*}"
+    value="${pair#*=}"
+    if ! [[ "$key" =~ ^[A-Z][A-Z0-9_]{1,40}$ ]] || { [ "$value" != on ] && [ "$value" != off ]; }; then
+      echo "the list of changes wasn't one the runner takes, so nothing was changed"
+      return 65
+    fi
+    filter+="${filter:+|}$key"
+    exact=$(grep -c -E "^$key=(on|off)\$" api/.env)
+    any=$(grep -a -c -E "^[^A-Za-z0-9_#=:.-]*(export[^A-Za-z0-9_#=:.-]+)?$key[^A-Za-z0-9_#=:.-]*([=:]|\$)" api/.env)
+    if [ "$any" = 0 ]; then
+      adds+=("$key=$value")
+      changed+=" $key=$value"
+      added=$((added + 1))
+      continue
+    fi
+    if [ "$exact" != 1 ] || [ "$any" != 1 ]; then
+      echo "api/.env has a $key line that isn't exactly $key=on or $key=off, or has it twice, so nothing was changed"
+      return 67
+    fi
+    was=$(sed -n -E "s/^$key=(on|off)\$/\1/p" api/.env)
+    if [ "$was" = "$value" ]; then
+      already+=" $key"
+      continue
+    fi
+    edits+=(-e "s/^$key=(on|off)\$/$key=$value/")
+    changed+=" $key=$value"
+  done
+  if [ -n "$already" ]; then echo "already that way in api/.env:$already"; fi
+  if [ -z "$changed" ]; then
+    echo "every one was already that way, so nothing was changed"
+    return 0
+  fi
+  keep=$(mktemp api/.env.kept.XXXXXX) || { echo "couldn't keep a copy of api/.env, so nothing was changed"; return 68; }
+  part=$(mktemp api/.env.switch.XXXXXX) || { rm -f "$keep"; echo "couldn't write beside api/.env, so nothing was changed"; return 68; }
+  if ! cat api/.env > "$keep" || ! { if [ "${#edits[@]}" -gt 0 ]; then sed -E "${edits[@]}" api/.env; else cat api/.env; fi; } > "$part"; then
+    rm -f "$keep" "$part"
+    echo "couldn't copy api/.env, so nothing was changed"
+    return 68
+  fi
+  if [ "${#adds[@]}" -gt 0 ]; then
+    if [ -s "$part" ] && [ "$(tail -c 1 -- "$part" | od -An -tx1 | tr -d ' \n')" != 0a ]; then printf '\n' >> "$part"; fi
+    printf '%s\n' "${adds[@]}" >> "$part"
+  fi
+  if ! cmp -s <(grep -a -v -E "^($filter)=(on|off)\$" "$keep") <(grep -a -v -E "^($filter)=(on|off)\$" "$part"); then
+    rm -f "$keep" "$part"
+    echo "the new api/.env would have differed in more than the lines asked for, so nothing was changed"
+    return 68
+  fi
+  for pair in "${apply_changes[@]}"; do
+    if [ "$(grep -c -x "$pair" "$part")" != 1 ]; then
+      rm -f "$keep" "$part"
+      echo "the new api/.env wouldn't have had each line exactly once, so nothing was changed"
+      return 68
+    fi
+  done
+  if ! cmp -s api/.env "$keep"; then
+    rm -f "$keep" "$part"
+    echo "api/.env was changed by something else while the list was being worked out, so nothing was changed: ask again"
+    return 68
+  fi
+  if ! chmod --reference=api/.env "$part" || ! mv -f "$part" api/.env; then
+    rm -f "$keep" "$part"
+    echo "couldn't write api/.env, so nothing was changed"
+    return 68
+  fi
+  sum=$(sha256sum < api/.env)
+  echo "set$changed in api/.env ($added of them as new lines), restarting the API"
+  if timeout --kill-after=15 120 docker compose --ansi never up -d --no-deps --force-recreate --wait api; then
+    rm -f "$keep"
+    echo "the API is back with every change"
+    return 0
+  fi
+  if [ "$(sha256sum < api/.env)" != "$sum" ]; then
+    echo "the API didn't come back, and api/.env was changed by something else while it was restarting, so it wasn't put back: the file as it was before the list is kept beside it as ${keep#api/}"
+    return 69
+  fi
+  if ! chmod --reference=api/.env "$keep" || ! mv -f "$keep" api/.env; then
+    echo "the API didn't come back, and api/.env couldn't be put back: the file as it was is kept beside it as ${keep#api/}, to put back by hand"
+    return 69
+  fi
+  echo "the API didn't come back, so api/.env was put back as it was, every line"
   timeout --kill-after=15 120 docker compose --ansi never up -d --no-deps --force-recreate --wait api
   return 70
 }
@@ -343,6 +524,9 @@ run_job() {
     switch-off-*)
       switch_job off "${1#switch-off-}"
       ;;
+    switches-apply)
+      apply_job
+      ;;
     *)
       return 64
       ;;
@@ -355,7 +539,7 @@ tidy_output() {
 
 prune() {
   local old
-  rm -rf -- "$results"/.request-* "$results"/.facts-*
+  rm -rf -- "$results"/.request-* "$results"/.facts-* "$results"/.apply-*
   old=$(cd "$results" && ls -t -- *.json 2>/dev/null | grep -E '^[0-9a-f]{16}\.json$' | tail -n +$((kept_results + 1)))
   for file in $old; do
     rm -f -- "$results/$file" "$results/${file%.json}.out"
@@ -363,7 +547,7 @@ prune() {
 }
 
 handle() {
-  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes service made
+  local file="$1" name id held job limit started start_seconds status timed_out seconds bytes service made size
   name=$(basename -- "$file")
   if ! [[ "$name" =~ ^[0-9a-f]{16}\.job$ ]]; then
     rm -f -- "$file"
@@ -389,13 +573,20 @@ handle() {
     say "request $id refused: it had waited more than $stale_seconds seconds"
     return
   fi
-  if [ "$(stat -c %s -- "$held")" -gt 64 ]; then
+  size=$(stat -c %s -- "$held" 2> /dev/null || echo 0)
+  job=$(head -c 65 -- "$held" | head -n 1 | tr -d '\r')
+  if ! [[ "$size" =~ ^[0-9]+$ ]] || [ "$size" -gt "$apply_bytes" ] || { [ "$size" -gt 64 ] && [ "$job" != switches-apply ]; }; then
     rm -f -- "$held"
     write_result "$id" "{\"id\":\"$id\",\"state\":\"refused\",\"why\":\"the request was too long\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: too long"
     return
   fi
-  job=$(head -c 65 -- "$held" | head -n 1 | tr -d '\r')
+  if [ "$job" = switches-apply ] && ! apply_read "$held"; then
+    rm -f -- "$held"
+    write_result "$id" "{\"id\":\"$id\",\"job\":\"switches-apply\",\"state\":\"refused\",\"why\":\"$apply_why\",\"endedAt\":\"$(now)\"}"
+    say "request $id refused: $apply_why"
+    return
+  fi
   rm -f -- "$held"
   limit=$(limit_for "$job")
   if [ "$limit" = 0 ]; then

@@ -1,9 +1,10 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Features } from "../../config.js";
-import { switchJobOf, type Chores } from "../chores/chores.js";
+import type { Chores } from "../chores/chores.js";
 import { flippingOf, type JarvisSwitches } from "../wall/switchboard.js";
 import { generalPage, type GeneralFacts } from "./general.js";
-import { featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, fromOwnPage, tapFor } from "./flip.js";
+import type { Change, CheckAnswer } from "./check.js";
+import { flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotRunning, flipOff, flipWontStart, fromOwnPage, phoneTap, switchState } from "./flip.js";
 import { settingsPage } from "./page.js";
 import type { Seen } from "./registry.js";
 
@@ -13,7 +14,7 @@ export const generalOff = { error: "The Settings page is switched off: set SETTI
 export const generalReaders = { error: "The Settings page is read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const settingsGuest = { error: "The hub's in guest mode, so its settings aren't shown until that's off" };
 
-export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his">>; features: Features; jarvisSwitches: JarvisSwitches; guest: () => boolean; now?: () => number };
+export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; check?: (changes: readonly Change[]) => CheckAnswer; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his">>; features: Features; jarvisSwitches: JarvisSwitches; guest: () => boolean; now?: () => number };
 
 export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
@@ -34,22 +35,44 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
     return reply.header("cache-control", "no-store").send(generalPage({ ...(await options.general()), switches: switches === null ? null : { on: switches.hub.on, off: switches.hub.off }, jarvis: switches === null || switches.jarvis === null ? null : { on: switches.jarvis.on, off: switches.jarvis.off }, his: his === null ? null : Object.fromEntries(his.switches) }));
   });
 
-  app.post("/flip", { bodyLimit: 1024 }, async (request, reply) => {
-    if (options.seen === undefined || options.flip !== true) return reply.code(404).send(flipOff);
-    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(flipCallers);
-    if (options.guest()) return reply.code(403).send(flipGuest);
-    if (!fromOwnPage(request.headers, options.origins ?? [], request.caller === "login")) return reply.code(403).send(flipElsewhere);
-    const asked = flipBodyOf(request.body);
-    if (asked === null) return reply.code(400).send(flipBody);
-    const feature = featureOfSwitch(asked.key);
-    if (feature === null) return reply.code(400).send(flipNotASwitch);
-    const tap = tapFor(feature, asked.on);
-    if (!tap.allowed) return reply.code(403).send({ error: tap.why });
-    if (options.chores === undefined || flippingOf(options.features) !== "on") return reply.code(409).send(flipNotRunning);
-    if (options.features[feature] === asked.on) return reply.code(409).send({ error: `${asked.key} is already ${asked.on ? "on" : "off"}` });
-    const requested = await options.chores.request(switchJobOf(asked.key, asked.on), new Date(now()));
+  type Refusal = { status: 400 | 403 | 404 | 409; body: { error: string; key?: string } };
+
+  function askedOf(request: FastifyRequest): { changes: Change[]; check: (changes: readonly Change[]) => CheckAnswer; chores: Chores } | Refusal {
+    const { seen, chores, check } = options;
+    if (seen === undefined || options.flip !== true) return { status: 404, body: flipOff };
+    if (request.caller !== "hub" && request.caller !== "login") return { status: 403, body: flipCallers };
+    if (options.guest()) return { status: 403, body: flipGuest };
+    if (!fromOwnPage(request.headers, options.origins ?? [], request.caller === "login")) return { status: 403, body: flipElsewhere };
+    const changes = flipBodyOf(request.body);
+    if (changes === null) return { status: 400, body: flipBody };
+    for (const change of changes) {
+      const tap = phoneTap(change.key, change.on);
+      if (!tap.allowed) return { status: tap.status, body: { error: tap.why, key: change.key } };
+    }
+    if (chores === undefined || check === undefined || flippingOf(options.features) !== "on") return { status: 409, body: flipNotRunning };
+    for (const change of changes) {
+      const now = switchState(change.key, options.features, seen);
+      if (now === null) return { status: 409, body: { error: `${change.key}'s line in api/.env isn't on or off, so it's changed there`, key: change.key } };
+      if (now === change.on) return { status: 409, body: { error: `${change.key} is already ${change.on ? "on" : "off"}`, key: change.key } };
+    }
+    return { changes, check, chores };
+  }
+
+  app.post("/check", { bodyLimit: 2048 }, async (request, reply) => {
+    const asked = askedOf(request);
+    if ("status" in asked) return reply.code(asked.status).send(asked.body);
+    return reply.header("cache-control", "no-store").send(asked.check(asked.changes));
+  });
+
+  app.post("/flip", { bodyLimit: 2048 }, async (request, reply) => {
+    const asked = askedOf(request);
+    if ("status" in asked) return reply.code(asked.status).send(asked.body);
+    const check = asked.check(asked.changes);
+    if (!check.ok) return reply.code(409).send({ ...flipWontStart, check });
+    if (asked.chores.apply === undefined) return reply.code(409).send(flipNotRunning);
+    const requested = await asked.chores.apply(asked.changes, new Date(now()));
     if ("refused" in requested) return reply.code(requested.status).send({ error: requested.refused });
-    request.log.info({ flip: { key: asked.key, on: asked.on, caller: request.caller, id: requested.id } }, "a switch flip asked for from the Switches page");
+    request.log.info({ flip: { changes: asked.changes.map((change) => `${change.key}=${change.on ? "on" : "off"}`), caller: request.caller, id: requested.id } }, "switch changes asked for from the Switches page");
     return requested;
   });
 };

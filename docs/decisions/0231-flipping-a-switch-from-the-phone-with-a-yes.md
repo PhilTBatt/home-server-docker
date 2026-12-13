@@ -27,6 +27,8 @@ So a button adds no new reach. It adds an easy way to use reach that was already
 - The page follows the chore across the API's restart and treats failed reads as the restart. It never takes "done" as the answer: it reads `GET /settings` again and reports what the hub says. A refusal, a chore the runner never picked up and a login that's run out end it in their own words. A lost answer to the flip itself is reported as not known, never as nothing changed.
 - A request that has waited more than 2 minutes is now dead in two places: the hub drops it when its result is read (before, only asking for another chore did), and the runner itself refuses one that old when it finds it. Without the runner's rule, a yes given while the runner was off, on a page then closed, would sit in the queue and flip the switch whenever the runner next started, with nobody watching. It applies to every chore, not only flips.
 
+Record 0234 (9 Dec) builds on this one: the page now gathers changes into a list and applies them with one restart, the route takes that list, most of the hub's settings get a rule for the phone where this record covered the 23 main switches, and a new runner job adds lines as well as changing them. The checks above all still run, for every item in the list.
+
 These were my picks, not discussed with Phil: the switch's name, which three are off-only, the four warnings and their words, refusing Jarvis's token on the new route, the origin check, and the 6 minutes before the page stops checking.
 
 ## Confidence and the case against

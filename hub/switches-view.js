@@ -11,14 +11,23 @@ export const flipGonesToEnd = 3;
 export const flipSlowMs = 60_000;
 export const flipGiveUpMs = 6 * 60_000;
 export const flipAskedSays = "Asked. Waiting for the hub's runner to pick it up.";
-export const flipRunningSays = "Changing the line and restarting the hub.";
+export const flipRunningSays = "Changing the settings file and restarting the hub.";
 export const flipDownSays = "The hub is restarting. This page carries on by itself.";
 export const flipSlowSays = "This is taking longer than usual. Still checking.";
 export const flipGaveUpSays = "I've stopped checking after 6 minutes. Open this page again in a few minutes to see how it ended.";
 export const flipUnknownSays = "I couldn't read the hub's answer, so I can't tell whether it took that. Checking the switches in a moment.";
 export const flipUnknownDetail = "The hub's answer to the flip didn't arrive or couldn't be read, so it may still be about to change: look again in a minute.";
+export const flipUnsureDetail = "The hub turned that try down, but an earlier copy of it may have gone through, so it may still be about to change: look again in a minute.";
 export const flipLoginSays = "The hub wants you to log in again. Log in on the hub page, then come back here to see how it went.";
 export const flipWhatSays = "The hub changes one line in its settings file and restarts itself. This page keeps checking until it's back.";
+export const applyWhatSays = "The hub changes these lines in its settings file and restarts itself once. If it doesn't come back, every line is put back. This page keeps checking until it's back.";
+export const applyMost = 20;
+export const checkUnreachedSays = "Couldn't reach the hub to check these.";
+export const checkLoginSays = "The hub wants you to log in again before it will check these.";
+export const checkOddSays = "The hub's answer to the check wasn't what this page expects. Reload the page once.";
+export const checkElsewhereSays = "The hub says something would stop it starting, but names none of these. Check again, or look at api/.env on the server.";
+export const putBackSays = "The hub didn't come back healthy, so its settings file was put back as it was.";
+export const notPutBackSays = "The hub couldn't put its settings file back, so this needs fixing in api/.env on the server.";
 
 /**
  * @typedef {object} SettingRow
@@ -32,6 +41,16 @@ export const flipWhatSays = "The hub changes one line in its settings file and r
  * @property {boolean} tap
  * @property {string | null} warning
  */
+
+/** @typedef {{ key: string, on: boolean }} Change */
+
+/** @typedef {{ missing: string[], wrong: string[], with: string[], other: boolean }} CheckFound */
+
+/** @typedef {CheckFound & { key: string }} CheckRow */
+
+/** @typedef {{ ok: boolean, rows: CheckRow[], general: CheckFound | null }} CheckAnswer */
+
+/** @typedef {{ state: "none" | "checking" | "ok" | "blocked" | "failed", answer: CheckAnswer | null, said: string }} CheckState */
 
 /**
  * @typedef {{ kind: "down" } | { kind: "odd", status: number } | { kind: "login" } | { kind: "gone" } | { kind: "waiting" } | { kind: "running" } | { kind: "done", exit: number, last: string } | { kind: "stopped", why: string }} FlipAnswer
@@ -181,11 +200,28 @@ export function valueWords(row) {
 /**
  * @param {ShownGroup} group
  * @param {boolean} narrowed
+ * @param {number} [marked]
  * @returns {string}
  */
-export function groupWords(group, narrowed) {
-  const count = `${group.on} of ${group.size} on`;
+export function groupWords(group, narrowed, marked = 0) {
+  const count = `${group.on} of ${group.size} on${marked > 0 ? `, ${marked} waiting` : ""}`;
   return narrowed ? `${group.rows.length} shown, ${count}` : count;
+}
+
+/**
+ * @param {number} hidden
+ * @returns {string}
+ */
+export function hiddenWaitingWords(hidden) {
+  return hidden === 0 ? "" : ` ${hidden} waiting ${hidden === 1 ? "change isn't" : "changes aren't"} shown by this search or filter.`;
+}
+
+/**
+ * @param {number} count
+ * @returns {string}
+ */
+export function askScrollWords(count) {
+  return `All ${count} are listed below. Scroll down past the last one to reach the buttons.`;
 }
 
 /**
@@ -233,6 +269,176 @@ export function askWords(row) {
 }
 
 /**
+ * @param {SettingRow[]} rows
+ * @returns {{ question: string, what: string, warning: string, lines: { text: string, warning: string }[], yes: string }}
+ */
+export function applyAsk(rows) {
+  if (rows.length === 1) {
+    const words = askWords(rows[0]);
+    return { question: words.question, what: words.what, warning: words.warning, lines: [], yes: words.yes };
+  }
+  return { question: `Make these ${rows.length} changes?`, what: applyWhatSays, warning: "", lines: rows.map((row) => ({ text: `Switch ${row.on ? "off" : "on"} ${row.name}`, warning: row.warning ?? "" })), yes: `Yes, make all ${rows.length}` };
+}
+
+/**
+ * @param {SettingRow} row
+ * @returns {string}
+ */
+export function markWords(row) {
+  return `Will switch ${row.on ? "off" : "on"} when you apply`;
+}
+
+/**
+ * @param {SettingRow[]} waiting
+ * @param {SettingRow} row
+ * @returns {SettingRow[]}
+ */
+export function toggledWaiting(waiting, row) {
+  if (waiting.some((one) => one.key === row.key)) return waiting.filter((one) => one.key !== row.key);
+  return row.tap && waiting.length < applyMost ? [...waiting, row] : waiting;
+}
+
+/**
+ * @param {SettingRow[]} waiting
+ * @returns {Change[]}
+ */
+export function changesOf(waiting) {
+  return waiting.map((row) => ({ key: row.key, on: !row.on }));
+}
+
+/**
+ * @param {SettingsPage} page
+ * @param {SettingRow[]} waiting
+ * @returns {SettingRow[]}
+ */
+export function keptWaiting(page, waiting) {
+  const rows = page.tapping ? page.hub.groups.flatMap((group) => group.rows) : [];
+  return waiting.flatMap((marked) => rows.filter((row) => row.key === marked.key && row.tap && row.on === marked.on).slice(0, 1));
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is string[]}
+ */
+function isNames(value) {
+  return Array.isArray(value) && value.length <= 60 && value.every((name) => typeof name === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(name));
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is CheckFound}
+ */
+function isFound(value) {
+  return isObject(value) && isNames(value.missing) && isNames(value.wrong) && isNames(value.with) && typeof value.other === "boolean";
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is CheckAnswer}
+ */
+export function isCheckAnswer(value) {
+  if (!isObject(value) || typeof value.ok !== "boolean" || !Array.isArray(value.rows) || value.rows.length > applyMost) return false;
+  if (!value.rows.every((row) => isObject(row) && typeof row.key === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(row.key) && isFound(row))) return false;
+  if (value.general !== null && !isFound(value.general)) return false;
+  return value.ok ? value.rows.length === 0 && value.general === null : value.rows.length > 0 || value.general !== null;
+}
+
+/**
+ * @param {string[]} names
+ * @returns {string}
+ */
+export function listWords(names) {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * @param {string} name
+ * @returns {string}
+ */
+function capital(name) {
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+}
+
+/**
+ * @param {CheckFound} found
+ * @param {SettingRow} row
+ * @returns {string}
+ */
+export function checkRowWords(found, row) {
+  const name = capital(row.name);
+  const others = [...new Set([...found.wrong, ...found.with])].filter((key) => key !== row.key);
+  /** @type {string[]} */
+  const parts = [];
+  if (found.missing.length > 0) parts.push(`${name} needs ${listWords(found.missing)} set in api/.env first.`);
+  if (others.length > 0) parts.push(`${found.missing.length > 0 ? "It" : name} doesn't fit with ${listWords(others)} as ${others.length === 1 ? "it is" : "they are"} now: change them together, or sort it out in api/.env first.`);
+  if (parts.length === 0) parts.push(`The hub wouldn't start with ${row.name} switched ${row.on ? "off" : "on"}. That needs sorting out in api/.env first.`);
+  return parts.join(" ");
+}
+
+/**
+ * @param {CheckFound} found
+ * @returns {string}
+ */
+export function generalWords(found) {
+  const names = [...new Set([...found.missing, ...found.wrong, ...found.with])];
+  return names.length === 0 ? "Something else would stop the hub starting. That needs looking at on the server first." : `Something else would stop the hub starting: look at ${listWords(names)} in api/.env on the server first.`;
+}
+
+/**
+ * @param {CheckState} check
+ * @param {string} key
+ * @returns {CheckRow | null}
+ */
+export function checkRowOf(check, key) {
+  return check.state === "blocked" && check.answer !== null ? (check.answer.rows.find((row) => row.key === key) ?? null) : null;
+}
+
+/**
+ * @param {SettingRow[]} rows
+ * @param {CheckState} check
+ * @param {boolean} busy
+ * @returns {string}
+ */
+export function barWords(rows, check, busy) {
+  const count = rows.length;
+  if (busy) return count === 1 ? "Making this change now." : `Making these ${count} changes now.`;
+  const waiting = `${count} ${count === 1 ? "change" : "changes"} waiting${count >= applyMost ? ` (${applyMost} is the most at once)` : ""}.`;
+  if (check.state === "checking") return `${waiting} Checking the hub would start with ${count === 1 ? "it" : "them"}.`;
+  if (check.state === "ok") return `${waiting} Nothing changes until you apply.`;
+  if (check.state === "failed") return `${waiting} ${check.said}`;
+  if (check.state !== "blocked" || check.answer === null) return waiting;
+  const stuck = check.answer.rows.flatMap((found) => rows.filter((row) => row.key === found.key).slice(0, 1).map((row) => ({ found, row })));
+  const first = stuck.length === 1 ? ` ${checkRowWords(stuck[0].found, stuck[0].row)} Take it out, or fix that at the desk.` : "";
+  const many = stuck.length > 1 ? ` ${stuck.length} can't go through yet: ${listWords(stuck.map((one) => one.row.name))}. The reason is under each one. Take them out, or fix them at the desk.` : "";
+  return `${waiting}${first}${many}${check.answer.general === null ? "" : ` ${generalWords(check.answer.general)}`}`;
+}
+
+/**
+ * @param {number} count
+ * @param {CheckState} check
+ * @param {boolean} busy
+ * @returns {boolean}
+ */
+export function canApply(count, check, busy) {
+  return count > 0 && count <= applyMost && !busy && check.state === "ok";
+}
+
+/**
+ * @param {FlipDeps["ask"]} ask
+ * @param {SettingRow[]} waiting
+ * @returns {Promise<CheckState>}
+ */
+export async function runCheck(ask, waiting) {
+  const { status, reply } = await ask("/api/settings/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes: changesOf(waiting) }) }, flipPostMs);
+  if (status === null) return { state: "failed", answer: null, said: checkUnreachedSays };
+  if (status === 401) return { state: "failed", answer: null, said: checkLoginSays };
+  if (status !== 200) return { state: "failed", answer: null, said: `The hub won't take this list: ${settingsError(reply, status)}.` };
+  if (!isCheckAnswer(reply)) return { state: "failed", answer: null, said: checkOddSays };
+  if (!reply.ok && reply.general === null && !reply.rows.some((found) => waiting.some((row) => row.key === found.key))) return { state: "failed", answer: null, said: checkElsewhereSays };
+  return { state: reply.ok ? "ok" : "blocked", answer: reply, said: "" };
+}
+
+/**
  * @param {unknown} reply
  * @returns {string | null}
  */
@@ -268,7 +474,7 @@ export function flipAnswerOf(status, reply) {
 export function flipStep(answer, elapsedMs, gones = flipGonesToEnd) {
   if (answer.kind === "login") return { say: flipLoginSays, end: "stop", detail: "" };
   if (answer.kind === "stopped") return { say: `It wasn't changed: ${answer.why}${/[.?!]$/.test(answer.why) ? "" : "."}`, end: "stop", detail: "" };
-  if (answer.kind === "done") return { say: "", end: "read", detail: answer.exit === 0 ? "" : answer.exit === 69 ? "The hub couldn't put the line back, so this needs fixing in api/.env on the server." : answer.exit === 70 ? "The hub didn't come back with it changed, so the line was put back." : answer.last };
+  if (answer.kind === "done") return { say: "", end: "read", detail: answer.exit === 0 ? "" : answer.exit === 69 ? notPutBackSays : answer.exit === 70 ? putBackSays : answer.last };
   if (answer.kind === "gone" && gones >= flipGonesToEnd) return { say: "", end: "read", detail: "" };
   if (elapsedMs >= flipGiveUpMs) return { say: flipGaveUpSays, end: "read", detail: flipGaveUpSays };
   const say = answer.kind === "waiting" ? flipAskedSays : answer.kind === "running" || answer.kind === "gone" ? flipRunningSays : answer.kind === "odd" ? `The hub answered ${answer.status} when asked how it's going. Still checking.` : flipDownSays;
@@ -276,44 +482,54 @@ export function flipStep(answer, elapsedMs, gones = flipGonesToEnd) {
 }
 
 /**
- * @param {SettingRow} asked
+ * @param {SettingRow[]} rows
  * @param {SettingsPage | null} after
  * @param {string} detail
  * @returns {string}
  */
-export function flipEndWords(asked, after, detail) {
-  const wanted = !asked.on;
-  const name = `${asked.name.charAt(0).toUpperCase()}${asked.name.slice(1)}`;
+export function flipEndWords(rows, after, detail) {
   const more = detail === "" ? "" : ` ${detail}`;
-  if (after === null) return `Couldn't read the switches back to check.${more} Reload this page to see whether ${asked.name} is ${wanted ? "on" : "off"}.`;
-  const now = after.hub.groups.flatMap((group) => group.rows).find((row) => row.key === asked.key);
-  if (now === undefined) return `Couldn't find ${asked.name} in the hub's answer.${more}`;
-  if (now.on === wanted) return `${name} is ${wanted ? "on" : "off"}.`;
-  return `${name} is still ${wanted ? "off" : "on"}.${more}`;
+  const [asked] = rows;
+  if (rows.length === 1) {
+    const wanted = !asked.on;
+    const name = capital(asked.name);
+    if (after === null) return `Couldn't read the switches back to check.${more} Reload this page to see whether ${asked.name} is ${wanted ? "on" : "off"}.`;
+    const now = after.hub.groups.flatMap((group) => group.rows).find((row) => row.key === asked.key);
+    if (now === undefined) return `Couldn't find ${asked.name} in the hub's answer.${more}`;
+    if (now.on === wanted) return `${name} is ${wanted ? "on" : "off"}.`;
+    return `${name} is still ${wanted ? "off" : "on"}.${more}`;
+  }
+  if (after === null) return `Couldn't read the switches back to check.${more} Reload this page to see how the ${rows.length} changes ended.`;
+  const all = after.hub.groups.flatMap((group) => group.rows);
+  const changed = rows.filter((row) => all.some((now) => now.key === row.key && now.on === !row.on));
+  const same = rows.filter((row) => !changed.includes(row));
+  if (same.length === 0) return `All ${rows.length} are changed: ${listWords(rows.map((row) => `${row.name} is ${row.on ? "off" : "on"}`))}.`;
+  if (changed.length === 0) return `None of the ${rows.length} changed.${more}`;
+  return `${changed.length} of ${rows.length} changed. Still as ${same.length === 1 ? "it was" : "they were"}: ${listWords(same.map((row) => row.name))}.${more}`;
 }
 
 /**
- * @returns {{ ask(row: SettingRow): boolean, close(): void, yes(): SettingRow | null, done(): void, busy(): boolean, asking(): SettingRow | null }}
+ * @returns {{ ask(rows: SettingRow[]): boolean, close(): void, yes(): SettingRow[] | null, done(): void, busy(): boolean, asking(): SettingRow[] | null }}
  */
 export function createFlipGate() {
-  /** @type {SettingRow | null} */
+  /** @type {SettingRow[] | null} */
   let asking = null;
   let busy = false;
   return {
-    ask(row) {
-      if (busy || asking !== null || !row.tap) return false;
-      asking = row;
+    ask(rows) {
+      if (busy || asking !== null || rows.length < 1 || rows.length > applyMost || !rows.every((row) => row.tap)) return false;
+      asking = [...rows];
       return true;
     },
     close() {
       asking = null;
     },
     yes() {
-      const row = asking;
+      const rows = asking;
       asking = null;
-      if (row === null) return null;
+      if (rows === null) return null;
       busy = true;
-      return row;
+      return rows;
     },
     done() {
       busy = false;
@@ -325,18 +541,20 @@ export function createFlipGate() {
 
 /**
  * @param {FlipDeps} deps
- * @param {SettingRow} row
+ * @param {SettingRow[]} rows
  * @returns {Promise<string>}
  */
-export async function runFlip(deps, row) {
-  deps.say(`Asking the hub to switch ${row.on ? "off" : "on"} ${row.name}.`);
-  const sent = await deps.ask("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: row.key, on: !row.on }) }, flipPostMs);
+export async function runFlip(deps, rows) {
+  deps.say(rows.length === 1 ? `Asking the hub to switch ${rows[0].on ? "off" : "on"} ${rows[0].name}.` : `Asking the hub to make ${rows.length} changes.`);
+  const sent = await deps.ask("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes: changesOf(rows) }) }, flipPostMs);
   const id = sent.status === 200 ? flipIdOf(sent.reply) : null;
   if (id === null) {
-    if (sent.status !== null && sent.status !== 200) return `Nothing was changed: ${settingsError(sent.reply, sent.status)}.`;
-    deps.say(flipUnknownSays);
+    const { status, reply } = sent;
+    const unsure = status !== null && status !== 200;
+    if (status !== null && status !== 200 && status < 500 && (status !== 409 || (isObject(reply) && reply.check !== undefined))) return `Nothing was changed: ${settingsError(reply, status)}.`;
+    deps.say(status !== null && status !== 200 ? `The hub didn't take that just now: ${settingsError(reply, status)}. An earlier try may have gone through, so I can't tell yet. Checking the switches in a moment.` : flipUnknownSays);
     await deps.wait(flipUnknownWaitMs);
-    return flipEndWords(row, await deps.read(), flipUnknownDetail);
+    return flipEndWords(rows, await deps.read(), unsure ? flipUnsureDetail : flipUnknownDetail);
   }
   const started = deps.now();
   let gones = 0;
@@ -347,7 +565,7 @@ export async function runFlip(deps, row) {
     gones = answer.kind === "gone" ? gones + 1 : 0;
     const step = flipStep(answer, deps.now() - started, gones);
     if (step.say !== "") deps.say(step.say);
-    if (step.end === "read") return flipEndWords(row, await deps.read(), step.detail);
+    if (step.end === "read") return flipEndWords(rows, await deps.read(), step.detail);
     if (step.end === "stop") return step.say;
   }
 }

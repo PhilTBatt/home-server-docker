@@ -8,6 +8,7 @@ import { featureLabels, readConfig, switchKeys, type Features } from "../../conf
 import { createModes } from "../modes/modes.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { howGroups } from "../wall/how.js";
+import { notSwitches } from "./check.js";
 import { jarvisOtherGroup, settingsPage } from "./page.js";
 import { hubSettings, isOn, jarvisNames, seenOf, settingCategories, settingSet, settingUnset, settingWord } from "./registry.js";
 import { settingsGuest, settingsOff, settingsReaders, settingsRoutes } from "./routes.js";
@@ -18,24 +19,6 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
 const src = join(import.meta.dirname, "..", "..", "..", "src");
 
-const notSwitches = [
-  "ADGUARD_PASSWORD", "ADGUARD_URL", "ADGUARD_USER", "API_TOKEN", "BACKUP_STALE_DAYS", "BEDTIME_FROM", "BEDTIME_UNTIL", "BESZEL_PASSWORD", "BESZEL_SYSTEM",
-  "BESZEL_URL", "BESZEL_USER", "BINS_EVENING", "BINS_HOUSE", "BINS_JOBS_URL", "BINS_POSTCODE", "BINS_PREMISES_URL", "BINS_STREET", "CATCH_UP_GITHUB_TOKEN",
-  "CATCH_UP_REPOS", "DECKBUILDER_TOKEN", "DECK_KEYS", "DISRUPTIONS_EVENING", "DISRUPTIONS_KEY", "DISRUPTIONS_MORNING", "DISRUPTIONS_URL", "EBAY_CLIENT_ID",
-  "EBAY_CLIENT_SECRET", "FIND_PHONE_SECONDS", "FOOTBALL_KEY", "FOOTBALL_MOTD", "FOOTBALL_TEAM", "FOOTBALL_UNLOCK_MINUTES", "FORECAST_LATITUDE", "FORECAST_LONGITUDE",
-  "GITHUB_TOKEN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "HEALTHCHECK_URL", "HOME_PHONE", "HUB_HOSTNAME", "JARVIS_API_TOKEN", "JELLYFIN_API_KEY", "KUMA_STATUS_PAGE",
-  "KUMA_URL", "LAB_STANDIN", "LEAVE_APP_URL", "LEAVE_PLACES", "LEAVE_SPARE_MINUTES", "LEAVE_TRAIN", "LEAVE_WALK_MINUTES", "LIBRARY_GENRES", "LIBRARY_JELLYFIN_TOKEN",
-  "LIBRARY_JELLYFIN_URL", "LIBRARY_JELLYFIN_USER", "LIBRARY_YOUTUBE_CHANNELS", "LOCATION_KEEP_DAYS", "LOCATION_LAN", "LOCATION_TOKEN", "METOFFICE_API_KEY",
-  "MORNING_AT", "MORNING_DAYS", "NIGHTLY_TESTS_AT", "NOTIFY_BATCH_MINUTES", "NTFY_TOPIC", "OFFICE_DAYS", "PLANES_KEY", "PLANES_RADIUS_KM", "PROJECTOR_HOST",
-  "PROJECTOR_TVS", "PROJECTS", "PROJECTS_GITHUB_TOKEN", "QBIT_API_KEY", "RADARR_API_KEY", "RADARR_URL", "RAIL_ARRIVALS_KEY", "RAIL_DATA_KEY", "RAIL_RADAR_BOX",
-  "RAIL_RADAR_EVERY_MINUTES", "RAIL_RADAR_STATIONS", "RAIL_ROUTE_BOX", "REACH_FROM", "REACH_TIME", "REACH_WORK_PLACE", "REHEARSE_CADDYFILE", "REHEARSE_HUB",
-  "RTT_TOKEN", "SCREEN_PROFILES", "SEERR_API_KEY", "SEERR_URL", "SHOW_MUM_STOPS", "SONARR_API_KEY", "SONARR_URL", "SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI",
-  "STATION_BOARD_NAMES", "STEAM_API_KEY", "STEAM_ID", "TAILSCALE_CLIENT_ID", "TAILSCALE_CLIENT_SECRET", "TEACH_REPO", "TFGM_KEY", "TRAINS_ARRIVALS_URL", "TRAINS_BOARD_URL",
-  "TRAINS_CHANGE_AT", "TRAINS_CHANGE_MINUTES", "TRAINS_FROM", "TRAINS_HOME_CHANGE_AT", "TRAINS_HOME_CHANGE_MINUTES", "TRAINS_HOME_FROM", "TRAINS_HOME_REMINDER",
-  "TRAINS_HOME_TO", "TRAINS_HOME_WINDOW", "TRAINS_TO", "TRAIN_ALERT_DAYS", "TRAIN_ALERT_REMINDER", "TRAIN_ALERT_WINDOW", "TRAMS_CHANGE_MINUTES", "TRAMS_FROM",
-  "TRAMS_HOME_FROM", "TRAMS_HOME_TO", "TRAMS_HOME_TOWARDS", "TRAMS_KEY_HEADER", "TRAMS_TO", "TRAMS_TOWARDS", "TRAMS_URL", "TRAM_TIMETABLE_URL", "WALL_PRIVATE_PAGES",
-  "WALL_STANDBY", "WALL_TOKEN", "WIFI_PASSWORD", "WIFI_SSID", "WLED_URL", "XBOX_API_KEY", "YOUTUBE_API_KEY",
-];
 const readByOthers = ["MCP_HIDE_OFF"];
 
 function sources(dir: string): string[] {
@@ -66,7 +49,7 @@ test("every setting the hub reads is either on the switch list or on the list of
   for (const key of Object.values(switchKeys)) read.add(key);
   assert.ok(settingFiles().length >= 40, `${settingFiles().length} files that read settings`);
   assert.ok(read.size > 280, `${read.size} setting names found in the hub's source`);
-  assert.deepEqual([...read].filter((name) => !keys.has(name) && !others.has(name)).sort(), [], "read by the hub, and in neither list: add it to hubSettings if it's on or off or one of a few fixed words, to notSwitches in this file if it's a key, a place, a time or a number, or to notSettings in this file if it isn't a setting's name at all (a code like UTC)");
+  assert.deepEqual([...read].filter((name) => !keys.has(name) && !others.has(name)).sort(), [], "read by the hub, and in neither list: add it to hubSettings if it's on or off or one of a few fixed words, to notSwitches in check.ts if it's a key, a place, a time or a number, or to notSettings in this file if it isn't a setting's name at all (a code like UTC)");
   assert.deepEqual(notSwitches.filter((name) => keys.has(name)), [], "in both lists");
   assert.deepEqual(notSwitches.filter((name) => !read.has(name)), [], "on the not-a-switch list but no longer read");
   assert.deepEqual([...keys].filter((key) => !read.has(key) && !readByOthers.includes(key)).sort(), [], "on the switch list but no longer read by the hub");

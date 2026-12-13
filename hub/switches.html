@@ -35,16 +35,28 @@
       <section class="card" aria-labelledby="switches-jarvis-heading">
         <h2 id="switches-jarvis-heading" class="card-label">Jarvis's switches</h2>
         <p id="switches-jarvis-count" class="small"></p>
+        <p id="switches-jarvis-only" class="small" hidden>Jarvis's switches are only shown here. They're changed in his own settings file on the server, jarvis/.env.</p>
         <div id="switches-jarvis"></div>
       </section>
 
       <p id="switches-how" class="small"></p>
     </div>
 
-    <dialog id="switches-ask" aria-labelledby="switches-ask-question">
+    <div id="switches-bar" class="switches-bar" hidden>
+      <p id="switches-bar-words" role="status"></p>
+      <div class="switches-bar-buttons">
+        <button id="switches-clear" type="button">Clear</button>
+        <button id="switches-recheck" type="button" hidden>Check again</button>
+        <button id="switches-apply" type="button" disabled>Apply</button>
+      </div>
+    </div>
+
+    <dialog id="switches-ask" class="switches-ask" aria-labelledby="switches-ask-question">
       <h2 id="switches-ask-question"></h2>
       <p id="switches-ask-what" class="small"></p>
+      <p id="switches-ask-scroll" class="switches-ask-scroll" hidden></p>
       <p id="switches-ask-warning" class="switches-warning" hidden></p>
+      <ul id="switches-ask-list" class="switches-ask-list" hidden></ul>
       <div class="switches-ask-buttons">
         <button id="switches-ask-no" type="button" autofocus>Not now</button>
         <button id="switches-ask-yes" type="button"></button>

@@ -1,9 +1,10 @@
 // @ts-check
-import { agoWords, askWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, isSettingsPage, queryOf, runFlip, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
+import { agoWords, applyAsk, askScrollWords, askWords, barWords, canApply, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, isSettingsPage, keptWaiting, markWords, queryOf, runCheck, runFlip, settingsError, shownGroups, toggledWaiting, unreadable, valueWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
 /** @typedef {import("./switches-view.js").SettingRow} SettingRow */
+/** @typedef {import("./switches-view.js").CheckState} CheckState */
 
 /**
  * @param {string} id
@@ -23,6 +24,7 @@ const hubCount = byId("switches-hub-count");
 const hubList = byId("switches-hub");
 const jarvisCount = byId("switches-jarvis-count");
 const jarvisList = byId("switches-jarvis");
+const jarvisOnly = byId("switches-jarvis-only");
 const how = byId("switches-how");
 const flipStatus = byId("switches-flip-status");
 const ask = /** @type {HTMLDialogElement} */ (byId("switches-ask"));
@@ -31,6 +33,13 @@ const askWhat = byId("switches-ask-what");
 const askWarning = byId("switches-ask-warning");
 const askNo = byId("switches-ask-no");
 const askYes = byId("switches-ask-yes");
+const askList = byId("switches-ask-list");
+const askScroll = byId("switches-ask-scroll");
+const bar = byId("switches-bar");
+const barSays = byId("switches-bar-words");
+const applyButton = /** @type {HTMLButtonElement} */ (byId("switches-apply"));
+const clearButton = /** @type {HTMLButtonElement} */ (byId("switches-clear"));
+const recheckButton = /** @type {HTMLButtonElement} */ (byId("switches-recheck"));
 const onlyButtons = { all: byId("switches-only-all"), on: byId("switches-only-on"), off: byId("switches-only-off") };
 
 /** @type {SettingsPage | null} */
@@ -40,6 +49,11 @@ let only = "all";
 /** @type {Set<string>} */
 const opened = new Set();
 const gate = createFlipGate();
+/** @type {SettingRow[]} */
+let waiting = [];
+/** @type {CheckState} */
+let check = { state: "none", answer: null, said: "" };
+let checks = 0;
 
 /**
  * @param {string} tag
@@ -58,8 +72,9 @@ function made(tag, className, text) {
  * @param {HTMLElement} list
  * @param {ShownGroup[]} groups
  * @param {boolean} narrowed
+ * @param {{ id: string, rows: SettingRow[] }[]} whole
  */
-function draw(list, groups, narrowed) {
+function draw(list, groups, narrowed, whole) {
   list.replaceChildren(
     ...groups.map((group) => {
       const mine = `${list.id} ${group.id}`;
@@ -73,7 +88,9 @@ function draw(list, groups, narrowed) {
         });
       }
       const summary = document.createElement("summary");
-      summary.append(made("span", "switches-group-name", group.name), made("span", "switches-group-count small", groupWords(group, narrowed)));
+      const every = whole.find((one) => one.id === group.id)?.rows ?? group.rows;
+      const marks = waiting.filter((one) => every.some((row) => row.key === one.key)).length;
+      summary.append(made("span", "switches-group-name", group.name), made("span", "switches-group-count small", groupWords(group, narrowed, marks)));
       const about = made("p", "small", group.about);
       const rows = document.createElement("ul");
       rows.className = "switches-rows";
@@ -85,13 +102,18 @@ function draw(list, groups, narrowed) {
           words.append(made("span", "switches-name", row.name), made("span", "switches-key small", row.key));
           const flip = flipWords(row);
           if (flip !== "") words.append(made("span", "switches-flip small", flip));
+          const marked = waiting.some((one) => one.key === row.key);
           if (page !== null && page.tapping && row.tap) {
-            const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", askWords(row).button));
+            if (marked) words.append(made("span", "switches-mark", markWords(row)));
+            const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", marked ? "Take it out" : askWords(row).button));
             button.type = "button";
-            button.disabled = gate.busy();
-            button.addEventListener("click", () => question(row));
+            button.disabled = gate.busy() || (!marked && toggledWaiting(waiting, row) === waiting);
+            button.addEventListener("click", () => mark(row));
             words.append(button);
+            const stuck = marked ? checkRowOf(check, row.key) : null;
+            if (stuck !== null) words.append(made("span", "switches-warning small", checkRowWords(stuck, row)));
           }
+          if (marked) item.classList.add("is-waiting");
           item.append(words, made("span", "switches-value", valueWords(row)));
           return item;
         }),
@@ -109,34 +131,78 @@ function render() {
   const narrowed = nothing || asked !== "" || only !== "all";
   const hub = nothing ? [] : shownGroups(page.hub.groups, asked, only);
   const his = nothing || page.jarvis === null ? [] : shownGroups(page.jarvis.groups, asked, only);
-  draw(hubList, hub, narrowed);
-  draw(jarvisList, his, narrowed);
+  draw(hubList, hub, narrowed, page.hub.groups);
+  draw(jarvisList, his, narrowed, page.jarvis === null ? [] : page.jarvis.groups);
   const count = [...hub, ...his].reduce((sum, group) => sum + group.rows.length, 0);
-  found.textContent = narrowed ? (count === 0 ? "No switch matches that." : `${count} ${count === 1 ? "switch" : "switches"} found.`) : "";
+  const hidden = waiting.filter((one) => ![...hub, ...his].some((group) => group.rows.some((row) => row.key === one.key))).length;
+  found.textContent = narrowed ? `${count === 0 ? "No switch matches that." : `${count} ${count === 1 ? "switch" : "switches"} found.`}${hiddenWaitingWords(hidden)}` : "";
+  jarvisOnly.hidden = !page.tapping;
   hubCount.textContent = countWords(page.hub);
   jarvisCount.textContent = page.jarvis === null ? "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on." : `${countWords(page.jarvis)}, as he last told the hub ${agoWords(page.jarvis.ageMs)}.`;
+  bar.hidden = waiting.length === 0;
+  barSays.textContent = barWords(waiting, check, gate.busy());
+  applyButton.disabled = !canApply(waiting.length, check, gate.busy());
+  clearButton.disabled = gate.busy();
+  recheckButton.hidden = check.state !== "blocked" && check.state !== "failed";
+  recheckButton.disabled = gate.busy();
   how.textContent = page.tapping
-    ? "A switch with a button can be switched here, after a yes: the hub then restarts itself. One that says so can also be switched by asking Jarvis. Every other one is changed in its settings file on the server."
+    ? "A switch with a button can be changed from here. Tap the ones you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button is changed in its settings file on the server. One that says so can also be switched by asking Jarvis."
     : page.flipping === "on"
       ? "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server."
       : "Switches are changed in their settings files on the server. Nothing on this page changes one.";
   for (const [name, button] of Object.entries(onlyButtons)) button.setAttribute("aria-pressed", String(name === only));
 }
 
+async function recheck() {
+  checks += 1;
+  const mine = checks;
+  if (waiting.length === 0) {
+    check = { state: "none", answer: null, said: "" };
+    render();
+    return;
+  }
+  check = { state: "checking", answer: null, said: "" };
+  render();
+  const found = await runCheck(asked, waiting);
+  if (mine !== checks) return;
+  check = found;
+  render();
+}
+
 /**
  * @param {SettingRow} row
  */
-function question(row) {
-  if (ask.open || !gate.ask(row)) return;
-  const words = askWords(row);
+function mark(row) {
+  if (gate.busy() || ask.open) return;
+  const next = toggledWaiting(waiting, row);
+  if (next === waiting) return;
+  waiting = next;
+  void recheck();
+}
+
+function question() {
+  if (ask.open || !canApply(waiting.length, check, gate.busy()) || !gate.ask(waiting)) return;
+  const words = applyAsk(waiting);
   askQuestion.textContent = words.question;
   askWhat.textContent = words.what;
   askWarning.textContent = words.warning;
   askWarning.hidden = words.warning === "";
+  askList.replaceChildren(
+    ...words.lines.map((line) => {
+      const item = made("li", "", line.text);
+      if (line.warning !== "") item.append(made("span", "switches-warning small", line.warning));
+      return item;
+    }),
+  );
+  askList.hidden = words.lines.length === 0;
+  askScroll.hidden = true;
+  askScroll.textContent = askScrollWords(words.lines.length);
   askYes.textContent = words.yes;
   try {
     ask.showModal();
-    askNo.focus();
+    askNo.focus({ preventScroll: true });
+    ask.scrollTop = 0;
+    askScroll.hidden = ask.scrollHeight <= ask.clientHeight;
   } catch {
     gate.close();
   }
@@ -182,17 +248,18 @@ async function readBack() {
 }
 
 /**
- * @param {SettingRow} row
+ * @param {SettingRow[]} rows
  */
-async function flip(row) {
+async function flip(rows) {
   try {
     render();
-    status(await runFlip({ ask: asked, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now(), say: status, read: readBack }, row));
+    status(await runFlip({ ask: asked, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now(), say: status, read: readBack }, rows));
   } catch {
     status("Something went wrong on this page while it was checking. Reload it to see the switches as they are now.");
   } finally {
     gate.done();
-    render();
+    if (page !== null) waiting = keptWaiting(page, waiting);
+    void recheck();
   }
 }
 
@@ -202,9 +269,18 @@ ask.addEventListener("click", (event) => {
   if (event.target === ask) ask.close();
 });
 askYes.addEventListener("click", () => {
-  const row = gate.yes();
+  const rows = gate.yes();
   ask.close();
-  if (row !== null) void flip(row);
+  if (rows !== null) void flip(rows);
+});
+applyButton.addEventListener("click", () => question());
+recheckButton.addEventListener("click", () => {
+  if (!gate.busy()) void recheck();
+});
+clearButton.addEventListener("click", () => {
+  if (gate.busy() || ask.open) return;
+  waiting = [];
+  void recheck();
 });
 
 async function load() {

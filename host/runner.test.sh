@@ -652,7 +652,7 @@ run > /dev/null
 check "api/.env keeps whatever permissions it had" "640" "$(stat -c %a "$work/hub/api/.env")"
 check "and no copy of it, the runner's or sed's, is left beside it" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
 
-check "both restarts have a 2-minute limit" "2" "$(grep -c 'timeout --kill-after=15 120 docker compose --ansi never up -d --no-deps --force-recreate --wait api' "$script")"
+check "all four restarts, the switch chore's two and the list's two, have a 2-minute limit" "4" "$(grep -c 'timeout --kill-after=15 120 docker compose --ansi never up -d --no-deps --force-recreate --wait api' "$script")"
 check "and nothing writes api/.env with sed -i, which leaves its own copy if killed" "0" "$(grep -c 'sed -i' "$script")"
 
 fresh
@@ -725,6 +725,393 @@ fresh
 printf 'check disk ok\n' > "$work/hub/chores/requests/$id2.facts"
 run > /dev/null
 check "a facts file alone is never run or set aside" "$id2.facts" "$(ls -A "$work/hub/chores/requests")"
+
+apply_env() {
+  raw_env "$(printf 'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\n%s' "$1")"$'\n'
+}
+
+ask_apply() {
+  printf 'switches-apply\n%s' "$2" > "$work/hub/chores/requests/$1.job"
+}
+
+apply_rest() {
+  grep -v -x -e 'CHORES=on' -e 'SWITCHES=on' -e 'SETTINGS_FLIP=on' "$work/hub/api/.env" | tr '\n' ' ' | sed 's/ $//'
+}
+
+fresh
+apply_env $'API_TOKEN=secret-value-123\nREMINDERS=off\n#COUNTDOWNS=on\nMODES=on\nWALL_MAP_MARKS=off'
+ask_apply "$id1" $'REMINDERS=on\nCOUNTDOWNS=on\nMODES=off\nWALL_MAP=on\n'
+output=$(run)
+check "switches-apply changes each line that's there, adds a line for each that isn't, and touches nothing else: not a comment, not a longer name" "API_TOKEN=secret-value-123 REMINDERS=on #COUNTDOWNS=on MODES=off WALL_MAP_MARKS=off COUNTDOWNS=on WALL_MAP=on" "$(apply_rest)"
+check "with one restart of the API for the whole list" "$work/hub :: compose --ansi never up -d --no-deps --force-recreate --wait api" "$(cat "$work/docker.log")"
+check "api/.env keeps its permissions" "600" "$(stat -c %a "$work/hub/api/.env")"
+check "and neither the copy of the old file nor any other is left beside it" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+check_has "the result says it's done" '"job":"switches-apply","state":"done","exit":0,"timedOut":false' "$(result "$id1")"
+check_has "with a 5-minute limit" '"limitSeconds":300}' "$(result "$id1")"
+check_has "the output names what was set" "set REMINDERS=on COUNTDOWNS=on MODES=off WALL_MAP=on in api/.env (2 of them as new lines), restarting the API" "$(cat "$work/hub/chores/results/$id1.out")"
+check_lacks "and nothing else from api/.env is ever in the output or the journal" "secret-value-123" "$(cat "$work/hub/chores/results/$id1.out") $output"
+check "the request is gone" "" "$(ls -A "$work/hub/chores/requests")$(ls -A "$work/hub/chores/results" | grep '^\.request-')"
+
+fresh
+printf 'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nREMINDERS=off' > "$work/hub/api/.env"
+chmod 640 "$work/hub/api/.env"
+ask_apply "$id1" $'COUNTDOWNS=on\n'
+run > /dev/null
+check "a file whose last line has no line end gets one before the new line, so the two can't run together" "CHORES=on|SWITCHES=on|SETTINGS_FLIP=on|REMINDERS=off|COUNTDOWNS=on|" "$(tr '\n' '|' < "$work/hub/api/.env")"
+check "whatever permissions it had are kept" "640" "$(stat -c %a "$work/hub/api/.env")"
+
+fresh
+apply_env $'API_TOKEN=secret-value-123\nREMINDERS=off\nMODES=on'
+cp -p "$work/hub/api/.env" "$work/before.env"
+ask_apply "$id1" $'REMINDERS=on\nCOUNTDOWNS=on\nMODES=off\n'
+DOCKER_FAIL="up -d" run > /dev/null
+check "if the API doesn't come back, the whole old file is put back, byte for byte" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+check "with its permissions" "600" "$(stat -c %a "$work/hub/api/.env")"
+check "and the API is started again with it" "2" "$(grep -c 'up -d --no-deps --force-recreate --wait api' "$work/docker.log")"
+check_has "the chore fails with the put-back's exit code" '"job":"switches-apply","state":"done","exit":70' "$(result "$id1")"
+check_has "saying so" "the API didn't come back, so api/.env was put back as it was, every line" "$(cat "$work/hub/chores/results/$id1.out")"
+check "and the kept copy is gone" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+
+fresh
+apply_env $'REMINDERS=off'
+cat > "$work/bin/docker-peek" <<'FAKE'
+#!/bin/bash
+stat -c '%a %n' "$PWD"/api/.env.kept.* "$PWD"/api/.env.switch.* > "$(dirname "$DOCKER_LOG")/peek" 2> /dev/null
+grep -c -x 'REMINDERS=off' "$PWD"/api/.env.kept.* >> "$(dirname "$DOCKER_LOG")/peek" 2>&1
+exit 0
+FAKE
+chmod +x "$work/bin/docker-peek"
+mv "$work/bin/docker" "$work/bin/docker-real"
+cp "$work/bin/docker-peek" "$work/bin/docker"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+mv "$work/bin/docker-real" "$work/bin/docker"
+check_has "while the API restarts, the old file is kept beside the new one, readable by its owner only" "600 $work/hub/api/.env.kept." "$(cat "$work/peek")"
+check "there is exactly that one copy, and it holds the old line" "2" "$(wc -l < "$work/peek" | tr -d ' ')"
+check "holding the old line" "1" "$(tail -n 1 "$work/peek")"
+check "and it's removed once the API is back" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+
+fresh
+apply_env $'REMINDERS=off'
+printf 'API_TOKEN=left-from-a-killed-run\n' > "$work/hub/api/.env.switch.AbC123"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+check "a copy left by a run that was killed part-way is cleared at the next one" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+
+fresh
+apply_env $'REMINDERS=on\nMODES=off'
+ask_apply "$id1" $'REMINDERS=on\nMODES=off\n'
+run > /dev/null
+check "a list that's all already that way changes nothing" "REMINDERS=on MODES=off" "$(apply_rest)"
+check "and restarts nothing" "" "$(cat "$work/docker.log")"
+check_has "and says so" "every one was already that way, so nothing was changed" "$(cat "$work/hub/chores/results/$id1.out")"
+
+fresh
+apply_env $'REMINDERS=on\nMODES=off'
+ask_apply "$id1" $'REMINDERS=on\nMODES=on\n'
+run > /dev/null
+check "one that's already that way is left, the rest still change" "REMINDERS=on MODES=on" "$(apply_rest)"
+check_has "and the output says which" "already that way in api/.env: REMINDERS" "$(cat "$work/hub/chores/results/$id1.out")"
+check "with one restart" "1" "$(grep -c 'up -d' "$work/docker.log")"
+
+apply_refused() {
+  local name="$1" list="$2" why="$3"
+  fresh
+  apply_env $'REMINDERS=off\nTALK=off\nLOGIN_GUARD=on\nGMAIL=off'
+  cp -p "$work/hub/api/.env" "$work/before.env"
+  printf '%b' "switches-apply\n$list" > "$work/hub/chores/requests/$id1.job"
+  (cd "$work/hub" && run > /dev/null)
+  check "$name: api/.env is left exactly as it was" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+  check "$name: docker isn't touched" "" "$(cat "$work/docker.log")"
+  check_has "$name: the runner refuses it and says why" "\"job\":\"switches-apply\",\"state\":\"refused\",\"why\":\"$why\"" "$(result "$id1")"
+  check "$name: nothing is left behind" "" "$(ls -A "$work/hub/chores/requests")$(ls -A "$work/hub/chores/results" | grep '^\.request-')$(ls -A "$work/hub/api" | grep -v '^\.env$')$(ls "$work/hub" | grep -v -x -e api -e chores -e host)"
+}
+
+apply_refused "a name that isn't on the runner's list" 'REMINDERS=on\nLOGIN_GUARD=off\n' "line 3 of the list names something the phone can't change"
+for name in API_TOKEN CHORES SWITCHES SETTINGS SETTINGS_FLIP LOCKDOWN WALL_GLOW DEALS_AI NOT_A_THING; do
+  apply_refused "$name" "$name=off\n" "line 2 of the list names something the phone can't change"
+done
+apply_refused "switching on one the phone only switches off" 'REMINDERS=on\nTALK=on\n' "TALK can only be switched off from the phone"
+apply_refused "switching on another of those" 'GMAIL=on\n' "GMAIL can only be switched off from the phone"
+apply_refused "a name twice" 'REMINDERS=on\nMODES=off\nREMINDERS=off\n' "REMINDERS is in the list twice"
+apply_refused "no changes at all" '' "the list had no changes in it"
+apply_refused "more than 20 changes" "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script" | tr ' ' '\n' | head -n 21 | sed 's/$/=on\\n/' | tr -d '\n')" "the list had more than 20 changes"
+fresh
+apply_env $'REMINDERS=off'
+printf 'switches-apply\n%s\n' "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script" | tr ' ' '\n' | head -n 20 | sed 's/$/=on/')" > "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check_has "exactly 20 changes are taken" '"job":"switches-apply","state":"done","exit":0' "$(result "$id1")"
+check "and every one is in api/.env once" "20" "$(grep -c -x -E '[A-Z0-9_]+=on' "$work/hub/api/.env" | awk '{ print $1 - 3 }')"
+apply_refused "a value that isn't on or off" 'REMINDERS=maybe\n' "line 2 of the list isn't NAME=on or NAME=off"
+apply_refused "a name in small letters" 'reminders=on\n' "line 2 of the list isn't NAME=on or NAME=off"
+apply_refused "a name with nothing after it" 'REMINDERS\n' "line 2 of the list isn't NAME=on or NAME=off"
+apply_refused "a value with no name" '=on\n' "line 2 of the list isn't NAME=on or NAME=off"
+apply_refused "an empty line in the middle" 'REMINDERS=on\n\nMODES=off\n' "line 3 of the list isn't NAME=on or NAME=off"
+apply_refused "a second value on a line" 'REMINDERS=on=off\n' "line 2 of the list isn't NAME=on or NAME=off"
+apply_refused "a last line with no line end" 'REMINDERS=on' "the list of changes didn't end with a whole line"
+for bad in 'REMINDERS = on\n' 'REMINDERS=on;touch pwned\n' 'REMINDERS=on$(touch pwned)\n' 'REMINDERS=`touch pwned`\n' 'REMINDERS=on\r\n' 'REMINDERS=on\0\n' 'REMINDERS=on\t\n' '../REMINDERS=on\n' 'REMINDERS=on|touch pwned\n' "REMINDERS='on'\n" 'REMINDERS="on"\n' 'REMINDERS=on\\\n' 'REMINDERS=on #\n' 'R\xc3\x89MINDERS=on\n' '*=on\n'; do
+  apply_refused "a list with a character outside letters, digits, _, = and - ($bad)" "$bad" "the list of changes had a character that isn't a letter, a digit, _, = or -"
+done
+check "and nothing a list held was ever run" "" "$(find "$work" -name pwned)"
+
+fresh
+apply_env $'REMINDERS=off'
+{ printf 'switches-apply\n'; for i in $(seq 1 20); do printf 'REMINDERS=on\n'; done; printf '%0800d\n' 0; } > "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check_has "a list over 1024 bytes is refused as too long, like any other request over its limit" '"state":"refused","why":"the request was too long"' "$(result "$id1")"
+check "and changes nothing" "REMINDERS=off" "$(apply_rest)"
+
+fresh
+apply_env $'REMINDERS=off'
+printf 'rebuild-api\n%s\n' "REMINDERS=on REMINDERS=on REMINDERS=on REMINDERS=on REMINDERS=on REMINDERS=on" > "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check_has "only this job gets the longer limit: any other job over 64 bytes is still refused" '"state":"refused","why":"the request was too long"' "$(result "$id1")"
+check "and runs nothing" "" "$(cat "$work/docker.log")"
+
+fresh
+apply_env $'REMINDERS=off'
+ask_apply "$id1" $'REMINDERS=on\n'
+touch -d '3 hours ago' "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check_has "a list that's waited more than 2 minutes is refused like any other request" '"state":"refused","why":"the request had waited more than 2 minutes' "$(result "$id1")"
+check "and changes nothing" "REMINDERS=off" "$(apply_rest)"
+
+for env in $'CHORES=on\nSWITCHES=on\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=off\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP="on"\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on # yes\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nSETTINGS_FLIP=off\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nexport SETTINGS_FLIP=off\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\n SETTINGS_FLIP : off\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=off\nSETTINGS_FLIP=on\nREMINDERS=off\n' $'CHORES=on\nSETTINGS_FLIP=on\nREMINDERS=off\n' $'CHORES=on\nCHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nREMINDERS=off\n' $'CHORES="on"\nSWITCHES=on\nSETTINGS_FLIP=on\nREMINDERS=off\n' $'CHORES=on\nSWITCHES=on\nSWITCHES\nSETTINGS_FLIP=on\nREMINDERS=off\n'; do
+  fresh
+  raw_env "$env"
+  ask_apply "$id1" $'REMINDERS=on\n'
+  run > /dev/null
+  check "unless api/.env says CHORES=on, SWITCHES=on and SETTINGS_FLIP=on, each exactly once and in no other spelling, the runner itself refuses the list ($(printf '%s' "$env" | tr '\n' ' '))" "$(printf '%s' "$env" | tr '\n' ' ')" "$(tr '\n' ' ' < "$work/hub/api/.env")"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+  check_has "saying why" "api/.env doesn't say CHORES=on, SWITCHES=on and SETTINGS_FLIP=on, each exactly once" "$(cat "$work/hub/chores/results/$id1.out")"
+  check_has "with its own exit code" '"exit":71' "$(result "$id1")"
+done
+
+fresh
+raw_env $'SWITCHES=on\nSETTINGS_FLIP=on\nREMINDERS=off\n'
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+check_has "with no CHORES line at all it's refused before it starts, as every chore is" '"job":"switches-apply","state":"refused","why":"chores are switched off' "$(result "$id1")"
+check "and changes nothing" "SWITCHES=on SETTINGS_FLIP=on REMINDERS=off" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
+
+for env in $'REMINDERS=off\nREMINDERS=off' $'REMINDERS=off\nREMINDERS=on' 'REMINDERS=off # off for now' 'REMINDERS=no' 'REMINDERS="off"' ' REMINDERS=off' 'export REMINDERS=off' 'REMINDERS: off' 'REMINDERS = off' 'REMINDERS' $'REMINDERS=off\r' 'REMINDERS=' $'REMINDERS=off\n  REMINDERS : on'; do
+  fresh
+  apply_env "MODES=on"$'\n'"$env"
+  cp -p "$work/hub/api/.env" "$work/before.env"
+  ask_apply "$id1" $'MODES=off\nREMINDERS=on\nCOUNTDOWNS=on\n'
+  run > /dev/null
+  check "a name that's in api/.env twice or in another spelling refuses the whole list, the good lines too ($(printf '%s' "$env" | tr '\n\r' ' ~'))" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+  check_has "the chore says which name" "api/.env has a REMINDERS line that isn't exactly REMINDERS=on or REMINDERS=off, or has it twice, so nothing was changed" "$(cat "$work/hub/chores/results/$id1.out")"
+  check_has "with its own exit code" '"exit":67' "$(result "$id1")"
+  check "and no copy is left" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+done
+
+fresh
+mkdir -p "$work/hub/api"
+printf 'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nREMINDERS=off\n' > "$work/elsewhere.env"
+ln -sf "$work/elsewhere.env" "$work/hub/api/.env"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+check "api/.env as a link isn't followed by the list either" "CHORES=on SWITCHES=on SETTINGS_FLIP=on REMINDERS=off " "$(tr '\n' ' ' < "$work/elsewhere.env")"
+check_has "and the chore says so" "api/.env isn't a plain file" "$(cat "$work/hub/chores/results/$id1.out")"
+
+fresh
+apply_env $'REMINDERS=off'
+chmod 500 "$work/hub/api"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+chmod 700 "$work/hub/api"
+if [ "$(id -u)" != 0 ]; then
+  check "if nothing can be written beside api/.env, it's left as it was" "REMINDERS=off" "$(apply_rest)"
+  check "and the API isn't restarted" "" "$(cat "$work/docker.log")"
+  check_has "with its own exit code" '"exit":68' "$(result "$id1")"
+fi
+
+fresh
+apply_env $'REMINDERS=off\nMODES=on'
+chmod 640 "$work/hub/api/.env"
+cp -p "$work/hub/api/.env" "$work/before.env"
+ask_apply "$id1" $'REMINDERS=on\nCOUNTDOWNS=on\n'
+DOCKER_FAIL="up -d" run > /dev/null
+check "the file that's put back has the permissions api/.env had, not the kept copy's owner-only ones" "640 same" "$(stat -c %a "$work/hub/api/.env") $(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+
+fresh
+apply_env $'REMINDERS=off\nMODES=on'
+cat > "$work/bin/tr" <<'FAKE'
+#!/bin/bash
+if [[ "$*" == *'A-Za-z0-9_='* ]]; then
+  for held in "$HOME_HUB_DIR"/chores/results/.request-*; do
+    [ -f "$held" ] && printf 'switches-apply\nMODES=off\n' > "$held"
+  done
+fi
+PATH="${PATH#*:}" exec tr "$@"
+FAKE
+chmod +x "$work/bin/tr"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+rm -f "$work/bin/tr"
+check "the list is copied once before any of it is checked, so a request rewritten while the checks run (its writer can keep the file open) changes nothing: what was checked is what's done" "REMINDERS=on MODES=on" "$(apply_rest)"
+check "and the copy is gone afterwards" "" "$(ls -A "$work/hub/chores/results" | grep '^\.apply-')"
+
+fresh
+apply_env $'REMINDERS=off'
+printf 'left by a killed run\n' > "$work/hub/chores/results/.apply-AbC123"
+ask "$id1" rebuild-api
+run > /dev/null
+check "a copy of a list left by a run that was killed is cleared at the end of the next run" "" "$(ls -A "$work/hub/chores/results" | grep '^\.apply-')"
+
+for env in $'REMINDERS=off\n\xc2\xa0REMINDERS=on' $'REMINDERS=off\nREMINDERS\xc2\xa0=on' $'REMINDERS=off\n\xe2\x80\x83REMINDERS=on' $'REMINDERS=off\n\xc2\x85export\xc2\xa0REMINDERS=on'; do
+  fresh
+  apply_env "$env"
+  cp -p "$work/hub/api/.env" "$work/before.env"
+  ask_apply "$id1" $'REMINDERS=on\n'
+  run > /dev/null
+  check "a second line for a name behind a space that isn't a plain one (a no-break space, an em space), which Docker would read as the line that counts, refuses the list" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+  check_has "with the other-spelling exit code" '"exit":67' "$(result "$id1")"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+done
+
+for extra in $'\xc2\xa0SETTINGS_FLIP=off' $'SETTINGS_FLIP\xc2\xa0=off' $'\xe2\x80\x83SETTINGS_FLIP=off' $'\xc2\xa0CHORES=off' $'SWITCHES\xc2\xa0: off'; do
+  fresh
+  apply_env "REMINDERS=off"$'\n'"$extra"
+  ask_apply "$id1" $'REMINDERS=on\n'
+  run > /dev/null
+  check "a later line that switches one of the three off behind a space that isn't a plain one is seen, and the list refused" "REMINDERS=off" "$(grep -x 'REMINDERS=o[nf]*' "$work/hub/api/.env")"
+  check_has "as the three not being on" '"exit":71' "$(result "$id1")"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+done
+check "the list's job gives grep and sed the same plain locale whatever the server's is, so a test and the server read api/.env alike" "1" "$(sed -n '/^apply_job() {/,/^}/p' "$script" | grep -c -x '  export LC_ALL=C')"
+
+for line in 'WIFI_NOTE="it opens here' "WIFI_NOTE='it opens here" 'WIFI_NOTE = "it opens here' 'WIFI_NOTE="the last quote is escaped\"' $'WIFI_NOTE=\xc2\xa0"behind a no-break space' 'export WIFI_NOTE="it opens here'; do
+  fresh
+  apply_env "REMINDERS=off"$'\n'"$line"$'\nand closes here"'
+  cp -p "$work/hub/api/.env" "$work/before.env"
+  ask_apply "$id1" $'REMINDERS=on\n'
+  run > /dev/null
+  check "a line that opens a quote and doesn't close it (Docker reads the lines after it as part of one value) refuses the list" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+  check_has "saying so" "api/.env has a line that opens a quote and doesn't close it" "$(cat "$work/hub/chores/results/$id1.out")"
+  check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+done
+fresh
+apply_env $'REMINDERS=off\nWIFI_NOTE="closed on its own line"\nOTHER=\'closed too\'\nPLAIN=it\'s\nSOME_KEY="ends in equals=="\nSAID="he said \\"hi\\""\nLIST={"a":"b"}\nODD=(it\'s'
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+check_has "quotes that close on their own line (a value ending in = inside them, an escaped quote inside them), or an apostrophe inside a value that doesn't start with a quote, are fine" '"state":"done","exit":0' "$(result "$id1")"
+
+fresh
+apply_env $'REMINDERS=off\nTRAINS_FROM=AAA'
+cp -p "$work/hub/api/.env" "$work/before.env"
+mv "$work/bin/docker" "$work/bin/docker-real"
+cat > "$work/bin/docker" <<'FAKE'
+#!/bin/bash
+echo "$PWD :: $*" >> "$DOCKER_LOG"
+sed 's/^TRAINS_FROM=AAA$/TRAINS_FROM=BBB/' "$PWD/api/.env" > "$PWD/api/edited" && cat "$PWD/api/edited" > "$PWD/api/.env" && rm -f "$PWD/api/edited"
+printf 'LOGIN_GUARD=on\n' >> "$PWD/api/.env"
+exit 3
+FAKE
+chmod +x "$work/bin/docker"
+ask_apply "$id1" $'REMINDERS=on\nCOUNTDOWNS=on\n'
+run > /dev/null
+mv "$work/bin/docker-real" "$work/bin/docker"
+check "if something else changed api/.env while the API was restarting, the old file is not put back over that change" "CHORES=on SWITCHES=on SETTINGS_FLIP=on REMINDERS=on TRAINS_FROM=BBB COUNTDOWNS=on LOGIN_GUARD=on" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
+check_has "the chore says so" "api/.env was changed by something else while it was restarting, so it wasn't put back: the file as it was before the list is kept beside it as .env.kept." "$(cat "$work/hub/chores/results/$id1.out")"
+check_has "with the exit code for a file that needs looking at" '"exit":69' "$(result "$id1")"
+kept=$(ls -A "$work/hub/api" | grep '^\.env\.kept\.')
+check "the file as it was is kept, readable by its owner only, and holds the old lines" "600 same" "$(stat -c %a "$work/hub/api/$kept") $(cmp -s "$work/before.env" "$work/hub/api/$kept" && echo same)"
+check "and the API isn't started a second time on a file nobody checked" "1" "$(grep -c 'up -d' "$work/docker.log")"
+
+: > "$work/docker.log"
+cp -p "$work/hub/api/.env" "$work/before.env"
+ask_apply "$id2" $'MODES=on\n'
+run > /dev/null
+check "while a kept copy from a run that didn't finish is beside api/.env, the next list is refused, not run on top of it" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+check_has "saying what to do" "a copy of api/.env from a run that didn't finish is beside it (its name starts .env.kept.), so nothing was changed: check api/.env is as you want it, then delete the copy" "$(cat "$work/hub/chores/results/$id2.out")"
+check_has "with its exit code" '"exit":68' "$(result "$id2")"
+check "the copy is still there, not deleted without a word" "$kept" "$(ls -A "$work/hub/api" | grep '^\.env\.kept\.')"
+check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+rm -f "$work/hub/chores/results/"*.json
+ask "$id2" switch-off-reminders
+run > /dev/null
+check "a switch chore doesn't delete the kept copy either" "$kept" "$(ls -A "$work/hub/api" | grep '^\.env\.kept\.')"
+
+fresh
+apply_env $'REMINDERS=off'
+mv "$work/bin/docker" "$work/bin/docker-real"
+cat > "$work/bin/docker" <<'FAKE'
+#!/bin/bash
+echo "$PWD :: $*" >> "$DOCKER_LOG"
+kill -9 "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
+exit 0
+FAKE
+chmod +x "$work/bin/docker"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+mv "$work/bin/docker-real" "$work/bin/docker"
+kept=$(ls -A "$work/hub/api" | grep '^\.env\.kept\.')
+check "a run killed while the API restarts leaves the new line and the kept copy, which holds the old one" "REMINDERS=on 1" "$(apply_rest) $(grep -c -x 'REMINDERS=off' "$work/hub/api/$kept")"
+: > "$work/docker.log"
+cp -p "$work/hub/api/.env" "$work/before.env"
+ask_apply "$id2" $'MODES=on\n'
+run > /dev/null
+check "the next list after a killed run is refused and the copy kept, so the unchecked change isn't buried under another" "same $kept" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same) $(ls -A "$work/hub/api" | grep '^\.env\.kept\.')"
+check_has "saying what to do" "check api/.env is as you want it, then delete the copy" "$(cat "$work/hub/chores/results/$id2.out")"
+check "and docker isn't touched" "" "$(cat "$work/docker.log")"
+
+fresh
+apply_env $'API_TOKEN=secret-value-123\nREMINDERS=off'
+cp -p "$work/hub/api/.env" "$work/before.env"
+cat > "$work/bin/sed" <<'FAKE'
+#!/bin/bash
+if [ "$1" = -E ] && [ "$2" = -e ]; then
+  PATH="${PATH#*:}" sed "$@" | PATH="${PATH#*:}" sed 's/^API_TOKEN=.*$/API_TOKEN=changed-by-a-fault/'
+  exit 0
+fi
+PATH="${PATH#*:}" exec sed "$@"
+FAKE
+chmod +x "$work/bin/sed"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+rm -f "$work/bin/sed"
+check "if the edit ever changed a line that wasn't asked for, the new file is thrown away and api/.env left as it was" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
+check_has "saying so" "the new api/.env would have differed in more than the lines asked for, so nothing was changed" "$(cat "$work/hub/chores/results/$id1.out")"
+check "with no restart and nothing left beside it" "" "$(cat "$work/docker.log")$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+
+fresh
+apply_env $'REMINDERS=off'
+cat > "$work/bin/grep" <<'FAKE'
+#!/bin/bash
+last="${!#}"
+if [[ " $* " == *" -x "* ]] && [[ "$last" == api/.env.switch.* ]] && [ ! -e "$PWD/api/edited-once" ]; then
+  : > "$PWD/api/edited-once"
+  printf 'LOGIN_GUARD=on\n' >> "$PWD/api/.env"
+fi
+PATH="${PATH#*:}" exec grep "$@"
+FAKE
+chmod +x "$work/bin/grep"
+ask_apply "$id1" $'REMINDERS=on\n'
+run > /dev/null
+rm -f "$work/bin/grep" "$work/hub/api/edited-once"
+check "if something else changes api/.env between the runner reading it and writing it, the runner's copy isn't written over that change" "CHORES=on SWITCHES=on SETTINGS_FLIP=on REMINDERS=off LOGIN_GUARD=on" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
+check_has "saying so" "api/.env was changed by something else while the list was being worked out, so nothing was changed: ask again" "$(cat "$work/hub/chores/results/$id1.out")"
+check "with no restart and nothing left beside it" "" "$(cat "$work/docker.log")$(ls -A "$work/hub/api" | grep -v '^\.env$')"
+
+registry="$here/../api/src/modules/settings/registry.ts"
+hub_both=$(grep 'phone: "both" },$' "$registry" | sed -n -E 's/^  \{ key: "([A-Z0-9_]+)",.*$/\1/p' | tr '\n' ' ' | sed 's/ $//')
+hub_off_only=$(grep 'phone: "off-only" },$' "$registry" | sed -n -E 's/^  \{ key: "([A-Z0-9_]+)",.*$/\1/p' | tr '\n' ' ' | sed 's/ $//')
+check "every setting in the hub's list has a rule for the phone" "$(grep -c '^  { key: "' "$registry")" "$(grep -c -E 'phone: "(both|off-only|desk)" \},$' "$registry")"
+check "the hub's list has settings the phone switches both ways" "yes" "$([ "$(wc -w <<< "$hub_both")" -gt 50 ] && echo yes)"
+check "and the runner's own list of them is the same, in the same order" "$hub_both" "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script")"
+check "the hub's list has settings the phone only switches off" "yes" "$([ "$(wc -w <<< "$hub_off_only")" -gt 50 ] && echo yes)"
+check "and the runner's own list of those is the same too" "$hub_off_only" "$(sed -n -E 's/^apply_off_only="([A-Z0-9_ ]+)"$/\1/p' "$script")"
+for name in CHORES SWITCHES SETTINGS SETTINGS_FLIP LOGIN_GUARD LOGIN_SESSIONS LOCKDOWN DEALS_AI LAB; do
+  check "$name is in neither of the runner's lists" "0" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -c " $name ")"
+done
+check "no name is in both lists" "" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/\2/p' "$script" | tr ' ' '\n' | sort | uniq -d)"
+hub_most=$(sed -n -E 's/^export const applyMost = ([0-9]+);$/\1/p' "$here/../api/src/modules/chores/chores.ts")
+check "the runner takes as many changes as the hub sends at most" "$hub_most" "$(sed -n -E 's/^apply_most=([0-9]+)$/\1/p' "$script")"
+check "and its byte limit fits the longest list the hub could write" "yes" "$([ $((15 + hub_most * 46)) -le "$(sed -n -E 's/^apply_bytes=([0-9]+)$/\1/p' "$script")" ] && echo yes)"
+check_has "the hub's name for the job is the runner's" 'export const applyJob = "switches-apply";' "$(cat "$here/../api/src/modules/chores/chores.ts")"
 
 hub_switches=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  [a-zA-Z]+: "([A-Z_]+)",$/\1/p' | tr '\n' ' ' | sed 's/ $//')
 check "the hub has its switch list" "23" "$(wc -w <<< "$hub_switches" | tr -d ' ')"
