@@ -75,7 +75,7 @@ export function addressOf(raw: string): Address {
   if (url.protocol !== "https:" && url.protocol !== "http:") return { refused: notWeb };
   if (url.username !== "" || url.password !== "") return { refused: hasLogin };
   if (url.port !== "") return { refused: oddPort };
-  const host = url.hostname.toLowerCase().replace(/\.+$/, "");
+  const host = url.hostname.toLowerCase().replace(/(?<!\.)\.+$/, "");
   if (host.startsWith("[") || isIP(host) !== 0) return { refused: bareNumber };
   if (!host.includes(".") || privateNames.some((name) => host === name || host.endsWith(`.${name}`))) return { refused: privateName };
   return { host };
@@ -89,7 +89,7 @@ export function twinsOf(host: string): string[] {
 export function siteOf(raw: string): string | null {
   try {
     const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.hostname.toLowerCase().replace(/\.+$/, "").replace(/^www\./, "") || null : null;
+    return url.protocol === "https:" || url.protocol === "http:" ? url.hostname.toLowerCase().replace(/(?<!\.)\.+$/, "").replace(/^www\./, "") || null : null;
   } catch {
     return null;
   }

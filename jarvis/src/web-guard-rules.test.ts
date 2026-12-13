@@ -63,6 +63,24 @@ test("a site's name for the log drops www and anything that isn't a web address"
   assert.equal(siteOf("nonsense"), null);
 });
 
+test("a name built to stall the dot pattern is read in a moment, and dots at a name's end come off as they did before", () => {
+  assert.deepEqual(addressOf("https://example.org../a"), { host: "example.org" });
+  assert.deepEqual(addressOf("https://sub..example.org.../"), { host: "sub..example.org" });
+  assert.deepEqual(addressOf("https://www.example.org./"), { host: "www.example.org" });
+  assert.deepEqual(addressOf("https://example./"), { refused: privateName });
+  assert.deepEqual(addressOf("https://../"), { refused: privateName });
+  assert.equal(siteOf("https://example.org../a"), "example.org");
+  assert.equal(siteOf("https://sub..example.org.../"), "sub..example.org");
+  assert.equal(siteOf("https://www../"), "www");
+  assert.equal(siteOf("https://./"), null);
+  const name = `a${".".repeat(300_000)}b`;
+  const started = performance.now();
+  assert.deepEqual(addressOf(`https://${name}/`), { host: name });
+  assert.equal(siteOf(`https://${name}./`), name);
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; a name with 300,000 dots inside it took the old pattern over 20 seconds each time`);
+});
+
 test("a name's twin is the same name with or without www, the one other name a redirect can reach without the guard being asked", () => {
   assert.deepEqual(twinsOf("example.org"), ["www.example.org"]);
   assert.deepEqual(twinsOf("www.example.org"), ["example.org"]);

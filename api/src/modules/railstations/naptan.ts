@@ -38,7 +38,7 @@ function attribute(tag: string, name: string): string | null {
 
 export function stationName(value: string | null): string | null {
   if (value === null) return null;
-  return cleanText(value.replace(/\s+(Rail|Railway|Train)\s+Station$/i, ""), mostName);
+  return cleanText(value.replace(/(?<!\s)\s+(Rail|Railway|Train)\s+Station$/i, ""), mostName);
 }
 
 function degrees(value: string | null, most: number): number | null {

@@ -76,6 +76,30 @@ test("an account signed in with the older gmail.readonly isn't asked, and says t
   assert.ok(googleScopesFor(true, true).every((scope) => scope !== oldGmailScope), "the sign-in never asks it again");
 });
 
+test("a sender built to stall the name pattern is read in a moment, and odd senders read as they did before", () => {
+  const read: [string, string | null][] = [
+    ["Corner Shop   <shop@example.org>  ", "Corner Shop"],
+    ["Corner Shop<shop@example.org>", "Corner Shop"],
+    ["Corner Shop\n <shop@example.org>", "Corner Shop"],
+    ["Corner\n Shop <shop@example.org>", "Corner Shop <shop@example.org>"],
+    ["Corner Shop <a@example.org> <shop@example.org>", "Corner Shop <a@example.org>"],
+    ["Corner <Shop <shop@example.org>", "Corner <Shop"],
+    ["Corner Shop <shop@example.org>>", "Corner Shop <shop@example.org>>"],
+    ["Corner Shop <shop@example.org> ltd", "Corner Shop <shop@example.org> ltd"],
+    ["Café  <cafe@example.org>", "Café"],
+    ["  <shop@example.org>", "shop@example.org"],
+    ["a < b", "a < b"],
+    ["<>", null],
+    ["", null],
+  ];
+  for (const [from, name] of read) assert.equal(senderOf(from), name, JSON.stringify(from));
+  const started = performance.now();
+  assert.equal(senderOf(`a${" ".repeat(300_000)}b`), "a b");
+  assert.equal(senderOf(`Corner Shop${" ".repeat(300_000)}<shop@example.org>`), "Corner Shop");
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; 300,000 spaces took the old pattern over 20 seconds`);
+});
+
 test("senders keep their name only (or the address when there's none), subjects are tidied and cut, and encoded words are read", () => {
   assert.equal(senderOf('"Corner Shop" <shop@example.org>'), "Corner Shop");
   assert.equal(senderOf("Corner Shop <shop@example.org>"), "Corner Shop");

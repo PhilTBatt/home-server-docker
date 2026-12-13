@@ -60,8 +60,8 @@ export async function* records(lines: AsyncIterable<string>, columns: string[]):
 export function plainStop(name: string): string {
   return name
     .replace(unseenCharacters, " ")
-    .replace(/\s*\([^()]*(metrolink|tram)[^()]*\)\s*$/i, "")
-    .replace(/\s+(metrolink( stop| station)?|tram stop)$/i, "")
+    .replace(/(?<!\s)\s*\((?=[^()]*\)\s*$)[^()]*(metrolink|tram)[^()]*\)\s*$/i, "")
+    .replace(/(?<!\s)\s+(metrolink( stop| station)?|tram stop)$/i, "")
     .replace(/\s+/g, " ")
     .trim();
 }

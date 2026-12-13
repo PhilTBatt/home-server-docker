@@ -556,6 +556,22 @@ test("the tuning tools refuse odd inputs without calling the API", async () => {
   assert.deepEqual(api.calls, []);
 });
 
+test("search words built to stall the words pattern are refused in a moment, and the same words pass or fail as they did before", async () => {
+  const api = fakeApi();
+  const { callTool, listTools } = await connect(api);
+  const fine = ["quadro p620", "a", "7", "-- 1 --", "café 3200", "é x", " ram ", "(ddr4) 16gb/3200"];
+  for (const words of fine) assert.ok(!refused(await callTool("lookup_deal_categories", { words })), JSON.stringify(words));
+  assert.equal(api.calls.length, fine.length);
+  for (const words of ["", "---", " . ", "é", "quadro*", "*", "a\tb", "a\u007fb", "\u0000a", "a\u001f", `${"a".repeat(100)}b`]) assert.ok(refused(await callTool("lookup_deal_categories", { words })), JSON.stringify(words));
+  const started = performance.now();
+  for (const name of ["lookup_deal_categories", "lookup_deal_details"]) assert.ok(refused(await callTool(name, { words: `${"1".repeat(300_000)}\u0001` })), name);
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; 300,000 digits and one control character took the old pattern over 20 seconds for each tool`);
+  assert.equal(api.calls.length, fine.length);
+  const tool = (await listTools()).find((one) => one.name === "lookup_deal_categories");
+  assert.equal(tool?.inputSchema.properties?.words.pattern, "^[^*\\u0000-\\u001F\\u007FA-Za-z0-9]*[A-Za-z0-9][^*\\u0000-\\u001F\\u007F]*$");
+});
+
 test("get_deal_searches says what the health notes and calls today mean", async () => {
   const { listTools } = await connect(fakeApi());
   const description = (await listTools()).find((tool) => tool.name === "get_deal_searches")?.description ?? "";

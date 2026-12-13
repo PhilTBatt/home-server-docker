@@ -37,6 +37,28 @@ test("RAIL_STATIONS is off unless set, needs RAIL_RADAR_BOX, and the box is four
   for (const bad of ["-3,52,-2.5", "-3,52,-2.5,52.3,1", "-2.5,52,-3,52.3", "-3,52.3,-2.5,52", "-3,52,-0.9,52.3", "-3,52,-2.5,53.6", "-3,52,-2.99,52.3", "-20,52,-19.5,52.3", "-3,62,-2.5,62.2", "a,52,-2.5,52.3", "-3,52,-2.5,52.3e0", "1e1,52,-2.5,52.3"]) assert.equal(readBox(bad), null, bad);
 });
 
+test("a station name built to stall the tidy is tidied in a moment, and odd names read as they did before", () => {
+  const read: [string, string | null][] = [
+    ["Testford   Rail   Station", "Testford"],
+    ["Testford Train Station", "Testford"],
+    ["Testford RAILWAY station", "Testford"],
+    ["Testford\n Rail\t Station", "Testford"],
+    ["Testford Rail Station Rail Station", "Testford Rail Station"],
+    ["Testford Rail Stations", "Testford Rail Stations"],
+    ["TestfordRail Station", "TestfordRail Station"],
+    ["Testford Bus Station", "Testford Bus Station"],
+    ["Café Road  Railway Station", "Café Road"],
+    ["Rail Station", "Rail Station"],
+    [" Rail Station", null],
+    ["", null],
+  ];
+  for (const [name, plain] of read) assert.equal(stationName(name), plain, JSON.stringify(name));
+  const started = performance.now();
+  assert.equal(stationName(`a${" ".repeat(300_000)}b`), "a b");
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; 300,000 spaces took the old pattern over 20 seconds`);
+});
+
 test("NaPTAN's rail stops are read block by block: only active rail stations (RLY) with a three-letter code inside the box, named without 'Rail Station', each code once", async () => {
   assert.equal(decodeXml("A &amp; B &lt;&#65;&#x42;&gt; &quot;&apos;"), "A & B <AB> \"'");
   assert.equal(stationName("Testford Rail Station"), "Testford");

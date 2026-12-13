@@ -567,7 +567,7 @@ const lookupWords = z
   .string()
   .min(1)
   .max(100)
-  .regex(/^[^*\u0000-\u001F\u007F]*[A-Za-z0-9][^*\u0000-\u001F\u007F]*$/);
+  .regex(/^[^*\u0000-\u001F\u007FA-Za-z0-9]*[A-Za-z0-9][^*\u0000-\u001F\u007F]*$/);
 
 const categoriesInput = z.object({
   words: lookupWords.describe("Search words, like \"quadro p620\" or \"graphics card\", without *"),

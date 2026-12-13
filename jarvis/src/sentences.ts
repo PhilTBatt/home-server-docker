@@ -129,7 +129,7 @@ export function createSentences(options: { start: SpeechStart; skipCode?: boolea
     line = held;
     if (pieces.length > 0) midLine = true;
     if (options.start === "clause" && given === 0) {
-      const end = firstClause(line, least, skipCode);
+      const end = firstClause(line.slice(0, limit), least, skipCode);
       if (end !== null) {
         out.push(...say([line.slice(0, end)]));
         line = line.slice(end);

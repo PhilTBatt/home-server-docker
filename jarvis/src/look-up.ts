@@ -84,14 +84,14 @@ export function capped(text: string, limit: number): string {
 }
 
 export function plainAnswer(text: string): string {
-  const withoutSources = text.replace(/\n\s*(?:\*\*)?sources?:?(?:\*\*)?:?\s*\n[\s\S]*$/i, "");
+  const withoutSources = text.replace(/(?<!\n[^\S\n]*)\n\s*(?:\*\*)?sources?:?(?:\*\*)?:?\s*\n[\s\S]*$/i, "");
   const plain = withoutSources
-    .replace(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
+    .replace(/!?\[([^\]]*)(\](\((?:[^()]|\([^()]*\))*\))?)?/g, (all: string, words: string, _close?: string, link?: string) => (link === undefined ? all : words))
     .replace(/<?\bhttps?:\/\/[^\s<>)\]]+>?/gi, "")
     .replace(/^\s{0,3}(?:#{1,6}|[-*+]|\d+[.)])\s+/gm, "")
     .replace(/[*_`~]+/g, "")
     .replace(/\(\s*\)/g, "")
-    .replace(/\s+([.,;:!?])/g, "$1");
+    .replace(/(?<!\s)\s+([.,;:!?])/g, "$1");
   return capped(plain, answerCap);
 }
 

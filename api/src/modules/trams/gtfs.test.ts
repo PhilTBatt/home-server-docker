@@ -37,6 +37,41 @@ test("stop names match without TfGM's (Manchester Metrolink) or Metrolink on the
   assert.deepEqual(["08:00:00", "8:05:00", "24:10:00", "47:59", "48:00:00", "08:60:00", "", "soon"].map(minutesOf), [480, 485, 1450, 2879, null, null, null, null]);
 });
 
+test("a stop name built to stall the tidy is tidied in a moment, and odd names read as they did before", () => {
+  const read: [string, string][] = [
+    ["Example Square   (Tram stop)  ", "Example Square"],
+    ["Example Square(Metrolink)", "Example Square"],
+    ["Example Square (Stop A) (Tram)", "Example Square (Stop A)"],
+    ["Example Square (Tram) (Stop A)", "Example Square (Tram) (Stop A)"],
+    ["Example Square ((Tram))", "Example Square ((Tram))"],
+    ["Example Square (Tram", "Example Square (Tram"],
+    ["Example (Tram) Square", "Example (Tram) Square"],
+    ["Top End \n Metrolink Station", "Top End"],
+    ["Top End Metrolink Stop Metrolink", "Top End Metrolink Stop"],
+    ["Top End (trams and buses) Tram Stop", "Top End (trams and buses)"],
+    ["Top End Tram Stop (Metrolink)", "Top End"],
+    ["Top End metrolinks", "Top End metrolinks"],
+    ["Top EndMetrolink", "Top EndMetrolink"],
+    ["Café Road  (TRAM)", "Café Road"],
+    ["Metrolink", "Metrolink"],
+    [" Tram Stop", ""],
+    ["(tram)", ""],
+    ["", ""],
+  ];
+  for (const [name, plain] of read) assert.equal(plainStop(name), plain, JSON.stringify(name));
+  const unclosed = `Example Square (${"tram".repeat(150_000)}`;
+  const stalling: [string, string, string][] = [
+    ["300,000 spaces", `a${" ".repeat(300_000)}b`, "a b"],
+    ["an opening bracket and tram 150,000 times", unclosed, unclosed],
+  ];
+  for (const [what, name, plain] of stalling) {
+    const started = performance.now();
+    assert.equal(plainStop(name), plain, what);
+    const took = performance.now() - started;
+    assert.ok(took < 2_000, `${what} took ${Math.round(took)} ms; each old pattern took over 20 seconds`);
+  }
+});
+
 test("the timetable keeps only trams (no buses) that call at the stop and then at the next one, with the platforms of a station counted, the destination from the headsign or the last stop, and only the services those trams use", async () => {
   const timetable = await buildTimetable(linesFrom(sampleFeed), sampleStops, built);
   assert.equal(timetable.built, built.toISOString());

@@ -277,3 +277,17 @@ test("asked to skip code, a stray mark pairs with the next one, as Markdown woul
   assert.deepEqual(fed([...text], { skipCode: true }).flat(), ["Don npm test now."]);
   assert.deepEqual(whole(text), ["Dont worry.", "It's fine.", "Run npm test now."]);
 });
+
+test("with the first-clause setting, a clause end is looked for only in a line's first 400 characters, so one push of 40,000 characters of commas is split in a moment", () => {
+  const started = performance.now();
+  assert.deepEqual(fed([", ".repeat(20_000)], { start: "clause" }), [[], []]);
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; looking through the whole line took over 20 seconds`);
+  assert.deepEqual(fed([`${"w ".repeat(199)}, `, "and more follows here."], { start: "clause" }), [[`${"w ".repeat(198)}w`], [], ["and more follows here."]], "a clause that ends at the 400th character is still found");
+  const long = [`${"word ".repeat(90)}end, and more follows`, " here."];
+  assert.deepEqual(fed(long, { start: "clause" }), fed(long), "with no clause end in the first 400, the line is cut as the sentence setting cuts it");
+  assert.deepEqual(
+    fed(long, { start: "clause" }).map((pieces) => pieces.map((piece) => piece.length)),
+    [[399], [], [77]],
+  );
+});

@@ -73,6 +73,32 @@ test("answers are capped in count and length, deduplicated, and plain text only:
   assert.equal(plainAnswer("I’m up"), "I'm up");
 });
 
+test("an answer built to stall the tidy is tidied in a moment, and marks at an answer's ends come off as they did before", () => {
+  const tidied: [string, string][] = [
+    ["", ""],
+    ["yes", "yes"],
+    [" - yes, please! - ", "yes, please!"],
+    ["Rock & roll &", "Rock & roll"],
+    ["'tis so'", "tis so"],
+    ["no way!?", "no way!?"],
+    ["!? no way", "no way"],
+    ["5 more minutes, ", "5 more minutes"],
+    ["été -", "été"],
+    ["a.", "a."],
+    ["a&'-, ", "a"],
+    ["&&&", ""],
+    ["...", ""],
+    [",.!?&'-", ""],
+  ];
+  for (const [answer, plain] of tidied) assert.equal(plainAnswer(answer), plain, JSON.stringify(answer));
+  assert.deepEqual(answersIn(`${answersMarker} yes & | - no - | maybe...]]`), ["yes", "no", "maybe..."]);
+  assert.deepEqual(answersIn(`${answersMarker} & | - | ' ]]`), []);
+  const started = performance.now();
+  assert.deepEqual(stripAnswers(`Shall I?\n${answersMarker} yes | x${"&".repeat(300_000)}x | no]]`), { text: "Shall I?\n", answers: ["yes", `x${"&".repeat(mostAnswerChars - 1)}`, "no"] });
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; an answer of 300,000 ampersands took the old pattern over 20 seconds`);
+});
+
 test("Claude is told about the line only with the switch on, and the rule names the exact marker his code strips", () => {
   const parts = { persona: null, facts: null, spoken: false, notes: [], clock: false };
   assert.equal(systemFor("Base.", parts), "Base.");

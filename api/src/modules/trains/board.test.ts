@@ -122,6 +122,29 @@ test("text takes out hidden tag letters, raw or written as entities, and other i
   assert.equal(text("A\u200b\u2066B"), "A B");
 });
 
+test("a message built to stall the tag pattern is read in a moment, and tags come out as they did before", () => {
+  const read: [string, string | null][] = [
+    ["<p>Delays at <b>Alpha</b>.</p>", "Delays at Alpha."],
+    ["Delays <a<b> here", "Delays here"],
+    ["Delays < 5 minutes", "Delays < 5 minutes"],
+    ["Delays <b>here</b> and <i", "Delays here and <i"],
+    ["a > b < c > d", "a > b d"],
+    ["one<br\n/>two", "one two"],
+    ["<a><b", "<b"],
+    ["x<y", "x<y"],
+    ["<<<", "<<<"],
+    ['Caf\u00e9 <span lang="fr">\u00e9t\u00e9</span> \u{1F600}', "Caf\u00e9 \u00e9t\u00e9 \u{1F600}"],
+    ["<>", null],
+    ["", null],
+  ];
+  for (const [message, plain] of read) assert.equal(text(message), plain, JSON.stringify(message));
+  const started = performance.now();
+  assert.equal(text("<".repeat(300_000)), "<".repeat(120));
+  assert.equal(text(`Delays${"<".repeat(300_000)}>.`), "Delays.");
+  const took = performance.now() - started;
+  assert.ok(took < 2_000, `${Math.round(took)} ms; 300,000 opening marks with no closing one took the old pattern over 20 seconds`);
+});
+
 test("a board reply bigger than the hub will read is refused in plain words, not read into memory", async () => {
   const huge = (async () => new Response("x", { headers: { "content-length": String(mostBoardBytes + 1) } })) as unknown as typeof fetch;
   await assert.rejects(fetchBoard(settings, undefined, huge), { message: "the board's reply was too big to read" });

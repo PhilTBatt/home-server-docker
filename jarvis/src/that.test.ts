@@ -163,3 +163,25 @@ test("spaces before a line break come off in one pass, the same as the pattern i
   assert.equal(plainAnswer(long), long);
   assert.ok(performance.now() - started < 2_000, "200,000 spaces with no line break after them took the old pattern over 20 seconds");
 });
+
+test("an answer that is one long run of letters goes on a card in a moment, and the starts of addresses come off as they did before", () => {
+  const shown: [string, string][] = [
+    ["See https://example.org/a and ftp://example.org/b", "See example.org/a and example.org/b"],
+    ["HTTPS://Example.org", "Example.org"],
+    ["1http://example.org", "1example.org"],
+    ["9a9://x", "9x"],
+    ["a+b.c-d://x and 12://y and +z://w", "x and 12://y and +w"],
+    ["one://two://three", "three"],
+    ["x y://z", "x z"],
+    ["caf\u00e9http://example.org", "caf\u00e9example.org"],
+    ["://alone", "://alone"],
+    ["no address here: a/b", "no address here: a/b"],
+    ["", ""],
+  ];
+  for (const [answer, words] of shown) assert.equal(cardText(answer).text, words, JSON.stringify(answer));
+  const started = performance.now();
+  const card = cardText("a".repeat(300_000));
+  const took = performance.now() - started;
+  assert.deepEqual([card.cut, card.text.length, /^a+\u2026$/.test(card.text)], [true, 560, true]);
+  assert.ok(took < 2_000, `${Math.round(took)} ms; 300,000 letters took the old pattern over 20 seconds`);
+});

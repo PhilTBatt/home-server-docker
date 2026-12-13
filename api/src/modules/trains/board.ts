@@ -33,7 +33,7 @@ export function onTime(value: string): string {
 export function text(value: unknown, limit = 120): string | null {
   if (typeof value !== "string") return null;
   const plain = value
-    .replace(/<[^>]*>/g, " ")
+    .replace(/<[^>]*(?:>|$)/g, (tag) => (tag.endsWith(">") ? " " : tag))
     .replace(/&#(\d{1,6});/g, (_entity, code: string) => String.fromCodePoint(Math.min(Number(code), 0x10ffff)))
     .replace(/&#x([0-9a-f]{1,6});/gi, (_entity, code: string) => String.fromCodePoint(Math.min(parseInt(code, 16), 0x10ffff)))
     .replace(/&([a-z]+);/g, (entity, name: string) => namedEntities[name] ?? entity)

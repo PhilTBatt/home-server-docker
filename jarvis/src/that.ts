@@ -78,7 +78,7 @@ export function cardWords(text: string): string {
     .replace(/\*\*+/g, "")
     .replace(/`/g, "'")
     .replace(/\]\(/g, "] (")
-    .replace(/[a-z][a-z0-9+.-]*:\/\//gi, "")
+    .replace(/(?<![a-z][0-9+.-]*)[a-z][a-z0-9+.-]*:\/\//gi, "")
     .replace(/<(?=[A-Za-z/!?])/g, "< ")
     .replace(/&(?=[A-Za-z#][A-Za-z0-9]*;)/g, "& ")
     .replace(/^#{1,6} +/gm, "")

@@ -61,7 +61,7 @@ export function decodeWords(text: string): string {
 export function senderOf(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = decodeWords(value).trim();
-  const angled = /^(.*?)\s*<([^<>]*)>\s*$/.exec(text);
+  const angled = /^(.*?)(?<!\s)\s*<([^<>]*)>\s*$/.exec(text);
   if (angled !== null) {
     const name = angled[1].trim().replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1").trim();
     return cleanText(name !== "" ? name : angled[2], senderMost);

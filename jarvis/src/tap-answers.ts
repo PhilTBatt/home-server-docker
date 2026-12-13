@@ -25,7 +25,7 @@ export function plainAnswer(text: string, most = mostAnswerChars): string {
     .replace(/[‘’]/g, "'")
     .replace(/[^\p{L}\p{N} ',.!?&-]+/gu, " ")
     .replace(/\s+/g, " ")
-    .replace(/^[\s,.!?&'-]+|[\s,&'-]+$/g, "")
+    .replace(/^[\s,.!?&'-]+|(?<![\s,&'-])[\s,&'-]+$/g, "")
     .trim();
   if (plain.length <= most) return plain;
   const cut = plain.slice(0, most);

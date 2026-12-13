@@ -111,6 +111,35 @@ test("an answer is made plain enough to read out: links become their words, addr
   assert.equal(plainAnswer("It was 3 * 4 = 12_000 ~ish"), "It was 3 4 = 12000 ish");
 });
 
+test("an answer built to stall the tidy is made plain in a moment, and odd answers read as they did before", () => {
+  const read: [string, string][] = [
+    ["", ""],
+    ["Up [a [b](https://example.org/x) to date.", "Up a [b to date."],
+    ["One [first](https://example.org/a) and ![second](https://example.org/b(c)d) and [third] (not a link).", "One first and second and [third] (not a link)."],
+    ["Open [bracket and no end", "Open [bracket and no end"],
+    ["[a](b(c)d(e)f) [g]((h) [i]((j)k)", "a [g]((h) i"],
+    ["[]() [ ]( ) ![](x)", ""],
+    ["A list:\n-\n\nSources:\n- [x](https://example.org)", "A list: -"],
+    ["Fine .\n \n  **Sources:**  \n\nhttps://example.org", "Fine."],
+    ["The source\nsources\nare named above.", "The source"],
+    ['It said "sources:" inline, so nothing goes.\nSources: none\n', 'It said "sources:" inline, so nothing goes. Sources: none'],
+    ["Spaces   ,   before ; marks  !  ? And\n. a line break", "Spaces, before; marks!? And. a line break"],
+    ["Café [été \u{1F600}](https://example.org/é) 　!", "Café été \u{1F600}!"],
+  ];
+  for (const [answer, plain] of read) assert.equal(plainAnswer(answer), plain, JSON.stringify(answer));
+  const stalling: [string, string, string][] = [
+    ["line breaks", "\n".repeat(300_000), ""],
+    ["opening brackets", "[".repeat(300_000), `${"[".repeat(answerCap)}…`],
+    ["spaces", `a${" ".repeat(300_000)}b`, "a b"],
+  ];
+  for (const [what, answer, plain] of stalling) {
+    const started = performance.now();
+    assert.equal(plainAnswer(answer), plain, what);
+    const took = performance.now() - started;
+    assert.ok(took < 2_000, `300,000 ${what} took ${Math.round(took)} ms; the old patterns took over 20 seconds`);
+  }
+});
+
 test("a long answer is cut at the end of a sentence, or at a word when there's no sentence to cut at", () => {
   const sentences = `${"This is one sentence of the answer. ".repeat(60)}`;
   const cut = plainAnswer(sentences);
