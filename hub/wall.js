@@ -5,7 +5,7 @@ import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, deta
 import { leaveChip, morningPage, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
-import { isSwitchboard, switchboardView } from "./wall-switches.js";
+import { flipShownMs, isSwitchboard, switchboardView } from "./wall-switches.js";
 import { isSecurityPage, securityNote, securityView } from "./wall-security.js";
 import { healthNoteFor, healthView, isHealthPage } from "./wall-health.js";
 import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
@@ -1080,6 +1080,7 @@ function showStandbyCity(picture, resting) {
 
 /** @type {import("./wall-switches.js").SeenSwitches} */
 let seenSwitches = {};
+let switchesSettleAt = Infinity;
 
 /**
  * @param {import("./wall-cards.js").Opened | null} open
@@ -1096,12 +1097,51 @@ function showSwitches(open, now) {
   setText(byId("sw-by"), byLine(open.page.by) || "On the wall");
   byId("sw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const key = JSON.stringify(details);
-  if (box.dataset.shown === key) return true;
+  if (box.dataset.shown === key && Date.now() < switchesSettleAt) return true;
   box.dataset.shown = key;
   const built = switchboardView(details, seenSwitches, Date.now());
   seenSwitches = built.seen;
   setText(byId("sw-said"), built.view.said);
   setText(byId("sw-how"), built.view.how);
+  const blocks = built.view.blocks;
+  box.classList.toggle("cats", blocks !== undefined);
+  switchesSettleAt = blocks?.some((block) => block.dots.some((dot) => dot.flipped)) === true ? Date.now() + flipShownMs : Infinity;
+  if (blocks !== undefined) {
+    byId("sw-panels").style.setProperty("--rows", String(built.view.rows));
+    byId("sw-panels").replaceChildren(
+      ...blocks.map((block) => {
+        const one = made("section", `sw-cat${block.his ? " his" : ""}${block.small ? " small" : ""}`);
+        one.style.setProperty("--span", String(block.span));
+        one.setAttribute("aria-label", `${block.title}: ${block.count}`);
+        const name = made("h2", "sw-name");
+        name.textContent = block.title;
+        const count = made("span", "sw-count");
+        count.textContent = block.count;
+        const dots = made("div", "sw-dots");
+        dots.setAttribute("aria-hidden", "true");
+        dots.append(...block.dots.map((dot) => made("span", `sw-dot${dot.on ? " on" : ""}${dot.flipped ? " flipped" : ""}`)));
+        const names = made("div", "sw-names");
+        names.style.setProperty("--lines", String(block.lines));
+        names.append(
+          ...block.names.map((named) => {
+            const line = made("span", `sw-named${named.flipped ? " flipped" : ""}`);
+            line.textContent = named.text;
+            return line;
+          }),
+        );
+        if (block.more !== "") {
+          const more = made("span", "sw-more");
+          more.textContent = block.more;
+          names.append(more);
+        }
+        const note = made("p", "sw-note");
+        note.textContent = block.note;
+        one.append(name, count, dots, names, note);
+        return one;
+      }),
+    );
+    return true;
+  }
   byId("sw-panels").replaceChildren(
     ...built.view.panels.map((panel) => {
       const one = made("section", `sw-panel p-${panel.id}`);

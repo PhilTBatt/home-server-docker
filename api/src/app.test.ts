@@ -1154,6 +1154,36 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   assert.deepEqual(offDetails.groups[2].rows, [], "a new start knows nothing Jarvis said before");
 });
 
+test("with the settings list on, the wall's token reads every switch by category on the switches page, never a value, and never in guest mode", async () => {
+  const read = async (app: Awaited<ReturnType<typeof buildRealApp>>) => (await app.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } })).json().details;
+  const before = await read(await buildRealApp({ logger: false, config }));
+  assert.deepEqual(Object.keys(before), ["kind", "flipping", "groups", "jarvisAgeMs"], "with SETTINGS off the page is the one it always was");
+  const handed = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await handed.load(new Date("2026-11-27T12:00:00.000Z"));
+  const seen = { REMINDERS: { value: "on", given: true }, MORNING: { value: "off", given: true }, FORECAST_SOURCE: { value: "plantedvalue", given: true } };
+  const listed = { ...config, settings: { on: true as const, seen, flip: false } };
+  const app = await buildRealApp({ logger: false, config: listed, modes: handed });
+  const reply = await app.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } });
+  const { categories, ...rest } = reply.json().details;
+  assert.equal(JSON.stringify(rest), JSON.stringify(before), "the rest of the page is byte for byte the same");
+  assert.equal(categories.length, 16);
+  assert.deepEqual(categories[0].rows.slice(0, 2), [{ key: "MORNING", name: "the wake-up in the morning", on: false }, { key: "REMINDERS", name: "reminders", on: true }]);
+  assert.deepEqual(Object.keys(categories[0]), ["id", "name", "rows"]);
+  assert.equal(reply.body.includes("plantedvalue"), false, "a setting's value never goes to the wall");
+  assert.equal(categories.flatMap((category: { rows: { key: string; on: boolean }[] }) => category.rows).find((row: { key: string }) => row.key === "FORECAST_SOURCE").on, true);
+  for (const asWall of [{ cookies: { wall_token: wallToken } }, { headers: { authorization: `Bearer ${wallToken}` } }]) assert.equal((await app.inject({ method: "GET", url: "/settings", ...asWall })).statusCode, 401, "the settings list itself still refuses the wall's token");
+  assert.equal((await app.inject({ method: "GET", url: "/settings", headers: goodHeader })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/mode", headers: goodHeader, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
+  assert.equal(JSON.stringify(await read(app)), JSON.stringify(before), "a guest sees the page as it was, as GET /settings is refused in guest mode");
+  assert.equal("categories" in (await app.inject({ method: "GET", url: "/wall/pages/switches", headers: goodHeader })).json().details, false, "whoever asks in guest mode, the hub's own token too");
+  const hiding = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await hiding.load(new Date("2026-11-27T12:00:00.000Z"));
+  const hidden = await buildRealApp({ logger: false, config: { ...listed, wall: { ...config.wall, privatePages: ["switches"] } }, modes: hiding });
+  assert.equal((await hidden.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } })).json().details.categories.length, 16);
+  await hidden.inject({ method: "POST", url: "/mode", headers: goodHeader, payload: { mode: "guest", by: "phone" } });
+  assert.equal((await hidden.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } })).statusCode, 403, "and on WALL_PRIVATE_PAGES it's still hidden from guests altogether");
+});
+
 test("the wall's token reads the map of maps, with the pages that have a full page, and none of the private ones in guest mode", async () => {
   let mode = "normal";
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;

@@ -3067,6 +3067,136 @@ body.morning-on .caption {
   text-overflow: ellipsis;
 }
 
+.switches.cats .sw-said {
+  top: 46px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.switches.cats .sw-panels {
+  top: 88px;
+  bottom: 72px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 3), minmax(0, 1fr));
+  gap: 12px;
+}
+
+.switches.cats .sw-how {
+  font-size: 12px;
+}
+
+.sw-cat {
+  grid-column: span var(--span, 1);
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #1a2333;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sw-cat .sw-name {
+  flex-shrink: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 18px;
+  color: var(--yellow);
+}
+
+.sw-cat.his .sw-name {
+  color: var(--accent);
+}
+
+.sw-cat .sw-count {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sw-dots {
+  flex-shrink: 0;
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sw-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #33455f;
+}
+
+.sw-dot.on {
+  background: var(--accent);
+}
+
+.sw-dot.flipped {
+  box-shadow: 0 0 0 1.5px #000, 0 0 0 3px var(--yellow);
+}
+
+.sw-cat.small .sw-dots {
+  gap: 3px;
+}
+
+.sw-cat.small .sw-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.sw-names {
+  flex-shrink: 0;
+  margin-top: 6px;
+  max-height: calc(var(--lines, 0) * 16px);
+  display: grid;
+  grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr));
+  column-gap: 12px;
+  overflow: hidden;
+}
+
+.sw-named,
+.sw-more {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding-left: 8px;
+  text-indent: -8px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.sw-named.flipped {
+  color: var(--yellow);
+}
+
+.sw-more {
+  color: var(--muted);
+}
+
+.sw-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+
+.sw-dots:empty,
+.sw-names:empty,
+.sw-note:empty {
+  display: none;
+}
+
 .sw-empty {
   margin: 0;
   font-size: 12px;

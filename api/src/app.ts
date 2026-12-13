@@ -228,6 +228,7 @@ import { sharedRoutes } from "./modules/shared/routes.js";
 import { startCheck } from "./modules/settings/check.js";
 import { ownOrigins } from "./modules/settings/flip.js";
 import { hiddenPagesOf, laterWaiting, trainChangeOf, tramChangeOf, walkOf } from "./modules/settings/general.js";
+import { settingsPage } from "./modules/settings/page.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
 import { createShared, type Shared } from "./modules/shared/shared.js";
 import { roadmapRoutes } from "./modules/roadmap/routes.js";
@@ -728,7 +729,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
     train: trainsShown === undefined ? undefined : leaveR9 ? async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day) : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname, options.config.wall.city === true),
-    switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now())),
+    switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now()), options.config.settings === undefined || guestNow() ? undefined : settingsPage(options.config.settings.seen, features, null)),
     how: async () => howPage(features, jarvisSwitches.view(Date.now()), timingsStore?.summary(new Date())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
     roadmap: roadmapReader === undefined ? undefined : async () => roadmapPage(await roadmapReader.read()),

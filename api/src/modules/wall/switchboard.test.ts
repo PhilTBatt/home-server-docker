@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { featureLabels, switchKeys, type Features } from "../../config.js";
+import { featureLabels, readConfig, switchKeys, type Features } from "../../config.js";
 import { switchOfJob } from "../chores/chores.js";
-import { createJarvisSwitches, flippingOf, jarvisSwitchesKeptMs, jarvisSwitchesShape, mostJarvisSwitches, readJarvisSwitches, switchboardPage } from "./switchboard.js";
+import { settingsPage } from "../settings/page.js";
+import { hubSettings, seenOf, settingCategories } from "../settings/registry.js";
+import { createJarvisSwitches, flippingOf, jarvisSwitchesKeptMs, jarvisSwitchesShape, mostJarvisSwitches, readJarvisSwitches, switchboardPage, switchCategories } from "./switchboard.js";
 
 const allOn = Object.fromEntries(Object.keys(switchKeys).map((key) => [key, true])) as Features;
 const byHand = { dealsAi: false, loginGuard: true, loginSessions: false };
@@ -98,4 +100,54 @@ test("only JARVIS_ names with a lower-case word each are taken, and a refusal ke
   assert.equal(readJarvisSwitches({ switches: Object.fromEntries(Object.entries(many).slice(0, mostJarvisSwitches)) })?.length, mostJarvisSwitches);
   assert.deepEqual(readJarvisSwitches({ switches: {} }), []);
   assert.equal(mostJarvisSwitches, 100, "Jarvis sends 59 and 60 with JARVIS_SPEAKS_ON, so 100 leaves room for more");
+});
+
+test("without the settings list the page is the three groups it always was, with no categories, and the list only adds them", () => {
+  const told = { switches: [["JARVIS_VOICE", "kokoro"]] as [string, string][], ageMs: 5 };
+  const features = { ...allOn, reminders: false };
+  const page = switchboardPage(features, byHand, told);
+  assert.deepEqual(Object.keys(page), ["kind", "flipping", "groups", "jarvisAgeMs"]);
+  assert.equal(JSON.stringify(switchboardPage(features, byHand, told, undefined)), JSON.stringify(page));
+  const { categories, ...rest } = switchboardPage(features, byHand, told, settingsPage(seenOf({}, {}), features, told));
+  assert.equal(categories?.length, settingCategories.length);
+  assert.equal(JSON.stringify(rest), JSON.stringify(page), "everything but the categories is byte for byte the same");
+});
+
+test("with the settings list the page has every hub switch by category: its key, its plain name and whether the list counts it as on", () => {
+  const seen = seenOf({ REMINDERS: "on", MORNING: "off", FORECAST_SOURCE: "metoffice", WALL_GLOW: "blinding", TRAMS: "a-secret-typed-on-the-wrong-line" }, { REMINDERS: "on", MORNING: "off", WALL_GLOW: "off" });
+  const settings = settingsPage(seen, allOn, null);
+  const categories = switchboardPage(allOn, byHand, null, settings).categories ?? [];
+  assert.deepEqual(categories.map((category) => [category.id, category.name]), settingCategories.map((category) => [category.id, category.name]));
+  assert.deepEqual(categories.flatMap((category) => category.rows.map((row) => row.key)).sort(), hubSettings.map((entry) => entry.key).sort());
+  for (const category of categories) {
+    assert.deepEqual(Object.keys(category), ["id", "name", "rows"]);
+    for (const row of category.rows) assert.deepEqual(Object.keys(row), ["key", "name", "on"], row.key);
+  }
+  assert.deepEqual(categories.flatMap((category) => category.rows.map((row) => [row.key, row.name, row.on])), settings.hub.groups.flatMap((group) => group.rows.map((row) => [row.key, row.name, row.on])), "on is the settings list's own, so the wall and the phone's Switches page count the same");
+  const onOf = (key: string) => categories.flatMap((category) => category.rows).find((row) => row.key === key)?.on;
+  assert.deepEqual(["REMINDERS", "MORNING", "SEARCH"].map(onOf), [true, false, false], "a line that says on, one that says off, and no line");
+  assert.deepEqual(["FORECAST_SOURCE", "WALL_GLOW", "TRAMS", "FIND_PHONE_RING", "WALL_SPEAKING"].map(onOf), [true, false, false, false, false], "a line with one of the setting's own words counts as on; a line with anything else, a default that's a word, and nothing at all don't");
+  const sent = JSON.stringify(categories);
+  for (const never of ["metoffice", "blinding", "secret", "once", "unset"]) assert.equal(sent.includes(never), false, never);
+});
+
+test("only the picked fields reach the wall, whatever else the settings list holds", () => {
+  const settings = settingsPage(seenOf({ REMINDERS: "on" }, {}), allOn, null);
+  const planted = { ...settings, hub: { ...settings.hub, groups: settings.hub.groups.map((group) => ({ ...group, about: "planted-about", phone: "planted-rule", rows: group.rows.map((row) => ({ ...row, value: "planted-value", flip: "planted-chore", say: "planted-say", warning: "planted-warning", phone: "planted-rule" })) })) } };
+  const page = switchboardPage(allOn, byHand, null, planted);
+  assert.equal(JSON.stringify(page).includes("planted"), false, "a value, a chore, a warning, a category's blurb or a field added later never rides along");
+  assert.deepEqual(page.categories, switchCategories(settings));
+  assert.equal(JSON.stringify(switchCategories(planted)).includes("planted"), false);
+});
+
+test("the main switches and the three by hand read the same in the categories as in the hub's own groups, since both come from one reading of the settings", () => {
+  const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "on", CHORES: "on", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "on", LOGIN_SESSIONS: "on", PROJECTOR: "off", EVENTS: "on", MORNING: "off", SWITCHES: "on", NTFY_TOPIC: "test-topic", SETTINGS: "on" };
+  const config = readConfig(fewest);
+  assert.ok(config.settings !== undefined);
+  const page = switchboardPage(config.features, { dealsAi: config.deals.ai, loginGuard: config.login.guard, loginSessions: config.login.sessions === true }, null, settingsPage(config.settings.seen, config.features, null));
+  const dots = new Map((page.categories ?? []).flatMap((category) => category.rows.map((row) => [row.key, row.on] as const)));
+  const rows = [...page.groups[0].rows, ...page.groups[1].rows];
+  assert.equal(rows.length, Object.keys(switchKeys).length + 3);
+  assert.deepEqual(rows.map((row) => [row.key, dots.get(row.key)]), rows.map((row) => [row.key, row.on]));
+  assert.deepEqual(rows.filter((row) => row.on).map((row) => row.key), ["MODES", "REMINDERS", "CHORES", "WALL", "EVENTS", "SWITCHES", "LOGIN_GUARD", "LOGIN_SESSIONS"]);
 });

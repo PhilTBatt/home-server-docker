@@ -1,5 +1,6 @@
 import { featureLabels, switchKeys, type Features } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
+import type { SettingsPage } from "../settings/page.js";
 
 export const jarvisSwitchesKeptMs = 15 * 60_000;
 export const mostJarvisSwitches = 100;
@@ -9,7 +10,9 @@ export const jarvisValuePattern = /^[a-z]{1,12}$/;
 export type SwitchRow = { key: string; label: string; on: boolean; value: string; flip: string | null };
 export type SwitchGroup = { id: "hub" | "hand" | "jarvis"; rows: SwitchRow[] };
 export type Flipping = "on" | "chores-off" | "off";
-export type SwitchboardPage = { kind: "switches"; flipping: Flipping; groups: SwitchGroup[]; jarvisAgeMs: number | null };
+export type SwitchDot = { key: string; name: string; on: boolean };
+export type SwitchCategory = { id: string; name: string; rows: SwitchDot[] };
+export type SwitchboardPage = { kind: "switches"; flipping: Flipping; groups: SwitchGroup[]; jarvisAgeMs: number | null; categories?: SwitchCategory[] };
 export type JarvisSwitchesView = { switches: [string, string][]; ageMs: number };
 export type JarvisSwitches = {
   tell(body: unknown, at: number): { count: number; on: number; changed: boolean } | { refused: string };
@@ -57,7 +60,11 @@ function jarvisLabel(key: string): string {
   return key.slice("JARVIS_".length).toLowerCase().replace(/_/g, " ");
 }
 
-export function switchboardPage(features: Features, byHand: ByHand, jarvis: JarvisSwitchesView | null): SwitchboardPage {
+export function switchCategories(settings: SettingsPage): SwitchCategory[] {
+  return settings.hub.groups.map((group) => ({ id: group.id, name: group.name, rows: group.rows.map((row) => ({ key: row.key, name: row.name, on: row.on })) }));
+}
+
+export function switchboardPage(features: Features, byHand: ByHand, jarvis: JarvisSwitchesView | null, settings?: SettingsPage): SwitchboardPage {
   const flipping = flippingOf(features);
   const onOff = (on: boolean) => (on ? "on" : "off");
   const hub: SwitchRow[] = (Object.keys(switchKeys) as (keyof Features)[]).map((name) => {
@@ -80,5 +87,6 @@ export function switchboardPage(features: Features, byHand: ByHand, jarvis: Jarv
       { id: "jarvis", rows: jarvisRows },
     ],
     jarvisAgeMs: jarvis?.ageMs ?? null,
+    ...(settings === undefined ? {} : { categories: switchCategories(settings) }),
   };
 }
