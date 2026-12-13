@@ -134,6 +134,20 @@ check "the .env files it says git ignores are ignored" "1" "$(grep -cx '\.env' "
 check "and every push it says is scanned for secrets is" "1" "$(grep -c 'gitleaks' "$repo/.github/workflows/safety.yaml")"
 check "safety.yaml runs on every push" "1" "$(grep -cx '  push:' "$repo/.github/workflows/safety.yaml")"
 
+api_health='    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('"'"'http://127.0.0.1:3000/health'"'"',{headers:{authorization:'"'"'Bearer '"'"'+process.env.API_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s'
+api_block() {
+  awk '/^  [a-z][a-z0-9-]*:$/ { on = ($1 == "api:") ; next } on' "$1" | grep -A6 '^    healthcheck:$'
+}
+check "the API's healthcheck asks its health with node, which reads API_TOKEN from the container's own environment, so the token is never on a command line that ps shows every account on the server" "$api_health" "$(api_block "$compose")"
+check "and the lab's API does the same" "$api_health" "$(api_block "$repo/compose/docker-compose.lab.yaml")"
+check "every healthcheck in every compose file runs its command directly, never through a shell, and fills in no variable, so no secret can be put on its command line" "$(cat "${everyfile[@]}" | grep -cE '^[[:space:]]*test:')|0" "$(cat "${everyfile[@]}" | grep -cE '^[[:space:]]*test: \["CMD", ')|$(cat "${everyfile[@]}" | grep -E '^[[:space:]]*test:' | grep -c '[$]')"
+
 if [ -z "${PORTS_TEST_COPY:-}" ]; then
   copy=$(mktemp -d)
   mkdir -p "$copy/host" "$copy/homepage/config" "$copy/api/src/modules/wall" "$copy/.github/workflows"
