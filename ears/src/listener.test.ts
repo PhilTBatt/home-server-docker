@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { EarsState } from "./ears.js";
 import { frameBytes, frameLevel } from "./levels.js";
-import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpeechMs, createListener, cutInMs, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
+import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpeechMs, createListener, createRecent, cutInMs, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { Detector } from "./silero.js";
 import type { By, Tap } from "./tap.js";
@@ -449,24 +449,194 @@ test("the room is measured afresh after each pause, so a loud stretch before a h
   await listener.close();
 });
 
-test("the sound kept from before the wake word is at least the half second asked for, from the end", { timeout: 5_000 }, async () => {
+function keeping(options: Partial<ListenerDeps> = {}) {
   const kept: Uint8Array[] = [];
-  const { listener, connected, streams, detectors, earsState } = setUp({ beforeMs: 100 });
-  const original = listener.tap.bind(listener);
-  listener.tap = (by) => {
-    const made = original(by);
-    void made.stop("asked to stop").then((stopped) => kept.push(stopped.sound));
-    return made;
+  const made = setUp(options);
+  const original = made.listener.tap.bind(made.listener);
+  made.listener.tap = (by) => {
+    const tap = original(by);
+    void tap.stop("asked to stop").then((stopped) => kept.push(stopped.sound));
+    return tap;
   };
+  return { ...made, kept };
+}
+
+test("a detection less than half a second late starts its recording exactly where it always did, half a second before it arrived, so no more of the wake word is in it", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, detectors, earsState, kept } = keeping();
   listener.waiting();
   await connected(1);
-  for (const value of [1, 2, 3, 4, 5]) streams[0].onSound(Buffer.alloc(1600, value));
-  detectors[0].detect();
+  for (let value = 1; value <= 60; value++) streams[0].onSound(Buffer.alloc(1600, value));
+  detectors[0].detect(50);
   await until(() => kept.length === 1);
-  assert.equal(kept[0].length, 3200);
-  assert.deepEqual([kept[0][0], kept[0][3199]], [4, 5]);
+  assert.equal(kept[0].length, soundBytes(500), "150 ms late: the half second before it arrived, as before");
+  assert.deepEqual([kept[0][0], kept[0].at(-1)], [51, 60]);
   earsState.state = "idle";
   await listener.close();
+});
+
+test("a detection that arrives more than half a second late starts its recording at the wake word's own time, so what was said while it was on its way isn't lost", { timeout: 5_000 }, async () => {
+  assert.equal(soundBytes(beforeMs) + soundBytes(lateMs), 80_000);
+  const { listener, connected, streams, detectors, earsState, kept } = keeping();
+  listener.waiting();
+  await connected(1);
+  for (let value = 1; value <= 60; value++) streams[0].onSound(Buffer.alloc(1600, value));
+  detectors[0].detect(1300);
+  await until(() => kept.length === 1);
+  assert.equal(kept[0].length, soundBytes(1400), "the 1.4 seconds it was late by, and nothing from before its own time");
+  assert.deepEqual([kept[0][0], kept[0].at(-1)], [33, 60]);
+  earsState.state = "idle";
+  await listener.close();
+  const latest = keeping();
+  latest.listener.waiting();
+  await latest.connected(1);
+  for (let value = 1; value <= 100; value++) latest.streams[0].onSound(Buffer.alloc(1600, value));
+  latest.detectors[0].detect(1900);
+  await until(() => latest.kept.length === 1);
+  assert.equal(latest.kept[0].length, soundBytes(2000), "the most it can be late by is 2 seconds, and all of that is still kept");
+  assert.deepEqual([latest.kept[0][0], latest.kept[0].at(-1)], [61, 100]);
+  latest.earsState.state = "idle";
+  await latest.listener.close();
+});
+
+test("what was said in the last half second before a late detection arrived is judged as part of the recording, so speech in it counts", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, detectors, sound, taps, started } = setUp();
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 10));
+  streams[0].onSound(sound(2000, 5));
+  streams[0].onSound(sound(20, 3));
+  detectors[0].detect(800);
+  await until(() => started.length === 1);
+  const stopped = await taps[0].ended;
+  assert.equal(stopped.reason, "it went quiet for 0.2 seconds after you spoke");
+  assert.deepEqual(stopped.speech, { firstMs: 100, speechMs: 200, longestPauseMs: 0 });
+  assert.equal(stopped.sound.length, frameBytes * 9, "from the wake word's own time, 0.9 seconds before it arrived");
+  await listener.close();
+});
+
+test("a detection more than 0.8 seconds late still has its settling time over the chime after it arrives, so a chime with no speech isn't sent to Whisper", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, detectors, sound, taps, started } = setUp({ settleMs: 800, startWithinMs: 2_000 });
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 30));
+  detectors[0].detect(1300);
+  await until(() => started.length === 1);
+  streams[0].onSound(sound(2000, 3));
+  for (let frame = 0; frame < 30; frame++) streams[0].onSound(sound(20));
+  const stopped = await taps[0].ended;
+  assert.equal(stopped.reason, "nothing loud enough to be speech came within 2 seconds, so it wasn't sent to Whisper");
+  assert.equal(stopped.speech, undefined);
+  await listener.close();
+});
+
+test("a mute forgets the sound kept from before it, so a wake word after it never carries any", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, detectors, earsState, kept } = keeping();
+  listener.waiting();
+  await connected(1);
+  for (let piece = 0; piece < 30; piece++) streams[0].onSound(Buffer.alloc(3200, 9));
+  earsState.state = "muted";
+  listener.update();
+  await until(() => streams[0].stopped.length === 1);
+  earsState.state = "idle";
+  listener.update();
+  await connected(2);
+  await until(() => streams.length === 2);
+  streams[1].onSound(Buffer.alloc(3200, 7));
+  detectors[1].detect();
+  await until(() => kept.length === 1);
+  assert.equal(kept[0].length, 3200);
+  assert.ok(kept[0].every((byte) => byte === 7), "only the sound since the mute");
+  earsState.state = "idle";
+  await listener.close();
+});
+
+test("with interrupting set to wake, a late wake word whose own time was while he spoke keeps only the sound from after his voice", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, detectors, earsState, kept } = keeping({ interrupt: "wake", gapMs: 1 });
+  listener.waiting();
+  await connected(1);
+  listener.hold("aa");
+  for (let piece = 0; piece < 20; piece++) streams[0].onSound(Buffer.alloc(3200, 9));
+  listener.release("aa");
+  await pause(30);
+  streams[0].onSound(Buffer.alloc(3200, 7));
+  detectors[0].detect(500);
+  await until(() => kept.length === 1);
+  assert.equal(kept[0].length, 3200);
+  assert.ok(kept[0].every((byte) => byte === 7), "none of his voice");
+  earsState.state = "idle";
+  await listener.close();
+});
+
+test("the sound ears keeps is never more than it was asked to keep and one piece over, however long it listens", () => {
+  const recent = createRecent(80_000);
+  for (let piece = 0; piece < 2_000; piece++) {
+    recent.push(new Uint8Array(4_000).fill(piece % 251));
+    assert.ok(recent.bytes() < 80_000 + 4_000, `${recent.bytes()} bytes kept`);
+  }
+  assert.equal(recent.bytes(), 80_000);
+  assert.equal(recent.all().length, 80_000);
+  assert.deepEqual([recent.all()[0], recent.all().at(-1)], [1980 % 251, 1999 % 251]);
+  recent.push(new Uint8Array(65_536));
+  assert.equal(recent.bytes(), 81_536, "after one piece as big as Node ever hands over, only what's needed to cover what was asked for");
+  recent.clear();
+  recent.push(new Uint8Array(65_536));
+  recent.push(new Uint8Array(65_536));
+  assert.equal(recent.bytes(), 131_072, "the most it can hold is what was asked for and one such piece, less a sample");
+  assert.ok(recent.bytes() < 80_000 + 65_536);
+  recent.clear();
+  assert.deepEqual([recent.bytes(), recent.all().length], [0, 0]);
+});
+
+test("while it listens ears keeps 2.5 seconds of sound, or 3.5 with the noise check, never more than a piece over, and none once it's muted", { timeout: 5_000 }, async () => {
+  for (const [check, keep] of [[undefined, 80_000], [speechChecker().check, 112_000]] as const) {
+    const made: { keep: number; recent: ReturnType<typeof createRecent> }[] = [];
+    const { listener, connected, streams, earsState } = setUp({
+      check,
+      recent: (bytes) => {
+        const recent = createRecent(bytes);
+        made.push({ keep: bytes, recent });
+        return recent;
+      },
+    });
+    assert.deepEqual(made.map((one) => one.keep), [keep]);
+    listener.waiting();
+    await connected(1);
+    for (let piece = 0; piece < 1_000; piece++) {
+      streams[0].onSound(Buffer.alloc(4_000, 1));
+      assert.ok(made[0].recent.bytes() <= keep + 4_000, `${made[0].recent.bytes()} bytes kept`);
+    }
+    assert.equal(made[0].recent.bytes(), keep);
+    earsState.state = "muted";
+    listener.update();
+    assert.equal(made[0].recent.bytes(), 0, "a mute forgets it at once");
+    await listener.close();
+  }
+});
+
+test("a recording never starts before the sound ears still has, or after now, whatever time the wake word is given", () => {
+  const kept = Uint8Array.from({ length: 100 }, (_, index) => index);
+  const cut = (woke: number) => {
+    const { before, since } = soundAround(kept, 1_000, woke, 20);
+    return [before.length, since.length, before[0] ?? null, since[0] ?? null];
+  };
+  assert.deepEqual(cut(990), [10, 10, 80, 90], "less late than the lead-in: it starts where it always did, and only what came after its own time is judged");
+  assert.deepEqual(cut(960), [20, 20, 60, 80], "later than that: it starts at its own time, and is judged from the lead-in's length before now");
+  assert.deepEqual(cut(910), [70, 20, 10, 80]);
+  assert.deepEqual(cut(900), [80, 20, 0, 80]);
+  assert.deepEqual(cut(890), [80, 20, 0, 80], "a time just before the sound ears has");
+  assert.deepEqual(cut(100), [80, 20, 0, 80], "a time from long before it");
+  assert.deepEqual(cut(-5_000_000), [80, 20, 0, 80]);
+  assert.deepEqual(cut(1_000), [20, 0, 80, null]);
+  assert.deepEqual(cut(5_000_000), [20, 0, 80, null], "a time after now");
+  assert.deepEqual(cut(Number.NaN), [20, 0, 80, null], "no time at all");
+  assert.deepEqual(cut(Number.POSITIVE_INFINITY), [20, 0, 80, null]);
+  assert.deepEqual(cut(Number.NEGATIVE_INFINITY), [20, 0, 80, null]);
+  assert.deepEqual(cut(961), [20, 20, 60, 80], "an odd place is moved back to a whole sample");
+  assert.deepEqual(cut(991), [10, 10, 80, 90]);
+  const whole = soundAround(kept, 1_000, 960, 20);
+  whole.before[0] = 255;
+  whole.since[0] = 255;
+  assert.deepEqual([kept[60], kept[80]], [60, 80], "what's handed over is a copy");
 });
 
 test("a wake-word recording ends itself once it's quiet after speech, and a push one doesn't", { timeout: 5_000 }, async () => {
@@ -1491,7 +1661,7 @@ test("with interrupting on there's no gap after a hold, his voice never counts a
   await second.listener.close();
 });
 
-test("with interrupting set to speech, 0.3 seconds of sound louder than speech in the room while he speaks starts a recording that keeps at least the half second before it, and nothing shorter, quieter or outside a hold does", { timeout: 5_000 }, async () => {
+test("with interrupting set to speech, 0.3 seconds of sound louder than speech in the room while he speaks starts a recording that keeps the half second before it, and nothing shorter, quieter or outside a hold does", { timeout: 5_000 }, async () => {
   assert.equal(cutInMs, 300);
   const { listener, connected, streams, sound, lines, started, taps } = setUp({ interrupt: "speech" });
   listener.waiting();
@@ -1518,8 +1688,8 @@ test("with interrupting set to speech, 0.3 seconds of sound louder than speech i
   streams[0].onSound(sound(1300, 2));
   streams[0].onSound(sound(10, 2));
   const stopped = await taps[0].ended;
-  assert.equal(stopped.sound.length, frameBytes * 10, "the 0.6 seconds from before, which is the pieces that cover half a second, then what came after");
-  assert.equal(silent(stopped.sound.subarray(0, frameBytes * 6)), false, "the sound is kept while he's still speaking: this needs a microphone that doesn't hear him");
+  assert.equal(stopped.sound.length, frameBytes * 9, "the half second from before, then what came after");
+  assert.equal(silent(stopped.sound.subarray(0, frameBytes * 5)), false, "the sound is kept while he's still speaking: this needs a microphone that doesn't hear him");
   await listener.close();
   const worded = setUp({ interrupt: "speech" });
   worded.listener.waiting();

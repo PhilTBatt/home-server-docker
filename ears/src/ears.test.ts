@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
+import { onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { VoiceResult } from "./voice-id.js";
 import type { ToText } from "./whisper.js";
@@ -1338,4 +1338,60 @@ test("with voice ID required, a voice matching any voiceprint gets through, and 
   assert.ok(lines.includes("Guests: off, so voice ID blocks voices that match no voiceprint again."));
   assert.equal((await said("wake"))?.textProblem, notYourVoice);
   assert.equal(turned.length, 3);
+});
+
+function forgetful(keptMs: number) {
+  const whisper = pretendWhisper();
+  const lines: string[] = [];
+  let changes = 0;
+  const ears = createEars({ microphone: "card", record: () => pretendRecording(), log: (line) => lines.push(line), toText: whisper.toText, textKeptMs: keptMs, changed: () => void changes++ });
+  const say = async (text: string) => {
+    const before = whisper.asked.length;
+    ears.start();
+    const stopping = ears.stop();
+    await until(() => whisper.asked.length === before + 1);
+    whisper.asked[before].answer(text);
+    await stopping;
+  };
+  return { ears, lines, say, changes: () => changes };
+}
+
+const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("the last recording's text is cleared half a minute after it's made, saying so without the words and telling any waiting chat", { timeout: 10_000 }, async () => {
+  assert.equal(textKeptMs, 30_000);
+  assert.equal(clearedLater(textKeptMs), "it was cleared 30 seconds after it was turned into text, since ears doesn't keep what it heard");
+  assert.ok(clearedLater(textKeptMs).length <= 200);
+  const { ears, lines, say, changes } = forgetful(40);
+  await ears.unmute();
+  await say("Lights on.");
+  assert.deepEqual(ears.view().last, { seconds: 1.2, reason: "asked to stop", text: "Lights on.", textProblem: null });
+  const before = changes();
+  await until(() => ears.view().last?.text === null, 8_000);
+  assert.deepEqual(ears.view(), { state: "idle", reason: null, microphone: "card", last: { seconds: 1.2, reason: "asked to stop", text: null, textProblem: clearedLater(40) } });
+  assert.equal(lines.at(-1), "Cleared the last recording's text, 0 seconds after it was made.");
+  assert.ok(changes() > before);
+  assert.equal(lines.some((line) => line.includes("Lights")), false);
+});
+
+test("an older recording's timer never clears a newer one's text, and text a cancel already cleared keeps that reason", { timeout: 10_000 }, async () => {
+  const { ears, lines, say } = forgetful(150);
+  await ears.unmute();
+  await say("One.");
+  const firstDue = later(150);
+  await say("Two.");
+  await firstDue;
+  assert.equal(ears.view().last?.text, "Two.", "the first one's time is up, and the second's isn't");
+  await until(() => ears.view().last?.text === null, 8_000);
+  assert.equal(lines.filter((line) => line.startsWith("Cleared the last recording's text, ")).length, 1);
+  const cancelled = forgetful(100);
+  await cancelled.ears.unmute();
+  await cancelled.say("Three.");
+  const due = later(100);
+  await cancelled.ears.cancel();
+  assert.equal(cancelled.ears.view().last?.textProblem, clearedByCancel);
+  await due;
+  await later(1);
+  assert.equal(cancelled.ears.view().last?.textProblem, clearedByCancel);
+  assert.equal(cancelled.lines.some((line) => line.startsWith("Cleared the last recording's text, 0")), false);
 });

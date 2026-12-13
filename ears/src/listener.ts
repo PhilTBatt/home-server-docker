@@ -64,6 +64,7 @@ export type ListenerDeps = {
   interrupt?: Interrupt;
   loudness?: Loudness;
   sounds?: Sounds;
+  recent?: (keep: number) => Recent;
 };
 
 export type Listener = {
@@ -90,6 +91,10 @@ function reasonOf(error: unknown): string {
   return text.length > 200 ? `${text.slice(0, 199)}…` : text;
 }
 
+export function soundBytes(ms: number): number {
+  return Math.round(((ms / 1000) * bytesPerSecond) / 2) * 2;
+}
+
 function joined(pieces: readonly Uint8Array[]): Uint8Array {
   const whole = new Uint8Array(pieces.reduce((sum, piece) => sum + piece.length, 0));
   let at = 0;
@@ -100,13 +105,43 @@ function joined(pieces: readonly Uint8Array[]): Uint8Array {
   return whole;
 }
 
+export type Recent = { push(piece: Uint8Array): void; clear(): void; all(): Uint8Array; bytes(): number };
+
+export function createRecent(keep: number): Recent {
+  let pieces: Uint8Array[] = [];
+  let bytes = 0;
+  return {
+    push(piece) {
+      pieces.push(piece);
+      bytes += piece.length;
+      while (pieces.length > 1 && bytes - pieces[0].length >= keep) bytes -= (pieces.shift() as Uint8Array).length;
+    },
+    clear() {
+      pieces = [];
+      bytes = 0;
+    },
+    all: () => joined(pieces),
+    bytes: () => bytes,
+  };
+}
+
+export function soundAround(kept: Uint8Array, endsAt: number, woke: number, before: number): { before: Uint8Array; since: Uint8Array } {
+  const place = (bytes: number) => {
+    const from = Math.min(kept.length, Math.max(0, bytes - (endsAt - kept.length)));
+    return from - (from % 2);
+  };
+  const own = Number.isFinite(woke) ? woke : endsAt;
+  const judged = place(Math.max(own, endsAt - before));
+  return { before: kept.slice(place(Math.min(own, endsAt - before)), judged), since: kept.slice(judged) };
+}
+
 export function createListener(deps: ListenerDeps): Listener {
   const now = deps.now ?? (() => performance.now());
   const word = deps.word ?? wakeWord;
-  const keepBefore = ((deps.beforeMs ?? beforeMs) / 1000) * bytesPerSecond;
+  const keepBefore = soundBytes(deps.beforeMs ?? beforeMs);
   const lateLimit = deps.lateMs ?? lateMs;
-  const checkBytes = Math.round(((deps.checkMs ?? checkMs) / 1000) * bytesPerSecond / 2) * 2;
-  const keepChecked = checkBytes + Math.round((lateLimit / 1000) * bytesPerSecond / 2) * 2;
+  const checkBytes = soundBytes(deps.checkMs ?? checkMs);
+  const keepLately = Math.max(keepBefore, deps.check === undefined ? 0 : checkBytes) + soundBytes(lateLimit);
   const chunkMs = (sileroChunk / recordingRate) * 1000;
   const keepLevels = Math.max(1, Math.round((deps.backgroundMs ?? backgroundMs) / frameMs));
   const interrupt = deps.interrupt ?? "off";
@@ -131,14 +166,12 @@ export function createListener(deps: ListenerDeps): Listener {
   let unsent = new Uint8Array(0);
   let ignored: WakeView["late"] = { count: 0, behindMs: null };
   let noise = 0;
-  let before: Uint8Array[] = [];
-  let beforeBytes = 0;
-  let lately: Uint8Array[] = [];
-  let latelyBytes = 0;
+  const lately = (deps.recent ?? createRecent)(keepLately);
+  let heardBytes = 0;
   let checking = false;
   let voiceAt = -Infinity;
   let levels: number[] = [];
-  let pendingWake: { before: Uint8Array; background: number } | null = null;
+  let pendingWake: { before: Uint8Array; since: Uint8Array; background: number } | null = null;
   let pendingFollow: { withinMs: number; background: number } | null = null;
   let pendingPress: { background: number } | null = null;
   let loudFrames = 0;
@@ -169,10 +202,7 @@ export function createListener(deps: ListenerDeps): Listener {
     loudFrames = 0;
     unsent = new Uint8Array(0);
     frames.clear();
-    before = [];
-    beforeBytes = 0;
-    lately = [];
-    latelyBytes = 0;
+    lately.clear();
     levels = [];
     deps.loudness?.clear();
     deps.sounds?.clear();
@@ -211,13 +241,14 @@ export function createListener(deps: ListenerDeps): Listener {
     forget();
     connection?.close();
   };
-  const takeWake = (cutIn: boolean) => {
+  const keptFrom = (woke: number) => soundAround(lately.all(), heardBytes, woke, keepBefore);
+  const takeWake = (cutIn: boolean, woke: number) => {
     const background = backgroundLevel(levels);
-    const sound = cutIn ? new Uint8Array(0) : joined(before);
+    const sound = cutIn ? { before: new Uint8Array(0), since: new Uint8Array(0) } : keptFrom(woke);
     deps.log(`Heard the wake word. The room's background is ${background}, so speech is anything above ${speakingLevel(background)}.`);
     if (cutIn) deps.log("It came while Jarvis was speaking, so it cuts in.");
     lastBackground = background;
-    pendingWake = { before: sound, background };
+    pendingWake = { ...sound, background };
     const started = deps.ears().start("wake");
     pendingWake = null;
     if (!started.ok) deps.log(`Couldn't record after the wake word: ${started.error}.`);
@@ -248,8 +279,9 @@ export function createListener(deps: ListenerDeps): Listener {
     }
     const cutIn = held();
     const make = deps.check;
+    const woke = heardBytes - soundBytes(late);
     if (make === undefined || cutIn || hisVoice() || now() - voiceAt < (deps.checkMs ?? checkMs) + late) {
-      takeWake(cutIn);
+      takeWake(cutIn, woke);
       return;
     }
     if (checking) {
@@ -257,8 +289,8 @@ export function createListener(deps: ListenerDeps): Listener {
       return;
     }
     checking = true;
-    const kept = joined(lately);
-    const end = Math.max(0, kept.length - Math.round((late / 1000) * bytesPerSecond / 2) * 2);
+    const kept = lately.all();
+    const end = Math.max(0, kept.length - soundBytes(late));
     const sound = kept.subarray(Math.max(0, end - checkBytes), end);
     void checkWake(sound, make).then((speechMs) => {
       checking = false;
@@ -274,13 +306,13 @@ export function createListener(deps: ListenerDeps): Listener {
         deps.log("Heard the wake word, but listening had paused while it was checked, so it was ignored.");
         return;
       }
-      takeWake(held());
+      takeWake(held(), woke);
     });
   };
   const onSpeech = (background: number) => {
     deps.log(`Heard speech while Jarvis was speaking. The room's background is ${background}, so speech is anything above ${speakingLevel(background)}.`);
     lastBackground = background;
-    pendingWake = { before: joined(before), background };
+    pendingWake = { ...keptFrom(heardBytes), background };
     const started = deps.ears().start("wake");
     pendingWake = null;
     if (!started.ok) deps.log(`Couldn't record after hearing speech: ${started.error}.`);
@@ -359,21 +391,12 @@ export function createListener(deps: ListenerDeps): Listener {
     for (let at = 0; at < whole; at += longestPieceBytes) send(connection, "audio-chunk", waiting.slice(at, Math.min(whole, at + longestPieceBytes)));
     unsent = waiting.slice(whole);
     sentBytes += whole;
+    heardBytes += copy.length;
     if (interrupt === "wake" && hisVoice()) {
-      before = [];
-      beforeBytes = 0;
-      lately = [];
-      latelyBytes = 0;
+      lately.clear();
       voiceAt = now();
     } else {
-      before.push(copy);
-      beforeBytes += copy.length;
-      while (before.length > 1 && beforeBytes - before[0].length >= keepBefore) beforeBytes -= (before.shift() as Uint8Array).length;
-      if (deps.check !== undefined) {
-        lately.push(copy);
-        latelyBytes += copy.length;
-        while (lately.length > 1 && latelyBytes - lately[0].length >= keepChecked) latelyBytes -= (lately.shift() as Uint8Array).length;
-      }
+      lately.push(copy);
     }
     const heard = frames.push(copy);
     if (connection.buffered() > (deps.behindBytes ?? behindBytes)) {
@@ -496,6 +519,7 @@ export function createListener(deps: ListenerDeps): Listener {
         if (tap === started) tap = null;
         update();
       });
+      if (by === "wake" && pendingWake !== null && pendingWake.since.length > 0) started.push(pendingWake.since);
       update();
       return started;
     },

@@ -19,7 +19,7 @@ export type Refused = { ok: false; error: string; gone?: true };
 
 export type Current = { id: number; by: By; claimed: boolean };
 
-export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean };
+export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean; textKeptMs?: number };
 
 export type Ears = {
   view(): EarsView;
@@ -89,6 +89,11 @@ export const flippedBeforeText = "the switch was flipped before it was turned in
 export const cancelledBeforeText = "it was cancelled before it was turned into text";
 export const clearedByMute = "it was cleared by a mute";
 export const clearedByCancel = "it was cancelled after it was turned into text, so it was cleared";
+export const textKeptMs = 30_000;
+
+export function clearedLater(ms: number): string {
+  return `it was cleared ${secondsText(ms)} after it was turned into text, since ears doesn't keep what it heard`;
+}
 export const failedBeforeText = "the microphone failed before it was turned into text";
 export const claimMs = 2_000;
 export const notTakenWhy = `no Jarvis chat took it within ${claimMs / 1000} seconds`;
@@ -157,6 +162,17 @@ export function createEars(deps: EarsDeps): Ears {
     if (stopped.words !== undefined && stopped.speech !== undefined) deps.log(wordsLine(stopped.words));
     changed();
   };
+  const forgetLater = (heard: LastRecording) => {
+    const keptMs = deps.textKeptMs ?? textKeptMs;
+    const timer = setTimeout(() => {
+      if (last !== heard || heard.text === null) return;
+      heard.text = null;
+      heard.textProblem = clearedLater(keptMs);
+      deps.log(`Cleared the last recording's text, ${secondsText(keptMs)} after it was made.`);
+      changed();
+    }, keptMs);
+    timer.unref();
+  };
   const toText = (stopped: Stopped): Promise<void> => {
     const made = stopped.text;
     const turn = deps.toText === undefined || made === undefined ? deps.toText : async () => made;
@@ -201,6 +217,7 @@ export function createEars(deps: EarsDeps): Ears {
           return;
         }
         heard.text = text;
+        forgetLater(heard);
       } catch (error) {
         if (calledOff.signal.aborted) return;
         heard.textProblem = problem(error);
