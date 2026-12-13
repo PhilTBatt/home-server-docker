@@ -19,7 +19,7 @@ export const voiceNamePattern = /^[a-z0-9-]{1,20}$/;
 
 export const defaultVoiceIdThreshold = 0.5;
 
-export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true } & MicSettings;
+export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true } & MicSettings;
 
 export const wakePauses = { least: 1, most: 5, usual: 1.5 };
 
@@ -130,6 +130,24 @@ export function readNoiseCheck(value: string | undefined): boolean {
   return true;
 }
 
+export const noiseRuns = { least: 100, most: 1000 };
+
+export function readNoiseRun(value: string | undefined, noiseCheck: boolean): number | null {
+  const run = value?.trim() ?? "";
+  if (run === "" || run === "off") return null;
+  if (!/^[1-9][0-9]{0,3}$/.test(run) || Number(run) < noiseRuns.least || Number(run) > noiseRuns.most) throw new Error(`EARS_NOISE_RUN must be off, or a whole number of milliseconds from ${noiseRuns.least} to ${noiseRuns.most}, like 400, not "${run}"`);
+  if (!noiseCheck) throw new Error("EARS_NOISE_RUN is set, but it's part of the noise check, so it needs EARS_NOISE_CHECK=on too. Set that, or set EARS_NOISE_RUN=off");
+  return Number(run);
+}
+
+export function readInterruptCheck(value: string | undefined, noiseCheck: boolean): boolean {
+  const setting = value?.trim() ?? "";
+  if (setting === "" || setting === "off") return false;
+  if (setting !== "on") throw new Error(`EARS_INTERRUPT_CHECK must be on or off, not "${setting}"`);
+  if (!noiseCheck) throw new Error("EARS_INTERRUPT_CHECK is on, but it's the noise check that does the checking, so it needs EARS_NOISE_CHECK=on too. Set that, or set EARS_INTERRUPT_CHECK=off");
+  return true;
+}
+
 function readWake(value: string | undefined, microphone: Microphone | null): boolean {
   const wake = value?.trim() ?? "";
   if (wake === "" || wake === "off") return false;
@@ -150,5 +168,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const loudness = readLoudnessSetting(env.EARS_LOUDNESS, wake);
   const sounds = readSoundsSetting(env.EARS_SOUNDS, wake);
   const noiseCheck = readNoiseCheck(env.EARS_NOISE_CHECK);
-  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}) };
+  const noiseRunMs = readNoiseRun(env.EARS_NOISE_RUN, noiseCheck);
+  const interruptCheck = readInterruptCheck(env.EARS_INTERRUPT_CHECK, noiseCheck);
+  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}) };
 }

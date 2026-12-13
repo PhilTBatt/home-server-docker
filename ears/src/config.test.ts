@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readNoiseCheck, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -181,4 +181,31 @@ test("EARS_VOICE_OWNER names the owner's voiceprint, the existing voiceprint.jso
   for (const bad of ["Main", "a b", "../x", "x.json", "a".repeat(21), "voice_print"]) {
     assert.throws(() => readVoiceOwner(bad), { message: `EARS_VOICE_OWNER must be the name of a voiceprint in ears/voice, 1 to 20 of a to z, 0 to 9 and -, like voiceprint, not "${bad}"` }, bad);
   }
+});
+
+test("the noise check's run of speech is off unless EARS_NOISE_RUN gives 100 to 1000 milliseconds, and it needs the noise check on", () => {
+  assert.deepEqual(noiseRuns, { least: 100, most: 1000 });
+  const on = { EARS_TOKEN: token, EARS_NOISE_CHECK: "on" };
+  for (const value of [undefined, "", "  ", "off", " off "]) {
+    assert.equal(readConfig({ ...on, EARS_NOISE_RUN: value }).noiseRunMs, undefined, String(value));
+    assert.equal("noiseRunMs" in readConfig({ EARS_TOKEN: token, EARS_NOISE_RUN: value }), false, String(value));
+  }
+  for (const [value, ms] of [["100", 100], [" 400 ", 400], ["416", 416], ["1000", 1000]] as const) assert.equal(readConfig({ ...on, EARS_NOISE_RUN: value }).noiseRunMs, ms, value);
+  for (const value of ["on", "99", "1001", "0", "0400", "400ms", "0.4", "-400", "4e2", "10000"]) assert.throws(() => readConfig({ ...on, EARS_NOISE_RUN: value }), { message: `EARS_NOISE_RUN must be off, or a whole number of milliseconds from 100 to 1000, like 400, not "${value}"` }, value);
+  for (const check of [undefined, "off"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_NOISE_CHECK: check, EARS_NOISE_RUN: "400" }), { message: "EARS_NOISE_RUN is set, but it's part of the noise check, so it needs EARS_NOISE_CHECK=on too. Set that, or set EARS_NOISE_RUN=off" });
+  assert.equal(readNoiseRun("400", true), 400);
+  assert.equal(readNoiseRun(undefined, false), null);
+});
+
+test("cut-ins aren't checked unless EARS_INTERRUPT_CHECK says on, which needs the noise check on, and anything else stops ears, saying what it must be", () => {
+  const on = { EARS_TOKEN: token, EARS_NOISE_CHECK: "on" };
+  for (const value of [undefined, "", "  ", "off", " off "]) {
+    assert.equal(readConfig({ ...on, EARS_INTERRUPT_CHECK: value }).interruptCheck, undefined, String(value));
+    assert.equal("interruptCheck" in readConfig({ EARS_TOKEN: token, EARS_INTERRUPT_CHECK: value }), false, String(value));
+  }
+  assert.equal(readConfig({ ...on, EARS_INTERRUPT_CHECK: " on " }).interruptCheck, true);
+  for (const value of ["ON", "yes", "true", "1", "wake"]) assert.throws(() => readConfig({ ...on, EARS_INTERRUPT_CHECK: value }), { message: `EARS_INTERRUPT_CHECK must be on or off, not "${value}"` }, value);
+  for (const check of [undefined, "off"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_NOISE_CHECK: check, EARS_INTERRUPT_CHECK: "on" }), { message: "EARS_INTERRUPT_CHECK is on, but it's the noise check that does the checking, so it needs EARS_NOISE_CHECK=on too. Set that, or set EARS_INTERRUPT_CHECK=off" });
+  assert.equal(readInterruptCheck("on", true), true);
+  assert.equal(readInterruptCheck(undefined, false), false);
 });

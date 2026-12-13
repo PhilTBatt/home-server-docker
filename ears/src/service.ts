@@ -120,6 +120,8 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       connect: tuning.connect ?? ((signal) => connectWyoming({ host: wakeHost, port: wakePort, signal })),
       detector: silero === null || !sileroEnd ? undefined : () => createDetector(silero),
       check: silero === null || !noiseCheck ? undefined : () => createDetector(silero),
+      checkRunMs: options.config.noiseRunMs,
+      interruptCheck: options.config.interruptCheck === true,
       words,
       interrupt: options.config.interrupt,
       loudness: meter,

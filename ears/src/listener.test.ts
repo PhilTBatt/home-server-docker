@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { EarsState } from "./ears.js";
 import { frameBytes, frameLevel } from "./levels.js";
-import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpeechMs, createListener, createRecent, cutInMs, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
+import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpanMs, checkSpeechMs, createListener, createRecent, cutInMs, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { Detector } from "./silero.js";
 import type { By, Tap } from "./tap.js";
@@ -1763,4 +1763,223 @@ test("with house sounds, the room's sound goes to them only while nobody holds t
   await pause(80);
   assert.ok(clears > before);
   await listener.close();
+});
+
+const checkedLine = /^Checked the (wake word|cut-in): (\d+) ms of speech in the 1\.5 seconds before it, (\d+) ms in one run in its last second, so it counts as (spoken|a noise)\.$/;
+
+function checked(lines: string[]) {
+  return lines.flatMap((line) => {
+    const found = checkedLine.exec(line);
+    return found === null ? [] : [{ what: found[1], speechMs: Number(found[2]), runMs: Number(found[3]), verdict: found[4] }];
+  });
+}
+
+test("with the noise check, every wake word it checks logs what it measured, taken or not, and every one taken logs how late it came, as numbers only", { timeout: 5_000 }, async () => {
+  assert.equal(checkSpanMs, 1000);
+  const checker = speechChecker();
+  const { listener, connected, streams, detectors, started, sound, lines, earsState } = setUp({ check: checker.check });
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 10));
+  streams[0].onSound(sound(77, 6));
+  streams[0].onSound(sound(20, 2));
+  detectors[0].detect();
+  await until(() => started.length === 1);
+  assert.deepEqual(lines.slice(-3), ["Checked the wake word: 608 ms of speech in the 1.5 seconds before it, 608 ms in one run in its last second, so it counts as spoken.", "The wake word reached ears 100 ms after its own time.", "Heard the wake word. The room's background is 20, so speech is anything above 300."]);
+  earsState.state = "idle";
+  await listener.close();
+  const cough = setUp({ check: speechChecker().check });
+  cough.listener.waiting();
+  await cough.connected(1);
+  cough.streams[0].onSound(cough.sound(20, 13));
+  cough.streams[0].onSound(cough.sound(77, 2));
+  cough.detectors[0].detect();
+  await until(() => cough.listener.view().noise === 1);
+  const measured = checked(cough.lines);
+  assert.deepEqual([measured.length, measured[0].what, measured[0].verdict], [1, "wake word", "a noise"]);
+  assert.ok(measured[0].speechMs < 300 && measured[0].runMs <= measured[0].speechMs, JSON.stringify(measured[0]));
+  assert.equal(cough.lines.some((line) => line.startsWith("The wake word reached ears")), false, "one that's ignored isn't timed");
+  await cough.listener.close();
+  const plain = setUp();
+  plain.listener.waiting();
+  await plain.connected(1);
+  plain.streams[0].onSound(plain.sound(20, 15));
+  plain.detectors[0].detect(400);
+  await until(() => plain.started.length === 1);
+  assert.deepEqual(plain.lines.slice(-2), ["The wake word reached ears 500 ms after its own time.", "Heard the wake word. The room's background is 20, so speech is anything above 300."]);
+  assert.equal(checked(plain.lines).length, 0, "nothing is measured without the check");
+  plain.earsState.state = "idle";
+  await plain.listener.close();
+});
+
+async function judged(options: Partial<ListenerDeps>, pieces: [number, number][], lateBy = 0) {
+  const made = setUp({ check: speechChecker().check, ...options });
+  made.listener.waiting();
+  await made.connected(1);
+  for (const [level, frames] of pieces) made.streams[0].onSound(made.sound(level, frames));
+  made.detectors[0].detect(lateBy);
+  await until(() => made.started.length === 1 || made.listener.view().noise === 1);
+  const result = { taken: made.started.length === 1, lines: [...made.lines], measured: checked(made.lines)[0], view: made.listener.view() };
+  made.earsState.state = "idle";
+  await made.listener.close();
+  return result;
+}
+
+test("with the noise check set to need one run of speech, only the wake word's own last second counts, as one unbroken run, so speech from earlier or in scattered bits no longer passes a cough", { timeout: 10_000 }, async () => {
+  const earlier: [number, number][] = [[77, 5], [20, 9], [77, 1], [20, 1]];
+  const scattered: [number, number][] = [[20, 6], [77, 2], [20, 2], [77, 2], [20, 2], [77, 2], [20, 1]];
+  const spoken: [number, number][] = [[20, 9], [77, 6], [20, 1]];
+  for (const [name, pieces] of [["speech from over a second before", earlier], ["scattered bits of speech", scattered]] as const) {
+    const before = await judged({}, pieces);
+    assert.equal(before.taken, true, `${name}: taken with the setting off, as before`);
+    assert.equal(before.view.noiseRunMs, undefined);
+    const after = await judged({ checkRunMs: 400 }, pieces);
+    assert.equal(after.taken, false, `${name}: ignored`);
+    assert.deepEqual([before.measured.speechMs >= 300, before.measured.runMs < 400, before.measured.verdict, after.measured.verdict], [true, true, "spoken", "a noise"], JSON.stringify(before.measured));
+    assert.deepEqual([after.measured.speechMs, after.measured.runMs], [before.measured.speechMs, before.measured.runMs], "the figures are the same either way");
+    assert.equal(after.lines.at(-1), `Heard the wake word, but the speech detector heard only ${after.measured.runMs} ms of speech in one run in the second before it, under the 400 ms it was set to need, so it was taken as a noise, like a cough, and ignored.`);
+    assert.equal(after.view.noiseRunMs, 400);
+  }
+  const real = await judged({ checkRunMs: 400 }, spoken);
+  assert.deepEqual([real.taken, real.measured.verdict, real.measured.runMs >= 400], [true, "spoken", true], JSON.stringify(real.measured));
+  const exact = await judged({ checkRunMs: real.measured.runMs }, spoken);
+  assert.equal(exact.taken, true, "a run exactly as long as it's set to need is enough");
+  const short = await judged({ checkRunMs: real.measured.runMs + 32 }, spoken);
+  assert.deepEqual([short.taken, short.measured.runMs], [false, real.measured.runMs], "and one piece less isn't");
+  const late = await judged({ checkRunMs: 400 }, [[20, 4], [77, 6], [20, 13]], 1200);
+  assert.deepEqual([late.taken, late.measured.verdict], [true, "spoken"], "a late one is judged on the second before its own time");
+  const unchecked = await judged({ checkRunMs: 400, check: undefined }, [[20, 15]]);
+  assert.deepEqual([unchecked.taken, unchecked.view.noiseRunMs], [true, undefined], "without the noise check the setting does nothing");
+});
+
+test("with cut-ins checked, a wake word while Jarvis speaks goes through the noise check: a noise doesn't interrupt him, and a spoken one still cuts in with nothing from before it", { timeout: 5_000 }, async () => {
+  const checker = speechChecker();
+  const { listener, connected, streams, detectors, started, sound, lines, taps, changes } = setUp({ check: checker.check, interrupt: "wake", interruptCheck: true });
+  assert.equal(listener.view().interruptCheck, true);
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 15));
+  listener.hold("aa");
+  streams[0].onSound(sound(20, 13));
+  streams[0].onSound(sound(77, 2));
+  const before = changes();
+  detectors[0].detect();
+  await until(() => listener.view().noise === 1);
+  assert.deepEqual(started, [], "the cough started nothing");
+  assert.deepEqual([listener.view().held, listener.view().listening], [true, true]);
+  assert.deepEqual(checked(lines).map((one) => [one.what, one.verdict]), [["cut-in", "a noise"]]);
+  assert.equal(lines.at(-1), "It came while Jarvis was speaking, so he wasn't interrupted.");
+  assert.match(lines.at(-2) ?? "", /^Heard the wake word, but the speech detector heard only \d+ ms of speech in the 1\.5 seconds before it, /);
+  assert.ok(changes() > before, "a waiting chat hears of it");
+  streams[0].onSound(sound(77, 8));
+  detectors[0].detect();
+  await until(() => started.length === 1);
+  assert.deepEqual(checked(lines).map((one) => [one.what, one.verdict]), [["cut-in", "a noise"], ["cut-in", "spoken"]]);
+  assert.deepEqual(lines.slice(-2), ["Heard the wake word. The room's background is 20, so speech is anything above 300.", "It came while Jarvis was speaking, so it cuts in."]);
+  const stopped = await taps[0].stop("asked to stop");
+  assert.equal(stopped.sound.length, 0, "none of the sound ears kept while he spoke is in the recording");
+  listener.release("aa");
+  await listener.close();
+});
+
+test("with cut-ins checked, a wake word just after Jarvis stops is checked on sound that has his voice in it, and its recording still starts after his voice", { timeout: 5_000 }, async () => {
+  const judgedOn: Uint8Array[] = [];
+  const check = (): Detector => ({ frame: async (heard) => (judgedOn.push(new Uint8Array(heard)), Array.from({ length: Math.floor(heard.length / 1024) }, () => 0.9)) });
+  const { listener, connected, streams, detectors, earsState, kept } = keeping({ check, interrupt: "wake", interruptCheck: true, gapMs: 1 });
+  listener.waiting();
+  await connected(1);
+  for (let piece = 0; piece < 15; piece++) streams[0].onSound(Buffer.alloc(3200, 5));
+  listener.hold("aa");
+  for (let piece = 0; piece < 10; piece++) streams[0].onSound(Buffer.alloc(3200, 9));
+  listener.release("aa");
+  await pause(30);
+  for (let piece = 0; piece < 2; piece++) streams[0].onSound(Buffer.alloc(3200, 7));
+  detectors[0].detect();
+  await until(() => kept.length === 1);
+  assert.equal(judgedOn.length, 1);
+  assert.equal(judgedOn[0].length, 48_000);
+  assert.ok(judgedOn[0].includes(9), "the check heard his voice, as it must to judge a cut-in");
+  assert.equal(kept[0].length, 6400);
+  assert.ok(kept[0].every((byte) => byte === 7), "the recording has none of it");
+  earsState.state = "idle";
+  await listener.close();
+  const off = setUp({ check, interrupt: "wake" });
+  off.listener.waiting();
+  await off.connected(1);
+  off.streams[0].onSound(off.sound(20, 15));
+  off.listener.hold("aa");
+  off.streams[0].onSound(off.sound(20, 15));
+  off.detectors[0].detect();
+  await until(() => off.started.length === 1);
+  assert.deepEqual([judgedOn.length, off.listener.view().interruptCheck], [1, undefined], "with the setting off a cut-in is taken unchecked, as before");
+  off.earsState.state = "idle";
+  off.listener.release("aa");
+  await off.listener.close();
+  const noCheck = setUp({ interrupt: "wake", interruptCheck: true });
+  noCheck.listener.waiting();
+  await noCheck.connected(1);
+  noCheck.listener.hold("aa");
+  noCheck.streams[0].onSound(noCheck.sound(20, 15));
+  noCheck.detectors[0].detect();
+  await until(() => noCheck.started.length === 1);
+  assert.equal(noCheck.listener.view().interruptCheck, undefined, "without the noise check there's nothing to check with");
+  noCheck.earsState.state = "idle";
+  noCheck.listener.release("aa");
+  await noCheck.listener.close();
+});
+
+test("a wake word that's too late while Jarvis speaks is logged as a cut-in lost, and after a cut-in the log says how long he took to stop", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, detectors, sound, lines, started, earsState } = setUp({ interrupt: "wake" });
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 40));
+  detectors[0].detect(2500);
+  await until(() => listener.view().late.count === 1);
+  assert.equal(lines.at(-1), "Heard the wake word, but too late to trust (2600 ms behind), so it was ignored.");
+  listener.hold("aa");
+  streams[0].onSound(sound(20, 5));
+  detectors[0].detect(2500);
+  await until(() => listener.view().late.count === 2);
+  assert.equal(lines.at(-1), "Heard the wake word, but too late to trust (2600 ms behind), so it was ignored. It came while Jarvis was speaking, so a cut-in was lost.");
+  listener.release("aa");
+  assert.equal(lines.some((line) => line.startsWith("Jarvis stopped speaking")), false, "nothing cut in, so there's nothing to time");
+  listener.hold("aa");
+  streams[0].onSound(sound(20, 5));
+  detectors[0].detect();
+  await until(() => started.length === 1);
+  listener.release("aa");
+  assert.match(lines.at(-1) ?? "", /^Jarvis stopped speaking \d+ ms after the cut-in\.$/);
+  listener.hold("aa");
+  listener.release("aa");
+  assert.equal(lines.filter((line) => line.startsWith("Jarvis stopped speaking")).length, 1, "each cut-in is timed once");
+  earsState.state = "idle";
+  await listener.close();
+  const lapsed = setUp({ interrupt: "wake", holdMs: 60 });
+  lapsed.listener.waiting();
+  await lapsed.connected(1);
+  lapsed.listener.hold("aa");
+  lapsed.streams[0].onSound(lapsed.sound(20, 5));
+  lapsed.detectors[0].detect();
+  await until(() => lapsed.started.length === 1);
+  await until(() => !lapsed.listener.view().held);
+  await pause(80);
+  lapsed.listener.hold("aa");
+  lapsed.listener.release("aa");
+  assert.equal(lapsed.lines.some((line) => line.startsWith("Jarvis stopped speaking")), false, "a hold that ran out by itself after a cut-in isn't timed against a later one");
+  lapsed.earsState.state = "idle";
+  await lapsed.listener.close();
+});
+
+test("the sound from while Jarvis speaks is kept for the check only with cut-ins checked, and thrown away as it comes otherwise", { timeout: 5_000 }, async () => {
+  for (const [interruptCheck, kept] of [[false, 0], [true, 32_000]] as const) {
+    const made: ReturnType<typeof createRecent>[] = [];
+    const { listener, connected, streams } = setUp({ check: speechChecker().check, interrupt: "wake", interruptCheck, recent: (bytes) => (made.push(createRecent(bytes)), made[0]) });
+    listener.waiting();
+    await connected(1);
+    listener.hold("aa");
+    for (let piece = 0; piece < 10; piece++) streams[0].onSound(Buffer.alloc(3200, 9));
+    assert.equal(made[0].bytes(), kept, String(interruptCheck));
+    listener.release("aa");
+    await listener.close();
+  }
 });

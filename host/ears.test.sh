@@ -801,6 +801,90 @@ output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/words-log.txt" with_fakes wake
 check "with the word check on, a last line counts how recordings were judged and how often the text made at a pause was used" "0|- Judged by your words: finished, 1; more to come, 1; unsure, 1; not judged, 2. A Jarvis chat gave the answer for 1 of them. The text made at a pause was used for 3, so Whisper wasn't asked again.|4" "$?|$(tail -1 <<< "$output")|$(grep -o 'turned into text, [0-9]*' <<< "$output" | head -1 | grep -o '[0-9]*')"
 check "and a line before it counts the times he was cut in on, by the wake word and by speech" "- Cut-ins while Jarvis was speaking: 1 by the wake word, 1 by speech (those start a wake recording with no wake word heard).|- \"Hey Jarvis\" heard: 4. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(tail -2 <<< "$output" | head -1)|$(sed -n 2p <<< "$output")"
 check "and a log with none of those lines has none of the three" "0|0|0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Cut-ins')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Judged by your words')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Voice ID')"
+cat > "$work/check-log.txt" << 'LOG'
+Checked the wake word: 608 ms of speech in the 1.5 seconds before it, 608 ms in one run in its last second, so it counts as spoken.
+The wake word reached ears 100 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Recording stopped after 3.4 seconds: it went quiet for 1.5 seconds after you spoke.
+Speech in it: first heard after 0.9 seconds, 1.2 seconds of speech, longest pause between words 0.3 seconds.
+Turned into text in 0.8 seconds.
+Checked the wake word: 96 ms of speech in the 1.5 seconds before it, 64 ms in one run in its last second, so it counts as a noise.
+Heard the wake word, but the speech detector heard only 96 ms of speech in the 1.5 seconds before it, under the 300 ms a spoken wake word has, so it was taken as a noise, like a cough, and ignored.
+Checked the wake word: 352 ms of speech in the 1.5 seconds before it, 224 ms in one run in its last second, so it counts as spoken.
+The wake word reached ears 120 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper.
+Checked the wake word: 704 ms of speech in the 1.5 seconds before it, 512 ms in one run in its last second, so it counts as spoken.
+The wake word reached ears 140 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Recording stopped after 4 seconds: it went quiet for 1.5 seconds after you spoke.
+Speech in it: first heard after 0.9 seconds, 1.4 seconds of speech, longest pause between words 0.2 seconds.
+Turned into text in 1 second.
+Checked the wake word: 448 ms of speech in the 1.5 seconds before it, 288 ms in one run in its last second, so it counts as spoken.
+The wake word reached ears 110 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Recording stopped after 2.9 seconds: it went quiet for 1.5 seconds after you spoke.
+Speech in it: first heard after 0.9 seconds, 0.3 seconds of speech, longest pause between words 0 seconds.
+Turned into text in 0.5 seconds.
+Not turned into text: Whisper heard only sounds, like a cough, and no words.
+Checked the wake word: 128 ms of speech in the 1.5 seconds before it, 128 ms in one run in its last second, so it counts as a noise.
+Heard the wake word, but the speech detector heard only 128 ms of speech in one run in the second before it, under the 400 ms it was set to need, so it was taken as a noise, like a cough, and ignored.
+Checked the wake word: 640 ms of speech in the 1.5 seconds before it, 576 ms in one run in its last second, so it counts as spoken.
+The wake word reached ears 130 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+Recording started by the wake word.
+Recording stopped after 2 seconds: no Jarvis chat took it within 2 seconds.
+Recording started to hear a follow-up.
+Recording stopped after 2 seconds: it went quiet for 1.5 seconds after you spoke.
+Turned into text in 0.4 seconds.
+Not turned into text: Whisper heard only sounds, like a cough, and no words.
+Heard the wake word, but too late to trust (2300 ms behind), so it was ignored.
+Heard the wake word, but too late to trust (2600 ms behind), so it was ignored. It came while Jarvis was speaking, so a cut-in was lost.
+Checked the cut-in: 64 ms of speech in the 1.5 seconds before it, 64 ms in one run in its last second, so it counts as a noise.
+Heard the wake word, but the speech detector heard only 64 ms of speech in the 1.5 seconds before it, under the 300 ms a spoken wake word has, so it was taken as a noise, like a cough, and ignored.
+It came while Jarvis was speaking, so he wasn't interrupted.
+Checked the cut-in: 1472 ms of speech in the 1.5 seconds before it, 992 ms in one run in its last second, so it counts as spoken.
+The wake word reached ears 900 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+It came while Jarvis was speaking, so it cuts in.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Jarvis stopped speaking 340 ms after the cut-in.
+Recording stopped after 3 seconds: it went quiet for 1.5 seconds after you spoke.
+Speech in it: first heard after 0.9 seconds, 0.6 seconds of speech, longest pause between words 0 seconds.
+Turned into text in 0.6 seconds.
+Checked the wake word: 800 ms of speech in the 1.5 seconds before it, 800 ms in one run in its last second, so it counts as spoken.
+Heard the wake word, but listening had paused while it was checked, so it was ignored.
+The wake word reached ears 180 ms after its own time.
+Heard the wake word. The room's background is 200, so speech is anything above 600.
+It came while Jarvis was speaking, so it cuts in.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Jarvis stopped speaking 520 ms after the cut-in.
+Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper.
+LOG
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/check-log.txt" with_fakes wake-report)
+check "with the noise check on, the report still counts every wake word taken and ignored, cut-ins refused among the noises" "0|- \"Hey Jarvis\" heard: 7. Ignored: 2 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 3 as a noise with no speech in it, like a cough." "$?|$(sed -n 2p <<< "$output")"
+check "and adds what the check measured for wake words it counted as spoken and as a noise, in numbers only" "- Noise check on wake words: counted as spoken, 6 (speech in the 1.5 s before it a median of 624 ms, 352 to 800; longest unbroken run in its last second a median of 544 ms, 224 to 800); counted as a noise and ignored, 2 (speech in the 1.5 s before it a median of 112 ms, 96 to 128; longest unbroken run in its last second a median of 96 ms, 64 to 128)." "$(grep '^- Noise check on wake words' <<< "$output")"
+check "and sets the runs of those that led to words beside those that led to nothing, a recording that was only sounds among the false wakes, and neither one no chat took, the follow-up after it, nor one ignored after its check in either" "- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 560 ms, 512 to 608); 2 led to nothing said, a false wake (longest unbroken run a median of 256 ms, 224 to 288). EARS_NOISE_RUN wants a number between the false wakes' runs and the real ones'." "$(grep '^- Of the wake words' <<< "$output")"
+check "and the same for cut-ins, taken and refused" "- Cut-ins while Jarvis was speaking: 2 by the wake word, 0 by speech (those start a wake recording with no wake word heard).
+- Noise check on cut-ins while Jarvis was speaking: counted as spoken, 1 (speech in the 1.5 s before it a median of 1472 ms, 1472 to 1472; longest unbroken run in its last second a median of 992 ms, 992 to 992); counted as a noise, so he wasn't interrupted, 1 (speech in the 1.5 s before it a median of 64 ms, 64 to 64; longest unbroken run in its last second a median of 64 ms, 64 to 64)." "$(grep -e '^- Cut-ins' -e '^- Noise check on cut-ins' <<< "$output")"
+check "and how late the wake word reached ears, how many cut-ins were lost as too late, and how long he took to stop" "- How long \"Hey Jarvis\" took to reach ears after it was said, for the 7 taken: a median of 130 ms, 100 to 900. Ignored as too late while Jarvis was speaking, so a cut-in was lost: 1.
+- After a cut-in, Jarvis stopped speaking in a median of 430 ms, 340 to 520, from 2 timed." "$(grep -e '^- How long' -e '^- After a cut-in' <<< "$output")"
+check "and a log from before those lines were written has none of the five" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c -e 'Noise check on' -e 'Of the wake words' -e 'took to reach ears' -e 'After a cut-in')"
+check "the report reads the lines ears writes, word for word: what the check measured" "1" "$(grep -c 'ms in one run in its last second, so it counts as \${aNoise ? "a noise" : "spoken"}\.' "$here/../ears/src/listener.ts")"
+check "how late a wake word came" "1" "$(grep -cF 'The wake word reached ears ${Math.round(late)} ms after its own time.' "$here/../ears/src/listener.ts")"
+check "a cut-in lost as too late" "1" "$(grep -cF 'It came while Jarvis was speaking, so a cut-in was lost.' "$here/../ears/src/listener.ts")"
+check "a cut-in refused" "1" "$(grep -cF "It came while Jarvis was speaking, so he wasn't interrupted." "$here/../ears/src/listener.ts")"
+check "and how long he took to stop" "1" "$(grep -cF 'Jarvis stopped speaking ${Math.round(now() - cutInAt)} ms after the cut-in.' "$here/../ears/src/listener.ts")"
 output=$(FAKE_EARS_LOG="$report_log" with_fakes wake-report)
 check "with no ears container, it says to start ears, and doesn't ask for a log" "1|Ears has no log yet. Start it with bash host/ears.sh start.|1" "$?|$output|$(wc -l < "$DOCKER_LOG")"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" DOCKER_EXIT=1 with_fakes wake-report)

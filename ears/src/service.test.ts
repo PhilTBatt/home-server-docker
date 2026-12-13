@@ -8,6 +8,7 @@ import { after, test } from "node:test";
 import { movedOn } from "./ears.js";
 import { notAsking, wakeOffError } from "./server.js";
 import { gatedWords, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
+import type { SileroStep } from "./silero.js";
 import { notYourVoice } from "./ears.js";
 import { createEventReader, encodeEvent } from "./wyoming.js";
 import { connectWyoming } from "./wyoming-client.js";
@@ -606,6 +607,18 @@ test("with the wake word on and EARS_NOISE_CHECK=on, the speech detector is load
   await assert.rejects(started({ ...base, config: { ...plain, wakeEnd: "silero", noiseCheck: true }, loadSilero: async () => Promise.reject(new Error("no such file")) }), {
     message: "the speech detector couldn't load: no such file. Set EARS_WAKE_END=loudness to go back to the loudness check",
   });
+});
+
+test("the noise check's two extra settings reach the listener only when they're set, and show in ears's view", { timeout: 20_000 }, async () => {
+  const switchAt = await quietSwitch();
+  const base = { log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", wake: { waitMs: 50 }, loadSilero: async (): Promise<SileroStep> => async (_input, state) => ({ probability: 0, state }) };
+  const plain = { token, microphone: "pretend" as const, micLevel: 80, micControl: "Capture", micBoost: "keep" as const, micBoostControl: "Internal Mic Boost", wake: true, wakeEnd: "loudness" as const, wakePauseMs: 1500, turnWords: false, interrupt: "wake" as const, voiceId: { mode: "off" as const, threshold: 0.5 }, noiseCheck: true as const };
+  const usual = await startService({ ...base, config: plain });
+  services.push(usual);
+  assert.deepEqual(usual.wake.full().wake, { on: true, listening: false, held: false, problem: null, late: { count: 0, behindMs: null }, interrupt: "wake", noise: 0, guests: false });
+  const set = await startService({ ...base, config: { ...plain, noiseRunMs: 400, interruptCheck: true } });
+  services.push(set);
+  assert.deepEqual(set.wake.full().wake, { on: true, listening: false, held: false, problem: null, late: { count: 0, behindMs: null }, interrupt: "wake", noise: 0, noiseRunMs: 400, interruptCheck: true, guests: false });
 });
 
 test("with the wake word on and EARS_WAKE_END=silero, the speech detector is loaded once at start, and one that won't load stops ears, saying how to go back", { timeout: 20_000 }, async () => {

@@ -220,6 +220,30 @@ if [ "$1" = wake-report ]; then
     /^Judged by your words: .*, by a Jarvis chat \(/ { chat++ }
     /^Your words weren.t (judged in time|looked at)/ { unjudged++ }
     /^Turned into text in 0 seconds: the text made while you paused was used\.$/ { reused++ }
+    function add(name, value) {
+      held[name]++
+      values[name, held[name]] = value
+    }
+    /^Checked the (wake word|cut-in): [0-9]+ ms of speech in the [0-9.]+ seconds before it, [0-9]+ ms in one run in its last second, so it counts as (spoken|a noise)\.$/ {
+      line = $0
+      what = (line ~ /^Checked the cut-in: /) ? "cut" : "wake"
+      verdict = (line ~ / so it counts as spoken\.$/) ? "spoken" : "noise"
+      speechMs = line; sub(/^Checked the (wake word|cut-in): /, "", speechMs); sub(/ ms of speech.*$/, "", speechMs)
+      runMs = line; sub(/^.* before it, /, "", runMs); sub(/ ms in one run.*$/, "", runMs)
+      add(what " " verdict " speech", speechMs + 0)
+      add(what " " verdict " run", runMs + 0)
+      pending = (what == "wake" && verdict == "spoken")
+      pendingRun = runMs + 0
+    }
+    /^Heard the wake word, but / || /^Heard speech while Jarvis was speaking\. / { pending = 0 }
+    /^Recording started( to hear a follow-up| by the talk button)?\.$/ { checked = 0; wordsNow = 0 }
+    /^Recording started by the wake word\.$/ { checked = pending; checkedRun = pendingRun; pending = 0; wordsNow = 0 }
+    /^Recording stopped after .*, so it wasn.t sent to Whisper\.$/ && checked { add("false run", checkedRun) }
+    /^Turned into text in / && checked { add("real run", checkedRun); wordsNow = 1 }
+    /^Not turned into text: Whisper heard only sounds, / && wordsNow { held["real run"]--; add("false run", checkedRun); wordsNow = 0 }
+    /^The wake word reached ears [0-9]+ ms after its own time\.$/ { add("behind", $6 + 0) }
+    /^Heard the wake word, but too late to trust .* It came while Jarvis was speaking, so a cut-in was lost\.$/ { lostCut++ }
+    /^Jarvis stopped speaking [0-9]+ ms after the cut-in\.$/ { add("quiet", $4 + 0) }
     function sort(k, which, count,   i, j, value) {
       for (i = 1; i <= count; i++) {
         value = which == "first" ? first[k, i] : which == "amount" ? amount[k, i] : pause[k, i]
@@ -249,6 +273,24 @@ if [ "$1" = wake-report ]; then
       }
       return sprintf(" (scores %.2f to %.2f, median %.2f)", list[1], list[count], median(count))
     }
+    function spread(name,   count, i, j, value) {
+      count = held[name] + 0
+      if (count == 0) return "none measured"
+      for (i = 1; i <= count; i++) {
+        value = values[name, i]
+        for (j = i - 1; j >= 1 && list[j] > value; j--) list[j + 1] = list[j]
+        list[j + 1] = value
+      }
+      return sprintf("a median of %.0f ms, %d to %d", median(count), list[1], list[count])
+    }
+    function figures(name) {
+      if (held[name " run"] + 0 == 0) return ""
+      return sprintf(" (speech in the 1.5 s before it %s; longest unbroken run in its last second %s)", spread(name " speech"), spread(name " run"))
+    }
+    function runs(name) {
+      if (held[name] + 0 == 0) return ""
+      return sprintf(" (longest unbroken run %s)", spread(name))
+    }
     function outcomes(k) {
       return sprintf("cancelled, muted or failed, %d; turned into text, %d; not turned into text after all, %d.", off[k], text[k], untext[k])
     }
@@ -267,6 +309,11 @@ if [ "$1" = wake-report ]; then
       for (n = 1; n <= namecount; n++) { who = names[n]; matchedAll += named[who]; matched = matched sprintf("%s%s, %d%s; ", who, (who in owned) ? " (the owner)" : "", named[who], scores("name " who, named[who])) }
       if (matchedAll + others + unjudgedVoice + uncheckedVoice > 0) printf "- Voice ID: counted as %snobody, %d%s; too little speech to judge, %d; couldn\047t be checked, %d. Not turned into text because of the voice: %d. Let through because guests were on: %d.\n", matched, others, scores("others", others), unjudgedVoice, uncheckedVoice, blockedVoice, guestPassed
       if (cutWake + cutSpeech > 0) printf "- Cut-ins while Jarvis was speaking: %d by the wake word, %d by speech (those start a wake recording with no wake word heard).\n", cutWake, cutSpeech
+      if (held["wake spoken run"] + held["wake noise run"] > 0) printf "- Noise check on wake words: counted as spoken, %d%s; counted as a noise and ignored, %d%s.\n", held["wake spoken run"], figures("wake spoken"), held["wake noise run"], figures("wake noise")
+      if (held["real run"] + held["false run"] > 0) printf "- Of the wake words counted as spoken: %d led to words%s; %d led to nothing said, a false wake%s. EARS_NOISE_RUN wants a number between the false wakes\047 runs and the real ones\047.\n", held["real run"], runs("real run"), held["false run"], runs("false run")
+      if (held["cut spoken run"] + held["cut noise run"] > 0) printf "- Noise check on cut-ins while Jarvis was speaking: counted as spoken, %d%s; counted as a noise, so he wasn\047t interrupted, %d%s.\n", held["cut spoken run"], figures("cut spoken"), held["cut noise run"], figures("cut noise")
+      if (held["behind"] + lostCut > 0) printf "- How long \"Hey Jarvis\" took to reach ears after it was said, for the %d taken: %s. Ignored as too late while Jarvis was speaking, so a cut-in was lost: %d.\n", held["behind"], spread("behind"), lostCut
+      if (held["quiet"] > 0) printf "- After a cut-in, Jarvis stopped speaking in %s, from %d timed.\n", spread("quiet"), held["quiet"]
       if (finished + more + unsure + unjudged > 0) printf "- Judged by your words: finished, %d; more to come, %d; unsure, %d; not judged, %d. A Jarvis chat gave the answer for %d of them. The text made at a pause was used for %d, so Whisper wasn\047t asked again.\n", finished, more, unsure, unjudged, chat, reused
     }' <<< "$log"
   exit 0

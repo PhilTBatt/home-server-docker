@@ -25,12 +25,13 @@ export const cutInMs = 300;
 export const checkMs = 1_500;
 export const checkSpeechMs = 300;
 export const checkLimitMs = 1_000;
+export const checkSpanMs = 1_000;
 
 const format = { rate: recordingRate, width: 2, channels: 1 };
 
 export type Interrupt = "off" | "wake" | "speech";
 
-export type WakeView = { on: boolean; listening: boolean; held: boolean; problem: string | null; late: { count: number; behindMs: number | null }; interrupt?: "wake" | "speech"; noise?: number };
+export type WakeView = { on: boolean; listening: boolean; held: boolean; problem: string | null; late: { count: number; behindMs: number | null }; interrupt?: "wake" | "speech"; noise?: number; noiseRunMs?: number; interruptCheck?: true };
 
 export const wakeOff: WakeView = { on: false, listening: false, held: false, problem: null, late: { count: 0, behindMs: null } };
 
@@ -60,6 +61,8 @@ export type ListenerDeps = {
   check?: () => Detector;
   checkMs?: number;
   checkSpeechMs?: number;
+  checkRunMs?: number;
+  interruptCheck?: boolean;
   words?: (sound: Uint8Array, signal: AbortSignal) => Promise<string>;
   interrupt?: Interrupt;
   loudness?: Loudness;
@@ -145,6 +148,9 @@ export function createListener(deps: ListenerDeps): Listener {
   const chunkMs = (sileroChunk / recordingRate) * 1000;
   const keepLevels = Math.max(1, Math.round((deps.backgroundMs ?? backgroundMs) / frameMs));
   const interrupt = deps.interrupt ?? "off";
+  const spanPieces = Math.max(1, Math.round(checkSpanMs / chunkMs));
+  const checkRun = deps.check === undefined ? undefined : deps.checkRunMs;
+  const interruptCheck = deps.check !== undefined && deps.interruptCheck === true;
   const cutInFrames = Math.max(1, Math.round(cutInMs / frameMs));
   const frames = createFrames();
   let stream: Recording | null = null;
@@ -168,6 +174,8 @@ export function createListener(deps: ListenerDeps): Listener {
   let noise = 0;
   const lately = (deps.recent ?? createRecent)(keepLately);
   let heardBytes = 0;
+  let cleanFrom = 0;
+  let cutInAt: number | null = null;
   let checking = false;
   let voiceAt = -Infinity;
   let levels: number[] = [];
@@ -241,23 +249,34 @@ export function createListener(deps: ListenerDeps): Listener {
     forget();
     connection?.close();
   };
-  const keptFrom = (woke: number) => soundAround(lately.all(), heardBytes, woke, keepBefore);
-  const takeWake = (cutIn: boolean, woke: number) => {
+  const keptFrom = (woke: number) => {
+    const kept = lately.all();
+    return soundAround(kept.subarray(Math.min(kept.length, Math.max(0, cleanFrom - (heardBytes - kept.length)))), heardBytes, woke, keepBefore);
+  };
+  const takeWake = (cutIn: boolean, woke: number, late: number) => {
     const background = backgroundLevel(levels);
     const sound = cutIn ? { before: new Uint8Array(0), since: new Uint8Array(0) } : keptFrom(woke);
+    deps.log(`The wake word reached ears ${Math.round(late)} ms after its own time.`);
     deps.log(`Heard the wake word. The room's background is ${background}, so speech is anything above ${speakingLevel(background)}.`);
     if (cutIn) deps.log("It came while Jarvis was speaking, so it cuts in.");
+    cutInAt = cutIn ? now() : null;
     lastBackground = background;
     pendingWake = { ...sound, background };
     const started = deps.ears().start("wake");
     pendingWake = null;
     if (!started.ok) deps.log(`Couldn't record after the wake word: ${started.error}.`);
   };
-  const checkWake = async (sound: Uint8Array, make: () => Detector): Promise<number | null> => {
+  const checkWake = async (sound: Uint8Array, make: () => Detector): Promise<{ speechMs: number; runMs: number } | null> => {
     let stop: ReturnType<typeof setTimeout> | null = null;
     try {
       const chances = await Promise.race([make().frame(sound), new Promise<never>((_, reject) => (stop = setTimeout(() => reject(new Error("it took over a second")), checkLimitMs)))]);
-      return chances.filter((chance) => chance >= sileroThreshold).length * chunkMs;
+      let run = 0;
+      let longest = 0;
+      for (const chance of chances.slice(-spanPieces)) {
+        run = chance >= sileroThreshold ? run + 1 : 0;
+        longest = Math.max(longest, run);
+      }
+      return { speechMs: chances.filter((chance) => chance >= sileroThreshold).length * chunkMs, runMs: longest * chunkMs };
     } catch (error) {
       deps.log(`Couldn't check the wake word for speech (${reasonOf(error)}), so it was taken.`);
       return null;
@@ -272,7 +291,7 @@ export function createListener(deps: ListenerDeps): Listener {
     }
     const late = (sentBytes / bytesPerSecond) * 1000 - (typeof timestamp === "number" && Number.isFinite(timestamp) ? timestamp : Number.NaN);
     if (!(late >= 0 && late <= lateLimit)) {
-      deps.log(`Heard the wake word, but too late to trust (${Number.isNaN(late) ? "no time given" : late < 0 ? `its time is ${Math.round(-late)} ms ahead of the sound sent` : `${Math.round(late)} ms behind`}), so it was ignored.`);
+      deps.log(`Heard the wake word, but too late to trust (${Number.isNaN(late) ? "no time given" : late < 0 ? `its time is ${Math.round(-late)} ms ahead of the sound sent` : `${Math.round(late)} ms behind`}), so it was ignored.${held() ? " It came while Jarvis was speaking, so a cut-in was lost." : ""}`);
       ignored = { count: ignored.count + 1, behindMs: late >= 0 ? Math.round(late) : null };
       deps.changed();
       return;
@@ -280,8 +299,9 @@ export function createListener(deps: ListenerDeps): Listener {
     const cutIn = held();
     const make = deps.check;
     const woke = heardBytes - soundBytes(late);
-    if (make === undefined || cutIn || hisVoice() || now() - voiceAt < (deps.checkMs ?? checkMs) + late) {
-      takeWake(cutIn, woke);
+    const his = cutIn || hisVoice() || now() - voiceAt < (deps.checkMs ?? checkMs) + late;
+    if (make === undefined || (his && !interruptCheck)) {
+      takeWake(cutIn, woke, late);
       return;
     }
     if (checking) {
@@ -292,12 +312,16 @@ export function createListener(deps: ListenerDeps): Listener {
     const kept = lately.all();
     const end = Math.max(0, kept.length - soundBytes(late));
     const sound = kept.subarray(Math.max(0, end - checkBytes), end);
-    void checkWake(sound, make).then((speechMs) => {
+    void checkWake(sound, make).then((heard) => {
       checking = false;
       if (closed) return;
       const need = deps.checkSpeechMs ?? checkSpeechMs;
-      if (speechMs !== null && speechMs < need) {
-        deps.log(`Heard the wake word, but the speech detector heard only ${Math.round(speechMs)} ms of speech in the ${((deps.checkMs ?? checkMs) / 1000).toFixed(1)} seconds before it, under the ${need} ms a spoken wake word has, so it was taken as a noise, like a cough, and ignored.`);
+      const within = ((deps.checkMs ?? checkMs) / 1000).toFixed(1);
+      const aNoise = heard !== null && (checkRun === undefined ? heard.speechMs < need : heard.runMs < checkRun);
+      if (heard !== null) deps.log(`Checked the ${cutIn ? "cut-in" : "wake word"}: ${Math.round(heard.speechMs)} ms of speech in the ${within} seconds before it, ${Math.round(heard.runMs)} ms in one run in its last second, so it counts as ${aNoise ? "a noise" : "spoken"}.`);
+      if (heard !== null && aNoise) {
+        deps.log(checkRun === undefined ? `Heard the wake word, but the speech detector heard only ${Math.round(heard.speechMs)} ms of speech in the ${within} seconds before it, under the ${need} ms a spoken wake word has, so it was taken as a noise, like a cough, and ignored.` : `Heard the wake word, but the speech detector heard only ${Math.round(heard.runMs)} ms of speech in one run in the second before it, under the ${checkRun} ms it was set to need, so it was taken as a noise, like a cough, and ignored.`);
+        if (cutIn) deps.log("It came while Jarvis was speaking, so he wasn't interrupted.");
         noise++;
         deps.changed();
         return;
@@ -306,7 +330,7 @@ export function createListener(deps: ListenerDeps): Listener {
         deps.log("Heard the wake word, but listening had paused while it was checked, so it was ignored.");
         return;
       }
-      takeWake(held(), woke);
+      takeWake(held(), woke, late);
     });
   };
   const onSpeech = (background: number) => {
@@ -393,7 +417,9 @@ export function createListener(deps: ListenerDeps): Listener {
     sentBytes += whole;
     heardBytes += copy.length;
     if (interrupt === "wake" && hisVoice()) {
-      lately.clear();
+      cleanFrom = heardBytes;
+      if (interruptCheck) lately.push(copy);
+      else lately.clear();
       voiceAt = now();
     } else {
       lately.push(copy);
@@ -488,7 +514,7 @@ export function createListener(deps: ListenerDeps): Listener {
   }
 
   return {
-    view: () => ({ on: true, listening: feeding, held: held(), problem, late: ignored, ...(interrupt === "off" ? {} : { interrupt }), ...(deps.check === undefined ? {} : { noise }) }),
+    view: () => ({ on: true, listening: feeding, held: held(), problem, late: ignored, ...(interrupt === "off" ? {} : { interrupt }), ...(deps.check === undefined ? {} : { noise }), ...(checkRun === undefined ? {} : { noiseRunMs: checkRun }), ...(interruptCheck ? { interruptCheck: true as const } : {}) }),
     tap(by) {
       const follow = by === "follow" ? pendingFollow : null;
       const pressed = by === "button" ? pendingPress : null;
@@ -550,7 +576,11 @@ export function createListener(deps: ListenerDeps): Listener {
     release(by) {
       const was = held();
       holds.delete(by);
-      if (was && !held()) gapUntil = now() + (deps.gapMs ?? gapMs);
+      if (was && !held()) {
+        gapUntil = now() + (deps.gapMs ?? gapMs);
+        if (cutInAt !== null && now() - cutInAt <= (deps.holdMs ?? holdMs)) deps.log(`Jarvis stopped speaking ${Math.round(now() - cutInAt)} ms after the cut-in.`);
+        cutInAt = null;
+      }
       update();
     },
     follow(withinMs, start) {
