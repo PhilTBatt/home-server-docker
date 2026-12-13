@@ -60,3 +60,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-08 JARVIS_PAGE_MOVES: Say "up a level" to go from a page on the wall to its folder, and, with page sets on, "next page" or "previous page" to move along. The trackpad on your phone does the same with a swipe, if WALL_TRACKPAD is on.
 - 2026-12-09: With SETTINGS_FLIP on, your phone's Switches page gathers changes: tap the switches you want, see a warning straight away if one can't start, then Apply makes them all with one restart.
 - 2026-12-09 JARVIS_VOLUMES_SHOWN: The Settings page on your phone shows my three volumes as numbers, and how long ago I sent them, if SETTINGS_GENERAL is on.
+- 2026-12-09: The Settings page on your phone shows your three walks in minutes: home to the station, the change between trains, and train to tram, if SETTINGS_GENERAL is on.

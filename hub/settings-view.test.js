@@ -50,6 +50,19 @@ test("the volume rows pass as numbers with their age, as a default, in quiet mod
   assert.deepEqual(shownGroups(sound(["60, sent 3 minutes ago", "37 (his default), sent 3 minutes ago", "25 in quiet mode, sent just now"]).groups, "quiet").map((one) => one.rows.map((each) => each.id)), [["reminders"]], "a row's number and its words are searched like any other value");
 });
 
+test("the three walks pass as rows of minutes, set or not, with or without the change between trains, and a malformed one is refused", () => {
+  const api = readFileSync(new URL("../api/src/modules/settings/general.ts", import.meta.url), "utf8");
+  const hints = [...api.matchAll(/row\("(walk|train-change|tram-change)", "([^"]+)", [^\n]*?, (?:true|false), "([^"]+)"\)/g)].map(([, id, name, where]) => ({ id, name, where }));
+  assert.deepEqual([...new Set(hints.map((one) => one.id))], ["walk", "train-change", "tram-change"]);
+  assert.equal(hints.length, 7, "three ways the home walk reads, one for the train change and three for the tram");
+  for (const hint of hints) assert.equal(isGeneralPage({ groups: [group([row({ id: hint.id, name: hint.name, value: "12 minutes", where: hint.where })])] }), true, hint.where);
+  const walks = (/** @type {Partial<import("./settings-view.js").GeneralRow>[]} */ rows) => ({ groups: [group([row(), ...rows.map((one) => row({ where: hints[0].where, ...one }))])] });
+  assert.equal(isGeneralPage(walks([{ id: "walk", name: "the walk from home to the station", value: "12 minutes" }, { id: "train-change", name: "the change between trains", value: "3 minutes" }, { id: "tram-change", name: "from the train to the tram", value: "8 minutes (not set)", set: false }])), true);
+  assert.equal(isGeneralPage(walks([{ id: "walk", name: "the walk from home to the station", value: "Not used", set: false }, { id: "tram-change", name: "from the train to the tram", value: "Not used", set: false }])), true);
+  for (const bad of [{ id: "train change", value: "3 minutes" }, { id: "train-change", value: /** @type {any} */ (3) }, { id: "train-change", value: "3 minutes", set: /** @type {any} */ (null) }, { id: "train-change", value: "3 minutes", where: "x".repeat(201) }, { id: "train-change", name: "x".repeat(61), value: "3 minutes" }, { id: "train-change", value: "3 minutes", link: "https://example.com/station" }]) assert.equal(isGeneralPage(walks([bad])), false, JSON.stringify(bad).slice(0, 80));
+  assert.deepEqual(shownGroups(walks([{ id: "walk", name: "the walk from home to the station", value: "12 minutes" }, { id: "tram-change", name: "from the train to the tram", value: "6 minutes", where: hints[5].where }]).groups, "walk").map((one) => one.rows.map((each) => each.id)), [["walk", "tram-change"]], "searching walk finds the home walk and the tram row, whose hint mentions it");
+});
+
 test("search looks in a row's group, name, value and where it's changed, every word having to match", () => {
   assert.equal(queryOf("  Office   DAYS!! "), "office days");
   assert.deepEqual(shownGroups(page().groups, "").map((one) => one.rows.length), [2, 2]);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,9 +9,12 @@ import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import Fastify from "fastify";
 import { createReminders } from "../reminders/reminders.js";
+import { tramAfter } from "../trams/legs.js";
+import { connectionsFor } from "../trains/journeys.js";
+import { leavePlan } from "../trains/leave.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { createJarvisVolumes, volumesNotTaken } from "../wall/jarvis-volumes.js";
-import { generalLinks, generalPage, hiddenPagesOf, keyRows, keysOf, laterWaiting, sentAgo, soundIds, tramChangeOf, volumeWords, volumesNever, volumesOld, walkOf, type GeneralFacts, type GeneralVolumes } from "./general.js";
+import { generalLinks, generalPage, hiddenPagesOf, keyRows, keysOf, laterWaiting, sentAgo, soundIds, trainChangeOf, tramChangeOf, volumeWords, volumesNever, volumesOld, walkOf, type GeneralFacts, type GeneralVolumes } from "./general.js";
 import { hubSettings } from "./registry.js";
 import { generalOff, generalReaders, settingsGuest, settingsRoutes } from "./routes.js";
 
@@ -18,7 +22,7 @@ const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KE
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
-const nothing: GeneralFacts = { switches: null, jarvis: null, his: null, volumes: null, officeDays: null, walk: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} };
+const nothing: GeneralFacts = { switches: null, jarvis: null, his: null, volumes: null, officeDays: null, walk: null, trainChange: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} };
 
 test("a key is only ever set, half set or not set, and the list holds outside services' keys and none of the hub's own tokens or passwords", () => {
   const states = keysOf({ RAIL_DATA_KEY: "sk-real-looking-key", EBAY_CLIENT_ID: "an-id", GOOGLE_CLIENT_ID: "one", GOOGLE_CLIENT_SECRET: "two", STEAM_API_KEY: "   ", NTFY_TOPIC: "a-topic" });
@@ -48,13 +52,13 @@ test("with nothing set every row says so and where to set it, and nothing links 
 });
 
 test("with things set the rows give the values in plain words, counts and never names, and say where each is changed", () => {
-  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_VOLUMES: "on", JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
+  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_VOLUMES: "on", JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
   const rows = page.groups.flatMap((group) => group.rows);
   const row = (id: string) => rows.find((one) => one.id === id);
   assert.deepEqual([row("hub-switches")?.value, row("hub-switches")?.link, row("jarvis-switches")?.value], ["62 on, 140 off", generalLinks.switches, "30 on, 66 off"]);
   assert.deepEqual([row("voice")?.where, row("alarm")?.where, row("reminders")?.where], ['Say "set your volume to 60", or ask "what\'s your volume" to hear it.', 'Say "alarm volume 40", or ask "what\'s your volume" to hear it.', 'Say "set the reminders volume to 30", or ask "what\'s your volume" to hear it.']);
   assert.equal(row("voice")?.value, "Kept by Jarvis, who doesn't tell the hub", "the hub is never told a volume, and the page says so rather than guessing one");
-  assert.deepEqual([row("office-days")?.value, row("walk")?.value, row("tram-change")?.value], ["Tue, Thu and Sat", "12 minutes", "1 minute"]);
+  assert.deepEqual([row("office-days")?.value, row("walk")?.value, row("train-change")?.value, row("tram-change")?.value], ["Tue, Thu and Sat", "12 minutes", "3 minutes", "1 minute"]);
   assert.deepEqual([row("routines")?.value, row("routines")?.set, row("later")?.value, row("later")?.set], ["3 saved, of 20 at most", true, "0 waiting, of 10 at most", false]);
   assert.deepEqual([row("hidden-pages")?.value, row("knows")?.link], ["4 pages", generalLinks.privacy]);
   assert.deepEqual([row("key-rail")?.value, row("key-rail")?.set, row("key-ebay")?.value, row("key-ebay")?.where, row("key-xbox")?.value], ["Set", true, "Half set", "It needs both: EBAY_CLIENT_ID and EBAY_CLIENT_SECRET in api/.env on the server.", "Not set"]);
@@ -80,7 +84,9 @@ test("the tram minutes only show when trams or the timetable have your stops, an
 });
 
 test("the walk only counts while the leave nudge is on, and set for later counts only the ones still waiting", () => {
-  assert.deepEqual([walkOf(undefined), walkOf({ nudge: false, walk: 12 }), walkOf({ nudge: true, walk: 0 }), walkOf({ nudge: true, walk: 12 })], [null, null, null, 12]);
+  assert.deepEqual([walkOf(undefined, false), walkOf({ nudge: false, walk: 12 }, false), walkOf({ nudge: true, walk: 0 }, false), walkOf({ nudge: true, walk: 12 }, true), walkOf({ nudge: true, walk: 12 }, false)], [null, null, null, 12, 12]);
+  assert.deepEqual([walkOf(undefined, true), walkOf({ nudge: false, walk: 0 }, true)], ["unused", "unused"], "a line that's there but doesn't count is said to be not used, never not set");
+  assert.deepEqual([trainChangeOf(true, { walk: 3 }), trainChangeOf(false, { walk: 3 }), trainChangeOf(true, undefined), trainChangeOf(false, undefined)], [3, null, null, null], "the change between trains only counts with trains on and a change station");
   assert.equal(laterWaiting([{ kind: "ask", firedAt: null }, { kind: "ask", firedAt: "2026-12-08T10:00:00.000Z" }, { kind: "reminder", firedAt: null }, { kind: "ask", firedAt: null }]), 2, "one that already ran is kept for a day but isn't waiting");
 });
 
@@ -163,7 +169,7 @@ test("the Settings route checks who's asking for itself: the phone's login and t
   app.addHook("onRequest", async (request) => {
     (request as { caller: string }).caller = who.caller;
   });
-  await app.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: createJarvisSwitches(), guest: () => false });
+  await app.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, trainChange: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: createJarvisSwitches(), guest: () => false });
   for (const caller of ["jarvis", "wall", "deckbuilder", "location", "none"]) {
     who.caller = caller;
     const reply = await app.inject({ url: "/settings/general" });
@@ -253,7 +259,7 @@ test("the Settings route hands the page his volumes with their age from its own 
   const volumes = createJarvisVolumes();
   const app = Fastify();
   app.decorateRequest("caller", "login");
-  await app.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: switches, jarvisVolumes: volumes, guest: () => false, now: () => clock.at });
+  await app.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, trainChange: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: switches, jarvisVolumes: volumes, guest: () => false, now: () => clock.at });
   const sound = async () => (await app.inject({ url: "/settings/general" })).json().groups[1].rows.map((row: { value: string }) => row.value);
   const tellSwitches = () => switches.tell({ switches: { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" } }, clock.at);
   tellSwitches();
@@ -269,8 +275,72 @@ test("the Settings route hands the page his volumes with their age from its own 
   await app.close();
   const without = Fastify();
   without.decorateRequest("caller", "login");
-  await without.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: switches, guest: () => false, now: () => clock.at });
+  await without.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, trainChange: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: switches, guest: () => false, now: () => clock.at });
   tellSwitches();
   assert.equal((await without.inject({ url: "/settings/general" })).json().groups[1].rows[0].value, "Kept by Jarvis, who doesn't tell the hub");
   await without.close();
+});
+
+test("Your day has the three walks, each with a plain name, minutes or not set, and no place: home to the station, the change between trains only when there is one, and train to tram", () => {
+  const day = (facts: Partial<GeneralFacts>) => generalPage({ ...nothing, ...facts }).groups[2].rows.map((row) => [row.id, row.name, row.value, row.set]);
+  assert.deepEqual(day({ walk: 12, trainChange: 3, tramChange: { minutes: 6, given: true } }).slice(1), [["walk", "the walk from home to the station", "12 minutes", true], ["train-change", "the change between trains", "3 minutes", true], ["tram-change", "from the train to the tram", "6 minutes", true]]);
+  assert.deepEqual(day({}).slice(1), [["walk", "the walk from home to the station", "Not set", false], ["tram-change", "from the train to the tram", "Not used", false]], "with no change station there's no row for changing trains at all");
+  assert.deepEqual(day({ walk: "unused", trainChange: 1, tramChange: { minutes: 8, given: false } }).slice(1), [["walk", "the walk from home to the station", "Not used", false], ["train-change", "the change between trains", "1 minute", true], ["tram-change", "from the train to the tram", "8 minutes (not set)", false]]);
+  const where = (facts: Partial<GeneralFacts>, id: string) => generalPage({ ...nothing, ...facts }).groups[2].rows.find((row) => row.id === id)?.where;
+  assert.deepEqual([where({}, "walk"), where({ walk: "unused" }, "walk"), where({ walk: 12 }, "walk")], ["The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_NUDGE on.", "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with LEAVE_NUDGE on.", "The LEAVE_WALK_MINUTES line in api/.env. The hub says leave this long before your train is expected to go, plus any LEAVE_SPARE_MINUTES."]);
+  assert.equal(where({ trainChange: 3 }, "train-change"), "TRAINS_CHANGE_MINUTES in api/.env, for the way in (the way home uses TRAINS_HOME_CHANGE_MINUTES if set). Counted from the board's expected time in to the next train leaving; shorter is tight.");
+  assert.deepEqual([where({ tramChange: { minutes: 6, given: true } }, "tram-change"), where({ tramChange: { minutes: 8, given: false } }, "tram-change"), where({}, "tram-change")], ["The TRAMS_CHANGE_MINUTES line in api/.env. Counted from when the board expects the train in, not from when you're off it, so allow for a slow arrival as well as the walk.", "No TRAMS_CHANGE_MINUTES line in api/.env, so the hub uses its usual number. It counts from when the board expects the train in, so a line of yours should cover a slow arrival and the walk.", "The TRAMS_CHANGE_MINUTES line in api/.env, once TRAMS or TRAM_TIMETABLE is on with your stops."]);
+  const walks: GeneralFacts["walk"][] = [null, "unused", 1, 60];
+  for (const walk of walks) for (const trainChange of [null, 1, 30]) for (const tramChange of [null, { minutes: 30, given: true }, { minutes: 8, given: false }]) for (const row of generalPage({ ...nothing, walk, trainChange, tramChange }).groups[2].rows) assert.ok(/^[a-z][a-z0-9-]{1,39}$/.test(row.id) && row.name.length <= 60 && row.value.length <= 80 && row.where.length > 10 && row.where.length <= 200 && row.link === null && !row.where.includes('"'), `${row.id}: ${row.where.length}`);
+  assert.equal(generalPage({ ...nothing, walk: 12, trainChange: 3, tramChange: { minutes: 6, given: true } }).groups[2].rows.filter((row) => /walk/.test(`${row.name} ${row.where}`)).length >= 2, true, "searching walk finds the home walk and the tram row");
+});
+
+test("each walk's hint says how the hub really counts it: from the board's expected times, with nothing added for a slow arrival", () => {
+  const tram = (leaves: string) => ({ leaves, inMinutes: 0, destination: "Example Quay", platform: null, status: "due" as const, carriages: null });
+  const trams = { from: "Example Square", to: "Example Quay", trams: ["08:15", "08:17", "08:18", "08:25"].map(tram), message: null, updated: null, stale: false };
+  const caught = tramAfter("08:10", trams, 8, 8 * 60);
+  assert.deepEqual([caught?.leaves, caught?.catch, caught?.tight], ["08:18", 8, false], "the tram minutes run from the train's expected time in to the tram leaving, so the 08:17 is seven minutes after an 08:10 arrival and doesn't count");
+  assert.deepEqual([tramAfter("08:10", { ...trams, trams: [tram("08:17")] }, 8, 8 * 60)?.tight, tramAfter("08:12", trams, 8, 8 * 60)?.leaves], [true, "08:25"], "and a train the board expects two minutes later moves the tram on: nothing is allowed for it stopping slowly");
+  const first = { leaves: "07:30", expected: "On time", cancelled: false, bus: false, reason: null, arrives: "08:00", arrivesExpected: "08:02", platform: null };
+  const second = (leaves: string, arrives: string) => ({ leaves, expected: "On time", platform: null, destination: null, arrives, arrivesExpected: "On time", cancelled: false, bus: false, reason: null });
+  const found = connectionsFor(first, [second("08:04", "08:25"), second("08:05", "08:30")], 3, 7 * 60 + 40);
+  assert.deepEqual([found.best?.leaves, found.best?.change, found.tight?.leaves, found.tight?.change], ["08:05", 3, "08:04", 2], "the change between trains runs from the first train's expected time in (08:02, not the timetable's 08:00) to the next one leaving, and under your minutes is tight");
+  assert.deepEqual(leavePlan({ due: "07:14", expected: "07:20", platform: null, cancelled: false }, { walk: 12, spare: 5 }), { leaveAt: 7 * 60 + 3, lastCall: 7 * 60 + 8, departs: 7 * 60 + 20 }, "the walk home to the station is counted back from when the train is expected to go, with the spare minutes on top");
+});
+
+const commute = { TRAINS: "on", RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board/", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "mon,wed", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" };
+const changing = { TRAINS_CHANGE_AT: "CCC", TRAINS_CHANGE_MINUTES: "3", RAIL_ARRIVALS_KEY: "test-arrivals-key", TRAINS_ARRIVALS_URL: "https://api1.raildata.org.uk/test-arrivals/GetArrBoardWithDetails", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board/GetDepartureBoard" };
+const leaving = { LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "5" };
+const tramStops = { TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
+const planning = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End+4" };
+
+test("at the route the three walks come from the real settings, each from its own line: set, not set, not used, and the train change only with trains on and a change station", async () => {
+  const day = async (more: Record<string, string>) => {
+    const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", ...more }) });
+    const reply = await app.inject({ url: "/settings/general", headers: hub });
+    await app.close();
+    assert.equal(reply.statusCode, 200);
+    return (reply.json().groups[2].rows as { id: string; value: string; set: boolean }[]).slice(1).map((row) => [row.id, row.value, row.set]);
+  };
+  assert.deepEqual(await day({ ...commute, ...changing, ...leaving, ...tramStops, TRAMS_CHANGE_MINUTES: "6" }), [["walk", "12 minutes", true], ["train-change", "3 minutes", true], ["tram-change", "6 minutes", true]], "three different numbers, each on its own row");
+  assert.deepEqual(await day({ ...commute, ...changing, ...leaving, ...tramStops }), [["walk", "12 minutes", true], ["train-change", "3 minutes", true], ["tram-change", "8 minutes (not set)", false]], "the hub's usual 8 for the tram is never passed off as a line of yours, whatever the other two are");
+  assert.deepEqual(await day({ ...commute, ...leaving }), [["walk", "12 minutes", true], ["tram-change", "Not used", false]], "trains with no change station: no row for changing trains");
+  assert.deepEqual(await day({ ...changing, TRAINS: "off", TRAIN_ALERTS: "off", LEAVE_WALK_MINUTES: "12", TRAMS_CHANGE_MINUTES: "6" }), [["walk", "Not used", false], ["tram-change", "Not used", false]], "lines that are there but whose features are off: the walk is said to be not used, and the change between trains isn't shown");
+  assert.deepEqual(await day({ ...commute, ...changing }), [["walk", "Not set", false], ["train-change", "3 minutes", true], ["tram-change", "Not used", false]], "no leave nudge and no line: not set");
+  assert.deepEqual(await day({ ...commute, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "5" }), [["walk", "Not used", false], ["tram-change", "Not used", false]], "the leave nudge off with its lines still there");
+});
+
+test("no station, stop or place's name is ever on the Settings page, and the walk from the tram stop to work isn't shown: only minutes and set or not", async () => {
+  const env = { ...fewest, SETTINGS_GENERAL: "on", ...commute, ...changing, ...leaving, ...tramStops, TRAMS_CHANGE_MINUTES: "6", ...planning };
+  const config = readConfig(env);
+  assert.deepEqual([config.trains.from, config.trains.to, config.trains.journey?.at, config.tramTimetable?.out?.from, config.tramTimetable?.out?.to, config.leavePlan?.places.map((place) => [place.name, place.stop, place.walk])], ["AAA", "BBB", "CCC", "Example Square", "Example Quay", [["Work", "Far End", 4]]], "the names are really in the hub's settings");
+  const app = await buildApp({ logger: false, config });
+  const reply = await app.inject({ url: "/settings/general", cookies: phone });
+  await app.close();
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual((reply.json().groups[2].rows as { id: string; value: string }[]).map((row) => [row.id, row.value]), [["office-days", "Not set"], ["walk", "12 minutes"], ["train-change", "3 minutes"], ["tram-change", "6 minutes"]]);
+  for (const name of ["AAA", "BBB", "CCC", "Example", "Square", "Quay", "Work", "Far End", "07:14", "test-rail-key", "test-arrivals-key", "raildata"]) assert.ok(!reply.body.includes(name), name);
+  assert.doesNotMatch(reply.body, /\b[45] minutes?\b/, "neither the spare minutes nor the walk from the tram stop to work has a row");
+  const source = readFileSync(new URL("../../../src/modules/settings/general.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /\.from\b|\.to\b|\.at\b|\.stop\b|places|station:|stop:/, "general.ts is never handed a station, a stop or a place to begin with");
 });

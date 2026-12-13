@@ -49,7 +49,8 @@ export type GeneralFacts = {
   his: Readonly<Record<string, string>> | null;
   volumes: GeneralVolumes | null;
   officeDays: readonly string[] | null;
-  walk: number | null;
+  walk: number | "unused" | null;
+  trainChange: number | null;
   tramChange: { minutes: number; given: boolean } | null;
   routines: { saved: number; most: number } | null;
   later: { waiting: number; most: number } | null;
@@ -67,8 +68,13 @@ export function hiddenPagesOf(wall: boolean, modes: boolean, listed: number): nu
   return wall && modes ? listed : null;
 }
 
-export function walkOf(leave: { nudge: boolean; walk: number } | undefined): number | null {
-  return leave?.nudge === true && leave.walk > 0 ? leave.walk : null;
+export function walkOf(leave: { nudge: boolean; walk: number } | undefined, given: boolean): number | "unused" | null {
+  if (leave?.nudge === true && leave.walk > 0) return leave.walk;
+  return given ? "unused" : null;
+}
+
+export function trainChangeOf(trains: boolean, journey: { walk: number } | undefined): number | null {
+  return trains && journey !== undefined ? journey.walk : null;
 }
 
 export function laterWaiting(reminders: readonly { kind: string; firedAt: unknown }[]): number {
@@ -144,12 +150,17 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
         facts.officeDays === null
           ? row("office-days", "office days", "Not set", false, "The OFFICE_DAYS line in api/.env on the server, like tue,thu.")
           : row("office-days", "office days", listed(facts.officeDays.map((day) => dayNames[day] ?? day)), true, `The OFFICE_DAYS line in api/.env on the server.${officeSay}`),
-        facts.walk === null ? row("walk", "the walk to the station", "Not set", false, "The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_NUDGE on.") : row("walk", "the walk to the station", minutes(facts.walk), true, "The LEAVE_WALK_MINUTES line in api/.env on the server."),
+        facts.walk === null
+          ? row("walk", "the walk from home to the station", "Not set", false, "The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_NUDGE on.")
+          : facts.walk === "unused"
+            ? row("walk", "the walk from home to the station", "Not used", false, "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with LEAVE_NUDGE on.")
+            : row("walk", "the walk from home to the station", minutes(facts.walk), true, "The LEAVE_WALK_MINUTES line in api/.env. The hub says leave this long before your train is expected to go, plus any LEAVE_SPARE_MINUTES."),
+        ...(facts.trainChange === null ? [] : [row("train-change", "the change between trains", minutes(facts.trainChange), true, "TRAINS_CHANGE_MINUTES in api/.env, for the way in (the way home uses TRAINS_HOME_CHANGE_MINUTES if set). Counted from the board's expected time in to the next train leaving; shorter is tight.")]),
         facts.tramChange === null
           ? row("tram-change", "from the train to the tram", "Not used", false, "The TRAMS_CHANGE_MINUTES line in api/.env, once TRAMS or TRAM_TIMETABLE is on with your stops.")
           : facts.tramChange.given
-            ? row("tram-change", "from the train to the tram", minutes(facts.tramChange.minutes), true, "The TRAMS_CHANGE_MINUTES line in api/.env on the server.")
-            : row("tram-change", "from the train to the tram", `${minutes(facts.tramChange.minutes)} (not set)`, false, "There's no TRAMS_CHANGE_MINUTES line in api/.env, so the hub uses its usual number."),
+            ? row("tram-change", "from the train to the tram", minutes(facts.tramChange.minutes), true, "The TRAMS_CHANGE_MINUTES line in api/.env. Counted from when the board expects the train in, not from when you're off it, so allow for a slow arrival as well as the walk.")
+            : row("tram-change", "from the train to the tram", `${minutes(facts.tramChange.minutes)} (not set)`, false, "No TRAMS_CHANGE_MINUTES line in api/.env, so the hub uses its usual number. It counts from when the board expects the train in, so a line of yours should cover a slow arrival and the walk."),
       ],
     },
     {

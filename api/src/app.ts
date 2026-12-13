@@ -226,7 +226,7 @@ import { sharedStore } from "./modules/shared/privacy.js";
 import { sharedRoutes } from "./modules/shared/routes.js";
 import { startCheck } from "./modules/settings/check.js";
 import { ownOrigins } from "./modules/settings/flip.js";
-import { hiddenPagesOf, laterWaiting, tramChangeOf, walkOf } from "./modules/settings/general.js";
+import { hiddenPagesOf, laterWaiting, trainChangeOf, tramChangeOf, walkOf } from "./modules/settings/general.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
 import { createShared, type Shared } from "./modules/shared/shared.js";
 import { roadmapRoutes } from "./modules/roadmap/routes.js";
@@ -883,13 +883,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   if (options.config.wall.looking === true) app.register(looking, { prefix: "/wall", features: options.config.features, desk, guest: () => guestNow(), privatePages: options.config.wall.privatePages });
   const generalKeys = options.config.settingsGeneral?.keys;
-  const generalLines = options.config.settingsGeneral?.lines ?? { tramChange: false };
+  const generalLines = options.config.settingsGeneral?.lines ?? { tramChange: false, walk: false };
   const generalFacts =
     generalKeys === undefined
       ? undefined
       : async () => ({
           officeDays: options.config.officeDays?.days ?? null,
-          walk: walkOf(options.config.leave),
+          walk: walkOf(options.config.leave, generalLines.walk),
+          trainChange: trainChangeOf(features.trains, options.config.trains.journey),
           tramChange: tramChangeOf(options.config.trams, options.config.tramTimetable, generalLines.tramChange),
           routines: routinesStore === undefined ? null : { saved: (await routinesStore.view()).routines.length, most: mostRoutines },
           later: options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined ? { waiting: laterWaiting(options.reminders.list()), most: mostLater } : null,
