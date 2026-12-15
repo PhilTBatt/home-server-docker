@@ -68,7 +68,7 @@ test("every setting on the list has a rule for the phone: the 23 keep theirs, th
     assert.equal(hubSettings.find((entry) => entry.key === switchKeys[feature])?.phone, way === "never" ? "desk" : way, `${switchKeys[feature]} says the same in both lists`);
   }
   const rule = (key: string) => hubSettings.find((entry) => entry.key === key)?.phone;
-  for (const key of ["CHORES", "SWITCHES", "SETTINGS", "SETTINGS_FLIP", "LOGIN_GUARD", "LOGIN_SESSIONS", "LOCKDOWN", "LOCKDOWN_SUGGEST", "LOCKDOWN_CONFIRM", "PRIVACY", "PRIVACY_FORGET", "DEALS_AI", "LAB", "MCP_HIDE_OFF"]) assert.equal(rule(key), "desk", key);
+  for (const key of ["CHORES", "SWITCHES", "SETTINGS", "SETTINGS_FLIP", "LOGIN_GUARD", "LOGIN_SESSIONS", "LOCKDOWN", "LOCKDOWN_SUGGEST", "LOCKDOWN_CONFIRM", "PRIVACY", "PRIVACY_FORGET", "DEALS_AI", "LAB", "MCP_HIDE_OFF", "MCP_HEARING"]) assert.equal(rule(key), "desk", key);
   for (const key of ["BACKUP_EXPECTED", "BACKUP_DRILL", "MEMORY_WATCH", "SPEND", "SECURITY_UPDATES"]) assert.equal(rule(key), "desk", `${key}: switching it off silences a warning, and the question would have said nothing`);
   for (const key of ["STATION_BOARDS", "WALL_VOICE", "WALL_LOOKUPS", "MUSIC_BARS", "DIAGNOSTICS", "CONNECTIONS", "LIBRARY_PLAY", "NOTIFY_BATCH"]) assert.equal(rule(key), "off-only", `${key}: switched on it adds a route, a tool, kept text or calls outside, so it's more than a display toggle`);
   for (const entry of hubSettings.filter((one) => one.words !== undefined || one.needed === true)) assert.equal(entry.phone, "desk", `${entry.key} isn't on or off, or has no default, so the phone never changes it`);

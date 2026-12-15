@@ -13,6 +13,7 @@ cat > "$work/bin/docker" <<'FAKE'
 printf '%s\n' "$@" > "$DOCKER_ARGS"
 printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_HIDE_OFF=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\nMCP_PAGES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_HIDE_OFF-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" "${MCP_PAGES-unset}" > "$DOCKER_ENV"
 printf 'API_TOKEN=%s\n' "$API_TOKEN" >> "$DOCKER_ENV"
+printf 'MCP_HEARING=%s\n' "${MCP_HEARING-unset}" >> "$DOCKER_ENV"
 FAKE
 chmod +x "$work/bin/docker"
 export DOCKER_ARGS="$work/args" DOCKER_ENV="$work/env"
@@ -133,6 +134,34 @@ mcp_service=$(awk '/^[^ \t\r#]/ {top = $0} top == "services:" && /^  mcp:$/ {on=
 check "Docker keeps no log of what the MCP server sends Claude Code: the log driver is none" "    logging:
       driver: none" "$(grep -A1 '^    logging:$' <<< "$mcp_service")"
 check "and that is the only logging setting the MCP service has" "1 1" "$(grep -c 'logging' <<< "$mcp_service") $(grep -c 'driver' <<< "$mcp_service")"
+printf 'API_TOKEN=test-token\n' > "$work/repo/api/.env"
+mkdir -p "$work/repo/jarvis-logs/hearing" "$work/repo/jarvis/data/chats"
+run > /dev/null
+check "without MCP_HEARING=on, nothing of jarvis-logs is mounted and the setting isn't passed, so the command is the one it always was" "MCP_HEARING=unset|0|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'jarvis' "$DOCKER_ARGS")|$(grep -c 'MCP_HEARING' "$DOCKER_ARGS")"
+printf 'API_TOKEN=test-token\nMCP_HEARING=on\n' > "$work/repo/api/.env"
+run read-only > /dev/null
+check "with MCP_HEARING=on, only the numbers folder is mounted, read-only at /hearing, never jarvis-logs itself, where the file with words is, and nothing of jarvis/" "MCP_HEARING=on|$work/repo/jarvis-logs/hearing:/hearing:ro|1|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep 'jarvis' "$DOCKER_ARGS")|$(grep -cx 'MCP_HEARING' "$DOCKER_ARGS")|$(grep -c 'jarvis/' "$DOCKER_ARGS")"
+check "with -v, before the service, which is still last" "-v|mcp" "$(grep -B1 'jarvis' "$DOCKER_ARGS" | head -n 1)|$(tail -n 1 "$DOCKER_ARGS")"
+ln -s "$work/repo" "$work/linked-repo"
+(PATH="$work/bin:$PATH" bash "$work/linked-repo/host/hub-mcp.sh" < /dev/null > /dev/null 2>&1)
+check "the folder is looked up once and mounted by the path it really has, so the mount is the folder that was checked even when the repo was reached through a link" "$work/repo/jarvis-logs/hearing:/hearing:ro" "$(grep 'jarvis' "$DOCKER_ARGS")"
+printf 'API_TOKEN=test-token\nMCP_HEARING=on # soon\nXMCP_HEARING=on\nMCP_HEARING=yes\n' > "$work/repo/api/.env"
+run > /dev/null
+check "only the exact line MCP_HEARING=on counts" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'jarvis' "$DOCKER_ARGS")"
+printf 'API_TOKEN=test-token\nMCP_HEARING=on\n' > "$work/repo/api/.env"
+rmdir "$work/repo/jarvis-logs/hearing"
+run > /dev/null
+check "with no numbers folder yet nothing is mounted, so Docker never makes one as root, and the tool isn't offered" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'jarvis' "$DOCKER_ARGS")"
+ln -s ../jarvis/data/chats "$work/repo/jarvis-logs/hearing"
+run > /dev/null
+check "a numbers folder that's a link, here to the saved chats, is never mounted" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'jarvis' "$DOCKER_ARGS")"
+rm "$work/repo/jarvis-logs/hearing"
+mkdir -p "$work/elsewhere/hearing"
+mv "$work/repo/jarvis-logs" "$work/repo/jarvis-logs-real"
+ln -s "$work/elsewhere" "$work/repo/jarvis-logs"
+run > /dev/null
+check "nor one reached through a jarvis-logs folder that's a link" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'hearing' "$DOCKER_ARGS")"
+rm "$work/repo/jarvis-logs"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

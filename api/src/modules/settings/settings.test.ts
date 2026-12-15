@@ -19,7 +19,7 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
 const src = join(import.meta.dirname, "..", "..", "..", "src");
 
-const readByOthers = ["MCP_HIDE_OFF"];
+const readByOthers = ["MCP_HIDE_OFF", "MCP_HEARING"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? sources(join(dir, one.name)) : one.name.endsWith(".ts") && !one.name.endsWith(".test.ts") ? [join(dir, one.name)] : []));

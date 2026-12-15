@@ -226,6 +226,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MEDIA_REQUESTS", name: "requesting a film or show from the hub", category: "media", phone: "off-only" },
   { key: "MCP_PLACES", name: "letting Claude Code see your places", category: "safety", phone: "off-only" },
   { key: "MCP_HIDE_OFF", name: "hiding switched-off tools from Claude Code", category: "building", phone: "desk" },
+  { key: "MCP_HEARING", name: "letting Claude Code read the hearing numbers", category: "safety", phone: "desk" },
   { key: "TRAIN_EXPLORER_STANDIN", name: "made-up trains for trying the explorer", category: "lab", phone: "desk" },
   { key: "LOCATION_HOME", name: "noticing when your phone is home", category: "house", phone: "off-only" },
   { key: "DISRUPTIONS_SOURCE", name: "where train disruptions come from", category: "commute", words: ["board", "feed", "both"], unset: "board", phone: "desk" },

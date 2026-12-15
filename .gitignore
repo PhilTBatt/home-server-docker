@@ -20,6 +20,7 @@ mcp/dist/
 jarvis/node_modules/
 jarvis/dist/
 jarvis/data/
+jarvis-logs/
 piper/voices/
 whisper/models/
 ears/node_modules/

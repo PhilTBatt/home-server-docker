@@ -3,6 +3,7 @@ import * as z from "zod";
 import { ApiReplied, type ApiDelete, type ApiGet, type ApiPost } from "./api.js";
 import { asText } from "./as-text.js";
 import { withPictures } from "./pictures.js";
+import { hearingTool, readHearing } from "./hearing.js";
 import { registerSpotifyActions, registerSpotifyReads } from "./spotify-tools.js";
 import { registerStationTools } from "./station-tools.js";
 import { registerPinActions, registerPinRead } from "./pin-tools.js";
@@ -1015,16 +1016,22 @@ function hiddenOff(server: McpServer, hidden: ReadonlySet<string>): void {
   server.registerTool = shown as unknown as typeof server.registerTool;
 }
 
-export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean };
+export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; hearingFolder?: string };
 
 export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, options: ServerOptions = {}): McpServer {
-  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, hidden, mapMarks = false, morning = false } = options;
+  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, hidden, mapMarks = false, morning = false, hearingFolder } = options;
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (only !== undefined) onlyTools(server, only);
   if (hidden !== undefined) hiddenOff(server, hidden);
   if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
+  }
+  if (hearingFolder !== undefined) {
+    server.registerTool(hearingTool.name, { description: hearingTool.description }, async () => {
+      const told = await readHearing(hearingFolder);
+      return "refused" in told ? { content: [{ type: "text" as const, text: told.refused }], isError: true } : asText(told);
+    });
   }
   server.registerTool(
     "get_catch_up",

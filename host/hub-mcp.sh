@@ -40,4 +40,10 @@ if [ "$canvas" = on ] && grep -qx 'CANVAS_PAGES=on' api/.env; then pages=on; fi
 mount=()
 if [ "$pictures" = on ] && [ -d wall-images ] && [ ! -L wall-images ]; then mount=(-v "$PWD/wall-images:/wall-images:ro"); fi
 
-API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" MCP_HIDE_OFF="$hideoff" MCP_CANVAS="$canvas" MCP_PICTURES="$pictures" MCP_PAGES="$pages" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_HIDE_OFF -e MCP_CANVAS -e MCP_PICTURES -e MCP_PAGES "${mount[@]}" mcp
+hearing=()
+if grep -qx 'MCP_HEARING=on' api/.env && hearing_dir=$(readlink -e jarvis-logs/hearing) && [ "$hearing_dir" = "$(pwd -P)/jarvis-logs/hearing" ] && [ -d "$hearing_dir" ]; then
+  export MCP_HEARING=on
+  hearing=(-e MCP_HEARING -v "$hearing_dir:/hearing:ro")
+fi
+
+API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" MCP_HIDE_OFF="$hideoff" MCP_CANVAS="$canvas" MCP_PICTURES="$pictures" MCP_PAGES="$pages" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_HIDE_OFF -e MCP_CANVAS -e MCP_PICTURES -e MCP_PAGES "${mount[@]}" "${hearing[@]}" mcp

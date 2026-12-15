@@ -1,0 +1,47 @@
+# 0244. The log collector, and hearing numbers Claude Code can read
+
+- Date: 2026-12-14
+- Status: proposed
+
+## Context
+On 13 Dec Phil ran a one-off script that gathered Jarvis's hearing settings, ears's wake report and log, Jarvis's window and two of his logs into one file, so a later chat could work out why he kept waking to coughs and the TV. He wants that as a permanent command, with the choice of leaving the spoken words out, and he wants Claude Code on the server to be able to look at the numbers without a file being uploaded. Two things are new and need a decision: a file that holds spoken words when asked to, kept until the next run writes over it, and a new thing Claude Code can read. A third shapes how it's built: Jarvis's container is lent all of `jarvis/` read-write, runs as the same user as Phil (uid 1000) and runs Claude, which reads outside text, so anything in `jarvis/data` can be changed by it at any moment, including between a check and a read.
+
+## Options considered
+What the command writes by default:
+- Without words unless `--words` is given: chosen. The safe form is the one you get by typing the least. Without words it has the settings, the wake report, ears's log, the saved counts and the answers log, none of which hold what was said. With `--words` it adds Jarvis's window, the can't-do list and the saved chat's user lines, and the file's second line says which kind it is. Because Jarvis's container can write anything into the answers log, its last lines are in the file without words only rewritten from the log's own keys, each value a number, true or false, or one of the few fixed words the log uses (chat ids, model, persona, sign-in and version left out), with a count of what was left out; as written, they come only with `--words`.
+- With words unless told otherwise, as the one-off was: not chosen. The file is meant to be carried to another machine and pasted into a chat.
+
+Which settings are shown:
+- Only ears's own (`EARS_…` in `ears/.env`) and Jarvis's hearing ones (the wall's "Talking to him" list, in `jarvis/.env`), each only when its value is `on`, `off`, a number, hours, or one of a few fixed words: chosen. A name with TOKEN, KEY, SECRET or PASSWORD in it isn't even named. Any other value is shown as "set, to something not shown", so a voiceprint's name, an address or a path never leaves the file it's in.
+- Every value that looks like a short word: not chosen. A short lower-case word can be a person's name.
+
+Where the two files go:
+- A git-ignored folder of their own beside `jarvis/`, `jarvis-logs/`, made mode 700 by the script, the files mode 600 and put in place with `mv -T`: chosen. Jarvis's container isn't lent it, so it can neither read the file with words (as the same user, it could read a mode-600 file it can see) nor swap the folder for a link to make the script write elsewhere.
+- `jarvis/data`, as first built: not chosen. A fresh review showed the container could swap the numbers folder for a link, so the script changed another folder's mode and wrote outside `jarvis/`, and that it could read the result.
+
+How `jarvis/data` is read:
+- Never by the host script: `node` in a throwaway container, lent only `jarvis/data` and its own script, read-only, with no network, no log, a memory cap and a time limit, opening each file and folder once with `O_NOFOLLOW`, checking the open handle is a plain file, capping the bytes, listing folders with `readdir`, and refusing a lent folder whose device and inode aren't the ones the host saw: chosen. A link swapped in at any moment is refused, and one that got past would point inside the container, where Phil's files aren't.
+- Checks on the host (`[ -L ]`, then `tail` or `<` on the same path), as first built: not chosen. They can be raced: the review got a line of `api/.env` into the file without words in 6 runs of 60, and a FIFO or `/dev/zero` swapped in made `tail` wait or grow for ever; a folder name with a line break also made the host's `find | sort | cut` read a file outside the repo.
+- Lending the container all of `jarvis/` read-only, so the swap of `jarvis/data` itself needs no device and inode check: not chosen. It would also lend Jarvis's `.env`, which nothing here needs.
+
+`jarvis/.env`, which that container can also write, is read on the host only in bounded reads, each at most its first 64 KB and 5 seconds (as `host/ears.sh` reads every setting), and the wake report runs with a time limit, so a FIFO or a link to a device there can't hang the command or fill the memory. A memory cap (`ulimit -v`) on the wake report was considered and not used: it also caps the `docker` command the report runs, which here failed to start under 1 GB and used 1.8 GB of address space waiting for an answer.
+
+Everything the file says, from logs, the window, the can't-do list or chats, goes through the same container's cleaner, which uses a copy of the API's own `unseenCharacters`, checked letter for letter by the API's suite.
+
+How Claude Code reads the numbers:
+- A second, numbers-only file in a folder of its own (`jarvis-logs/hearing/numbers.txt`), mounted read-only into the MCP container only when `MCP_HEARING=on` is in `api/.env`, and read by a tool that checks every line against a fixed shape: chosen. It adds the least access: one folder holding one file of numbers, read-only, to a container that already runs with the hub's token. The words file is never in that folder, so the container can't see it even if the tool were wrong. `host/hub-mcp.sh` looks the folder up once with `readlink -e`, mounts it only if no link is on the way, and mounts it by that path. The switch is in the hub's settings registry as a desk switch, since it lets Claude Code read something new.
+- Mount `jarvis/data`, `jarvis-logs` or the one file Phil downloads: not chosen. That folder holds the saved chats, and the download file holds words when `--words` is used; a check inside the tool would then be the only thing between Claude Code and them.
+- A hub API route that serves the numbers: not chosen. The API container can see neither `jarvis/data` nor `ears/report`, so it would need a new mount in the compose file, and the numbers would then be on the network for every holder of a token or a login, which is more access than a file mount.
+- No tool; upload the file each time: not chosen, since not uploading is what was asked for.
+
+Where the summary of the answers log is worked out:
+- In the same `node` container, from the pinned image the deal scripts already use: chosen. The log is JSON, which `awk` reads badly, and no package is added.
+
+## Decision
+`bash host/jarvis-logs.sh [hours] [--words]` writes `jarvis-logs/logs-for-claude.txt` (mode 600 in a mode-700 folder outside `jarvis/`, git-ignored, written over each run, never through a link) and prints the `scp` line to fetch it, and writes the numbers-only part to `jarvis-logs/hearing/numbers.txt`. It reads nothing in `jarvis/data` itself: a throwaway `node` container does, as above, and cleans every line of the file. With `MCP_HEARING=on` in `api/.env`, `bash host/hub-mcp.sh` mounts that one folder read-only and Claude Code gets `get_hearing_numbers`, which returns only lines that fit its fixed shapes and counts the rest as dropped. Jarvis's own copy of the MCP server never has the tool.
+
+## Confidence and the case against
+Fairly confident about the default and the mount; less about writing two files when one was asked for. The strongest case against: the brief said one file, and a second file is one more thing in `jarvis-logs` to remember exists. It's there because the only other ways to give Claude Code the numbers were to let its container see a file that sometimes holds words, or to open a route on the hub. The case against the words form at all is that a file of what was said in the room now sits on disk until the next run; it is there only when Phil asks for it by name, only he can read it, and running the command again without `--words` writes over it. Ears's log and the wake report can hold a voiceprint's short name unless `EARS_VOICE_QUIET_LOG=on`, so the file without words is without spoken words, not without any name; the numbers file has neither.
+
+## Consequences
+A later chat can be given one file and see settings, counts, timings and, if asked for, what Whisper made of the room. Claude Code on the server can read hearing numbers by itself once `MCP_HEARING=on`, which is a new read for it: the numbers show when the room was spoken in and how often, so the switch is off by default. The file with words is personal data kept until overwritten and isn't on the hub's list of stores it can forget; `rm jarvis-logs/logs-for-claude.txt` removes it. The nightly backup takes `jarvis-logs/` with the rest of `~/docker`, as it took `jarvis/data`, so a backup made while the file had words keeps them until restic forgets that backup; leaving `jarvis-logs/` out of the backup is a one-line change Phil can make. Each read in a container is a container start, three a run without words and five with them; how long each takes on the server wasn't measured. The device and inode check relies on a bind mount showing the same numbers inside the container as outside, which is how Linux works but wasn't tried on the server here; if it ever differed, every read would say `jarvis/data` changed, and nothing would be read. Adding a new kind of line to the numbers file means adding its shape in `mcp/src/hearing.ts` too, or the tool drops it.
