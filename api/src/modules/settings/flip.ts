@@ -49,6 +49,7 @@ export const flipRequestBad = { error: "The page's request id has to be 32 chara
 export const flipRequestReused = { error: "That request id was already used for other changes, so nothing was changed" };
 export const flipRequestsKept = 8;
 export const flipRequestMs = 10 * 60_000;
+export const flipRepeatRounds = 2;
 
 export function flipRequestOf(headers: Readonly<Record<string, unknown>>): string | null | undefined {
   const given = headers[flipRequestHeader];

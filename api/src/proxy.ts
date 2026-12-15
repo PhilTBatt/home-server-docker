@@ -4,12 +4,14 @@ import { isIPv4 } from "node:net";
 export const proxyFreshMs = 5_000;
 export const proxyLookupMs = 1_000;
 export const proxyWarnMs = 60_000;
+export const proxyStuckMs = 60_000;
 export const forwardedHeaders = ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"] as const;
 export const proxyFound = "the proxy's address was looked up";
 export const proxyNotFound = "TRUSTED_PROXY's name has no address, so nothing is trusted as the proxy: with LOGIN_GUARD on, logins are refused as plain http until it has one";
 export const proxyIgnored = "forwarded headers from an address that isn't the proxy's were ignored";
+export const proxyGivenUp = "a look-up of TRUSTED_PROXY's name still hadn't answered after a minute, so it's no longer waited on and one new look-up was started";
 
-export type ProxyFacts = { addresses: number } | { ignored: number };
+export type ProxyFacts = { addresses: number } | { ignored: number } | { givenUp: number };
 export type ProxyLookup = (name: string) => Promise<string[]>;
 export type ProxyTrust = {
   trusts(address: string | undefined): boolean;
@@ -38,6 +40,8 @@ export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; 
   let ignored = 0;
   let warnedAt: number | null = null;
   let unsettled: Promise<void> = Promise.resolve();
+  let unsettledFrom: { at: number } | null = null;
+  let givenUp = 0;
 
   async function look(): Promise<void> {
     let found: string[] = [];
@@ -47,12 +51,17 @@ export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; 
         timer = setTimeout(() => reject(new Error("too slow")), waitMs);
         timer.unref();
       });
-      await Promise.race([unsettled, late]);
+      if (unsettledFrom !== null && now() - unsettledFrom.at >= proxyStuckMs) {
+        givenUp++;
+        log("warn", { givenUp }, proxyGivenUp);
+      } else await Promise.race([unsettled, late]);
       const answer = find(options.name);
-      unsettled = answer.then(
-        () => undefined,
-        () => undefined,
-      );
+      const asked = { at: now() };
+      unsettledFrom = asked;
+      const settle = () => {
+        if (unsettledFrom === asked) unsettledFrom = null;
+      };
+      unsettled = answer.then(settle, settle);
       found = (await Promise.race([answer, late])).map(plainAddress);
     } catch {
       found = [];

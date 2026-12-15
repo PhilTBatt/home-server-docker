@@ -194,6 +194,36 @@ test("the map counts its rooms and placed devices, and forgetting it empties the
   assert.deepEqual(await flaky.kept(), { rooms: 1, placed: 0 });
 });
 
+test("a Forget asked while a device's place is still being saved waits its turn in the module's queue, so the old plan is never written back after it", async () => {
+  const { dir } = await made();
+  const file = join(dir, "held.json");
+  const logs: HouseMapFacts[] = [];
+  let reached: () => void = () => undefined;
+  let release: () => void = () => undefined;
+  const atSave = new Promise<void>((resolve) => (reached = resolve));
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let saves = 0;
+  const save = async (path: string, text: string) => {
+    if (saves++ === 0) {
+      reached();
+      await held;
+    }
+    await writeFile(path, text);
+  };
+  const map = createHouseMap({ file, devices: { page: async () => devicesOf([device("aaaaaaaaaaa1", "TV", true)]) }, save, log: (facts) => logs.push(facts) });
+  const placing = map.place("aaaaaaaaaaa1", { x: 3, y: 4 });
+  await atSave;
+  const forgetting = map.forget();
+  const early = await Promise.race([forgetting.then(() => "forgotten"), new Promise((resolve) => setTimeout(() => resolve("waiting"), 50))]);
+  assert.equal(early, "waiting", "the Forget doesn't start while the save before it is still being written");
+  release();
+  assert.deepEqual(await Promise.all([placing, forgetting]), ["ok", "ok"]);
+  assert.equal(saves, 2);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { rooms: [], placed: {} });
+  assert.deepEqual(await map.kept(), { rooms: 0, placed: 0 });
+  assert.deepEqual(logs, [{ event: "placed", placed: 1 }, { event: "forgotten", rooms: 0, placed: 1 }], "and it counts the device that save placed");
+});
+
 test("the house map is on what the hub knows about me: rooms and placed devices counted as items, the file's size, no dates, and Forget empties it", async () => {
   const { file, map } = await made();
   const store = houseMapStore(map, file);

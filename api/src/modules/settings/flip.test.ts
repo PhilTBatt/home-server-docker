@@ -11,7 +11,7 @@ import { choresFor } from "../chores/setup.js";
 import { createModes } from "../modes/modes.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { notSwitches, problemOf, settingNames, startCheck, startProblems, type CheckAnswer } from "./check.js";
-import { applyByPage, choreByPage, choreOnByHand, choreSwitchesOn, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, flipWontStart, fromOwnPage, hubOrigin, noTapChoice, noTapDesk, noTapNever, noTapOffOnly, noTapUnread, noTapWhy, offOnlyWarning, ownOrigins, phoneKeys, phoneTap, switchState, tapFor, createFlipRepeats, flipRequestBad, flipRequestHeader, flipRequestMs, flipRequestOf, flipRequestReused, flipRequestsKept } from "./flip.js";
+import { applyByPage, choreByPage, choreOnByHand, choreSwitchesOn, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, flipWontStart, fromOwnPage, hubOrigin, noTapChoice, noTapDesk, noTapNever, noTapOffOnly, noTapUnread, noTapWhy, offOnlyWarning, ownOrigins, phoneKeys, phoneTap, switchState, tapFor, createFlipRepeats, flipRepeatRounds, flipRequestBad, flipRequestHeader, flipRequestMs, flipRequestOf, flipRequestReused, flipRequestsKept, type FlipRepeats } from "./flip.js";
 import { hubSettings } from "./registry.js";
 import { settingsRoutes } from "./routes.js";
 import { settingsPage, type SettingRow } from "./page.js";
@@ -639,6 +639,9 @@ test("a repeat of the same request with the same id gets the first one's answer 
   const again = await flip(one("REMINDERS", true), mine);
   assert.deepEqual([again.statusCode, again.body], [200, first.body], "byte for byte the first answer");
   assert.deepEqual(await waiting(), ["0000000000000000.job"], "and no second chore");
+  const fromHub = await flip(one("REMINDERS", true), { headers: { ...hub, ...id } });
+  assert.deepEqual([fromHub.statusCode, fromHub.json()], [409, { error: "A chore is already waiting for the runner to pick it up" }], "the same id from the hub's token isn't the login's request: it's checked from the start and never gets the login's answer");
+  assert.deepEqual(await waiting(), ["0000000000000000.job"]);
   const other = await flip(one("ALERTS", false), mine);
   assert.deepEqual([other.statusCode, other.json()], [400, flipRequestReused], "the same id with other changes is refused");
   const bare = await flip(one("REMINDERS", true));
@@ -721,4 +724,29 @@ test("two of the same request at once start one apply and both get its answer; o
   assert.equal(lines.filter((line) => line.includes("came again")).length, 3);
   assert.match(lines.find((line) => line.includes("came again")) ?? "", /"flip":\{"repeat":true,"caller":"hub","id":"00000000000000aa"\}/);
   await app.close();
+});
+
+test("a copy waits for at most two earlier answers, so kept answers that keep saying the first started nothing can't hold the route: it's checked from the start, as after a refusal, and an id used for other changes is still refused", async () => {
+  assert.equal(flipRepeatRounds, 2);
+  const config = readConfig(fewest);
+  let applies = 0;
+  const chores = { request: async () => ({ refused: "no", status: 409 as const }), result: async () => null, latest: async () => null, apply: async () => (applies++, { id: "00000000000000dd", job: applyJob, requestedAt: "2026-01-01T00:00:00.000Z" }) };
+  const tried = async (answers: (Promise<null> | "other")[]) => {
+    let finds = 0;
+    let kept = 0;
+    const repeats: FlipRepeats<{ id: string; job: string; requestedAt: string }> = { find: () => answers[Math.min(finds++, answers.length - 1)], keep: () => void kept++, size: () => 1 };
+    const app = Fastify();
+    app.decorateRequest("caller", "hub");
+    await app.register(settingsRoutes, { prefix: "/settings", seen: config.settings?.seen, flip: true, features: config.features, jarvisSwitches: createJarvisSwitches(), guest: () => false, origins: [hubOrigin], chores, check: () => ({ ok: true, rows: [], general: null }), repeats });
+    const reply = await app.inject({ method: "POST", url: "/settings/flip", headers: { ...json, [flipRequestHeader]: pageId(9) }, payload: JSON.stringify(one("REMINDERS", true)) });
+    await app.close();
+    return { reply, finds, kept };
+  };
+  const settled = Array.from({ length: 10 }, () => Promise.resolve(null));
+  const { reply, finds, kept } = await tried([...settled, "other"]);
+  assert.deepEqual([reply.statusCode, reply.json().id], [200, "00000000000000dd"]);
+  assert.deepEqual([finds, applies, kept], [3, 1, 1], "two answers waited for, a third look, then one apply");
+  const reused = await tried([Promise.resolve(null), Promise.resolve(null), "other"]);
+  assert.deepEqual([reused.reply.statusCode, reused.reply.json()], [400, flipRequestReused]);
+  assert.equal(applies, 1);
 });

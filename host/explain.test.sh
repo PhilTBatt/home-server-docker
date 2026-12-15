@@ -141,6 +141,30 @@ check_has "from the copy" "check backups warn" "$shown"
 check_lacks "never from the file its writer still has open" "grown-" "$shown"
 
 facts
+rm -f "$work/sizes" "$work/facts.writer"
+cat > "$work/bin/stat" <<'FAKE'
+#!/bin/bash
+if [ "${*: -1}" != "$GROWS" ]; then
+  PATH="${PATH#*:}" stat "$@" | tee -a "$SIZES"
+  exit "${PIPESTATUS[0]}"
+fi
+PATH="${PATH#*:}" stat "$@"
+status=$?
+if [ -f "$GROWS" ] && [ ! -e "$GROWS.writer" ]; then
+  (exec 3>> "$GROWS"; while :; do printf 'check grown-%s problem\n' {1..50} >&3; sleep 0.01; done) > /dev/null 2>&1 &
+  echo "$!" > "$GROWS.writer"
+  while [ "$(PATH="${PATH#*:}" stat -c %s -- "$GROWS")" -le 8193 ]; do sleep 0.01; done
+fi
+exit "$status"
+FAKE
+chmod +x "$work/bin/stat"
+(cd "$work" && PATH="$work/bin:$PATH" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" GROWS="$work/facts" SIZES="$work/sizes" timeout 20 bash "$script" "$work/facts" --show > /dev/null 2> "$work/err")
+check "facts whose writer keeps adding to them while they're read are refused, without waiting for the writer to stop" "65" "$?"
+[ -s "$work/facts.writer" ] && kill "$(cat "$work/facts.writer")" 2> /dev/null
+rm -f "$work/bin/stat" "$work/facts.writer"
+check "and the copy read from them holds at most 8 KB and one byte" "8193" "$(cat "$work/sizes" 2> /dev/null)"
+
+facts
 shown=$(run "$work/facts" --show)
 check "--show prints the facts and asks no one" "0" "$?"
 check "the facts file is removed once read" "no" "$([ -e "$work/facts" ] && echo yes || echo no)"

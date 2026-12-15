@@ -7,7 +7,7 @@ import { plainHttpRefused, tooManyWrong } from "./modules/auth/routes.js";
 import { createLocation } from "./modules/location/location.js";
 import { notHttps, notTailnet, positionsPath } from "./modules/location/routes.js";
 import type { LocationStore } from "./modules/location/store.js";
-import { createProxyTrust, forwardedHeaders, plainAddress, proxyFound, proxyFreshMs, proxyIgnored, proxyNotFound, proxyWarnMs, systemLookup, type ProxyFacts } from "./proxy.js";
+import { createProxyTrust, forwardedHeaders, plainAddress, proxyFound, proxyFreshMs, proxyGivenUp, proxyIgnored, proxyNotFound, proxyStuckMs, proxyWarnMs, systemLookup, type ProxyFacts } from "./proxy.js";
 import { plainLogger, type QuietLogger } from "./request-logs.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
@@ -221,7 +221,7 @@ test("a look-up that never answers is given up on after its wait, counts as no a
   assert.deepEqual(logs, [{ addresses: 0 }]);
 });
 
-test("while a look-up that was given up on still hasn't answered, no new one is started, however many requests and 5-second windows pass, and nothing is trusted meanwhile", async () => {
+test("while a look-up that was given up on still hasn't answered, no new one is started for a minute, however many requests and 5-second windows pass in it, and nothing is trusted meanwhile", async () => {
   const logs: ProxyFacts[] = [];
   const clock = { at: start };
   let started = 0;
@@ -273,6 +273,54 @@ test("once the look-up that was given up on answers, late, its answer isn't used
   assert.equal(started, 4, "one that answers during the next window's wait lets that window start its own");
   assert.equal(most, 1);
   assert.equal(trust.trusts(other), false, "and that window's own look-up hasn't answered, so nothing is trusted");
+});
+
+test("a look-up still unanswered after a minute is no longer waited on: one new one starts and a warning with a count is logged, and Caddy is trusted again once a new one answers, even if the old one answers late", async () => {
+  const logs: [string, ProxyFacts, string][] = [];
+  const clock = { at: start };
+  const waiting: ((found: string[]) => void)[] = [];
+  let started = 0;
+  const lookup = () => (++started <= 2 ? new Promise<string[]>((resolve) => waiting.push(resolve)) : Promise.resolve([caddy]));
+  const trust = createProxyTrust({ name: "caddy", lookup, waitMs: 10, now: () => clock.at, log: (level, facts, message) => void logs.push([level, facts, message]) });
+  assert.equal(proxyStuckMs, 60_000);
+  for (; clock.at < start + proxyStuckMs; clock.at += proxyFreshMs) {
+    await Promise.all(Array.from({ length: 5 }, () => trust.fresh()));
+    assert.deepEqual([started, trust.trusts(caddy)], [1, false]);
+  }
+  await trust.fresh();
+  assert.deepEqual([started, trust.trusts(caddy)], [2, false], "a minute on, the first is given up on and a second starts, which hasn't answered either");
+  waiting[0]?.([other]);
+  await new Promise((resolve) => setImmediate(resolve));
+  for (clock.at += proxyFreshMs; clock.at < start + 2 * proxyStuckMs; clock.at += proxyFreshMs) {
+    await trust.fresh();
+    assert.deepEqual([started, trust.trusts(caddy), trust.trusts(other)], [2, false, false], "the first answering late isn't used, and no third starts before the second has had its minute");
+  }
+  await trust.fresh();
+  assert.deepEqual([started, trust.trusts(caddy)], [3, true]);
+  for (let window = 0; window < 30; window++) {
+    clock.at += proxyFreshMs;
+    await trust.fresh();
+  }
+  clock.at += 10 * proxyStuckMs;
+  await trust.fresh();
+  assert.equal(trust.trusts(caddy), true);
+  assert.deepEqual(logs.map(([level, facts]) => [level, facts]), [["warn", { addresses: 0 }], ["warn", { givenUp: 1 }], ["warn", { givenUp: 2 }], ["info", { addresses: 1 }]], "look-ups that answered are never counted as given up on, however long the quiet after them");
+  assert.equal(logs[1]?.[2], proxyGivenUp);
+});
+
+test("a name service that never answers gets at most one new look-up a minute, however many requests come", async () => {
+  const logs: ProxyFacts[] = [];
+  const clock = { at: start };
+  let started = 0;
+  const trust = createProxyTrust({ name: "caddy", lookup: () => (started++, new Promise<string[]>(() => {})), waitMs: 5, now: () => clock.at, log: (_level, facts) => void logs.push(facts) });
+  const minutes = 10;
+  for (; clock.at <= start + minutes * proxyStuckMs; clock.at += proxyFreshMs) {
+    await Promise.all(Array.from({ length: 10 }, () => trust.fresh()));
+    assert.ok(started <= 1 + Math.floor((clock.at - start) / proxyStuckMs), `${started} look-ups started by ${(clock.at - start) / 1000} seconds`);
+    assert.equal(trust.trusts(caddy), false);
+  }
+  assert.equal(started, 1 + minutes);
+  assert.deepEqual(logs, [{ addresses: 0 }, ...Array.from({ length: minutes }, (_, i) => ({ givenUp: i + 1 }))]);
 });
 
 test("a look-up that fails outright isn't counted as unanswered: the next window asks again", async () => {
