@@ -38,6 +38,14 @@ export function castShadeShown(look) {
 }
 
 /**
+ * @param {{ asked: boolean, on: boolean, tapped: boolean }} look
+ * @returns {boolean}
+ */
+export function castVoiceReady(look) {
+  return !(look.asked && look.on) || look.tapped;
+}
+
+/**
  * @param {CastStarted | null} started
  * @param {boolean} upright
  * @returns {string}

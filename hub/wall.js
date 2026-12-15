@@ -97,7 +97,7 @@ import { startTouch } from "./wall-touch-show.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
-import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
+import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
@@ -182,6 +182,7 @@ const castShade = byId("wcast");
 const castNoteLine = byId("wcast-note");
 /** @type {{ asked: boolean, started: boolean, lock: import("./wall-cast.js").AwakeLock | null, noteTimer: number | undefined }} */
 const casting = { asked: castAsked(location.search), started: false, lock: null, noteTimer: undefined };
+const castTap = { tapped: false };
 /** @type {{ jarvis: JarvisView | null, at: number }} */
 const told = { jarvis: null, at: 0 };
 const castTalkStep = document.createElement("li");
@@ -5762,6 +5763,7 @@ byId("wcast-steps").replaceChildren(...castSteps.map((step) => {
   return item;
 }));
 byId("wcast-steps").append(castTalkStep);
+byId("wcast-start").addEventListener("click", () => void (castTap.tapped = true));
 byId("wcast-start").addEventListener("click", () => castTalk.wake());
 byId("wcast-start").addEventListener("click", () => void beginCast());
 stillMotion.addEventListener("change", () => {
@@ -5781,7 +5783,7 @@ function start() {
   void followJarvis(running.signal);
   void followWand(running.signal);
   void followWeatherTop(running.signal);
-  if (!touching) void followVoice({ signal: running.signal, on: () => voiceOn(state.picture), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
+  if (!touching) void followVoice({ signal: running.signal, on: () => voiceOn(state.picture) && castVoiceReady({ asked: casting.asked, on: castOn(state.picture), tapped: castTap.tapped }), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
   if (!touching) void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
   void followSkyBack(running.signal);
   if (!touching) void followGlow({ signal: running.signal, on: () => glowLevelOf(state.picture) !== null && !document.hidden, ask: (address, signal) => fetch(address, { cache: "no-store", signal: limited(signal, glowLimitMs) }), refused, pause, take: glow.take });

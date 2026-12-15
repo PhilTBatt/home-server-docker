@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { castAsked, castHeading, castNote, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
+import { castAsked, castHeading, castNote, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
 
 const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
@@ -88,4 +88,14 @@ test("the panel's markup starts hidden, its classes are prefixed and clash with 
   assert.ok(sizes.length >= 4);
   for (const size of sizes) assert.ok(size >= 14, `${size}px`);
   assert.doesNotMatch(html, /<section id="wcast"[^>]*style=/);
+});
+
+test("a cast page follows Jarvis's voice only once Start has been tapped, since the browser plays no sound before a tap; every other wall follows it as before", () => {
+  assert.equal(castVoiceReady({ asked: true, on: true, tapped: false }), false, "before the tap it isn't a wall that's listening, so he speaks on the server");
+  assert.equal(castVoiceReady({ asked: true, on: true, tapped: true }), true);
+  assert.equal(castVoiceReady({ asked: false, on: true, tapped: false }), true, "a wall opened without cast=1 is as before");
+  assert.equal(castVoiceReady({ asked: true, on: false, tapped: false }), true, "and so is cast=1 with WALL_CAST off, which has no Start to tap");
+  assert.match(wall, /on: \(\) => voiceOn\(state\.picture\) && castVoiceReady\(\{ asked: casting\.asked, on: castOn\(state\.picture\), tapped: castTap\.tapped \}\),/);
+  assert.match(wall, /byId\("wcast-start"\)\.addEventListener\("click", \(\) => void \(castTap\.tapped = true\)\);/);
+  assert.equal(wall.match(/castTap\.tapped = /g)?.length, 1, "only the Start tap sets it");
 });
