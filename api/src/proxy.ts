@@ -1,0 +1,86 @@
+import { lookup } from "node:dns/promises";
+import { isIPv4 } from "node:net";
+
+export const proxyFreshMs = 5_000;
+export const proxyLookupMs = 1_000;
+export const proxyWarnMs = 60_000;
+export const forwardedHeaders = ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"] as const;
+export const proxyFound = "the proxy's address was looked up";
+export const proxyNotFound = "TRUSTED_PROXY's name has no address, so nothing is trusted as the proxy: with LOGIN_GUARD on, logins are refused as plain http until it has one";
+export const proxyIgnored = "forwarded headers from an address that isn't the proxy's were ignored";
+
+export type ProxyFacts = { addresses: number } | { ignored: number };
+export type ProxyLookup = (name: string) => Promise<string[]>;
+export type ProxyTrust = {
+  trusts(address: string | undefined): boolean;
+  fresh(): Promise<void>;
+  ignored(): void;
+};
+
+export function plainAddress(text: string): string {
+  const lower = text.toLowerCase();
+  return lower.startsWith("::ffff:") && isIPv4(lower.slice(7)) ? lower.slice(7) : lower;
+}
+
+export async function systemLookup(name: string): Promise<string[]> {
+  return (await lookup(name, { all: true })).map((found) => found.address);
+}
+
+export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; now?: () => number; log?: (level: "info" | "warn", facts: ProxyFacts, message: string) => void; waitMs?: number }): ProxyTrust {
+  const find = options.lookup ?? systemLookup;
+  const now = options.now ?? (() => Date.now());
+  const log = options.log ?? (() => {});
+  const waitMs = options.waitMs ?? proxyLookupMs;
+  let addresses = new Set<string>();
+  let logged: string | null = null;
+  let lookedAt: number | null = null;
+  let looking: Promise<void> | undefined;
+  let ignored = 0;
+  let warnedAt: number | null = null;
+
+  async function look(): Promise<void> {
+    let found: string[] = [];
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const late = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("too slow")), waitMs);
+        timer.unref();
+      });
+      const answer = find(options.name);
+      answer.catch(() => undefined);
+      found = (await Promise.race([answer, late])).map(plainAddress);
+    } catch {
+      found = [];
+    } finally {
+      clearTimeout(timer);
+    }
+    addresses = new Set(found);
+    lookedAt = now();
+    const shown = [...addresses].sort().join(" ");
+    if (shown === logged) return;
+    logged = shown;
+    if (addresses.size === 0) log("warn", { addresses: 0 }, proxyNotFound);
+    else log("info", { addresses: addresses.size }, proxyFound);
+  }
+
+  return {
+    trusts(address) {
+      return address !== undefined && addresses.has(plainAddress(address));
+    },
+    fresh() {
+      if (lookedAt !== null && now() - lookedAt < proxyFreshMs) return Promise.resolve();
+      looking ??= look().finally(() => {
+        looking = undefined;
+      });
+      return looking;
+    },
+    ignored() {
+      ignored++;
+      const at = now();
+      if (warnedAt !== null && at - warnedAt < proxyWarnMs) return;
+      warnedAt = at;
+      log("warn", { ignored }, proxyIgnored);
+      ignored = 0;
+    },
+  };
+}
