@@ -70,3 +70,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-14 JARVIS_HUB_TOOLS: While your phone's ringing, stop on its own, got it, or stop pinging my phone in nearly any words stops it, and if you ask me another way I can stop it myself.
 - 2026-12-14: Ears can take one channel of a microphone that sends several, like the speech channel of a microphone array, with EARS_MIC_CHANNEL in ears/.env, and bash host/ears.sh mic-test channels shows every channel's figures for the same words so you can pick.
 - 2026-12-14 JARVIS_NO_FOLLOW_AFTER_FULL: After a recording that ran the full 30 seconds, which is nearly always the TV, I answer but don't keep listening for a follow-up.
+- 2026-12-14: The wake report lays out every voice score in steps, so you can see your voice and other voices as two groups and choose EARS_VOICE_ID_THRESHOLD from the gap between them.

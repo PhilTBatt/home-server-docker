@@ -285,6 +285,13 @@ if [ "$1" = wake-report ]; then
       score["name " who, named[who]] = value + 0
     }
     /^Voice: Best score( of [0-9]+ voiceprints?)?: -?[0-9.]+\. .* counts as nobody.s voiceprint\.$/ { value = $0; sub(/^Voice: Best score( of [0-9]+ voiceprints?)?: /, "", value); sub(/\. .*$/, "", value); others++; score["others", others] = value + 0 }
+    /^Voice: Best score( of [0-9]+ voiceprints?)?: -?[0-9.]+[,.] / {
+      value = $0; sub(/^Voice: Best score( of [0-9]+ voiceprints?)?: /, "", value); sub(/[,.] .*$/, "", value)
+      add("voice all", value + 0)
+      if (/, the owner\.$/ || / counts as the owner.s voiceprint\.$/) add("voice owner", value + 0)
+      else if (/ counts as nobody.s voiceprint\.$/) add("voice nobody", value + 0)
+      if (match($0, / At the threshold of 0\.[0-9]+, /)) voiceThreshold = substr($0, RSTART + 21, RLENGTH - 23)
+    }
     /^Voice: (Speech was heard for only|No speech was heard)/ { unjudgedVoice++ }
     /^Voice: couldn.t be checked/ { uncheckedVoice++ }
     /^Not turned into text: the (voice|speech) in it / { blockedVoice++ }
@@ -434,6 +441,33 @@ if [ "$1" = wake-report ]; then
       matched = ""
       for (n = 1; n <= namecount; n++) { who = names[n]; matchedAll += named[who]; matched = matched sprintf("%s%s, %d%s; ", who, (who in owned) ? " (the owner)" : "", named[who], scores("name " who, named[who])) }
       if (matchedAll + others + unjudgedVoice + uncheckedVoice > 0) printf "- Voice ID: counted as %snobody, %d%s; too little speech to judge, %d; couldn\047t be checked, %d. Not turned into text because of the voice: %d. Let through because guests were on: %d.\n", matched, others, scores("others", others), unjudgedVoice, uncheckedVoice, blockedVoice, guestPassed
+      if (held["voice all"] > 0) {
+        count = held["voice all"]
+        for (i = 1; i <= count; i++) {
+          value = values["voice all", i]
+          for (j = i - 1; j >= 1 && list[j] > value; j--) list[j + 1] = list[j]
+          list[j + 1] = value
+        }
+        delete bucket
+        for (i = 1; i <= count; i++) { step = int(list[i] * 20 + 1000.000001) - 1000; bucket[step]++ }
+        low = int(list[1] * 20 + 1000.000001) - 1000
+        high = int(list[count] * 20 + 1000.000001) - 1000
+        steps = ""
+        for (step = low; step <= high; step++) steps = steps sprintf("%s%.2f to %.2f, %d", step == low ? "" : "; ", step * 0.05, step * 0.05 + 0.04, bucket[step])
+        printf "- Voice scores to choose EARS_VOICE_ID_THRESHOLD from, %d of them, each a recording\047s best score against the voiceprints (against yours alone when it\047s the only one), lowest first in steps of 0.05: %s.\n", count, steps
+        widest = 0
+        for (i = 2; i <= count; i++) if (list[i] - list[i - 1] > widest + 0.000001) { widest = list[i] - list[i - 1]; gapFrom = list[i - 1]; gapTo = list[i]; lower = i - 1 }
+        edge = ""
+        if (held["voice owner"] > 0 && held["voice nobody"] > 0) {
+          lowest = values["voice owner", 1]
+          for (i = 2; i <= held["voice owner"]; i++) if (values["voice owner", i] < lowest) lowest = values["voice owner", i]
+          edge = sprintf(" At the threshold in this log, %s, the lowest that counted as the owner\047s was %.2f and the highest that counted as nobody\047s was %.2f.", voiceThreshold, lowest, highest("voice nobody"))
+        }
+        if (count < 20) printf "- Suggested EARS_VOICE_ID_THRESHOLD: not enough yet. It needs at least 20 scored recordings, some of them other voices, like the TV or a visitor, and has %d.%s\n", count, edge
+        else if (widest < 0.095) printf "- Suggested EARS_VOICE_ID_THRESHOLD: none. The widest gap between neighbouring scores is only %.2f to %.2f, so they don\047t fall into two groups here, and no threshold tells you from other voices on these figures.%s\n", gapFrom, gapTo, edge
+        else if (lower < 3 || count - lower < 3) printf "- Suggested EARS_VOICE_ID_THRESHOLD: none yet. The scores sit in one group (%.2f to %.2f, with %d apart from the rest), so there\047s nothing to tell apart: it needs other voices too, like the TV or a visitor, while it observes.%s\n", list[1], list[count], lower < 3 ? lower : count - lower, edge
+        else printf "- Suggested EARS_VOICE_ID_THRESHOLD: the report can\047t know who was speaking, so check this against what you remember. The widest gap between neighbouring scores is %.2f to %.2f, with %d below it and %d above. If the ones above were you and the ones below weren\047t, a threshold inside it, like %.2f, tells them apart; try it with bash host/ears.sh voice-check, you first, then another voice.%s\n", gapFrom, gapTo, lower, count - lower, int((gapFrom + gapTo) * 50 + 0.500001) / 100, edge
+      }
       if (cutWake + cutSpeech > 0) printf "- Cut-ins while Jarvis was speaking: %d by the wake word, %d by speech (those start a wake recording with no wake word heard).\n", cutWake, cutSpeech
       if (held["wake spoken run"] + held["wake noise run"] > 0) printf "- Noise check on wake words: counted as spoken, %d%s; counted as a noise and ignored, %d%s.\n", held["wake spoken run"], figures("wake spoken"), held["wake noise run"], figures("wake noise")
       if (held["real run"] + held["false run"] > 0) {
