@@ -72,3 +72,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-14 JARVIS_NO_FOLLOW_AFTER_FULL: After a recording that ran the full 30 seconds, which is nearly always the TV, I answer but don't keep listening for a follow-up.
 - 2026-12-14: The wake report lays out every voice score in steps, so you can see your voice and other voices as two groups and choose EARS_VOICE_ID_THRESHOLD from the gap between them.
 - 2026-12-14 JARVIS_LISTS: Say add milk to the shopping list, what's on the shopping list, or take milk off the shopping list, and I keep the list on the hub, where your phone shows it under Reminders. Say clear the shopping list twice to empty it. Needs LISTS on in the hub.
+- 2026-12-14: At night, Hey Jarvis can count only in your voice: with EARS_NIGHT_VOICE set to the night's hours in ears/.env, and voice ID on, a wake word in another voice gets no answer, and the wake report shows how many were ignored and their scores.

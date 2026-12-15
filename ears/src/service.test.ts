@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { movedOn, slowText } from "./ears.js";
 import { notAsking, wakeOffError } from "./server.js";
-import { chooseRecorder, gatedWords, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
+import { chooseRecorder, gatedWords, nightWords, notOwnersSoFar, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
 import type { SileroStep } from "./silero.js";
-import { notYourVoice } from "./ears.js";
+import { nightNotYours, notYourVoice } from "./ears.js";
 import { createEventReader, encodeEvent } from "./wyoming.js";
 import { connectWyoming } from "./wyoming-client.js";
 
@@ -932,4 +932,87 @@ test("ears's own recorder takes the channel EARS_MIC_CHANNEL names and says so, 
   assert.deepEqual(await chooseRecorder({ config, log: () => {}, findCard }), { recorder: { command: "arecord", args: ["-q", "-D", "plughw:2,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"] }, microphone: "sound card 2's microphone (at its own level)" });
   assert.deepEqual(await chooseRecorder({ config: { ...config, micChannel: { take: 1, of: 6 } }, log: () => {}, findCard }), { recorder: { command: "arecord", args: ["-q", "-D", "plughw:2,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "6"], pick: { take: 1, of: 6 } }, microphone: "sound card 2's microphone (at its own level, channel 1 of its 6)" });
   assert.deepEqual((await chooseRecorder({ config: { ...config, microphone: "pretend", micChannel: { take: 1, of: 6 } }, log: () => {} })).recorder, pretendMic);
+});
+
+test("at night the words so far are read only once the voice so far counts as the owner's, and by day or with guests on they're read as before", async () => {
+  let dark = true;
+  let guests = false;
+  let verdict: { verdict: "match" | "different" | "too short"; score: number | null; speechMs: number; who?: string | null; owner?: boolean } = { verdict: "match", score: 0.7, speechMs: 2_000, who: "visitor", owner: false };
+  let checked = 0;
+  const read: number[] = [];
+  const words = nightWords(async () => (checked++, verdict), async (sound) => (read.push(sound.length), "some words"), () => dark, () => guests);
+  const signal = new AbortController().signal;
+  await assert.rejects(words(new Uint8Array(10), signal), { message: notOwnersSoFar });
+  verdict = { verdict: "too short", score: null, speechMs: 400 };
+  await assert.rejects(words(new Uint8Array(10), signal), { message: notOwnersSoFar });
+  verdict = { verdict: "different", score: 0.2, speechMs: 2_000, who: null, owner: false };
+  await assert.rejects(words(new Uint8Array(10), signal), { message: notOwnersSoFar });
+  assert.deepEqual([read, checked], [[], 3]);
+  verdict = { verdict: "match", score: 0.7, speechMs: 2_000, who: "voiceprint", owner: true };
+  assert.equal(await words(new Uint8Array(12), signal), "some words");
+  verdict = { verdict: "different", score: 0.2, speechMs: 2_000, who: null, owner: false };
+  guests = true;
+  assert.equal(await words(new Uint8Array(14), signal), "some words");
+  guests = false;
+  dark = false;
+  assert.equal(await words(new Uint8Array(16), signal), "some words");
+  assert.deepEqual([read, checked], [[12, 14, 16], 4], "by day and with guests on the voice isn't even checked here");
+  assert.equal(notOwnersSoFar, "it's night, and the voice so far hasn't counted as the owner's");
+});
+
+test("with EARS_NIGHT_VOICE, ears itself ignores a wake-word recording in another voice at night, words unread, and takes the same one by day; with the setting off the clock is never asked", { timeout: 90_000 }, async (t) => {
+  for (const hour of ["night", "day", "off"] as const) {
+    const stand = await standInWakeServer();
+    t.after(() => stand.close());
+    const switchAt = await quietSwitch();
+    const speakNow = `${switchAt}-speak`;
+    const mic = `const fs = require("node:fs"); let left = -1; setInterval(() => { if (left === -1 && fs.existsSync(${JSON.stringify(speakNow)})) left = 6; const level = left > 0 ? 6000 : 50; if (left > 0) left--; const sound = Buffer.alloc(3200); for (let index = 0; index < 1600; index++) sound.writeInt16LE(index % 2 === 0 ? level : -level, index * 2); process.stdout.write(sound); }, 100);`;
+    const lines: string[] = [];
+    const turned: number[] = [];
+    let asked = 0;
+    const service = await startService({
+      config: { token, microphone: "pretend", micLevel: 80, micControl: "Capture", micBoost: "keep", micBoostControl: "Internal Mic Boost", wake: true, wakeEnd: "loudness", wakePauseMs: 1000, turnWords: true, interrupt: "off", voiceId: { mode: "observe", threshold: 0.5 }, ...(hour === "off" ? {} : { nightVoice: { from: 1380, to: 420 } }) },
+      log: (line) => lines.push(line),
+      switchAt,
+      everyMs: 20,
+      port: 0,
+      host: "127.0.0.1",
+      recorder: { command: process.execPath, args: ["-e", mic] },
+      toText: async (sound) => (turned.push(sound.length), "What time is it?"),
+      loadVoice: async () => async () => ({ verdict: "different", score: 0.12, speechMs: 600 }),
+      clock: () => (asked++, new Date(hour === "night" ? "2026-12-15T02:00:00Z" : "2026-12-15T12:00:00Z")),
+      wake: { connect: stand.connect, settleMs: 0, presenceMs: 400 },
+    });
+    services.push(service);
+    const base = `http://127.0.0.1:${(service.server.address() as AddressInfo).port}`;
+    const call = async (method: string, path: string) => (await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${token}` } })).json();
+    await writeFile(switchAt, "unmuted 1\n");
+    await until(() => service.ears.view().state === "idle");
+    let waiting = true;
+    t.after(() => void (waiting = false));
+    const keepWaiting = (async () => {
+      while (waiting) await call("GET", "/wait?after=1000000&judge=on").catch(() => pause(20));
+    })();
+    await until(() => stand.heard.bytes > 6400, 5000);
+    stand.fire();
+    await until(() => service.ears.current() !== null);
+    await call("POST", `/wake/claim?id=${service.ears.current()?.id ?? 0}`);
+    await writeFile(speakNow, "");
+    await until(() => service.ears.view().state === "idle" && service.ears.view().last !== null, 8000);
+    const done = await call("GET", "/wait?after=0");
+    if (hour === "night") {
+      assert.deepEqual([done.last.text, done.last.textProblem], [null, nightNotYours]);
+      assert.deepEqual(turned, [], "Whisper never heard it, neither at the pause nor at the end");
+      assert.ok(lines.includes("Night rule: ignored, not the owner's voice (score 0.12)."));
+      assert.ok(asked >= 2, "the clock was asked at the pause and at the end");
+    } else {
+      assert.deepEqual([done.last.text, done.last.textProblem], ["What time is it?", null]);
+      assert.equal(turned.length, 1);
+      assert.equal(lines.some((line) => line.startsWith("Night rule")), false);
+      assert.equal(asked > 0, hour === "day");
+    }
+    waiting = false;
+    await service.close();
+    await keepWaiting;
+  }
 });

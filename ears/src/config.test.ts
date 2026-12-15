@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mostMicChannels, readMicChannel, cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { clockText, isNight, londonMinutes, nightVoiceLine, nightZone, readNightVoice, mostMicChannels, readMicChannel, cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -265,4 +265,47 @@ test("the config holds a channel only for a card microphone with one named, and 
   assert.equal("micChannel" in readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_MIC_CHANNEL: "1" }), false);
   assert.equal("micChannel" in readConfig({ EARS_TOKEN: token, EARS_MIC_CHANNEL: "1" }), false);
   assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "card", EARS_MIC_CHANNEL: "1" }), /wasn't told how many channels/);
+});
+
+test("EARS_NIGHT_VOICE is off, or the night's hours as from-to on a 24-hour clock, and needs voice ID on", () => {
+  for (const value of [undefined, "", "  ", "off", " off "]) {
+    assert.equal(readNightVoice(value, "observe"), null);
+    assert.equal(readNightVoice(value, "off"), null);
+  }
+  assert.deepEqual(readNightVoice("23:00-07:00", "observe"), { from: 1380, to: 420 });
+  assert.deepEqual(readNightVoice(" 00:00-06:30 ", "require"), { from: 0, to: 390 });
+  assert.deepEqual(readNightVoice("01:15-23:59", "observe"), { from: 75, to: 1439 });
+  for (const bad of ["on", "23-7", "23:00", "23:00 - 07:00", "24:00-07:00", "23:60-07:00", "7:00-9:00", "23:00-07:00-08:00", "11pm-7am", "23.00-07.00"]) assert.throws(() => readNightVoice(bad, "observe"), { message: `EARS_NIGHT_VOICE must be off, or the night's hours on a 24-hour clock in London time, from-to, like 23:00-07:00, not "${bad}"` });
+  assert.throws(() => readNightVoice("07:00-07:00", "observe"), { message: 'EARS_NIGHT_VOICE must start and end at different times, like 23:00-07:00, not "07:00-07:00"' });
+  assert.throws(() => readNightVoice("23:00-07:00", "off"), { message: "EARS_NIGHT_VOICE is set, but it's voice ID that tells whose voice it is, so it needs EARS_VOICE_ID=observe (or require) and a voiceprint too. Set that, or set EARS_NIGHT_VOICE=off" });
+});
+
+test("night is told by London's clock, across midnight, in summer time, and on the nights the clocks change", () => {
+  const overnight = { from: 1380, to: 420 };
+  const at = (iso: string) => new Date(iso);
+  assert.equal(nightZone, "Europe/London");
+  assert.deepEqual([londonMinutes(at("2026-12-14T23:00:00Z")), londonMinutes(at("2026-07-01T22:30:00Z")), londonMinutes(at("2026-12-14T00:00:00Z"))], [1380, 1410, 0]);
+  assert.deepEqual(["2026-12-14T22:59:59Z", "2026-12-14T23:00:00Z", "2026-12-15T00:00:00Z", "2026-12-15T03:30:00Z", "2026-12-15T06:59:59Z", "2026-12-15T07:00:00Z", "2026-12-15T12:00:00Z"].map((iso) => isNight(overnight, at(iso))), [false, true, true, true, true, false, false]);
+  assert.deepEqual(["2026-07-01T21:59:00Z", "2026-07-01T22:00:00Z", "2026-07-02T05:59:00Z", "2026-07-02T06:00:00Z", "2026-07-01T23:30:00Z"].map((iso) => isNight(overnight, at(iso))), [false, true, true, false, true], "in summer London is an hour ahead of UTC");
+  const small = { from: 60, to: 150 };
+  assert.deepEqual(["2026-03-29T00:30:00Z", "2026-03-29T00:59:00Z", "2026-03-29T01:00:00Z", "2026-03-29T01:29:00Z", "2026-03-29T01:30:00Z"].map((iso) => [londonMinutes(at(iso)), isNight(small, at(iso))]), [[30, false], [59, false], [120, true], [149, true], [150, false]], "the spring night has no 01:00 to 02:00");
+  assert.deepEqual(["2026-10-25T00:00:00Z", "2026-10-25T00:30:00Z", "2026-10-25T01:00:00Z", "2026-10-25T01:30:00Z", "2026-10-25T02:30:00Z"].map((iso) => [londonMinutes(at(iso)), isNight(small, at(iso))]), [[60, true], [90, true], [60, true], [90, true], [150, false]], "the autumn night has 01:00 to 02:00 twice");
+  const day = { from: 540, to: 1020 };
+  assert.deepEqual(["2026-12-14T08:59:00Z", "2026-12-14T09:00:00Z", "2026-12-14T16:59:00Z", "2026-12-14T17:00:00Z", "2026-12-14T02:00:00Z"].map((iso) => isNight(day, at(iso))), [false, true, true, false, false], "hours that don't cross midnight");
+  assert.deepEqual([clockText(1380), clockText(420), clockText(0), clockText(75)], ["23:00", "07:00", "00:00", "01:15"]);
+});
+
+test("the config holds the night's hours only when EARS_NIGHT_VOICE is set, and is otherwise exactly as before", () => {
+  const token = "t".repeat(32);
+  const plain = readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "observe" });
+  assert.equal("nightVoice" in plain, false);
+  assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "observe", EARS_NIGHT_VOICE: "off" }), plain);
+  assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "observe", EARS_NIGHT_VOICE: "" }), plain);
+  const night = readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "observe", EARS_VOICE_ID_THRESHOLD: "0.45", EARS_NIGHT_VOICE: "23:00-07:00" });
+  assert.deepEqual(night.nightVoice, { from: 1380, to: 420 });
+  assert.equal(nightVoiceLine(plain), null);
+  assert.equal(nightVoiceLine(night), "The night rule is on: from 23:00 to 07:00, London time, a recording after the wake word only goes on if its voice counts as the owner's at the threshold of 0.45. One in another voice, or with too little speech to judge, or that can't be checked, is ignored: it isn't turned into text and nothing of it reaches Jarvis. Follow-ups, the talk button and /talk aren't checked by it, and guests being on lets every voice through.");
+  assert.equal(nightVoiceLine(readConfig({ EARS_TOKEN: token, EARS_VOICE_ID: "observe", EARS_NIGHT_VOICE: "23:00-07:00" })), "EARS_NIGHT_VOICE is set, but EARS_WAKE is off, so there are no wake words for the night rule to check.");
+  assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_NIGHT_VOICE: "23:00-07:00" }), /it needs EARS_VOICE_ID=observe \(or require\) and a voiceprint too/);
+  assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "off", EARS_NIGHT_VOICE: "23:00-07:00" }), /it needs EARS_VOICE_ID=observe/);
 });

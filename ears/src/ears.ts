@@ -11,7 +11,7 @@ export type HeardVoice = { who: string | null; owner: boolean; score: number | n
 
 export type LastRecording = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: HeardVoice };
 
-export type VoiceGate = { check: VoiceCheck; mode: "observe" | "require"; threshold: number; limitMs?: number; quietLog?: boolean };
+export type VoiceGate = { check: VoiceCheck; mode: "observe" | "require"; threshold: number; limitMs?: number; quietLog?: boolean; night?: () => boolean };
 
 export type EarsView = { state: EarsState; reason: string | null; microphone: Microphone | null; last: LastRecording | null };
 
@@ -108,6 +108,9 @@ export const thatOneEnded = "that recording has already ended";
 export const notYourVoice = "the voice in it didn't match any voiceprint";
 export const voiceNotChecked = "the voice in it couldn't be checked against the voiceprints, and voice ID is required";
 export const voiceTooQuiet = "the speech in it was too quiet to check against the voiceprints, and voice ID is required";
+export const nightNotYours = "it's night, and the voice in it didn't count as the owner's, so it was ignored";
+export const nightTooLittle = "it's night, and there was too little speech in it to tell whose voice it was, so it was ignored";
+export const nightNotChecked = "it's night, and the voice in it couldn't be checked, so it was ignored";
 export const voiceCheckMs = 10_000;
 export const stopListeningWhy = "it heard its spoken code word to stop";
 export const onlySoundsWhy = "Whisper heard only sounds, like a cough, and no words";
@@ -202,6 +205,17 @@ export function createEars(deps: EarsDeps): Ears {
           const result = typeof judged === "string" ? null : judged;
           deps.log(result === null ? `Voice: couldn't be checked (${judged}).` : `Voice: ${describeVoice(result, gate.threshold, gate.quietLog !== true)}`);
           if (result !== null && result.score !== null) heard.voice = { who: result.who ?? null, owner: result.owner === true, score: Math.round(result.score * 1000) / 1000 };
+          if (by === "wake" && gate.night?.() === true) {
+            const score = result === null || result.score === null ? null : result.score.toFixed(2);
+            if (guests) deps.log("Night rule: let through, since guests are on.");
+            else if (result !== null && result.verdict === "match" && result.owner === true) deps.log(`Night rule: the owner's voice (score ${score}), so it goes on.`);
+            else {
+              heard.textProblem = result === null ? nightNotChecked : score === null ? nightTooLittle : nightNotYours;
+              deps.log(result === null ? "Night rule: ignored, the voice couldn't be checked." : score === null ? "Night rule: ignored, too little speech to judge." : `Night rule: ignored, not the owner's voice (score ${score}).`);
+              deps.log(`Not turned into text: ${heard.textProblem}.`);
+              return;
+            }
+          }
           if (guests && blocksRecording(gate.mode, result, by)) deps.log("Let through: guests are on, so every voice gets through.");
           if (blocksRecording(gate.mode, result, by, guests)) {
             heard.textProblem = result === null ? voiceNotChecked : result.verdict === "no speech" ? voiceTooQuiet : notYourVoice;

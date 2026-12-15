@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createChanges, type Changes } from "./changes.js";
-import type { Config } from "./config.js";
+import { isNight, type Config } from "./config.js";
 import { createEars, type Ears, type VoiceGate } from "./ears.js";
 import { createLoudness } from "./loudness.js";
 import { createBeepLabeller, createSounds, hearsIn, soundsFor } from "./sounds.js";
@@ -35,6 +35,7 @@ export type ServiceOptions = {
   setBoost?: (card: number, control: string, steps: number) => Promise<void>;
   loadSilero?: () => Promise<SileroStep>;
   loadVoice?: () => Promise<VoiceCheck | null>;
+  clock?: () => Date;
   wake?: Partial<Pick<ListenerDeps, "connect" | "presenceMs" | "holdMs" | "gapMs" | "retryMs" | "settleMs" | "startWithinMs" | "quietForMs">> & { claimMs?: number; waitMs?: number; slowTextMs?: number };
 };
 
@@ -54,6 +55,18 @@ export const notYoursSoFar = "the voice so far hasn't counted as any voiceprint'
 export function gatedWords(check: VoiceCheck, toText: ToText, guests: () => boolean = () => false): ToText {
   return async (sound, signal) => {
     if (!guests() && (await check(sound)).verdict !== "match") throw new Error(notYoursSoFar);
+    return toText(sound, signal);
+  };
+}
+
+export const notOwnersSoFar = "it's night, and the voice so far hasn't counted as the owner's";
+
+export function nightWords(check: VoiceCheck, toText: ToText, night: () => boolean, guests: () => boolean = () => false): ToText {
+  return async (sound, signal) => {
+    if (night() && !guests()) {
+      const result = await check(sound);
+      if (result.verdict !== "match" || result.owner !== true) throw new Error(notOwnersSoFar);
+    }
     return toText(sound, signal);
   };
 }
@@ -80,9 +93,12 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       throw new Error(`voice ID couldn't start: ${error instanceof Error ? error.message : String(error)}. Set EARS_VOICE_ID=off to go without it`);
     }
   }
-  const voice: VoiceGate | undefined = check === null || voiceId.mode === "off" ? undefined : { check, mode: voiceId.mode, threshold: voiceId.threshold, ...(voiceId.quietLog === true ? { quietLog: true } : {}) };
+  const nightHours = options.config.nightVoice;
+  const night = nightHours === undefined ? undefined : () => isNight(nightHours, (options.clock ?? (() => new Date()))());
+  const voice: VoiceGate | undefined = check === null || voiceId.mode === "off" ? undefined : { check, mode: voiceId.mode, threshold: voiceId.threshold, ...(voiceId.quietLog === true ? { quietLog: true } : {}), ...(night === undefined ? {} : { night }) };
   const heard = options.toText;
-  const words = !options.config.turnWords || heard === undefined ? undefined : voice === undefined || voice.mode !== "require" ? heard : gatedWords(voice.check, heard, () => ears.guestsOn());
+  const usualWords = !options.config.turnWords || heard === undefined ? undefined : voice === undefined || voice.mode !== "require" ? heard : gatedWords(voice.check, heard, () => ears.guestsOn());
+  const words = usualWords === undefined || voice === undefined || night === undefined ? usualWords : nightWords(voice.check, usualWords, night, () => ears.guestsOn());
   const tuning = options.wake ?? {};
   let changes: Changes | null = null;
   let listener: Listener | null = null;

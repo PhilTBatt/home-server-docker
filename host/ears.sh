@@ -292,6 +292,22 @@ if [ "$1" = wake-report ]; then
       else if (/ counts as nobody.s voiceprint\.$/) add("voice nobody", value + 0)
       if (match($0, / At the threshold of 0\.[0-9]+, /)) voiceThreshold = substr($0, RSTART + 21, RLENGTH - 23)
     }
+    /^The night rule is on: from [0-9][0-9]:[0-9][0-9] to [0-9][0-9]:[0-9][0-9], / { nightHours = $7 " to " substr($9, 1, 5) }
+    /^Night rule: the owner.s voice \(score -?[0-9.]+\), so it goes on\.$/ { value = $0; sub(/^.*\(score /, "", value); sub(/\).*$/, "", value); add("night went", value + 0) }
+    /^Night rule: ignored, not the owner.s voice \(score -?[0-9.]+\)\.$/ { value = $0; sub(/^.*\(score /, "", value); sub(/\).*$/, "", value); add("night other", value + 0) }
+    /^Night rule: ignored, too little speech to judge\.$/ { nightShort++ }
+    /^Night rule: ignored, the voice couldn.t be checked\.$/ { nightUnchecked++ }
+    /^Night rule: let through, since guests are on\.$/ { nightGuests++ }
+    function scoreRange(name,   count, i, j, value) {
+      count = held[name] + 0
+      if (count == 0) return ""
+      for (i = 1; i <= count; i++) {
+        value = values[name, i]
+        for (j = i - 1; j >= 1 && list[j] > value; j--) list[j + 1] = list[j]
+        list[j + 1] = value
+      }
+      return sprintf(" (scores %.2f to %.2f, median %.2f)", list[1], list[count], median(count))
+    }
     /^Voice: (Speech was heard for only|No speech was heard)/ { unjudgedVoice++ }
     /^Voice: couldn.t be checked/ { uncheckedVoice++ }
     /^Not turned into text: the (voice|speech) in it / { blockedVoice++ }
@@ -467,6 +483,12 @@ if [ "$1" = wake-report ]; then
         else if (widest < 0.095) printf "- Suggested EARS_VOICE_ID_THRESHOLD: none. The widest gap between neighbouring scores is only %.2f to %.2f, so they don\047t fall into two groups here, and no threshold tells you from other voices on these figures.%s\n", gapFrom, gapTo, edge
         else if (lower < 3 || count - lower < 3) printf "- Suggested EARS_VOICE_ID_THRESHOLD: none yet. The scores sit in one group (%.2f to %.2f, with %d apart from the rest), so there\047s nothing to tell apart: it needs other voices too, like the TV or a visitor, while it observes.%s\n", list[1], list[count], lower < 3 ? lower : count - lower, edge
         else printf "- Suggested EARS_VOICE_ID_THRESHOLD: the report can\047t know who was speaking, so check this against what you remember. The widest gap between neighbouring scores is %.2f to %.2f, with %d below it and %d above. If the ones above were you and the ones below weren\047t, a threshold inside it, like %.2f, tells them apart; try it with bash host/ears.sh voice-check, you first, then another voice.%s\n", gapFrom, gapTo, lower, count - lower, int((gapFrom + gapTo) * 50 + 0.500001) / 100, edge
+      }
+      nightIgnored = held["night other"] + nightShort + nightUnchecked
+      nightAll = held["night went"] + nightIgnored + nightGuests
+      if (nightAll > 0 || nightHours != "") {
+        printf "- Night rule%s: %d wake recordings ended in the night\047s hours. Went on as the owner\047s voice, %d%s. Ignored, %d: not the owner\047s voice, %d%s; too little speech to judge, %d; couldn\047t be checked, %d. Let through because guests were on: %d.\n", nightHours == "" ? "" : " (" nightHours " at ears\047s last start in this log)", nightAll, held["night went"], scoreRange("night went"), nightIgnored, held["night other"], scoreRange("night other"), nightShort, nightUnchecked, nightGuests
+        if (nightIgnored > 0) print "- If one of the ignored was you: a score not far under the threshold means lowering EARS_VOICE_ID_THRESHOLD towards it, or making the voiceprint again from where you sleep; too little speech means saying more after \"Hey Jarvis\". The talk button is never checked."
       }
       if (cutWake + cutSpeech > 0) printf "- Cut-ins while Jarvis was speaking: %d by the wake word, %d by speech (those start a wake recording with no wake word heard).\n", cutWake, cutSpeech
       if (held["wake spoken run"] + held["wake noise run"] > 0) printf "- Noise check on wake words: counted as spoken, %d%s; counted as a noise and ignored, %d%s.\n", held["wake spoken run"], figures("wake spoken"), held["wake noise run"], figures("wake noise")
@@ -828,6 +850,19 @@ if [ "$1" = start ]; then
   elif [ -n "$voice" ] && [ "$voice" != off ]; then
     echo "EARS_VOICE_ID is $voice in ears/.env, but it must be off, observe or require." >&2
     exit 1
+  fi
+  night=$(setting EARS_NIGHT_VOICE)
+  if [ -n "$night" ] && [ "$night" != off ]; then
+    if [[ ! "$night" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || [ "${night%-*}" = "${night#*-}" ]; then
+      echo "EARS_NIGHT_VOICE is $night in ears/.env, but it must be off, or the night's hours on a 24-hour clock in London time, from-to, like 23:00-07:00." >&2
+      exit 1
+    fi
+    if [ "$voice" != observe ] && [ "$voice" != require ]; then
+      echo "EARS_NIGHT_VOICE is set in ears/.env, but it's voice ID that tells whose voice it is, so it needs EARS_VOICE_ID=observe (or require) and a voiceprint too. Set that, or take the EARS_NIGHT_VOICE line out." >&2
+      exit 1
+    fi
+    with_card="$with_card, and the night rule from ${night%-*} to ${night#*-}"
+    without_card="$without_card, and the night rule from ${night%-*} to ${night#*-}"
   fi
   if [ "$microphone" = card ]; then
     card=$(mic_card) || exit 1

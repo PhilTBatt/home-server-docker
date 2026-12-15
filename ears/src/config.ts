@@ -34,7 +34,7 @@ export const voiceNamePattern = /^[a-z0-9-]{1,20}$/;
 
 export const defaultVoiceIdThreshold = 0.5;
 
-export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number; micChannel?: MicChannel } & MicSettings;
+export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number; micChannel?: MicChannel; nightVoice?: NightVoice } & MicSettings;
 
 export const wakePauses = { least: 1, most: 5, usual: 1.5 };
 
@@ -145,6 +145,37 @@ export function readNoiseCheck(value: string | undefined): boolean {
   return true;
 }
 
+export type NightVoice = { from: number; to: number };
+
+export const nightZone = "Europe/London";
+
+export function readNightVoice(value: string | undefined, voiceId: VoiceIdMode): NightVoice | null {
+  const night = value?.trim() ?? "";
+  if (night === "" || night === "off") return null;
+  const times = /^([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(night);
+  if (times === null) throw new Error(`EARS_NIGHT_VOICE must be off, or the night's hours on a 24-hour clock in London time, from-to, like 23:00-07:00, not "${night}"`);
+  const from = Number(times[1]) * 60 + Number(times[2]);
+  const to = Number(times[3]) * 60 + Number(times[4]);
+  if (from === to) throw new Error(`EARS_NIGHT_VOICE must start and end at different times, like 23:00-07:00, not "${night}"`);
+  if (voiceId === "off") throw new Error("EARS_NIGHT_VOICE is set, but it's voice ID that tells whose voice it is, so it needs EARS_VOICE_ID=observe (or require) and a voiceprint too. Set that, or set EARS_NIGHT_VOICE=off");
+  return { from, to };
+}
+
+export function londonMinutes(when: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: nightZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(when);
+  const part = (type: string) => Number(parts.find((each) => each.type === type)?.value ?? "0");
+  return (part("hour") % 24) * 60 + part("minute");
+}
+
+export function isNight(night: NightVoice, when: Date): boolean {
+  const minutes = londonMinutes(when);
+  return night.from < night.to ? minutes >= night.from && minutes < night.to : minutes >= night.from || minutes < night.to;
+}
+
+export function clockText(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
 export const noiseRuns = { least: 100, most: 1000 };
 
 export function readNoiseRun(value: string | undefined, noiseCheck: boolean): number | null {
@@ -204,7 +235,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const micReopen = readMicReopen(env.EARS_MIC_REOPEN);
   const whisperLimitMs = readWhisperLimit(env.EARS_WHISPER_LIMIT);
   const micChannel = mic === "card" ? readMicChannel(env) : null;
-  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }), ...(micChannel === null ? {} : { micChannel }) };
+  const config: Config = { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }), ...(micChannel === null ? {} : { micChannel }) };
+  const nightVoice = readNightVoice(env.EARS_NIGHT_VOICE, config.voiceId.mode);
+  return nightVoice === null ? config : { ...config, nightVoice };
 }
 
 export function cutInCheckLine(config: Config): string | null {
@@ -218,4 +251,10 @@ export function micReopenLine(config: Config): string | null {
   if (config.micReopen !== true) return null;
   if (!config.wake) return "EARS_MIC_REOPEN is on, but EARS_WAKE is off, so ears never keeps the microphone open to listen, and there's nothing to open again.";
   return "The microphone is opened again by itself, up to 3 times, if it sends no sound for 5 seconds while ears is listening.";
+}
+
+export function nightVoiceLine(config: Config): string | null {
+  if (config.nightVoice === undefined) return null;
+  if (!config.wake) return "EARS_NIGHT_VOICE is set, but EARS_WAKE is off, so there are no wake words for the night rule to check.";
+  return `The night rule is on: from ${clockText(config.nightVoice.from)} to ${clockText(config.nightVoice.to)}, London time, a recording after the wake word only goes on if its voice counts as the owner's at the threshold of ${config.voiceId.threshold}. One in another voice, or with too little speech to judge, or that can't be checked, is ignored: it isn't turned into text and nothing of it reaches Jarvis. Follow-ups, the talk button and /talk aren't checked by it, and guests being on lets every voice through.`;
 }

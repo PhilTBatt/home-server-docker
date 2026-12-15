@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
+import { nightNotChecked, nightNotYours, nightTooLittle, onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { VoiceResult } from "./voice-id.js";
 import type { ToText } from "./whisper.js";
@@ -1483,4 +1483,107 @@ test("a Whisper that answers in time is never called slow, and a slow one that's
   whisper.asked[1].answer("Two.");
   await until(() => ears.view().state === "idle");
   assert.deepEqual([ears.trouble(), ears.view().last?.text], [null, "Two."]);
+});
+
+const owners: VoiceResult = { verdict: "match", score: 0.71, speechMs: 2_000, who: "voiceprint", owner: true, against: 2 };
+const visitors: VoiceResult = { verdict: "match", score: 0.66, speechMs: 2_000, who: "visitor", owner: false, against: 2 };
+const nobodys: VoiceResult = { verdict: "different", score: 0.312, speechMs: 2_000, who: null, owner: false, against: 2 };
+const noSpeech: VoiceResult = { verdict: "no speech", score: null, speechMs: 0 };
+
+function setUpNight(mode: VoiceGate["mode"], answers: (VoiceResult | Error)[], night: (() => boolean) | undefined) {
+  const lines: string[] = [];
+  const recordings: Pretend[] = [];
+  const turned: number[] = [];
+  const ears = createEars({
+    microphone: "card",
+    record: () => {
+      const recording = pretendRecording();
+      recordings.push(recording);
+      return recording;
+    },
+    log: (line) => lines.push(line),
+    toText: async (sound) => (turned.push(sound.length), "What's the time?"),
+    voice: {
+      mode,
+      threshold: 0.5,
+      quietLog: true,
+      ...(night === undefined ? {} : { night }),
+      check: async () => {
+        const next = answers.shift() ?? owners;
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    },
+  });
+  const said = async (by: "wake" | "follow" | "button" | "push") => {
+    ears.start(by);
+    recordings[recordings.length - 1].end({ reason: "it went quiet for 1.5 seconds after you spoke", ...spoke });
+    for (let turn = 0; turn < 6; turn++) await tick();
+    return ears.view().last;
+  };
+  return { ears, lines, turned, said };
+}
+
+test("with the night rule, at night a wake-word recording goes on only in the owner's voice: another voiceprint's, nobody's, too little speech and a check that failed are each ignored, saying why, with numbers only", async () => {
+  const { ears, lines, turned, said } = setUpNight("observe", [owners, nobodys, visitors, tooLittle, noSpeech, new Error("the model broke")], () => true);
+  await ears.unmute();
+  const went = await said("wake");
+  assert.deepEqual([went?.text, went?.textProblem, turned.length], ["What's the time?", null, 1]);
+  assert.deepEqual(lines.filter((line) => line.startsWith("Night rule")), ["Night rule: the owner's voice (score 0.71), so it goes on."]);
+  const other = await said("wake");
+  assert.deepEqual([other?.text, other?.textProblem, ears.view().state, turned.length], [null, nightNotYours, "idle", 1]);
+  assert.deepEqual(lines.slice(-3), ["Voice: Best score of 2 voiceprints: 0.31. At the threshold of 0.5, that counts as nobody's voiceprint.", "Night rule: ignored, not the owner's voice (score 0.31).", `Not turned into text: ${nightNotYours}.`]);
+  assert.deepEqual(other?.voice, { who: null, owner: false, score: 0.312 });
+  const known = await said("wake");
+  assert.deepEqual([known?.text, known?.textProblem, turned.length], [null, nightNotYours, 1], "a voiceprint that isn't the owner's doesn't count at night");
+  assert.deepEqual(lines.slice(-3), ["Voice: Best score of 2 voiceprints: 0.66. At the threshold of 0.5, that counts as another person's voiceprint.", "Night rule: ignored, not the owner's voice (score 0.66).", `Not turned into text: ${nightNotYours}.`]);
+  const short = await said("wake");
+  assert.deepEqual([short?.text, short?.textProblem, turned.length], [null, nightTooLittle, 1]);
+  assert.deepEqual(lines.slice(-2), ["Night rule: ignored, too little speech to judge.", `Not turned into text: ${nightTooLittle}.`]);
+  const silent = await said("wake");
+  assert.deepEqual([silent?.textProblem, turned.length], [nightTooLittle, 1]);
+  const broken = await said("wake");
+  assert.deepEqual([broken?.text, broken?.textProblem, turned.length], [null, nightNotChecked, 1]);
+  assert.deepEqual(lines.slice(-3), ["Voice: couldn't be checked (the model broke).", "Night rule: ignored, the voice couldn't be checked.", `Not turned into text: ${nightNotChecked}.`]);
+  assert.deepEqual([nightNotYours, nightTooLittle, nightNotChecked], ["it's night, and the voice in it didn't count as the owner's, so it was ignored", "it's night, and there was too little speech in it to tell whose voice it was, so it was ignored", "it's night, and the voice in it couldn't be checked, so it was ignored"]);
+  assert.equal(lines.some((line) => /visitor|voiceprint's\./.test(line) && line.startsWith("Night rule")), false);
+});
+
+test("the night rule never checks a follow-up, the talk button or /talk, and guests being on lets a wake word in any voice through", async () => {
+  const { ears, lines, turned, said } = setUpNight("observe", [nobodys, nobodys, nobodys, nobodys, nobodys], () => true);
+  await ears.unmute();
+  assert.deepEqual([(await said("follow"))?.text, (await said("button"))?.text, (await said("push"))?.text, turned.length], ["What's the time?", "What's the time?", "What's the time?", 3]);
+  assert.equal(lines.some((line) => line.startsWith("Night rule")), false);
+  ears.guests(true);
+  assert.deepEqual([(await said("wake"))?.text, turned.length], ["What's the time?", 4]);
+  assert.equal(lines.filter((line) => line.startsWith("Night rule")).join("|"), "Night rule: let through, since guests are on.");
+  ears.guests(false);
+  assert.deepEqual([(await said("wake"))?.textProblem, turned.length], [nightNotYours, 4]);
+});
+
+test("outside the night's hours, or with no night rule, nothing changes: the same lines and the same outcomes as before, for observe and for require", async () => {
+  for (const mode of ["observe", "require"] as const) {
+    const outcomes: unknown[] = [];
+    for (const night of [undefined, () => false]) {
+      const { ears, lines, turned, said } = setUpNight(mode, [nobodys, visitors, tooLittle, new Error("the model broke"), nobodys], night);
+      await ears.unmute();
+      const seen = [await said("wake"), await said("wake"), await said("wake"), await said("wake"), await said("follow")].map((last) => [last?.text, last?.textProblem]);
+      assert.equal(lines.some((line) => line.startsWith("Night rule")), false);
+      outcomes.push({ seen, lines: lines.filter((line) => !line.startsWith("Turned into text in ")), turned: turned.length });
+    }
+    assert.deepEqual(outcomes[0], outcomes[1], mode);
+    assert.equal((outcomes[0] as { turned: number }).turned, mode === "observe" ? 5 : 2);
+  }
+});
+
+test("the night's hours are asked each time a wake-word recording ends, and with voice ID required the owner still gets through at night", async () => {
+  let dark = false;
+  const { ears, said, turned } = setUpNight("require", [visitors, visitors, owners, tooLittle], () => dark);
+  await ears.unmute();
+  assert.equal((await said("wake"))?.text, "What's the time?", "by day another voiceprint gets through, as before");
+  dark = true;
+  assert.equal((await said("wake"))?.textProblem, nightNotYours);
+  assert.equal((await said("wake"))?.text, "What's the time?");
+  assert.equal((await said("wake"))?.textProblem, nightTooLittle, "too little speech goes through by day with voice ID required, but not at night");
+  assert.equal(turned.length, 2);
 });

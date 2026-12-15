@@ -1,4 +1,4 @@
-import { cutInCheckLine, micReopenLine, readConfig } from "./config.js";
+import { cutInCheckLine, micReopenLine, nightVoiceLine, readConfig } from "./config.js";
 import { secondsText } from "./ears.js";
 import { startService } from "./service.js";
 import { doneAfterMs, moreAfterMs } from "./turn.js";
@@ -27,6 +27,8 @@ try {
   if (config.voiceId.mode === "observe") log(`Voice ID is on to observe: each recording's voice is scored against your voiceprint and the score is logged, against a threshold of ${config.voiceId.threshold}. Nothing is blocked.`);
   if (config.voiceId.mode !== "off" && config.voiceId.quietLog === true) log("Voice ID's log lines leave out names: each says only whether the best match was the owner's voiceprint, another person's or nobody's.");
   if (config.voiceId.mode === "require") log(`Voice ID is required: a recording after the wake word or in a follow-up whose voice scores under ${config.voiceId.threshold} against your voiceprint isn't turned into text. The talk button and /talk aren't blocked, and under a second of speech can't be judged, so it goes through.`);
+  const night = nightVoiceLine(config);
+  if (night !== null) log(night);
 } catch (error) {
   console.error(`Ears couldn't start: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

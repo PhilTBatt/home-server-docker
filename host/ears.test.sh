@@ -1791,5 +1791,96 @@ output=$(with_fakes start)
 check "with the pretend microphone a named channel changes nothing about start" "0|docker compose up -d --build --wait ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
 unset ASOUND_DIR
 
+night_start() {
+  fresh
+  fake_model
+  mkdir -p "$work/repo/ears/voice"
+  [ -n "${2:-}" ] || : > "$work/repo/ears/voice/voiceprint.json"
+  printf 'EARS_TOKEN=x\nEARS_MICROPHONE=pretend\nEARS_WAKE=on\n%s\n' "$1" > "$work/repo/ears/.env"
+}
+
+night_start "EARS_VOICE_ID=observe
+EARS_NIGHT_VOICE=23:00-07:00"
+output=$(with_fakes start)
+check "with the night rule set, voice ID on and a voiceprint made, start runs Docker exactly as for voice ID alone" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.voice.yaml up -d --build --wait ears openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
+check_has "and says the night's hours" "Starting ears, Whisper and openWakeWord at threshold 0.5, with your voiceprint, and the night rule from 23:00 to 07:00..." "$output"
+
+for line in "" "EARS_NIGHT_VOICE=off" "EARS_NIGHT_VOICE="; do
+  night_start "EARS_VOICE_ID=observe
+$line"
+  output=$(with_fakes start)
+  check "with the night rule off ('$line'), start does and says what it did before" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.voice.yaml up -d --build --wait ears openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=|Starting ears, Whisper and openWakeWord at threshold 0.5, with your voiceprint..." "$?|$(cat "$DOCKER_LOG")|$output"
+done
+
+for voice in "" "EARS_VOICE_ID=off" "EARS_VOICE_ID="; do
+  night_start "$voice
+EARS_NIGHT_VOICE=23:00-07:00"
+  output=$(with_fakes start)
+  check "the night rule without voice ID ('$voice') stops start before Docker" "1|" "$?|$(cat "$DOCKER_LOG")"
+  check_has "saying what it needs ('$voice')" "EARS_NIGHT_VOICE is set in ears/.env, but it's voice ID that tells whose voice it is, so it needs EARS_VOICE_ID=observe (or require) and a voiceprint too. Set that, or take the EARS_NIGHT_VOICE line out." "$output"
+done
+
+night_start "EARS_VOICE_ID=observe
+EARS_NIGHT_VOICE=23:00-07:00" no-voiceprint
+output=$(with_fakes start)
+check "the night rule with voice ID on but no voiceprint stops start before Docker, as voice ID alone does" "1|" "$?|$(cat "$DOCKER_LOG")"
+check_has "saying how to make one" "EARS_VOICE_ID is observe in ears/.env, but there's no voiceprint yet. Make one with: bash host/ears.sh voice-enrol" "$output"
+
+for bad in on 23-7 24:00-07:00 23:60-07:00 7:00-9:00 07:00-07:00 "23:00-07:00-08:00"; do
+  night_start "EARS_VOICE_ID=observe
+EARS_NIGHT_VOICE=$bad"
+  output=$(with_fakes start)
+  check "night hours that can't be read stop start before Docker: '$bad'" "1|" "$?|$(cat "$DOCKER_LOG")"
+  check_has "saying what they must be: '$bad'" "EARS_NIGHT_VOICE is $bad in ears/.env, but it must be off, or the night's hours on a 24-hour clock in London time, from-to, like 23:00-07:00." "$output"
+done
+
+cat > "$work/night-log.txt" << 'LOG'
+Ears is ready and muted, with the pretend microphone. Unmute it with bash host/ears.sh unmute.
+The night rule is on: from 23:00 to 07:00, London time, a recording after the wake word only goes on if its voice counts as the owner's at the threshold of 0.45. One in another voice, or with too little speech to judge, or that can't be checked, is ignored: it isn't turned into text and nothing of it reaches Jarvis. Follow-ups, the talk button and /talk aren't checked by it, and guests being on lets every voice through.
+Recording started by the wake word.
+Voice: Best score of 1 voiceprint: 0.71. At the threshold of 0.45, that counts as the owner's voiceprint.
+Night rule: the owner's voice (score 0.71), so it goes on.
+Turned into text in 0.5 seconds.
+Recording started by the wake word.
+Voice: Best score of 1 voiceprint: 0.63. At the threshold of 0.45, that counts as the owner's voiceprint.
+Night rule: the owner's voice (score 0.63), so it goes on.
+Turned into text in 0.5 seconds.
+Recording started by the wake word.
+Voice: Best score of 1 voiceprint: 0.41. At the threshold of 0.45, that counts as nobody's voiceprint.
+Night rule: ignored, not the owner's voice (score 0.41).
+Not turned into text: it's night, and the voice in it didn't count as the owner's, so it was ignored.
+Recording started by the wake word.
+Voice: Best score of 1 voiceprint: 0.08. At the threshold of 0.45, that counts as nobody's voiceprint.
+Night rule: ignored, not the owner's voice (score 0.08).
+Not turned into text: it's night, and the voice in it didn't count as the owner's, so it was ignored.
+Recording started by the wake word.
+Voice: Best score of 1 voiceprint: -0.02. At the threshold of 0.45, that counts as nobody's voiceprint.
+Night rule: ignored, not the owner's voice (score -0.02).
+Not turned into text: it's night, and the voice in it didn't count as the owner's, so it was ignored.
+Recording started by the wake word.
+Voice: Speech was heard for only 0.6 seconds, under the 1 second a voice needs to be compared fairly.
+Night rule: ignored, too little speech to judge.
+Not turned into text: it's night, and there was too little speech in it to tell whose voice it was, so it was ignored.
+Recording started by the wake word.
+Voice: couldn't be checked (the model broke).
+Night rule: ignored, the voice couldn't be checked.
+Not turned into text: it's night, and the voice in it couldn't be checked, so it was ignored.
+Recording started by the wake word.
+Voice: Best score of 1 voiceprint: 0.20. At the threshold of 0.45, that counts as nobody's voiceprint.
+Night rule: let through, since guests are on.
+Turned into text in 0.5 seconds.
+LOG
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-log.txt" with_fakes wake-report)
+check "the report counts the night's wake recordings: how many went on as the owner's with their scores, how many were ignored and why with their scores, and how many guests let through, in numbers only" "- Night rule (23:00 to 07:00 at ears's last start in this log): 8 wake recordings ended in the night's hours. Went on as the owner's voice, 2 (scores 0.63 to 0.71, median 0.67). Ignored, 5: not the owner's voice, 3 (scores -0.02 to 0.41, median 0.08); too little speech to judge, 1; couldn't be checked, 1. Let through because guests were on: 1." "$(grep '^- Night rule' <<< "$output")"
+check "and says what to do if one of the ignored was his own" "- If one of the ignored was you: a score not far under the threshold means lowering EARS_VOICE_ID_THRESHOLD towards it, or making the voiceprint again from where you sleep; too little speech means saying more after \"Hey Jarvis\". The talk button is never checked." "$(grep '^- If one of the ignored' <<< "$output")"
+check "the ignored ones count as wake recordings not turned into text after all, with the others" "8|3|5" "$(grep -o 'Wake recordings: [0-9]*' <<< "$output" | grep -o '[0-9]*')|$(grep '^- Wake recordings' <<< "$output" | grep -o 'turned into text, [0-9]*' | head -1 | grep -o '[0-9]*')|$(grep '^- Wake recordings' <<< "$output" | grep -o 'not turned into text after all, [0-9]*' | grep -o '[0-9]*')"
+head -2 "$work/night-log.txt" > "$work/night-quiet-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-quiet-log.txt" with_fakes wake-report)
+check "with the rule on and no night wake yet, the line says so with noughts, and gives no advice" "- Night rule (23:00 to 07:00 at ears's last start in this log): 0 wake recordings ended in the night's hours. Went on as the owner's voice, 0. Ignored, 0: not the owner's voice, 0; too little speech to judge, 0; couldn't be checked, 0. Let through because guests were on: 0.|0" "$(grep '^- Night rule' <<< "$output")|$(grep -c '^- If one of the ignored' <<< "$output")"
+tail -n +3 "$work/night-log.txt" | head -8 > "$work/night-part-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-part-log.txt" with_fakes wake-report)
+check "a part of the log without ears's start still counts the night's lines, without the hours" "- Night rule: 2 wake recordings ended in the night's hours. Went on as the owner's voice, 2 (scores 0.63 to 0.71, median 0.67). Ignored, 0: not the owner's voice, 0; too little speech to judge, 0; couldn't be checked, 0. Let through because guests were on: 0." "$(grep '^- Night rule' <<< "$output")"
+check "and a log from ears with the rule off has no night line" "0|0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Night rule')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/voice-log.txt" with_fakes wake-report | grep -c 'Night rule')"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
