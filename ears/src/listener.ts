@@ -303,7 +303,9 @@ export function createListener(deps: ListenerDeps): Listener {
     pendingWake = { ...sound, background };
     const started = deps.ears().start("wake");
     pendingWake = null;
-    if (!started.ok) deps.log(`Couldn't record after the wake word: ${started.error}.`);
+    if (started.ok) return;
+    cutInAt = null;
+    deps.log(`Couldn't record after the wake word: ${started.error}.`);
   };
   const checkWake = async (sound: Uint8Array, make: () => Detector): Promise<{ speechMs: number; runMs: number } | null> => {
     let stop: ReturnType<typeof setTimeout> | null = null;

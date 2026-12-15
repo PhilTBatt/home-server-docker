@@ -1152,6 +1152,45 @@ test("ears refusing the wake word's recording is logged", { timeout: 5_000 }, as
   void listener.close();
 });
 
+test("a cut-in that ears refuses to record isn't timed when Jarvis next stops speaking", { timeout: 5_000 }, async () => {
+  let refuse = true;
+  const made: { listener: Listener | null } = { listener: null };
+  const state: { now: EarsState } = { now: "idle" };
+  const { listener, connected, streams, detectors, sound, lines } = setUp({
+    interrupt: "wake",
+    ears: () => ({
+      state: () => state.now,
+      start(by) {
+        if (refuse) return { ok: false, error: "ears is still ending the last recording" };
+        state.now = "recording";
+        (made.listener as Listener).tap(by);
+        return { ok: true };
+      },
+      fail: () => {},
+    }),
+  });
+  made.listener = listener;
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 40));
+  listener.hold("aa");
+  streams[0].onSound(sound(20, 5));
+  detectors[0].detect();
+  await until(() => lines.some((line) => line.startsWith("Couldn't record after the wake word")));
+  assert.equal(lines.includes("It came while Jarvis was speaking, so it cuts in."), true);
+  listener.release("aa");
+  assert.equal(lines.some((line) => line.startsWith("Jarvis stopped speaking")), false, "nothing was recorded, so no cut-in happened to time");
+  refuse = false;
+  listener.hold("aa");
+  streams[0].onSound(sound(20, 5));
+  detectors[0].detect();
+  await until(() => state.now === "recording");
+  listener.release("aa");
+  assert.equal(lines.filter((line) => /^Jarvis stopped speaking \d+ ms after the cut-in\.$/.test(line)).length, 1, "a cut-in that is recorded is still timed");
+  state.now = "idle";
+  await listener.close();
+});
+
 test("a push recording opens the microphone even with no chat waiting, and closes it after", { timeout: 5_000 }, async () => {
   const { listener, connected, streams, sound, earsState } = setUp();
   earsState.state = "recording";
