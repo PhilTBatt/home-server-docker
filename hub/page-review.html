@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Home Hub page review</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="page-review.css">
+    <script type="module" src="page-review.js"></script>
+  </head>
+  <body class="switches-page page-review-page">
+    <p><a href="/">Back to the hub</a></p>
+    <h1>Page review</h1>
+    <p class="small">Each page goes up on the wall for ten minutes while you decide which pile it belongs in.</p>
+    <p id="pr-message" aria-live="polite">Loading...</p>
+
+    <div id="pr-all" hidden>
+      <section class="card pr-now">
+        <p id="pr-position" class="small"></p>
+        <h2 id="pr-title" class="pr-title"></h2>
+        <p id="pr-about" class="pr-about"></p>
+        <p id="pr-pile" class="pr-pile"></p>
+        <div class="pr-row">
+          <button id="pr-finished" type="button">Finished</button>
+          <button id="pr-needs" type="button">Needs work</button>
+          <button id="pr-unsort" type="button">Not reviewed</button>
+        </div>
+        <form id="pr-note-form" class="pr-note-form" hidden>
+          <label for="pr-note">What needs work?</label>
+          <textarea id="pr-note" maxlength="200" rows="3" autocomplete="off"></textarea>
+          <button id="pr-save" type="submit">Save</button>
+        </form>
+        <div class="pr-row">
+          <button id="pr-back" type="button">Back</button>
+          <button id="pr-next" type="button">Next</button>
+          <button id="pr-next-unsorted" type="button">Next unsorted</button>
+        </div>
+        <div class="pr-row">
+          <button id="pr-again" type="button">Show again</button>
+        </div>
+        <p id="pr-status" class="small" aria-live="polite"></p>
+      </section>
+
+      <p id="pr-progress" class="pr-progress"></p>
+      <div id="pr-groups"></div>
+
+      <section class="card">
+        <button id="pr-copy" type="button">Copy the to-do list</button>
+        <p id="pr-copy-status" class="small" aria-live="polite"></p>
+        <textarea id="pr-todo" class="pr-todo" rows="6" readonly hidden></textarea>
+      </section>
+    </div>
+  </body>
+</html>

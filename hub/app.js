@@ -167,6 +167,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [phoneInbox]
  * @property {boolean} [shared]
  * @property {boolean} [lists]
+ * @property {boolean} [pageReview]
  * @property {boolean} [settings]
  * @property {boolean} [settingsGeneral]
  * @property {boolean} [trackpad]
@@ -506,6 +507,7 @@ byId("lockdown-pin-form").addEventListener("submit", (event) => {
 const switchesText = byId("switches");
 const switchesLink = byId("switches-link");
 const settingsLink = byId("settings-link");
+const pageReviewLink = byId("page-review-link");
 const pairSection = byId("pair-screen");
 const devicesSection = byId("devices");
 const devicesList = byId("devices-list");
@@ -964,6 +966,7 @@ async function loadSwitches() {
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
   switchesLink.hidden = features.settings !== true;
   settingsLink.hidden = features.settingsGeneral !== true;
+  pageReviewLink.hidden = features.pageReview !== true;
   void explainer.show(features.explain === true);
   void lockdown.load();
   showBrain(features);

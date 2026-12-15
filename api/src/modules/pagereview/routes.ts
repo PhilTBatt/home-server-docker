@@ -1,0 +1,154 @@
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { pageLongestSeconds, wallPages } from "../wall/pages.js";
+import { isReviewPile, isReviewable, reviewAskedMost, reviewCounts, reviewNoteMost, reviewPages, reviewPiles, reviewTodo, reviewablePages, type PageReview, type ReviewPiles } from "./review.js";
+
+export const reviewSteps = ["next", "back", "next unsorted"] as const;
+export type ReviewStep = (typeof reviewSteps)[number];
+export const reviewShownSeconds = pageLongestSeconds;
+
+export const pageReviewOff = { error: "Page review is switched off: set PAGE_REVIEW to on, with WALL on, in api/.env" };
+export const reviewReaders = { error: "The page review is read from the phone or with the hub's token, never Jarvis's or the wall's" };
+export const reviewFromPhone = { error: "Pages are shown and sorted in the page review from the phone's own login, never with a token in a request's header: Claude Code only reads it" };
+export const reviewGuest = { error: "The hub's in guest mode, so the page review waits until that's off" };
+export const reviewShowShape = { error: `Send exactly { page } with one of the wall's pages by its short name, or { step } with ${reviewSteps.join(", ")}` };
+export const reviewPileShape = { error: `Send { pile, note, page }: pile is ${reviewPiles.join(" or ")}; note, only with needs work, is up to ${reviewNoteMost} characters or null; page is one of the wall's pages by its short name, or left out for the page the review last showed` };
+export const reviewNoPage = { error: "The review hasn't shown a page yet: show one first, or say which page" };
+export const reviewNoSuch = { error: "That page isn't sorted, or isn't one of the wall's pages" };
+export const reviewPageOff = { error: "That page is switched off, so it can be sorted but not shown" };
+export const reviewLast = { error: "That was the last page. Next unsorted goes round to any you skipped" };
+export const reviewFirst = { error: "That's the first page" };
+export const reviewNoneUnsorted = { error: "No other page that can be shown is waiting to be sorted" };
+export const reviewNotSaved = { error: "The page review couldn't be saved" };
+export const reviewNotRead = { error: "The page review couldn't be read just now, so nothing was changed" };
+
+export type PageReviewOptions = { review?: PageReview; guest: () => boolean; off?: (id: string) => boolean; open?: (id: string, at: number, ms: number) => void; now?: () => Date };
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function readShowAsk(body: unknown): { page: string } | { step: ReviewStep } | null {
+  if (!isObject(body) || Object.keys(body).length !== 1) return null;
+  if (isReviewable(body.page)) return { page: body.page };
+  const step = reviewSteps.find((one) => one === body.step);
+  return step === undefined ? null : { step };
+}
+
+export function readPileAsk(body: unknown): { pile: string; note: string | null | undefined; page: string | undefined } | null {
+  if (!isObject(body) || Object.keys(body).some((key) => key !== "pile" && key !== "note" && key !== "page")) return null;
+  if (typeof body.pile !== "string") return null;
+  if (body.note !== undefined && body.note !== null && (typeof body.note !== "string" || body.note.length > reviewAskedMost)) return null;
+  if (typeof body.note === "string" && body.pile !== "needs work") return null;
+  if (body.page !== undefined && !isReviewable(body.page)) return null;
+  return { pile: body.pile, note: body.note as string | null | undefined, page: body.page as string | undefined };
+}
+
+export function stepTarget(cursor: string | null, step: ReviewStep, canShow: (id: string) => boolean, sorted: (id: string) => boolean): string | null {
+  const at = cursor === null ? -1 : reviewablePages.indexOf(cursor);
+  if (step === "next") return reviewablePages.slice(at + 1).find(canShow) ?? null;
+  if (step === "back") return at <= 0 ? null : (reviewablePages.slice(0, at).reverse().find(canShow) ?? null);
+  const round = [...reviewablePages.slice(at + 1), ...reviewablePages.slice(0, Math.max(at, 0))];
+  return round.find((id) => canShow(id) && !sorted(id)) ?? null;
+}
+
+export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (app, options) => {
+  const now = options.now ?? (() => new Date());
+  const off = options.off ?? (() => false);
+  let cursor: string | null = null;
+  const showing = () => (cursor === null ? null : { id: cursor, position: reviewablePages.indexOf(cursor) + 1 });
+
+  const refusedChange = (request: FastifyRequest, reply: FastifyReply): FastifyReply | null => {
+    if (options.review === undefined) return reply.code(404).send(pageReviewOff);
+    if (request.caller !== "login") return reply.code(403).send(reviewFromPhone);
+    if (options.guest()) return reply.code(403).send(reviewGuest);
+    return null;
+  };
+
+  app.get("/", async (request, reply) => {
+    if (options.review === undefined) return reply.code(404).send(pageReviewOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(reviewReaders);
+    reply.header("cache-control", "no-store");
+    if (options.guest()) return { guest: true, pages: [], counts: null };
+    try {
+      const piles = await options.review.view();
+      return { pages: reviewPages(piles, off), counts: reviewCounts(piles), showing: showing(), noteMost: reviewNoteMost };
+    } catch {
+      return reply.code(500).send(reviewNotRead);
+    }
+  });
+
+  app.get("/todo", async (request, reply) => {
+    if (options.review === undefined) return reply.code(404).send(pageReviewOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(reviewReaders);
+    reply.header("cache-control", "no-store");
+    if (options.guest()) return { guest: true, todo: [] };
+    try {
+      return { todo: reviewTodo(await options.review.view()) };
+    } catch {
+      return reply.code(500).send(reviewNotRead);
+    }
+  });
+
+  app.post("/show", { bodyLimit: reviewAskedMost }, async (request, reply) => {
+    const refused = refusedChange(request, reply);
+    if (refused !== null) return refused;
+    const ask = readShowAsk(request.body);
+    if (ask === null) return reply.code(400).send(reviewShowShape);
+    let target: string | null;
+    if ("page" in ask) {
+      if (off(ask.page)) return reply.code(409).send(reviewPageOff);
+      target = ask.page;
+    } else {
+      let piles: ReviewPiles;
+      try {
+        piles = await (options.review as PageReview).view();
+      } catch {
+        return reply.code(500).send(reviewNotRead);
+      }
+      target = stepTarget(cursor, ask.step, (id) => !off(id), (id) => piles[id] !== undefined);
+      if (target === null) return reply.code(409).send(ask.step === "next" ? reviewLast : ask.step === "back" ? reviewFirst : reviewNoneUnsorted);
+    }
+    cursor = target;
+    options.open?.(target, now().getTime(), reviewShownSeconds * 1000);
+    app.log.info({ pageReview: { event: "shown", id: target, step: "page" in ask ? "named" : ask.step } }, "the page review put a page on the wall");
+    return { showing: showing(), title: wallPages.find((one) => one.id === target)?.title ?? target, seconds: reviewShownSeconds };
+  });
+
+  app.post("/pile", { bodyLimit: reviewAskedMost }, async (request, reply) => {
+    const refused = refusedChange(request, reply);
+    if (refused !== null) return refused;
+    const ask = readPileAsk(request.body);
+    if (ask === null || !isReviewPile(ask.pile)) return reply.code(400).send(reviewPileShape);
+    const id = ask.page ?? cursor;
+    if (id === null) return reply.code(409).send(reviewNoPage);
+    try {
+      const entry = await (options.review as PageReview).sort(id, ask.pile, ask.note, now());
+      return { sorted: { id, ...entry }, counts: reviewCounts(await (options.review as PageReview).view()) };
+    } catch {
+      app.log.warn({ pageReview: { event: "not saved" } }, "the page review couldn't be saved");
+      return reply.code(500).send(reviewNotSaved);
+    }
+  });
+
+  app.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
+    const refused = refusedChange(request, reply);
+    if (refused !== null) return refused;
+    if (!isReviewable(request.params.id)) return reply.code(404).send(reviewNoSuch);
+    try {
+      return (await (options.review as PageReview).unsort(request.params.id)) ? { unsorted: true } : reply.code(404).send(reviewNoSuch);
+    } catch {
+      return reply.code(500).send(reviewNotSaved);
+    }
+  });
+
+  app.delete("/", async (request, reply) => {
+    const refused = refusedChange(request, reply);
+    if (refused !== null) return refused;
+    try {
+      return { cleared: await (options.review as PageReview).clear() };
+    } catch {
+      app.log.warn({ pageReview: { event: "not cleared" } }, "the page review couldn't be cleared");
+      return reply.code(500).send(reviewNotSaved);
+    }
+  });
+};

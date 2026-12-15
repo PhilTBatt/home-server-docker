@@ -3,7 +3,7 @@ import type { ApiGet } from "./api.js";
 export const switchboardFeatures = ["expiryAlerts", "watchers", "modes", "reminders", "chores", "sessions", "events", "catchUp", "spotify", "morning", "deals", "trainAlerts", "wall"] as const;
 export type SwitchboardFeature = (typeof switchboardFeatures)[number];
 
-export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists"] as const;
+export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "pageReview"] as const;
 export type ListedWhileOn = (typeof listedWhileOn)[number];
 
 export type ToolFeature = SwitchboardFeature | ListedWhileOn;
@@ -80,6 +80,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   set_countdown: "countdowns",
   cancel_countdown: "countdowns",
   get_lists: "lists",
+  get_page_review: "pageReview",
   add_to_list: "lists",
   remove_from_list: "lists",
   clear_list: "lists",

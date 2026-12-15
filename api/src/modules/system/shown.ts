@@ -41,6 +41,7 @@ const shownSources = {
   phoneInbox: (config: Config) => config.phoneInbox?.on === true,
   shared: (config: Config) => config.shared?.on === true,
   lists: (config: Config) => config.lists?.on === true,
+  pageReview: (config: Config) => config.pageReview?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,
   settings: (config: Config) => config.settings?.on === true,
   settingsGeneral: (config: Config) => config.settingsGeneral?.on === true,

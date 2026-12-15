@@ -118,6 +118,7 @@
       "mcp__hub__get_party",
       "mcp__hub__get_countdowns",
       "mcp__hub__get_routines",
+      "mcp__hub__get_page_review",
       "mcp__hub__get_deal_status",
       "mcp__hub__get_deal_searches",
       "mcp__hub__get_deal_page",

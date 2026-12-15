@@ -69,6 +69,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_FOLDERS", name: "folders of wall pages", category: "wall", phone: "both" },
   { key: "WALL_TRACKPAD", name: "a trackpad on the phone for the wall", category: "wall", phone: "off-only" },
   { key: "WALL_PAGE_SETS", name: "page sets and slideshows", category: "wall", phone: "both" },
+  { key: "PAGE_REVIEW", name: "sorting the wall's pages from your phone", category: "wall", phone: "desk" },
   { key: "WALL_LOOKING", name: "letting Jarvis know what's on the wall", category: "wall", phone: "off-only" },
   { key: "WALL_SURFACES", name: "a clock or card beside the wall", category: "wall", phone: "both" },
   { key: "WALL_CAST", name: "casting the wall to a TV", category: "wall", phone: "off-only" },
