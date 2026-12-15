@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { pageLongestSeconds, wallPages } from "../wall/pages.js";
-import { isReviewPile, isReviewable, reviewAskedMost, reviewCounts, reviewNoteMost, reviewPages, reviewPiles, reviewTodo, reviewablePages, type PageReview, type ReviewPiles } from "./review.js";
+import { isReviewPile, isReviewable, neverBinned, reviewAskedMost, reviewCounts, reviewNoteMost, reviewPages, reviewPiles, reviewTodo, reviewablePages, type PageReview, type ReviewPiles } from "./review.js";
 
 export const reviewSteps = ["next", "back", "next unsorted"] as const;
 export type ReviewStep = (typeof reviewSteps)[number];
@@ -11,10 +11,11 @@ export const reviewReaders = { error: "The page review is read from the phone or
 export const reviewFromPhone = { error: "Pages are shown and sorted in the page review from the phone's own login, never with a token in a request's header: Claude Code only reads it" };
 export const reviewGuest = { error: "The hub's in guest mode, so the page review waits until that's off" };
 export const reviewShowShape = { error: `Send exactly { page } with one of the wall's pages by its short name, or { step } with ${reviewSteps.join(", ")}` };
-export const reviewPileShape = { error: `Send { pile, note, page }: pile is ${reviewPiles.join(" or ")}; note, only with needs work, is up to ${reviewNoteMost} characters or null; page is one of the wall's pages by its short name, or left out for the page the review last showed` };
+export const reviewPileShape = { error: `Send { pile, note, page }: pile is ${reviewPiles.join(", ")}; note, only with needs work, is up to ${reviewNoteMost} characters or null; page is one of the wall's pages by its short name, or left out for the page the review last showed` };
 export const reviewNoPage = { error: "The review hasn't shown a page yet: show one first, or say which page" };
 export const reviewNoSuch = { error: "That page isn't sorted, or isn't one of the wall's pages" };
 export const reviewPageOff = { error: "That page is switched off, so it can be sorted but not shown" };
+export const reviewNeverBinned = { error: "The map of maps can't be binned: folders open through it" };
 export const reviewLast = { error: "That was the last page. Next unsorted goes round to any you skipped" };
 export const reviewFirst = { error: "That's the first page" };
 export const reviewNoneUnsorted = { error: "No other page that can be shown is waiting to be sorted" };
@@ -121,6 +122,7 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
     if (ask === null || !isReviewPile(ask.pile)) return reply.code(400).send(reviewPileShape);
     const id = ask.page ?? cursor;
     if (id === null) return reply.code(409).send(reviewNoPage);
+    if (ask.pile === "binned" && neverBinned.includes(id)) return reply.code(409).send(reviewNeverBinned);
     try {
       const entry = await (options.review as PageReview).sort(id, ask.pile, ask.note, now());
       return { sorted: { id, ...entry }, counts: reviewCounts(await (options.review as PageReview).view()) };

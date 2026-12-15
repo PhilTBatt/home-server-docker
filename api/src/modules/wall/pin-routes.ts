@@ -8,13 +8,14 @@ export const noPin = { error: "No page is being kept up" };
 export const pinByWrong = { error: `by must be ${pinBys.join(", ")}` };
 export const pinPrivate = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const pinSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
+export const pinBinned = { error: "That page is binned in page review, so it isn't kept up on the wall. Un-bin it from the phone's page review." };
 export const paceNeedsSets = { error: "Speed and loop are for slideshows, and page sets are switched off: set WALL_PAGE_SETS=on, with WALL_PREACT=on, in api/.env" };
 export const paceNoShow = { error: "No slideshow is running" };
 
 const bodyLimit = 2 * 1024;
 const quiet = { logLevel: "warn" as const };
 
-export const pinRoutes: FastifyPluginAsync<{ pins?: Pins; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; now?: () => number }> = async (app, options) => {
+export const pinRoutes: FastifyPluginAsync<{ pins?: Pins; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; now?: () => number; binned?: (id: string) => boolean }> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
   const hidden = (id: string) => hiddenNow(options.privatePages, options.mode?.() ?? null)(id);
   const switchedOff = (id: string) => openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined;
@@ -36,6 +37,10 @@ export const pinRoutes: FastifyPluginAsync<{ pins?: Pins; privatePages: readonly
     if (ask.page !== null && switchedOff(ask.page)) {
       app.log.info({ pin: { page: ask.page, by: ask.by, refused: "switched off" } }, "a switched-off page wasn't kept up");
       return reply.code(404).send(pinSwitchedOff);
+    }
+    if (ask.page !== null && options.binned?.(ask.page) === true) {
+      app.log.info({ pin: { page: ask.page, by: ask.by, refused: "binned" } }, "a binned page wasn't kept up");
+      return reply.code(409).send(pinBinned);
     }
     if (ask.page !== null && hidden(ask.page)) {
       app.log.info({ pin: { page: ask.page, by: ask.by, refused: "private in guest mode" } }, "a private page wasn't kept up, in guest mode");

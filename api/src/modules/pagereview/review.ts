@@ -3,10 +3,11 @@ import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { unseenCharacters } from "../../unseen.js";
 import { homeOf } from "../wall/folders.js";
+import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageAbout } from "../wall/looking.js";
 import { cardOnlyPages, wallFolders, wallPages } from "../wall/pages.js";
 
-export const reviewPiles = ["finished", "needs work"] as const;
+export const reviewPiles = ["finished", "needs work", "binned"] as const;
 export type ReviewPile = (typeof reviewPiles)[number];
 export type ReviewEntry = { pile: ReviewPile; note: string | null; at: string };
 export type ReviewPiles = Readonly<Record<string, ReviewEntry>>;
@@ -20,6 +21,7 @@ export type PageReview = {
   unsort(id: string): Promise<boolean>;
   clear(): Promise<number>;
   kept(): Promise<{ items: number; oldest: string | null }>;
+  binned(id: string): boolean;
 };
 
 export const pageReviewFile = "/data/page-review.json";
@@ -88,7 +90,7 @@ export function readReviewFile(text: string): { pages: Record<string, ReviewEntr
   for (const [id, one] of Object.entries(value.pages)) {
     if (!idPattern.test(id)) return null;
     const entry = readReviewEntry(one);
-    if (entry === null) return null;
+    if (entry === null || (entry.pile === "binned" && neverBinned.includes(id))) return null;
     if (isReviewable(id)) pages[id] = entry;
     else dropped += 1;
   }
@@ -124,6 +126,17 @@ export function reviewTodo(piles: ReviewPiles): ReviewTodo[] {
     .filter((id) => piles[id]?.pile === "needs work")
     .map((id) => ({ id, title: wallPages.find((one) => one.id === id)?.title ?? id, note: piles[id].note, at: piles[id].at }))
     .sort((one, other) => (one.at < other.at ? -1 : one.at > other.at ? 1 : 0));
+}
+
+export function binnedDesk(desk: JarvisDesk, binned: (id: string) => boolean, note: (id: string) => void = () => {}): JarvisDesk {
+  return {
+    ...desk,
+    openPage(id, by, at, forMs) {
+      if (!binned(id)) return desk.openPage(id, by, at, forMs);
+      note(id);
+      return desk.view(at).seq;
+    },
+  };
 }
 
 export function createPageReview(options: { file?: string; note?: ReviewNote; save?: (file: string, text: string) => Promise<void>; read?: (file: string) => Promise<string> } = {}): PageReview {
@@ -208,6 +221,9 @@ export function createPageReview(options: { file?: string; note?: ReviewNote; sa
         const pages = Object.values(await loaded());
         return { items: pages.length, oldest: pages.length === 0 ? null : (pages.map((page) => page.at).sort()[0] ?? null) };
       });
+    },
+    binned(id) {
+      return piles?.[id]?.pile === "binned";
     },
   };
 }

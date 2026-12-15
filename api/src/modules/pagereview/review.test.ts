@@ -168,12 +168,12 @@ test("the review's answer lists every page with its title, folder, words and pil
   assert.equal(after.pages.find((page: { id: string }) => page.id === "weather").pile, "finished", "a switched-off page can be sorted");
 });
 
-test("a page is sorted into finished or needs work; a note stays only with needs work, is kept when the pile is sent again without one and dropped when the page moves; binned isn't a pile yet", async () => {
+test("a page is sorted into finished or needs work; a note stays only with needs work, is kept when the pile is sent again without one and dropped when the page moves; binned takes none", async () => {
   const { app, file } = await appWith({ PAGE_REVIEW: "on" });
   const pile = (payload: unknown) => app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: payload as object });
   const none = await pile({ pile: "finished" });
   assert.deepEqual([none.statusCode, none.json()], [409, reviewNoPage]);
-  for (const bad of [{}, { pile: "binned", page: "train" }, { pile: "done", page: "train" }, { pile: "finished", page: "canvas" }, { pile: "finished", page: "nope" }, { pile: "finished", note: "why", page: "train" }, { pile: "needs work", note: 5, page: "train" }, { pile: "needs work", page: "train", by: "phil" }, { pile: "finished", page: ["train"] }]) {
+  for (const bad of [{}, { pile: "binned", note: "why", page: "train" }, { pile: "done", page: "train" }, { pile: "finished", page: "canvas" }, { pile: "finished", page: "nope" }, { pile: "finished", note: "why", page: "train" }, { pile: "needs work", note: 5, page: "train" }, { pile: "needs work", page: "train", by: "phil" }, { pile: "finished", page: ["train"] }]) {
     const reply = await pile(bad);
     assert.deepEqual([reply.statusCode, reply.json()], [400, reviewPileShape], JSON.stringify(bad));
   }

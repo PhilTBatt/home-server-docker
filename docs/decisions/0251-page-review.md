@@ -22,10 +22,27 @@ The wall has grown to 61 pages that can be opened by name (63 with the two that 
 ## Decision
 `PAGE_REVIEW=on` in `api/.env` (off by default, needs `WALL=on`, changed at the desk) adds the phone's Page review page and the `/page-review` routes. Every page the wall can open by name can be sorted into finished or needs work, or put back to not reviewed; needs work takes a note of up to 200 characters, cleaned of hidden characters. Showing a page from the review opens the real page on the wall for 10 minutes and ends a running slideshow as taken over. Only the phone's login shows and sorts; the hub's token reads; in guest mode the review reads as empty and nothing is shown or sorted. The log holds a page's short name, its pile and whether there was a note, never the note.
 
-The bin pile, and its effect on the wall and on Jarvis, is built on top of this as its own change, and voice after that; each adds its part below when it lands.
+### Bin
+Binned is a third pile, from the phone's Bin button. A binned page is hidden, not deleted. One predicate, `binned(id)`, comes from the store (in memory once the file has been read at start) and is handed to the wall as its own option, separate from guest mode's hiding: the refusal words differ, and the review must still be able to open a binned page, which is how one is judged before it's brought back. Where it's checked:
+- `POST /wall/page`: 409, "That page is binned in page review, so it isn't opened on the wall. Un-bin it from the phone's page review." That covers the phone's buttons, Jarvis's "show me" words, and the MCP server's wall tools.
+- `GET /wall/pages` (what Jarvis reads for "show me X"): binned pages are left out, and a binned page that took another page's words gives them back (a binned `remember` hands "show me my reminders" back to `reminder`). Kept pages and project pages go with `built` and `projects`.
+- The map of pages and its folder counts, the page sets page, and the tour's suggestions of what to say: binned pages left out.
+- Slideshows and page sets (`/wall/sets`, `/wall/show`, `/wall/show/control`): a binned page can't start a show and is stepped over mid-show.
+- Pins (`POST /wall/pin`): 409 by name; the page that's open can't be kept up either if it's binned.
+- The trackpad's left and right (`POST /wall/page/move`), the touch swipe and the wand's flick (`POST /wand/gesture`): stepped over, or refused with the same 409.
+- Everything else that opens a page straight through the wall's desk (a station's departure board, a train's page, the library, marks on the map, a page Jarvis made, the train lines): the desk itself drops the open and the log notes it. Those routes still answer as if they'd opened it, so Jarvis may say a page is up when it isn't; the wall stays as it was.
+- `POST /page-review/show` still opens it, straight to the desk underneath.
+
+The map of maps (`pages`) can never be binned (409): folders open through it.
+
+Bringing a page back: put it in another pile or back to not reviewed, from the phone, at any time. Two more ways that are easy to miss: **switching `PAGE_REVIEW` off brings every binned page back** (the file is left untouched, and switching it on again bins them again), and **Forget on the privacy page clears the file, which un-bins everything** for good. A file that can't be read hides nothing.
+
+Not covered: a binned page's card on the wall's home view (the orbit and the cards are drawn from the wall's picture, which this doesn't touch), reading a binned page's details with `GET /wall/pages/<id>`, and what Jarvis says he's looking at while the review has a binned page up.
+
+Voice is its own change after this, and adds its part below when it lands.
 
 ## Confidence and the case against
-Confident in the store and routes, which copy a reviewed pattern. Less sure the walk is the right shape: Next and Back stop at the two ends rather than going round, which is clear but means the last page is a dead end until Next unsorted is tapped. The strongest case against the whole thing is that it's a tool for one evening's sorting that then sits in the hub for good; the answer is that the to-do list it produces is what the next build sessions read, and the piles stay useful as pages are fixed and re-sorted.
+Confident in the store and routes, which copy a reviewed pattern. Bin touches more of the wall than anything since guest mode: every place that opens or lists a page had to learn of it, and one added later that goes straight to a route of its own is caught only by the desk's backstop, which drops the open without telling the caller. Less sure the walk is the right shape: Next and Back stop at the two ends rather than going round, which is clear but means the last page is a dead end until Next unsorted is tapped. The strongest case against the whole thing is that it's a tool for one evening's sorting that then sits in the hub for good; the answer is that the to-do list it produces is what the next build sessions read, and the piles stay useful as pages are fixed and re-sorted.
 
 ## Consequences
-The review is on the privacy page with a count and a Forget, which clears every pile and note. A later build session reads the needs-work notes with `get_page_review`; they're Phil's own words and still treated as data. A page added later is simply not reviewed yet; one removed later drops out of the file when it's next read and saved. "Four at a time", history and sorting by anyone but Phil each need their own decision.
+Anything new that opens, lists or walks the wall's pages must take the `binned` predicate as it takes guest mode's hiding, or rely on the desk's backstop and say so. The review is on the privacy page with a count and a Forget, which clears every pile and note. A later build session reads the needs-work notes with `get_page_review`; they're Phil's own words and still treated as data. A page added later is simply not reviewed yet; one removed later drops out of the file when it's next read and saved. "Four at a time", history and sorting by anyone but Phil each need their own decision.

@@ -109,8 +109,8 @@ export function notShowable(id: string, pageDetails: Partial<Record<string, () =
   return pageDetails !== undefined && id in pageDetails && pageDetails[id] === undefined;
 }
 
-export function setsPage(pageDetails: Partial<Record<string, () => Promise<unknown>>>, privatePages: readonly string[], guest: boolean): SetsPage {
-  return { kind: "sets", sets: setsView((id) => notShowable(id, pageDetails) || (guest && privatePages.includes(id)), privatePages), guest, gapSeconds: gapSecondsUsually };
+export function setsPage(pageDetails: Partial<Record<string, () => Promise<unknown>>>, privatePages: readonly string[], guest: boolean, binned: (id: string) => boolean = () => false): SetsPage {
+  return { kind: "sets", sets: setsView((id) => notShowable(id, pageDetails) || (guest && privatePages.includes(id)) || binned(id), privatePages), guest, gapSeconds: gapSecondsUsually };
 }
 
 export function shuffled<T>(list: readonly T[], random: () => number): T[] {

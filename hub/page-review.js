@@ -23,6 +23,7 @@ const about = byId("pr-about");
 const pile = byId("pr-pile");
 const finished = /** @type {HTMLButtonElement} */ (byId("pr-finished"));
 const needs = /** @type {HTMLButtonElement} */ (byId("pr-needs"));
+const bin = /** @type {HTMLButtonElement} */ (byId("pr-bin"));
 const unsort = /** @type {HTMLButtonElement} */ (byId("pr-unsort"));
 const noteForm = /** @type {HTMLFormElement} */ (byId("pr-note-form"));
 const note = /** @type {HTMLTextAreaElement} */ (byId("pr-note"));
@@ -87,7 +88,8 @@ function render() {
   pile.className = none || now.pile === null ? "pr-pile" : `pr-pile is-${now.pile.replace(" ", "-")}`;
   finished.classList.toggle("is-on", !none && now.pile === "finished");
   needs.classList.toggle("is-on", !none && now.pile === "needs work");
-  for (const button of [finished, needs, again]) button.disabled = busy || none;
+  bin.classList.toggle("is-on", !none && now.pile === "binned");
+  for (const button of [finished, needs, bin, again]) button.disabled = busy || none;
   unsort.disabled = busy || none || now.pile === null;
   again.disabled = busy || none || now.off;
   for (const button of [back, next, nextUnsorted, copy]) button.disabled = busy;
@@ -227,6 +229,13 @@ needs.addEventListener("click", async () => {
   note.value = current()?.note ?? "";
   render();
   note.focus();
+});
+
+bin.addEventListener("click", () => {
+  const now = current();
+  if (now === null) return;
+  noteFor = null;
+  void send("POST", "/pile", { pile: "binned", page: now.id });
 });
 
 unsort.addEventListener("click", () => {

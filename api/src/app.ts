@@ -235,7 +235,7 @@ import { createShared, type Shared } from "./modules/shared/shared.js";
 import { createLists, type Lists } from "./modules/lists/lists.js";
 import { listsStore } from "./modules/lists/privacy.js";
 import { listsRoutes } from "./modules/lists/routes.js";
-import { createPageReview, type PageReview } from "./modules/pagereview/review.js";
+import { binnedDesk, createPageReview, type PageReview } from "./modules/pagereview/review.js";
 import { pageReviewStore } from "./modules/pagereview/privacy.js";
 import { pageReviewRoutes } from "./modules/pagereview/routes.js";
 import { roadmapRoutes } from "./modules/roadmap/routes.js";
@@ -746,7 +746,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(partyRoutes, { prefix: "/party", party, spotify: partyClient });
   app.register(notebookRoutes, { prefix: "/notebook", notebook, brain: features.memoryUpload ? (note) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) : undefined, guestNow: () => guestNow() });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
-    sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow()) : undefined,
+    sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow(), binnedPage) : undefined,
     train: trainsShown === undefined ? undefined : leaveR9 ? async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day) : async () => trainPage(await trainsShown()),
     server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname, options.config.wall.city === true),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now()), options.config.settings === undefined || guestNow() ? undefined : settingsPage(options.config.settings.seen, features, null), options.config.settings?.flip === true),
@@ -767,7 +767,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     pages: async () => {
       const keptList = builtStore === undefined ? [] : await builtStore.list();
       const kept = keptAsPages(keptList);
-      const map = pageMap([...wordsNow(wallPages, (id) => (openOnlyPages.includes(id) && pageDetails[id] === undefined) || (guestNow() && options.config.wall.privatePages.includes(id))).filter((page) => (page.id !== "built" || builtStore !== undefined) && !cardOnlyPages.includes(page.id)), ...kept], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
+      const map = pageMap([...wordsNow(wallPages, (id) => (openOnlyPages.includes(id) && pageDetails[id] === undefined) || (guestNow() && options.config.wall.privatePages.includes(id)) || binnedPage(id)).filter((page) => (page.id !== "built" || builtStore !== undefined) && !cardOnlyPages.includes(page.id) && !binnedPage(page.id)), ...(binnedPage("built") ? [] : kept)], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
       return folderPick === undefined ? map : folderMap(map, folderPick.opened(desk.view(Date.now()).opens), Object.fromEntries(keptList.map((page) => [page.id, guessHome(page.title, ...page.cards)])));
     },
     health: doctorShown === undefined ? undefined : async () => {
@@ -804,7 +804,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     library: libraryWall && libraryReader !== undefined ? async () => libraryWallPage(libraryReader, guestNow()) : undefined,
     dealwatch: !dealsPage || dealWatcher === undefined || options.config.wall.preact !== true ? undefined : async () => (guestNow() ? dealWallPage(null, true) : dealWallPage(dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()), false)),
     daymap: dayMapReader === undefined || options.config.dayMap?.wall !== true || !features.wall ? undefined : async () => (guestNow() ? { kind: "daymap", guest: true, day: "today" } : dayMapReader.read("today")),
-    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !options.config.wall.privatePages.includes(id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) }) : undefined,
+    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !options.config.wall.privatePages.includes(id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }) : undefined,
     party: party === undefined || !features.wall || options.config.wall.preact !== true ? undefined : async () => {
       const at = new Date();
       return partyWallPage(await partyPage(party, partyClient, at), at);
@@ -839,9 +839,13 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     trams: features.wall && options.config.wall.map === true && tramRadar !== undefined ? async () => tramRadar.page() : undefined,
     security: async () => securityRead(),
   };
-  const desk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
+  const pageReview = options.config.pageReview?.on === true && features.wall ? (options.pageReview ?? createPageReview({ file: options.pageReviewFile, note: (facts, line) => app.log.info({ pageReview: facts }, line) })) : undefined;
+  if (pageReview !== undefined) await pageReview.kept().catch(() => undefined);
+  const binnedPage = (id: string) => pageReview?.binned(id) === true;
+  const bareDesk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
+  const desk = pageReview === undefined ? bareDesk : binnedDesk(bareDesk, binnedPage, (id) => app.log.info({ page: { id, refused: "binned" } }, "a binned page wasn't opened on the wall"));
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(desk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
-  const wallPins = features.wall && options.config.wall.pins === true ? createPins({ desk, mode: wallMode, leave: leaveNudge === undefined ? undefined : (at) => leaveNudge.view(at), show: slideShow, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), log: (facts, line) => app.log.info(facts, line) }) : undefined;
+  const wallPins = features.wall && options.config.wall.pins === true ? createPins({ desk, mode: wallMode, leave: leaveNudge === undefined ? undefined : (at) => leaveNudge.view(at), show: slideShow, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) || binnedPage(id), log: (facts, line) => app.log.info(facts, line) }) : undefined;
   const choresOn = features.chores && options.chores !== undefined;
   const diagnostics = options.config.diagnostics?.on === true ? (options.diagnostics ?? createDiagnostics({
     offer: choresOn,
@@ -936,7 +940,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
         });
   const startEnv = options.config.settings?.startEnv;
   app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow() });
-  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
+  app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall && options.config.wall.preact === true, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}), ...(folderPick === undefined ? {} : { folders: true as const }) };
   app.register(canvasRoutes, { prefix: "/canvas", ...canvasOptions, pages: pagesWiring });
@@ -944,18 +948,17 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(claudePageWallRoutes, { prefix: "/wall/claudepage", pages: pagesWiring, desk, guest: () => guestNow(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   if (claudePagesStore !== undefined) app.register(pageBoxRoutes, { store: claudePagesStore, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   app.register(canvasWallRoutes, { prefix: "/wall/canvas", ...canvasOptions, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
-  const pageReview = options.config.pageReview?.on === true && features.wall ? (options.pageReview ?? createPageReview({ file: options.pageReviewFile, note: (facts, line) => app.log.info({ pageReview: facts }, line) })) : undefined;
   const openForReview = (id: string, at: number, ms: number) => {
     slideShow?.takenOver(at);
     if (id === "projects") projectPages?.shut();
-    desk.openPage(id, "wand", at, ms);
+    bareDesk.openPage(id, "wand", at, ms);
     if (id === "pages") folderPick?.shut();
   };
   app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), off: (id) => openOnlyPages.includes(id) && pageDetails[id] === undefined, open: openForReview });
-  app.register(pinRoutes, { prefix: "/wall/pin", pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
+  app.register(pinRoutes, { prefix: "/wall/pin", binned: binnedPage, pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(mapMarksRoutes, { prefix: "/wall/map/marks", features: options.config.features, marks: mapMarks, desk, own: locationReader === undefined ? undefined : () => locationReader.spots(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), guest: guestNow, books: trainLines.books });
-  app.register(wand, { on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
+  app.register(wand, { binned: binnedPage, on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
   app.register(games, { on: features.wall && options.config.wall.games === true, guard: options.config.login.guard });
   app.register(loudness, { on: features.wall && options.config.wall.music && options.config.wall.musicBars === true, desk, store: options.loudness });

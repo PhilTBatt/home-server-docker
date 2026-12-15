@@ -1,8 +1,8 @@
 // @ts-check
 
 export const reviewNoteMost = 200;
-export const reviewPiles = ["finished", "needs work"];
-export const groupOrder = [null, "needs work", "finished"];
+export const reviewPiles = ["finished", "needs work", "binned"];
+export const groupOrder = [null, "needs work", "finished", "binned"];
 export const reviewSteps = ["back", "next", "next unsorted"];
 export const guestWords = "The page review is hidden while the hub's in guest mode.";
 export const nothingUpWords = "No page is up yet. Tap Next to start at the first page, or pick one from the lists below.";
@@ -166,6 +166,7 @@ export function positionWords(view, page) {
  */
 export function pileWords(page) {
   if (page.pile === "needs work") return page.note === null ? "Needs work, with no note yet" : `Needs work: ${page.note}`;
+  if (page.pile === "binned") return "Binned: not opened on the wall or offered by Jarvis until you move it to another pile";
   return pileName(page.pile);
 }
 

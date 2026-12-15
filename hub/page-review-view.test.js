@@ -27,9 +27,9 @@ test("the progress line counts what's sorted, and names the piles only when they
 });
 
 test("the pages are grouped by pile, not reviewed first, each group named with its count, and empty groups stay", () => {
-  const groups = groupsOf([page({ id: "a" }), page({ id: "b", pile: "finished" }), page({ id: "c", pile: "needs work", note: "x" }), page({ id: "d" })]);
-  assert.deepEqual(groups.map((group) => [group.key, groupWords(group), group.pages.map((one) => one.id)]), [["unsorted", "Not reviewed (2)", ["a", "d"]], ["needs work", "Needs work (1)", ["c"]], ["finished", "Finished (1)", ["b"]]]);
-  assert.deepEqual(groupsOf([]).map(groupWords), ["Not reviewed (0)", "Needs work (0)", "Finished (0)"]);
+  const groups = groupsOf([page({ id: "a" }), page({ id: "b", pile: "finished" }), page({ id: "c", pile: "needs work", note: "x" }), page({ id: "d" }), page({ id: "e", pile: "binned" })]);
+  assert.deepEqual(groups.map((group) => [group.key, groupWords(group), group.pages.map((one) => one.id)]), [["unsorted", "Not reviewed (2)", ["a", "d"]], ["needs work", "Needs work (1)", ["c"]], ["finished", "Finished (1)", ["b"]], ["binned", "Binned (1)", ["e"]]]);
+  assert.deepEqual(groupsOf([]).map(groupWords), ["Not reviewed (0)", "Needs work (0)", "Finished (0)", "Binned (0)"]);
   assert.deepEqual([pileName(null), pileName("finished"), pileName("needs work"), pileName("binned")], ["Not reviewed", "Finished", "Needs work", "Binned"]);
 });
 
@@ -42,6 +42,8 @@ test("the page at the top is the one tapped here, else the one the hub last show
   assert.equal(positionWords(view, view.pages[1]), "Page 2 of 2, in Your day");
   assert.equal(positionWords(view, page({ id: "train", folder: null, off: true })), "Page 1 of 2. Switched off, so it can be sorted but not shown");
   assert.deepEqual([pileWords(page()), pileWords(page({ pile: "finished" })), pileWords(page({ pile: "needs work" })), pileWords(page({ pile: "needs work", note: "labels overlap" }))], ["Not reviewed", "Finished", "Needs work, with no note yet", "Needs work: labels overlap"]);
+  assert.match(pileWords(page({ pile: "binned" })), /^Binned: not opened on the wall/);
+  assert.ok(isReviewView({ ...fromTheApi, pages: [page({ pile: "binned" })] }));
 });
 
 test("the to-do list is copied as one line a page, oldest first, the page's short name then its note", () => {
@@ -79,6 +81,8 @@ test("the page draws with textContent only, checks the hub's answer before using
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /pageReviewLink\.hidden = features\.pageReview !== true;/);
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /<button id="pr-bin" type="button">Bin<\/button>/);
+  assert.match(script, /void send\("POST", "\/pile", \{ pile: "binned", page: now\.id \}\);/, "the Bin button sorts the page into the binned pile");
   assert.match(index, /<p id="page-review-link" hidden><a class="sign-in-link" href="page-review\.html">/);
   assert.doesNotMatch(index, /page-review\.js/, "its own page, not a card on the main one");
 });
