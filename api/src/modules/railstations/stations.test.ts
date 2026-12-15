@@ -3,7 +3,7 @@ import { mkdtemp, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { decodeXml, download, naptanUrl, readStations, readStopPoint, stationName, stopPointsOf } from "./naptan.js";
+import { decodeXml, download, element, mostBlockChars, naptanUrl, readStations, readStopPoint, stationName, stopPointsOf } from "./naptan.js";
 import { readBox, readRailStations } from "./settings.js";
 import { standInPlaceList, standInPlaces, standInRadarCodes } from "./stand-in.js";
 import { createRailStations, isStationsFile, stationsFile, stationsFolder } from "./stations.js";
@@ -78,6 +78,86 @@ test("NaPTAN's rail stops are read block by block: only active rail stations (RL
   const blocks: string[] = [];
   for await (const block of stopPointsOf(chunked("<StopPoints><StopPoint>a</StopPoint><StopPointsX/><StopPoint Status=\"active\">b</StopPoint></StopPoints>", 3))) blocks.push(block);
   assert.deepEqual(blocks, ["<StopPoint>a</StopPoint>", "<StopPoint Status=\"active\">b</StopPoint>"]);
+});
+
+test("a stop's details are found by a scan that takes a moment on blocks built to stall the old pattern, with the same answers it gave", async () => {
+  const pattern = (block: string, name: string) => {
+    const match = new RegExp(`<(?:[A-Za-z][\\w.-]*:)?${name}(?:\\s[^>]*)?>([^<]*)</(?:[A-Za-z][\\w.-]*:)?${name}>`).exec(block);
+    return match === null ? null : decodeXml(match[1]).trim();
+  };
+  const names = ["StopType", "CrsRef", "Longitude", "Latitude", "StationName", "CommonName"];
+  const real = [stopPoint("TQB", "Example Parkway", -2.7, 52.2), stopPoint("TQD", "Closed &amp; Gone", -2.7, 52.2, { status: "inactive", type: "BCT" }), stopPoint("TQA", "Testford", -2.8, 52.1).replace(/<(\/?)([A-Z])/g, "<$1n:$2")];
+  for (const block of real) for (const name of names) assert.equal(element(block, name), pattern(block, name), `${name} in ${block}`);
+  const read: [string, string | null][] = [
+    ["<StopType>RLY</StopType>", "RLY"],
+    ["<n:StopType Kind=\"a>\">RLY</n:StopType>", "\">RLY"],
+    ["<StopType a=\"<\">RLY</x.y-z_1:StopType>", "RLY"],
+    ["<x.y-z_1:StopType>RLY</StopType>", "RLY"],
+    ["<StopType\n>  &amp;RLY </StopType>", "&RLY"],
+    ["<StopType\u00a0x>RLY</StopType>", "RLY"],
+    ["<StopType:StopType>RLY</StopType>", "RLY"],
+    ["<StopType <StopType>RLY</StopType>", "RLY"],
+    ["<StopType>BCT</StopType><StopType>RLY</StopType>", "BCT"],
+    ["<StopType>R<b>LY</b></StopType><StopType>RLY</StopType>", "RLY"],
+    ["<StopTypeX>RLY</StopTypeX>", null],
+    ["<StopType/>RLY</StopType>", null],
+    ["<StopType />RLY</StopType>", "RLY"],
+    ["<a:b:StopType>RLY</StopType>", null],
+    ["<1x:StopType>RLY</StopType>", null],
+    ["<StopType>RLY</StopType >", null],
+    ["<StopType>RLY</n:StopType >", null],
+    ["<StopType>RLY</n:StopTypeX>", null],
+    ["<StopType>RLY</1:StopType>", null],
+    ["<StopType>RLY<StopType>", null],
+    ["<StopType>RLY", null],
+    ["StopType>RLY</StopType>", null],
+  ];
+  for (const [block, value] of read) assert.deepEqual([element(block, "StopType"), pattern(block, "StopType")], [value, value], JSON.stringify(block));
+  const pieces = ["<", ">", "/", ":", " ", "\n", "\u00a0", "=", "\"", "x", "1", ".", "-", "RLY", "&amp;", "StopType", "StopTyp", "CrsRef", "n:", "</", "/>", "<StopType", "<StopType>", "</StopType>", "<n:StopType ", "</n:StopType>", "<CrsRef>", "</CrsRef>"];
+  let seed = 0x2f6b1d;
+  const random = (most: number) => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    seed >>>= 0;
+    return seed % most;
+  };
+  let found = 0;
+  for (let n = 0; n < 6000; n++) {
+    const block = Array.from({ length: 1 + random(30) }, () => pieces[random(pieces.length)]).join("");
+    for (const name of ["StopType", "CrsRef"]) {
+      const value = pattern(block, name);
+      assert.equal(element(block, name), value, JSON.stringify([block, name]));
+      if (value !== null) found += 1;
+    }
+  }
+  assert.ok(found > 1000, `${found} of the made-up blocks had something to find`);
+  const fill = (head: string, unit: string) => `<StopPoint>${head}${unit.repeat(Math.floor((mostBlockChars - 100 - head.length) / unit.length))}</StopPoint>`;
+  const stalling: [string, string][] = [
+    ["an unclosed StopType tag", fill("", "<StopType ")],
+    ["an unclosed StopType tag with a prefix", fill("", "<n:StopType ")],
+    ["an unclosed CrsRef tag after a rail stop's type", fill("<StopType>RLY</StopType>", "<CrsRef ")],
+    ["an unclosed StationName tag after the rest of a station", fill("<StopType>RLY</StopType><CrsRef>TQZ</CrsRef><Longitude>-2.7</Longitude><Latitude>52.2</Latitude>", "<StationName\t")],
+    ["StopType tags that all end at one long closing tag that isn't theirs", `<StopPoint>${"<StopType ".repeat(3000)}>x</${"a".repeat(mostBlockChars - 30_100)}</StopPoint>`],
+  ];
+  const file = `<StopPoints>${stopPoint("TQB", "Example Parkway", -2.7, 52.2)}${Array.from({ length: 40 }, (_, n) => stalling[n % stalling.length][1]).join("")}</StopPoints>`;
+  for (const [what, block] of stalling) {
+    assert.ok(block.length < mostBlockChars, what);
+    const started = performance.now();
+    assert.equal(readStopPoint(block, box).kind, "other", what);
+    const took = performance.now() - started;
+    assert.ok(took < 2_000, `${what} took ${Math.round(took)} ms`);
+  }
+  const started = performance.now();
+  const stations = await readStations(chunked(file, 64 * 1024), box, new Date("2026-03-10T12:00:00Z"));
+  const took = performance.now() - started;
+  assert.deepEqual([stations.read, stations.kept, stations.stations[0]?.code], [41, 1, "TQB"]);
+  assert.ok(took < 2_000, `40 blocks built to stall it took ${Math.round(took)} ms; the old pattern took over 5 seconds`);
+  const huge = `${"<StopType ".repeat(400_000)}>x</a>`;
+  const begun = performance.now();
+  assert.equal(element(huge, "StopType"), null);
+  const lasted = performance.now() - begun;
+  assert.ok(lasted < 2_000, `4 MB straight to the scan, far more than the file reader ever passes on, took ${Math.round(lasted)} ms`);
 });
 
 test("a file that isn't NaPTAN's shape is refused rather than half-read: a stop over 64 KB, no stations at all, or too many stations in the box", async () => {

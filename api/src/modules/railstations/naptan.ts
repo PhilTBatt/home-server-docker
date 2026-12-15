@@ -26,9 +26,65 @@ export function decodeXml(text: string): string {
   });
 }
 
-function element(block: string, name: string): string | null {
-  const match = new RegExp(`<(?:[A-Za-z][\\w.-]*:)?${name}(?:\\s[^>]*)?>([^<]*)</(?:[A-Za-z][\\w.-]*:)?${name}>`).exec(block);
-  return match === null ? null : decodeXml(match[1]).trim();
+const tagSpace = /\s/;
+
+function isLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isTagWord(code: number): boolean {
+  return isLetter(code) || (code >= 48 && code <= 57) || code === 95 || code === 46 || code === 45;
+}
+
+function opensAt(block: string, at: number): boolean {
+  if (block[at - 1] === "<") return true;
+  if (block[at - 1] !== ":") return false;
+  let start = at - 2;
+  while (start >= 0 && isTagWord(block.charCodeAt(start))) start -= 1;
+  return start >= 0 && block[start] === "<" && isLetter(block.charCodeAt(start + 1));
+}
+
+function closesAt(block: string, at: number, name: string): boolean {
+  if (block[at + 1] !== "/") return false;
+  let end = at + 2;
+  if (isLetter(block.charCodeAt(end))) {
+    while (isTagWord(block.charCodeAt(end))) end += 1;
+    if (block[end] === ":" && block.startsWith(name, end + 1) && block[end + 1 + name.length] === ">") return true;
+  }
+  return block.startsWith(name, at + 2) && block[at + 2 + name.length] === ">";
+}
+
+function finder(block: string, char: string): (from: number) => number {
+  let searched = Number.POSITIVE_INFINITY;
+  let found = -1;
+  return (from) => {
+    if (from < searched || (found >= 0 && from > found)) {
+      searched = from;
+      found = block.indexOf(char, from);
+    }
+    return found;
+  };
+}
+
+export function element(block: string, name: string): string | null {
+  const nextGt = finder(block, ">");
+  const nextLt = finder(block, "<");
+  let closeAt = -1;
+  let closes = false;
+  for (let at = block.indexOf(name); at >= 0; at = block.indexOf(name, at + 1)) {
+    const after = at + name.length;
+    if ((block[after] !== ">" && !tagSpace.test(block.charAt(after))) || !opensAt(block, at)) continue;
+    const open = nextGt(after);
+    if (open < 0) return null;
+    const close = nextLt(open + 1);
+    if (close < 0) return null;
+    if (close !== closeAt) {
+      closeAt = close;
+      closes = closesAt(block, close, name);
+    }
+    if (closes) return decodeXml(block.slice(open + 1, close)).trim();
+  }
+  return null;
 }
 
 function attribute(tag: string, name: string): string | null {
