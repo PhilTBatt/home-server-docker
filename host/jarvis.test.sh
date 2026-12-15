@@ -841,6 +841,14 @@ check "Piper's voices are git-ignored, so the public repo never holds them" "1" 
 others=$(awk '/^  (kokoro|piper):$/ {skip=1; next} skip && /^  [a-z]/ {skip=0} skip && /^[a-z]/ {skip=0} !skip' "$compose_file")
 check "nothing else in the main compose file is on the speech network" "1" "$(grep -c 'speech' <<< "$others")"
 
+jarvis_service=$(awk '/^[^ \t\r#]/ {top = $0} top == "services:" && /^  jarvis:$/ {on=1; next} on && /^ ? ?[^ \t\r#]/ {on=0} on' "$compose_file")
+check "Docker keeps no log of what Jarvis's window shows: the log driver is none, straight after his env_file lines" "    env_file:
+      - ./jarvis/.env
+    logging:
+      driver: none" "$(grep -A3 '^    env_file:$' <<< "$jarvis_service")"
+check "and that is the only logging setting Jarvis's service has" "1 1" "$(grep -c 'logging' <<< "$jarvis_service") $(grep -c 'driver' <<< "$jarvis_service")"
+check "and none of the files laid over it for sound or for talking sets a log driver" "0" "$(cat "$here"/../compose/docker-compose.{sound,talk}.yaml | grep -c -e 'logging' -e 'driver:')"
+
 sound_file="$here/../compose/docker-compose.sound.yaml"
 devices=$(grep -E '^ +- /dev/' "$sound_file")
 check "the sound file passes exactly two devices" "2" "$(grep -c . <<< "$devices")"

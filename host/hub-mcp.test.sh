@@ -129,5 +129,10 @@ printf 'API_TOKEN=an-old-one\nAPI_TOKEN=abc=def+/0123==\n' > "$work/repo/api/.en
 run > /dev/null
 check "a token with equals signs in it reaches the MCP server whole, and the last API_TOKEN line wins" "API_TOKEN=abc=def+/0123==" "$(grep '^API_TOKEN=' "$DOCKER_ENV")"
 
+mcp_service=$(awk '/^[^ \t\r#]/ {top = $0} top == "services:" && /^  mcp:$/ {on=1; next} on && /^ ? ?[^ \t\r#]/ {on=0} on' "$here/../docker-compose.yaml")
+check "Docker keeps no log of what the MCP server sends Claude Code: the log driver is none" "    logging:
+      driver: none" "$(grep -A1 '^    logging:$' <<< "$mcp_service")"
+check "and that is the only logging setting the MCP service has" "1 1" "$(grep -c 'logging' <<< "$mcp_service") $(grep -c 'driver' <<< "$mcp_service")"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
