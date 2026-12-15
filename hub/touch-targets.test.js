@@ -75,13 +75,15 @@ test("the lab notebook's filter chips and its kind and brain choices are at leas
   assert.match(readFileSync(new URL("./notebook-tab.js", import.meta.url), "utf8"), /make\("button", "nb-chip", words\)/);
 });
 
-test("the football table's and the games list's summaries are at least 44px tall", () => {
-  for (const name of ["football-more", "party-more"]) {
+test("the football table's, the games list's and the Tags card's Write a tag summaries are at least 44px tall", () => {
+  for (const name of ["football-more", "party-more", "nfc-more"]) {
     const rule = ruleOf(`.${name} summary`);
     assert.ok(pxOf(rule, "min-height") >= least, name);
     assert.match(valueOf(rule, "padding"), /^\d+px 0$/, name);
     assert.match(html, new RegExp(`<details class="${name}">\\n\\s*<summary>`), name);
   }
+  assert.equal(html.match(/<summary>Write a tag<\/summary>/g)?.length, 1);
+  assert.match(html, /<details class="nfc-more">\n\s*<summary>Write a tag<\/summary>/);
 });
 
 test("the Open the room in 3D link's box is at least 44px tall and takes no more room on the page than its words did", () => {
