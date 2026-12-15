@@ -841,6 +841,16 @@ test("a line's heard times are trusted only when both are whole, finite and not 
   }
 });
 
+test("the ears line counts the questions whose recording ran to ears's length limit, and says nothing of it when none did", () => {
+  const full = (question: number) => line({ question, heard: { recordedMs: 30000, textMs: 900, wake: true, full: true } });
+  const report = compareReport({ lines: [full(1), full(2), line({ question: 3, heard: { recordedMs: 2000, textMs: 900, wake: true } })], skipped: 0 });
+  assert.equal(report.includes("the median, with the slowest in brackets. 2 of them ran to ears's length limit.\n"), true, report);
+  const none = compareReport({ lines: [line({ heard: { recordedMs: 30000, textMs: 900, wake: true } })], skipped: 0 });
+  assert.equal(none.includes("length limit"), false, none);
+  assert.equal(isLogLine(full(1)), true);
+  assert.equal(isLogLine({ ...line({}), heard: { recordedMs: 30000, textMs: 900, full: false } }), false);
+});
+
 test("questions asked through ears get a line of their own, with how long was recorded and how long the text took once it ended, and none without them", () => {
   const lines = [line({ heard: { recordedMs: 2000, textMs: 1000 } }), line({ question: 2, heard: { recordedMs: 4000, textMs: 3000 } }), line({ question: 3, ok: false, error: "timeout", heard: { recordedMs: 6000, textMs: 1200 } }), line({ question: 4 })];
   const report = compareReport({ lines, skipped: 0 });

@@ -298,6 +298,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_MORNING: "the morning wake-up",
   JARVIS_MORNING_LISTEN: "listening after morning lines",
   JARVIS_MUSIC_BARS: "music bars on the wall",
+  JARVIS_NO_FOLLOW_AFTER_FULL: "no listening on after a full recording",
   JARVIS_OFFICE_DAYS: "office days by voice",
   JARVIS_PAGES: "pages made for the wall",
   JARVIS_PAGES_WEB: "pages that use the web",

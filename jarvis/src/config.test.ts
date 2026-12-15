@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { brainDir, chatModes, defaultKokoroVoice, defaultPiperVoice, defaultVolume, engines, followUpSeconds, liveFactsModes, readConfig, readVolume, speechStarts, speechBundleModes, speechStops, spokenStyleModes, thinkingHistories, voiceModes } from "./config.js";
+import { switchesOf } from "./switches.js";
 
 const key = "sk-ant-test-key";
 const base = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "off" };
@@ -503,6 +505,17 @@ test("JARVIS_FOLLOW_UP is off unless it's a whole number of seconds from 2 to 15
     assert.throws(() => readConfig({ ...base, ...ears, JARVIS_FOLLOW_UP: "5" }), { message: "JARVIS_FOLLOW_UP is 5, but follow-ups come after questions asked with the wake word, so they need JARVIS_EARS=wake. Set that, or set JARVIS_FOLLOW_UP=off" });
     assert.equal(readConfig({ ...base, ...ears, JARVIS_FOLLOW_UP: "off" }).followUp, null);
   }
+});
+
+test("JARVIS_NO_FOLLOW_AFTER_FULL is off unless it's set to on, which needs JARVIS_FOLLOW_UP set", () => {
+  const wake = { ...base, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6" };
+  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal(readConfig({ ...wake, JARVIS_NO_FOLLOW_AFTER_FULL: value }).noFollowAfterFull, undefined, String(value));
+  assert.equal(readConfig({ ...wake, JARVIS_NO_FOLLOW_AFTER_FULL: " on " }).noFollowAfterFull, true);
+  for (const value of ["yes", "ON", "30"]) assert.throws(() => readConfig({ ...wake, JARVIS_NO_FOLLOW_AFTER_FULL: value }), { message: `JARVIS_NO_FOLLOW_AFTER_FULL must be on or off, not "${value}"` });
+  assert.throws(() => readConfig({ ...base, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_NO_FOLLOW_AFTER_FULL: "on" }), { message: "JARVIS_NO_FOLLOW_AFTER_FULL is on, but it only stops the follow-up window opening after a recording that ran to ears's length limit, so it needs JARVIS_FOLLOW_UP set. Set that, or set JARVIS_NO_FOLLOW_AFTER_FULL=off" });
+  assert.equal(readConfig({ ...base, JARVIS_NO_FOLLOW_AFTER_FULL: "off" }).noFollowAfterFull, undefined);
+  assert.ok(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8").includes("...(config.noFollowAfterFull === true ? { notAfterFull: true as const } : {})"), "jarvis.ts hands the follow-up the rule only with the switch on");
+  assert.deepEqual([switchesOf(readConfig(wake)).JARVIS_NO_FOLLOW_AFTER_FULL, switchesOf(readConfig({ ...wake, JARVIS_NO_FOLLOW_AFTER_FULL: "on" })).JARVIS_NO_FOLLOW_AFTER_FULL], ["off", "on"]);
 });
 
 test("JARVIS_TURN_CHECK is off unless it's set to on, which needs JARVIS_EARS=wake, and it's checked after JARVIS_FOLLOW_UP and before JARVIS_TRAIN_ALERTS", () => {

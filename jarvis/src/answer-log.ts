@@ -10,7 +10,7 @@ export const answerLogFile = fileURLToPath(new URL("../data/answers.jsonl", impo
 export const loggingNote = "Logging: each answer's numbers, never its words, go to data/answers.jsonl. Type + or - after an answer to rate it.";
 export const logVersion = 1;
 
-export type HeardTimes = { recordedMs: number; textMs: number; wakeMs?: number; wake?: true; follow?: true; button?: true; ender?: Ender; pauseMs?: number };
+export type HeardTimes = { recordedMs: number; textMs: number; wakeMs?: number; wake?: true; follow?: true; button?: true; ender?: Ender; pauseMs?: number; full?: true };
 export type LoggedHeard = HeardTimes & { voice?: "owner" | "known" | "unknown" };
 export type Outcome = ({ answer: Answer } | { error: string }) & { heard?: HeardTimes & { voice?: { who: string | null; owner: boolean } }; phone?: true };
 
@@ -218,7 +218,7 @@ export function logLine(context: LogContext, chat: string, question: number, at:
     spokeFirst: stats?.spokeFirst ?? null,
     retried: stats?.retried ?? null,
     ...(outcome.phone === true ? { phone: true as const } : {}),
-    ...(outcome.heard === undefined ? {} : { heard: { recordedMs: Math.round(outcome.heard.recordedMs), textMs: Math.round(outcome.heard.textMs), ...(outcome.heard.wake === true ? { wake: true as const } : {}), ...(outcome.heard.follow === true ? { follow: true as const } : {}), ...(outcome.heard.button === true ? { button: true as const } : {}), ...(outcome.heard.ender === undefined ? {} : { ender: outcome.heard.ender }), ...(outcome.heard.pauseMs === undefined ? {} : { pauseMs: outcome.heard.pauseMs }), ...(outcome.heard.wakeMs === undefined ? {} : { wakeMs: Math.round(outcome.heard.wakeMs) }), ...(outcome.heard.voice === undefined ? {} : { voice: outcome.heard.voice.owner ? ("owner" as const) : outcome.heard.voice.who === null ? ("unknown" as const) : ("known" as const) }) } }),
+    ...(outcome.heard === undefined ? {} : { heard: { recordedMs: Math.round(outcome.heard.recordedMs), textMs: Math.round(outcome.heard.textMs), ...(outcome.heard.wake === true ? { wake: true as const } : {}), ...(outcome.heard.follow === true ? { follow: true as const } : {}), ...(outcome.heard.button === true ? { button: true as const } : {}), ...(outcome.heard.ender === undefined ? {} : { ender: outcome.heard.ender }), ...(outcome.heard.pauseMs === undefined ? {} : { pauseMs: outcome.heard.pauseMs }), ...(outcome.heard.wakeMs === undefined ? {} : { wakeMs: Math.round(outcome.heard.wakeMs) }), ...(outcome.heard.full === true ? { full: true as const } : {}), ...(outcome.heard.voice === undefined ? {} : { voice: outcome.heard.voice.owner ? ("owner" as const) : outcome.heard.voice.who === null ? ("unknown" as const) : ("known" as const) }) } }),
   };
 }
 

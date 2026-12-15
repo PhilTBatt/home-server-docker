@@ -387,7 +387,7 @@ try {
     ready: (yes) => (chatReady = yes),
     chime: wake === undefined || speaking === null ? undefined : chimeFor(speaking),
     doneSounds: config.doneSounds === true && speaking !== null ? doneSoundsFor(speaking) : undefined,
-    followUp: wake === undefined || follow === undefined || followSeconds === null ? undefined : { seconds: followSeconds, ask: (seconds?: number) => follow.ask((seconds ?? followSeconds) * 1000) },
+    followUp: wake === undefined || follow === undefined || followSeconds === null ? undefined : { seconds: followSeconds, ask: (seconds?: number) => follow.ask((seconds ?? followSeconds) * 1000), ...(config.noFollowAfterFull === true ? { notAfterFull: true as const } : {}) },
     conversation: config.conversation === true && wake !== undefined && follow !== undefined ? conversation() : undefined,
     pageMode,
     codeWords: { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(config.dogLog === true, config.hubToken) },

@@ -47,6 +47,7 @@ function isHeard(value: unknown): boolean {
   if (heard.wake !== undefined && heard.wake !== true) return false;
   if (heard.follow !== undefined && heard.follow !== true) return false;
   if (heard.button !== undefined && heard.button !== true) return false;
+  if (heard.full !== undefined && heard.full !== true) return false;
   if (heard.ender !== undefined && heard.ender !== "loudness" && heard.ender !== "silero") return false;
   if (heard.pauseMs !== undefined && !(typeof heard.pauseMs === "number" && Number.isSafeInteger(heard.pauseMs) && heard.pauseMs > 0)) return false;
   if (heard.voice !== undefined && heard.voice !== "owner" && heard.voice !== "known" && heard.voice !== "unknown") return false;
@@ -500,7 +501,9 @@ function heardLine(lines: LogLine[]): string | null {
     return times === null ? [] : [`${plural(these.length, kind)} at ${pause / 1000} s, recording ${seconds(times.median)} (${seconds(times.max)})`];
   });
   const byEnder = ended.length < 2 ? line : `${line} Split by how ears was set to end them: ${ended.join("; ")}.`;
-  return paused.length < 2 ? byEnder : `${byEnder} Split by the pause that ends them: ${paused.join("; ")}.`;
+  const full = spoken.filter((heard) => heard.full === true).length;
+  const split = paused.length < 2 ? byEnder : `${byEnder} Split by the pause that ends them: ${paused.join("; ")}.`;
+  return full === 0 ? split : `${split} ${full} of them ran to ears's length limit.`;
 }
 
 function failureLines(groups: Group[]): string[] {

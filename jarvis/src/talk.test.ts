@@ -139,7 +139,7 @@ test("a recording that ended by itself at its limit is still sent, once Whisper 
     waited.push(ms);
     time.at += ms;
   } });
-  assert.deepEqual(await talk.send(), { ok: true, heard: { text: "A long one.", recordedMs: 30_000, textMs: 500 } });
+  assert.deepEqual(await talk.send(), { ok: true, heard: { text: "A long one.", recordedMs: 30_000, textMs: 500, full: true } });
   assert.deepEqual(waited, [250, 250]);
   assert.deepEqual(ears.asked.map((asked) => `${asked.method} ${asked.path} ${asked.ms}`), ["POST /recording/stop 70000", "GET /state 4000", "GET /state 4000", "GET /state 4000"]);
 });

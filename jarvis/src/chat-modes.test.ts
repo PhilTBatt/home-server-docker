@@ -127,7 +127,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean } = {}) {
+function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -178,7 +178,7 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
       },
       hub: { answer: async (id, answer) => void answers.push([id, answer]) },
     },
-    ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0 } }),
+    ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0, ...(options.noFollowAfterFull === true ? { notAfterFull: true as const } : {}) } }),
     codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const, ...(options.ring === undefined ? {} : { ringSeconds: options.ring.seconds }) }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), options.ring?.going?.() === false ? { say: "Good. It wasn't ringing.", stopped: false } : { say: "Good, I've stopped it ringing.", ...(options.ring === undefined ? {} : { stopped: true }) }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
     ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), ...(options.moves === true ? { move: async (move: string) => (phone.push(`move ${move}`), { say: move === "up" ? "Your day." : "The weather." }) } : {}), himself: options.himself === true } }),
     trains: {
@@ -245,6 +245,13 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
       wake.push({ kind: "wake", id });
       await settled();
       wake.push({ kind: "done", id, answer: earsDone(text, voice), textMs: 900 });
+      await settled();
+    },
+    async sayFull(text: string) {
+      id++;
+      wake.push({ kind: "wake", id });
+      await settled();
+      wake.push({ kind: "done", id, answer: { ...earsDone(text), last: { seconds: 30, reason: "it reached the 30-second limit", text, textProblem: null } }, textMs: 900 });
       await settled();
     },
     async sayFollow(text: string, voice?: EarsVoice) {
@@ -521,6 +528,20 @@ test("a due reminder is said aloud with a follow-up window, and snooze, done or 
   await chat.remind({ ...bins, id: "r2" });
   await chat.type("done");
   assert.deepEqual(chat.answers.at(-1), ["r2", { kind: "done" }]);
+  await chat.end();
+});
+
+test("with JARVIS_NO_FOLLOW_AFTER_FULL on, a full-length recording stops only its own follow-up: a reminder he says by himself afterwards still opens its window", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, noFollowAfterFull: true });
+  await chat.sayFull("What's the weather?");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  assert.deepEqual(chat.asked, ["normal: What's the weather?"]);
+  assert.deepEqual(chat.follows, []);
+  await chat.remind(bins);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  assert.deepEqual(chat.follows, ["follow"]);
   await chat.end();
 });
 

@@ -3,14 +3,15 @@ import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import { logLine, type LogContext, type Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { noiseNote, onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
+import { fullLengthNote, noiseNote, onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
 import { earsStoppedWhy, hubOffNote } from "./code-words.js";
 import { stoppedNote } from "./interrupt.js";
 import { foundNothing, lookingUp, lookUpFailed, noNumbers, noQuestion, withEarlier, type Earlier, type Helped, type Helper, type LookedUp } from "./look-up.js";
 import { followOnMs, followOnNote, type FollowOnCheck, type FollowVerdict } from "./look-up-follow.js";
 import type { EarsAnswer } from "./ears-client.js";
 import type { SpeechReport } from "./speech-queue.js";
-import type { Heard, HeardBy, Sent, Talk } from "./talk.js";
+import { ranFullLength, type Heard, type HeardBy, type Sent, type Talk } from "./talk.js";
+import { isLogLine } from "./comparison.js";
 import type { Answer } from "./timing.js";
 import type { WakeEvent } from "./wake.js";
 import { createWall, lookingOnWall, type WallReport } from "./wall.js";
@@ -806,6 +807,111 @@ test("without follow-ups, a follow-up's events from ears are passed over safely,
   assert.deepEqual(chat.named, ["drop 9"]);
   chat.lines.close();
   await chat.running;
+});
+
+const fullDone = (text: string, seconds = 30) => earsDone(text, { last: { seconds, reason: `it reached the ${seconds}-second limit`, text, textProblem: null } });
+const quietDone = (text: string, seconds: number) => earsDone(text, { last: { seconds, reason: "it went quiet for 1.5 seconds after you spoke", text, textProblem: null } });
+
+function fullChat(on: boolean, extra: Partial<ChatDeps> = {}) {
+  const chat = followChat({ "A long one.": said("Right."), "A shorter one.": said("Sure."), "And then?": said("Then this.") }, 0, extra);
+  if (on) chat.deps.followUp = { ...chat.deps.followUp!, notAfterFull: true };
+  return chat;
+}
+
+test("with JARVIS_NO_FOLLOW_AFTER_FULL on, an answer to a recording that ran to ears's length limit opens no follow-up and says why, and one a second shorter that ended on quiet still does", { timeout: 5_000 }, async () => {
+  const chat = fullChat(true);
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: fullDone("A long one."), textMs: 900 });
+  await pause(40);
+  assert.ok(chat.output().includes(`${heardPrefix}A long one.\nJarvis: Right.`), "the answer itself is as it was");
+  assert.deepEqual(chat.asks, [], "no follow-up after the full-length one");
+  assert.ok(chat.output().includes(`  (${fullLengthNote})\n`), chat.output());
+  chat.wake.push({ kind: "wake", id: 5 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: quietDone("A shorter one.", 29), textMs: 900 });
+  await pause(40);
+  assert.deepEqual(chat.asks, ["ask"], "29 seconds that ended on quiet still opens one");
+  assert.equal(chat.output().split(fullLengthNote).length, 2, "and the note is said once");
+  assert.deepEqual(chat.recorded.map((outcome) => outcome.heard), [{ text: "A long one.", recordedMs: 30000, textMs: 900, wake: true, full: true }, { text: "A shorter one.", recordedMs: 29000, textMs: 900, wake: true }]);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("with it on, a follow-up recording that itself ran full length is answered and ends the chain, and the next Hey Jarvis starts it again", { timeout: 5_000 }, async () => {
+  const chat = fullChat(true);
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: quietDone("A shorter one.", 3), textMs: 900 });
+  await pause(40);
+  assert.deepEqual(chat.asks, ["ask"]);
+  chat.wake.push({ kind: "wake", id: 5, follow: true });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: fullDone("A long one."), textMs: 700 });
+  await pause(40);
+  assert.ok(chat.output().includes(`${heardPrefix}A long one.\nJarvis: Right.`), chat.output());
+  assert.deepEqual(chat.asks, ["ask"], "the chain ends there");
+  assert.ok(chat.output().includes(`  (${fullLengthNote})\n`));
+  chat.wake.push({ kind: "wake", id: 6 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 6, answer: quietDone("And then?", 2), textMs: 900 });
+  await pause(40);
+  assert.deepEqual(chat.asks, ["ask", "ask"]);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("with JARVIS_NO_FOLLOW_AFTER_FULL off, a full-length recording opens its follow-up as before, with no note, and only ears's own limit reason counts as full length", { timeout: 5_000 }, async () => {
+  const chat = fullChat(false);
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: fullDone("A long one."), textMs: 900 });
+  await pause(40);
+  assert.deepEqual(chat.asks, ["ask"]);
+  assert.ok(!chat.output().includes(fullLengthNote), chat.output());
+  chat.lines.close();
+  await chat.running;
+  const on = fullChat(true);
+  on.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  on.wake.push({ kind: "done", id: 4, answer: quietDone("A long one.", 30), textMs: 900 });
+  await pause(40);
+  assert.deepEqual(on.asks, ["ask"], "30 seconds that ended on quiet is not the limit");
+  on.lines.close();
+  await on.running;
+  for (const reason of ["it reached the 30-second limit", "it reached the 0.4-second limit", "it reached the 45-second limit"]) assert.equal(ranFullLength(reason), true, reason);
+  for (const reason of ["it went quiet for 1.5 seconds after you spoke", "the speech detector heard no speech for 1.5 seconds after you spoke", "you pressed Enter", "it reached the 30-second limit, and more", "before it reached the 30-second limit", "", null, undefined]) assert.equal(ranFullLength(reason), false, String(reason));
+});
+
+test("with it on, a look-up asked in a full-length recording opens no follow-up after its answer, and one in a short recording still does", { timeout: 5_000 }, async () => {
+  for (const full of [true, false]) {
+    const looking = fakeWeb();
+    const chat = followChat({}, 0, { web: { ...looking.web, followOn: undefined } });
+    chat.deps.followUp = { ...chat.deps.followUp!, notAfterFull: true };
+    chat.wake.push({ kind: "wake", id: 4 });
+    await settled();
+    chat.wake.push({ kind: "done", id: 4, answer: full ? fullDone("Hey Jarvis, look up the latest Node version.") : quietDone("Hey Jarvis, look up the latest Node version.", 4), textMs: 900 });
+    await pause(20);
+    looking.answerLast(looking.found("Node 26 is the latest."));
+    await pause(40);
+    assert.deepEqual(chat.asks, full ? [] : ["ask"], String(full));
+    chat.lines.close();
+    await chat.running;
+  }
+});
+
+test("a full-length recording is logged with full true, a number-free flag, and the comparison counts them and takes the line", () => {
+  const context: LogContext = { engine: "sdk", thinking: null, model: "m", chats: "fresh", lengthHints: "note", hubTools: "off", hubActions: "off", sessionNotes: "off", voice: "off", kokoroSpeed: 1, speechStart: "sentence", speechStop: "now", speechBundle: "off", spokenStyle: "off", persona: "off", liveFacts: "off" };
+  const answer = { text: "Right.", firstWordsMs: 400, totalMs: 900 };
+  const long: Heard = { text: "A long one.", recordedMs: 30000, textMs: 900, wake: true, full: true };
+  const short: Heard = { text: "Short.", recordedMs: 2000, textMs: 700, wake: true };
+  const line = logLine(context, "c", 2, new Date("2026-11-21T20:00:00Z"), { answer, heard: long });
+  assert.deepEqual(line.heard, { recordedMs: 30000, textMs: 900, wake: true, full: true });
+  assert.equal(JSON.stringify(line).includes("long one"), false);
+  const plain = logLine(context, "c", 3, new Date("2026-11-21T20:01:00Z"), { answer, heard: short });
+  assert.deepEqual(plain.heard, { recordedMs: 2000, textMs: 700, wake: true });
+  assert.equal(isLogLine(JSON.parse(JSON.stringify(line))), true);
+  assert.equal(isLogLine({ ...JSON.parse(JSON.stringify(line)), heard: { recordedMs: 30000, textMs: 900, full: "yes" } }), false);
 });
 
 test("a question asked as a follow-up is logged with follow true, how it was set to end and its pause, never the words", () => {
