@@ -7,6 +7,7 @@ import { routineNote, type Routine } from "./routines.js";
 import { test } from "node:test";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
+import { listWordIn, type ListWord } from "./lists.js";
 import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
@@ -127,7 +128,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean } = {}) {
+function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -206,6 +207,7 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
     ...(options.tvs === true ? { tvs: async (word: { kind: string; id: string }) => (phone.push(`tv ${word.kind} ${word.id}`), { say: "Done." }) } : {}),
     ...(options.pins === true ? { pins: { wordIn: (said: string) => pinWordIn(said, [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }], true), act: async (word: PinWord) => (phone.push(`pin ${JSON.stringify(word)}`), { say: "Kept." }) } } : {}),
     ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
+    ...(options.lists === true ? { lists: { wordIn: listWordIn, act: async (word: ListWord) => (phone.push(`list ${word.kind} ${word.list}`), { say: word.kind === "read" ? "On the shopping list: milk." : "Added." }) } } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.routines === undefined ? {} : { routines: { list: () => options.routines ?? [] } }),
     ...(options.pageMode === undefined ? {} : { pageMode: options.pageMode }),
@@ -1679,6 +1681,36 @@ test("with JARVIS_THAT on, put that on the wall, send that to my phone and save 
   await off.say("Send that to my phone.");
   assert.deepEqual(off.phone, []);
   assert.ok(off.asked.at(-1)?.endsWith("Send that to my phone."), "with it off, the words go to Claude as before");
+  await off.end();
+});
+
+test("with JARVIS_LISTS on, the list words run in his own code before Claude is asked, a reminder stays Claude's, typed words go to Claude, and a guest hears only a refusal", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, that: true, lists: true, pages: true });
+  await chat.say("Add milk to the shopping list.");
+  await chat.say("Jarvis, what's on the shopping list?");
+  await chat.say("Take milk off my list please.");
+  await chat.say("Clear the shopping list.");
+  assert.deepEqual(chat.phone, ["list add shopping", "list read shopping", "list remove shopping", "list clear shopping"]);
+  assert.equal(chat.spoken.at(-1), "Added.");
+  assert.equal(chat.asked.length, 0, "none of them reached Claude");
+  await chat.say("Remind me to buy milk.");
+  await chat.say("Add that to the shopping list.");
+  await chat.type("add milk to the shopping list");
+  assert.equal(chat.asked.length, 3, "a reminder, a that he'd have to work out and typed words go to Claude");
+  assert.equal(chat.phone.length, 4);
+  await chat.say("Put that on the wall.");
+  assert.equal(chat.phone.at(-1), "that wall normal answer.", "that is still that");
+  await chat.type("/guest");
+  await chat.say("What's on the shopping list?");
+  await chat.say("Add milk to the shopping list.");
+  assert.equal(chat.phone.filter((one) => one.startsWith("list ")).length, 4, "nothing is asked of the hub for a guest");
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  assert.doesNotMatch(chat.spoken.slice(-2).join(" "), /milk/);
+  await chat.end();
+  const off = modeChat({ modes: true });
+  await off.say("Add milk to the shopping list.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("Add milk to the shopping list."), "with it off, the words go to Claude as before");
   await off.end();
 });
 

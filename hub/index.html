@@ -103,6 +103,20 @@
           <section id="reminders-card" class="card" aria-labelledby="reminders-heading" hidden>
             <h2 id="reminders-heading" class="card-label">Reminders</h2>
             <ul id="reminders-list" class="reminders"></ul>
+            <div id="lists-section" class="lists-section" hidden>
+              <p id="lists-guest" class="small" hidden>Your lists are hidden while the hub's in guest mode.</p>
+              <div id="lists-all"></div>
+              <form id="lists-form" class="lists-form">
+                <label for="lists-text">Add to a list</label>
+                <div class="lists-add-row">
+                  <input id="lists-text" maxlength="80" autocomplete="off" placeholder="Milk">
+                  <button id="lists-add" type="submit">Add</button>
+                </div>
+                <label id="lists-which-label" for="lists-which" hidden>Which list</label>
+                <select id="lists-which" hidden></select>
+              </form>
+              <p id="lists-status" class="small" aria-live="polite"></p>
+            </div>
           </section>
         </div>
 

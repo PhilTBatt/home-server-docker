@@ -64,6 +64,7 @@ import { glowState } from "./glow-state.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
+import { listDoes, type ListsWords } from "./lists.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
 import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
@@ -359,6 +360,7 @@ export type ChatDeps = {
   looking?: Looking;
   routines?: RoutineList;
   that?: That;
+  lists?: ListsWords;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
@@ -1641,6 +1643,15 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.that.act(thatWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const listWord = state.questions === null && deps.lists !== undefined ? deps.lists.wordIn(sent.heard.text) : null;
+  if (listWord !== null && deps.lists !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    const refused = state.guest || heldForGuest(state);
+    await sayLine(deps, state, refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.lists.act(listWord, deps.closing ?? new AbortController().signal), !refused && listWord.kind === "read" ? "outside" : "own");
+    return "go";
+  }
   const talkWord = state.questions === null && deps.conversation !== undefined ? conversationWordIn(sent.heard.text) : null;
   if (talkWord === "start" || (talkWord === "end" && deps.conversation?.active() === true)) {
     counted(sent.heard, state);
@@ -2668,6 +2679,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (pin !== null) return { does: pinDoes(pin) };
   const that = deps.that === undefined ? null : deps.that.wordIn(text);
   if (that !== null) return { does: thatDoes(that) };
+  const listed = deps.lists === undefined ? null : deps.lists.wordIn(text);
+  if (listed !== null) return listDoes(listed);
   if (deps.conversation !== undefined && conversationWordIn(text) === "start") return { not: phoneConversationSay };
   if (deps.pageMode !== undefined && deps.pageMode.startIn(text) !== null) return { not: phonePageModeSay };
   const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined, deps.wallWords?.move !== undefined);

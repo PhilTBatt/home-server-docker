@@ -22,6 +22,7 @@ import { teachIn, teachWords } from "./teach.js";
 import { missedIn, missedWords } from "./missed.js";
 import { dayIn, dayWords } from "./day.js";
 import { thatWordIn, type ThatWord } from "./that.js";
+import { listWordIn, type ListWord } from "./lists.js";
 import { snoozeWordIn } from "./snooze.js";
 import { ringStopIn, stopWordIn, stopWords } from "./interrupt.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
@@ -97,6 +98,7 @@ export const matchers = {
   "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
   snoozeWordOf: { run: (said) => { const word = snoozeWordIn(said); return word === null ? null : { kind: word.minutes === null ? "not now" : "again in" }; }, kinds: { "not now": true, "again in": true } },
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
+  "lists.wordIn": { run: (said) => listWordIn(said), kinds: { add: true, remove: true, read: true, clear: true } satisfies Record<ListWord["kind"], boolean> },
   conversationWordIn: { run: (said) => named(conversationWordIn(said)), kinds: { start: true, end: true } satisfies Record<ConversationWord, boolean> },
   stopWordIn: { run: (said) => yes("stop", stopWordIn(said)), kinds: { stop: true } },
   "pageMode.endIn": { run: (said) => named(pageModeEndIn(said)), kinds: { done: true, cancel: true, keep: true } satisfies Record<PageModeWord, boolean> },
@@ -196,6 +198,10 @@ export const phrases: readonly Phrase[] = [
   { id: "that-wall", matcher: "that.wordIn", kind: "wall", does: "put his last answer on the wall as a card", says: ["put that on the wall", "show that on the wall"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT", "JARVIS_CANVAS"], hub: ["CANVAS"] },
   { id: "that-phone", matcher: "that.wordIn", kind: "phone", does: "send his last answer to the phone's inbox", says: ["send that to my phone", "send it to my phone"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT"], hub: ["PHONE_INBOX"] },
   { id: "that-brain", matcher: "that.wordIn", kind: "brain", does: "save his last answer to the brain's inbox", says: ["save that to the brain", "save that in the brain"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_THAT"], hub: ["MEMORY_UPLOAD"] },
+  { id: "list-add", matcher: "lists.wordIn", kind: "add", does: "add things to your shopping list, or to another list you name", says: ["add milk to the shopping list", "put milk on my list", "add milk and eggs to the shopping list", "add paint to the diy list"], parts: "add [a thing, or up to five with and between] to the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
+  { id: "list-read", matcher: "lists.wordIn", kind: "read", does: "read out what's on a list: the first six, then how many more", says: ["what's on the shopping list?", "read me the shopping list", "what's on my list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
+  { id: "list-remove", matcher: "lists.wordIn", kind: "remove", does: "take one thing off a list", says: ["take milk off the shopping list", "cross milk off my list", "remove milk from the shopping list"], parts: "take [a thing] off the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
+  { id: "list-clear", matcher: "lists.wordIn", kind: "clear", does: "empty a list, once you've said it twice within 30 seconds", says: ["clear the shopping list", "empty the shopping list"], phone: "says why", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
   { id: "conversation", matcher: "conversationWordIn", kind: "start", does: "keep listening while you keep talking, with no Hey Jarvis, only your voice", says: conversationStartWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_CONVERSATION", "JARVIS_VOICES"] },
   { id: "conversation-end", matcher: "conversationWordIn", kind: "end", does: "end conversation mode", says: conversationEndWords, phone: "to Claude", typed: "to Claude", when: "in conversation mode", switches: ["JARVIS_CONVERSATION"] },
   { id: "stop", matcher: "stopWordIn", kind: "stop", does: "stop him talking, and ask nothing", says: stopWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_INTERRUPT"] },

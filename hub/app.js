@@ -20,6 +20,7 @@ import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
+import { loadLists, showListsSection } from "./lists-section.js";
 import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
 import { showTrackpad } from "./trackpad.js";
@@ -165,6 +166,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [countdowns]
  * @property {boolean} [phoneInbox]
  * @property {boolean} [shared]
+ * @property {boolean} [lists]
  * @property {boolean} [settings]
  * @property {boolean} [settingsGeneral]
  * @property {boolean} [trackpad]
@@ -2546,7 +2548,8 @@ function showHome(features) {
   knownFeatures = features;
   findPhoneButton.hidden = !features.findPhone;
   trainCard.hidden = !features.trains;
-  remindersCard.hidden = features.reminders !== true;
+  remindersCard.hidden = features.reminders !== true && features.lists !== true;
+  showListsSection(features.lists === true, features.reminders === true);
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2612,6 +2615,7 @@ function refreshHome() {
   if (knownFeatures.countdowns === true) loadCountdowns();
   if (knownFeatures.phoneInbox === true) loadPhoneInbox();
   if (knownFeatures.shared === true) loadShared();
+  if (knownFeatures.lists === true) loadLists();
   if (knownFeatures.football === true) loadFootball();
   if (knownFeatures.bins === true) loadBins();
   if (knownFeatures.deckbuilder === true) loadDeckbuilder();

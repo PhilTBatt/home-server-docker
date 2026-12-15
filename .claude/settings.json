@@ -56,7 +56,10 @@
       "mcp__hub__search_youtube",
       "mcp__hub__set_deckbuilder_card",
       "mcp__hub__set_leave_plan",
-      "mcp__hub__clear_leave_plan"
+      "mcp__hub__clear_leave_plan",
+      "mcp__hub__add_to_list",
+      "mcp__hub__remove_from_list",
+      "mcp__hub__clear_list"
     ],
     "allow": [
       "mcp__hub__get_status",

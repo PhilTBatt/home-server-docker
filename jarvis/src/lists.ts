@@ -1,0 +1,203 @@
+import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
+import { hubApiUrl } from "./hub-tools.js";
+
+export type ListWord = { kind: "add"; list: string; items: string[] } | { kind: "remove"; list: string; item: string } | { kind: "read"; list: string } | { kind: "clear"; list: string };
+export type ListsWords = { wordIn(said: string): ListWord | null; act(word: ListWord, signal: AbortSignal): Promise<CodeWordReply> };
+export type HeldItem = { id: string; text: string };
+
+export const listDefault = "shopping";
+export const listSpokenMost = 6;
+export const listItemsAtOnce = 5;
+export const listItemMost = 80;
+export const listClearAgainMs = 30_000;
+export const listsOffNote = "lists are off in the hub, so set LISTS=on in api/.env and restart the hub";
+export const listsHubOffNote = "lists are kept on the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env";
+export const listsGuestSay = "The hub's in guest mode, so the lists stay as they are.";
+export const listsPronounItems = ["that", "this", "it", "them", "those", "these", "one", "something", "that one", "this one", "a song", "this song", "that song"];
+const hubListsOff = "Lists are switched off: set LISTS to on in api/.env";
+const notLists = ["play", "queue", "watch", "block", "guest wifi", "wifi", "build", "deals", "can't do", "cant do"];
+const sameAsDefault = ["shopping", "grocery", "groceries", "food shopping", "food"];
+
+const name = "[a-z0-9]+(?: [a-z0-9]+)?";
+const which = `(?:(?:the|my|our) (?:(${name}) )?|(shopping) )list`;
+const addPattern = new RegExp(`^(?:add|put|stick|pop) (.+?) (?:to|on|onto) ${which}$`);
+const removePattern = new RegExp(`^(?:take|remove|cross|tick|strike|scratch|delete) (.+?) (?:off|off of|from) ${which}$`);
+const removeOffPattern = new RegExp(`^(?:cross|tick|strike) off (.+?) (?:on|from) ${which}$`);
+const readPattern = new RegExp(`^(?:(?:what's|what is|whats) on|read|read out|read me|tell me|give me|what have i got on|what's left on|what is left on) ${which}(?: so far| at the moment| today)?$`);
+const clearPattern = new RegExp(`^(?:(?:clear|empty|wipe)|(?:clear|delete|remove|take) everything (?:off|from|on)) ${which}$`);
+
+function listOf(named: string | undefined, bare: string | undefined): string | null {
+  const said = named ?? bare ?? listDefault;
+  if (notLists.includes(said)) return null;
+  return sameAsDefault.includes(said) ? listDefault : said;
+}
+
+function withCommas(said: string, words: string): string {
+  const kept = said.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/,(?=\S)/g, " ").replace(/[^a-z0-9', ]+/g, " ").replace(/ *, */g, ", ").replace(/ {2,}/g, " ");
+  return new RegExp(words.split(" ").join(",? ")).exec(kept)?.[0] ?? words;
+}
+
+function itemsOf(said: string, words: string): string[] | null {
+  const parts = withCommas(said, words).split(/, (?:and )?| and /).map((part) => part.replace(/^(?:some|a|an|the) (?=\S)/, "").trim()).filter((part) => part !== "" && part !== "and");
+  if (parts.length === 0 || parts.length > listItemsAtOnce) return null;
+  if (parts.some((part) => listsPronounItems.includes(part) || [...part].length > listItemMost)) return null;
+  return [...new Set(parts)];
+}
+
+function wordAlone(said: string): ListWord | null {
+  const request = requestIn(said);
+  const read = readPattern.exec(request);
+  if (read !== null) {
+    const list = listOf(read[1], read[2]);
+    return list === null ? null : { kind: "read", list };
+  }
+  const clear = /\?\s*$/.test(said) ? null : clearPattern.exec(request);
+  if (clear !== null) {
+    const list = listOf(clear[1], clear[2]);
+    return list === null ? null : { kind: "clear", list };
+  }
+  const add = addPattern.exec(request);
+  if (add !== null) {
+    const list = listOf(add[2], add[3]);
+    const items = itemsOf(said, add[1]);
+    return list === null || items === null ? null : { kind: "add", list, items };
+  }
+  const remove = removeOffPattern.exec(request) ?? removePattern.exec(request);
+  if (remove !== null) {
+    const list = listOf(remove[2], remove[3]);
+    const item = remove[1].replace(/^(?:the|some) (?=\S)/, "").trim();
+    return list === null || item === "" || listsPronounItems.includes(item) || [...item].length > listItemMost ? null : { kind: "remove", list, item };
+  }
+  return null;
+}
+
+export function listWordIn(said: string): ListWord | null {
+  const whole = wordAlone(said);
+  if (whole !== null) return whole;
+  const last = lastSentenceOf(said);
+  return last === null ? null : wordAlone(last);
+}
+
+export function listDoes(word: ListWord): { does: string } | { not: string } {
+  const list = `your ${word.list} list`;
+  if (word.kind === "clear") return { not: "Clear a list from its Clear button in the app: it asks first." };
+  if (word.kind === "add") return { does: word.items.length === 1 ? `add that to ${list}` : `add those ${word.items.length} things to ${list}` };
+  if (word.kind === "remove") return { does: `take that off ${list}` };
+  return { does: `read ${list}` };
+}
+
+function plain(text: string): string {
+  return text.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/ {2,}/g, " ").trim();
+}
+
+function speakable(text: string): string {
+  return [...text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}⠀]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, listItemMost).join("");
+}
+
+function joined(parts: readonly string[]): string {
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+function things(count: number): string {
+  return count === 1 ? "1 thing" : `${count} things`;
+}
+
+export function readHeld(fields: Record<string, unknown>, list: string): HeldItem[] | "guest" | null {
+  if (fields.guest === true) return "guest";
+  if (!Array.isArray(fields.lists)) return null;
+  const found = (fields.lists as unknown[]).find((one) => typeof one === "object" && one !== null && (one as { name?: unknown }).name === list) as { items?: unknown } | undefined;
+  if (found === undefined) return [];
+  if (!Array.isArray(found.items)) return null;
+  const items: HeldItem[] = [];
+  for (const one of found.items as unknown[]) {
+    const { id, text } = (typeof one === "object" && one !== null ? one : {}) as Record<string, unknown>;
+    if (typeof id !== "string" || !/^[0-9a-f]{8}$/.test(id) || typeof text !== "string") return null;
+    const words = speakable(text);
+    if (words !== "") items.push({ id, text: words });
+  }
+  return items;
+}
+
+export function spokenList(list: string, items: readonly HeldItem[]): string {
+  if (items.length === 0) return `The ${list} list is empty.`;
+  const first = items.slice(0, listSpokenMost).map((item) => item.text);
+  const more = items.length - first.length;
+  return more > 0 ? `On the ${list} list: ${first.join(", ")}, and ${more} more.` : `On the ${list} list: ${joined(first)}.`;
+}
+
+export function matchHeld(items: readonly HeldItem[], said: string): HeldItem | "none" | "several" {
+  const wanted = plain(said);
+  const exact = items.filter((item) => plain(item.text) === wanted);
+  if (exact.length > 0) return exact[0];
+  const holding = items.filter((item) => ` ${plain(item.text)} `.includes(` ${wanted} `));
+  return holding.length === 1 ? holding[0] : holding.length === 0 ? "none" : "several";
+}
+
+export function listsWords(options: { token: string | null; url?: string; now?: () => number }): ListsWords {
+  const url = options.url ?? hubApiUrl;
+  const now = options.now ?? (() => Date.now());
+  let clearAsked: { list: string; at: number } | null = null;
+  const failed = (word: ListWord): string => (word.kind === "add" ? "I couldn't add to the list." : word.kind === "remove" ? "I couldn't take that off the list." : word.kind === "clear" ? "I couldn't clear the list." : "I couldn't read the list.");
+  const ask = (token: string, path: string, init: RequestInit, signal: AbortSignal) => hubAsk(path, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { "content-type": "application/json" }) } }, signal, url);
+  const refusal = (word: ListWord, status: number, fields: Record<string, unknown>): CodeWordReply => {
+    if (status === 404 && fields.error === hubListsOff) return { say: failed(word), note: listsOffNote };
+    if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: listsGuestSay };
+    return { say: failed(word), note: `the hub said: ${errorOf(fields, status)}` };
+  };
+  const held = async (token: string, word: ListWord, signal: AbortSignal): Promise<HeldItem[] | CodeWordReply> => {
+    const { status, fields } = await ask(token, "/lists", {}, signal);
+    if (status !== 200) return refusal(word, status, fields);
+    const items = readHeld(fields, word.list);
+    if (items === "guest") return { say: listsGuestSay };
+    return items ?? { say: failed(word), note: "the hub's reply wasn't its lists" };
+  };
+  const path = (list: string) => `/lists/${encodeURIComponent(list)}`;
+  const onThe = (list: string) => (list === listDefault ? "" : ` to the ${list} list`);
+  return {
+    wordIn: listWordIn,
+    async act(word, signal) {
+      const asked = clearAsked;
+      clearAsked = null;
+      if (options.token === null) return { say: failed(word), note: listsHubOffNote };
+      const token = options.token;
+      try {
+        if (word.kind === "add") {
+          const added: string[] = [];
+          const already: string[] = [];
+          for (const item of word.items) {
+            const { status, fields } = await ask(token, `${path(word.list)}/items`, { method: "POST", body: JSON.stringify({ text: item }) }, signal);
+            if (status === 201) added.push(item);
+            else if (status === 200) already.push(item);
+            else if (status === 409) {
+              const tooMany = typeof fields.error === "string" && fields.error.startsWith("There are already");
+              if (tooMany) return { say: "There are already as many lists as the hub keeps, so I haven't started another." };
+              return { say: added.length === 0 ? `The ${word.list} list is full.` : `Added ${joined(added)}, but the ${word.list} list is full now.`, note: `added ${added.length} of ${word.items.length}` };
+            }
+            else return refusal(word, status, fields);
+          }
+          const was = already.length === 0 ? "" : `${added.length === 0 ? "" : " "}${joined(already).replace(/^./, (letter) => letter.toUpperCase())} ${already.length === 1 ? "was" : "were"} already on it.`;
+          return { say: `${added.length === 0 ? "" : `Added ${joined(added)}${onThe(word.list)}.`}${was}`, note: `added ${added.length}, already there ${already.length}` };
+        }
+        const items = await held(token, word, signal);
+        if (!Array.isArray(items)) return items;
+        if (word.kind === "read") return { say: spokenList(word.list, items), note: `${things(items.length)} on it` };
+        if (word.kind === "clear") {
+          if (items.length === 0) return { say: `The ${word.list} list is already empty.` };
+          if (asked === null || asked.list !== word.list || now() - asked.at > listClearAgainMs) {
+            clearAsked = { list: word.list, at: now() };
+            return { say: `That would take ${items.length === 1 ? "the 1 thing" : `all ${items.length} things`} off the ${word.list} list. Say clear the ${word.list} list again to do it.`, note: "a list is only cleared when it's said twice within 30 seconds" };
+          }
+          const { status, fields } = await ask(token, path(word.list), { method: "DELETE" }, signal);
+          return status === 200 ? { say: `Cleared the ${word.list} list.`, note: `${things(typeof fields.cleared === "number" ? fields.cleared : 0)} gone` } : refusal(word, status, fields);
+        }
+        const found = matchHeld(items, word.item);
+        if (found === "none") return { say: `${word.item.replace(/^./, (letter) => letter.toUpperCase())} isn't on the ${word.list} list.` };
+        if (found === "several") return { say: "More than one thing on the list has that in it, so say the whole of the one you mean." };
+        const { status, fields } = await ask(token, `${path(word.list)}/items/${found.id}`, { method: "DELETE" }, signal);
+        return status === 200 ? { say: `Took ${word.item} off.`, note: `took ${found.id} off, ${things(items.length - 1)} left` } : refusal(word, status, fields);
+      } catch (error) {
+        return { say: failed(word), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
+      }
+    },
+  };
+}

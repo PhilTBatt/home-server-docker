@@ -41,6 +41,7 @@ async function longestOfEach(): Promise<Record<string, string>> {
     play_library: await described("play_library", { itemId: "a".repeat(32), sessionId: "b".repeat(64), fromStart: true }),
     save_room_layout: actionQuestion("save_room_layout", { name: wide.repeat(16), replace: id }),
     cancel_countdown: actionQuestion("cancel_countdown", { id }),
+    clear_list: actionQuestion("clear_list", { list: "aaaaaaaa aaaaaaa aaaaaaa" }),
     send_to_phone: actionQuestion("send_to_phone", { text: wide.repeat(4000) }),
     watch_train: actionQuestion("watch_train", { from: station, at: "23:59", to: station, day: "tomorrow", minutes: 120 }),
     set_leave_plan: actionQuestion("set_leave_plan", { place: `A${"a".repeat(29)}`, arrive: "23:59", day: "tomorrow" }),
