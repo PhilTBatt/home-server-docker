@@ -2153,6 +2153,70 @@ head -1 "$work/after-night-log.txt" > "$work/after-old-log.txt"
 output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/after-old-log.txt" with_fakes wake-report)
 check "a line of counts saved before the night's three were added still loads, its voice scores are laid out, and there's no night line from it" "- \"Hey Jarvis\" heard: 1. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough.|- Voice scores to choose EARS_VOICE_ID_THRESHOLD from, 3 of them, each a recording's best score against the voiceprints (against yours alone when it's the only one), lowest first in steps of 0.05: 0.20 to 0.24, 1; 0.25 to 0.29, 0; 0.30 to 0.34, 0; 0.35 to 0.39, 0; 0.40 to 0.44, 0; 0.45 to 0.49, 0; 0.50 to 0.54, 0; 0.55 to 0.59, 0; 0.60 to 0.64, 1; 0.65 to 0.69, 0; 0.70 to 0.74, 1.|0" "$(grep '^- \"Hey Jarvis\" heard' <<< "$output")|$(grep '^- Voice scores' <<< "$output")|$(grep -c 'Night rule' <<< "$output")"
 check "and the save after it keeps the old line as it was, beside the new log's" "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0 0 0|2" "$(grep '^20261208 11256099 0 ' "$night_saved")|$(cut -d ' ' -f 2 "$night_saved" | sort -u | wc -l)"
+wake_lines() {
+  local n
+  for n in $(seq 1 "$2"); do
+    printf '%s\n' "Checked the wake word: $1 ms of speech in the 1.5 seconds before it, $1 ms in one run in its last second, so it counts as spoken." "Heard the wake word. The room's background is 200, so speech is anything above 600." "Recording started by the wake word." "A Jarvis chat took the wake-word recording." "Recording stopped after 3 seconds: it went quiet for 1.5 seconds after you spoke." "$3"
+  done
+}
+{
+  wake_lines 512 1 "Turned into text in 1.2 seconds."
+  wake_lines 608 1 "Turned into text in 1.1 seconds."
+  echo "Marked as a false wake afterwards: it had led to words, with 512 ms of speech in one run in its last second, voice score 0.71, let through by the night rule."
+  echo "Checked the wake word: 288 ms of speech in the 1.5 seconds before it, 288 ms in one run in its last second, so it counts as spoken."
+  echo "Heard the wake word. The room's background is 200, so speech is anything above 600."
+  echo "Recording started by the wake word."
+  echo "Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper."
+  echo "Marked as a false wake afterwards: it had led to nothing, unchecked by the noise check, no voice score."
+  echo "Marked as a false wake afterwards: it had led to words and he said the bins go out on Tuesday."
+} > "$work/marked-log.txt"
+fresh
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/marked-log.txt" with_fakes wake-report)
+check "a wake marked false afterwards is counted, and one that had passed the noise check and led to words moves from the real ones to the false wakes" "- Marked afterwards as false wakes, by saying \"that wasn't me\" or with the phone's button: 2. 1 of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.
+- Of the wake words counted as spoken: 1 led to words (longest unbroken run a median of 608 ms, 608 to 608); 2 led to nothing said, a false wake (longest unbroken run a median of 400 ms, 288 to 512)." "$(grep -e '^- Marked afterwards as false' -e '^- Of the wake words' <<< "$output")"
+check "and one the night rule had let through as the owner's voice is set against the threshold, by its score" "- Marked afterwards as not you: 1 of the wakes the night rule let through as the owner's voice (scores 0.71 to 0.71, median 0.71). EARS_VOICE_ID_THRESHOLD above 0.71 would have ignored them all at night; check it against your own night scores before raising it." "$(grep '^- Marked afterwards as not you' <<< "$output")"
+check "the report reads the mark's line as ears writes it, word for word" "1|1|1|1" "$(grep -cF 'return `Marked as a false wake afterwards: it had led to ${facts.words ? "words" : "nothing"}, ' "$here/../ears/src/ears.ts")|$(grep -cF '`with ${Math.round(facts.check.runMs)} ms of speech in one run in its last second`' "$here/../ears/src/ears.ts")|$(grep -cF '"unchecked by the noise check"' "$here/../ears/src/ears.ts")|$(grep -cF '`voice score ${facts.score.toFixed(2)}`}${facts.night ? ", let through by the night rule" : ""}.`' "$here/../ears/src/ears.ts")"
+grep -v '^Marked as a false wake' "$work/marked-log.txt" > "$work/unmarked-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/unmarked-log.txt" with_fakes wake-report)
+check "with nothing marked the report has neither line and counts as before" "0|- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 560 ms, 512 to 608); 1 led to nothing said, a false wake (longest unbroken run a median of 288 ms, 288 to 288)." "$(grep -c 'Marked afterwards' <<< "$output")|$(grep '^- Of the wake words' <<< "$output")"
+{
+  wake_lines 700 20 "Turned into text in 1.2 seconds."
+  wake_lines 350 1 "Turned into text in 1.2 seconds."
+  wake_lines 250 3 "Not turned into text: the voice in it wasn't yours."
+  for run in 250 260 270; do
+    echo "Checked the wake word: $run ms of speech in the 1.5 seconds before it, $run ms in one run in its last second, so it counts as spoken."
+    echo "Recording started by the wake word."
+    echo "Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper."
+  done
+} > "$work/suggest-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/suggest-log.txt" with_fakes wake-report)
+check "before a mark, a short wake that led to words holds the suggestion down" "- Suggested: EARS_NOISE_RUN=300, the lowest that ignores 3 of the 3 false wakes here and loses no real one." "$(grep '^- Suggested: EARS_NOISE_RUN' <<< "$output")"
+echo "Marked as a false wake afterwards: it had led to words, with 350 ms of speech in one run in its last second, no voice score." >> "$work/suggest-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/suggest-log.txt" with_fakes wake-report)
+check "once it's marked false it's evidence the other way, and the suggestion rises to ignore it" "- What EARS_NOISE_RUN would have done to them: 300 ignores 3 of 4 false wakes and loses 0 of 20 real ones; 400 ignores 4 of 4 false wakes and loses 0 of 20 real ones; 500 ignores 4 of 4 false wakes and loses 0 of 20 real ones; 600 ignores 4 of 4 false wakes and loses 0 of 20 real ones.
+- Suggested: EARS_NOISE_RUN=400, the lowest that ignores 4 of the 4 false wakes here and loses no real one." "$(grep -e '^- What EARS_NOISE_RUN' -e '^- Suggested: EARS_NOISE_RUN' <<< "$output")"
+echo "Marked as a false wake afterwards: it had led to nothing, with 250 ms of speech in one run in its last second, voice score 0.20." >> "$work/suggest-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/suggest-log.txt" with_fakes wake-report)
+check "a marked wake that led to nothing is counted as marked and changes no run figures, since the report can't tell whether it was already among the false ones" "- Marked afterwards as false wakes, by saying \"that wasn't me\" or with the phone's button: 2. 1 of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.|- Suggested: EARS_NOISE_RUN=400, the lowest that ignores 4 of the 4 false wakes here and loses no real one." "$(grep '^- Marked afterwards as false' <<< "$output")|$(grep '^- Suggested: EARS_NOISE_RUN' <<< "$output")"
+cat > "$work/marked-days.txt" << 'LOG'
+2026-12-08T23:10:00.000000000Z Checked the wake word: 512 ms of speech in the 1.5 seconds before it, 512 ms in one run in its last second, so it counts as spoken.
+2026-12-08T23:10:00.050000000Z Heard the wake word. The room's background is 200, so speech is anything above 600.
+2026-12-08T23:10:00.100000000Z Recording started by the wake word.
+2026-12-08T23:10:05.000000000Z Recording stopped after 5 seconds: it went quiet for 1.5 seconds after you spoke.
+2026-12-08T23:10:07.000000000Z Turned into text in 1.9 seconds.
+2026-12-09T00:00:30.000000000Z Marked as a false wake afterwards: it had led to words, with 512 ms of speech in one run in its last second, voice score 0.71, let through by the night rule.
+LOG
+now=$(/usr/bin/date -d 2026-12-09T02:00:00Z +%s)
+fresh
+saved="$work/repo/ears/report/counts"
+FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/marked-days.txt" with_fakes wake-save > /dev/null
+check "a mark is saved with the day's counts as numbers only, on the day it was made: one more count at the end of the counts line, its run and its night score" "69|1|20261209 11256099 35 512|20261209 11256099 36 0.71|0" "$(grep '^20261209 11256099 0 ' "$saved" | wc -w)|$(grep '^20261209 11256099 0 ' "$saved" | grep -o '[0-9]*$')|$(grep ' 35 ' "$saved")|$(grep ' 36 ' "$saved")|$(grep -c '[^-0-9. ]' "$saved")"
+check "and a day with no mark keeps the counts line it always had" "68" "$(grep '^20261208 11256099 0 ' "$saved" | wc -w)"
+: > "$work/empty-log.txt"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/empty-log.txt" with_fakes wake-report)
+check "after ears's log starts again, the report still has the mark from the saved counts, though the wake and its mark fell on different days" "- Marked afterwards as not you: 1 of the wakes the night rule let through as the owner's voice (scores 0.71 to 0.71, median 0.71). EARS_VOICE_ID_THRESHOLD above 0.71 would have ignored them all at night; check it against your own night scores before raising it.
+- Marked afterwards as false wakes, by saying \"that wasn't me\" or with the phone's button: 1. 1 of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.
+- Of the wake words counted as spoken: 0 led to words; 1 led to nothing said, a false wake (longest unbroken run a median of 512 ms, 512 to 512)." "$(grep -e '^- Marked afterwards' -e '^- Of the wake words' <<< "$output")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

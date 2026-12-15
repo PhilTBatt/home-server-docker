@@ -253,7 +253,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       row = row " " (unjudged + 0) " " (reused + 0) " " (lostCut + 0) " " (slowText + 0) " " (gaveUpText + 0) " " (micQuiet + 0) " " (micOpened + 0) " " (micGaveUp + 0) " " (micBack + 0) " " (micLongest + 0)
       for (i = 1; i <= 4; i++) { k = kinds[i]; row = row " " (started[k] + 0) " " (quiet[k] + 0) " " (untaken[k] + 0) " " (off[k] + 0) " " (text[k] + 0) " " (untext[k] + 0) }
       for (i = 1; i <= 3; i++) { k = states[i]; row = row " " (times[k] + 0) " " int(spent[k] + 0) }
-      print row " " (noTextRuns + 0) " " (warmFailed + 0) " " (nightShort + 0) " " (nightUnchecked + 0) " " (nightGuests + 0)
+      print row " " (noTextRuns + 0) " " (warmFailed + 0) " " (nightShort + 0) " " (nightUnchecked + 0) " " (nightGuests + 0) (marked > 0 ? " " marked : "")
       for (i = 1; i <= 4; i++) {
         k = kinds[i]
         for (j = 1; j <= measured[k]; j++) { values["m1", j] = first[k, j]; values["m2", j] = amount[k, j]; values["m3", j] = pause[k, j] }
@@ -274,11 +274,13 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       series(d, 28, "v3", others)
       for (i = 1; i <= 4; i++) series(d, 28 + i, timed[i], held[timed[i]])
       for (i = 1; i <= 2; i++) series(d, 32 + i, nights[i], held[nights[i]])
+      series(d, 35, "marked run", held["marked run"])
+      series(d, 36, "night marked", held["night marked"])
     }
     function clear() {
       heard = late = unlistened = noise = unstarted = taken = unpressed = pressTaken = starved = back = 0
       unjudgedVoice = uncheckedVoice = blockedVoice = guestPassed = cutWake = cutSpeech = finished = more = unsure = chat = 0
-      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = noTextRuns = warmFailed = nightShort = nightUnchecked = nightGuests = 0
+      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = noTextRuns = warmFailed = nightShort = nightUnchecked = nightGuests = marked = 0
       split("", started); split("", quiet); split("", untaken); split("", off); split("", text); split("", untext); split("", times); split("", spent)
       split("", measured); split("", first); split("", amount); split("", pause); split("", held); split("", values)
       split("", named); split("", names); split("", score); split("", owned)
@@ -309,7 +311,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
           if (part[33] + 0 > micLongest) micLongest = part[33] + 0
           for (i = 1; i <= 4; i++) { k = kinds[i]; j = 28 + i * 6; started[k] += part[j]; quiet[k] += part[j + 1]; untaken[k] += part[j + 2]; off[k] += part[j + 3]; text[k] += part[j + 4]; untext[k] += part[j + 5] }
           for (i = 1; i <= 3; i++) { k = states[i]; j = 56 + i * 2; times[k] += part[j]; spent[k] += part[j + 1] }
-          noTextRuns += part[64]; warmFailed += part[65]; nightShort += part[66]; nightUnchecked += part[67]; nightGuests += part[68]
+          noTextRuns += part[64]; warmFailed += part[65]; nightShort += part[66]; nightUnchecked += part[67]; nightGuests += part[68]; marked += part[69]
         } else if (code <= 12) {
           k = kinds[int((code - 1) / 3) + 1]
           j = (code - 1) % 3
@@ -330,6 +332,10 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
           for (i = 4; i <= n; i++) add(timed[code - 28], part[i] + 0)
         } else if (code <= 34) {
           for (i = 4; i <= n; i++) add(nights[code - 32], part[i] + 0)
+        } else if (code == 35) {
+          for (i = 4; i <= n; i++) add("marked run", part[i] + 0)
+        } else if (code == 36) {
+          for (i = 4; i <= n; i++) add("night marked", part[i] + 0)
         }
       }
       close(saved)
@@ -475,6 +481,11 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     /^Recording stopped after .*, so it wasn.t sent to Whisper\.$/ && checked { add("false run", checkedRun) }
     /^Turned into text in / && checked { add("real run", checkedRun); wordsNow = 1 }
     /^Not turned into text: Whisper heard only sounds, / && wordsNow { held["real run"]--; add("false run", checkedRun); wordsNow = 0 }
+    /^Marked as a false wake afterwards: it had led to (words|nothing), (with [0-9]+ ms of speech in one run in its last second|unchecked by the noise check), (voice score -?[0-9.]+|no voice score)(, let through by the night rule)?\.$/ {
+      marked++
+      if (/ it had led to words, with [0-9]+ ms /) { value = $0; sub(/^.* it had led to words, with /, "", value); sub(/ ms .*$/, "", value); add("marked run", value + 0) }
+      if (/, voice score -?[0-9.]+, let through by the night rule\.$/) { value = $0; sub(/^.*, voice score /, "", value); sub(/, let through .*$/, "", value); add("night marked", value + 0) }
+    }
     /^The wake word reached ears [0-9]+ ms after its own time\.$/ { add("behind", $6 + 0) }
     /^Heard the wake word, but too late to trust .* It came while Jarvis was speaking, so a cut-in was lost\.$/ { lostCut++ }
     /^Jarvis stopped speaking [0-9]+ ms after the cut-in\.$/ { add("quiet", $4 + 0) }
@@ -581,6 +592,17 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       }
       for (i = 1; i <= 4; i++) for (j = 1; j <= 3; j++) loaded[(i - 1) * 3 + j] = measured[kinds[i]]
       load()
+      markedReal = held["marked run"] + 0
+      for (i = 1; i <= markedReal; i++) {
+        value = values["marked run", i]
+        for (j = 1; j <= held["real run"]; j++) {
+          if (values["real run", j] != value) continue
+          values["real run", j] = values["real run", held["real run"]]
+          held["real run"]--
+          break
+        }
+        add("false run", value)
+      }
       for (i = 1; i <= 4; i++) {
         if (loaded[i * 3 - 2] != loaded[i * 3 - 1] || loaded[i * 3 - 2] != loaded[i * 3]) continue
         measured[kinds[i]] = loaded[i * 3 - 2]
@@ -670,6 +692,8 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       }
       if (cutWake + cutSpeech > 0) printf "- Cut-ins while Jarvis was speaking: %d by the wake word, %d by speech (those start a wake recording with no wake word heard).\n", cutWake, cutSpeech
       if (held["wake spoken run"] + held["wake noise run"] > 0) printf "- Noise check on wake words: counted as spoken, %d%s; counted as a noise and ignored, %d%s.\n", held["wake spoken run"], figures("wake spoken"), held["wake noise run"], figures("wake noise")
+      if (held["night marked"] > 0) printf "- Marked afterwards as not you: %d of the wakes the night rule let through as the owner\047s voice%s. EARS_VOICE_ID_THRESHOLD above %.2f would have ignored them all at night; check it against your own night scores before raising it.\n", held["night marked"], scoreRange("night marked"), highest("night marked")
+      if (marked > 0) printf "- Marked afterwards as false wakes, by saying \"that wasn\047t me\" or with the phone\047s button: %d. %d of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.\n", marked, markedReal
       if (held["real run"] + held["false run"] > 0) {
         printf "- Of the wake words counted as spoken: %d led to words%s; %d led to nothing said, a false wake%s.\n", held["real run"], runs("real run"), held["false run"], runs("false run")
         table = ""

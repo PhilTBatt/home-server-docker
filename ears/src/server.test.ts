@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
 import { createEars, type Ears } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
-import { alreadyListening, earsHandler, earsPort, followWithinMs, notAsking, notTakenAtAll, notTakenYet, stillSending, startEarsServer, takenWithinMs, tokenMatches, wakeOffError, type WakeApi } from "./server.js";
+import { alreadyListening, alreadyMarked, noSuchWake, earsHandler, earsPort, followWithinMs, notAsking, notTakenAtAll, notTakenYet, stillSending, startEarsServer, takenWithinMs, tokenMatches, wakeOffError, type WakeApi } from "./server.js";
 
 const token = "t".repeat(64);
 
@@ -147,6 +147,8 @@ function wakeApi(ears: Ears, on = true) {
   const api: WakeApi = {
     full: () => ({ ...ears.view(), version, run: "abc123" }),
     guests: (on) => (calls.push(`guests ${on}`), true),
+    facts: (id) => ears.wakeFacts(id),
+    markFalse: (id) => (calls.push(`false ${id}`), ears.markFalse(id)),
     async wait(after, run, signal, judge) {
       waits.push(judge === true ? { after, run, judge } : { after, run });
       if (after < version) return api.full();
@@ -538,4 +540,47 @@ test("GET /sounds gives the house sounds after a number, and exists only when ea
   assert.equal((await plainCall("GET", "/sounds")).status, 404);
   await closed(plain);
   await closed(heard);
+});
+
+test("GET /wake/facts gives a wake's numbers and POST /wake/false marks it once, both with ears's token, by id, and never a word", async () => {
+  const { server, ears, wake, call, base } = await serveWake();
+  await ears.unmute();
+  const started = ears.start("wake");
+  assert.ok(started.ok);
+  ears.claim(started.id);
+  await ears.stop(started.id);
+  const facts = await call("GET", `/wake/facts?id=${started.id}`);
+  assert.deepEqual([facts.status, facts.body], [200, { wakeFacts: { id: started.id, runMs: null, speechMs: null, score: null, night: false, words: false, marked: false } }]);
+  const marked = await call("POST", `/wake/false?id=${started.id}`);
+  assert.deepEqual([marked.status, marked.body.wakeFacts.marked], [200, true]);
+  const again = await call("POST", `/wake/false?id=${started.id}`);
+  assert.deepEqual([again.status, again.body], [409, { error: alreadyMarked }]);
+  for (const path of [`/wake/false?id=${started.id + 7}`, `/wake/facts?id=${started.id + 7}`]) {
+    const gone = await call(path.startsWith("/wake/false") ? "POST" : "GET", path);
+    assert.deepEqual([gone.status, gone.body], [404, { error: noSuchWake }]);
+  }
+  for (const path of ["/wake/false", "/wake/false?id=0", "/wake/false?id=abc", "/wake/false?id=1.5"]) assert.equal((await call("POST", path)).status, 400, path);
+  assert.equal((await call("GET", "/wake/facts?id=x")).status, 400);
+  assert.equal((await call("GET", `/wake/false?id=${started.id}`)).status, 405);
+  assert.equal((await call("POST", `/wake/facts?id=${started.id}`)).status, 405);
+  assert.equal((await fetch(`${base}/wake/false?id=${started.id}`, { method: "POST", headers: { authorization: "Bearer wrong" } })).status, 401);
+  assert.deepEqual(wake.calls.filter((entry) => entry.startsWith("false")), [`false ${started.id}`, `false ${started.id}`, `false ${started.id + 7}`]);
+  await closed(server);
+});
+
+test("without the wake word's API, or one that can't mark, the two wake-facts routes are 404s", async () => {
+  const { call, server } = await serve();
+  assert.equal((await call("GET", "/wake/facts?id=1")).status, 404);
+  assert.equal((await call("POST", "/wake/false?id=1")).status, 404);
+  await closed(server);
+  const ears = createEars({ microphone: "pretend", record: quickRecording, log: () => {} });
+  const { facts: _facts, markFalse: _markFalse, ...bare } = wakeApi(ears).api;
+  const older = await startEarsServer(ears, token, 0, "127.0.0.1", bare);
+  stillOpen.add(() => closed(older));
+  const base = `http://127.0.0.1:${(older.address() as AddressInfo).port}`;
+  for (const [method, path] of [["GET", "/wake/facts?id=1"], ["POST", "/wake/false?id=1"]]) {
+    const response = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${token}` } });
+    assert.deepEqual([response.status, await response.json()], [404, { error: "No such route" }], path);
+  }
+  await closed(older);
 });

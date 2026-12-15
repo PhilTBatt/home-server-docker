@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nightNotChecked, nightNotYours, nightTooLittle, onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
+import { nightNotChecked, nightNotYours, nightTooLittle, onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, type WakeCheck, falseWakeLine, wakesKept, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { VoiceResult } from "./voice-id.js";
 import type { ToText } from "./whisper.js";
@@ -1586,4 +1586,84 @@ test("the night's hours are asked each time a wake-word recording ends, and with
   assert.equal((await said("wake"))?.text, "What's the time?");
   assert.equal((await said("wake"))?.textProblem, nightTooLittle, "too little speech goes through by day with voice ID required, but not at night");
   assert.equal(turned.length, 2);
+});
+
+function setUpMarks(night: boolean, answers: VoiceResult[], figures: (WakeCheck | null)[]) {
+  const lines: string[] = [];
+  const recordings: Pretend[] = [];
+  const texts: (string | Error)[] = [];
+  const ears = createEars({
+    microphone: "card",
+    record: () => {
+      const recording = pretendRecording();
+      recordings.push(recording);
+      return recording;
+    },
+    log: (line) => lines.push(line),
+    toText: async () => {
+      const next = texts.shift() ?? "What's the time?";
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    checked: () => figures.shift() ?? null,
+    voice: { mode: "observe", threshold: 0.5, quietLog: true, ...(night ? { night: () => true } : {}), check: async () => answers.shift() ?? owners },
+  });
+  const said = async (by: "wake" | "follow" | "button" | "push") => {
+    const started = ears.start(by);
+    recordings[recordings.length - 1].end({ reason: "it went quiet for 1.5 seconds after you spoke", ...spoke });
+    for (let turn = 0; turn < 6; turn++) await tick();
+    return started.ok ? started.id : -1;
+  };
+  return { ears, lines, texts, said, recordings };
+}
+
+test("ears keeps numbers about each wake-word recording: what the noise check measured, the voice score, whether the night rule let it through and whether it led to words", async () => {
+  const { ears, lines, said } = setUpMarks(true, [owners, nobodys], [{ speechMs: 640.4, runMs: 416.2 }, null]);
+  await ears.unmute();
+  const first = await said("wake");
+  assert.deepEqual(ears.wakeFacts(first), { id: first, check: { speechMs: 640.4, runMs: 416.2 }, score: 0.71, night: true, words: true, marked: false });
+  const second = await said("wake");
+  assert.deepEqual(ears.wakeFacts(second), { id: second, check: null, score: 0.312, night: false, words: false, marked: false });
+  const follow = await said("follow");
+  assert.equal(ears.wakeFacts(follow), null, "only wake-word recordings are kept");
+  assert.equal(ears.wakeFacts(first + 99), null);
+  const handed = ears.wakeFacts(first);
+  if (handed !== null && handed.check !== null) handed.check.runMs = 1;
+  assert.equal(ears.wakeFacts(first)?.check?.runMs, 416.2);
+  assert.equal(lines.filter((line) => line.startsWith("Marked")).length, 0, "looking marks and logs nothing");
+});
+
+test("marking a wake false logs one line of numbers and fixed words, once, and only for a wake ears still has", async () => {
+  const { ears, lines, said } = setUpMarks(true, [owners, nobodys], [{ speechMs: 640.4, runMs: 416.2 }, null]);
+  await ears.unmute();
+  const first = await said("wake");
+  const second = await said("wake");
+  const before = lines.length;
+  assert.equal(ears.markFalse(first), "marked");
+  assert.deepEqual(lines.slice(before), ["Marked as a false wake afterwards: it had led to words, with 416 ms of speech in one run in its last second, voice score 0.71, let through by the night rule."]);
+  assert.equal(ears.wakeFacts(first)?.marked, true);
+  assert.equal(ears.markFalse(first), "already");
+  assert.equal(ears.markFalse(second), "marked");
+  assert.equal(lines.at(-1), "Marked as a false wake afterwards: it had led to nothing, unchecked by the noise check, voice score 0.31.");
+  assert.equal(ears.markFalse(second + 5), "unknown");
+  assert.equal(lines.length, before + 2);
+  assert.equal(falseWakeLine({ id: 3, check: { speechMs: 0, runMs: 0 }, score: null, night: false, words: true, marked: false }), "Marked as a false wake afterwards: it had led to words, with 0 ms of speech in one run in its last second, no voice score.");
+  for (const line of lines.filter((one) => one.startsWith("Marked"))) assert.match(line, /^Marked as a false wake afterwards: it had led to (words|nothing), (with \d+ ms of speech in one run in its last second|unchecked by the noise check), (voice score -?\d\.\d\d|no voice score)(, let through by the night rule)?\.$/);
+});
+
+test("a wake still being recorded can't be marked, and ears keeps only the last few wakes", async () => {
+  const { ears, lines, said, recordings } = setUpMarks(false, [], []);
+  await ears.unmute();
+  const started = ears.start("wake");
+  assert.ok(started.ok);
+  assert.equal(ears.markFalse(started.id), "unknown");
+  recordings[recordings.length - 1].end({ reason: "it went quiet for 1.5 seconds after you spoke", ...spoke });
+  for (let turn = 0; turn < 6; turn++) await tick();
+  const ids = [started.id];
+  for (let n = 0; n < wakesKept; n++) ids.push(await said("wake"));
+  assert.equal(ears.wakeFacts(ids[0]), null, "the oldest has gone");
+  assert.equal(ears.markFalse(ids[0]), "unknown");
+  assert.notEqual(ears.wakeFacts(ids[1]), null);
+  assert.equal(ears.markFalse(ids[wakesKept]), "marked");
+  assert.equal(lines.filter((line) => line.startsWith("Marked")).length, 1);
 });

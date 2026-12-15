@@ -32,7 +32,7 @@ import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askFirstIn, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor } from "./chat.js";
 import { brainDir, readConfig, type VoiceMode } from "./config.js";
-import { earsCaller, guestDoor } from "./ears-client.js";
+import { earsCaller, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
 import { checkHubServer, describeWithHub, hubServerFile, hubServerFor } from "./hub-tools.js";
@@ -454,6 +454,7 @@ try {
     looking: config.lookingAt === true && config.hubToken !== null ? createLooking(config.hubToken) : undefined,
     routines: config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined,
     ...(config.carefulHearing === true ? { carefulHearing: true as const } : {}),
+    ...(config.wakeWhy === true ? { wakeWhy: wakeDoor(config.ears, config.earsToken) } : {}),
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
@@ -464,7 +465,7 @@ try {
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: quieting?.chat ?? shown?.chat,
     features: hubSwitches?.events,
-    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
+    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.wakeWhy === true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
       const notes = [setup.problem, setup.movedTo === undefined ? null : `The old chat is in jarvis/data/chats/${setup.movedTo}, if you want it back`].flatMap((note) => (note === null ? [] : [`  (${printable(note)})`]));

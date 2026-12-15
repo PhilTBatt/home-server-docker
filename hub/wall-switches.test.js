@@ -82,15 +82,15 @@ test("the words at the bottom say how a switch is flipped, or why nothing is fli
   assert.equal(switchboardView({ ...board(), flipping: "off" }, {}, 0).view.how, howWords("off"));
 });
 
-test("a group of up to 100 rows is read, Jarvis's included, and 101 isn't, the same most the API takes of his switches", () => {
+test("a group of up to 110 rows is read, Jarvis's included, and 111 isn't, the same most the API takes of his switches", () => {
   const good = board();
   /** @type {(count: number) => import("./wall-switches.js").SwitchRow[]} */
   const rows = (count) => Array.from({ length: count }, (_, i) => ({ key: `JARVIS_SWITCH_${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`, label: "a switch", on: i % 2 === 0, value: i % 2 === 0 ? "on" : "off", flip: null }));
-  assert.equal(mostSwitchRows, 100);
+  assert.equal(mostSwitchRows, 110);
   for (const at of [0, 2]) {
     const groups = (count) => good.groups.map((group, i) => (i === at ? { ...group, rows: rows(count) } : group));
-    assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows) }), true, `${good.groups[at].id}: 100`);
-    assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows + 1) }), false, `${good.groups[at].id}: 101`);
+    assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows) }), true, `${good.groups[at].id}: 110`);
+    assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows + 1) }), false, `${good.groups[at].id}: 111`);
   }
   assert.equal(switchboardView({ ...good, groups: [good.groups[0], good.groups[1], { id: "jarvis", rows: rows(61) }] }, {}, 0).view.blocks?.at(-1)?.dots.length, undefined, "without categories there are no blocks");
   assert.equal(switchboardView({ ...good, categories: [category("day", 3, 1)], groups: [good.groups[0], good.groups[1], { id: "jarvis", rows: rows(61) }] }, {}, 0).view.blocks?.at(-1)?.dots.length, 61, "61 of his switches are drawn, where 60 was the most");
@@ -389,7 +389,7 @@ test("a panel with more switches than fit shows the first of them and says how m
   assert.deepEqual([over.panels[1].rows.length, over.panels[1].more, over.panels[1].count], [38, "and 2 more, 1 on", "26 of 40 on"], "one too many: the last place says what's left, so the rows and that line still fill the panel exactly");
   assert.equal(over.said, "As many switches as fit, and whether each is on");
   const most = viewOf(mostSwitchRows);
-  assert.deepEqual([most.panels[1].rows.length, most.panels[1].more, most.panels[1].count], [38, "and 62 more, 41 on", "66 of 100 on"], "the count at the top is always of all of them");
+  assert.deepEqual([most.panels[1].rows.length, most.panels[1].more, most.panels[1].count], [38, "and 72 more, 48 on", "73 of 110 on"], "the count at the top is always of all of them");
   assert.equal(most.panels[1].rows.length + 1, mostPanelSwitches);
   assert.deepEqual(most.panels[1].rows.map((row) => row.key), rows(38).map((row) => row.key), "the first ones he sent, in his order");
   assert.deepEqual([most.panels[0].more, most.panels[0].rows.length], ["", 3], "the hub's panel is fitted the same way, and has room");

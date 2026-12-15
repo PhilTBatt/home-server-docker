@@ -3,7 +3,7 @@
 export const switchGroups = ["hub", "hand", "jarvis"];
 export const flippings = ["on", "chores-off", "off"];
 export const flipShownMs = 6000;
-export const mostSwitchRows = 100;
+export const mostSwitchRows = 110;
 export const blockColumns = 6;
 export const roomyRows = 3;
 export const mostBlockRows = 4;

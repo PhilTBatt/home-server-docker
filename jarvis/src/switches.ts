@@ -99,6 +99,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_DAY_OFF: onOff(config.dayOff === true),
     JARVIS_STAMPS: onOff(config.stamps === true),
     JARVIS_CAREFUL_HEARING: onOff(config.carefulHearing === true),
+    JARVIS_WAKE_WHY: onOff(config.wakeWhy === true),
     JARVIS_FRESH_CHAT: onOff(config.freshChat !== undefined),
     JARVIS_LOOKING_AT: onOff(config.lookingAt === true),
     JARVIS_ROUTINES: onOff(config.routines === true),

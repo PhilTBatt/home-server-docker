@@ -17,6 +17,8 @@ import { phoneWordNotDoneSay, phoneFindSay, phoneWordDoneSay, phoneWordNoSay, ph
 import { phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneQuestion, phoneTooLongNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
+import type { WakeEvent } from "./wake.js";
+import { notMeDroppedSay, notMeNote, notMeNothingSay, phoneNotMeNote, type WakeWhy } from "./wake-why.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -106,7 +108,8 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean } = {}) {
+function phoneChat(options: { review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy } = {}) {
+  const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
@@ -143,6 +146,7 @@ function phoneChat(options: { review?: boolean; heard?: string | Error; phrases?
     ...(options.routines === true ? { routines: { list: () => [{ id: "0a1b2c3d", name: "Heading out", steps: ["I'm off tomorrow"] }] } } : {}),
     ...(options.voices === true ? { voices: { other: "answer" as const } } : {}),
     ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async () => assert.fail("it sorted a page from the phone") } } : {}),
+    ...(options.wakeWhy === undefined ? {} : { wakeWhy: options.wakeWhy, wake: wakeEvents.items }),
     ...(options.pageMode === true ? { pageMode: { listenSeconds: 20, active: () => false, startIn: pageModeStartIn, endIn: pageModeEndIn, start: async () => assert.fail("it started page mode"), heard: async () => assert.fail("it heard for page mode"), silence: () => ({ say: null, listen: false }), listen: () => {}, stop: () => ({ say: null, listen: false }), close: () => {} } } : {}),
     ...(options.moves === undefined ? {} : { wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), move: async (move: string) => (options.moves?.push(move), { say: "Your day." }) }, pageWords: () => [] }),
     ...(options.pointedOff === true ? { wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), pointed: async () => "wand off" as const }, pageWords: () => [] } : {}),
@@ -204,6 +208,12 @@ function phoneChat(options: { review?: boolean; heard?: string | Error; phrases?
       phoneEvents.push({ kind: "phone note", line });
       await settled();
     },
+    async hey(id: number, text: string) {
+      wakeEvents.push({ kind: "wake", id });
+      await settled();
+      wakeEvents.push({ kind: "done", id, answer: { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3.4, reason: "it went quiet for 1.5 seconds after you spoke", text, textProblem: null } }, textMs: 900 });
+      await settled();
+    },
     async mode(mode: "guest" | "normal") {
       modeEvents.push({ kind: "mode", state: { mode, until: null, by: "phone" } });
       await settled();
@@ -217,6 +227,7 @@ function phoneChat(options: { review?: boolean; heard?: string | Error; phrases?
       phoneEvents.close();
       modeEvents.close();
       morningNews.close();
+      wakeEvents.close();
       await running;
     },
   };
@@ -716,4 +727,38 @@ test("with JARVIS_PAGE_MOVES on, up a level from the phone is asked about first,
   await off.record();
   assert.equal(off.calls.filter((call) => call[0] === "ask").length, 0, "with the switch off it isn't a code word on the phone: nothing is asked");
   await off.end();
+});
+
+const markRequest: PhoneRequest = { id: "00000000000000b2", audio: new Uint8Array(0), mark: true };
+
+test("the phone's that-wasn't-me button marks the last wake word false and drops what it led to, answering on the phone as text, with nothing heard or asked", { timeout: 5_000 }, async () => {
+  const marks: number[] = [];
+  const ears: WakeWhy = { facts: async () => null, mark: async (id) => (marks.push(id), "marked") };
+  const chat = phoneChat({ wakeWhy: ears });
+  await chat.record(markRequest);
+  assert.deepEqual(chat.calls, [["reply", markRequest.id, notMeNothingSay, false]], "with no wake yet it says so and marks nothing");
+  assert.deepEqual(marks, []);
+  await chat.hey(7, "Hi, I'm poor.");
+  assert.equal(chat.asked.length, 1);
+  await chat.record({ ...markRequest, id: "00000000000000b3" });
+  assert.deepEqual(marks, [7]);
+  assert.deepEqual(chat.calls.at(-1), ["reply", "00000000000000b3", notMeDroppedSay, false]);
+  assert.ok(chat.output().includes(`  (${phoneNotMeNote})\n  (${notMeNote})\nJarvis: ${notMeDroppedSay}\n`), chat.output());
+  assert.deepEqual([chat.hears, chat.asked.length, chat.voiced], [[], 1, []], "no recording is heard, Claude isn't asked and no voice is made");
+  await chat.end();
+});
+
+test("a mark from the hub while JARVIS_WAKE_WHY is off marks nothing, and in guest mode it's refused like any phone request", { timeout: 5_000 }, async () => {
+  const off = phoneChat();
+  await off.record(markRequest);
+  assert.deepEqual(off.calls, [["reply", markRequest.id, notMeNothingSay, false]]);
+  assert.deepEqual([off.hears, off.asked], [[], []]);
+  await off.end();
+  const marks: number[] = [];
+  const guest = phoneChat({ wakeWhy: { facts: async () => null, mark: async (id) => (marks.push(id), "marked") }, hubMode: async () => "guest" });
+  await guest.hey(7, "Hi, I'm poor.");
+  await guest.record(markRequest);
+  assert.deepEqual(guest.calls.at(-1), ["reply", markRequest.id, phoneGuestSay, false]);
+  assert.deepEqual(marks, []);
+  await guest.end();
 });

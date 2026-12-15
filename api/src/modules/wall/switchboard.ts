@@ -5,7 +5,7 @@ import type { SettingsPage } from "../settings/page.js";
 import { jarvisNameOf } from "../settings/registry.js";
 
 export const jarvisSwitchesKeptMs = 15 * 60_000;
-export const mostJarvisSwitches = 100;
+export const mostJarvisSwitches = 110;
 export const jarvisKeyPattern = /^JARVIS_[A-Z_]{2,30}$/;
 export const jarvisValuePattern = /^[a-z]{1,12}$/;
 

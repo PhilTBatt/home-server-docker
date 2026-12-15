@@ -679,6 +679,7 @@ const talkQuestion = byId("talk-question");
 const talkYes = /** @type {HTMLButtonElement} */ (byId("talk-yes"));
 const talkNo = /** @type {HTMLButtonElement} */ (byId("talk-no"));
 const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
+const talkNotMe = /** @type {HTMLButtonElement} */ (byId("talk-not-me"));
 const talkClose = byId("talk-close");
 const talkTaps = byId("talk-taps");
 /** @type {{ on: boolean, key: string | null }} */
@@ -3631,7 +3632,29 @@ async function loadTalkStatus() {
   const running = !("text" in got) && isObject(got.reply) && got.reply.jarvis === true;
   talkButton.classList.toggle("asleep", !running);
   talkButton.setAttribute("aria-label", running ? "Hold to talk to Jarvis" : "Hold to talk to Jarvis, who isn't running right now");
+  talkNotMe.hidden = !(running && isObject(got.reply) && got.reply.notMe === true);
   if (running && isObject(got.reply) && got.reply.taps === true) startTaps();
+}
+
+async function sendNotMe() {
+  talkNotMe.disabled = true;
+  try {
+    const response = await fetch("/api/talk/not-me", { method: "POST" });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (response.status !== 202 || !isObject(reply) || typeof reply.id !== "string") {
+      talkStatus.textContent = `Couldn't send it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+    } else {
+      clearTalk();
+      talking.id = reply.id;
+      talking.since = Date.now();
+      talkStatus.textContent = "Waiting for Jarvis to pick it up...";
+      talking.pollTimer = setTimeout(pollTalk, talkPollMs);
+    }
+  } catch {
+    talkStatus.textContent = "Couldn't reach the API.";
+  }
+  talkNotMe.disabled = false;
 }
 
 function startTaps() {
@@ -4126,6 +4149,7 @@ talkPlay.addEventListener("click", async () => {
   talkPlay.textContent = "Play again";
   playAll();
 });
+talkNotMe.addEventListener("click", sendNotMe);
 talkClose.addEventListener("click", () => {
   clearTalk();
   talkSheet.hidden = true;

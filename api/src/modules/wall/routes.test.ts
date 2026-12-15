@@ -610,7 +610,7 @@ test("Jarvis tells the wall his switches, they come back on the switches page, a
   const names = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`JARVIS_LONGER_NAMES_${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}_AB`, "off"]));
   assert.equal(Object.keys(names(1))[0].length, 25, "a little longer than his longest name today");
   const most = await app.inject({ method: "POST", url: "/wall/jarvis/switches", payload: { switches: names(mostJarvisSwitches) } });
-  assert.deepEqual([most.statusCode, most.json()], [200, { count: 100 }], "100 of them fit under the body limit");
+  assert.deepEqual([most.statusCode, most.json()], [200, { count: 110 }], "110 of them fit under the body limit");
   const over = await app.inject({ method: "POST", url: "/wall/jarvis/switches", payload: { switches: names(mostJarvisSwitches + 1) } });
   assert.deepEqual([over.statusCode, over.json()], [400, { error: jarvisSwitchesShape }]);
   const off = Fastify();

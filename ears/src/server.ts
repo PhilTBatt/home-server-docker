@@ -1,13 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { claimMs, type Ears, type EarsView, type Refused } from "./ears.js";
+import { claimMs, type Ears, type EarsView, type Refused, type WakeFacts } from "./ears.js";
 import type { SoundsView } from "./sounds.js";
 
 export const earsPort = 8090;
 
-const routes: Record<string, string> = { "/state": "GET", "/recording/start": "POST", "/recording/stop": "POST", "/recording/cancel": "POST", "/wait": "GET", "/wake/claim": "POST", "/wake/hold": "POST", "/wake/release": "POST", "/wake/follow": "POST", "/wake/talk": "POST", "/wake/turn": "POST", "/wake/guests": "POST", "/loudness": "GET", "/mute": "POST", "/sounds": "GET" };
+const routes: Record<string, string> = { "/state": "GET", "/recording/start": "POST", "/recording/stop": "POST", "/recording/cancel": "POST", "/wait": "GET", "/wake/claim": "POST", "/wake/hold": "POST", "/wake/release": "POST", "/wake/follow": "POST", "/wake/talk": "POST", "/wake/turn": "POST", "/wake/guests": "POST", "/wake/facts": "GET", "/wake/false": "POST", "/loudness": "GET", "/mute": "POST", "/sounds": "GET" };
 
-export type WakeApi = { full(): Record<string, unknown>; wait(after: number, run: string | null, signal: AbortSignal, judge?: boolean): Promise<Record<string, unknown>>; hold(by: string): boolean; release(by: string): boolean; follow(withinMs: number): { ok: true; view: EarsView; id: number } | Refused; press(): { ok: true; view: EarsView; id: number } | Refused; turn(id: number, n: number, verdict: "done" | "more"): boolean; guests(on: boolean): boolean; loudness?: () => number | null; sounds?: (after: number) => SoundsView };
+export type WakeApi = { full(): Record<string, unknown>; wait(after: number, run: string | null, signal: AbortSignal, judge?: boolean): Promise<Record<string, unknown>>; hold(by: string): boolean; release(by: string): boolean; follow(withinMs: number): { ok: true; view: EarsView; id: number } | Refused; press(): { ok: true; view: EarsView; id: number } | Refused; turn(id: number, n: number, verdict: "done" | "more"): boolean; guests(on: boolean): boolean; facts?: (id: number) => WakeFacts | null; markFalse?: (id: number) => "marked" | "already" | "unknown"; loudness?: () => number | null; sounds?: (after: number) => SoundsView };
 
 export const followWithinMs = { least: 1_000, most: 20_000 };
 
@@ -24,6 +24,10 @@ export const alreadyListening = "ears is already listening, so just speak: it se
 export const notAsking = "ears isn't waiting on that question any more: you spoke again, the recording ended, or it was already answered";
 
 export const mutedByHubWhy = "the hub is locked down, so Jarvis asked ears to mute itself. Unmute it on the server with bash host/ears.sh unmute once the lockdown is undone";
+
+export const noSuchWake = "ears no longer has that wake: it keeps the last few wake-word recordings since it started, and one still being recorded or turned into text can't be looked at yet";
+
+export const alreadyMarked = "that wake was already marked as false";
 
 export const wakeOffError = "ears has the wake word off, so set EARS_WAKE=on in ears/.env and start it again with bash host/ears.sh start";
 
@@ -118,6 +122,21 @@ export function earsHandler(ears: Ears, token: string, wake?: WakeApi, timing = 
       if (on !== "1" && on !== "0") return send(response, 400, { error: "on must be 1 to let every voice through, or 0 to stop" });
       wake.guests(on === "1");
       return send(response, 200, wake.full());
+    }
+    if (wake !== undefined && (path === "/wake/facts" || path === "/wake/false")) {
+      const facts = wake.facts;
+      const mark = wake.markFalse;
+      if (facts === undefined || mark === undefined) return send(response, 404, { error: "No such route" });
+      const id = whole(query.get("id"), 1);
+      if (id === null) return send(response, 400, { error: "id must be a recording's number, from 1" });
+      if (path === "/wake/false") {
+        const marked = mark(id);
+        if (marked === "unknown") return send(response, 404, { error: noSuchWake });
+        if (marked === "already") return send(response, 409, { error: alreadyMarked });
+      }
+      const known = facts(id);
+      if (known === null) return send(response, 404, { error: noSuchWake });
+      return send(response, 200, { wakeFacts: { id: known.id, runMs: known.check === null ? null : Math.round(known.check.runMs), speechMs: known.check === null ? null : Math.round(known.check.speechMs), score: known.score, night: known.night, words: known.words, marked: known.marked } });
     }
     if (wake !== undefined && (path === "/wake/hold" || path === "/wake/release")) {
       const by = query.get("by") ?? "";

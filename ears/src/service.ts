@@ -111,6 +111,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     onlySounds: options.config.noiseCheck === true,
     claimMs: tuning.claimMs,
     slowTextMs: tuning.slowTextMs,
+    checked: () => listener?.checked() ?? null,
     idsAfter: Date.now(),
     changed: () => {
       listener?.update();
@@ -180,6 +181,8 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       ears.guests(on);
       return hearing !== null;
     },
+    facts: (id) => ears.wakeFacts(id),
+    markFalse: (id) => ears.markFalse(id),
     ...(meter === undefined ? {} : { loudness: () => (ears.view().state !== "idle" || hearing === null ? null : meter.read()) }),
     ...(sounds === undefined ? {} : { sounds: (after: number) => soundsFor(sounds, hearing !== null && hearsIn(ears.view().state), after) }),
   };

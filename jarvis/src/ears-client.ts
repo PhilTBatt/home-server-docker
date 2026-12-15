@@ -1,4 +1,5 @@
 import type { EarsMode } from "./config.js";
+import type { Marked, WakeNumbers, WakeWhy } from "./wake-why.js";
 export const earsUrl = "http://ears:8090";
 export const earsQuickMs = 4_000;
 export const earsStopMs = 70_000;
@@ -126,5 +127,46 @@ export function guestDoor(ears: EarsMode, call: EarsCall | null): ((on: boolean)
   return async (on) => {
     const answer = await call("POST", `/wake/guests?on=${on ? 1 : 0}`, 3_000);
     if (answer.status !== 200) throw new Error(answer.error ?? `ears replied ${answer.status}`);
+  };
+}
+
+export const wakeFactsMs = 3_000;
+
+export function wakeNumbersOf(body: unknown): WakeNumbers | null {
+  const facts = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).wakeFacts : null;
+  if (typeof facts !== "object" || facts === null || Array.isArray(facts)) return null;
+  const fields = facts as Record<string, unknown>;
+  const ms = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 60_000 ? Math.round(value) : null);
+  const score = typeof fields.score === "number" && Number.isFinite(fields.score) && fields.score >= -1 && fields.score <= 1 ? fields.score : null;
+  return { runMs: ms(fields.runMs), speechMs: ms(fields.speechMs), score };
+}
+
+export function wakeDoor(ears: EarsMode, token: string | null, url = earsUrl, ms = wakeFactsMs): WakeWhy | undefined {
+  if (ears !== "wake" || token === null) return undefined;
+  const ask = async (method: "GET" | "POST", path: string, id: number, signal?: AbortSignal): Promise<{ status: number; body: unknown }> => {
+    const limit = AbortSignal.timeout(ms);
+    const response = await fetch(`${url}${path}?id=${id}`, { method, headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: signal === undefined ? limit : AbortSignal.any([signal, limit]) });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  };
+  return {
+    async facts(id, signal) {
+      try {
+        const got = await ask("GET", "/wake/facts", id, signal);
+        return got.status === 200 ? wakeNumbersOf(got.body) : null;
+      } catch {
+        return null;
+      }
+    },
+    async mark(id, signal): Promise<Marked> {
+      try {
+        const got = await ask("POST", "/wake/false", id, signal);
+        if (got.status === 200) return "marked";
+        if (got.status === 409) return "already";
+        if (got.status === 404) return "gone";
+        return { error: `ears answered ${got.status}` };
+      } catch (error) {
+        return { error: `ears couldn't be reached${code(error)}` };
+      }
+    },
   };
 }

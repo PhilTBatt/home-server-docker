@@ -347,6 +347,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_VOICE_MORE: "a page for a while",
   JARVIS_VOLUMES: "a volume for each sound",
   JARVIS_VOLUMES_SHOWN: "his volumes on the Settings page",
+  JARVIS_WAKE_WHY: "what set him off, and that wasn't me",
   JARVIS_WALL: "what he is doing, on the wall",
   JARVIS_WALL_BRAIN: "your notes drawn on the wall",
   JARVIS_WALL_PAGES: "wall pages by voice",

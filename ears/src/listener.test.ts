@@ -2155,3 +2155,57 @@ test("a quiet microphone that then ends by itself takes its problem with it, so 
   assert.equal(lines.some((line) => backLine.test(line)), false);
   await listener.close();
 });
+
+test("the listener remembers what the noise check measured for the wake word it last took, and nothing for one it took unchecked", { timeout: 5_000 }, async () => {
+  const checker = speechChecker();
+  const { listener, connected, streams, detectors, started, sound, earsState, lines, taps } = setUp({ check: checker.check, interrupt: "wake" });
+  assert.equal(listener.checked(), null);
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 10));
+  streams[0].onSound(sound(77, 15));
+  detectors[0].detect();
+  await until(() => started.length === 1);
+  const figures = /^Checked the wake word: (\d+) ms of speech in the 1\.5 seconds before it, (\d+) ms in one run in its last second, so it counts as spoken\.$/.exec(lines.find((line) => line.startsWith("Checked the wake word")) ?? "");
+  assert.ok(figures !== null);
+  const checked = listener.checked();
+  assert.deepEqual([Math.round(checked?.speechMs ?? -1), Math.round(checked?.runMs ?? -1)], [Number(figures[1]), Number(figures[2])]);
+  assert.ok(Number(figures[2]) > 0);
+  if (checked !== null) checked.runMs = 0;
+  assert.equal(Math.round(listener.checked()?.runMs ?? -1), Number(figures[2]), "a copy is handed out");
+  await taps[0].stop("it went quiet");
+  earsState.state = "idle";
+  listener.update();
+  listener.hold("chat-1");
+  streams[streams.length - 1].onSound(sound(20, 15));
+  detectors[detectors.length - 1].detect();
+  await until(() => started.length === 2);
+  assert.equal(listener.checked(), null, "a cut-in isn't checked, so the earlier wake word's figures don't stay");
+  earsState.state = "idle";
+  listener.release("chat-1");
+  await listener.close();
+});
+
+test("a recording started by speech while Jarvis speaks carries no noise-check figures, even after a checked wake word", { timeout: 5_000 }, async () => {
+  const checker = speechChecker();
+  const { listener, connected, streams, detectors, started, sound, earsState, lines, taps } = setUp({ check: checker.check, interrupt: "speech" });
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(20, 10));
+  streams[0].onSound(sound(77, 15));
+  detectors[0].detect();
+  await until(() => started.length === 1);
+  assert.notEqual(listener.checked(), null);
+  await taps[0].stop("it went quiet");
+  earsState.state = "idle";
+  listener.update();
+  for (let frame = 0; frame < roomFrames; frame++) streams[streams.length - 1].onSound(sound(20));
+  listener.hold("chat-1");
+  streams[streams.length - 1].onSound(sound(1300, 4));
+  await until(() => started.length === 2);
+  assert.ok((lines.at(-1) ?? "").startsWith("Heard speech while Jarvis was speaking."));
+  assert.equal(listener.checked(), null);
+  earsState.state = "idle";
+  listener.release("chat-1");
+  await listener.close();
+});

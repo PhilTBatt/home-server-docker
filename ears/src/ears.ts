@@ -11,6 +11,16 @@ export type HeardVoice = { who: string | null; owner: boolean; score: number | n
 
 export type LastRecording = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: HeardVoice };
 
+export type WakeCheck = { speechMs: number; runMs: number };
+
+export type WakeFacts = { id: number; check: WakeCheck | null; score: number | null; night: boolean; words: boolean; marked: boolean };
+
+export const wakesKept = 8;
+
+export function falseWakeLine(facts: WakeFacts): string {
+  return `Marked as a false wake afterwards: it had led to ${facts.words ? "words" : "nothing"}, ${facts.check === null ? "unchecked by the noise check" : `with ${Math.round(facts.check.runMs)} ms of speech in one run in its last second`}, ${facts.score === null ? "no voice score" : `voice score ${facts.score.toFixed(2)}`}${facts.night ? ", let through by the night rule" : ""}.`;
+}
+
 export type VoiceGate = { check: VoiceCheck; mode: "observe" | "require"; threshold: number; limitMs?: number; quietLog?: boolean; night?: () => boolean };
 
 export type EarsView = { state: EarsState; reason: string | null; microphone: Microphone | null; last: LastRecording | null };
@@ -19,7 +29,7 @@ export type Refused = { ok: false; error: string; gone?: true };
 
 export type Current = { id: number; by: By; claimed: boolean };
 
-export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean; textKeptMs?: number; slowTextMs?: number };
+export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Recording; log: (line: string) => void; toText?: ToText; now?: () => number; changed?: () => void; claimMs?: number; idsAfter?: number; voice?: VoiceGate; onlySounds?: boolean; textKeptMs?: number; slowTextMs?: number; checked?: () => WakeCheck | null };
 
 export type Ears = {
   view(): EarsView;
@@ -37,6 +47,8 @@ export type Ears = {
   guests(on: boolean): void;
   guestsOn(): boolean;
   trouble(): string | null;
+  wakeFacts(id: number): WakeFacts | null;
+  markFalse(id: number): "marked" | "already" | "unknown";
 };
 
 export const startsMuted = "ears starts muted after every start, and waits to be unmuted";
@@ -148,6 +160,7 @@ export function createEars(deps: EarsDeps): Ears {
   let muteSelf: (why: string) => Promise<void> = async () => {};
   let guests = false;
   let slow = false;
+  const wakes = new Map<number, WakeFacts>();
   const ids = new WeakMap<Recording, number>();
   const changed = () => deps.changed?.();
   const now = deps.now ?? (() => performance.now());
@@ -195,6 +208,7 @@ export function createEars(deps: EarsDeps): Ears {
     changed();
     const calledOff = new AbortController();
     const by = lastBy;
+    const facts = lastId === null ? undefined : wakes.get(lastId);
     const slowAfter = deps.slowTextMs ?? slowTextMs;
     const done = (async () => {
       try {
@@ -205,10 +219,14 @@ export function createEars(deps: EarsDeps): Ears {
           const result = typeof judged === "string" ? null : judged;
           deps.log(result === null ? `Voice: couldn't be checked (${judged}).` : `Voice: ${describeVoice(result, gate.threshold, gate.quietLog !== true)}`);
           if (result !== null && result.score !== null) heard.voice = { who: result.who ?? null, owner: result.owner === true, score: Math.round(result.score * 1000) / 1000 };
+          if (facts !== undefined && heard.voice !== undefined) facts.score = heard.voice.score;
           if (by === "wake" && gate.night?.() === true) {
             const score = result === null || result.score === null ? null : result.score.toFixed(2);
             if (guests) deps.log("Night rule: let through, since guests are on.");
-            else if (result !== null && result.verdict === "match" && result.owner === true) deps.log(`Night rule: the owner's voice (score ${score}), so it goes on.`);
+            else if (result !== null && result.verdict === "match" && result.owner === true) {
+              deps.log(`Night rule: the owner's voice (score ${score}), so it goes on.`);
+              if (facts !== undefined) facts.night = true;
+            }
             else {
               heard.textProblem = result === null ? nightNotChecked : score === null ? nightTooLittle : nightNotYours;
               deps.log(result === null ? "Night rule: ignored, the voice couldn't be checked." : score === null ? "Night rule: ignored, too little speech to judge." : `Night rule: ignored, not the owner's voice (score ${score}).`);
@@ -246,6 +264,7 @@ export function createEars(deps: EarsDeps): Ears {
           return;
         }
         heard.text = text;
+        if (facts !== undefined) facts.words = true;
         forgetLater(heard);
       } catch (error) {
         if (calledOff.signal.aborted) return;
@@ -327,6 +346,13 @@ export function createEars(deps: EarsDeps): Ears {
       const id = count;
       ids.set(started, id);
       underway = { id, by, claimed: by !== "wake" && by !== "button" };
+      if (by === "wake") {
+        wakes.set(id, { id, check: deps.checked?.() ?? null, score: null, night: false, words: false, marked: false });
+        for (const old of wakes.keys()) {
+          if (wakes.size <= wakesKept) break;
+          wakes.delete(old);
+        }
+      }
       recording = started;
       state = "recording";
       reason = null;
@@ -461,6 +487,18 @@ export function createEars(deps: EarsDeps): Ears {
     },
     guestsOn: () => guests,
     trouble: () => (slow ? slowText(deps.slowTextMs ?? slowTextMs) : null),
+    wakeFacts(id) {
+      const facts = wakes.get(id);
+      return facts === undefined ? null : { ...facts, check: facts.check === null ? null : { ...facts.check } };
+    },
+    markFalse(id) {
+      const facts = wakes.get(id);
+      if (facts === undefined || underway?.id === id || (lastId === id && state === "working")) return "unknown";
+      if (facts.marked) return "already";
+      facts.marked = true;
+      deps.log(falseWakeLine(facts));
+      return "marked";
+    },
   };
   muteSelf = (why) => ears.mute(why);
   return ears;

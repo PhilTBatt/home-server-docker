@@ -47,6 +47,13 @@ export const jarvisTakes = { error: "Only Jarvis, or the hub's token he uses wit
 export const answersFromPhil = { error: "A yes, a no or a tapped answer comes from the phone or with the hub's token, never with Jarvis's own: he can't answer his own question" };
 export const badAnswers = { error: `answers must be a list of 1 to ${mostAnswers} different answers, each at most ${mostAnswerChars} plain letters, numbers, spaces and simple punctuation` };
 
+export const marksFromPhil = { error: "A that-wasn't-me comes from the phone or with the hub's token, never with Jarvis's own: it stands for what Phil said" };
+export const markHeader = "talk-mark";
+
+export function marksAsked(query: unknown): boolean {
+  return typeof query === "object" && query !== null && (query as Record<string, unknown>).marks === "1";
+}
+
 export function tapsAsked(query: unknown): boolean {
   return typeof query === "object" && query !== null && (query as Record<string, unknown>).taps === "1";
 }
@@ -74,7 +81,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
 
   app.get("/status", quiet, async () => {
     desk.sweep(now());
-    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}) };
+    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}), ...(desk.marksNow(now()) ? { notMe: true } : {}) };
   });
 
   app.post("/", { bodyLimit: mostTalkBytes + 1024 }, async (request, reply) => {
@@ -115,19 +122,29 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     return reply.code(202).send(added);
   });
 
+  app.post("/not-me", { bodyLimit: smallBody }, async (request, reply) => {
+    if (request.caller !== "login" && request.caller !== "hub") return reply.code(403).send(marksFromPhil);
+    const added = desk.notMe(now());
+    if ("refused" in added) return reply.code(added.status).send({ error: added.refused });
+    app.log.info({ talk: { id: added.id, notMe: true } }, "a that-wasn't-me from the phone is waiting for Jarvis");
+    return reply.code(202).send(added);
+  });
+
   app.get("/next", quiet, async (request, reply) => {
     if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const taps = tapsAsked(request.query);
-    let taken = desk.take(now(), taps);
+    const marks = marksAsked(request.query);
+    let taken = desk.take(now(), taps, marks);
     if (taken === null) {
       const gone = new AbortController();
       reply.raw.once("close", () => gone.abort());
       await desk.waitForWork(waitMs, AbortSignal.any([gone.signal, closing.signal]));
       if (gone.signal.aborted || closing.signal.aborted) return reply.code(204).send();
-      taken = desk.take(now(), taps);
+      taken = desk.take(now(), taps, marks);
     }
     if (taken === null) return reply.code(204).send();
     app.log.info({ talk: { id: taken.id } }, "Jarvis took a recording from the phone");
+    if ("mark" in taken) return reply.code(200).header("talk-id", taken.id).header(markHeader, "not-me").header("cache-control", "no-store").type("text/plain; charset=utf-8").send("");
     if ("typed" in taken) return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("text/plain; charset=utf-8").send(taken.typed);
     if (taken.pointing !== null) reply.header(pointingHeader, pointingToHeader(taken.pointing));
     return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("application/octet-stream").send(taken.audio);

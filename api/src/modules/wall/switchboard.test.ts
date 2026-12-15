@@ -101,7 +101,7 @@ test("only JARVIS_ names with a lower-case word each are taken, and a refusal ke
   assert.deepEqual(told.view(5)?.switches, [["JARVIS_WALL", "on"]]);
   assert.equal(readJarvisSwitches({ switches: Object.fromEntries(Object.entries(many).slice(0, mostJarvisSwitches)) })?.length, mostJarvisSwitches);
   assert.deepEqual(readJarvisSwitches({ switches: {} }), []);
-  assert.equal(mostJarvisSwitches, 100, "Jarvis sends 59 and 60 with JARVIS_SPEAKS_ON, so 100 leaves room for more");
+  assert.equal(mostJarvisSwitches, 110, "Jarvis sends 100 and 101 with JARVIS_SPEAKS_ON, so 110 leaves room for more");
 });
 
 test("without the settings list the page is the three groups it always was, with no categories, and the list only adds them", () => {

@@ -66,6 +66,7 @@ import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
 import { listDoes, type ListsWords } from "./lists.js";
 import { reviewPhoneSay, type PageReviewWords } from "./page-review.js";
+import { notMeAlreadySay, notMeDroppedSay, notMeFailedSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, ownWake, phoneNotMeNote, sawWake, wakeBefore, wakeHeardSay, wakeNothingSay, wakeUnjudgedSay, wakeWhatSay, wakeWordBefore, wakeWordIn, type WakeWhy, type WakeWord, type Woke, type WokeBy } from "./wake-why.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
 import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
@@ -374,6 +375,7 @@ export type ChatDeps = {
   modes?: { hub: ModeHub; events: AsyncIterable<ModeEvent>; retryMs?: number };
   guest?: { open(): Promise<NewChat> };
   carefulHearing?: true;
+  wakeWhy?: WakeWhy;
   freshChat?: { afterMs: number; longAt: number };
   guestChanged?: (on: boolean) => void;
   when?: WhenCheck;
@@ -406,7 +408,7 @@ export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
 }
 
-type ChatState = { lastRequestTokens: number | null; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null };
+type ChatState = { lastRequestTokens: number | null; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[] };
 
 function sounds(state: ChatState, speech: AnswerSpeech | null): void {
   if (speech === null || state.sounding.has(speech)) return;
@@ -1269,6 +1271,18 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
       return "go";
     }
   }
+  const wakeWord = deps.wakeWhy !== undefined && state.questions === null && state.lockdownAsked === null ? wakeWordIn(sent.heard.text) : null;
+  if (wakeWord !== null && deps.wakeWhy !== undefined && (deps.voices === undefined || voice === undefined || voice.owner)) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    const judged = deps.voices === undefined || voice !== undefined;
+    const say = judged ? await onWakeWord(deps, state, deps.wakeWhy, wakeWord, true) : wakeUnjudgedSay;
+    state.wakes = ownWake(state.wakes);
+    await sayLine(deps, state, { say }, wakeWord === "heard" ? "skip" : "own");
+    listenAfterMisheard(deps, state, sent.heard);
+    return "go";
+  }
   state.lastHeard = "mine";
   if (state.lockdownAsked !== null && deps.lockdown !== undefined) {
     state.lockdownAsked = null;
@@ -1748,6 +1762,35 @@ async function pageReply(deps: ChatDeps, state: ChatState, reply: PageModeReply)
   if (reply.note !== undefined) deps.write(`  (${printable(reply.note)})\n`);
   if (reply.say !== null) await sayLine(deps, state, { say: reply.say });
   if (reply.listen) pageListen(deps, state);
+}
+
+function noteWake(deps: ChatDeps, state: ChatState, sent: Sent, by: WokeBy, id: number | null): void {
+  if (deps.wakeWhy === undefined) return;
+  state.wakes = sawWake(state.wakes, { at: (deps.clock?.() ?? new Date()).getTime(), by, id, score: sent.ok ? (sent.heard.voice?.score ?? null) : null, text: sent.ok ? sent.heard.text : null });
+}
+
+async function onWakeWord(deps: ChatDeps, state: ChatState, ears: WakeWhy, word: WakeWord, spoken: boolean): Promise<string> {
+  if (state.guest || heldForGuest(state)) return state.guest ? notInGuestSay : guestHeldSay;
+  const now = (deps.clock?.() ?? new Date()).getTime();
+  const last = wakeBefore(state.wakes, spoken);
+  if (word !== "not me") {
+    if (last === null) return wakeNothingSay;
+    if (word === "heard") return wakeHeardSay(last);
+    return wakeWhatSay(last, last.by === "wake" && last.id !== null ? await ears.facts(last.id, deps.closing) : null, now);
+  }
+  const target = wakeWordBefore(state.wakes, spoken);
+  if (target === null || now - target.at > notMeWithinMs) return notMeNothingSay;
+  const dropped = last === target && state.lastHeard === "claude";
+  if (dropped) {
+    state.misheard = true;
+    state.lastHeard = "none";
+    deps.write(`  (${notMeNote})\n`);
+  }
+  const marked = target.id === null ? "gone" : await ears.mark(target.id, deps.closing);
+  if (marked === "marked") return dropped ? notMeDroppedSay : notMeMarkedSay;
+  const lead = dropped ? "I've dropped that. " : "";
+  if (marked === "already") return `${lead}${notMeAlreadySay}`;
+  return `${lead}${marked === "gone" ? notMeGoneSay : notMeFailedSay(marked.error)}`;
 }
 
 function listenAfterMisheard(deps: ChatDeps, state: ChatState, heard: Heard): void {
@@ -2595,6 +2638,14 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     deps.prompt();
     return "go";
   }
+  if (request.mark === true) {
+    deps.write(`  (${phoneNotMeNote})\n`);
+    const say = deps.wakeWhy === undefined ? notMeNothingSay : await onWakeWord(deps, state, deps.wakeWhy, "not me", false);
+    deps.write(`Jarvis: ${printable(say)}\n`);
+    await tellPhone(deps, () => phone.desk.reply(request.id, say, false, signal));
+    deps.prompt();
+    return "go";
+  }
   let text: string;
   try {
     text = (request.typed ?? (await phone.hear(request.audio, signal))).replace(/\s+/g, " ").trim();
@@ -3213,6 +3264,7 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
     return "go";
   }
   const sent = heardFrom(event.answer, event.textMs, follow ? "follow" : state.button ? "button" : true);
+  noteWake(deps, state, sent, follow ? "follow" : state.button ? "button" : "wake", event.id);
   const wakeMs = state.wakeMs;
   state.wakeMs = undefined;
   if (dropForTalk(deps, state, sent, follow, Math.round((event.answer.last?.seconds ?? 0) * 1000))) {
@@ -3459,7 +3511,7 @@ async function finishQuestions(deps: ChatDeps, state: ChatState): Promise<void> 
 
 export async function runChat(deps: ChatDeps): Promise<void> {
   let current = deps;
-  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, misheard: false, lastHeard: "none", lastTalkAt: null };
+  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, misheard: false, lastHeard: "none", wakes: [], lastTalkAt: null };
   const base = deps;
   current.write(`${greeting}\n`);
   if (deps.volumes !== undefined) {
@@ -3582,7 +3634,9 @@ export async function runChat(deps: ChatDeps): Promise<void> {
           listen(current, state, false);
           state.wakeId = null;
           state.talkId = null;
-          let going = await heardOrNot(current, state, await talking.talk.send(current.closing, wake, id));
+          const sentNow = await talking.talk.send(current.closing, wake, id);
+          noteWake(current, state, sentNow, wake === false ? "push" : wake === true ? "wake" : wake, id);
+          let going = await heardOrNot(current, state, sentNow);
           current = await applySwitch(base, current, state);
           if (going !== "stop" && state.replay !== null) going = await replayHeard(current, state);
           if (going === "stop") break;

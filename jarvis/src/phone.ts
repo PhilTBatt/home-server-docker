@@ -126,7 +126,7 @@ export function phoneAskingNote(question: string): string {
   return fitsPhone(question) ? `${phoneQuestion(question)} Answer yes or no on your phone` : phoneTooLongNote(phoneQuestion(question).length);
 }
 
-export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string };
+export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string; mark?: true };
 export type PhoneEvent = { kind: "phone" } | { kind: "phone note"; line: string };
 export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null };
 export type NextReply = { status: number; request: PhoneRequest | null; fields: Record<string, unknown> };
@@ -166,7 +166,9 @@ export function typedFrom(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, mostTypedChars);
 }
 
-export function hubDesk(token: string, url = hubApiUrl, taps = false): PhoneDesk {
+export const markHeader = "talk-mark";
+
+export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false): PhoneDesk {
   const auth = { Authorization: `Bearer ${token}` };
   const sent = async (path: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> => {
     const { status, fields } = await hubAsk(path, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
@@ -175,7 +177,14 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false): PhoneDesk
   };
   return {
     async next(signal) {
-      const response = await fetch(`${url}/talk/next${taps ? "?taps=1" : ""}`, { headers: auth, redirect: "error", signal: limited(signal, nextMs) });
+      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : [])];
+      const response = await fetch(`${url}/talk/next${asks.length === 0 ? "" : `?${asks.join("&")}`}`, { headers: auth, redirect: "error", signal: limited(signal, nextMs) });
+      if (response.status === 200 && response.headers.get(markHeader) !== null) {
+        const id = response.headers.get("talk-id") ?? "";
+        await response.body?.cancel().catch(() => {});
+        if (!marks || response.headers.get(markHeader) !== "not-me" || !idPattern.test(id)) return { status: 200, request: null, fields: { error: "its mark couldn't be read" } };
+        return { status: 200, request: { id, audio: new Uint8Array(0), mark: true }, fields: {} };
+      }
       if (response.status === 200 && taps && (response.headers.get("content-type") ?? "").startsWith(typedType)) {
         const id = response.headers.get("talk-id") ?? "";
         const typed = typedFrom(await response.text());

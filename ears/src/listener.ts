@@ -102,6 +102,7 @@ export type Listener = {
   follow<T>(withinMs: number, start: () => T): T | { ok: false; error: string };
   press<T extends { ok: boolean; error?: string }>(start: () => T): T | { ok: false; error: string };
   close(): Promise<void>;
+  checked(): { speechMs: number; runMs: number } | null;
 };
 
 export const stillSpeaking = "a Jarvis chat is still speaking, so ears can't listen for a follow-up yet";
@@ -203,6 +204,7 @@ export function createListener(deps: ListenerDeps): Listener {
   let micProblem: string | null = null;
   let reopens = 0;
   let checking = false;
+  let wakeCheck: { speechMs: number; runMs: number } | null = null;
   let voiceAt = -Infinity;
   let levels: number[] = [];
   let pendingWake: { before: Uint8Array; since: Uint8Array; background: number } | null = null;
@@ -292,7 +294,8 @@ export function createListener(deps: ListenerDeps): Listener {
     const kept = lately.all();
     return soundAround(kept.subarray(Math.min(kept.length, Math.max(0, cleanFrom - (heardBytes - kept.length)))), heardBytes, woke, keepBefore);
   };
-  const takeWake = (cutIn: boolean, woke: number, late: number) => {
+  const takeWake = (cutIn: boolean, woke: number, late: number, check: { speechMs: number; runMs: number } | null = null) => {
+    wakeCheck = check;
     const background = backgroundLevel(levels);
     const sound = cutIn ? { before: new Uint8Array(0), since: new Uint8Array(0) } : keptFrom(woke);
     deps.log(`The wake word reached ears ${Math.round(late)} ms after its own time.`);
@@ -371,12 +374,13 @@ export function createListener(deps: ListenerDeps): Listener {
         deps.log("Heard the wake word, but listening had paused while it was checked, so it was ignored.");
         return;
       }
-      takeWake(held(), woke, late);
+      takeWake(held(), woke, late, heard);
     });
   };
   const onSpeech = (background: number) => {
     deps.log(`Heard speech while Jarvis was speaking. The room's background is ${background}, so speech is anything above ${speakingLevel(background)}.`);
     lastBackground = background;
+    wakeCheck = null;
     pendingWake = { ...keptFrom(heardBytes), background };
     const started = deps.ears().start("wake");
     pendingWake = null;
@@ -677,6 +681,7 @@ export function createListener(deps: ListenerDeps): Listener {
         pendingPress = null;
       }
     },
+    checked: () => (wakeCheck === null ? null : { ...wakeCheck }),
     async close() {
       closed = true;
       if (timer !== null) clearTimeout(timer);
