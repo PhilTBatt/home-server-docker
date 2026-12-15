@@ -23,7 +23,7 @@ import { missedIn, missedWords } from "./missed.js";
 import { dayIn, dayWords } from "./day.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { snoozeWordIn } from "./snooze.js";
-import { stopWordIn, stopWords } from "./interrupt.js";
+import { ringStopIn, stopWordIn, stopWords } from "./interrupt.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
 import { pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeStartIn, pageModeStartWords, type PageModeWord } from "./page-mode.js";
 import { hubApiUrl } from "./hub-tools.js";
@@ -81,6 +81,7 @@ export const matchers = {
   answerToMorning: { run: (said) => named(morningAnswerIn(said)), kinds: { up: true, snooze: true, stop: true } satisfies Record<MorningWord, boolean> },
   answerToReminder: { run: (said) => reminderAnswerIn(said), kinds: { snooze: true, done: true, cancel: true } satisfies Record<ReminderAnswer["kind"], boolean> },
   phoneFoundIn: { run: (said) => yes("found", phoneFoundIn(said)), kinds: { found: true } },
+  ringStopIn: { run: (said) => yes("stop ring", ringStopIn(said)), kinds: { "stop ring": true } },
   spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
@@ -132,7 +133,8 @@ export const phrases: readonly Phrase[] = [
   { id: "reminder-snooze", matcher: "answerToReminder", kind: "snooze", does: "snooze the reminder he just said", says: ["snooze", "snooze it for 10 minutes", "remind me again in half an hour", "remind me again in an hour"], parts: "snooze it, or remind me again in [any time up to a day]", phone: "asks first", typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_REMINDERS"], hub: ["REMINDERS"] },
   { id: "reminder-done", matcher: "answerToReminder", kind: "done", does: "mark the reminder he just said done", says: ["done", "i've done it", "it's done", "got it"], phone: "asks first", typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_REMINDERS"], hub: ["REMINDERS"] },
   { id: "reminder-cancel", matcher: "answerToReminder", kind: "cancel", does: "cancel the reminder he just said", says: ["cancel it", "cancel that reminder", "stop reminding me", "forget it"], phone: "asks first", typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_REMINDERS"], hub: ["REMINDERS"] },
-  { id: "found-phone", matcher: "phoneFoundIn", kind: "found", does: "stop your phone ringing", says: foundWords, phone: "asks first", typed: "to Claude", when: "within 2 minutes of find my phone", switches: ["JARVIS_HUB_TOOLS"], hub: ["FIND_PHONE"] },
+  { id: "found-phone", matcher: "phoneFoundIn", kind: "found", does: "stop your phone ringing", says: [...foundWords, "stop pinging my phone", "cancel the ringing", "end the ring", "turn off the beeping", "shut up the buzzing", "got it, you can stop ringing"], parts: "[stop, cancel, end, turn off, switch off or shut up] [ringing, pinging, beeping, buzzing or finding] [my phone], or the same with the phone or the ring", phone: "asks first", typed: "to Claude", when: "within 2 minutes of find my phone", switches: ["JARVIS_HUB_TOOLS"], hub: ["FIND_PHONE"] },
+  { id: "stop-ring", matcher: "ringStopIn", kind: "stop ring", does: "stop your phone ringing, if the hub says it still is", says: ["stop", "got it", "make it stop", "turn it off", "shut up", "stop peeing my phone", "stop bringing the phone", "stop wringing"], parts: "stop on its own, got it, or stop and a word Whisper heard for pinging or ringing", phone: "to Claude", typed: "to Claude", when: "while your phone is ringing, after find my phone", switches: ["JARVIS_HUB_TOOLS"], hub: ["FIND_PHONE", "FIND_PHONE_RING"] },
   mode("bedtime", "bedtime", bedtime),
   mode("gaming", "gaming", gaming),
   mode("coding", "coding", coding),

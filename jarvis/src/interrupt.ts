@@ -1,4 +1,4 @@
-import { lastSentenceOf, requestIn } from "./code-words.js";
+import { lastSentenceOf, requestIn, saysRingStop } from "./code-words.js";
 import type { SpokenPiece, WallAnswer, WallChat } from "./wall.js";
 
 export const stopWords = ["stop", "stop it", "stop that", "stop there", "stop talking", "stop now", "be quiet", "quiet", "shush", "shh", "hush", "shut up", "enough", "that's enough", "that'll do", "ok stop", "okay stop"];
@@ -15,6 +15,10 @@ export function stopWordIn(said: string): boolean {
   if (stopAlone(said)) return true;
   const last = lastSentenceOf(said);
   return last !== null && stopAlone(last);
+}
+
+export function ringStopIn(said: string): boolean {
+  return saysRingStop(said) || stopWordIn(said);
 }
 
 export type QuietWall = { chat: WallChat; cut(): void };

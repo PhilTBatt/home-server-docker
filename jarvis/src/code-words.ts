@@ -105,8 +105,48 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
   return null;
 }
 
+const ringStopVerbs = "stop|cancel|end|turn off|switch off|shut up";
+const ringSounds = "ringing|pinging|beeping|buzzing";
+const ringPhone = "(?:my|the|that) phone";
+const ringLeadIn = new RegExp(`^(?:(?:i've |i have |i )?(?:found|got) (?:it|${ringPhone}) (?:so |and )?)?(?:you can |you could |you may )?`);
+const ringStopPatterns = [
+  new RegExp(`^(?:${ringStopVerbs}) (?:${ringSounds}|finding)(?: ${ringPhone}| it)?$`),
+  new RegExp(`^(?:${ringStopVerbs}) (?:${ringPhone}|(?:the|that) (?:ring|ringer|${ringSounds}))(?: (?:${ringSounds}))?$`),
+  new RegExp(`^(?:stop|make) (?:it|${ringPhone}) (?:stop )?(?:${ringSounds})$`),
+  new RegExp(`^(?:turn|switch) (?:the|that) (?:ring|ringer|${ringSounds}) off$`),
+  new RegExp(`^shut ${ringPhone} up$`),
+];
+export const ringMishearings = ["peeing", "pinning", "pinking", "pinching", "pining", "penning", "bringing", "wringing", "singing", "binging", "dinging"];
+export const ringGotWords = ["got it", "i got it", "i've got it", "i have got it", "i have it", "make it stop", "turn it off", "switch it off"];
+const ringGoingPatterns = [new RegExp(`^(?:${ringStopVerbs}) [a-z]+ing ${ringPhone}$`), new RegExp(`^(?:${ringStopVerbs}) (?:${ringMishearings.join("|")})(?: it)?$`)];
+
+function ringRequest(said: string): string {
+  return asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, ""))).replace(ringLeadIn, "");
+}
+
+function wholeOrLast(said: string, caught: (sentence: string) => boolean): boolean {
+  if (caught(said)) return true;
+  const last = lastSentenceOf(said);
+  return last !== null && caught(last);
+}
+
+function foundAlone(said: string): boolean {
+  if (foundWords.includes(asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, ""))))) return true;
+  const request = ringRequest(said);
+  return ringStopPatterns.some((pattern) => pattern.test(request));
+}
+
 export function phoneFoundIn(said: string): boolean {
-  return foundWords.includes(asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, ""))));
+  return wholeOrLast(said, foundAlone);
+}
+
+function ringStopAlone(said: string): boolean {
+  const request = ringRequest(said);
+  return ringGotWords.includes(asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, "")))) || ringGoingPatterns.some((pattern) => pattern.test(request));
+}
+
+export function saysRingStop(said: string): boolean {
+  return wholeOrLast(said, ringStopAlone);
 }
 
 export function lastSentenceOf(said: string): string | null {
@@ -121,7 +161,8 @@ export function codeWordIn(said: string, clock = false, web = false, projector =
   return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs, sets, moves);
 }
 
-export type CodeWordReply = { say: string; note?: string; rang?: true };
+export type CodeWordReply = { say: string; note?: string; rang?: true; ringSeconds?: number; stopped?: boolean };
+export const longestRingSeconds = 120;
 
 export const stopMyselfReply: CodeWordReply = { say: "Say just stop listening, and ears will stop.", note: "ears only mutes itself when stop listening is all you say, or mute it on the server with bash host/ears.sh mute" };
 export const stoppedReply: CodeWordReply = { say: "I've stopped listening.", note: "ears muted itself, so unmute it on the server with bash host/ears.sh unmute" };
@@ -199,9 +240,9 @@ export async function findPhone(token: string | null, signal: AbortSignal, url =
   if (token === null) return { say: "I couldn't reach your phone.", note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/phone/find", {}, token, signal, url);
-    if (status === 200 && typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds)) return { say: `Your phone's ringing for ${fields.seconds} seconds. Say found it when you have it.`, rang: true };
+    if (status === 200 && typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds)) return { say: `Your phone's ringing for ${fields.seconds} seconds. Say found it when you have it.`, rang: true, ringSeconds: Math.min(Math.max(fields.seconds, 0), longestRingSeconds) };
     if (status === 200) return { say: "I've sent your phone a notification.", rang: true };
-    if (status === 429 && typeof fields.error === "string" && fields.error.startsWith("It's already ringing")) return { say: "It's already ringing. Say found it when you have it.", rang: true };
+    if (status === 429 && typeof fields.error === "string" && fields.error.startsWith("It's already ringing")) return { say: "It's already ringing. Say found it when you have it.", rang: true, ringSeconds: longestRingSeconds };
     if (status === 429) return { say: "I sent your phone one a moment ago, so I didn't send another." };
     if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" };
     return { say: "I couldn't reach your phone.", note: `the hub said: ${errorOf(fields, status)}` };
@@ -364,8 +405,8 @@ export async function phoneFound(token: string | null, signal: AbortSignal, url 
   if (token === null) return { say: "I couldn't reach the hub to stop it.", note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/phone/found", {}, token, signal, url);
-    if (status === 200 && fields.stopped === true) return fields.cleared === true ? { say: "Good, I've stopped it ringing." } : { say: "Good. I've stopped sending, but I couldn't clear it from your phone.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone" };
-    if (status === 200) return { say: "Good. It wasn't ringing." };
+    if (status === 200 && fields.stopped === true) return fields.cleared === true ? { say: "Good, I've stopped it ringing.", stopped: true } : { say: "Good. I've stopped sending, but I couldn't clear it from your phone.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone", stopped: true };
+    if (status === 200) return { say: "Good. It wasn't ringing.", stopped: false };
     if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" };
     return { say: "I couldn't reach the hub to stop it.", note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {

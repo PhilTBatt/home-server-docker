@@ -127,6 +127,7 @@ const notebookTool = "get_lab_notebook";
 
 const actions: Record<string, { args: Record<string, unknown>; call: string }> = {
   scan_library: { args: {}, call: "POST /media/library/scan" },
+  stop_phone_ring: { args: {}, call: "POST /phone/found" },
   stop_download: { args: { hash }, call: `POST /media/downloads/${hash}/stop` },
   start_download: { args: { hash }, call: `POST /media/downloads/${hash}/start` },
   add_watcher: { args: { kind: "download-finished", name: "alpha beta", hours: 6, then: "put it on the wall" }, call: 'POST /watchers {"kind":"download-finished","name":"alpha beta","hours":6,"then":"put it on the wall"}' },
@@ -2230,6 +2231,23 @@ test("show_train_lines is Jarvis's, offered only with MCP_WALL_PAGES on, posts t
     for (const input of [{ view: "map", journeys: { from: "TQA", to: "TQB" } }, { view: "diagram", train: { from: "TQA", at: "08:33" }, journeys: { from: "TQA", to: "TQB" } }, { view: "diagram", journeys: { from: "TQA", to: "TQB", leave: "07:00", arrive: "08:00" } }, { view: "diagram", train: { from: "TQA", at: "8:33" } }, { view: "diagram", train: { from: "TQA", at: "08:33", by: "claude" } }, { view: "diagram", by: "claude" }]) assert.ok(refused(await on.callTool("show_train_lines", input)), JSON.stringify(input));
     assert.deepEqual(api.calls, ['POST /train-lines/show {"view":"diagram","by":"jarvis"}', 'POST /train-lines/show {"view":"map","by":"jarvis","train":{"from":"TQA","at":"08:33"}}', 'POST /train-lines/show {"view":"diagram","by":"jarvis","journeys":{"from":"TQA","to":"TQB","arrive":"07:00","change":6}}']);
   }
+});
+
+test("stop_phone_ring is one of the hub's actions, so it's there only with MCP_ACTIONS on, takes no input, posts the hub's found, says when to use it, and asks in .claude/settings.json", async () => {
+  const off = await connect(fakeApi(), false);
+  assert.ok(!(await off.listTools()).some((tool) => tool.name === "stop_phone_ring"), "with the actions off it isn't offered");
+  assert.ok(refused(await off.callTool("stop_phone_ring", {})), "or callable");
+  const fake = fakeApi({ stopped: true, cleared: true });
+  const { listTools, callTool } = await connect(fake);
+  const tool = (await listTools()).find((one) => one.name === "stop_phone_ring");
+  for (const words of [/the same as Phil saying found it/, /in any words/, /ringing, pinging, beeping or buzzing/, /only for Phil himself/, /only ever stops a ring, and can't start one/, /stopped \(false when nothing was ringing/, /cleared \(false when ntfy didn't take the clear/, /404 while finding the phone is switched off \(FIND_PHONE\)/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("stop_phone_ring", {});
+  assert.deepEqual(fake.calls, ["POST /phone/found"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify({ stopped: true, cleared: true }));
+  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { ask: string[]; allow: string[] } };
+  assert.ok(settings.permissions.ask.includes("mcp__hub__stop_phone_ring"));
+  assert.ok(!settings.permissions.allow.includes("mcp__hub__stop_phone_ring"));
 });
 
 test("end_morning and snooze_morning are offered only with MCP_MORNING on, which only Jarvis sets, post by voice, and say when to use each", async () => {

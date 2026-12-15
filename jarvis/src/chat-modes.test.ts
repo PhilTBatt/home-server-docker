@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
+import { ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
+import { stoppedNote } from "./interrupt.js";
 import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothingSay, misheardNote, misheardSay, misheardUnjudgedSay, notForMeNote, wakeTailNote } from "./hearing.js";
 import { pageModeEndIn, pageModeStartIn, type PageMode } from "./page-mode.js";
 import { routineNote, type Routine } from "./routines.js";
@@ -60,6 +61,10 @@ function fakeSession(label: string, asked: string[]): AgentSession & { closed: (
     async ask(question: string, listener: AnswerListener = {}) {
       asked.push(`${label}: ${question.replace(/\n\n\[Time now: [^\]]*\]$/, "")}`);
       if (/the line is down/i.test(question)) throw new Error("the line went down");
+      if (/stop it yourself/i.test(question)) {
+        listener.tool?.("mcp__hub__stop_phone_ring", {});
+        listener.toolDone?.("mcp__hub__stop_phone_ring", !/and fail/i.test(question));
+      }
       const text = /ladies and gentlemen/i.test(question) ? "[not for me]" : `${label} answer.`;
       if (/started again/i.test(question)) {
         listener.text?.("Sure, ");
@@ -122,7 +127,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices } = {}) {
+function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -174,7 +179,7 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
       hub: { answer: async (id, answer) => void answers.push([id, answer]) },
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0 } }),
-    codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), { say: "Good, I've stopped it ringing." }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
+    codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const, ...(options.ring === undefined ? {} : { ringSeconds: options.ring.seconds }) }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), options.ring?.going?.() === false ? { say: "Good. It wasn't ringing.", stopped: false } : { say: "Good, I've stopped it ringing.", ...(options.ring === undefined ? {} : { stopped: true }) }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
     ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string) => (phone.push(`page ${id}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), ...(options.moves === true ? { move: async (move: string) => (phone.push(`move ${move}`), { say: move === "up" ? "Your day." : "The weather." }) } : {}), himself: options.himself === true } }),
     trains: {
       events: trainEvents.items,
@@ -194,6 +199,8 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
       },
     },
     ...(options.voices === undefined ? {} : { voices: { other: options.voices } }),
+    ...(options.stopWords === true ? { stopWords: true as const } : {}),
+    ...(options.ringTool === true ? { ringTool: true as const } : {}),
     projectorWords: options.projector === true,
     dogWords: options.dogs === true,
     ...(options.tvs === true ? { tvs: async (word: { kind: string; id: string }) => (phone.push(`tv ${word.kind} ${word.id}`), { say: "Done." }) } : {}),
@@ -555,8 +562,8 @@ test("found it stops the ringing only for two minutes after he rang the phone, a
   assert.deepEqual(chat.asked, ["normal: Found it."]);
   await chat.say("Find my phone.");
   at += 60_000;
-  await chat.say("Got it, you can stop ringing.");
-  assert.deepEqual(chat.asked, ["normal: Found it.", "normal: Got it, you can stop ringing."], "only the found words themselves count, or as the last sentence");
+  await chat.say("Got it, you can stop reading.");
+  assert.deepEqual(chat.asked, ["normal: Found it.", "normal: Got it, you can stop reading."], "only the found words themselves count, or as the last sentence");
   await chat.say("Found my phone.");
   assert.deepEqual(chat.phone, ["rang", "found"]);
   assert.equal(chat.spoken.at(-1), "Good, I've stopped it ringing.");
@@ -568,6 +575,157 @@ test("found it stops the ringing only for two minutes after he rang the phone, a
   assert.deepEqual(chat.phone, ["rang", "found", "rang"]);
   assert.equal(chat.asked.at(-1), "normal: I've found it.");
   await chat.end();
+});
+
+test("every way of saying stop the phone stops the ring inside the two minutes, and none of them does anything new with no ring started", { timeout: 5_000 }, async () => {
+  const ways = ["Can you stop peeing my phone now?", "Stop pinging my phone.", "Cancel the ringing.", "End the ring.", "Turn off the beeping.", "Shut up the buzzing.", "Stop finding the phone.", "Got it, you can stop ringing.", "I've found it. Stop the phone.", "Turn the ringing off.", "Shut my phone up."];
+  const quiet = modeChat({ ring: { seconds: 30 } });
+  for (const said of ways) await quiet.say(said);
+  assert.deepEqual(quiet.phone, [], "with no ring started nothing is stopped");
+  assert.deepEqual(quiet.asked, ways.map((said) => `normal: ${said}`), "and each goes to Claude as before");
+  await quiet.end();
+  for (const said of ways.slice(1)) {
+    let at = now.getTime();
+    const chat = modeChat({ clock: () => new Date(at) });
+    await chat.say("Find my phone.");
+    at += 100_000;
+    await chat.say(said);
+    assert.deepEqual(chat.phone, ["rang", "found"], said);
+    assert.deepEqual(chat.asked, [], said);
+    assert.equal(chat.spoken.at(-1), "Good, I've stopped it ringing.", said);
+    await chat.end();
+  }
+});
+
+test("while the ring is going, a mishearing of pinging, got it and a bare stop each stop it; once its time is up they go where they went before", { timeout: 5_000 }, async () => {
+  for (const said of ["Can you stop peeing my phone now?", "Stop bringing the phone.", "Stop wringing.", "Stop pinking it.", "Got it.", "I've got it, thanks.", "Make it stop.", "Turn it off.", "Stop.", "Shut up.", "Okay, stop it."]) {
+    let at = now.getTime();
+    const chat = modeChat({ clock: () => new Date(at), ring: { seconds: 30 } });
+    await chat.say("Find my phone.");
+    at += 29_000;
+    await chat.say(said);
+    assert.deepEqual(chat.phone, ["rang", "found"], said);
+    assert.deepEqual(chat.asked, [], said);
+    assert.equal(chat.spoken.at(-1), "Good, I've stopped it ringing.", said);
+    await chat.say(said);
+    assert.deepEqual(chat.phone, ["rang", "found"], `${said} a second time stops nothing`);
+    assert.deepEqual(chat.asked, [`normal: ${said}`], `${said} a second time goes to Claude`);
+    await chat.end();
+    let later = now.getTime();
+    const over = modeChat({ clock: () => new Date(later), ring: { seconds: 30 } });
+    await over.say("Find my phone.");
+    later += 30_001;
+    await over.say(said);
+    assert.deepEqual(over.phone, ["rang"], `${said} after its time`);
+    assert.deepEqual(over.asked, [`normal: ${said}`], `${said} after its time`);
+    await over.end();
+  }
+});
+
+test("a ring sent once, or one whose length the hub didn't give, never makes a bare stop or got it stop anything", { timeout: 5_000 }, async () => {
+  const chat = modeChat();
+  await chat.say("Find my phone.");
+  for (const said of ["Stop.", "Got it.", "Stop peeing my phone."]) await chat.say(said);
+  assert.deepEqual(chat.phone, ["rang"]);
+  assert.deepEqual(chat.asked, ["normal: Stop.", "normal: Got it.", "normal: Stop peeing my phone."]);
+  await chat.end();
+});
+
+test("while the ring is going, a bare stop the hub says stopped nothing does what stop did before: with JARVIS_INTERRUPT on it asks nothing, with it off it goes to Claude", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ ring: { seconds: 30, going: () => false }, stopWords: true });
+  await chat.say("Find my phone.");
+  await chat.say("Stop.");
+  assert.deepEqual(chat.phone, ["rang", "found"], "the hub is asked once");
+  assert.deepEqual(chat.asked, []);
+  assert.ok(chat.output().includes(`(${stoppedNote})`), chat.output());
+  assert.notEqual(chat.spoken.at(-1), "Good. It wasn't ringing.");
+  await chat.say("Stop.");
+  assert.deepEqual(chat.phone, ["rang", "found"], "and not again once it says nothing is ringing");
+  await chat.end();
+  const plain = modeChat({ ring: { seconds: 30, going: () => false } });
+  await plain.say("Find my phone.");
+  await plain.say("Stop.");
+  assert.deepEqual(plain.asked, ["normal: Stop."]);
+  await plain.end();
+  const on = modeChat({ ring: { seconds: 30 }, stopWords: true });
+  await on.say("Find my phone.");
+  await on.say("Stop.");
+  assert.deepEqual(on.phone, ["rang", "found"]);
+  assert.equal(on.spoken.at(-1), "Good, I've stopped it ringing.");
+  assert.ok(!on.output().includes(`(${stoppedNote})`), on.output());
+  await on.say("Stop.");
+  assert.ok(on.output().includes(`(${stoppedNote})`), "with the ring stopped, stop is the interrupt word again");
+  await on.end();
+});
+
+test("with the ring going or not, words that only sound like it go wherever they went before, and other code words keep their meaning", { timeout: 5_000 }, async () => {
+  const others = ["Stop the music.", "I found it interesting.", "Stop my phone from updating.", "Is my phone ringing?", "Stop reading.", "Got it wrong."];
+  for (const ring of [undefined, { seconds: 30 }]) {
+    const chat = modeChat({ ...(ring === undefined ? {} : { ring }), pages: true, sets: { running: true } });
+    await chat.say("Find my phone.");
+    for (const said of others) await chat.say(said);
+    assert.deepEqual(chat.asked.map((question) => question.split("\n\n")[0]), others.map((said) => `normal: ${said}`), String(ring?.seconds));
+    assert.equal(chat.asked.every((question) => question.includes("\n\n[From your own code: you set Phil's phone ringing")), ring !== undefined, "only a ring that's going adds its line");
+    await chat.say("Stop the slideshow.");
+    await chat.say("Stop the tour.");
+    assert.deepEqual(chat.phone.filter((did) => did === "found"), [], String(ring?.seconds));
+    assert.equal(chat.asked.length, others.length, "the slideshow's and the tour's stop words stay theirs");
+    await chat.end();
+  }
+  const muted = modeChat({ ring: { seconds: 30 } });
+  await muted.say("Find my phone.");
+  await muted.say("Stop listening.");
+  assert.deepEqual(muted.phone, ["rang"], "stop listening still mutes ears");
+  await muted.end();
+});
+
+test("in guest mode nothing stops the ring by words, as before", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ ring: { seconds: 30 } });
+  await chat.say("Find my phone.");
+  await chat.type("/guest");
+  await chat.say("Stop.");
+  await chat.say("Stop pinging my phone.");
+  assert.deepEqual(chat.phone, ["rang"]);
+  assert.deepEqual(chat.asked.slice(-2), ["guest: Stop.", "guest: Stop pinging my phone."]);
+  await chat.end();
+});
+
+test("while the ring is going Claude is told so on each question, with the tool that stops it when he has it, and never once its time is up or with no ring", { timeout: 5_000 }, async () => {
+  let at = now.getTime();
+  const chat = modeChat({ clock: () => new Date(at), ring: { seconds: 30 }, ringTool: true });
+  await chat.say("What's the weather?");
+  assert.equal(chat.asked.at(-1), "normal: What's the weather?");
+  await chat.say("Find my phone.");
+  at += 12_000;
+  await chat.say("Why is my phone making that noise?");
+  assert.equal(chat.asked.at(-1), `normal: Why is my phone making that noise?\n\n${ringLine(12, 18, true)}`);
+  at += 18_001;
+  await chat.say("And now?");
+  assert.equal(chat.asked.at(-1), "normal: And now?");
+  await chat.end();
+  const bare = modeChat({ ring: { seconds: 30 } });
+  await bare.say("Find my phone.");
+  await bare.say("Why is my phone making that noise?");
+  assert.equal(bare.asked.at(-1), `normal: Why is my phone making that noise?\n\n${ringLine(0, 30, false)}`);
+  await bare.say("Found it.");
+  await bare.say("Is it still going?");
+  assert.equal(bare.asked.at(-1), "normal: Is it still going?", "once he stops it by words the line goes");
+  await bare.end();
+  const tool = modeChat({ ring: { seconds: 30 }, ringTool: true });
+  await tool.say("Find my phone.");
+  await tool.say("Please stop it yourself and fail.");
+  await tool.say("Still going?");
+  assert.ok(tool.asked.at(-1)?.includes(ringLine(0, 30, true)), "a stop_phone_ring that failed leaves the line");
+  await tool.say("Please stop it yourself.");
+  await tool.say("Still going?");
+  assert.equal(tool.asked.at(-1), "normal: Still going?", "once Claude's stop_phone_ring worked the line goes");
+  await tool.say("Stop.");
+  assert.deepEqual(tool.phone, ["rang"], "and a bare stop no longer asks the hub");
+  await tool.end();
+  assert.match(ringLine(12, 18, true), /stop_phone_ring/);
+  assert.match(ringLine(12, 18, true), /never say you can't/);
+  assert.doesNotMatch(ringLine(12, 18, false), /stop_phone_ring/);
+  assert.match(ringLine(12, 18, false), /say found it/);
 });
 
 const mine: EarsVoice = { who: "me", owner: true, score: 0.82 };

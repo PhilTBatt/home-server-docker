@@ -895,6 +895,14 @@ test("how far in an hour's tool comes from its own list and is a read tool Jarvi
   }
 });
 
+test("stop_phone_ring needs no yes, since it only stops a ring, and is his only with the hub's actions on", () => {
+  assert.ok(hubNoYesTools.includes("stop_phone_ring") && !isHubAction("stop_phone_ring") && !hubReadTools.includes("stop_phone_ring"));
+  for (const server of [undefined, { musicYes: "all" as const, reminderYes: true }]) assert.equal(needsHubYes(server, "stop_phone_ring", {}), false);
+  assert.ok(allowedHubTools(hubServerFor("t", true)).includes("stop_phone_ring"));
+  assert.ok(!allowedHubTools(hubServerFor("t")).includes("stop_phone_ring"), "with JARVIS_HUB_ACTIONS off he doesn't have it");
+  assert.ok(!allowedHubTools({ ...hubServerFor("t"), wallPages: true, morning: true, places: true }).includes("stop_phone_ring"));
+});
+
 test("with JARVIS_MORNING on, the hub's MCP server is told to give end_morning and snooze_morning, which need no yes and don't wait for the hub actions switch; off, neither is told or allowed", () => {
   const woken = { ...hubServerFor("t"), morning: true };
   assert.deepEqual(hubMorningTools, ["end_morning", "snooze_morning"]);

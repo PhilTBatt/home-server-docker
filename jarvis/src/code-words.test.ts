@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
+import { longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
+import { ringStopIn } from "./interrupt.js";
 
 const stillOpen = new Set<() => unknown>();
 
@@ -501,12 +502,12 @@ test("found it isn't one of codeWordIn's code words, so it still reaches Claude 
 
 test("found it asks the hub's POST /phone/found with the token, and says what came of it", async () => {
   const hub = await standInHub(() => ({ status: 200, body: { stopped: true, cleared: true } }));
-  assert.deepEqual(await phoneFound(token, signal, hub.url), { say: "Good, I've stopped it ringing." });
+  assert.deepEqual(await phoneFound(token, signal, hub.url), { say: "Good, I've stopped it ringing.", stopped: true });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization]), [["POST", "/phone/found", `Bearer ${token}`]]);
   const notCleared = await standInHub(() => ({ status: 200, body: { stopped: true, cleared: false } }));
-  assert.deepEqual(await phoneFound(token, signal, notCleared.url), { say: "Good. I've stopped sending, but I couldn't clear it from your phone.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone" });
+  assert.deepEqual(await phoneFound(token, signal, notCleared.url), { say: "Good. I've stopped sending, but I couldn't clear it from your phone.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone", stopped: true });
   const quiet = await standInHub(() => ({ status: 200, body: { stopped: false } }));
-  assert.deepEqual(await phoneFound(token, signal, quiet.url), { say: "Good. It wasn't ringing." });
+  assert.deepEqual(await phoneFound(token, signal, quiet.url), { say: "Good. It wasn't ringing.", stopped: false });
   const off = await standInHub(() => ({ status: 404, body: { error: "Finding the phone is switched off" } }));
   assert.deepEqual(await phoneFound(token, signal, off.url), { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" });
   const old = await standInHub(() => ({ status: 404, body: { error: "Not Found" } }));
@@ -518,9 +519,9 @@ test("found it asks the hub's POST /phone/found with the token, and says what ca
 
 test("finding the phone says how long it rings, and that it's already ringing, when the hub rings it", async () => {
   const ringing = await standInHub(() => ({ status: 200, body: { sent: true, ring: "repeat", seconds: 30 } }));
-  assert.deepEqual(await findPhone(token, signal, ringing.url), { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true });
+  assert.deepEqual(await findPhone(token, signal, ringing.url), { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true, ringSeconds: 30 });
   const already = await standInHub(() => ({ status: 429, body: { error: "It's already ringing: say found it, or POST /phone/found, to stop it" } }));
-  assert.deepEqual(await findPhone(token, signal, already.url), { say: "It's already ringing. Say found it when you have it.", rang: true }, "already ringing, so its page still goes up");
+  assert.deepEqual(await findPhone(token, signal, already.url), { say: "It's already ringing. Say found it when you have it.", rang: true, ringSeconds: longestRingSeconds }, "already ringing, so its page still goes up");
 });
 
 test("projector on and projector off are code words only when the projector's switch is on, said on their own or politely", () => {
@@ -820,6 +821,23 @@ test("with the diagnostics page listed, run diagnostics opens it, and run the su
 test("a bare Hey Jarvis, however Whisper writes it, is only being addressed; anything with a request after it, or an okay, isn't", () => {
   for (const said of ["Hey, Jarvis.", "Hey Jarvis", "Jarvis.", "Hey.", "Hi Jarvis!", "  hey jarvis ?"]) assert.equal(onlyAddressed(said), true, said);
   for (const said of ["Hey Jarvis, what's the time?", "Okay.", "OK", "Alright.", "", "   ", "Oh my god.", "Jarvis stop", "Hey there"]) assert.equal(onlyAddressed(said), false, said);
+});
+
+test("the wider ways of saying stop the phone count as found it: each stop word with each ring word, the phone or the ring, after got it or you can, and as the last sentence", () => {
+  for (const verb of ["stop", "cancel", "end", "turn off", "switch off", "shut up"]) {
+    for (const thing of ["ringing", "pinging", "beeping", "buzzing", "finding", "ringing my phone", "pinging the phone", "finding my phone", "pinging it", "the phone", "my phone", "that phone", "the ring", "the ringing", "the pinging", "the beeping", "the buzzing", "my phone ringing", "the phone beeping"]) assert.equal(phoneFoundIn(`${verb} ${thing}`), true, `${verb} ${thing}`);
+  }
+  for (const said of ["Can you stop pinging my phone now?", "Hey Jarvis, cancel the ringing please.", "Got it, you can stop ringing.", "Found it, stop the phone.", "I've found my phone so you can stop pinging it.", "I've got it. Stop the ringing.", "Okay. End the ring.", "Stop it beeping", "Make my phone stop buzzing.", "Turn the ringing off", "Switch the ringer off.", "Shut the phone up!", "You could stop finding my phone now, thanks."]) assert.equal(phoneFoundIn(said), true, said);
+  for (const said of ["Stop.", "Stop it.", "Shut up.", "Got it.", "Stop the music", "Stop the music ringing out", "I found it interesting", "Found it interesting.", "Stop my phone from updating", "Stop my phone updating", "Stop the phone call", "Stop peeing my phone", "Stop bringing my phone", "Don't stop ringing my phone", "Why did you stop ringing?", "Stop ringing my mum", "Stop the ringing in my ears", "Turn off the lights", "Turn off my phone's wifi", "End the call", "Cancel my phone contract", "Stop listening", "Stop the slideshow", "Stop the tour", "Stop finding my keys", "The phone stopped ringing. What's the time?"]) assert.equal(phoneFoundIn(said), false, said);
+});
+
+test("only while a ring is going: got it and its kin, stop with any -ing word before my phone, and stop with a word Whisper writes for pinging or ringing", () => {
+  for (const said of ["Can you stop peeing my phone now?", "Stop pinning my phone", "Stop pinking the phone.", "Stop bringing my phone", "Stop wringing that phone", "stop peeing", "Stop wringing.", "Cancel bringing it", "Turn off pinching", "Shut up singing my phone", "Got it.", "I've got it, thanks.", "I got it", "I have it now", "Make it stop!", "Turn it off.", "Switch it off please", "Found it, stop peeing my phone.", "Right there. Got it."]) assert.equal(saysRingStop(said), true, said);
+  for (const said of ["Stop the music", "Stop my phone from updating", "Stop listening", "Stop the slideshow", "Stop the tour", "Got it wrong", "Got it working yet?", "I found it interesting", "Stop peeing on my phone", "Stop bringing my phone into it", "Stop bringing my keys", "Stop being silly", "Turn it up", "Make it stop raining", "What have I got? It."]) assert.equal(saysRingStop(said), false, said);
+  for (const said of ["Stop.", "Shut up", "Okay, stop it.", "That's enough", "Got it.", "Stop peeing my phone"]) assert.equal(ringStopIn(said), true, said);
+  for (const said of ["Stop the music", "Stop listening", "Stop my phone from updating"]) assert.equal(ringStopIn(said), false, said);
+  assert.ok(ringMishearings.every((word) => /^[a-z]+ing$/.test(word)) && ringGotWords.every((words) => words === words.toLowerCase()));
+  assert.ok(!ringMishearings.some((word) => ["ringing", "pinging", "listening", "talking", "playing", "reading"].includes(word)));
 });
 
 test("stop finding my phone and the other ways to say stop the ring count as found it, so the ring stops without the exact words", () => {

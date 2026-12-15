@@ -67,3 +67,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-09 JARVIS_WALL_PAGES: Say show me the switches and, if SETTINGS is on, the wall shows every switch by category: a block for each, with how many are on and a dot for every switch.
 - 2026-12-13: The deal watcher hides listings whose titles say they're something else, like a power supply in a PC search or laptop RAM in a desktop one. It counts them, so you can check what it hid.
 - 2026-12-13: Two new commands on the server, the deal report and the deal audit, print what the deal watcher has found and what its title checks hid, for you to read or paste into a chat. Only you run them.
+- 2026-12-14 JARVIS_HUB_TOOLS: While your phone's ringing, stop on its own, got it, or stop pinging my phone in nearly any words stops it, and if you ask me another way I can stop it myself.

@@ -9,6 +9,7 @@
       "Bash(bash host/hub-post.sh *)",
       "Bash(bash host/hub-mcp.sh *)",
       "mcp__hub__scan_library",
+      "mcp__hub__stop_phone_ring",
       "mcp__hub__stop_download",
       "mcp__hub__start_download",
       "mcp__hub__add_watcher",

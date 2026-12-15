@@ -400,6 +400,7 @@ try {
     teach: config.teach === true && config.hubToken !== null ? { latest: (signal) => latestPatch(config.hubToken, signal), file: (text, signal) => fileLesson(text, config.hubToken, signal) } : undefined,
     trains: config.trainAlerts && config.hubToken !== null ? watchTrainChanges({ ask: askHubForChanges(config.hubToken), signal: closing.signal }) : undefined,
     ...(config.interrupt === true ? { stopWords: true as const } : {}),
+    ...(config.hubToken !== null && config.hubActions ? { ringTool: true as const } : {}),
     interrupt: () => {
       if (!process.stdout.isTTY) return;
       cursorTo(process.stdout, 0);

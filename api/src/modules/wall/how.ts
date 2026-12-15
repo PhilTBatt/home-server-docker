@@ -164,7 +164,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Your phone",
     says: "Hold to talk, code words after a yes, tap to answer, and “that”: his last answer to the phone, wall or brain",
     switches: ["JARVIS_PHONE", "JARVIS_PHONE_WORDS", "JARVIS_TAP_ANSWERS", "JARVIS_THAT"],
-    tools: ["send_to_phone"],
+    tools: ["send_to_phone", "stop_phone_ring"],
   },
   {
     id: "house",
