@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Features, WallSettings } from "../../config.js";
 import { fromJarvis, type Caller } from "../../caller.js";
 import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./jarvis.js";
-import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
+import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPattern, pairOpenMs, pairingMs, refusedLoggedEvery, type PairWindow, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
 import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow, type PageBy } from "./pages.js";
@@ -40,6 +40,10 @@ const quiet = { logLevel: "warn" as const };
 export const plainHttpPairing = { error: "Pair at https://hub.home: with LOGIN_GUARD on, pairing over plain http is refused" };
 export const jarvisTells = { error: "Only Jarvis, or the hub's token he uses without his own, tells the wall what he's doing, his switches and the brain's summary: the phone's login and the wall's token never do" };
 export const pairConfirmers = { error: "A screen is let in from the phone or with the hub's token, never with Jarvis's" };
+export const pairingClosed = { error: "Pairing is closed. On your phone, open the hub app, go to Server, and tap Pair a screen." };
+export const pairOpeners = { error: "Pairing is opened from the phone or with the hub's token, never with Jarvis's or a screen's" };
+export const pairOpenGuest = { error: "Pairing isn't opened while the hub is in guest mode" };
+export const pairOpenLocked = { error: "The hub is locked down, so pairing isn't opened" };
 export const pairNeedsJson = { error: "Ask for a code with a JSON body, application/json" };
 export const noSuchPage = { error: `page must be one of the wall's pages: ${pageIds.join(", ")}` };
 export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
@@ -78,11 +82,12 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
   const pairings = options.pairings ?? createPairings();
+  const pairWindow = options.settings.pairWindow === true ? (options.pairWindow ?? createPairWindow()) : undefined;
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
   const hidden = (id: string) => hiddenNow(options.settings.privatePages, options.mode?.() ?? null)(id) || desk.hides?.(id, now()) === true;
@@ -130,6 +135,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.post("/pair", { bodyLimit }, async (request, reply) => {
     if (plainRefused(request.protocol)) return reply.code(403).send(plainHttpPairing);
     if (!/^application\/json(;|$)/.test(request.headers["content-type"] ?? "")) return reply.code(415).send(pairNeedsJson);
+    if (pairWindow !== undefined && !pairWindow.view(now()).open) {
+      const refused = pairWindow.refuse();
+      if (refused === 1 || refused % refusedLoggedEvery === 0) app.log.warn({ pairing: { refused: "closed", count: refused } }, "a screen asked for a pairing code while pairing was closed");
+      return reply.code(409).header("cache-control", "no-store").send(pairingClosed);
+    }
     const started = pairings.start(now(), pairOf(request.cookies));
     if ("refused" in started) {
       app.log.warn({ pairing: { refused: "too many", live: pairings.live(now()) } }, "a screen couldn't start pairing: too many are pairing");
@@ -166,6 +176,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const result = pairings.confirm(code, now());
     if (result === "paired") {
       app.log.info({ pairing: { confirmed: true } }, "a screen was paired from the phone");
+      if (pairWindow?.close(now()) === true) app.log.info({ pairing: { closed: true, why: "paired" } }, "pairing closed again: a screen was paired");
       options.events?.post("screen.paired");
       return { paired: true };
     }
@@ -178,6 +189,22 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     app.log.warn({ pairing: { refused: "wrong code" } }, "a pairing code was wrong");
     return reply.code(404).send(noSuchCode);
   });
+
+  if (pairWindow !== undefined) {
+    app.get("/pair/open", quiet, async (request, reply) => {
+      if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(pairOpeners);
+      return reply.header("cache-control", "no-store").send(pairWindow.view(now()));
+    });
+
+    app.post("/pair/open", { bodyLimit }, async (request, reply) => {
+      if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(pairOpeners);
+      if (options.mode?.() === "guest") return reply.code(403).send(pairOpenGuest);
+      if (options.locked?.() === true) return reply.code(423).send(pairOpenLocked);
+      const view = pairWindow.open(now());
+      app.log.info({ pairing: { opened: true, by: request.caller, seconds: Math.round(pairOpenMs / 1000), refused: view.refused } }, "pairing was opened for 5 minutes");
+      return reply.header("cache-control", "no-store").send(view);
+    });
+  }
 
   app.post("/logout", async (_request, reply) => {
     reply.clearCookie(wallCookie, { path: "/", secure: "auto" });

@@ -102,7 +102,7 @@ import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkS
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
 import { sayHint } from "./tap-answers.js";
-import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
+import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
@@ -5818,7 +5818,7 @@ async function pairScreen(signal) {
       if (response.ok) started = await response.json();
       else {
         setText(pairMessage, pairRefusedLine(response.status));
-        await pause(response.status === 429 ? pairRetryMs : retryMs * 3, signal);
+        await pause(response.status === 429 ? pairRetryMs : response.status === 409 ? pairClosedRetryMs : retryMs * 3, signal);
         continue;
       }
     } catch {

@@ -3,6 +3,7 @@ import { onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
+import { pairOpenLine, pairOpenSeconds, pairOpenTickMs, pairRefusedCount, readPairOpen } from "./pair-open.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
 import { isTvsView, openedLine, otherTvs, tvThing, tvTitle } from "./tvs-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
@@ -203,6 +204,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [wand]
  * @property {boolean} [touch]
  * @property {boolean} [cast]
+ * @property {boolean} [pairWindow]
  * @property {boolean} [stationBoards]
  */
 
@@ -556,6 +558,12 @@ const pairForm = /** @type {HTMLFormElement} */ (byId("pair-form"));
 const pairInput = /** @type {HTMLInputElement} */ (byId("pair-code"));
 const pairButton = /** @type {HTMLButtonElement} */ (byId("pair-button"));
 const pairStatus = byId("pair-status");
+const pairOpenBox = byId("pair-open");
+const pairOpenButton = /** @type {HTMLButtonElement} */ (byId("pair-open-button"));
+const pairOpenStatus = byId("pair-open-status");
+const pairOpenRefused = byId("pair-open-refused");
+/** @type {{ until: number, timer: ReturnType<typeof setInterval> | null }} */
+const pairOpenState = { until: 0, timer: null };
 const scanButton = /** @type {HTMLButtonElement} */ (byId("scan-library"));
 const brainSection = byId("brain");
 const inboxText = byId("brain-inbox");
@@ -984,6 +992,8 @@ async function loadSwitches() {
   loadHouseMap();
   byId("room-twin-card").hidden = features.roomTwin !== true;
   pairSection.hidden = features.wall !== true;
+  pairOpenBox.hidden = features.wall !== true || features.pairWindow !== true;
+  if (!pairOpenBox.hidden) void loadPairOpen();
   showDeckSwitches(features, features.deck === true);
 }
 
@@ -2453,6 +2463,50 @@ function pairingCode(typed) {
   return /^\d{6}$/.test(code) ? code : null;
 }
 
+function tickPairOpen() {
+  const seconds = pairOpenSeconds(pairOpenState.until, Date.now());
+  pairOpenStatus.textContent = pairOpenLine(seconds);
+  if (seconds > 0 || pairOpenState.timer === null) return;
+  clearInterval(pairOpenState.timer);
+  pairOpenState.timer = null;
+}
+
+/**
+ * @param {unknown} body
+ * @returns {boolean}
+ */
+function showPairOpen(body) {
+  const view = readPairOpen(body);
+  if (view === null) return false;
+  pairOpenState.until = view.open ? Date.now() + view.seconds * 1000 : 0;
+  if (view.open && pairOpenState.timer === null) pairOpenState.timer = setInterval(tickPairOpen, pairOpenTickMs);
+  tickPairOpen();
+  pairOpenRefused.textContent = pairRefusedCount(view.refused);
+  pairOpenRefused.hidden = view.refused <= 0;
+  return true;
+}
+
+/**
+ * @param {"GET" | "POST"} [method]
+ */
+async function loadPairOpen(method = "GET") {
+  try {
+    const response = await fetch("/api/wall/pair/open", { method, cache: "no-store" });
+    /** @type {unknown} */
+    const body = await response.json().catch(() => null);
+    if (response.ok && showPairOpen(body)) return;
+    pairOpenStatus.textContent = isObject(body) && typeof body.error === "string" ? body.error : `The API replied ${response.status}.`;
+  } catch {
+    pairOpenStatus.textContent = "Couldn't reach the API.";
+  }
+}
+
+pairOpenButton.addEventListener("click", async () => {
+  pairOpenButton.disabled = true;
+  await loadPairOpen("POST");
+  pairOpenButton.disabled = false;
+});
+
 pairForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const code = pairingCode(pairInput.value);
@@ -2470,6 +2524,7 @@ pairForm.addEventListener("submit", async (event) => {
     if (response.ok) {
       pairForm.reset();
       pairStatus.textContent = "Paired. The screen shows the wall in a moment.";
+      if (!pairOpenBox.hidden) void loadPairOpen();
     } else pairStatus.textContent = said;
   } catch {
     pairStatus.textContent = "Couldn't reach the API.";

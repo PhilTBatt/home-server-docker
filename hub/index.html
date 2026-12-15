@@ -835,6 +835,11 @@
         <section id="pair-screen" class="card" hidden>
           <h2>Pair a screen</h2>
           <p>Type the code the wall shows, to let that screen show the wall. It can only show the wall.</p>
+          <div id="pair-open" hidden>
+            <button id="pair-open-button" type="button">Pair a screen</button>
+            <p id="pair-open-status" aria-live="polite"></p>
+            <p id="pair-open-refused" hidden></p>
+          </div>
           <form id="pair-form">
             <label for="pair-code">Code on the screen</label>
             <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>

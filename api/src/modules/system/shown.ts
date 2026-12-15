@@ -43,6 +43,7 @@ const shownSources = {
   lists: (config: Config) => config.lists?.on === true,
   pageReview: (config: Config) => config.pageReview?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,
+  pairWindow: (config: Config) => config.features.wall && config.wall.pairWindow === true,
   settings: (config: Config) => config.settings?.on === true,
   settingsGeneral: (config: Config) => config.settingsGeneral?.on === true,
   trainExplorer: (config: Config) => config.trainExplorer !== undefined,

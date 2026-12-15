@@ -1,6 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 
 export const pairingMs = 5 * 60_000;
+export const pairOpenMs = 5 * 60_000;
+export const refusedLoggedEvery = 100;
 export const mostPairings = 3;
 export const mostWrongCodes = 5;
 export const pairCookie = "wall_pair";
@@ -21,6 +23,39 @@ export type Pairings = {
   collect(id: string, now: number): boolean;
   live(now: number): number;
 };
+
+export type PairWindowView = { open: boolean; seconds: number; refused: number };
+export type PairWindow = {
+  open(now: number): PairWindowView;
+  close(now: number): boolean;
+  view(now: number): PairWindowView;
+  refuse(): number;
+};
+
+export function createPairWindow(): PairWindow {
+  let until = 0;
+  let refused = 0;
+  const view = (now: number): PairWindowView => {
+    const left = until - now;
+    return left > 0 ? { open: true, seconds: Math.ceil(left / 1000), refused } : { open: false, seconds: 0, refused };
+  };
+  return {
+    open(now) {
+      until = now + pairOpenMs;
+      return view(now);
+    },
+    close(now) {
+      const was = until > now;
+      until = 0;
+      return was;
+    },
+    view,
+    refuse() {
+      refused++;
+      return refused;
+    },
+  };
+}
 
 export function createPairings(options: { makeId?: () => string; makeCode?: () => string } = {}): Pairings {
   const makeId = options.makeId ?? (() => randomBytes(16).toString("hex"));

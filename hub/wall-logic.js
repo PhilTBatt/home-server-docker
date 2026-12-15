@@ -26,6 +26,7 @@ export const saidAfterSpeechMs = 6000;
 export const arrivalShownMs = 6000;
 export const mostCaptionChars = 160;
 export const pairRetryMs = 30_000;
+export const pairClosedRetryMs = 5_000;
 
 /**
  * @param {string} code
@@ -51,6 +52,7 @@ export function pairingLine(seconds) {
 export function pairRefusedLine(status) {
   if (status === 404) return "The wall is switched off on the hub.";
   if (status === 429) return "Other screens are pairing right now. Trying again in 30 seconds.";
+  if (status === 409) return "Pairing is closed. On your phone, open the hub app, go to Server, and tap Pair a screen. A code shows here a few seconds after.";
   return `The hub answered ${status}. Trying again in a moment.`;
 }
 
