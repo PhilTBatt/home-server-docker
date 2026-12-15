@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { hubDownSays } from "./settings-view.js";
-import { howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
+import { howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords, flipRequestId } from "./switches-view.js";
 
 const row = (/** @type {Partial<import("./switches-view.js").SettingRow>} */ more = {}) => ({ key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null, ...more });
 const group = (/** @type {import("./switches-view.js").SettingRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The morning and reminders", on: rows.filter((one) => one.on).length, rows });
@@ -582,4 +582,33 @@ test("the restart's words say the wait the runner really gives the hub, and an u
   assert.match(runner, /say "another run is going, so this one leaves the requests to it"/, "and while another run has the lock");
   assert.match(flipUnpickedSays, /It may have been busy with another job, or couldn't tell whether the hub is locked down, so try again in a few minutes\./);
   assert.match(flipUnpickedSays, /systemctl is-active "home-hub-runner@\$USER\.path" should print active, and journalctl -u "home-hub-runner@\$USER" says what the runner did\.$/);
+});
+
+test("every flip carries a request id of its own in the header the hub reads, in the shape the hub takes, so a request the browser sends twice is answered once", async () => {
+  /** @type {Record<string, string>[]} */
+  const sent = [];
+  const send = async () => {
+    const run = flipWith([[409, { error: "The hub wouldn't start with those changes", check: { ok: false, rows: [], general: null } }]]);
+    const ask = run.deps.ask;
+    run.deps.ask = async (url, init, ms) => {
+      sent.push(/** @type {Record<string, string>} */ (init?.headers ?? {}));
+      return ask(url, init, ms);
+    };
+    await runFlip(run.deps, [off()]);
+  };
+  await send();
+  await send();
+  const hub = readFileSync(new URL("../api/src/modules/settings/flip.ts", import.meta.url), "utf8");
+  const header = /^export const flipRequestHeader = "([a-z-]+)";$/m.exec(hub)?.[1] ?? "";
+  const shape = /typeof given === "string" && \/(\^\[0-9a-f\]\{32\}\$)\/\.test\(given\)/.exec(hub)?.[1] ?? "no pattern found";
+  assert.equal(header, "x-flip-request");
+  assert.deepEqual(sent.map((headers) => Object.keys(headers)), [["content-type", header], ["content-type", header]]);
+  for (const headers of sent) assert.match(headers[header], new RegExp(shape));
+  assert.notEqual(sent[0][header], sent[1][header], "a new id for each flip, so only a true repeat matches");
+  const ids = new Set(Array.from({ length: 200 }, () => flipRequestId()));
+  assert.equal(ids.size, 200);
+  for (const id of ids) assert.match(id, /^[0-9a-f]{32}$/);
+  const view = readFileSync(new URL("./switches-view.js", import.meta.url), "utf8");
+  assert.equal([...view.matchAll(/flipRequestId\(\)/g)].length, 2, "made in one place, used once: the check sends none");
+  assert.match(view, /crypto\.getRandomValues\(new Uint8Array\(16\)\)/, "from the browser's own random numbers, which work on plain http too");
 });

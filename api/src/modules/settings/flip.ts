@@ -44,6 +44,49 @@ export const applyByPage = { error: "That job is only asked for by the phone's S
 export const flipNotRunning = { error: "The hub can't flip switches right now: that needs CHORES and SWITCHES both on" };
 export const choreByPage = { error: "From the phone, a switch is flipped on the Switches page, which asks first. The hub's token and Jarvis still ask for the chore here" };
 
+export const flipRequestHeader = "x-flip-request";
+export const flipRequestBad = { error: "The page's request id has to be 32 characters, each 0 to 9 or a to f, so nothing was changed" };
+export const flipRequestReused = { error: "That request id was already used for other changes, so nothing was changed" };
+export const flipRequestsKept = 8;
+export const flipRequestMs = 10 * 60_000;
+
+export function flipRequestOf(headers: Readonly<Record<string, unknown>>): string | null | undefined {
+  const given = headers[flipRequestHeader];
+  if (given === undefined) return undefined;
+  return typeof given === "string" && /^[0-9a-f]{32}$/.test(given) ? given : null;
+}
+
+export type FlipRepeats<T> = { find(id: string, changes: string, now: number): Promise<T | null> | "other" | undefined; keep(id: string, changes: string, answer: Promise<T | null>, now: number): void; size(): number };
+
+export function createFlipRepeats<T>(): FlipRepeats<T> {
+  const kept = new Map<string, { changes: string; at: number; answer: Promise<T | null> }>();
+  const tidy = (now: number) => {
+    for (const [id, one] of kept) if (now - one.at >= flipRequestMs || now < one.at) kept.delete(id);
+  };
+  return {
+    find(id, changes, now) {
+      tidy(now);
+      const one = kept.get(id);
+      return one === undefined ? undefined : one.changes === changes ? one.answer : "other";
+    },
+    keep(id, changes, answer, now) {
+      tidy(now);
+      const forget = (given: T | null) => {
+        if (given === null && kept.get(id) === one) kept.delete(id);
+        return given;
+      };
+      const one = { changes, at: now, answer: answer.then(forget, () => forget(null)) };
+      kept.delete(id);
+      kept.set(id, one);
+      for (const oldest of kept.keys()) {
+        if (kept.size <= flipRequestsKept) break;
+        kept.delete(oldest);
+      }
+    },
+    size: () => kept.size,
+  };
+}
+
 export function featureOfSwitch(key: string): keyof Features | null {
   return (Object.keys(switchKeys) as (keyof Features)[]).find((feature) => switchKeys[feature] === key) ?? null;
 }

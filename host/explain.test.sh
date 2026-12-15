@@ -105,6 +105,42 @@ run "$work/facts" > /dev/null
 check "so is one over 8 KB" "65" "$?"
 
 facts
+cat > "$work/bin/stat" <<'FAKE'
+#!/bin/bash
+PATH="${PATH#*:}" stat "$@"
+status=$?
+if [ "${*: -1}" = "$GROWS" ] && [ -f "$GROWS" ]; then
+  for i in $(seq 1 600); do printf 'check grown-%s problem\n' "$i"; done >> "$GROWS"
+fi
+exit "$status"
+FAKE
+chmod +x "$work/bin/stat"
+shown=$(GROWS="$work/facts" run "$work/facts" --show)
+check "facts that grow past 8 KB after their size was checked (their writer can keep the file open) are refused, by the size of the copy that's read" "65" "$?"
+rm -f "$work/bin/stat"
+check_lacks "and none of what was added is shown" "grown-" "$shown"
+check "and nothing of the hub's facts is shown either" "" "$shown"
+check "and the facts file is removed" "no" "$([ -e "$work/facts" ] && echo yes || echo no)"
+check "and Docker is never asked" "" "$(cat "$work/docker.log")"
+
+facts
+cat > "$work/bin/head" <<'FAKE'
+#!/bin/bash
+PATH="${PATH#*:}" head "$@"
+status=$?
+if [ "${*: -1}" = "$GROWS" ] && [ -f "$GROWS" ]; then
+  for i in $(seq 1 20); do printf 'check grown-%s problem\n' "$i"; done >> "$GROWS"
+fi
+exit "$status"
+FAKE
+chmod +x "$work/bin/head"
+shown=$(GROWS="$work/facts" run "$work/facts" --show)
+check "facts added to after the copy was taken still give an answer" "0" "$?"
+rm -f "$work/bin/head"
+check_has "from the copy" "check backups warn" "$shown"
+check_lacks "never from the file its writer still has open" "grown-" "$shown"
+
+facts
 shown=$(run "$work/facts" --show)
 check "--show prints the facts and asks no one" "0" "$?"
 check "the facts file is removed once read" "no" "$([ -e "$work/facts" ] && echo yes || echo no)"

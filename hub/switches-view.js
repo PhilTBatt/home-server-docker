@@ -600,13 +600,20 @@ export function createFlipGate() {
 }
 
 /**
+ * @returns {string}
+ */
+export function flipRequestId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
  * @param {FlipDeps} deps
  * @param {SettingRow[]} rows
  * @returns {Promise<string>}
  */
 export async function runFlip(deps, rows) {
   deps.say(rows.length === 1 ? `Asking the hub to switch ${rows[0].on ? "off" : "on"} ${rows[0].name}.` : `Asking the hub to make ${rows.length} changes.`);
-  const sent = await deps.ask("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes: changesOf(rows) }) }, flipPostMs);
+  const sent = await deps.ask("/api/settings/flip", { method: "POST", headers: { "content-type": "application/json", "x-flip-request": flipRequestId() }, body: JSON.stringify({ changes: changesOf(rows) }) }, flipPostMs);
   const id = sent.status === 200 ? flipIdOf(sent.reply) : null;
   if (id === null) {
     const { status, reply } = sent;

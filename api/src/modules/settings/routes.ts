@@ -1,11 +1,11 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Features } from "../../config.js";
-import type { Chores } from "../chores/chores.js";
+import type { Chores, Requested } from "../chores/chores.js";
 import { flippingOf, type JarvisSwitches } from "../wall/switchboard.js";
 import type { JarvisVolumes } from "../wall/jarvis-volumes.js";
 import { generalPage, jarvisSoon, type GeneralFacts } from "./general.js";
 import type { Change, CheckAnswer } from "./check.js";
-import { flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotRunning, flipOff, flipWontStart, fromOwnPage, phoneTap, switchState } from "./flip.js";
+import { createFlipRepeats, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotRunning, flipOff, flipRequestBad, flipRequestOf, flipRequestReused, flipWontStart, fromOwnPage, phoneTap, switchState } from "./flip.js";
 import { settingsPage } from "./page.js";
 import type { Seen } from "./registry.js";
 
@@ -38,9 +38,10 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
 
   type Refusal = { status: 400 | 403 | 404 | 409; body: { error: string; key?: string } };
 
-  function askedOf(request: FastifyRequest): { changes: Change[]; check: (changes: readonly Change[]) => CheckAnswer; chores: Chores } | Refusal {
-    const { seen, chores, check } = options;
-    if (seen === undefined || options.flip !== true) return { status: 404, body: flipOff };
+  const repeats = createFlipRepeats<Requested>();
+
+  function changesOf(request: FastifyRequest): Change[] | Refusal {
+    if (options.seen === undefined || options.flip !== true) return { status: 404, body: flipOff };
     if (request.caller !== "hub" && request.caller !== "login") return { status: 403, body: flipCallers };
     if (options.guest()) return { status: 403, body: flipGuest };
     if (!fromOwnPage(request.headers, options.origins ?? [], request.caller === "login")) return { status: 403, body: flipElsewhere };
@@ -50,7 +51,14 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
       const tap = phoneTap(change.key, change.on);
       if (!tap.allowed) return { status: tap.status, body: { error: tap.why, key: change.key } };
     }
-    if (chores === undefined || check === undefined || flippingOf(options.features) !== "on") return { status: 409, body: flipNotRunning };
+    return changes;
+  }
+
+  function askedOf(request: FastifyRequest): { changes: Change[]; check: (changes: readonly Change[]) => CheckAnswer; chores: Chores } | Refusal {
+    const { seen, chores, check } = options;
+    const changes = changesOf(request);
+    if (!Array.isArray(changes)) return changes;
+    if (seen === undefined || chores === undefined || check === undefined || flippingOf(options.features) !== "on") return { status: 409, body: flipNotRunning };
     for (const change of changes) {
       const now = switchState(change.key, options.features, seen);
       if (now === null) return { status: 409, body: { error: `${change.key}'s line in api/.env isn't on or off, so it's changed there`, key: change.key } };
@@ -66,12 +74,28 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
   });
 
   app.post("/flip", { bodyLimit: 2048 }, async (request, reply) => {
+    const wanted = changesOf(request);
+    if (!Array.isArray(wanted)) return reply.code(wanted.status).send(wanted.body);
+    const page = flipRequestOf(request.headers);
+    if (page === null) return reply.code(400).send(flipRequestBad);
+    const same = JSON.stringify(wanted);
+    const earlier = () => (page === undefined ? undefined : repeats.find(page, same, now()));
+    for (let before = earlier(); before !== undefined; before = earlier()) {
+      if (before === "other") return reply.code(400).send(flipRequestReused);
+      const first = await before;
+      if (first !== null) {
+        request.log.info({ flip: { repeat: true, caller: request.caller, id: first.id } }, "the Switches page's request came again, so it got the first one's answer");
+        return first;
+      }
+    }
     const asked = askedOf(request);
     if ("status" in asked) return reply.code(asked.status).send(asked.body);
     const check = asked.check(asked.changes);
     if (!check.ok) return reply.code(409).send({ ...flipWontStart, check });
     if (asked.chores.apply === undefined) return reply.code(409).send(flipNotRunning);
-    const requested = await asked.chores.apply(asked.changes, new Date(now()));
+    const applying = asked.chores.apply(asked.changes, new Date(now()));
+    if (page !== undefined) repeats.keep(page, same, applying.then((given) => ("refused" in given ? null : given), () => null), now());
+    const requested = await applying;
     if ("refused" in requested) return reply.code(requested.status).send({ error: requested.refused });
     request.log.info({ flip: { changes: asked.changes.map((change) => `${change.key}=${change.on ? "on" : "off"}`), caller: request.caller, id: requested.id } }, "switch changes asked for from the Switches page");
     return requested;

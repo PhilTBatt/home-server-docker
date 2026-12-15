@@ -37,8 +37,14 @@ work=$(mktemp -d) || exit 70
 trap '[ -n "$work" ] && rm -rf "$work"' EXIT
 mkdir "$work/empty"
 
-grep -E '^(check|tile|card|switch) [a-z0-9-]{1,40} (ok|warn|problem|off|on|unchecked|unknown)$' -- "$facts_file" | head -n "$most_facts" > "$work/hub"
+head -c $((most_fact_bytes + 1)) -- "$facts_file" > "$work/given"
 rm -f -- "$facts_file"
+if [ "$(stat -c %s -- "$work/given")" -gt "$most_fact_bytes" ]; then
+  echo "no facts from the hub" >&2
+  exit 65
+fi
+grep -E '^(check|tile|card|switch) [a-z0-9-]{1,40} (ok|warn|problem|off|on|unchecked|unknown)$' -- "$work/given" | head -n "$most_facts" > "$work/hub"
+rm -f "$work/given"
 
 cd "$hub" || exit 70
 
