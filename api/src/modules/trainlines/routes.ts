@@ -4,6 +4,7 @@ import { readJourneyAsk, type JourneySearch } from "../journeys/search.js";
 import type { TrainExplorer } from "../trainexplorer/explorer.js";
 import { failure, readShowBody, shownSeconds } from "../trainexplorer/routes.js";
 import { readAsk } from "../trainexplorer/run.js";
+import { pageBinned } from "../wall/routes.js";
 import type { TrainDiagram } from "./diagram.js";
 import type { TrainMap } from "./map-line.js";
 
@@ -19,7 +20,7 @@ export const linesBodyMostBytes = 1024;
 const noStore = { "cache-control": "no-store" };
 
 export type LinesView = (typeof linesViews)[number];
-export type OpenLines = (view: LinesView, by: "jarvis" | "words") => "opened" | "private";
+export type OpenLines = (view: LinesView, by: "jarvis" | "words") => "opened" | "private" | "binned";
 export type LinesShow = { view: LinesView; by: "jarvis" | "words"; train: Record<string, unknown> | null; journeys: Record<string, unknown> | null };
 export type LinesRouteOptions = { explorer?: TrainExplorer; search?: JourneySearch; diagram?: TrainDiagram; map?: TrainMap; openDiagram?: OpenLines; openMap?: OpenLines; guest?: () => boolean };
 
@@ -95,6 +96,7 @@ export const trainLinesRoutes: FastifyPluginAsync<LinesRouteOptions> = async (ap
     const opened = open(body.view, body.by);
     request.log.warn({ trainLines: { view: body.view, by: body.by, asked, opened } }, "put the train lines on the wall");
     if (opened === "private") return reply.code(403).send(linesPrivate);
+    if (opened === "binned") return reply.code(409).send(pageBinned);
     return reply.headers(noStore).send({ shown: true, view: body.view, asked, seconds: shownSeconds });
   });
 };

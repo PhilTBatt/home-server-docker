@@ -504,7 +504,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(planesRoute, { prefix: "/planes", planes: planesReader?.view });
   const stationBoards = options.config.stationBoards === undefined ? undefined : (options.stationBoards ?? createStationBoards(options.config.stationBoards, { log: (facts, line) => app.log.info({ stations: facts }, line) }));
   const stationWall = stationBoards !== undefined && features.wall && options.config.wall.preact === true;
-  app.register(stationRoutes, { prefix: "/stations", boards: stationBoards, openWall: stationWall ? (by) => (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("departures") ? "private" : (desk.openPage("departures", by, Date.now()), "opened")) : undefined });
+  app.register(stationRoutes, { prefix: "/stations", boards: stationBoards, openWall: stationWall ? (by) => (binnedPage("departures") ? "binned" : hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("departures") ? "private" : (desk.openPage("departures", by, Date.now()), "opened")) : undefined });
   const binsReader = options.config.bins === undefined ? undefined : (options.bins ?? createBins({ settings: options.config.bins }));
   app.register(binsRoutes, { prefix: "/bins", bins: binsReader, mode: () => (options.config.features.modes && options.modes !== undefined ? options.modes.view().mode : null) });
   app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
@@ -594,6 +594,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const libraryReader = librarySettings === undefined ? undefined : (options.library ?? createLibrary(librarySettings, { log: (facts, line) => app.log.info({ library: facts }, line), subscriptions: googleParts?.youtube }));
   const libraryWall = libraryReader !== undefined && options.config.features.wall && options.config.wall.preact === true && options.config.wall.library === true;
   app.register(libraryRoutes, { prefix: "/library", library: libraryReader, play: librarySettings?.play === true, phone: librarySettings?.phone === true, youtube: librarySettings?.youtube !== null && librarySettings?.youtube !== undefined, openWall: libraryWall ? (by) => {
+    if (binnedPage("library")) return "binned";
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("library")) return "private";
     desk.openPage("library", by, Date.now());
     return "opened";
@@ -883,6 +884,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }
   const explorerWall = trainExplorer !== undefined && features.wall && options.config.wall.preact === true;
   const openTrainPage: OpenWall | undefined = explorerWall ? (by) => {
+    if (binnedPage("trainrun")) return "binned";
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("trainrun")) return "private";
     desk.openPage("trainrun", by, Date.now());
     return "opened";
@@ -906,6 +908,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(reachRoutes, { reach, guest: () => guestNow() });
   if (reach !== undefined && explorerWall && options.config.wall.map === true) pageDetails.reach = async () => reachPage(guestNow() ? null : await reach.read(reach.shownFrom(), false, pageWaitMs), reach.credit);
   const trainLines = trainLinesFor({ settings: options.config.trainLines, explorer: trainExplorer, search: journeySearch, wall: explorerWall, wallMap: options.config.wall.map === true, stations: railStations, routeStations: options.routeStations ?? createRouteStations(options.config.trainLines), watched: options.config.watchTrains === true && watching !== undefined ? () => watching.list() : undefined, open: (page, by) => {
+    if (binnedPage(page)) return "binned";
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(page)) return "private";
     desk.openPage(page, by, Date.now());
     return "opened";
@@ -960,8 +963,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
   } });
   app.register(pinRoutes, { prefix: "/wall/pin", binned: binnedPage, pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
-  app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
-  app.register(mapMarksRoutes, { prefix: "/wall/map/marks", features: options.config.features, marks: mapMarks, desk, own: locationReader === undefined ? undefined : () => locationReader.spots(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), guest: guestNow, books: trainLines.books });
+  app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), binned: binnedPage });
+  app.register(mapMarksRoutes, { prefix: "/wall/map/marks", features: options.config.features, marks: mapMarks, desk, own: locationReader === undefined ? undefined : () => locationReader.spots(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), guest: guestNow, books: trainLines.books, binned: binnedPage });
   app.register(wand, { binned: binnedPage, on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: options.wand });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
   app.register(games, { on: features.wall && options.config.wall.games === true, guard: options.config.login.guard });

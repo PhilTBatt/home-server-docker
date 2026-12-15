@@ -110,6 +110,20 @@ test("opening the same page again the ordinary way takes it over too, so its own
   assert.equal(desk.view(5_000 + pageShownMs).page, null);
 });
 
+test("a kept page that's binned in page review is let go at once and the wall sent back, so a hold can't outlast the bin", () => {
+  const binned = new Set<string>();
+  const { desk, pins, logs } = pinsWith({ hidden: (id) => binned.has(id) });
+  pins.pin({ page: "sky", how: "keep", minutes: null, by: "claude" }, 0);
+  assert.equal(pins.view(60_000)?.id, "sky");
+  binned.add("sky");
+  assert.equal(pins.view(60_001), null);
+  assert.equal(pins.lastEnd(), "binned");
+  assert.equal(desk.view(60_001).page, null, "and it's off the wall, not left up for 12 hours");
+  assert.deepEqual(logs.at(-1), { pin: { ended: "binned", page: "sky", how: "keep", heldMs: 60_001 } });
+  assert.equal(pins.letGo("words", 60_002), null, "nothing kept, so let go doesn't open it again");
+  assert.equal(desk.view(60_002).page, null);
+});
+
 test("let it go gives the page its usual two minutes from now, and says no when nothing's kept", () => {
   const { desk, pins } = pinsWith();
   assert.equal(pins.letGo("words", 0), null);

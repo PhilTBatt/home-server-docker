@@ -12,6 +12,7 @@ export const reviewWords: Readonly<Record<ReviewWord, readonly string[]>> = {
   bin: ["bin this page", "bin this one"],
   unbin: ["bring that page back", "un-bin that page", "unbin that page", "un bin that page"],
 };
+export const reviewWholeOnly: readonly string[] = ["this one's finished", "this one is finished", "this one needs work", "bin this one"];
 
 export const reviewOffNote = "page review is off in the hub, so set PAGE_REVIEW=on in api/.env and restart the hub";
 export const reviewHubOffNote = "the page review is kept on the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env";
@@ -19,6 +20,7 @@ export const reviewGuestSay = "The hub's in guest mode, so the page review waits
 export const reviewPhoneSay = "Sort pages from Page review in the app: it shows which page is up.";
 export const reviewNoneLeftSay = "Every page that can be shown is sorted.";
 export const reviewNoPageSay = "No page is up, so I don't know which one you mean.";
+export const reviewCantSortSay = "That page is one of Claude's cards, so it can't be sorted.";
 export const reviewNotBinnedSay = "No binned page is up. Bring one back from Page review on your phone.";
 export const reviewNeverBinnedSay = "The map of maps can't be binned.";
 const hubReviewOff = "Page review is switched off: set PAGE_REVIEW to on, with WALL on, in api/.env";
@@ -29,18 +31,18 @@ function plain(words: string): string {
   return words.replace(/-/g, " ");
 }
 
-function wordAlone(said: string): ReviewWord | null {
+function wordAlone(said: string, whole: boolean): ReviewWord | null {
   const request = plain(requestIn(said));
-  for (const word of Object.keys(reviewWords) as ReviewWord[]) if (reviewWords[word].some((one) => plain(one) === request)) return word;
+  for (const word of Object.keys(reviewWords) as ReviewWord[]) if (reviewWords[word].some((one) => (whole || !reviewWholeOnly.includes(one)) && plain(one) === request)) return word;
   return null;
 }
 
 export function reviewWordIn(said: string): ReviewWord | null {
   if (/\?\s*$/.test(said)) return null;
-  const whole = wordAlone(said);
+  const whole = wordAlone(said, true);
   if (whole !== null) return whole;
   const last = lastSentenceOf(said);
-  return last === null || /\?\s*$/.test(last) ? null : wordAlone(last);
+  return last === null || /\?\s*$/.test(last) ? null : wordAlone(last, false);
 }
 
 export function titleIn(fields: Record<string, unknown>): string | null {
@@ -61,6 +63,7 @@ export function pageReviewWords(options: { token: string | null; url?: string })
         if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: reviewGuestSay };
         if (status === 409 && fields.why === "none unsorted") return { say: reviewNoneLeftSay };
         if (status === 409 && fields.why === "no page") return { say: reviewNoPageSay };
+        if (status === 409 && fields.why === "can't sort") return { say: reviewCantSortSay };
         if (status === 409 && fields.why === "not binned") return { say: reviewNotBinnedSay };
         if (status === 409 && fields.why === "never binned") return { say: reviewNeverBinnedSay };
         const title = titleIn(fields);

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import { pageBinned } from "../wall/routes.js";
 import { mostAskedChars, type StationAsk, type StationBoards } from "./board.js";
 
 export const stationBoardsOff = { error: "Station boards are switched off: set STATION_BOARDS to on in api/.env" };
@@ -25,7 +26,7 @@ function unknownStation(reply: FastifyReply, asked: Extract<StationAsk, { why: "
   return reply.code(400).send({ error: "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES", names: asked.names });
 }
 
-export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWall?: (by: StationShowBy) => "opened" | "private" }> = async (app, options) => {
+export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWall?: (by: StationShowBy) => "opened" | "private" | "binned" }> = async (app, options) => {
   const boards = options.boards;
 
   app.get("/", async (_request, reply) => {
@@ -57,6 +58,7 @@ export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWal
     const opened = options.openWall(show.by);
     app.log.info({ stations: { by: show.by, opened, trains: read.board.departures.length } }, "put a station's departure board on the wall");
     if (opened === "private") return reply.code(403).send(stationPrivateNow);
+    if (opened === "binned") return reply.code(409).send(pageBinned);
     return reply.headers(noStore).send({ shown: read.board.station, name: read.board.name, trains: read.board.departures.length, seconds: 120 });
   });
 };

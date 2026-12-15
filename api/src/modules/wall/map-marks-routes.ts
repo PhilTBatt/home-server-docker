@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import type { JarvisDesk } from "./jarvis.js";
 import { markBys, readMarksAsk, resolveMarks, type MapMarks, type PlaceBook, type OwnPlace } from "./map-marks.js";
-import { switchedOff } from "./routes.js";
+import { pageBinned, switchedOff } from "./routes.js";
 
 export const marksOff = { error: "Marks on the map are switched off: set WALL_MAP_MARKS to on, with WALL_MAP on, in api/.env" };
 export const marksPrivate = { error: "The map is private, so nothing is put on it while the hub is in guest mode" };
@@ -10,7 +10,7 @@ export const clearWhy = { error: `Send only by: ${markBys.join(" or ")}` };
 
 const bodyLimit = 32 * 1024;
 
-export const mapMarksRoutes: FastifyPluginAsync<{ features: Features; marks?: MapMarks; desk: JarvisDesk; own?: () => Promise<OwnPlace[]>; books?: readonly PlaceBook[]; hidden: (id: string) => boolean; guest: () => boolean; now?: () => number }> = async (app, options) => {
+export const mapMarksRoutes: FastifyPluginAsync<{ features: Features; marks?: MapMarks; desk: JarvisDesk; own?: () => Promise<OwnPlace[]>; books?: readonly PlaceBook[]; hidden: (id: string) => boolean; guest: () => boolean; now?: () => number; binned?: (id: string) => boolean }> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
 
   app.addHook("preHandler", async (_request, reply) => {
@@ -27,6 +27,10 @@ export const mapMarksRoutes: FastifyPluginAsync<{ features: Features; marks?: Ma
     if ("refused" in ask) {
       app.log.info({ mapMarks: { refused: "bad marks" } }, "marks for the map were refused: they weren't the right shape");
       return reply.code(400).send({ error: ask.refused });
+    }
+    if (options.binned?.("map") === true) {
+      app.log.info({ mapMarks: { refused: "binned", by: ask.by } }, "marks for the map weren't shown: the map is binned in page review");
+      return reply.code(409).send(pageBinned);
     }
     if (options.hidden("map")) {
       app.log.info({ mapMarks: { refused: "private in guest mode", by: ask.by } }, "marks for the map weren't shown, in guest mode");

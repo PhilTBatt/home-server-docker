@@ -3,7 +3,7 @@ import type { Features } from "../../config.js";
 import { keptIds, readBuild, type BuiltCard, type BuiltPages } from "./built.js";
 import type { JarvisDesk } from "./jarvis.js";
 import { isPageBy, pageShownMs, shownMsOf } from "./pages.js";
-import { switchedOff } from "./routes.js";
+import { pageBinned, switchedOff } from "./routes.js";
 
 export const builtOff = { error: "Pages Jarvis builds are switched off: set WALL_BUILT_PAGES to on, with WALL on, in api/.env" };
 export const builtPrivate = { error: "Pages Jarvis builds are private, so they aren't shown or changed while the hub is in guest mode" };
@@ -18,7 +18,7 @@ export const keptIdWrong = { error: `id must be a kept page's short name: ${kept
 
 const bodyLimit = 4 * 1024;
 
-export const builtRoutes: FastifyPluginAsync<{ features: Features; built?: BuiltPages; desk: JarvisDesk; shelf: () => BuiltCard[]; hidden: (id: string) => boolean; now?: () => number }> = async (app, options) => {
+export const builtRoutes: FastifyPluginAsync<{ features: Features; built?: BuiltPages; desk: JarvisDesk; shelf: () => BuiltCard[]; hidden: (id: string) => boolean; now?: () => number; binned?: (id: string) => boolean }> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
   const fieldsOf = (body: unknown): Record<string, unknown> => (typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {});
 
@@ -33,6 +33,10 @@ export const builtRoutes: FastifyPluginAsync<{ features: Features; built?: Built
     if ("refused" in read) {
       app.log.info({ built: { refused: "bad layout" } }, "a page Jarvis made wasn't shown: its layout was refused");
       return reply.code(400).send({ error: read.refused });
+    }
+    if (options.binned?.("built") === true) {
+      app.log.info({ built: { refused: "binned" } }, "a page Jarvis made wasn't shown: the page is binned in page review");
+      return reply.code(409).send(pageBinned);
     }
     if (options.hidden("built")) {
       app.log.info({ built: { refused: "private in guest mode" } }, "a page Jarvis made wasn't shown, in guest mode");

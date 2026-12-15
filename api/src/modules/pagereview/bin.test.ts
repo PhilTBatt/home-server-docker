@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
+import type { Library } from "../library/library.js";
 import { createModes } from "../modes/modes.js";
+import type { ProjectRead, Projects } from "../projects/types.js";
+import { createStationBoards } from "../stations/board.js";
+import type { BuiltPages } from "../wall/built.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
 import { pinBinned } from "../wall/pin-routes.js";
 import { setsPage } from "../wall/sets.js";
@@ -19,14 +23,14 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
 const at = "2026-12-14T09:00:00.000Z";
 
-async function appWith(env: Record<string, string>, options: { guest?: boolean; text?: string; reminders?: boolean } = {}) {
+async function appWith(env: Record<string, string>, options: { guest?: boolean; text?: string; reminders?: boolean; more?: Partial<Parameters<typeof buildApp>[0]> } = {}) {
   const config = readConfig({ ...fewest, ...env });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   if (options.guest === true) await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const file = join(await mkdtemp(join(tmpdir(), "c-page-bin-")), "page-review.json");
   if (options.text !== undefined) await writeFile(file, options.text);
-  const app = await buildApp({ logger: false, config, modes, pageReviewFile: file, ...(options.reminders === true ? { wallSources: { reminders: () => [] } } : {}) });
+  const app = await buildApp({ logger: false, config, modes, pageReviewFile: file, ...(options.reminders === true ? { wallSources: { reminders: () => [] } } : {}), ...options.more });
   return { app, file, modes };
 }
 
@@ -38,6 +42,7 @@ type App = Awaited<ReturnType<typeof appWith>>["app"];
 const bin = (app: App, page: string) => app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "binned", page } });
 const open = (app: App, page: string, who: object = { headers: hub }) => app.inject({ method: "POST", url: "/wall/page", ...who, payload: { page, by: "words" } });
 const listed = async (app: App, who: object = { headers: jarvis }) => ((await app.inject({ url: "/wall/pages", ...who })).json().pages as { id: string; say: string[] }[]);
+const asJarvisPile = (app: App, pile: string) => app.inject({ method: "POST", url: "/page-review/pile", headers: jarvis, payload: { pile } });
 const binnedFile = (...ids: string[]) => JSON.stringify({ pages: Object.fromEntries(ids.map((id) => [id, { pile: "binned", note: null, at }])) });
 
 test("binned is a pile from the phone only, takes no note, counts in the review, and the map of maps can never be binned", async () => {
@@ -165,6 +170,72 @@ test("a binned page can't be kept up, by name or as the page that's open, and ca
   assert.equal((await app.inject({ url: "/wall/pin", headers: hub })).json().pin, null);
   await app.inject({ method: "DELETE", url: "/page-review/alerts", cookies: phone });
   assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "alerts", how: "keep", by: "claude" } })).statusCode, 200);
+});
+
+test("a page that's already kept up when it's binned is let go and taken off the wall, by the phone's Bin or by Jarvis's", async () => {
+  const { app } = await appWith(on);
+  const pinned = async () => (await app.inject({ url: "/wall/pin", headers: hub })).json() as { pin: { id: string } | null; lastEnd: string | null };
+  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", by: "claude", page: "server" } })).statusCode, 200);
+  assert.equal((await asJarvisPile(app, "binned")).statusCode, 200);
+  assert.deepEqual(await pinned(), { pin: null, lastEnd: "binned", longestMinutes: 720, leaveFallbackMinutes: 30 });
+  assert.equal(await openOnWall(app), null, "not left up for the rest of its 12 hours");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", by: "claude", page: "alerts" } })).statusCode, 200);
+  await bin(app, "alerts");
+  assert.equal((await pinned()).pin, null);
+  assert.equal(await openOnWall(app), null);
+});
+
+test("binning the page Jarvis made takes its kept pages with it, and binning the projects page takes each project's page, from what Jarvis reads and from the map of pages", async () => {
+  const kept: BuiltPages = { show: () => undefined, showing: () => null, list: async () => [{ id: "kepta", title: "Tomorrow", cards: ["backup", "alerts"], keptAt: at }], openKept: async () => true, keep: async () => ({ refused: "nothing" }), forget: async () => ({ refused: "unknown" }) };
+  const read = { source: { state: "ok" as const, why: null }, at, projects: [{ owner: "example-user", name: "card-game" } as ProjectRead] };
+  const projects: Projects = { read: () => read, refresh: async () => read, start: () => undefined, stop: () => undefined };
+  const { app } = await appWith({ ...on, WALL_FOLDERS: "off", WALL_BUILT_PAGES: "on", WALL_PROJECTS_R9: "on", PROJECTS: "example-user/card-game", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" }, { more: { builtPages: kept, projects } });
+  const ids = async () => (await listed(app)).map((page) => page.id);
+  const onMap = async () => {
+    await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "pages" } });
+    return JSON.stringify((await app.inject({ url: "/wall/pages/pages", headers: hub })).json().details).includes("kepta");
+  };
+  const before = await ids();
+  assert.ok(["built", "kepta", "projects", "projecta"].every((id) => before.includes(id)), before.join(","));
+  assert.equal(await onMap(), true);
+  await bin(app, "built");
+  assert.ok(!(await ids()).includes("built") && !(await ids()).includes("kepta"));
+  assert.equal(await onMap(), false, "nor on the map of pages");
+  await bin(app, "projects");
+  assert.ok(!(await ids()).includes("projects") && !(await ids()).includes("projecta"));
+  await app.inject({ method: "DELETE", url: "/page-review/built", cookies: phone });
+  await app.inject({ method: "DELETE", url: "/page-review/projects", cookies: phone });
+  assert.deepEqual(await ids(), before);
+  assert.equal(await onMap(), true);
+});
+
+test("the routes that open their own page (a station's board, a train, journeys, the train lines, the library, a page Jarvis made, marks on the map) answer 409 with the binned reason and open nothing, and work again once it's back", async () => {
+  const stations = { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Gamma Town", crs: "GGG" }], home: "" };
+  const fetcher = (async () => new Response(JSON.stringify({ crs: "GGG", locationName: "Gamma", trainServices: [] }), { status: 200 })) as typeof fetch;
+  const library = { title: async () => ({}), show: () => undefined, shown: () => null } as unknown as Library;
+  const env = { ...on, WALL_MAP: "on", WALL_MAP_MARKS: "on", WALL_BUILT_PAGES: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", TRAIN_DIAGRAM: "on", TRAIN_MAP_LINE: "on", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "abcdef0123456789abcdef0123456789", WALL_LIBRARY: "on" };
+  const config = readConfig({ ...fewest, ...env });
+  const { app } = await appWith(env, { more: { config: { ...config, stationBoards: stations }, stationBoards: createStationBoards(stations, { fetcher }), library, builtPagesFile: join(await mkdtemp(join(tmpdir(), "c-page-bin-built-")), "built-pages.json") } });
+  const openers: [string, string, object][] = [
+    ["departures", "/stations/show", { station: "GGG", by: "jarvis" }],
+    ["trainrun", "/train-explorer/show", { from: "XAC", at: "12:33", by: "jarvis" }],
+    ["trainrun", "/train-explorer/journeys/show", { from: "XAC", to: "XGL", leave: "12:00", day: "tomorrow", by: "jarvis" }],
+    ["traindiagram", "/train-lines/show", { view: "diagram", by: "jarvis" }],
+    ["trainmap", "/train-lines/show", { view: "map", by: "jarvis" }],
+    ["library", "/library/show", { itemId: "0123456789abcdef0123456789abcdef", by: "jarvis" }],
+    ["built", "/wall/built", { title: "Tomorrow", cards: ["backup", "alerts"], by: "jarvis" }],
+    ["map", "/wall/map/marks", { by: "claude", marks: [{ kind: "pin", at: { lon: -2.1, lat: 52.6 } }] }],
+  ];
+  for (const [page, url, payload] of openers) {
+    await bin(app, page);
+    const refused = await app.inject({ method: "POST", url, headers: hub, payload });
+    assert.deepEqual([refused.statusCode, refused.json()], [409, pageBinned], url);
+    assert.equal(await openOnWall(app), null, `${url} opened nothing`);
+    await app.inject({ method: "DELETE", url: `/page-review/${page}`, cookies: phone });
+    const opened = await app.inject({ method: "POST", url, headers: hub, payload });
+    assert.deepEqual([opened.statusCode, (await openOnWall(app))?.id], [200, page], `${url} ${opened.body}`);
+    await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } });
+  }
 });
 
 test("the trackpad's left and right, the touch swipe and the wand's flick all pass over or refuse a binned page", async () => {

@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
-import { reviewFromPhone, reviewGuest, reviewJarvisOnly, reviewNeverBinned, reviewNoPage, reviewNoneUnsorted, reviewNotBinned, reviewReaders, reviewUnbinShape } from "./routes.js";
-import { reviewablePages } from "./review.js";
+import { createJarvisDesk, type JarvisDesk } from "../wall/jarvis.js";
+import { cardOnlyPages } from "../wall/pages.js";
+import { reviewCantSort, reviewFromPhone, reviewGuest, reviewJarvisOnly, reviewNeverBinned, reviewNoPage, reviewNoneUnsorted, reviewNotBinned, reviewReaders, reviewShownSeconds, reviewUnbinShape } from "./routes.js";
+import { reviewPiles, reviewablePages } from "./review.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -15,14 +17,14 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
 const at = "2026-12-14T09:00:00.000Z";
 
-async function appWith(env: Record<string, string>, options: { guest?: boolean; text?: string; reminders?: boolean } = {}) {
+async function appWith(env: Record<string, string>, options: { guest?: boolean; text?: string; reminders?: boolean; desk?: JarvisDesk } = {}) {
   const config = readConfig({ ...fewest, ...env });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   if (options.guest === true) await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const file = join(await mkdtemp(join(tmpdir(), "c-page-voice-")), "page-review.json");
   if (options.text !== undefined) await writeFile(file, options.text);
-  const app = await buildApp({ logger: false, config, modes, pageReviewFile: file, ...(options.reminders === true ? { wallSources: { reminders: () => [] } } : {}) });
+  const app = await buildApp({ logger: false, config, modes, pageReviewFile: file, ...(options.reminders === true ? { wallSources: { reminders: () => [] } } : {}), ...(options.desk === undefined ? {} : { jarvisDesk: options.desk }) });
   return { app, file, modes };
 }
 
@@ -40,7 +42,7 @@ test("Jarvis's token may step to the next unsorted page, sort the page that's up
   assert.deepEqual([first.statusCode, first.json().showing.id, first.json().title], [200, "train", "Your trains"]);
   assert.equal((await openOnWall(app))?.id, "train");
   const sorted = await asJarvis(app, "/page-review/pile", { pile: "finished" });
-  assert.deepEqual([sorted.statusCode, sorted.json().sorted.id, sorted.json().sorted.pile, sorted.json().title], [200, "train", "finished", "Your trains"]);
+  assert.deepEqual([sorted.statusCode, sorted.json()], [200, { title: "Your trains" }]);
   for (const [url, payload] of [["/page-review/show", { step: "next" }], ["/page-review/show", { step: "back" }], ["/page-review/show", { page: "server" }], ["/page-review/show", {}], ["/page-review/pile", { pile: "needs work", note: "planted by a page" }], ["/page-review/pile", { pile: "needs work", note: null }], ["/page-review/pile", { pile: "binned", page: "server" }], ["/page-review/pile", {}], ["/page-review/unbin", { page: "train" }]] as const) {
     const refused = await asJarvis(app, url, payload);
     assert.deepEqual([refused.statusCode, refused.json()], [403, reviewJarvisOnly], `${url} ${JSON.stringify(payload)}`);
@@ -63,15 +65,15 @@ test("for Jarvis this page is the page open on the wall now, whoever opened it; 
   assert.equal(reviewNoPage.why, "no page");
   await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "server" } });
   await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "alerts", by: "words" } });
-  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "binned" })).json().sorted.id, "alerts", "the page he can see, not the one the review showed earlier");
+  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "binned" })).json().title, "Alerts", "the page he can see, not the one the review showed earlier");
   assert.equal((await app.inject({ url: "/page-review", cookies: phone })).json().showing.id, "alerts", "and the walk goes on from there");
   await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "server" } });
   await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } });
-  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "needs work" })).json().sorted.id, "server", "nothing's open, so the page the review last showed");
+  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "needs work" })).json().title, "The server", "nothing's open, so the page the review last showed");
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "health", by: "words" } });
   t.mock.timers.tick(121_000);
-  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "finished" })).json().sorted.id, "server", "a page that's had its time on the wall isn't this page");
+  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "finished" })).json().title, "The server", "a page that's had its time on the wall isn't this page");
   t.mock.timers.reset();
   await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "pages" } });
   const never = await asJarvis(app, "/page-review/pile", { pile: "binned" });
@@ -124,4 +126,60 @@ test("next unsorted by voice says when none is left, and in guest mode Jarvis's 
 test("with PAGE_REVIEW off, Jarvis's token gets the same 404 as everyone", async () => {
   const { app } = await appWith({});
   for (const [url, payload] of [["/page-review/show", { step: "next unsorted" }], ["/page-review/pile", { pile: "binned" }], ["/page-review/unbin", {}]] as const) assert.equal((await asJarvis(app, url, payload)).statusCode, 404, url);
+});
+
+test("for Jarvis one of Claude's cards on the wall is refused with a reason he says, never swapped for the review's last page, and the phone's own rule is unchanged", async () => {
+  const desk = createJarvisDesk();
+  const { app } = await appWith(on, { desk });
+  assert.equal((await asJarvis(app, "/page-review/show", { step: "next unsorted" })).json().showing.id, "train");
+  for (const card of cardOnlyPages) {
+    desk.openPage(card, "jarvis", Date.now(), 60_000);
+    for (const pile of reviewPiles) {
+      const refused = await asJarvis(app, "/page-review/pile", { pile });
+      assert.deepEqual([refused.statusCode, refused.json()], [409, reviewCantSort], `${card} ${pile}`);
+    }
+  }
+  assert.equal(reviewCantSort.why, "can't sort");
+  assert.deepEqual(await piles(app), {});
+  const login = await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished" } });
+  assert.equal(login.json().sorted.id, "train", "the phone names its page, so with no page it's still the one the review last showed");
+});
+
+test("with nothing open, the review's last page stands in for Jarvis only while the review showed it in the last ten minutes, and never once his own sort has moved on from it", async (t) => {
+  const { app } = await appWith(on);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const shownThenClosed = async (page: string) => {
+    await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page } });
+    await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } });
+    assert.equal(await openOnWall(app), null);
+  };
+  assert.equal(reviewShownSeconds, 600);
+  await shownThenClosed("server");
+  t.mock.timers.tick(reviewShownSeconds * 1000 - 1000);
+  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "finished" })).json().title, "The server");
+  await shownThenClosed("health");
+  t.mock.timers.tick(reviewShownSeconds * 1000);
+  const late = await asJarvis(app, "/page-review/pile", { pile: "binned" });
+  assert.deepEqual([late.statusCode, late.json()], [409, reviewNoPage], "shown ten minutes ago and gone since, so he doesn't guess");
+  await shownThenClosed("code");
+  await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "alerts", by: "words" } });
+  assert.equal((await asJarvis(app, "/page-review/pile", { pile: "finished" })).json().title, "Alerts");
+  await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } });
+  const after = await asJarvis(app, "/page-review/pile", { pile: "binned" });
+  assert.deepEqual([after.statusCode, after.json()], [409, reviewNoPage], "the review didn't show the page he sorted, so it isn't this page once it's gone");
+  assert.deepEqual(await piles(app), { server: "finished", alerts: "finished" });
+});
+
+test("Jarvis's token gets back only the page's title when it sorts, never the note typed on the phone; the phone's own reply is as before", async () => {
+  const { app } = await appWith(on);
+  const note = "a private note about the server page";
+  await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "server" } });
+  const typed = await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "needs work", page: "server", note } });
+  assert.deepEqual(Object.keys(typed.json()).sort(), ["counts", "sorted", "title"]);
+  assert.deepEqual([typed.json().sorted.id, typed.json().sorted.pile, typed.json().sorted.note, typed.json().title, typed.json().counts.needsWork], ["server", "needs work", note, "The server", 1]);
+  const spoken = await asJarvis(app, "/page-review/pile", { pile: "needs work" });
+  assert.deepEqual([spoken.statusCode, spoken.json()], [200, { title: "The server" }]);
+  assert.ok(!spoken.body.includes("private note"));
+  const kept = (await app.inject({ url: "/page-review", cookies: phone })).json().pages.find((page: { id: string }) => page.id === "server");
+  assert.equal(kept.note, note, "and the note is kept");
 });

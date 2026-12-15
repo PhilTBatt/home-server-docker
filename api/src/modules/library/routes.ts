@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import type { FastifyPluginAsync } from "fastify";
 import { isObject, SourceFailed, whyOf } from "../mediapage/ask.js";
 import { posterSecurity } from "../mediapage/routes.js";
+import { pageBinned } from "../wall/routes.js";
 import { RangeRefused, readRange, type Library } from "./library.js";
 import { libraryPosterPattern } from "./types.js";
 
@@ -54,7 +55,7 @@ function failed(error: unknown): { code: number; body: { error: string } } {
   return { code: status === 404 ? 404 : 502, body: { error: whyOf(error, "Jellyfin") } };
 }
 
-export type LibraryRouteOptions = { library?: Library; play: boolean; phone: boolean; youtube: boolean; openWall?: (by: "jarvis" | "words") => "opened" | "private" };
+export type LibraryRouteOptions = { library?: Library; play: boolean; phone: boolean; youtube: boolean; openWall?: (by: "jarvis" | "words") => "opened" | "private" | "binned" };
 
 export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app, options) => {
   const library = options.library;
@@ -186,6 +187,7 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     const opened = options.openWall(asked.by);
     request.log.info({ library: { item: asked.itemId, by: asked.by, opened } }, "put a title on the wall");
     if (opened === "private") return reply.code(403).send(privateNow);
+    if (opened === "binned") return reply.code(409).send(pageBinned);
     return reply.headers(noStore).send({ shown: asked.itemId, seconds: 120 });
   });
 };

@@ -55,7 +55,7 @@ test("get_wall_pin reads GET /wall/pin for everyone, read-only too, and names it
   const api = fakeApi();
   const reading = await connect(api, false);
   const tool = (await reading.listTools()).find((one) => one.name === "get_wall_pin");
-  for (const words of [/WALL_PINS/, /404/, /two minutes/, /bedtime or guest/, /only reads/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/WALL_PINS/, /404/, /two minutes/, /bedtime or guest/, /only reads/, /binned when page review binned the page/]) assert.match(tool?.description ?? "", words);
   await reading.callTool("get_wall_pin");
   assert.deepEqual(api.calls, ["GET /wall/pin"]);
 });

@@ -13,6 +13,7 @@ export const reviewGuest = { error: "The hub's in guest mode, so the page review
 export const reviewShowShape = { error: `Send exactly { page } with one of the wall's pages by its short name, or { step } with ${reviewSteps.join(", ")}` };
 export const reviewPileShape = { error: `Send { pile, note, page }: pile is ${reviewPiles.join(", ")}; note, only with needs work, is up to ${reviewNoteMost} characters or null; page is one of the wall's pages by its short name, or left out for the page the review last showed` };
 export const reviewNoPage = { error: "The review hasn't shown a page yet: show one first, or say which page", why: "no page" };
+export const reviewCantSort = { error: "The page that's up is one of Claude's cards, which page review doesn't sort", why: "can't sort" };
 export const reviewNotBinned = { error: "No binned page is up: say which page, or bring it back from the phone's page review", why: "not binned" };
 export const reviewJarvisOnly = { error: "With Jarvis's token the page review takes only { step: \"next unsorted\" } to show, { pile } to sort the page that's up, and an empty un-bin: notes, named pages and clearing are the phone's" };
 export const reviewUnbinShape = { error: "Send {} for the binned page that's up, or exactly { page } with one of the wall's pages by its short name" };
@@ -63,12 +64,15 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
   const now = options.now ?? (() => new Date());
   const off = options.off ?? (() => false);
   let cursor: string | null = null;
+  let shownAt: number | null = null;
   const showing = () => (cursor === null ? null : { id: cursor, position: reviewablePages.indexOf(cursor) + 1 });
 
+  const openNow = (): string | null => options.openNow?.(now().getTime()) ?? null;
   const upNow = (): string | null => {
-    const open = options.openNow?.(now().getTime()) ?? null;
+    const open = openNow();
     return open !== null && isReviewable(open) ? open : null;
   };
+  const shownLately = (): string | null => (shownAt !== null && now().getTime() - shownAt < reviewShownSeconds * 1000 ? cursor : null);
   const exactly = (body: unknown, shape: Record<string, unknown>) => isObject(body) && JSON.stringify(body) === JSON.stringify(shape);
 
   const refusedChange = (request: FastifyRequest, reply: FastifyReply, jarvisToo = false): FastifyReply | null => {
@@ -124,6 +128,7 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
       if (target === null) return reply.code(409).send(ask.step === "next" ? reviewLast : ask.step === "back" ? reviewFirst : reviewNoneUnsorted);
     }
     cursor = target;
+    shownAt = now().getTime();
     options.open?.(target, now().getTime(), reviewShownSeconds * 1000);
     app.log.info({ pageReview: { event: "shown", id: target, step: "page" in ask ? "named" : ask.step } }, "the page review put a page on the wall");
     return { showing: showing(), title: titleOf(target), seconds: reviewShownSeconds };
@@ -136,12 +141,18 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
     const byJarvis = request.caller === "jarvis";
     if (byJarvis && !(isObject(request.body) && Object.keys(request.body).join(",") === "pile")) return reply.code(403).send(reviewJarvisOnly);
     if (ask === null || !isReviewPile(ask.pile)) return reply.code(400).send(reviewPileShape);
-    const id = byJarvis ? (upNow() ?? cursor) : (ask.page ?? cursor);
+    const open = byJarvis ? openNow() : null;
+    if (open !== null && !isReviewable(open)) return reply.code(409).send(reviewCantSort);
+    const id = byJarvis ? (open ?? shownLately()) : (ask.page ?? cursor);
     if (id === null) return reply.code(409).send(reviewNoPage);
     if (ask.pile === "binned" && neverBinned.includes(id)) return reply.code(409).send(reviewNeverBinned);
     try {
       const entry = await (options.review as PageReview).sort(id, ask.pile, ask.note, now());
-      if (byJarvis) cursor = id;
+      if (byJarvis && id !== cursor) {
+        cursor = id;
+        shownAt = null;
+      }
+      if (byJarvis) return { title: titleOf(id) };
       return { sorted: { id, ...entry }, title: titleOf(id), counts: reviewCounts(await (options.review as PageReview).view()) };
     } catch {
       app.log.warn({ pageReview: { event: "not saved" } }, "the page review couldn't be saved");

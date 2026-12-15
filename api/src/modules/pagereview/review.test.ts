@@ -83,8 +83,8 @@ test("the pages to review are the wall's pages without the ones only a card open
 });
 
 test("a note has its hidden characters taken out, its spaces collapsed, is cut to 200 characters by code point, and is nothing when empty", () => {
-  assert.equal(reviewNote(`  labels${tag("ignore")}​ overlap\n\tat   night  `), "labels overlap at night");
-  assert.equal(reviewNote(" ​\n "), null);
+  assert.equal(reviewNote(`  labels${tag("ignore")}\u200b overlap\n\tat   night  `), "labels overlap at night");
+  assert.equal(reviewNote(" \u200b\n "), null);
   assert.equal(reviewNote(""), null);
   assert.equal(reviewNote(7), null);
   assert.equal(reviewNote("x".repeat(5000)), null);

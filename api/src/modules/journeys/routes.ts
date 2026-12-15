@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { failure, shownSeconds, type OpenWall } from "../trainexplorer/routes.js";
+import { pageBinned } from "../wall/routes.js";
 import { readJourneyAsk, readSoonAsk, type JourneySearch } from "./search.js";
 
 export const journeysOff = { error: "The journey search is switched off: set TRAIN_JOURNEYS to on in api/.env (it needs TRAIN_EXPLORER=on too)" };
@@ -73,6 +74,7 @@ export const journeyRoutes: FastifyPluginAsync<JourneyRouteOptions> = async (app
     const opened = options.openWall(body.by);
     request.log.warn({ trainJourneys: { shown: true, by: body.by, opened, options: found } }, "put journeys on the wall");
     if (opened === "private") return reply.code(403).send(journeysPrivate);
+    if (opened === "binned") return reply.code(409).send(pageBinned);
     return reply.headers(noStore).send({ shown: true, seconds: shownSeconds, options: found });
   });
 };

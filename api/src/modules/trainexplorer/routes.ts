@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { RttError } from "../rtt/client.js";
+import { pageBinned } from "../wall/routes.js";
 import { ExplorerError, type TrainExplorer } from "./explorer.js";
 import { readAsk, stationTextPattern } from "./run.js";
 
@@ -10,7 +11,7 @@ export const showBodyMostBytes = 1024;
 export const shownSeconds = 120;
 const noStore = { "cache-control": "no-store" };
 
-export type OpenWall = (by: "jarvis" | "words") => "opened" | "private";
+export type OpenWall = (by: "jarvis" | "words") => "opened" | "private" | "binned";
 export type ExplorerRouteOptions = { explorer?: TrainExplorer; openWall?: OpenWall; guest?: () => boolean };
 
 export function failure(error: unknown): { code: number; body: Record<string, unknown> } {
@@ -80,6 +81,7 @@ export const trainExplorerRoutes: FastifyPluginAsync<ExplorerRouteOptions> = asy
     const opened = options.openWall(body.by);
     request.log.warn({ trainExplorer: { shown: true, by: body.by, opened } }, "put a train on the wall");
     if (opened === "private") return reply.code(403).send(explorerPrivate);
+    if (opened === "binned") return reply.code(409).send(pageBinned);
     return reply.headers(noStore).send({ shown: true, seconds: shownSeconds });
   });
 };

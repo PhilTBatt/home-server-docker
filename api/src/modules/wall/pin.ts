@@ -16,7 +16,7 @@ export type PinHow = (typeof pinHows)[number];
 export type PinBy = ShowBy;
 export type PinAsk = { page: string | null; how: PinHow; minutes: number | null; by: PinBy };
 export type PaceAsk = { gapSeconds: number | null; loop: boolean | null; by: PinBy };
-export type PinEnd = "time" | "let go" | "back" | "taken over" | "bedtime" | "guest" | "left";
+export type PinEnd = "time" | "let go" | "back" | "taken over" | "bedtime" | "guest" | "left" | "binned";
 export type LeaveSource = "nudge" | "fallback";
 export type PinView = { id: string; how: PinHow; by: PinBy; ageMs: number; leftMs: number | null; leave?: LeaveSource };
 export type LeaveNow = { state: string; expected: string | null };
@@ -141,6 +141,7 @@ export function createPins(deps: PinDeps): Pins {
     }
     const mode = modeNow();
     if (mode !== one.mode && mode !== null && letGoModes.includes(mode)) return end(mode === "guest" ? "guest" : "bedtime", at, true);
+    if (deps.hidden?.(one.id) === true) return end("binned", at, true);
     if (one.how === "leave" && one.leave === "nudge") {
       const leave = deps.leave?.(new Date(at));
       if (leave === undefined || !leaveWaiting.includes(leave.state)) return end("left", at, true);

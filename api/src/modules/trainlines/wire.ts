@@ -20,7 +20,7 @@ export function createRouteStations(settings: TrainLinesSettings | undefined, op
 
 export type TrainLines = { routes: Omit<LinesRouteOptions, "guest">; diagram?: TrainDiagram; map?: TrainMap; books?: PlaceBook[] };
 
-export function trainLinesFor(options: { settings?: TrainLinesSettings; explorer?: TrainExplorer; search?: JourneySearch; wall: boolean; wallMap: boolean; stations?: RailStations; routeStations?: RailStations; watched?: () => WatcherView[]; open: (page: string, by: "jarvis" | "words") => "opened" | "private"; log?: (facts: DiagramFacts) => void }): TrainLines {
+export function trainLinesFor(options: { settings?: TrainLinesSettings; explorer?: TrainExplorer; search?: JourneySearch; wall: boolean; wallMap: boolean; stations?: RailStations; routeStations?: RailStations; watched?: () => WatcherView[]; open: (page: string, by: "jarvis" | "words") => "opened" | "private" | "binned"; log?: (facts: DiagramFacts) => void }): TrainLines {
   const settings = options.settings;
   const explorer = options.explorer;
   if (settings === undefined || explorer === undefined) return { routes: {} };
