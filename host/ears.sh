@@ -2,8 +2,8 @@
 
 cd "$(dirname "$0")/.." || exit 1
 
-usage="Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [channels] [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]"
-if [ $# -eq 0 ] || { [ $# -gt 2 ] && ! { [ $# -eq 3 ] && [ "$1" = mic-test ] && [ "$2" = channels ]; }; } || { [ $# -eq 2 ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-check ] && [ "$1" != voice-enrol ] && [ "$1" != voice-forget ]; } || { [ $# -eq 1 ] && [ "$1" = voice-forget ]; } || { [ "$1" != mute ] && [ "$1" != unmute ] && [ "$1" != start ] && [ "$1" != stop ] && [ "$1" != talk ] && [ "$1" != whisper-model ] && [ "$1" != mic-test ] && [ "$1" != hear-test ] && [ "$1" != wake-report ] && [ "$1" != voice-enrol ] && [ "$1" != voice-check ] && [ "$1" != voice-list ] && [ "$1" != voice-forget ]; }; then
+usage="Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list|wake-save, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [channels] [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]"
+if [ $# -eq 0 ] || { [ $# -gt 2 ] && ! { [ $# -eq 3 ] && [ "$1" = mic-test ] && [ "$2" = channels ]; }; } || { [ $# -eq 2 ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-check ] && [ "$1" != voice-enrol ] && [ "$1" != voice-forget ]; } || { [ $# -eq 1 ] && [ "$1" = voice-forget ]; } || { [ "$1" != mute ] && [ "$1" != unmute ] && [ "$1" != start ] && [ "$1" != stop ] && [ "$1" != talk ] && [ "$1" != whisper-model ] && [ "$1" != mic-test ] && [ "$1" != hear-test ] && [ "$1" != wake-report ] && [ "$1" != voice-enrol ] && [ "$1" != voice-check ] && [ "$1" != voice-list ] && [ "$1" != voice-forget ] && [ "$1" != wake-save ]; }; then
   echo "$usage" >&2
   exit 1
 fi
@@ -170,7 +170,8 @@ if [ "$1" = talk ]; then
   exit 0
 fi
 
-if [ "$1" = wake-report ]; then
+if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
+  counts=ears/report/counts
   hours=${2-}
   if [ $# -eq 2 ] && { [[ ! "$hours" =~ ^[1-9][0-9]{0,2}$ ]] || [ "$hours" -gt 720 ]; }; then
     echo "The hours must be a whole number from 1 to 720, like 6, not \"$hours\"." >&2
@@ -180,17 +181,32 @@ if [ "$1" = wake-report ]; then
     echo "Couldn't ask Docker about ears, so there's no report. docker compose ps -a ears shows why." >&2
     exit 1
   fi
+  if [ -z "$container" ] && [ "$1" = wake-save ]; then
+    echo "Ears has no log yet, so there's nothing to save."
+    exit 0
+  fi
   if [ -z "$container" ]; then
     echo "Ears has no log yet. Start it with bash host/ears.sh start." >&2
     exit 1
   fi
+  container=${container%%$'\n'*}
+  log_number=0
+  [[ "$container" =~ ^[0-9a-f]{6,64}$ ]] && log_number=$((16#${container:0:12}))
+  now=$(date +%s)
+  from_day=0
   since=()
   span="In ears's whole log, which goes back to when its container was last made"
   if [ -n "$hours" ]; then
     since=(--since "${hours}h")
+    from_day=$(date -u -d "@$((now - hours * 3600))" +%Y%m%d)
     span="In the last $hours hours of ears's log"
   fi
-  if ! log=$(docker compose logs -t --no-log-prefix "${since[@]}" ears 2> /dev/null); then
+  if [ "$1" = wake-save ]; then
+    if ! whole=$(docker compose logs -t --no-log-prefix ears 2> /dev/null); then
+      echo "Couldn't read ears's log, so nothing was saved. docker compose logs ears shows why." >&2
+      exit 1
+    fi
+  elif ! log=$(docker compose logs -t --no-log-prefix "${since[@]}" ears 2> /dev/null); then
     echo "Couldn't read ears's log, so there's no report. docker compose logs ears shows why." >&2
     exit 1
   fi
@@ -211,7 +227,110 @@ if [ "$1" = wake-report ]; then
       files="$files${files:+, }$name=$value"
     fi
   done
-  awk -v span="$span" -v files="$files in jarvis/.env." -v now="$(date +%s)" '
+  wake_awk() {
+  awk -v mode="$1" -v saved="$counts" -v logNumber="$log_number" -v fromDay="$from_day" -v span="$span" -v files="$files in jarvis/.env." -v now="$now" '
+    function dayOf(seconds,   z, era, doe, yoe, doy, mp, d, m) {
+      z = int(seconds / 86400) + 719468
+      era = int(z / 146097); doe = z - era * 146097
+      yoe = int((doe - int(doe / 1460) + int(doe / 36524) - int(doe / 146096)) / 365)
+      doy = doe - (365 * yoe + int(yoe / 4) - int(yoe / 100))
+      mp = int((5 * doy + 2) / 153)
+      d = doy - int((153 * mp + 2) / 5) + 1
+      m = mp < 10 ? mp + 3 : mp - 9
+      return (yoe + era * 400 + (m <= 2 ? 1 : 0)) * 10000 + m * 100 + d
+    }
+    function series(d, code, name, count,   i, row) {
+      if (count + 0 < 1) return
+      row = d " " logNumber " " code
+      for (i = 1; i <= count; i++) row = row " " (values[name, i] + 0)
+      print row
+    }
+    function emit(d,   row, i, j, k, n, who) {
+      if (!d) return
+      row = d " " logNumber " 0 " (heard + 0) " " (late + 0) " " (unlistened + 0) " " (noise + 0) " " (unstarted + 0) " " (taken + 0) " " (unpressed + 0) " " (pressTaken + 0) " " (starved + 0) " " (back + 0)
+      row = row " " (unjudgedVoice + 0) " " (uncheckedVoice + 0) " " (blockedVoice + 0) " " (guestPassed + 0) " " (cutWake + 0) " " (cutSpeech + 0) " " (finished + 0) " " (more + 0) " " (unsure + 0) " " (chat + 0)
+      row = row " " (unjudged + 0) " " (reused + 0) " " (lostCut + 0) " " (slowText + 0) " " (gaveUpText + 0) " " (micQuiet + 0) " " (micOpened + 0) " " (micGaveUp + 0) " " (micBack + 0) " " (micLongest + 0)
+      for (i = 1; i <= 4; i++) { k = kinds[i]; row = row " " (started[k] + 0) " " (quiet[k] + 0) " " (untaken[k] + 0) " " (off[k] + 0) " " (text[k] + 0) " " (untext[k] + 0) }
+      for (i = 1; i <= 3; i++) { k = states[i]; row = row " " (times[k] + 0) " " int(spent[k] + 0) }
+      print row
+      for (i = 1; i <= 4; i++) {
+        k = kinds[i]
+        for (j = 1; j <= measured[k]; j++) { values["m1", j] = first[k, j]; values["m2", j] = amount[k, j]; values["m3", j] = pause[k, j] }
+        for (j = 1; j <= 3; j++) series(d, (i - 1) * 3 + j, "m" j, measured[k])
+      }
+      for (i = 1; i <= 13; i++) series(d, 12 + i, kept[i], held[kept[i]])
+      n = 0; j = 0
+      for (i = 1; i <= namecount; i++) {
+        who = names[i]
+        for (k = 1; k <= named[who]; k++) {
+          if ((who in owned) || who == "the owner") values["v1", ++n] = score["name " who, k]
+          else values["v2", ++j] = score["name " who, k]
+        }
+      }
+      series(d, 26, "v1", n)
+      series(d, 27, "v2", j)
+      for (i = 1; i <= others; i++) values["v3", i] = score["others", i]
+      series(d, 28, "v3", others)
+    }
+    function clear() {
+      heard = late = unlistened = noise = unstarted = taken = unpressed = pressTaken = starved = back = 0
+      unjudgedVoice = uncheckedVoice = blockedVoice = guestPassed = cutWake = cutSpeech = finished = more = unsure = chat = 0
+      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = 0
+      split("", started); split("", quiet); split("", untaken); split("", off); split("", text); split("", untext); split("", times); split("", spent)
+      split("", measured); split("", first); split("", amount); split("", pause); split("", held); split("", values)
+      split("", named); split("", names); split("", score); split("", owned)
+    }
+    function roll(edge,   k) {
+      for (k in since) { spent[k] += edge - since[k]; since[k] = edge }
+      emit(day)
+      clear()
+    }
+    function voice(who, value) {
+      if (!(who in named)) { named[who] = 0; names[++namecount] = who }
+      named[who]++
+      score["name " who, named[who]] = value
+    }
+    function load(   line, part, n, i, j, k, code) {
+      while ((getline line < saved) > 0) {
+        if (line !~ /^[0-9]+ [0-9]+ [0-9]+( -?[0-9]+(\.[0-9]+)?)*$/) continue
+        n = split(line, part, " ")
+        if (part[1] + 0 < fromDay || part[2] == logNumber) continue
+        if (!(part[1] in savedDay)) { savedDay[part[1]] = 1; savedDays++ }
+        if (!(part[2] in savedLog)) { savedLog[part[2]] = 1; savedLogs++ }
+        if (savedFrom == 0 || part[1] + 0 < savedFrom) savedFrom = part[1] + 0
+        code = part[3] + 0
+        if (code == 0) {
+          heard += part[4]; late += part[5]; unlistened += part[6]; noise += part[7]; unstarted += part[8]; taken += part[9]; unpressed += part[10]; pressTaken += part[11]; starved += part[12]; back += part[13]
+          unjudgedVoice += part[14]; uncheckedVoice += part[15]; blockedVoice += part[16]; guestPassed += part[17]; cutWake += part[18]; cutSpeech += part[19]; finished += part[20]; more += part[21]; unsure += part[22]; chat += part[23]
+          unjudged += part[24]; reused += part[25]; lostCut += part[26]; slowText += part[27]; gaveUpText += part[28]; micQuiet += part[29]; micOpened += part[30]; micGaveUp += part[31]; micBack += part[32]
+          if (part[33] + 0 > micLongest) micLongest = part[33] + 0
+          for (i = 1; i <= 4; i++) { k = kinds[i]; j = 28 + i * 6; started[k] += part[j]; quiet[k] += part[j + 1]; untaken[k] += part[j + 2]; off[k] += part[j + 3]; text[k] += part[j + 4]; untext[k] += part[j + 5] }
+          for (i = 1; i <= 3; i++) { k = states[i]; j = 56 + i * 2; times[k] += part[j]; spent[k] += part[j + 1] }
+        } else if (code <= 12) {
+          k = kinds[int((code - 1) / 3) + 1]
+          j = (code - 1) % 3
+          for (i = 4; i <= n; i++) {
+            if (j == 0) first[k, ++loaded[code]] = part[i] + 0
+            else if (j == 1) amount[k, ++loaded[code]] = part[i] + 0
+            else pause[k, ++loaded[code]] = part[i] + 0
+          }
+        } else if (code <= 25) {
+          for (i = 4; i <= n; i++) add(kept[code - 12], part[i] + 0)
+        } else if (code == 26) {
+          for (i = 4; i <= n; i++) voice("the owner in earlier logs", part[i] + 0)
+        } else if (code == 27) {
+          for (i = 4; i <= n; i++) voice("another voiceprint in earlier logs", part[i] + 0)
+        } else if (code == 28) {
+          for (i = 4; i <= n; i++) score["others", ++others] = part[i] + 0
+        }
+      }
+      close(saved)
+    }
+    BEGIN {
+      split("wake follow button other", kinds, " ")
+      split("muted failed down", states, " ")
+      split("wake spoken speech|wake spoken run|wake noise speech|wake noise run|cut spoken speech|cut spoken run|cut noise speech|cut noise run|false run|real run|behind|quiet|whisper", kept, "|")
+    }
     function epoch(stamp,   y, m, d, era, yoe, doy, seconds) {
       y = substr(stamp, 1, 4) + 0; m = substr(stamp, 6, 2) + 0; d = substr(stamp, 9, 2) + 0
       seconds = substr(stamp, 12, 2) * 3600 + substr(stamp, 15, 2) * 60 + substr(stamp, 18, 2)
@@ -223,6 +342,11 @@ if [ "$1" = wake-report ]; then
     }
     /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.0-9]*(Z|[+-][0-9][0-9]:[0-9][0-9]) / {
       at = epoch(substr($0, 1, index($0, " ") - 1))
+      if (mode == "rows") {
+        today = dayOf(at)
+        if (day && today > day) roll(at - at % 86400)
+        if (today > day) day = today
+      }
       if (!stamped) firstAt = at
       stamped = 1
       $0 = substr($0, index($0, " ") + 1); sub(/^ +/, "")
@@ -426,11 +550,23 @@ if [ "$1" = wake-report ]; then
       return top + 0
     }
     END {
+      if (mode == "rows") {
+        for (k in since) spent[k] += at - since[k]
+        emit(day)
+        exit
+      }
       for (k in since) {
         still[k] = 1
         if (stamped) spent[k] += now - since[k]
       }
+      for (i = 1; i <= 4; i++) for (j = 1; j <= 3; j++) loaded[(i - 1) * 3 + j] = measured[kinds[i]]
+      load()
+      for (i = 1; i <= 4; i++) {
+        if (loaded[i * 3 - 2] != loaded[i * 3 - 1] || loaded[i * 3 - 2] != loaded[i * 3]) continue
+        measured[kinds[i]] = loaded[i * 3 - 2]
+      }
       print span (stamped ? ", covering " duration(now - firstAt) : "") ":"
+      if (savedLogs > 0) printf "- Counted in below, from %s: the counts of %d earlier logs, saved on %d days back to %s. What ears last started with, and what was still so at the end, are this log\047s own.\n", saved, savedLogs, savedDays, substr(savedFrom, 1, 4) "-" substr(savedFrom, 5, 2) "-" substr(savedFrom, 7, 2)
       print "- Settings in the files now, each used from that program\047s next start: " files
       if (starts == 0) print "- Ears\047s last start isn\047t in this part of the log, so what it\047s using now can only be read from the files."
       else printf "- Ears started %d times in this log. The last time: %s.\n", starts, lastStart()
@@ -511,7 +647,42 @@ if [ "$1" = wake-report ]; then
       if (held["behind"] + lostCut > 0) printf "- How long \"Hey Jarvis\" took to reach ears after it was said, for the %d taken: %s. Ignored as too late while Jarvis was speaking, so a cut-in was lost: %d.\n", held["behind"], spread("behind"), lostCut
       if (held["quiet"] > 0) printf "- After a cut-in, Jarvis stopped speaking in %s, from %d timed.\n", spread("quiet"), held["quiet"]
       if (finished + more + unsure + unjudged > 0) printf "- Judged by your words: finished, %d; more to come, %d; unsure, %d; not judged, %d. A Jarvis chat gave the answer for %d of them. The text made at a pause was used for %d, so Whisper wasn\047t asked again.\n", finished, more, unsure, unjudged, chat, reused
-    }' <<< "$log"
+    }'
+  }
+  if [ "$1" = wake-report ]; then
+    wake_awk report <<< "$log"
+    if [ -n "$hours" ]; then
+      whole=$(docker compose logs -t --no-log-prefix ears 2> /dev/null) || whole=""
+    else
+      whole=$log
+    fi
+  fi
+  rows=""
+  [ "$log_number" -gt 0 ] && rows=$(wake_awk rows <<< "$whole")
+  if [ -z "$rows" ]; then
+    [ "$1" = wake-save ] && echo "Ears's log has nothing to count yet, so nothing was saved."
+    exit 0
+  fi
+  part=""
+  if ! { mkdir -p ears/report && chmod 700 ears/report && part=$(umask 077 && mktemp ears/report/.counts.XXXXXX) && awk -v keep="$(date -u -d "@$((now - 31 * 86400))" +%Y%m%d)" '
+    !/^[0-9]+ [0-9]+ [0-9]+( -?[0-9]+(\.[0-9]+)?)*$/ || $1 + 0 < keep { next }
+    {
+      key = $1 " " $2 " " $3
+      if (!(key in row)) { row[key] = $0; next }
+      if ($3 == 0) {
+        n = split(row[key], old, " ")
+        line = key
+        for (i = 4; i <= (NF > n ? NF : n); i++) line = line " " ($i + 0 > old[i] + 0 ? $i + 0 : old[i] + 0)
+        row[key] = line
+      } else if (NF >= split(row[key], old, " ")) row[key] = $0
+    }
+    END { for (key in row) print row[key] }' "$([ -f "$counts" ] && echo "$counts" || echo /dev/null)" - <<< "$rows" | sort -n -k1,1 -k2,2 -k3,3 > "$part" && [ -s "$part" ] && mv -f "$part" "$counts"; }; then
+    [ -n "$part" ] && rm -f "$part"
+    echo "Couldn't save the wake report's counts in $counts, so they go when ears's log next starts again from empty." >&2
+    [ "$1" = wake-save ] && exit 1
+    exit 0
+  fi
+  [ "$1" = wake-save ] && echo "Saved the wake report's counts up to now in $counts: $(cut -d ' ' -f 1 "$counts" | sort -u | wc -l) days, numbers only."
   exit 0
 fi
 
@@ -872,9 +1043,11 @@ if [ "$1" = start ]; then
       export MIC_CARD_CHANNELS="$EARS_MIC_CHANNELS"
       with_card="taking channel $EARS_MIC_CHANNEL of its $EARS_MIC_CHANNELS, $with_card"
     fi
+    bash host/ears.sh wake-save > /dev/null
     echo "Starting ears with sound card $number's microphone, $with_card..."
     MIC_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" exec docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml "${voice_file[@]}" up -d --build --wait "${services[@]}"
   fi
+  bash host/ears.sh wake-save > /dev/null
   echo "Starting ears$without_card..."
   if [ ${#voice_file[@]} -gt 0 ]; then
     exec docker compose -f docker-compose.yaml "${voice_file[@]}" up -d --build --wait "${services[@]}"
