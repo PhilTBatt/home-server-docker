@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createHash, createHmac } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { badStoreMessage, browserWords, createLoginSessions, deviceWords, labelFor, mostSessions, readSessions, saveAtomically, seenWriteMs, sessionKey, sessionLifeMs, SessionsNotSaved, type Save, type SessionFacts } from "./sessions.js";
+import { badStoreMessage, browserWords, createLoginSessions, deviceWords, fingerprintLabel, labelFor, mostSessions, readSessions, readStore, saveAtomically, tokenChangedMessage, tokenFingerprint, seenWriteMs, sessionKey, sessionLifeMs, SessionsNotSaved, type Save, type SessionFacts } from "./sessions.js";
 
 const day = 24 * 60 * 60 * 1000;
 const start = Date.parse("2026-11-28T12:00:00.000Z");
@@ -220,6 +221,92 @@ for (const [label, content] of badFiles) {
 test("a good file reads, and a session from it is found by its key only", async () => {
   assert.equal(readSessions(JSON.stringify({ version: 1, sessions: [good] }))?.length, 1);
   assert.equal(readSessions(JSON.stringify({ version: 1, sessions: [] }))?.length, 0);
+});
+
+test("the token's fingerprint is an HMAC keyed with the token over a fixed label, never the token or a plain hash of it", () => {
+  const token = "test-token-0123456789abcdef0123456789";
+  assert.equal(fingerprintLabel, "home-hub login sessions v1");
+  assert.equal(tokenFingerprint(token), createHmac("sha256", token).update(fingerprintLabel).digest("hex"));
+  assert.notEqual(tokenFingerprint(token), createHash("sha256").update(token).digest("hex"));
+  assert.notEqual(tokenFingerprint(token), tokenFingerprint(`${token}x`));
+  assert.match(tokenFingerprint(token), /^[0-9a-f]{64}$/);
+});
+
+test("the file's reader takes the token's fingerprint, and refuses one that isn't 64 hex characters", () => {
+  const print = tokenFingerprint("test-token-0123456789abcdef0123456789");
+  assert.deepEqual(readStore(JSON.stringify({ version: 1, token: print, sessions: [good] }))?.fingerprint, print);
+  assert.equal(readStore(JSON.stringify({ version: 1, token: print, sessions: [good] }))?.entries.length, 1);
+  assert.equal(readStore(JSON.stringify({ version: 1, sessions: [good] }))?.fingerprint, null);
+  assert.equal(readSessions(JSON.stringify({ version: 1, token: print, sessions: [good] }))?.length, 1);
+  for (const bad of ["", "x", print.slice(1), `${print}0`, print.toUpperCase(), 7, null, [print], { print }]) {
+    assert.equal(readStore(JSON.stringify({ version: 1, token: bad, sessions: [good] })), null, JSON.stringify(bad));
+    assert.equal(readSessions(JSON.stringify({ version: 1, token: bad, sessions: [good] })), null, JSON.stringify(bad));
+  }
+});
+
+test("a store given the hub's token drops every session when the file's fingerprint differs or is missing, saves the empty file at mode 600 and logs a count only", async () => {
+  const dir = await folder();
+  const file = join(dir, "sessions.json");
+  const logs: { facts: SessionFacts; message: string }[] = [];
+  const log = (facts: SessionFacts, message: string) => void logs.push({ facts, message });
+  const tokens = ["first-token-0123456789abcdef0123456789", "second-token-0123456789abcdef012345678"];
+  const first = createLoginSessions({ file, now: () => start, log, token: tokens[0] });
+  const one = await first.create(agents[0][0]);
+  const two = await first.create(agents[1][0]);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).token, tokenFingerprint(tokens[0]));
+  logs.length = 0;
+
+  const same = createLoginSessions({ file, now: () => start, log, token: tokens[0] });
+  assert.equal((await same.list(null)).length, 2);
+  assert.equal(logs.length, 0);
+
+  const changed = createLoginSessions({ file, now: () => start, log, token: tokens[1] });
+  assert.equal(await changed.keyOf(one), null);
+  assert.equal(await changed.live(two), false);
+  assert.deepEqual(await changed.list(null), []);
+  assert.deepEqual(logs, [{ facts: { event: "token changed", count: 2 }, message: tokenChangedMessage }]);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1, token: tokenFingerprint(tokens[1]), sessions: [] });
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+  assert.deepEqual((await readdir(dir)).sort(), ["sessions.json"]);
+
+  await writeFile(file, JSON.stringify({ version: 1, sessions: [good] }));
+  logs.length = 0;
+  const old = createLoginSessions({ file, now: () => Date.parse(good.lastSeenAt), log, token: tokens[1] });
+  assert.deepEqual(await old.list(null), []);
+  assert.deepEqual(logs.map((entry) => entry.facts), [{ event: "token changed", count: 1 }]);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1, token: tokenFingerprint(tokens[1]), sessions: [] });
+
+  await writeFile(file, JSON.stringify({ version: 1, sessions: [] }));
+  logs.length = 0;
+  const empty = createLoginSessions({ file, now: () => start, log, token: tokens[1] });
+  assert.deepEqual(await empty.list(null), []);
+  assert.equal(logs.length, 0, "an empty file from before has nothing to drop, so nothing is logged");
+  assert.equal(JSON.parse(await readFile(file, "utf8")).token, tokenFingerprint(tokens[1]));
+});
+
+test("when the emptied file can't be saved after a change of token, the old sessions are still refused, then and after the next start", async () => {
+  const dir = await folder();
+  const file = join(dir, "sessions.json");
+  const first = createLoginSessions({ file, now: () => start, token: "first-token-0123456789abcdef0123456789" });
+  const one = await first.create(agents[0][0]);
+  const failing: Save = async () => {
+    throw new Error("disk full");
+  };
+  const changed = createLoginSessions({ file, now: () => start, token: "second-token-0123456789abcdef012345678", save: failing });
+  assert.equal(await changed.keyOf(one), null);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).sessions.length, 1, "the file couldn't be emptied");
+  const next = createLoginSessions({ file, now: () => start, token: "second-token-0123456789abcdef012345678" });
+  assert.equal(await next.keyOf(one), null);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).sessions.length, 0);
+});
+
+test("a store given no token keeps the file as it always was: no fingerprint written, none checked", async () => {
+  const { file, store } = await setUp();
+  const one = await store.create(agents[0][0]);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8"))), ["version", "sessions"]);
+  await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, "utf8")), token: tokenFingerprint("some-other-token-0123456789abcdef0123") }));
+  const again = createLoginSessions({ file, now: () => start });
+  assert.notEqual(await again.keyOf(one), null);
 });
 
 test("a file that can't be read is treated as empty and logged, and a login then can't be saved", async () => {

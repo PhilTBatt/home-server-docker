@@ -18,10 +18,10 @@ import type { SpotifyParts } from "./modules/spotify/routes.js";
 import { jarvisTells, pageSwitchedOff, pairConfirmers } from "./modules/wall/routes.js";
 import { jarvisTakes } from "./modules/talk/routes.js";
 import { sessionsReaders } from "./modules/auth/routes.js";
-import { mkdtemp, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLoginSessions, sessionKey } from "./modules/auth/sessions.js";
+import { createLoginSessions, sessionKey, tokenFingerprint } from "./modules/auth/sessions.js";
 import type { Devices, DevicesPage } from "./modules/devices/devices.js";
 import type { Explorer, ExplorerPage } from "./modules/explorer/explorer.js";
 import { createNextStore } from "./modules/projects/next.js";
@@ -1914,6 +1914,64 @@ test("logins per device on: the API's own logs never hold the token, a session c
   assert.deepEqual(events.map((one) => one.event), ["login", "removed", "login"]);
   for (const one of events) assert.deepEqual(Object.keys(one).sort(), ["count", "event", "id"]);
   for (const secret of ["test-token", value, sessionKey(value), "Pixel"]) assert.equal(all.includes(secret), false, secret);
+});
+
+test("logins per device on: changing API_TOKEN ends every login made with the old one and empties the file, and the same token keeps them", async () => {
+  const { Writable } = await import("node:stream");
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-sessions-"));
+  const file = join(dir, "sessions.json");
+  const lines: string[] = [];
+  const stream = new Writable({ write(chunk, _encoding, done) { lines.push(String(chunk)); done(); } });
+  const first = "first-token-0123456789abcdef0123456789";
+  const second = "second-token-0123456789abcdef012345678";
+  const on = { guard: false, sessions: true };
+  const before = await buildRealApp({ logger: false, config: { ...config, apiToken: first, login: on }, sessionsFile: file });
+  const login = await before.inject({ method: "POST", url: "/auth/login", payload: { token: first } });
+  const value = login.cookies.find((one) => one.name === "hub_session")?.value ?? "";
+  assert.equal((await before.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 200);
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  assert.deepEqual(Object.keys(saved), ["version", "token", "sessions"]);
+  assert.equal(saved.token, tokenFingerprint(first));
+  assert.match(saved.token, /^[0-9a-f]{64}$/);
+  assert.equal(saved.sessions.length, 1);
+  assert.equal((await readFile(file, "utf8")).includes(first), false);
+
+  const same = await buildRealApp({ logger: { stream } as unknown as boolean, config: { ...config, apiToken: first, login: on }, sessionsFile: file });
+  assert.equal((await same.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 200, "a restart with the same token keeps the login");
+  assert.equal(JSON.parse(await readFile(file, "utf8")).sessions.length, 1);
+  assert.deepEqual(lines.map((line) => JSON.parse(line)).filter((line) => line.session !== undefined), []);
+
+  const changed = await buildRealApp({ logger: { stream } as unknown as boolean, config: { ...config, apiToken: second, login: on }, sessionsFile: file });
+  const refused = await changed.inject({ method: "GET", url: "/health", cookies: { hub_session: value } });
+  assert.equal(refused.statusCode, 401, "the old login is refused once the token has changed");
+  assert.equal(refused.cookies.find((one) => one.name === "hub_session")?.value, "");
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1, token: tokenFingerprint(second), sessions: [] });
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+  const events = lines.map((line) => JSON.parse(line)).filter((line) => line.session !== undefined);
+  assert.deepEqual(events.map((line) => [line.level, line.session]), [[40, { event: "token changed", count: 1 }]]);
+  for (const secret of [first, second, value, sessionKey(value), tokenFingerprint(first), tokenFingerprint(second)]) assert.equal(lines.join("").includes(secret), false);
+  assert.equal((await changed.inject({ method: "GET", url: "/health", headers: { authorization: `Bearer ${second}` } })).statusCode, 200);
+  const again = await changed.inject({ method: "POST", url: "/auth/login", payload: { token: second } });
+  const fresh = again.cookies.find((one) => one.name === "hub_session")?.value ?? "";
+  assert.equal((await changed.inject({ method: "GET", url: "/health", cookies: { hub_session: fresh } })).statusCode, 200);
+
+  const back = await buildRealApp({ logger: false, config: { ...config, apiToken: first, login: on }, sessionsFile: file });
+  assert.equal((await back.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 401, "going back to the old token doesn't bring the old login back");
+  assert.equal((await back.inject({ method: "GET", url: "/health", cookies: { hub_session: fresh } })).statusCode, 401);
+});
+
+test("logins per device on: a sessions file from before the token's fingerprint was kept is emptied once, and an empty one is only stamped", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hub-app-sessions-"));
+  const file = join(dir, "sessions.json");
+  const real = "B".repeat(43);
+  const on = { guard: false, sessions: true };
+  await writeFile(file, JSON.stringify({ version: 1, sessions: [{ key: sessionKey(real), label: "Android phone \u00b7 Chrome", createdAt: "2026-11-28T10:00:00.000Z", lastSeenAt: new Date().toISOString() }] }));
+  const app = await buildRealApp({ logger: false, config: { ...config, login: on }, sessionsFile: file });
+  assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: real } })).statusCode, 401);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1, token: tokenFingerprint("test-token"), sessions: [] });
+  const fresh = await sessionCookieFrom(app);
+  const next = await buildRealApp({ logger: false, config: { ...config, login: on }, sessionsFile: file });
+  assert.equal((await next.inject({ method: "GET", url: "/health", cookies: { hub_session: fresh } })).statusCode, 200, "it happens once: logins made after it survive a restart");
 });
 
 test("logins per device on: a refused hub_token cookie is also cleared, with the login cookie's path, and counted once", async () => {

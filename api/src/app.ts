@@ -342,7 +342,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
 
   await app.register(cookie);
   app.decorateRequest("caller", "none");
-  const loginSessions = options.config.login.sessions === true ? (options.loginSessions ?? createLoginSessions({ file: options.sessionsFile, log: (facts, message) => (facts.event === "bad store" || facts.event === "not saved" ? app.log.warn({ session: facts }, message) : app.log.info({ session: facts }, message)) })) : undefined;
+  const loginSessions = options.config.login.sessions === true ? (options.loginSessions ?? createLoginSessions({ file: options.sessionsFile, token: options.config.apiToken, log: (facts, message) => (facts.event === "bad store" || facts.event === "not saved" || facts.event === "token changed" ? app.log.warn({ session: facts }, message) : app.log.info({ session: facts }, message)) })) : undefined;
 
   const guarded = options.config.login.guard;
   const canvasStore = options.config.canvas?.on === true ? (options.canvas ?? createCanvas()) : undefined;

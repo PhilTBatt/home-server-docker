@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { open, readFile, rename, rm } from "node:fs/promises";
 
 export const sessionCookie = "hub_session";
@@ -10,6 +10,8 @@ export const seenWriteMs = 5 * 60 * 1000;
 export const deviceWords = ["Android phone", "iPhone", "iPad", "Windows PC", "Mac", "Linux PC", "Xbox", "TV", "Unknown device"] as const;
 export const browserWords = ["Chrome", "Edge", "Firefox", "Safari", "Samsung Internet", "Fully Kiosk", "Other browser"] as const;
 export const badStoreMessage = "the login sessions file couldn't be used, so every device logs in again";
+export const tokenChangedMessage = "the hub's token isn't the one these logins were made with, so every device logs in again";
+export const fingerprintLabel = "home-hub login sessions v1";
 
 const cookiePattern = /^[A-Za-z0-9_-]{43}$/;
 const keyPattern = /^[0-9a-f]{64}$/;
@@ -17,7 +19,7 @@ export const idPattern = /^[0-9a-f]{12}$/;
 const labels = new Set(deviceWords.flatMap((device) => browserWords.map((browser) => `${device} \u00b7 ${browser}`)));
 
 export type SessionEvent = "login" | "logout" | "expired" | "evicted" | "removed";
-export type SessionFacts = { event: SessionEvent | "bad store" | "not saved"; id?: string; count: number };
+export type SessionFacts = { event: SessionEvent | "bad store" | "not saved" | "token changed"; id?: string; count: number };
 export type SessionView = { id: string; label: string; createdAt: string; lastSeenAt: string; current: boolean };
 export type Removal = "removed" | "unknown" | "ambiguous";
 
@@ -62,6 +64,10 @@ export function sessionKey(cookie: string): string {
   return createHash("sha256").update(cookie).digest("hex");
 }
 
+export function tokenFingerprint(token: string): string {
+  return createHmac("sha256", token).update(fingerprintLabel).digest("hex");
+}
+
 export function sessionId(key: string): string {
   return key.slice(0, 12);
 }
@@ -100,6 +106,10 @@ function timeOf(value: unknown): number | null {
 }
 
 export function readSessions(text: string): Entry[] | null {
+  return readStore(text)?.entries ?? null;
+}
+
+export function readStore(text: string): { entries: Entry[]; fingerprint: string | null } | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -107,6 +117,7 @@ export function readSessions(text: string): Entry[] | null {
     return null;
   }
   if (!isObject(parsed) || parsed.version !== 1 || !Array.isArray(parsed.sessions) || parsed.sessions.length > mostSessions) return null;
+  if (parsed.token !== undefined && (typeof parsed.token !== "string" || !keyPattern.test(parsed.token))) return null;
   const entries: Entry[] = [];
   const seen = new Set<string>();
   for (const value of parsed.sessions) {
@@ -118,14 +129,15 @@ export function readSessions(text: string): Entry[] | null {
     seen.add(key);
     entries.push({ key, label, createdAt, lastSeenAt, savedSeenAt: lastSeenAt, triedSeenAt: lastSeenAt });
   }
-  return entries;
+  return { entries, fingerprint: typeof parsed.token === "string" ? parsed.token : null };
 }
 
-export function createLoginSessions(options: { file?: string; now?: () => number; log?: (facts: SessionFacts, message: string) => void; save?: Save } = {}): LoginSessions {
+export function createLoginSessions(options: { file?: string; now?: () => number; log?: (facts: SessionFacts, message: string) => void; save?: Save; token?: string } = {}): LoginSessions {
   const file = options.file ?? defaultSessionsFile;
   const now = options.now ?? (() => Date.now());
   const log = options.log ?? (() => {});
   const save = options.save ?? saveAtomically;
+  const fingerprint = options.token === undefined || options.token === "" ? undefined : tokenFingerprint(options.token);
   const entries = new Map<string, Entry>();
   let loading: Promise<void> | undefined;
   let saving: Promise<void> = Promise.resolve();
@@ -140,12 +152,17 @@ export function createLoginSessions(options: { file?: string; now?: () => number
         log({ event: "bad store", count: 0 }, badStoreMessage);
         return;
       }
-      const read = readSessions(text);
+      const read = readStore(text);
       if (read === null) {
         log({ event: "bad store", count: 0 }, badStoreMessage);
         return;
       }
-      for (const entry of read) entries.set(entry.key, entry);
+      if (fingerprint !== undefined && read.fingerprint !== fingerprint) {
+        if (read.entries.length > 0) log({ event: "token changed", count: read.entries.length }, tokenChangedMessage);
+        await write().catch(() => undefined);
+        return;
+      }
+      for (const entry of read.entries) entries.set(entry.key, entry);
       sweep();
     })();
     return loading;
@@ -183,7 +200,7 @@ export function createLoginSessions(options: { file?: string; now?: () => number
   function write(): Promise<void> {
     const shown = [...entries.values()].map((entry) => ({ key: entry.key, label: entry.label, createdAt: new Date(entry.createdAt).toISOString(), lastSeenAt: new Date(entry.lastSeenAt).toISOString() }));
     const marks = [...entries.values()].map((entry) => [entry, entry.lastSeenAt] as const);
-    const text = `${JSON.stringify({ version: 1, sessions: shown }, null, 2)}\n`;
+    const text = `${JSON.stringify({ version: 1, ...(fingerprint === undefined ? {} : { token: fingerprint }), sessions: shown }, null, 2)}\n`;
     const next = saving.then(async () => {
       try {
         await save(file, text);
