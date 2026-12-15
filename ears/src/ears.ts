@@ -11,14 +11,14 @@ export type HeardVoice = { who: string | null; owner: boolean; score: number | n
 
 export type LastRecording = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: HeardVoice };
 
-export type WakeCheck = { speechMs: number; runMs: number };
+export type WakeCheck = { speechMs: number; runMs: number; cutIn?: true };
 
 export type WakeFacts = { id: number; check: WakeCheck | null; score: number | null; night: boolean; words: boolean; marked: boolean };
 
 export const wakesKept = 8;
 
 export function falseWakeLine(facts: WakeFacts): string {
-  return `Marked as a false wake afterwards: it had led to ${facts.words ? "words" : "nothing"}, ${facts.check === null ? "unchecked by the noise check" : `with ${Math.round(facts.check.runMs)} ms of speech in one run in its last second`}, ${facts.score === null ? "no voice score" : `voice score ${facts.score.toFixed(2)}`}${facts.night ? ", let through by the night rule" : ""}.`;
+  return `Marked as a false wake afterwards: it had led to ${facts.words ? "words" : "nothing"}, ${facts.check === null ? "unchecked by the noise check" : facts.check.cutIn === true ? "checked as a cut-in" : `with ${Math.round(facts.check.runMs)} ms of speech in one run in its last second`}, ${facts.score === null ? "no voice score" : `voice score ${facts.score.toFixed(2)}`}${facts.night ? ", let through by the night rule" : ""}.`;
 }
 
 export type VoiceGate = { check: VoiceCheck; mode: "observe" | "require"; threshold: number; limitMs?: number; quietLog?: boolean; night?: () => boolean };

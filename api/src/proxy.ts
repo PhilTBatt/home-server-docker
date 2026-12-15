@@ -5,6 +5,7 @@ export const proxyFreshMs = 5_000;
 export const proxyLookupMs = 1_000;
 export const proxyWarnMs = 60_000;
 export const proxyStuckMs = 60_000;
+export const proxyMostUnanswered = 2;
 export const forwardedHeaders = ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"] as const;
 export const proxyFound = "the proxy's address was looked up";
 export const proxyNotFound = "TRUSTED_PROXY's name has no address, so nothing is trusted as the proxy: with LOGIN_GUARD on, logins are refused as plain http until it has one";
@@ -41,6 +42,7 @@ export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; 
   let warnedAt: number | null = null;
   let unsettled: Promise<void> = Promise.resolve();
   let unsettledFrom: { at: number } | null = null;
+  let unanswered = 0;
   let givenUp = 0;
 
   async function look(): Promise<void> {
@@ -51,14 +53,16 @@ export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; 
         timer = setTimeout(() => reject(new Error("too slow")), waitMs);
         timer.unref();
       });
-      if (unsettledFrom !== null && now() - unsettledFrom.at >= proxyStuckMs) {
+      if (unsettledFrom !== null && now() - unsettledFrom.at >= proxyStuckMs && unanswered < proxyMostUnanswered) {
         givenUp++;
         log("warn", { givenUp }, proxyGivenUp);
       } else await Promise.race([unsettled, late]);
       const answer = find(options.name);
+      unanswered++;
       const asked = { at: now() };
       unsettledFrom = asked;
       const settle = () => {
+        unanswered--;
         if (unsettledFrom === asked) unsettledFrom = null;
       };
       unsettled = answer.then(settle, settle);

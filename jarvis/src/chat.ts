@@ -1271,7 +1271,7 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
       return "go";
     }
   }
-  const wakeWord = deps.wakeWhy !== undefined && state.questions === null && state.lockdownAsked === null ? wakeWordIn(sent.heard.text) : null;
+  const wakeWord = deps.wakeWhy !== undefined && state.questions === null && state.lockdownAsked === null ? wakeWordIn(sent.heard.text, { onWake: sent.heard.wake === true, asked: /\?\s*$/.test(state.lastSaid ?? "") }) : null;
   if (wakeWord !== null && deps.wakeWhy !== undefined && (deps.voices === undefined || voice === undefined || voice.owner)) {
     counted(sent.heard, state);
     state.turn++;

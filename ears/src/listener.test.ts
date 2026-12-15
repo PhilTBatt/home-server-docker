@@ -1915,10 +1915,61 @@ test("with cut-ins checked, a wake word while Jarvis speaks goes through the noi
   await until(() => started.length === 1);
   assert.deepEqual(checked(lines).map((one) => [one.what, one.verdict]), [["cut-in", "a noise"], ["cut-in", "spoken"]]);
   assert.deepEqual(lines.slice(-2), ["Heard the wake word. The room's background is 20, so speech is anything above 300.", "It came while Jarvis was speaking, so it cuts in."]);
+  assert.equal(listener.checked()?.cutIn, true, "a checked cut-in's figures are marked as a cut-in's, so a later mark says so and the wake report, which never counts a cut-in among its runs, moves no run for it");
   const stopped = await taps[0].stop("asked to stop");
   assert.equal(stopped.sound.length, 0, "none of the sound ears kept while he spoke is in the recording");
   listener.release("aa");
   await listener.close();
+});
+
+test("whether a checked wake word was a cut-in is decided once, when it came, for both its Checked line and the figures kept for a later mark, even if Jarvis stops or starts speaking while it's checked", { timeout: 5_000 }, async () => {
+  const gated = () => {
+    const base = speechChecker();
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const check = (): Detector => {
+      const detector = base.check();
+      return { frame: async (heard) => (await gate, detector.frame(heard)) };
+    };
+    return { check, open: () => open(), made: () => base.made() };
+  };
+  const stops = gated();
+  const a = setUp({ check: stops.check, interrupt: "wake", interruptCheck: true, gapMs: 1 });
+  a.listener.waiting();
+  await a.connected(1);
+  a.streams[0].onSound(a.sound(20, 15));
+  a.listener.hold("aa");
+  a.streams[0].onSound(a.sound(20, 13));
+  a.streams[0].onSound(a.sound(77, 8));
+  a.detectors[0].detect();
+  await until(() => stops.made() === 1);
+  a.listener.release("aa");
+  stops.open();
+  await until(() => a.started.length === 1);
+  assert.deepEqual(checked(a.lines).map((one) => [one.what, one.verdict]), [["cut-in", "spoken"]]);
+  assert.ok(!a.lines.includes("It came while Jarvis was speaking, so it cuts in."), "he had stopped by the time it was taken");
+  const cut = a.listener.checked();
+  assert.deepEqual([cut?.cutIn, Math.round(cut?.runMs ?? -1)], [true, checked(a.lines)[0].runMs], "its figures are kept as a cut-in's, as its line says, so marking it moves no other wake's run");
+  a.earsState.state = "idle";
+  await a.listener.close();
+  const starts = gated();
+  const b = setUp({ check: starts.check, interrupt: "wake", interruptCheck: true, gapMs: 1 });
+  b.listener.waiting();
+  await b.connected(1);
+  b.streams[0].onSound(b.sound(20, 10));
+  b.streams[0].onSound(b.sound(77, 15));
+  b.detectors[0].detect();
+  await until(() => starts.made() === 1);
+  b.listener.hold("bb");
+  starts.open();
+  await until(() => b.started.length === 1);
+  assert.deepEqual(checked(b.lines).map((one) => [one.what, one.verdict]), [["wake word", "spoken"]]);
+  assert.ok(b.lines.includes("It came while Jarvis was speaking, so it cuts in."), "he had started by the time it was taken");
+  const woke = b.listener.checked();
+  assert.deepEqual([woke?.cutIn, Math.round(woke?.runMs ?? -1)], [undefined, checked(b.lines)[0].runMs], "and a wake word's figures are kept as a wake word's, so its mark still takes its run out of the real ones");
+  b.earsState.state = "idle";
+  b.listener.release("bb");
+  await b.listener.close();
 });
 
 test("with cut-ins checked, a wake word just after Jarvis stops is checked on sound that has his voice in it, and its recording still starts after his voice", { timeout: 5_000 }, async () => {

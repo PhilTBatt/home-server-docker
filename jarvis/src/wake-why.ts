@@ -13,7 +13,8 @@ export const mostHeardChars = 300;
 
 export const wakeWhatWords = ["what set you off", "what woke you", "what woke you up", "what made you wake up", "why did you wake up", "why did you wake", "what triggered you", "why did you start listening"];
 export const wakeHeardWords = ["what did you hear", "what did you hear then", "what did whisper hear", "what did you think you heard"];
-export const notMeWords = ["that wasn't me", "that was not me", "that wasn't me that was the tv", "that was the tv", "that was the telly", "that was the television", "that was just the tv", "it wasn't me", "i didn't call you", "i didn't say your name", "nobody called you"];
+export const notMeWords = ["that wasn't me", "that was not me", "that wasn't me that was the tv", "that was the tv", "that was the telly", "that was the television", "that was just the tv", "it wasn't me", "i didn't call you", "i didn't say your name"];
+export const notMeOnlyOnWakeWords = ["it wasn't me"];
 
 export const wakeNothingSay = "I haven't woken before this since the chat started, so there's nothing to tell.";
 export const wakeUnjudgedSay = "I couldn't tell it was you, so I've done nothing. Say it again, a bit longer.";
@@ -26,12 +27,13 @@ export const notMeNote = "you said that wasn't you, so the last thing I heard an
 export const phoneNotMeNote = "the phone's button said the last wake wasn't you";
 export const heardNothingSay = "Nothing came out as words that time.";
 
-export function wakeWordIn(said: string): WakeWord | null {
+export function wakeWordIn(said: string, heard: { onWake: boolean; asked: boolean } = { onWake: true, asked: false }): WakeWord | null {
   const words = requestIn(said);
   if (wakeWhatWords.includes(words)) return "what";
   if (wakeHeardWords.includes(words)) return "heard";
-  if (!/\?\s*$/.test(said) && notMeWords.includes(words)) return "not me";
-  return null;
+  if (/\?\s*$/.test(said) || !notMeWords.includes(words)) return null;
+  if (heard.onWake) return "not me";
+  return heard.asked || notMeOnlyOnWakeWords.includes(words) ? null : "not me";
 }
 
 export function notMeFailedSay(why: string): string {

@@ -102,7 +102,7 @@ export type Listener = {
   follow<T>(withinMs: number, start: () => T): T | { ok: false; error: string };
   press<T extends { ok: boolean; error?: string }>(start: () => T): T | { ok: false; error: string };
   close(): Promise<void>;
-  checked(): { speechMs: number; runMs: number } | null;
+  checked(): { speechMs: number; runMs: number; cutIn?: true } | null;
 };
 
 export const stillSpeaking = "a Jarvis chat is still speaking, so ears can't listen for a follow-up yet";
@@ -204,7 +204,7 @@ export function createListener(deps: ListenerDeps): Listener {
   let micProblem: string | null = null;
   let reopens = 0;
   let checking = false;
-  let wakeCheck: { speechMs: number; runMs: number } | null = null;
+  let wakeCheck: { speechMs: number; runMs: number; cutIn?: true } | null = null;
   let voiceAt = -Infinity;
   let levels: number[] = [];
   let pendingWake: { before: Uint8Array; since: Uint8Array; background: number } | null = null;
@@ -294,7 +294,7 @@ export function createListener(deps: ListenerDeps): Listener {
     const kept = lately.all();
     return soundAround(kept.subarray(Math.min(kept.length, Math.max(0, cleanFrom - (heardBytes - kept.length)))), heardBytes, woke, keepBefore);
   };
-  const takeWake = (cutIn: boolean, woke: number, late: number, check: { speechMs: number; runMs: number } | null = null) => {
+  const takeWake = (cutIn: boolean, woke: number, late: number, check: { speechMs: number; runMs: number; cutIn?: true } | null = null) => {
     wakeCheck = check;
     const background = backgroundLevel(levels);
     const sound = cutIn ? { before: new Uint8Array(0), since: new Uint8Array(0) } : keptFrom(woke);
@@ -374,7 +374,7 @@ export function createListener(deps: ListenerDeps): Listener {
         deps.log("Heard the wake word, but listening had paused while it was checked, so it was ignored.");
         return;
       }
-      takeWake(held(), woke, late, heard);
+      takeWake(held(), woke, late, heard === null ? null : cutIn ? { ...heard, cutIn: true } : heard);
     });
   };
   const onSpeech = (background: number) => {

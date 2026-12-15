@@ -481,7 +481,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     /^Recording stopped after .*, so it wasn.t sent to Whisper\.$/ && checked { add("false run", checkedRun) }
     /^Turned into text in / && checked { add("real run", checkedRun); wordsNow = 1 }
     /^Not turned into text: Whisper heard only sounds, / && wordsNow { held["real run"]--; add("false run", checkedRun); wordsNow = 0 }
-    /^Marked as a false wake afterwards: it had led to (words|nothing), (with [0-9]+ ms of speech in one run in its last second|unchecked by the noise check), (voice score -?[0-9.]+|no voice score)(, let through by the night rule)?\.$/ {
+    /^Marked as a false wake afterwards: it had led to (words|nothing), (with [0-9]+ ms of speech in one run in its last second|unchecked by the noise check|checked as a cut-in), (voice score -?[0-9.]+|no voice score)(, let through by the night rule)?\.$/ {
       marked++
       if (/ it had led to words, with [0-9]+ ms /) { value = $0; sub(/^.* it had led to words, with /, "", value); sub(/ ms .*$/, "", value); add("marked run", value + 0) }
       if (/, voice score -?[0-9.]+, let through by the night rule\.$/) { value = $0; sub(/^.*, voice score /, "", value); sub(/, let through .*$/, "", value); add("night marked", value + 0) }

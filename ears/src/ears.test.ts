@@ -1648,7 +1648,8 @@ test("marking a wake false logs one line of numbers and fixed words, once, and o
   assert.equal(ears.markFalse(second + 5), "unknown");
   assert.equal(lines.length, before + 2);
   assert.equal(falseWakeLine({ id: 3, check: { speechMs: 0, runMs: 0 }, score: null, night: false, words: true, marked: false }), "Marked as a false wake afterwards: it had led to words, with 0 ms of speech in one run in its last second, no voice score.");
-  for (const line of lines.filter((one) => one.startsWith("Marked"))) assert.match(line, /^Marked as a false wake afterwards: it had led to (words|nothing), (with \d+ ms of speech in one run in its last second|unchecked by the noise check), (voice score -?\d\.\d\d|no voice score)(, let through by the night rule)?\.$/);
+  assert.equal(falseWakeLine({ id: 4, check: { speechMs: 672, runMs: 672, cutIn: true }, score: 0.5, night: false, words: true, marked: false }), "Marked as a false wake afterwards: it had led to words, checked as a cut-in, voice score 0.50.", "a checked cut-in's mark says so, and gives no run figure");
+  for (const line of [...lines.filter((one) => one.startsWith("Marked")), falseWakeLine({ id: 4, check: { speechMs: 672, runMs: 672, cutIn: true }, score: null, night: true, words: false, marked: false })]) assert.match(line, /^Marked as a false wake afterwards: it had led to (words|nothing), (with \d+ ms of speech in one run in its last second|unchecked by the noise check|checked as a cut-in), (voice score -?\d\.\d\d|no voice score)(, let through by the night rule)?\.$/);
 });
 
 test("a wake still being recorded can't be marked, and ears keeps only the last few wakes", async () => {

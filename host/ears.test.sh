@@ -2175,10 +2175,29 @@ output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/marked-log.txt" with_fakes wak
 check "a wake marked false afterwards is counted, and one that had passed the noise check and led to words moves from the real ones to the false wakes" "- Marked afterwards as false wakes, by saying \"that wasn't me\" or with the phone's button: 2. 1 of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.
 - Of the wake words counted as spoken: 1 led to words (longest unbroken run a median of 608 ms, 608 to 608); 2 led to nothing said, a false wake (longest unbroken run a median of 400 ms, 288 to 512)." "$(grep -e '^- Marked afterwards as false' -e '^- Of the wake words' <<< "$output")"
 check "and one the night rule had let through as the owner's voice is set against the threshold, by its score" "- Marked afterwards as not you: 1 of the wakes the night rule let through as the owner's voice (scores 0.71 to 0.71, median 0.71). EARS_VOICE_ID_THRESHOLD above 0.71 would have ignored them all at night; check it against your own night scores before raising it." "$(grep '^- Marked afterwards as not you' <<< "$output")"
-check "the report reads the mark's line as ears writes it, word for word" "1|1|1|1" "$(grep -cF 'return `Marked as a false wake afterwards: it had led to ${facts.words ? "words" : "nothing"}, ' "$here/../ears/src/ears.ts")|$(grep -cF '`with ${Math.round(facts.check.runMs)} ms of speech in one run in its last second`' "$here/../ears/src/ears.ts")|$(grep -cF '"unchecked by the noise check"' "$here/../ears/src/ears.ts")|$(grep -cF '`voice score ${facts.score.toFixed(2)}`}${facts.night ? ", let through by the night rule" : ""}.`' "$here/../ears/src/ears.ts")"
+check "the report reads the mark's line as ears writes it, word for word" "1|1|1|1|1" "$(grep -cF 'return `Marked as a false wake afterwards: it had led to ${facts.words ? "words" : "nothing"}, ' "$here/../ears/src/ears.ts")|$(grep -cF '`with ${Math.round(facts.check.runMs)} ms of speech in one run in its last second`' "$here/../ears/src/ears.ts")|$(grep -cF '"unchecked by the noise check"' "$here/../ears/src/ears.ts")|$(grep -cF 'facts.check.cutIn === true ? "checked as a cut-in"' "$here/../ears/src/ears.ts")|$(grep -cF '`voice score ${facts.score.toFixed(2)}`}${facts.night ? ", let through by the night rule" : ""}.`' "$here/../ears/src/ears.ts")"
 grep -v '^Marked as a false wake' "$work/marked-log.txt" > "$work/unmarked-log.txt"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/unmarked-log.txt" with_fakes wake-report)
 check "with nothing marked the report has neither line and counts as before" "0|- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 560 ms, 512 to 608); 1 led to nothing said, a false wake (longest unbroken run a median of 288 ms, 288 to 288)." "$(grep -c 'Marked afterwards' <<< "$output")|$(grep '^- Of the wake words' <<< "$output")"
+{
+  wake_lines 450 1 "Turned into text in 1.2 seconds."
+  wake_lines 600 1 "Turned into text in 1.2 seconds."
+  echo "Checked the cut-in: 450 ms of speech in the 1.5 seconds before it, 450 ms in one run in its last second, so it counts as spoken."
+  echo "Heard the wake word. The room's background is 200, so speech is anything above 600."
+  echo "It came while Jarvis was speaking, so it cuts in."
+  echo "Recording started by the wake word."
+  echo "A Jarvis chat took the wake-word recording."
+  echo "Recording stopped after 3 seconds: it went quiet for 1.5 seconds after you spoke."
+  echo "Turned into text in 1.2 seconds."
+  echo "Marked as a false wake afterwards: it had led to words, checked as a cut-in, no voice score."
+} > "$work/cut-in-marked-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/cut-in-marked-log.txt" with_fakes wake-report)
+check "a cut-in marked false afterwards moves no other wake's run: its mark says checked as a cut-in, with no run figure, and two genuine wakes of 450 and 600 ms both stay real" "1|- Marked afterwards as false wakes, by saying \"that wasn't me\" or with the phone's button: 1. 0 of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.
+- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 525 ms, 450 to 600); 0 led to nothing said, a false wake." "$(grep -cF 'takeWake(held(), woke, late, heard === null ? null : cutIn ? { ...heard, cutIn: true } : heard);' "$here/../ears/src/listener.ts")|$(grep -e '^- Marked afterwards as false' -e '^- Of the wake words' <<< "$output")"
+grep -v '^It came while Jarvis was speaking, so it cuts in\.$' "$work/cut-in-marked-log.txt" > "$work/cut-in-stopped-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/cut-in-stopped-log.txt" with_fakes wake-report)
+check "nor does one checked as a cut-in that Jarvis had stopped speaking by the time it was taken" "- Marked afterwards as false wakes, by saying \"that wasn't me\" or with the phone's button: 1. 0 of them had passed the noise check and led to words, so below they count as false wakes and not as real ones.
+- Of the wake words counted as spoken: 2 led to words (longest unbroken run a median of 525 ms, 450 to 600); 0 led to nothing said, a false wake." "$(grep -e '^- Marked afterwards as false' -e '^- Of the wake words' <<< "$output")"
 {
   wake_lines 700 20 "Turned into text in 1.2 seconds."
   wake_lines 350 1 "Turned into text in 1.2 seconds."

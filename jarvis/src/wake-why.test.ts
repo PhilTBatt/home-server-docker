@@ -6,7 +6,7 @@ import { readConfig } from "./config.js";
 import { wakeDoor, wakeNumbersOf } from "./ears-client.js";
 import { hubDesk, markHeader } from "./phone.js";
 import { switchesOf } from "./switches.js";
-import { heardNothingSay, mostHeardChars, notMeWords, ownWake, sawWake, wakeBefore, wakeHeardSay, wakeHeardWords, wakesKept, wakeWhatSay, wakeWhatWords, wakeWordBefore, wakeWordIn, type Woke } from "./wake-why.js";
+import { heardNothingSay, mostHeardChars, notMeOnlyOnWakeWords, notMeWords, ownWake, sawWake, wakeBefore, wakeHeardSay, wakeHeardWords, wakesKept, wakeWhatSay, wakeWhatWords, wakeWordBefore, wakeWordIn, type Woke } from "./wake-why.js";
 
 const env = { ANTHROPIC_API_KEY: "sk-ant-made-up", JARVIS_LOG: "off", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
 
@@ -25,6 +25,21 @@ test("the three code words are caught whole, with or without Hey Jarvis, and tha
   for (const words of notMeWords) assert.equal(wakeWordIn(`${words[0].toUpperCase()}${words.slice(1)}.`), "not me", words);
   assert.equal(wakeWordIn("That wasn't me?"), null);
   for (const words of ["That wasn't me who left the door open.", "What set the alarm off?", "What did you hear about the trains?", "That was the TV remote I dropped.", ""]) assert.equal(wakeWordIn(words), null, words);
+});
+
+test("that wasn't me in a follow-up after he asked a question is an answer, not a mark; it wasn't me counts only straight after Hey Jarvis; and nobody called you is never one", () => {
+  const onWake = { onWake: true, asked: false };
+  const afterQuestion = { onWake: false, asked: true };
+  const followUp = { onWake: false, asked: false };
+  for (const said of ["No, it wasn't me.", "It wasn't me.", "That wasn't me.", "That was the TV."]) {
+    assert.equal(wakeWordIn(said, afterQuestion), null, said);
+    assert.equal(wakeWordIn(said, { onWake: true, asked: true }), "not me", `${said}: a fresh Hey Jarvis is a code word even after a question`);
+  }
+  assert.deepEqual([wakeWordIn("That wasn't me.", followUp), wakeWordIn("That was the TV.", followUp), wakeWordIn("No, it wasn't me.", followUp), wakeWordIn("It wasn't me.", onWake)], ["not me", "not me", null, "not me"]);
+  assert.deepEqual(notMeOnlyOnWakeWords, ["it wasn't me"]);
+  assert.ok(notMeOnlyOnWakeWords.every((words) => notMeWords.includes(words)));
+  for (const heard of [onWake, afterQuestion, followUp]) assert.equal(wakeWordIn("Nobody called you.", heard), null);
+  assert.deepEqual([wakeWordIn("What set you off?", afterQuestion), wakeWordIn("What did you hear?", afterQuestion)], ["what", "heard"], "the other two aren't answers, so they still count");
 });
 
 const woke = (by: Woke["by"], id: number, at = 0, text: string | null = "words"): Woke => ({ at, by, id, score: null, text });

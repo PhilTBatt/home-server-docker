@@ -68,7 +68,7 @@ function fakeSession(label: string, asked: string[]): AgentSession & { closed: (
         listener.tool?.("mcp__hub__stop_phone_ring", {});
         listener.toolDone?.("mcp__hub__stop_phone_ring", !/and fail/i.test(question));
       }
-      const text = /ladies and gentlemen/i.test(question) ? "[not for me]" : `${label} answer.`;
+      const text = /ladies and gentlemen/i.test(question) ? "[not for me]" : /change the heating/i.test(question) ? "Someone set it to 21. Was that you?" : `${label} answer.`;
       if (/started again/i.test(question)) {
         listener.text?.("Sure, ");
         listener.restart?.();
@@ -2348,6 +2348,34 @@ test("what he heard is said and not noted for Claude, while what set him off is 
   await chat.say("What set you off?");
   await chat.say("And the one after?");
   assert.ok(chat.asked[2].includes("I last woke at"), chat.asked[2]);
+  await chat.end();
+});
+
+test("no, it wasn't me or that wasn't me said in the follow-up to his question is an answer for Claude, and marks and drops nothing, while a fresh Hey Jarvis, that wasn't me still marks", { timeout: 5_000 }, async () => {
+  const time = movingClock();
+  const { ears, calls } = fakeEars();
+  const chat = modeChat({ modes: true, wakeWhy: ears, clock: time.clock, follow: true });
+  await chat.say("Did someone change the heating?");
+  assert.equal(chat.spoken.at(-1), "Someone set it to 21. Was that you?");
+  await chat.sayFollow("No, it wasn't me.");
+  assert.equal(chat.asked.length, 2);
+  assert.ok(chat.asked[1].endsWith("No, it wasn't me."), chat.asked[1]);
+  await chat.say("Did someone change the heating again?");
+  await chat.sayFollow("That wasn't me.");
+  assert.equal(chat.asked.length, 4);
+  assert.ok(chat.asked[3].endsWith("That wasn't me."), chat.asked[3]);
+  assert.deepEqual(calls, [], "no wake is marked");
+  assert.ok(!chat.output().includes(notMeNote), "and nothing is dropped");
+  await chat.sayFollow("It wasn't me.");
+  assert.equal(chat.asked.length, 5, "it wasn't me in a follow-up goes to Claude even when he didn't ask");
+  await chat.say("Nobody called you.");
+  assert.equal(chat.asked.length, 6, "nobody called you is never a code word");
+  await chat.say("Did someone change the heating?");
+  await chat.say("That wasn't me.");
+  assert.equal(chat.asked.length, 7);
+  assert.deepEqual(calls, ["mark 7"], "a fresh wake to say it marks the wake before, even after a question");
+  await chat.say("It wasn't me.");
+  assert.deepEqual(calls, ["mark 7", "mark 7"], "and it wasn't me counts straight after Hey Jarvis");
   await chat.end();
 });
 
