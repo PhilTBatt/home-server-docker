@@ -37,6 +37,7 @@ export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; 
   let looking: Promise<void> | undefined;
   let ignored = 0;
   let warnedAt: number | null = null;
+  let unsettled: Promise<void> = Promise.resolve();
 
   async function look(): Promise<void> {
     let found: string[] = [];
@@ -46,8 +47,12 @@ export function createProxyTrust(options: { name: string; lookup?: ProxyLookup; 
         timer = setTimeout(() => reject(new Error("too slow")), waitMs);
         timer.unref();
       });
+      await Promise.race([unsettled, late]);
       const answer = find(options.name);
-      answer.catch(() => undefined);
+      unsettled = answer.then(
+        () => undefined,
+        () => undefined,
+      );
       found = (await Promise.race([answer, late])).map(plainAddress);
     } catch {
       found = [];

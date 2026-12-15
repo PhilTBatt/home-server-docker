@@ -38,6 +38,6 @@ The strongest case against: it closes the gap most of the time, not all of it. D
 - With it on, pairing a screen is: tap Pair a screen on the phone, wait a few seconds for the code, type it. A screen that loses its cookie shows "Pairing is closed" and what to do until then.
 - The count on the card includes Phil's own screens while they wait on the pairing page, so it's a sign of something only when none of his is waiting.
 - An API restart closes pairing and sets the count to 0.
-- Guest mode and lockdown stop it being opened; they don't close a window already open, which runs out by itself within 5 minutes.
+- Guest mode and lockdown stop it being opened, and close a window already open: while either is on a screen that asks for a code is refused, and the window stays closed when the mode ends. Those modes don't tell other parts of the hub when they start, so the hub closes the window the next time a screen asks or the phone's card looks while one is on; if neither happens before the mode ends, the window runs out by itself within its 5 minutes.
 - Not changed: un-pairing. Every paired screen's cookie holds `WALL_TOKEN` itself and `POST /wall/logout` revokes nothing, so taking one screen's access away still means a new `WALL_TOKEN` and pairing the others again. README now says so in its own bullet.
 - With it off, nothing changes: no new routes, no button, the same answers.

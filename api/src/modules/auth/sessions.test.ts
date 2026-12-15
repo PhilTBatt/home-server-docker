@@ -156,8 +156,9 @@ test("using a session moves its last-seen time in memory, written at most once e
   assert.equal((await store.list(null))[0].lastSeenAt, new Date(start + seenWriteMs - 1).toISOString());
   clock.at = start + seenWriteMs;
   await store.keyOf(cookie);
-  await new Promise((done) => setTimeout(done, 20));
-  assert.equal(await savedSeen(), new Date(start + seenWriteMs).toISOString());
+  const wanted = new Date(start + seenWriteMs).toISOString();
+  for (const until = Date.now() + 10_000; Date.now() < until && (await savedSeen().catch(() => null)) !== wanted; ) await new Promise((done) => setTimeout(done, 5));
+  assert.equal(await savedSeen(), wanted);
   clock.at = start + seenWriteMs + 60_000;
   await store.keyOf(cookie);
   await new Promise((done) => setTimeout(done, 20));

@@ -203,6 +203,39 @@ test("it isn't opened in guest mode or while the hub is locked down, and nothing
   assert.deepEqual(createPairWindow().view(1_000), { open: false, seconds: 0, refused: 0 }, "a new one, as after a restart, starts closed with nothing counted");
 });
 
+test("guest mode or lockdown starting while pairing is open closes it: a screen asking is refused, it stays closed when the mode ends, and a code already shown still pairs", async () => {
+  const guest = await hubWith(windowed);
+  assert.equal((await guest.open()).statusCode, 200);
+  const shown = await guest.ask();
+  assert.equal(shown.statusCode, 200);
+  await guest.modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  const asked = await guest.ask();
+  assert.deepEqual([asked.statusCode, asked.json()], [409, pairingClosed]);
+  assert.equal(asked.headers["set-cookie"], undefined);
+  assert.deepEqual(await guest.state(), { open: false, seconds: 0, refused: 1 });
+  await guest.modes.set({ mode: "normal", until: null, by: "phone" }, new Date());
+  assert.equal((await guest.state()).open, false, "ending guest mode doesn't open it again");
+  assert.equal((await guest.ask()).statusCode, 409);
+  assert.deepEqual(guest.pairingLines().filter((line) => (line as { closed?: boolean }).closed === true), [{ closed: true, why: "guest mode" }]);
+  const confirmed = await guest.app.inject({ method: "POST", url: "/wall/pair/confirm", cookies: phone, payload: { code: shown.json().code } });
+  assert.deepEqual([confirmed.statusCode, confirmed.json()], [200, { paired: true }]);
+  const seen = await hubWith(windowed);
+  assert.equal((await seen.open()).statusCode, 200);
+  await seen.modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  assert.equal((await seen.state()).open, false, "the phone's card shows it closed without a screen having asked");
+  await seen.modes.set({ mode: "normal", until: null, by: "phone" }, new Date());
+  assert.equal((await seen.ask()).statusCode, 409);
+  const locked = await hubWith(windowed);
+  assert.equal((await locked.open()).statusCode, 200);
+  locked.clock.at += 1_000;
+  await locked.lockdown.lock("phone", new Date());
+  const refused = await locked.ask();
+  assert.deepEqual([refused.statusCode, refused.json()], [409, pairingClosed]);
+  assert.equal(refused.headers["set-cookie"], undefined);
+  assert.deepEqual(await locked.state(), { open: false, seconds: 0, refused: 1 });
+  assert.deepEqual(locked.pairingLines().filter((line) => (line as { closed?: boolean }).closed === true), [{ closed: true, why: "locked down" }]);
+});
+
 test("the squatting that filled every slot: with the setting on it fills none, and the owner's screen pairs", async () => {
   const { app, ask, open, state } = await hubWith(windowed);
   for (let i = 0; i < mostPairings; i++) assert.equal((await ask()).statusCode, 409);

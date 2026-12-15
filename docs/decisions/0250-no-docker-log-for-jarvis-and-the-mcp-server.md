@@ -24,12 +24,12 @@ What I read: `docker-compose.yaml` had no `logging:` anywhere, so every service 
 The `jarvis` and `mcp` services in `docker-compose.yaml` each have `logging:` with `driver: none`. Two host tests hold the lines in place.
 
 ## Confidence and the case against
-High that the lines do what Docker's documentation says (no log is kept, and `docker logs` prints nothing), and that a window or a pipe attached to the container still gets everything, since attaching doesn't go through the log driver. Not seen running: there is no Docker engine where this was built, so the steps file has a count-only check for the server.
+High that the lines do what Docker's documentation says (no log is kept, and `docker logs` gives none: an error saying the driver can't be read, or nothing, depending on Docker's version; counting what it prints with its errors thrown away gives 0 either way), and that a window or a pipe attached to the container still gets everything, since attaching doesn't go through the log driver. Not seen running: there is no Docker engine where this was built, so the steps file has a count-only check for the server.
 
-The strongest case against: when Jarvis stops with an error and his `tmux` session has gone, `docker logs` on his container was one more place to look, and now it's empty. His container is removed when he stops (`--rm`), so that place was already gone in nearly every case; his `tmux` scrollback is where to look, while the session lasts.
+The strongest case against: when Jarvis stops with an error and his `tmux` session has gone, `docker logs` on his container was one more place to look, and now it has nothing. His container is removed when he stops (`--rm`), so that place was already gone in nearly every case; his `tmux` scrollback is where to look, while the session lasts.
 
 ## Consequences
-- `docker logs` on Jarvis's container and the MCP server's prints nothing, on purpose.
+- `docker logs` on Jarvis's container and the MCP server's gives no log (an error or nothing, depending on Docker's version), on purpose.
 - `home-hub-jarvis attach`, his `tmux` scrollback, his own logs in `jarvis/data/` and `docker compose logs` for every other service are as before.
 - There's no switch: it's a compose-file change, undone by taking the two lines out of each service. It takes effect the next time each container starts.
 - A new service that prints words needs the same two lines; nothing checks that for services that don't exist yet.

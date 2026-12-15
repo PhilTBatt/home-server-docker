@@ -108,6 +108,7 @@ if [ "${1:-}" = --help ]; then
 fi
 printf '%s\n' "$@" > "$HOME/claude-args.$$"
 env > "$HOME/claude-env.$$"
+tr '\0' '\n' < "/proc/$$/environ" > "$HOME/claude-handed.$$"
 cat > "$HOME/claude-stdin.$$"
 mode=$(cat "$HOME/fake-mode" 2> /dev/null)
 case "$mode" in
@@ -322,7 +323,8 @@ cat > "$work/home/.local/bin/timeout" <<'FAKE'
 printf 'timeout %s\n' "$*" >> "$HOME/command-lines.log"
 PATH="${PATH#*:}" exec timeout "$@"
 FAKE
-chmod +x "$work/bin/env" "$work/home/.local/bin/timeout"
+printf '#!/bin/bash\nprintf '"'"'python3 %%s\\n'"'"' "$*" >> "$HOME/command-lines.log"\nexec %q "$@"\n' "$(command -v python3)" > "$work/home/.local/bin/python3"
+chmod +x "$work/bin/env" "$work/home/.local/bin/timeout" "$work/home/.local/bin/python3"
 out=$(run)
 rm -f "$work/bin/env"
 check_has "a task with a commit makes a patch" "task 201 patch, 1 commit(s), 1 file(s)" "$out"
@@ -350,9 +352,13 @@ check_has "the budget is passed" "5" "$(sed -n '/--max-budget-usd/{n;p}' "$work/
 env_seen=$(cat "$work/home/"claude-env.* | sort -u)
 check_has "the plan's token reaches Claude Code" "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-abcdefghijklmnopqrstuvwxyz" "$env_seen"
 check_has "Claude's own command line is among those recorded" "--print" "$(grep '^timeout ' "$work/home/command-lines.log")"
-check_lacks "the token is never on a command line, where ps would show it: not env's, not timeout's" "sk-ant" "$(cat "$work/home/command-lines.log")"
+check "the command that empties the environment is among those recorded, once a task" "2" "$(grep -c '^env -i ' "$work/home/command-lines.log")"
+check "and so is the one that takes the token in, once a task" "2" "$(grep -c '^python3 -I ' "$work/home/command-lines.log")"
+check_lacks "the token is never on a command line, where ps would show it: not env's, not python3's, not timeout's" "sk-ant" "$(cat "$work/home/command-lines.log")"
 check_lacks "nor Claude's own" "sk-ant" "$args"
 check "Claude Code gets exactly the environment it's given, nothing more" "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC CLAUDE_CODE_OAUTH_TOKEN DISABLE_AUTOUPDATER DISABLE_ERROR_REPORTING DISABLE_TELEMETRY ENABLE_CLAUDEAI_MCP_SERVERS GIT_ASKPASS GIT_TERMINAL_PROMPT HOME LANG PATH SSH_ASKPASS TERM" "$(printf '%s\n' "$env_seen" | sed -n -E 's/^([A-Z_]+)=.*/\1/p' | grep -v -x -e PWD -e SHLVL -e _ -e OLDPWD | sort -u | paste -sd ' ')"
+check "the token it was started with is the file's" "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-abcdefghijklmnopqrstuvwxyz" "$(cat "$work/home/"claude-handed.* | grep '^CLAUDE_CODE_OAUTH_TOKEN=' | sort -u)"
+check "no file holding the token is left behind: in the whole home folder only the token file has it, beside the stand-in Claude Code's own records of what it was handed" "overnight/token" "$(grep -rl 'sk-ant' "$work/home" | sed "s#^$work/home/##" | grep -v -e '^claude-env\.' -e '^claude-handed\.' | sort -u | paste -sd ' ')"
 check_has "with telemetry off" "DISABLE_TELEMETRY=1" "$env_seen"
 check_has "and the non-essential traffic off" "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1" "$env_seen"
 check_lacks "and nothing else from the caller's environment" "OVERNIGHT_ROOT" "$env_seen"
@@ -383,9 +389,20 @@ check_has "a run past its time says so" "task 205 timed-out" "$(run)"
 
 fresh
 queue 215
-out=$(run SHELLOPTS=braceexpand:hashall:interactive-comments SNEAKED_IN=yes)
-check_has "an environment that can't be emptied (a read-only variable bash won't unset) stops the task before Claude Code starts" "task 215 claude-failed" "$out"
-check "and Claude never ran with it" "0" "$(ran_claude)"
+echo "sk-ant-oat01-abcdefghijklmnopqrstuvwxyz" > "$work/home/overnight/token"
+chmod 600 "$work/home/overnight/token"
+out=$(run SHELLOPTS=braceexpand:hashall:interactive-comments SNEAKED_IN=yes 'BASH_FUNC_x%%=() { echo swapped; }' 'odd.name=leak' 'lower_case=leak')
+check_has "a caller's environment holding a read-only variable, an exported function and names bash can't hold still runs the task" "task 215 patch" "$out"
+check "and Claude ran once" "1" "$(ran_claude)"
+check "started with exactly the listed names and nothing else, read from the kernel's own copy: no PWD, SHLVL or _ either" "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC CLAUDE_CODE_OAUTH_TOKEN DISABLE_AUTOUPDATER DISABLE_ERROR_REPORTING DISABLE_TELEMETRY ENABLE_CLAUDEAI_MCP_SERVERS GIT_ASKPASS GIT_TERMINAL_PROMPT HOME LANG PATH SSH_ASKPASS TERM" "$(cat "$work/home/"claude-handed.* | sed 's/=.*//' | sort -u | paste -sd ' ')"
+check_lacks "so the exported function never reaches it" "BASH_FUNC" "$(cat "$work/home/"claude-handed.*)"
+check_lacks "nor its body" "swapped" "$(cat "$work/home/"claude-handed.*)"
+check_lacks "nor the oddly named entry" "leak" "$(cat "$work/home/"claude-handed.*)"
+check_lacks "nor the caller's other variables" "SNEAKED_IN" "$(cat "$work/home/"claude-handed.*)"
+fresh
+queue 216
+run CLAUDE_CONFIG_DIR="$work/home/config" > /dev/null
+check "CLAUDE_CONFIG_DIR, when the caller has one, is the only name added, and with no token file there's no token name" "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC CLAUDE_CONFIG_DIR DISABLE_AUTOUPDATER DISABLE_ERROR_REPORTING DISABLE_TELEMETRY ENABLE_CLAUDEAI_MCP_SERVERS GIT_ASKPASS GIT_TERMINAL_PROMPT HOME LANG PATH SSH_ASKPASS TERM" "$(cat "$work/home/"claude-handed.* | sed 's/=.*//' | sort -u | paste -sd ' ')"
 fresh
 queue 206
 echo invisible > "$work/home/fake-mode"

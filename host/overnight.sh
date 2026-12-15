@@ -306,16 +306,15 @@ for name in "${tasks[@]}"; do
     tail -n +2 "$file" > "$out/prompt.txt"
     claude_env=(HOME="$HOME" PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 TERM=dumb DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 ENABLE_CLAUDEAI_MCP_SERVERS=false GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false)
     [ -n "${CLAUDE_CONFIG_DIR:-}" ] && claude_env+=(CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR")
-    [ -n "$token" ] && claude_env+=(CLAUDE_CODE_OAUTH_TOKEN="$token")
     claude_run=(timeout --kill-after=60 $((task_minutes * 60)) "$claude" --print --output-format json --permission-mode dontAsk --setting-sources "" --strict-mcp-config --allowedTools "${allowed[@]}" --disallowedTools "${denied[@]}" --append-system-prompt "$rules" --max-budget-usd "$budget")
-    (
-      cd "$work/repo" || exit 125
-      exec < "$out/prompt.txt" > "$out/claude.json" 2> /dev/null || exit 125
-      while IFS= read -r each; do unset "$each"; done < <(compgen -e)
-      [ -z "$(compgen -e)" ] || exit 125
-      export "${claude_env[@]}"
-      exec "${claude_run[@]}"
-    )
+    (cd "$work/repo" && env -i "${claude_env[@]}" python3 -I -c '
+import os, sys
+handed = dict(os.environ)
+with os.fdopen(3) as given:
+    token = given.readline().strip()
+if token:
+    handed["CLAUDE_CODE_OAUTH_TOKEN"] = token
+os.execvpe(sys.argv[1], sys.argv[1:], handed)' "${claude_run[@]}" < "$out/prompt.txt" > "$out/claude.json" 2> /dev/null 3<<< "$token")
     claude_exit=$?
     turns=$(json_field "$out/claude.json" num_turns)
     cost=$(json_field "$out/claude.json" total_cost_usd)

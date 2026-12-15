@@ -16,7 +16,7 @@ import { toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
  */
 
 export const talkRate = 16_000;
-export const holdArmMs = 350;
+export const holdArmMs = 600;
 export const holdSlidePx = 48;
 export const talkLeastMs = 400;
 export const talkMostMs = 30_000;
@@ -368,30 +368,35 @@ export function browserTalkSound() {
       const sound = await ready();
       const stream = await open();
       allowed = true;
-      const source = sound.createMediaStreamSource(stream);
-      const node = new AudioWorkletNode(sound, "talk-recorder");
-      const mute = sound.createGain();
-      mute.gain.value = 0;
-      /** @type {Float32Array[]} */
-      const chunks = [];
-      node.port.onmessage = (event) => void chunks.push(event.data);
-      source.connect(node);
-      node.connect(mute);
-      mute.connect(sound.destination);
-      const close = () => {
-        node.port.onmessage = null;
-        source.disconnect();
-        node.disconnect();
-        mute.disconnect();
+      try {
+        const source = sound.createMediaStreamSource(stream);
+        const node = new AudioWorkletNode(sound, "talk-recorder");
+        const mute = sound.createGain();
+        mute.gain.value = 0;
+        /** @type {Float32Array[]} */
+        const chunks = [];
+        node.port.onmessage = (event) => void chunks.push(event.data);
+        source.connect(node);
+        node.connect(mute);
+        mute.connect(sound.destination);
+        const close = () => {
+          node.port.onmessage = null;
+          source.disconnect();
+          node.disconnect();
+          mute.disconnect();
+          for (const track of stream.getTracks()) track.stop();
+        };
+        return {
+          stop() {
+            close();
+            return chunks.length === 0 ? null : toPcm16(chunks, sound.sampleRate, talkRate);
+          },
+          drop: close,
+        };
+      } catch (error) {
         for (const track of stream.getTracks()) track.stop();
-      };
-      return {
-        stop() {
-          close();
-          return chunks.length === 0 ? null : toPcm16(chunks, sound.sampleRate, talkRate);
-        },
-        drop: close,
-      };
+        throw error;
+      }
     },
     async play(wav) {
       const sound = await ready();

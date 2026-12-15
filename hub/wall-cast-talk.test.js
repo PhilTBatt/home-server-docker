@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { cantAnswerHere, freshTalk, gaveUp, holdArmMs, holdSlidePx, micFailed, micRefused, micWords, noAnswer, notChecked, notReached, notSent, readTalkView, saidUpTo, sentencesOf, startCastTalk, talkAddress, talkGiveUpMs, talkKeptMs, talkLeastMs, talkMarginMs, talkMostMs, talkOffered, talkOver, talkPollMs, talkRate, talkReadMs, talkStep } from "./wall-cast-talk.js";
+import { browserTalkSound, cantAnswerHere, freshTalk, gaveUp, holdArmMs, holdSlidePx, micFailed, micRefused, micWords, noAnswer, notChecked, notReached, notSent, readTalkView, saidUpTo, sentencesOf, startCastTalk, talkAddress, talkGiveUpMs, talkKeptMs, talkLeastMs, talkMarginMs, talkMostMs, talkOffered, talkOver, talkPollMs, talkRate, talkReadMs, talkStep } from "./wall-cast-talk.js";
 import { captionFor, poseFor } from "./wall-logic.js";
 
 const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
@@ -183,6 +183,8 @@ test("a tap or a short touch records nothing and sends nothing", async () => {
   const { talk, did, asks, pass } = rig();
   talk.down({ x: 10, y: 10 });
   await pass(holdArmMs - 1);
+  assert.equal(holdArmMs, 600, "long enough that a resting finger or a slow tap isn't a hold");
+  assert.equal(talk.shown().hold, "arming");
   talk.up();
   await pass(5_000);
   assert.deepEqual(did, []);
@@ -436,4 +438,119 @@ test("the recording goes only by fetch to the hub's own API: no form, beacon, so
   assert.doesNotMatch(own, /sendBeacon|<form|WebSocket|EventSource|https?:\/\/|innerHTML/);
   assert.doesNotMatch(own, /refused\(/, "a refused post is never taken as the wall's own login ending");
   assert.match(own, /deps\.ask\(talkAddress, \{ method: "POST", headers: \{ "Content-Type": "application\/octet-stream" \}, body: pcm\.buffer \}\)/);
+});
+
+/**
+ * @param {{ breaks?: "source" | "node" | "gain" | "connect" }} options
+ */
+function standInBrowser(options = {}) {
+  /** @type {{ stopped: number }[]} */
+  const tracks = [];
+  /** @type {{ port: { onmessage: ((event: { data: Float32Array }) => void) | null } }[]} */
+  const nodes = [];
+  let opened = 0;
+  let disconnected = 0;
+  const part = (/** @type {boolean} */ breaks) => ({
+    connect() {
+      if (breaks) throw new Error("no connection");
+    },
+    disconnect() {
+      disconnected++;
+    },
+  });
+  const kept = { navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"), AudioContext: Object.getOwnPropertyDescriptor(globalThis, "AudioContext"), AudioWorkletNode: Object.getOwnPropertyDescriptor(globalThis, "AudioWorkletNode") };
+  class Context {
+    sampleRate = 16_000;
+    destination = {};
+    audioWorklet = { addModule: async () => {} };
+    async resume() {}
+    createMediaStreamSource() {
+      if (options.breaks === "source") throw new Error("no source");
+      return part(options.breaks === "connect");
+    }
+    createGain() {
+      if (options.breaks === "gain") throw new Error("no gain");
+      return { ...part(false), gain: { value: 1 } };
+    }
+  }
+  class Node {
+    port = { onmessage: /** @type {((event: { data: Float32Array }) => void) | null} */ (null) };
+    constructor() {
+      if (options.breaks === "node") throw new Error("no worklet");
+      nodes.push(this);
+    }
+    connect() {}
+    disconnect() {
+      disconnected++;
+    }
+  }
+  const mediaDevices = {
+    async getUserMedia() {
+      opened++;
+      const mine = [{ stopped: 0 }, { stopped: 0 }];
+      tracks.push(...mine);
+      return { getTracks: () => mine.map((track) => ({ stop: () => void track.stopped++ })) };
+    },
+  };
+  Object.defineProperty(globalThis, "navigator", { value: { mediaDevices }, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "AudioContext", { value: Context, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "AudioWorkletNode", { value: Node, configurable: true, writable: true });
+  const restore = () => {
+    for (const [name, was] of Object.entries(kept)) {
+      if (was === undefined) Reflect.deleteProperty(globalThis, name);
+      else Object.defineProperty(globalThis, name, was);
+    }
+  };
+  return { tracks, nodes, opened: () => opened, disconnected: () => disconnected, restore };
+}
+
+test("the browser's own recorder stops every microphone track when a recording is sent and when it's dropped", async () => {
+  const browser = standInBrowser();
+  try {
+    const sound = browserTalkSound();
+    const sent = await sound.record();
+    assert.deepEqual(browser.tracks.map((track) => track.stopped), [0, 0], "the microphone stays open while it records");
+    browser.nodes[0].port.onmessage?.({ data: new Float32Array(1_600).fill(0.5) });
+    const pcm = sent.stop();
+    assert.equal(pcm?.length, 1_600);
+    assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1]);
+    assert.equal(browser.nodes[0].port.onmessage, null);
+    assert.equal(browser.disconnected(), 3);
+    const dropped = await sound.record();
+    assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1, 0, 0]);
+    dropped.drop();
+    assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1, 1, 1]);
+    const silent = await sound.record();
+    assert.equal(silent.stop(), null, "a recording with no sound in it is nothing to send");
+    assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1, 1, 1, 1, 1]);
+    assert.equal(browser.opened(), 3);
+  } finally {
+    browser.restore();
+  }
+});
+
+test("if the browser can't set the recorder up once the microphone is open, every track is stopped and the error is passed on", async () => {
+  for (const breaks of /** @type {const} */ (["source", "node", "gain", "connect"])) {
+    const browser = standInBrowser({ breaks });
+    try {
+      await assert.rejects(browserTalkSound().record(), /^Error: no (source|worklet|gain|connection)$/, breaks);
+      assert.equal(browser.opened(), 1, breaks);
+      assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1], breaks);
+    } finally {
+      browser.restore();
+    }
+  }
+});
+
+test("the Start tap's microphone check closes the microphone again straight away", async () => {
+  const browser = standInBrowser();
+  try {
+    const sound = browserTalkSound();
+    await sound.wake();
+    assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1]);
+    await sound.wake();
+    assert.equal(browser.opened(), 1, "and asks only once");
+  } finally {
+    browser.restore();
+  }
 });

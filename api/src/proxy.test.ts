@@ -126,6 +126,14 @@ test("with TRUSTED_PROXY set, the same headers from any other address are ignore
   assert.equal(JSON.stringify(lines.filter((line) => line.proxy !== undefined)).includes("100.64.0.2"), false, "the proxy's lines hold counts, never an address");
 });
 
+test("with TRUSTED_PROXY set, a route sees each forwarded header, the host one too, only when the proxy sent it", async () => {
+  const { app } = await hubWith(proxied);
+  app.get("/health/forwarded", async (request) => ({ headers: ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"].map((name) => request.headers[name] ?? null), host: request.host, protocol: request.protocol, ip: request.ip }));
+  const ask = async (from: string) => (await app.inject({ method: "GET", url: "/health/forwarded", remoteAddress: from, headers: { ...fromPhone, host: "api:3000", authorization: `Bearer ${fewest.API_TOKEN}` } })).json();
+  assert.deepEqual(await ask(caddy), { headers: ["100.64.0.2", "https", "hub.home"], host: "hub.home", protocol: "https", ip: "100.64.0.2" });
+  assert.deepEqual(await ask(other), { headers: [null, null, null], host: "api:3000", protocol: "http", ip: other });
+});
+
 test("with TRUSTED_PROXY set, a request with no forwarded headers is never looked up or logged about: the healthcheck, Jarvis and the MCP server", async () => {
   const { app, asked, proxyLines } = await hubWith(proxied, { found: "fails" });
   assert.equal((await app.inject({ method: "GET", url: "/health", headers: { authorization: `Bearer ${fewest.API_TOKEN}` } })).statusCode, 200);
@@ -211,6 +219,70 @@ test("a look-up that never answers is given up on after its wait, counts as no a
   assert.ok(Date.now() - began < 2_000);
   assert.equal(trust.trusts(caddy), false);
   assert.deepEqual(logs, [{ addresses: 0 }]);
+});
+
+test("while a look-up that was given up on still hasn't answered, no new one is started, however many requests and 5-second windows pass, and nothing is trusted meanwhile", async () => {
+  const logs: ProxyFacts[] = [];
+  const clock = { at: start };
+  let started = 0;
+  const trust = createProxyTrust({ name: "caddy", lookup: () => (started++, new Promise<string[]>(() => {})), waitMs: 10, now: () => clock.at, log: (_level, facts) => void logs.push(facts) });
+  for (let window = 0; window < 8; window++) {
+    await Promise.all(Array.from({ length: 25 }, () => trust.fresh()));
+    assert.equal(trust.trusts(caddy), false);
+    clock.at += proxyFreshMs;
+  }
+  assert.equal(started, 1);
+  assert.deepEqual(logs, [{ addresses: 0 }]);
+});
+
+test("once the look-up that was given up on answers, late, its answer isn't used: the next window starts a new one, and only one is ever unanswered at a time", async () => {
+  const clock = { at: start };
+  const waiting: ((found: string[]) => void)[] = [];
+  let started = 0;
+  let unanswered = 0;
+  let most = 0;
+  const lookup = () => {
+    started++;
+    most = Math.max(most, ++unanswered);
+    return new Promise<string[]>((resolve) => waiting.push(resolve)).finally(() => void unanswered--);
+  };
+  const trust = createProxyTrust({ name: "caddy", lookup, waitMs: 10, now: () => clock.at });
+  await trust.fresh();
+  clock.at += proxyFreshMs;
+  await trust.fresh();
+  assert.equal(started, 1);
+  waiting[0]?.([other]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(trust.trusts(other), false, "an answer that came after its wait is thrown away");
+  clock.at += proxyFreshMs;
+  const next = trust.fresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(started, 2);
+  waiting[1]?.([caddy]);
+  await next;
+  assert.deepEqual([trust.trusts(caddy), trust.trusts(other)], [true, false]);
+  clock.at += proxyFreshMs;
+  const during = trust.fresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(started, 3);
+  await during;
+  clock.at += proxyFreshMs;
+  const waits = trust.fresh();
+  setTimeout(() => waiting[2]?.([other]), 2);
+  await waits;
+  assert.equal(started, 4, "one that answers during the next window's wait lets that window start its own");
+  assert.equal(most, 1);
+  assert.equal(trust.trusts(other), false, "and that window's own look-up hasn't answered, so nothing is trusted");
+});
+
+test("a look-up that fails outright isn't counted as unanswered: the next window asks again", async () => {
+  const clock = { at: start };
+  let started = 0;
+  const trust = createProxyTrust({ name: "caddy", lookup: async () => (started++, Promise.reject(new Error("ENOTFOUND"))), now: () => clock.at });
+  await trust.fresh();
+  clock.at += proxyFreshMs;
+  await trust.fresh();
+  assert.equal(started, 2);
 });
 
 test("look-ups that overlap share one answer, addresses are compared in their plain form, and nothing is trusted before the first look-up", async () => {

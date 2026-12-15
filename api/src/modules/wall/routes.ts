@@ -130,6 +130,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   const plainRefused = (protocol: string) => options.guard === true && protocol !== "https";
+  const windowNow = (window: PairWindow) => {
+    const why = options.mode?.() === "guest" ? "guest mode" : options.locked?.() === true ? "locked down" : undefined;
+    if (why !== undefined && window.close(now())) app.log.info({ pairing: { closed: true, why } }, "pairing closed again: guest mode or lockdown started");
+    return window.view(now());
+  };
   const pairOf = (cookies: Record<string, string | undefined>): string | undefined => {
     const id = cookies[pairCookie];
     return id !== undefined && pairIdPattern.test(id) ? id : undefined;
@@ -138,7 +143,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.post("/pair", { bodyLimit }, async (request, reply) => {
     if (plainRefused(request.protocol)) return reply.code(403).send(plainHttpPairing);
     if (!/^application\/json(;|$)/.test(request.headers["content-type"] ?? "")) return reply.code(415).send(pairNeedsJson);
-    if (pairWindow !== undefined && !pairWindow.view(now()).open) {
+    if (pairWindow !== undefined && !windowNow(pairWindow).open) {
       const refused = pairWindow.refuse();
       if (refused === 1 || refused % refusedLoggedEvery === 0) app.log.warn({ pairing: { refused: "closed", count: refused } }, "a screen asked for a pairing code while pairing was closed");
       return reply.code(409).header("cache-control", "no-store").send(pairingClosed);
@@ -196,7 +201,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   if (pairWindow !== undefined) {
     app.get("/pair/open", quiet, async (request, reply) => {
       if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(pairOpeners);
-      return reply.header("cache-control", "no-store").send(pairWindow.view(now()));
+      return reply.header("cache-control", "no-store").send(windowNow(pairWindow));
     });
 
     app.post("/pair/open", { bodyLimit }, async (request, reply) => {
