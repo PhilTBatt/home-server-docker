@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import type { BrainTools } from "./brain-tools.js";
 import { connectOverStdio, hubStartMs, startHubTools, withHubTools, type HubConnection } from "./hub-client.js";
-import { hubBuiltTools, hubProblemNote, hubWallTools, needsHubYes } from "./hub-tools.js";
+import { deskOnly, hubBuiltTools, hubProblemNote, hubWallTools, needsHubYes, switchesOnByHand } from "./hub-tools.js";
 import { createLookUpTool, withLookUp } from "./look-up-tool.js";
 import { hubActionToolNames, hubReadToolNames, standInHubFile, type HubCall } from "./stand-in-hub.js";
 
@@ -188,6 +188,22 @@ test("over a real pipe, an MCP server that never answers is stopped once the tim
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("a switch-on chore the hub only does by hand needs no yes and never reaches the hub: Jarvis is told it's for the desk", async () => {
+  const called: unknown[] = [];
+  const lister = fakeConnection({ listTools: async () => ({ tools: [{ name: "run_chore", inputSchema: { type: "object" } }] }), callTool: async (call: unknown) => (called.push(call), { content: [{ type: "text", text: "asked" }] }) });
+  const tools = await startHubTools({ ...server, actions: true }, () => assert.fail("no note expected"), async () => lister.connection);
+  for (const key of switchesOnByHand) {
+    const job = `switch-on-${key.toLowerCase().replace(/_/g, "-")}`;
+    assert.equal(tools?.needsYes?.("run_chore", { job }), false, key);
+    assert.deepEqual(await tools?.run("run_chore", { job }), { content: deskOnly("run_chore", { job }), isError: true, refused: true }, key);
+  }
+  assert.deepEqual(called, []);
+  assert.equal(tools?.needsYes?.("run_chore", { job: "switch-off-sessions" }), true);
+  assert.equal(tools?.needsYes?.("run_chore", { job: "switch-on-reminders" }), true);
+  assert.deepEqual(await tools?.run("run_chore", { job: "switch-on-reminders" }), { content: "asked", isError: false });
+  assert.deepEqual(called, [{ name: "run_chore", arguments: { job: "switch-on-reminders" } }]);
 });
 
 test("only the hub tools Jarvis knows are taken: the read tools, plus the actions when they're on; only the actions need a yes", async () => {

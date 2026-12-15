@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { BrainTools } from "./brain-tools.js";
 import type { ToolDefinition } from "./direct.js";
-import { allowedHubTools, hubProblemNote, hubServerEnv, needsHubYes, type HubServer } from "./hub-tools.js";
+import { allowedHubTools, deskOnly, hubProblemNote, hubServerEnv, needsHubYes, type HubServer } from "./hub-tools.js";
 import { withTimeout } from "./run.js";
 
 export const hubStartMs = 10_000;
@@ -60,6 +60,8 @@ export async function startHubTools(server: HubServer, warn: (note: string) => v
     return {
       definitions,
       async run(name, input) {
+        const desk = deskOnly(name, input);
+        if (desk !== null) return { content: desk, isError: true, refused: true };
         try {
           const args = typeof input === "object" && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
           const result = await open.callTool({ name, arguments: args });
@@ -68,7 +70,7 @@ export async function startHubTools(server: HubServer, warn: (note: string) => v
           return { content: `The hub's tool didn't work: ${reason(error)}`, isError: true };
         }
       },
-      needsYes: (name, input) => needsHubYes(server, name, input),
+      needsYes: (name, input) => deskOnly(name, input) === null && needsHubYes(server, name, input),
       close: () => open.close(),
     };
   } catch {

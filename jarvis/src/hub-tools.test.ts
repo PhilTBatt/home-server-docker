@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { deskOnly, switchesOnByHand, reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
@@ -504,6 +504,17 @@ test("run_chore for a switch says which of the hub's switches, which way, and th
   for (const key of ["CHORES", "TALK", "WALL", "SWITCHES"]) assert.match(actionQuestion("run_chore", { job: `switch-on-${key.toLowerCase()}` }), /but the hub will refuse/, key);
   assert.equal(actionQuestion("run_chore", { job: "switch-off-talk" }), "Jarvis wants to switch the hub's TALK off, editing api/.env and restarting the API. Type yes to let him, or anything else to stop it");
   for (const job of ["switch-on-", "switch-on-Reminders", "switch-maybe-reminders", "switch-on-a"]) assert.equal(actionQuestion("run_chore", { job }), "Jarvis wants to run a chore the runner won't accept. Type yes to let him, or anything else to stop it", job);
+});
+
+test("a switch-on chore for a switch the hub only switches on by hand is for the desk: every one in the list, and nothing else", () => {
+  assert.equal(deskOnly("run_chore", { job: "switch-on-sessions" }), "Phil wasn't asked and nothing changed: the hub never switches SESSIONS on from a chore, so a yes would only be refused. Tell him it has to be done at the desk: SESSIONS is only switched on in api/.env on the server");
+  for (const key of switchesOnByHand) {
+    const name = key.toLowerCase().replace(/_/g, "-");
+    assert.match(deskOnly("run_chore", { job: `switch-on-${name}` }) ?? "", new RegExp(`never switches ${key} on .*at the desk`), key);
+    assert.equal(deskOnly("run_chore", { job: `switch-off-${name}` }), null, key);
+    assert.equal(deskOnly("update_container", { job: `switch-on-${name}` }), null, key);
+  }
+  for (const input of [{ job: "switch-on-reminders" }, { job: "switch-on-find-phone" }, { job: "rebuild-api" }, { job: "switch-on-Sessions" }, { job: " switch-on-sessions" }, { job: "switch-on-sessions " }, { job: 5 }, {}, null, "switch-on-sessions"]) assert.equal(deskOnly("run_chore", input), null, JSON.stringify(input));
 });
 
 test("with the wall's pages on, the hub's MCP server is told to give open_wall_page, and show_cards only with the hub's built pages on too; neither needs a yes or is an action", () => {

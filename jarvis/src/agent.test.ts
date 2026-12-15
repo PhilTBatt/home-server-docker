@@ -4,7 +4,7 @@ import { createLookUpTool } from "./look-up-tool.js";
 import { test } from "node:test";
 import type { Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { actionHook, actionHookSeconds, agentOptions, closedMessage, createInputQueue, noYesNeeded, startAgentSession, userMessage, type AgentSettings, type StartAgent } from "./agent.js";
-import { allowedHubTools, hubBuiltTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, hubSlideshowTools, hubVoiceMoreTools, hubWallTools, isHubAction, notDoneNote } from "./hub-tools.js";
+import { allowedHubTools, deskOnly, switchesOnByHand, hubBuiltTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, hubSlideshowTools, hubVoiceMoreTools, hubWallTools, isHubAction, notDoneNote } from "./hub-tools.js";
 
 function tick() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -963,6 +963,22 @@ test("the hook asks only about the hub's actions, by their short name and with w
   }
   const failing = actionHook(async () => Promise.reject(new Error("terminal gone")));
   assert.equal(((await failing(preToolUse("mcp__hub__scan_library"), "toolu_4", hookOptions)) as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision, "deny");
+});
+
+test("the hook refuses a switch-on chore the hub only does by hand without asking for a yes, and tells Jarvis it's for the desk", async () => {
+  for (const key of switchesOnByHand) {
+    const asked: string[] = [];
+    const hook = actionHook(async (tool) => (asked.push(tool), true));
+    const job = `switch-on-${key.toLowerCase().replace(/_/g, "-")}`;
+    assert.deepEqual(await hook(preToolUse("mcp__hub__run_chore", { job }), "toolu_1", hookOptions), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: deskOnly("run_chore", { job }) } }, key);
+    assert.deepEqual(asked, [], key);
+    assert.equal(((await hook(preToolUse("mcp__hub__run_chore", { job: job.replace("switch-on-", "switch-off-") }), "toolu_2", hookOptions)) as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision, "allow", key);
+    assert.deepEqual(asked, ["run_chore"], `${key} is still asked about to switch off`);
+  }
+  const asked: unknown[] = [];
+  const hook = actionHook(async (_tool, input) => (asked.push(input), false));
+  await hook(preToolUse("mcp__hub__run_chore", { job: "switch-on-reminders" }), "toolu_3", hookOptions);
+  assert.deepEqual(asked, [{ job: "switch-on-reminders" }], "a switch the chore can switch on is asked about as before");
 });
 
 test("the hook lets Spotify's playback controls run without asking, unless JARVIS_MUSIC_YES=all, and always asks before changing playlists or the library", async () => {

@@ -200,6 +200,13 @@ export function watchText(input: unknown): string | null {
 
 export const switchesOnByHand = ["CHORES", "SESSIONS", "TALK", "WALL", "SWITCHES"];
 
+export function deskOnly(name: string, input: unknown): string | null {
+  const job = name === "run_chore" && typeof input === "object" && input !== null ? (input as Record<string, unknown>).job : undefined;
+  const flip = typeof job === "string" ? /^switch-on-([a-z-]{2,30})$/.exec(job) : null;
+  const key = flip === null ? "" : flip[1].toUpperCase().replace(/-/g, "_");
+  return switchesOnByHand.includes(key) ? `Phil wasn't asked and nothing changed: the hub never switches ${key} on from a chore, so a yes would only be refused. Tell him it has to be done at the desk: ${key} is only switched on in api/.env on the server` : null;
+}
+
 const choreText: Record<string, string> = {
   "rebuild-api": "rebuild the API and restart it",
   "run-tests": "run the hub's tests in throwaway containers",

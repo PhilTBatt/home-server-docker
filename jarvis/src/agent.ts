@@ -1,5 +1,5 @@
 import type { HookCallback, McpSdkServerConfigWithInstance, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { actionsEnv, allowedHubTools, hubMorningTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, withHubToken } from "./hub-tools.js";
+import { actionsEnv, allowedHubTools, deskOnly, hubMorningTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, withHubToken } from "./hub-tools.js";
 import { cacheEnv, cachePrices, type LongCache } from "./cache.js";
 import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.js";
 import type { Answer } from "./timing.js";
@@ -80,6 +80,8 @@ export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | 
     const tool = input.tool_name.slice(hubToolPrefix.length);
     if (!isHubAction(tool) && !needsHubYes(hub, tool, input.tool_input)) return {};
     if (!needsHubYes(hub, tool, input.tool_input)) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: noYesNeeded } };
+    const desk = deskOnly(tool, input.tool_input);
+    if (desk !== null) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: desk } };
     const yes = await confirm(tool, input.tool_input).catch(() => false);
     return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: yes ? "allow" : "deny", permissionDecisionReason: yes ? "Phil said yes" : notDoneNote } };
   };
