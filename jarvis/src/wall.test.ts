@@ -488,7 +488,11 @@ test("a piece too long for one caption is split and timed across its speech", as
     answer.caption({ text: `${first}, ${second}`, ms: 60 });
     await settled();
     assert.equal(last().said, `${first},`);
-    mock.timers.tick(80);
+    const due = Math.round((60 * `${first},`.length) / (`${first},`.length + second.length));
+    mock.timers.tick(due - 1);
+    await settled();
+    assert.equal(last().said, `${first},`);
+    mock.timers.tick(1);
     await settled();
     assert.equal(last().said, second);
     assert.ok(sent.some((report) => report.said === `${first},`));
