@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { DevicesPage, DeviceView } from "../devices/devices.js";
 import type { ExplorerDevice, ExplorerPage } from "../explorer/explorer.js";
 import { createHouseMap, homeNow, houseMapPage, type HouseMapFacts } from "./housemap.js";
+import { houseMapStore } from "./privacy.js";
 import { gridHeight, gridWidth, mostPlaced, mostRooms, readHouseMapFile, readRooms, readSpot, roomAt, tidyRoomName, type HouseMapFile } from "./settings.js";
 
 function device(id: string, name: string, online: boolean | null): DeviceView {
@@ -168,6 +169,47 @@ test("a save that fails changes nothing and says so in fixed words", async () =>
   assert.equal(await map.rooms({ rooms: [lounge] }), "not saved");
   assert.deepEqual((await map.page(false)).rooms, []);
   assert.deepEqual(logs, [[{ event: "not saved" }, "the house map file couldn't be saved"]]);
+});
+
+test("the map counts its rooms and placed devices, and forgetting it empties the file through the module, so it stays empty after a restart; a forget that can't be saved keeps it", async () => {
+  const { dir, file, logs, map } = await made();
+  assert.deepEqual(await map.kept(), { rooms: 0, placed: 0 });
+  assert.equal(await map.rooms({ rooms: [lounge, kitchen] }), "ok");
+  assert.equal(await map.place("aaaaaaaaaaa1", { x: 3, y: 4 }), "ok");
+  assert.deepEqual(await map.kept(), { rooms: 2, placed: 1 });
+  assert.equal(await map.forget(), "ok");
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { rooms: [], placed: {} });
+  assert.deepEqual(await map.kept(), { rooms: 0, placed: 0 });
+  const page = await map.page(false);
+  assert.deepEqual([page.rooms, page.placed, page.waiting.map((one) => one.id)], [[], [], ["aaaaaaaaaaa1"]], "every device waits to be placed again");
+  assert.deepEqual(logs.at(-1), [{ event: "forgotten", rooms: 2, placed: 1 }, "the house map was forgotten"]);
+  assert.ok(!JSON.stringify(logs).includes("Lounge"));
+  const again = createHouseMap({ file, devices: { page: async () => devicesOf([]) } });
+  assert.deepEqual(await again.kept(), { rooms: 0, placed: 0 });
+  let fail = false;
+  const flaky = createHouseMap({ file: join(dir, "flaky.json"), devices: { page: async () => devicesOf([]) }, save: async () => (fail ? Promise.reject(new Error("disk full")) : undefined) });
+  assert.equal(await flaky.rooms({ rooms: [lounge] }), "ok");
+  fail = true;
+  assert.equal(await flaky.forget(), "not saved");
+  assert.deepEqual(await flaky.kept(), { rooms: 1, placed: 0 });
+});
+
+test("the house map is on what the hub knows about me: rooms and placed devices counted as items, the file's size, no dates, and Forget empties it", async () => {
+  const { file, map } = await made();
+  const store = houseMapStore(map, file);
+  assert.deepEqual([store.id, store.title, store.place, store.noForget], ["house-map", "Your house map", "disk", undefined]);
+  assert.match(store.holds, /up to 16: its name, up to 24 characters, and its box on the 48 by 27 grid\) and each device you placed \(up to 120: the hub's own id for it and its square, never its name or address\)$/);
+  assert.match(store.kept, /no time limit; Forget here empties the map, so the wall's house page shows no rooms/);
+  assert.deepEqual(await store.count(new Date()), { items: 0, unit: "items", bytes: 0, oldest: null });
+  await map.rooms({ rooms: [lounge, kitchen] });
+  await map.place("aaaaaaaaaaa1", { x: 3, y: 4 });
+  const counted = await store.count(new Date());
+  assert.deepEqual([counted.items, counted.unit, counted.oldest, counted.bytes], [3, "items", null, (await stat(file)).size]);
+  assert.equal(await store.forget?.(new Date()), "forgot");
+  assert.equal((await store.count(new Date())).items, 0);
+  const broken = houseMapStore({ ...map, kept: async () => Promise.reject(new Error("no")), forget: async () => "not saved" }, file);
+  assert.equal((await broken.count(new Date())).items, null);
+  await assert.rejects(broken.forget?.(new Date()) ?? Promise.resolve(), /couldn't be saved/);
 });
 
 test("a file that isn't the map's shape starts it empty, and says so in the log", async () => {

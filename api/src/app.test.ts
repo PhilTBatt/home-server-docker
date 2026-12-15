@@ -3311,6 +3311,27 @@ test("with HOUSE_MAP on, the hub's token draws rooms and places devices, the wal
   assert.deepEqual([shown.guest, shown.home], [true, null]);
 });
 
+test("with HOUSE_MAP and PRIVACY on, the house map is on what the hub knows about me and only the phone's login forgets it, which empties the plan; with HOUSE_MAP off it isn't listed", async () => {
+  const { tracker } = standDevices();
+  const houseMapFile = join(await mkdtemp(join(tmpdir(), "app-house-privacy-")), "house-map.json");
+  const privacy = { on: true as const, forget: true };
+  const app = await buildRealApp({ logger: false, config: { ...devicesOn, houseMap: { on: true as const }, privacy }, devices: tracker, houseMapFile });
+  assert.equal((await app.inject({ method: "PUT", url: "/house-map/rooms", headers: goodHeader, payload: { rooms: [{ name: "Lounge", x: 0, y: 0, width: 10, height: 8 }] } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "PUT", url: "/house-map/devices/0123456789ab", headers: goodHeader, payload: { x: 2, y: 3 } })).statusCode, 200);
+  const rows = (await app.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores as { id: string; title: string; place: string; read: string; items: number | null; unit: string; oldest: string | null; forget: string }[];
+  const row = rows.find((one) => one.id === "house-map");
+  assert.deepEqual([row?.title, row?.place, row?.read, row?.items, row?.unit, row?.oldest, row?.forget], ["Your house map", "disk", "ok", 2, "items", null, "yes"]);
+  assert.equal((await app.inject({ method: "POST", url: "/privacy/house-map/forget", headers: goodHeader, payload: { yes: "house-map" } })).statusCode, 403);
+  assert.equal(JSON.parse(await readFile(houseMapFile, "utf8")).rooms.length, 1, "the hub's token forgets nothing");
+  const forgot = await app.inject({ method: "POST", url: "/privacy/house-map/forget", cookies: goodCookie, payload: { yes: "house-map" } });
+  assert.deepEqual([forgot.statusCode, forgot.json().done, forgot.json().row.items], [200, "forgot", 0]);
+  assert.deepEqual(JSON.parse(await readFile(houseMapFile, "utf8")), { rooms: [], placed: {} });
+  const page = (await app.inject({ method: "GET", url: "/house-map", headers: goodHeader })).json();
+  assert.deepEqual([page.rooms, page.placed, page.counts.placed, page.counts.waiting], [[], [], 0, devicesShown.devices.length]);
+  const off = await buildRealApp({ logger: false, config: { ...devicesOn, privacy }, devices: tracker, houseMapFile });
+  assert.ok(!((await off.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores as { id: string }[]).some((one) => one.id === "house-map"));
+});
+
 test("with ROOM_TWIN off every /room-twin route is a 404, and the room page isn't listed or opened", async () => {
   const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, preact: true as const } } });
   assert.equal((await app.inject({ method: "GET", url: "/room-twin", headers: goodHeader })).statusCode, 404);

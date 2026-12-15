@@ -183,6 +183,7 @@ import { createExplorer, type Explorer } from "./modules/explorer/explorer.js";
 import { explorer as explorerRoutes } from "./modules/explorer/routes.js";
 import { createHouseMap, type HouseMap } from "./modules/housemap/housemap.js";
 import { houseMapRoutes } from "./modules/housemap/routes.js";
+import { houseMapStore } from "./modules/housemap/privacy.js";
 import { createRoomTwin, type RoomTwin } from "./modules/roomtwin/roomtwin.js";
 import { roomTwinRoutes } from "./modules/roomtwin/routes.js";
 import { mapPage } from "./modules/wall/map-page.js";
@@ -1011,7 +1012,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       if (desk.view(at).page?.id === claudePageId) desk.closePage(at);
     };
     const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, location: locationReader === undefined || options.config.location === undefined ? undefined : { reader: locationReader, keepDays: options.config.location.keepDays }, commute: commuteLog, dayTally, notebook, party, claudePages: claudePagesStore === undefined ? undefined : { pages: claudePagesStore, offWall: pagesOffWall }, files: options.privacyFiles };
-    for (const store of [...personalStores(parts), ...(deliveriesReader === undefined ? [] : [deliveriesStore(deliveriesReader, options.deliveriesFile)]), ...(phoneInbox === undefined ? [] : [inboxStore(phoneInbox, options.phoneInboxFile)]), ...(sharedThings === undefined ? [] : [sharedStore(sharedThings, options.sharedFile)]), ...(keptLists === undefined ? [] : [listsStore(keptLists, options.listsFile)]), ...(pageReview === undefined ? [] : [pageReviewStore(pageReview, options.pageReviewFile)]), ...(options.personalStores ?? [])]) privacyStores.add(store);
+    for (const store of [...personalStores(parts), ...(deliveriesReader === undefined ? [] : [deliveriesStore(deliveriesReader, options.deliveriesFile)]), ...(phoneInbox === undefined ? [] : [inboxStore(phoneInbox, options.phoneInboxFile)]), ...(sharedThings === undefined ? [] : [sharedStore(sharedThings, options.sharedFile)]), ...(keptLists === undefined ? [] : [listsStore(keptLists, options.listsFile)]), ...(pageReview === undefined ? [] : [pageReviewStore(pageReview, options.pageReviewFile)]), ...(houseMap === undefined ? [] : [houseMapStore(houseMap, options.houseMapFile)]), ...(options.personalStores ?? [])]) privacyStores.add(store);
     if (trainExplorer !== undefined && !trainExplorer.client.standIn) privacyStores.add(platformStore(trainExplorer.platforms));
     if (options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined) privacyStores.add(laterStore(options.reminders));
   }

@@ -902,6 +902,8 @@ It's home or away only, never which room you're in: the hub has no room sensors 
 
 The API keeps the plan in `api/data/house-map.json` (mode 600): the rooms, and each placed device's id and square. Never an address, a MAC or a name from a device. The logs hold counts only. `GET /house-map` gives the page with the hub's token or a login (never the wall's token; the wall gets it through its page only while the page is open), `PUT /house-map/rooms` takes `{ rooms }` and replaces them all, `PUT /house-map/devices/<id>` takes `{ x, y }`, and `DELETE /house-map/devices/<id>` takes one off. Jarvis and Claude Code read it with `get_house_map`, which only reads: only you draw and place, in the app.
 
+With `PRIVACY=on` the plan is on the list of what the hub knows about you (the Server tab's privacy card) as Your house map: each room and each placed device counted as one item, and the file's size, with no dates since it keeps none. With `PRIVACY_FORGET=on` its Forget, after the phone's yes, empties the plan through the API: every room and every placed device goes and the file is written empty, so the wall's house page says there are no rooms yet, every device waits to be placed again in the app's card, and `get_house_map` reads an empty plan. Only the server's backup keeps a copy.
+
 ### The room in 3D
 A 3D twin of your room, built by hand from a few measurements, for trying layouts before moving anything (record 0170). It's its own page, `hub.home/room.html`, opened from the app's Room in 3D card (Server tab, under "What's out there?"), and best on the phone or laptop: three.js draws it in the browser, and the projector's chip is the weakest screen in the house, so the wall's page is behind its own switch.
 - `ROOM_TWIN`: `off` unless set, or `on`. With it off nothing changes: every `/room-twin` route is a 404 that says so, the card and the page aren't there, Jarvis and Claude Code get a 404 from `get_room_twin`, and `room` isn't a wall page.
@@ -1869,6 +1871,7 @@ Forgetting: press Forget, and the phone asks first, naming what goes; it can't b
 - where you've been: the trail's files, the day summaries and the latest position; your named places and where you are now stay, so no arrival or leaving is sent again;
 - the day map's counts: every hour's count of chats, pages and songs, and its file is emptied; the trail stays;
 - the deckbuilder's runs: every run, and its file is emptied; the card table and your changes to it stay;
+- the house map (`HOUSE_MAP`): every room you drew and every device you placed, and its file is emptied; the wall's house page has no rooms until you draw them again;
 - device history: the hours online only; the devices the hub knows and your names for them stay, so no device buzzes as new;
 - email and the calendar: only the hub's copy, which the next page that asks reads again; Google keeps the real thing (sign out on `google.html` to stop the reads);
 - the diary: never from here, since the hub never deletes a note in the brain; file or delete them there;

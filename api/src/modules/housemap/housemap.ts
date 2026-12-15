@@ -30,6 +30,8 @@ export type HouseMap = {
   rooms(body: unknown): Promise<SaveResult>;
   place(id: string, body: unknown): Promise<SaveResult>;
   unplace(id: string): Promise<SaveResult>;
+  kept(): Promise<{ rooms: number; placed: number }>;
+  forget(): Promise<SaveResult>;
 };
 export type HouseMapOptions = {
   file?: string;
@@ -180,6 +182,18 @@ export function createHouseMap(options: HouseMapOptions): HouseMap {
         const placed = { ...map.placed };
         delete placed[id];
         return write({ ...map, placed }, { event: "unplaced", placed: Object.keys(placed).length }, "a device was taken off the house map");
+      });
+    },
+    kept() {
+      return serial(async () => {
+        const map = await loaded();
+        return { rooms: map.rooms.length, placed: Object.keys(map.placed).length };
+      });
+    },
+    forget() {
+      return serial(async () => {
+        const map = await loaded();
+        return write(emptyHouseMap, { event: "forgotten", rooms: map.rooms.length, placed: Object.keys(map.placed).length }, "the house map was forgotten");
       });
     },
   };

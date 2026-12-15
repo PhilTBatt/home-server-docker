@@ -80,3 +80,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-14: With WALL_PAIR_WINDOW on in api/.env, a screen can only ask for a pairing code in the 5 minutes after you tap Pair a screen on the phone's Server tab, so nothing else on the network can take the pairing places.
 - 2026-12-14: Page review has a Bin: a binned page isn't opened on the wall, offered by me or shown in slideshows until you bring it back from the same page on your phone.
 - 2026-12-14 JARVIS_PAGE_REVIEW: Say review the pages and I put the next unsorted page on the wall; then this one's finished, this one needs work, bin this page, or next page to review. Bring that page back un-bins it. Needs PAGE_REVIEW on in the hub.
+- 2026-12-14: Your house map is on the privacy card on your phone's Server tab when PRIVACY is on in api/.env, and with PRIVACY_FORGET on its Forget there empties the plan.

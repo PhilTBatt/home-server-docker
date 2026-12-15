@@ -14,6 +14,8 @@ function fake(result: SaveResult = "ok") {
     rooms: async (body) => (asked.push(["rooms", body]), result),
     place: async (id, body) => (asked.push(["place", id, body]), result),
     unplace: async (id) => (asked.push(["unplace", id]), result),
+    kept: async () => (asked.push(["kept"]), { rooms: 0, placed: 0 }),
+    forget: async () => (asked.push(["forget"]), result),
   };
   return { asked, map };
 }
