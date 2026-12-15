@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
+import { fullLengthNote, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
 import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothingSay, misheardNote, misheardSay, misheardUnjudgedSay, notForMeNote, wakeTailNote } from "./hearing.js";
 import { pageModeEndIn, pageModeStartIn, type PageMode } from "./page-mode.js";
@@ -547,6 +547,50 @@ test("with JARVIS_NO_FOLLOW_AFTER_FULL on, a full-length recording stops only it
   await chat.end();
 });
 
+test("with JARVIS_NO_FOLLOW_AFTER_FULL and JARVIS_CAREFUL_HEARING both on, a full-length recording that says he misheard opens no follow-up either, whichever of the three answers it gets, and a short one still does", { timeout: 5_000 }, async () => {
+  for (const before of ["nothing", "mine", "claude"] as const) {
+    for (const full of [true, false]) {
+      const chat = modeChat({ modes: true, hearing: true, noFollowAfterFull: true });
+      if (before === "mine") await chat.say("Find my phone.");
+      if (before === "claude") await chat.say("What's the weather?");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await settled();
+      const opened = chat.follows.length;
+      if (full) await chat.sayFull("You misheard me.");
+      else await chat.say("You misheard me.");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await settled();
+      assert.equal(chat.spoken.at(-1), before === "nothing" ? misheardNothingSay : before === "mine" ? misheardMineSay : misheardSay, `${before} ${full}`);
+      assert.equal(chat.follows.length - opened, full ? 0 : 1, `${before}, full length ${full}`);
+      assert.equal(chat.output().includes(`  (${fullLengthNote})\n`), full, `${before} ${full}`);
+      await chat.end();
+    }
+  }
+  const voiced = modeChat({ modes: true, hearing: true, noFollowAfterFull: true, voices: "guest" });
+  await voiced.sayFull("You misheard me.");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  assert.equal(voiced.spoken.at(-1), misheardUnjudgedSay);
+  assert.deepEqual(voiced.follows, [], "nor when he couldn't tell whose voice it was");
+  await voiced.end();
+  const off = modeChat({ modes: true, hearing: true });
+  await off.sayFull("You misheard me.");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  assert.deepEqual(off.follows, ["follow"], "with the setting off it opens as before");
+  assert.ok(!off.output().includes(fullLengthNote));
+  await off.end();
+  const after = modeChat({ modes: true, hearing: true, noFollowAfterFull: true });
+  await after.sayFull("You misheard me.");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  await after.remind(bins);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settled();
+  assert.deepEqual(after.follows, ["follow"], "and a reminder said afterwards still opens its window");
+  await after.end();
+});
+
 test("a reminder is said in normal, coding and gaming mode, only if urgent in bedtime, and not at all away or in guest mode", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, follow: false });
   for (const [mode, urgent, said] of [["gaming", false, true], ["coding", false, true], ["bedtime", false, false], ["bedtime", true, true], ["away", true, false]] as const) {
@@ -601,7 +645,7 @@ test("found it stops the ringing only for two minutes after he rang the phone, a
 });
 
 test("every way of saying stop the phone stops the ring inside the two minutes, and none of them does anything new with no ring started", { timeout: 5_000 }, async () => {
-  const ways = ["Can you stop peeing my phone now?", "Stop pinging my phone.", "Cancel the ringing.", "End the ring.", "Turn off the beeping.", "Shut up the buzzing.", "Stop finding the phone.", "Got it, you can stop ringing.", "I've found it. Stop the phone.", "Turn the ringing off.", "Shut my phone up."];
+  const ways = ["Can you stop peeing my phone now?", "Stop pinging my phone.", "Cancel the ringing.", "End the ring.", "Turn off the beeping.", "Shut up the buzzing.", "Stop finding the phone.", "Got it, you can stop ringing.", "I've found it. Stop the phone.", "Turn the ringing off.", "Stop it ringing, I've found it.", "Never mind, I found it.", "Stop pinging on my phone.", "Stop ping in my phone.", "Stop pinging me.", "Stop ringing me.", "Stop the ping.", "Kill the ringing."];
   const quiet = modeChat({ ring: { seconds: 30 } });
   for (const said of ways) await quiet.say(said);
   assert.deepEqual(quiet.phone, [], "with no ring started nothing is stopped");
@@ -642,6 +686,41 @@ test("while the ring is going, a mishearing of pinging, got it and a bare stop e
     assert.deepEqual(over.phone, ["rang"], `${said} after its time`);
     assert.deepEqual(over.asked, [`normal: ${said}`], `${said} after its time`);
     await over.end();
+  }
+});
+
+test("a stop word with the phone and no ring word, you can stop, and stop before I've found it, stop the ring only while it's going; inside the two minutes after it ended they go to Claude and nothing says it wasn't ringing", { timeout: 5_000 }, async () => {
+  for (const said of ["Turn off my phone.", "Cancel my phone.", "End the phone.", "Turn the phone off.", "Switch my phone off.", "Shut my phone up.", "Silence my phone.", "Mute my phone.", "You can stop now.", "Okay, I've got it, you can stop now.", "Stop, I've found it."]) {
+    let at = now.getTime();
+    const chat = modeChat({ clock: () => new Date(at), ring: { seconds: 30 } });
+    await chat.say("Find my phone.");
+    at += 29_000;
+    await chat.say(said);
+    assert.deepEqual(chat.phone, ["rang", "found"], said);
+    assert.deepEqual(chat.asked, [], said);
+    assert.equal(chat.spoken.at(-1), "Good, I've stopped it ringing.", said);
+    await chat.end();
+    let later = now.getTime();
+    const over = modeChat({ clock: () => new Date(later), ring: { seconds: 30 } });
+    await over.say("Find my phone.");
+    later += 60_000;
+    await over.say(said);
+    assert.deepEqual(over.phone, ["rang"], `${said} after the ring ended, inside the two minutes`);
+    assert.deepEqual(over.asked, [`normal: ${said}`], `${said} after the ring ended`);
+    assert.ok(!over.spoken.includes("Good. It wasn't ringing."), said);
+    await over.end();
+    const stale = modeChat({ ring: { seconds: 30, going: () => false } });
+    await stale.say("Find my phone.");
+    await stale.say(said);
+    assert.deepEqual(stale.phone, ["rang", "found"], `${said}: the hub is asked`);
+    assert.deepEqual(stale.asked, [`normal: ${said}`], `${said}: the hub stopped nothing, so it goes to Claude`);
+    assert.ok(!stale.spoken.includes("Good. It wasn't ringing."), said);
+    await stale.end();
+    const once = modeChat();
+    await once.say("Find my phone.");
+    await once.say(said);
+    assert.deepEqual(once.phone, ["rang"], `${said} with a ring sent once`);
+    await once.end();
   }
 });
 
@@ -711,6 +790,34 @@ test("in guest mode nothing stops the ring by words, as before", { timeout: 5_00
   assert.deepEqual(chat.phone, ["rang"]);
   assert.deepEqual(chat.asked.slice(-2), ["guest: Stop.", "guest: Stop pinging my phone."]);
   await chat.end();
+});
+
+test("a ring counts as going only with a length from the hub that isn't up, a way to stop it, and never in guest mode, even if the guest chat were left its code words", () => {
+  const at = now.getTime();
+  const deps = { clock: () => new Date(at), codeWords: { found: async () => ({ say: "unused" }) } } as unknown as Parameters<typeof ringGoing>[0];
+  const state = (over: object) => ({ rangAt: at - 5_000, ringUntil: at + 25_000, guest: false, ...over }) as unknown as Parameters<typeof ringGoing>[1];
+  assert.equal(ringGoing(deps, state({})), true);
+  assert.equal(ringGoing(deps, state({ guest: true })), false, "guest mode");
+  assert.equal(ringGoing(deps, state({ ringUntil: null })), false, "no length");
+  assert.equal(ringGoing(deps, state({ rangAt: null })), false, "no ring");
+  assert.equal(ringGoing(deps, state({ ringUntil: at - 1 })), false, "its time is up");
+  assert.equal(ringGoing({ clock: () => new Date(at) } as unknown as Parameters<typeof ringGoing>[0], state({})), false, "no way to stop it");
+  const kept = state({ guest: true });
+  ringGoing(deps, kept);
+  assert.equal((kept as unknown as { ringUntil: number | null }).ringUntil, at + 25_000, "guest mode doesn't forget the ring, so it can be stopped once the guests have gone");
+});
+
+test("in guest mode a bare stop, got it or a stop word with the phone leaves a ring that's still going alone, and Claude isn't told it's ringing", { timeout: 5_000 }, async () => {
+  for (const said of ["Stop.", "Got it.", "Turn off my phone.", "Stop peeing my phone.", "You can stop now."]) {
+    const chat = modeChat({ ring: { seconds: 30 }, stopWords: said !== "Stop." });
+    await chat.say("Find my phone.");
+    await chat.type("/guest");
+    await chat.say(said);
+    assert.deepEqual(chat.phone, ["rang"], `${said}: the hub isn't asked to stop anything`);
+    assert.deepEqual(chat.asked, [`guest: ${said}`], said);
+    assert.ok(!chat.spoken.includes("Good, I've stopped it ringing."), said);
+    await chat.end();
+  }
 });
 
 test("while the ring is going Claude is told so on each question, with the tool that stops it when he has it, and never once its time is up or with no ring", { timeout: 5_000 }, async () => {

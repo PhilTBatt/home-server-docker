@@ -200,6 +200,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     since=(--since "${hours}h")
     from_day=$(date -u -d "@$((now - hours * 3600))" +%Y%m%d)
     span="In the last $hours hours of ears's log"
+    [ "$hours" = 1 ] && span="In the last 1 hour of ears's log"
   fi
   if [ "$1" = wake-save ]; then
     if ! whole=$(docker compose logs -t --no-log-prefix ears 2> /dev/null); then
@@ -228,7 +229,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     fi
   done
   wake_awk() {
-  awk -v mode="$1" -v saved="$counts" -v logNumber="$log_number" -v fromDay="$from_day" -v span="$span" -v files="$files in jarvis/.env." -v now="$now" '
+  awk -v mode="$1" -v saved="$counts" -v logNumber="$log_number" -v fromDay="$from_day" -v hours="$hours" -v span="$span" -v files="$files in jarvis/.env." -v now="$now" '
     function dayOf(seconds,   z, era, doe, yoe, doy, mp, d, m) {
       z = int(seconds / 86400) + 719468
       era = int(z / 146097); doe = z - era * 146097
@@ -252,7 +253,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       row = row " " (unjudged + 0) " " (reused + 0) " " (lostCut + 0) " " (slowText + 0) " " (gaveUpText + 0) " " (micQuiet + 0) " " (micOpened + 0) " " (micGaveUp + 0) " " (micBack + 0) " " (micLongest + 0)
       for (i = 1; i <= 4; i++) { k = kinds[i]; row = row " " (started[k] + 0) " " (quiet[k] + 0) " " (untaken[k] + 0) " " (off[k] + 0) " " (text[k] + 0) " " (untext[k] + 0) }
       for (i = 1; i <= 3; i++) { k = states[i]; row = row " " (times[k] + 0) " " int(spent[k] + 0) }
-      print row " " (noTextRuns + 0) " " (warmFailed + 0)
+      print row " " (noTextRuns + 0) " " (warmFailed + 0) " " (nightShort + 0) " " (nightUnchecked + 0) " " (nightGuests + 0)
       for (i = 1; i <= 4; i++) {
         k = kinds[i]
         for (j = 1; j <= measured[k]; j++) { values["m1", j] = first[k, j]; values["m2", j] = amount[k, j]; values["m3", j] = pause[k, j] }
@@ -272,11 +273,12 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       for (i = 1; i <= others; i++) values["v3", i] = score["others", i]
       series(d, 28, "v3", others)
       for (i = 1; i <= 4; i++) series(d, 28 + i, timed[i], held[timed[i]])
+      for (i = 1; i <= 2; i++) series(d, 32 + i, nights[i], held[nights[i]])
     }
     function clear() {
       heard = late = unlistened = noise = unstarted = taken = unpressed = pressTaken = starved = back = 0
       unjudgedVoice = uncheckedVoice = blockedVoice = guestPassed = cutWake = cutSpeech = finished = more = unsure = chat = 0
-      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = noTextRuns = warmFailed = 0
+      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = noTextRuns = warmFailed = nightShort = nightUnchecked = nightGuests = 0
       split("", started); split("", quiet); split("", untaken); split("", off); split("", text); split("", untext); split("", times); split("", spent)
       split("", measured); split("", first); split("", amount); split("", pause); split("", held); split("", values)
       split("", named); split("", names); split("", score); split("", owned)
@@ -307,7 +309,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
           if (part[33] + 0 > micLongest) micLongest = part[33] + 0
           for (i = 1; i <= 4; i++) { k = kinds[i]; j = 28 + i * 6; started[k] += part[j]; quiet[k] += part[j + 1]; untaken[k] += part[j + 2]; off[k] += part[j + 3]; text[k] += part[j + 4]; untext[k] += part[j + 5] }
           for (i = 1; i <= 3; i++) { k = states[i]; j = 56 + i * 2; times[k] += part[j]; spent[k] += part[j + 1] }
-          noTextRuns += part[64]; warmFailed += part[65]
+          noTextRuns += part[64]; warmFailed += part[65]; nightShort += part[66]; nightUnchecked += part[67]; nightGuests += part[68]
         } else if (code <= 12) {
           k = kinds[int((code - 1) / 3) + 1]
           j = (code - 1) % 3
@@ -319,13 +321,15 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
         } else if (code <= 25) {
           for (i = 4; i <= n; i++) add(kept[code - 12], part[i] + 0)
         } else if (code == 26) {
-          for (i = 4; i <= n; i++) voice("the owner in earlier logs", part[i] + 0)
+          for (i = 4; i <= n; i++) { voice("the owner in earlier logs", part[i] + 0); add("voice all", part[i] + 0); earlierScores++ }
         } else if (code == 27) {
-          for (i = 4; i <= n; i++) voice("another voiceprint in earlier logs", part[i] + 0)
+          for (i = 4; i <= n; i++) { voice("another voiceprint in earlier logs", part[i] + 0); add("voice all", part[i] + 0); earlierScores++ }
         } else if (code == 28) {
-          for (i = 4; i <= n; i++) score["others", ++others] = part[i] + 0
+          for (i = 4; i <= n; i++) { score["others", ++others] = part[i] + 0; add("voice all", part[i] + 0); earlierScores++ }
         } else if (code <= 32) {
           for (i = 4; i <= n; i++) add(timed[code - 28], part[i] + 0)
+        } else if (code <= 34) {
+          for (i = 4; i <= n; i++) add(nights[code - 32], part[i] + 0)
         }
       }
       close(saved)
@@ -335,6 +339,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       split("muted failed down", states, " ")
       split("wake spoken speech|wake spoken run|wake noise speech|wake noise run|cut spoken speech|cut spoken run|cut noise speech|cut noise run|false run|real run|behind|quiet|whisper", kept, "|")
       split("run ms|run gap|run after|warm", timed, "|")
+      split("night went|night other", nights, "|")
     }
     function epoch(stamp,   y, m, d, era, yoe, doy, seconds) {
       y = substr(stamp, 1, 4) + 0; m = substr(stamp, 6, 2) + 0; d = substr(stamp, 9, 2) + 0
@@ -581,7 +586,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
         measured[kinds[i]] = loaded[i * 3 - 2]
       }
       print span (stamped ? ", covering " duration(now - firstAt) : "") ":"
-      if (savedLogs > 0) printf "- Counted in below, from %s: the counts of %d earlier logs, saved on %d days back to %s. What ears last started with, and what was still so at the end, are this log\047s own.\n", saved, savedLogs, savedDays, substr(savedFrom, 1, 4) "-" substr(savedFrom, 5, 2) "-" substr(savedFrom, 7, 2)
+      if (savedLogs > 0) printf "- Counted in below, from %s: the counts of %d earlier log%s, saved on %d day%s back to %s.%s What ears last started with, and what was still so at the end, are this log\047s own.\n", saved, savedLogs, savedLogs == 1 ? "" : "s", savedDays, savedDays == 1 ? "" : "s", substr(savedFrom, 1, 4) "-" substr(savedFrom, 5, 2) "-" substr(savedFrom, 7, 2), hours == "" ? "" : sprintf(" Saved days are counted whole, so some of what\047s below can be older than the last %s.", hours == 1 ? "hour" : hours " hours")
       print "- Settings in the files now, each used from that program\047s next start: " files
       if (starts == 0) print "- Ears\047s last start isn\047t in this part of the log, so what it\047s using now can only be read from the files."
       else printf "- Ears started %d times in this log. The last time: %s.\n", starts, lastStart()
@@ -650,7 +655,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
         if (held["voice owner"] > 0 && held["voice nobody"] > 0) {
           lowest = values["voice owner", 1]
           for (i = 2; i <= held["voice owner"]; i++) if (values["voice owner", i] < lowest) lowest = values["voice owner", i]
-          edge = sprintf(" At the threshold in this log, %s, the lowest that counted as the owner\047s was %.2f and the highest that counted as nobody\047s was %.2f.", voiceThreshold, lowest, highest("voice nobody"))
+          edge = sprintf(" At the threshold in this log, %s, the lowest %sthat counted as the owner\047s was %.2f and the highest that counted as nobody\047s was %.2f.%s", voiceThreshold, earlierScores > 0 ? "of this log\047s own " : "", lowest, highest("voice nobody"), earlierScores > 0 ? sprintf(" The other %d scores come from earlier logs, which may have been made with another threshold.", earlierScores) : "")
         }
         if (count < 20) printf "- Suggested EARS_VOICE_ID_THRESHOLD: not enough yet. It needs at least 20 scored recordings, some of them other voices, like the TV or a visitor, and has %d.%s\n", count, edge
         else if (widest < 0.095) printf "- Suggested EARS_VOICE_ID_THRESHOLD: none. The widest gap between neighbouring scores is only %.2f to %.2f, so they don\047t fall into two groups here, and no threshold tells you from other voices on these figures.%s\n", gapFrom, gapTo, edge

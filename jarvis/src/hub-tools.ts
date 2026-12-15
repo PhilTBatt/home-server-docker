@@ -6,7 +6,7 @@ import { deliveriesReadTools } from "./deliveries.js";
 import { countdownActionTools, countdownCancelText, countdownNoYesTools, countdownReadTools } from "./countdown-tools.js";
 import { trainShareReadTools } from "./train-share-tools.js";
 import { phoneInboxActionTools, sendToPhoneText } from "./phone-inbox-tools.js";
-import { clearListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
+import { clearListText, removeFromListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { trainWatchActionTools, trainWatchText } from "./train-watch-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
@@ -333,6 +333,7 @@ export function actionQuestion(name: string, input: unknown): string {
     save_routine: routineText(input),
     remove_routine: `remove the routine ${routineIdText(input)}`,
     send_to_phone: sendToPhoneText(input),
+    remove_from_list: removeFromListText(input),
     clear_list: clearListText(input),
   };
   if (name === "request_media") {

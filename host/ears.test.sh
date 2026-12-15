@@ -1118,7 +1118,7 @@ cat > "$work/days-log.txt" << 'LOG'
 2026-12-09T01:10:19.500000000Z Turned into text in 14.5 seconds.
 2026-12-09T01:10:19.600000000Z Whisper is slow: over 10 seconds on a recording of 5 seconds.
 LOG
-days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0 0 0
+days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0 0 0 0 0 0
 20261208 11256099 1 0.4
 20261208 11256099 2 2.1
 20261208 11256099 3 0.3
@@ -1126,7 +1126,7 @@ days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 20261208 11256099 26 0.71
 20261208 11256099 27 0.62
 20261208 11256099 28 0.21
-20261209 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 3600 0 0 0 0 0 0
+20261209 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 3600 0 0 0 0 0 0 0 0 0
 20261209 11256099 1 0.6
 20261209 11256099 2 3.1
 20261209 11256099 3 0.5
@@ -1145,7 +1145,7 @@ check "saving the same log twice counts nothing twice" "$days_counts" "$(cat "$s
 head -8 "$work/days-log.txt" > "$work/days-short.txt"
 fresh
 FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/days-short.txt" with_fakes wake-save > /dev/null
-check "a save part of the way through the log holds what it has so far" "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3600 0 0 0 0 0 0
+check "a save part of the way through the log holds what it has so far" "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3600 0 0 0 0 0 0 0 0 0
 20261208 11256099 1 0.4
 20261208 11256099 2 2.1
 20261208 11256099 3 0.3
@@ -1174,7 +1174,7 @@ LOG
 now=$(/usr/bin/date -d 2026-12-09T04:00:00Z +%s)
 output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/next-log.txt" with_fakes wake-report)
 check "after ears's container is made again, the report on its new log counts the saved days in, and says so on its second line" "0|In ears's whole log, which goes back to when its container was last made, covering 60 minutes:
-- Counted in below, from ears/report/counts: the counts of 1 earlier logs, saved on 2 days back to 2026-12-08. What ears last started with, and what was still so at the end, are this log's own." "$?|$(head -2 <<< "$output")"
+- Counted in below, from ears/report/counts: the counts of 1 earlier log, saved on 2 days back to 2026-12-08. What ears last started with, and what was still so at the end, are this log's own." "$?|$(head -2 <<< "$output")"
 check "its starts are the new log's own" "- Ears started 1 times in this log. The last time: the wake word off, so only the talk button and /talk work." "$(grep '^- Ears started' <<< "$output")"
 check "the times it couldn't hear are added up" "- When ears couldn't hear: muted 3 times, counting each start, for 2.7 hours in all; the microphone failed 0 times; the wake-word server stopped 0 times, 0 of them because it stopped taking the sound it was sent, and came back 0 times." "$(grep '^- When ears' <<< "$output")"
 check "so are the wake words and the recordings" "- \"Hey Jarvis\" heard: 3. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough.
@@ -1186,7 +1186,7 @@ check "and the speech measured" "- Speech in wake recordings, from 3 with speech
 check "saved voices have no names, so they're counted as the owner's or another voiceprint, beside the new log's names" "- Voice ID: counted as sam (the owner), 1 (scores 0.81 to 0.81, median 0.81); the owner in earlier logs, 1 (scores 0.71 to 0.71, median 0.71); another voiceprint in earlier logs, 1 (scores 0.62 to 0.62, median 0.62); nobody, 1 (scores 0.21 to 0.21, median 0.21); too little speech to judge, 0; couldn't be checked, 0. Not turned into text because of the voice: 0. Let through because guests were on: 0." "$(grep '^- Voice ID' <<< "$output")"
 check "and that report saved the new log's counts beside the old log's" "2|3" "$(cut -d ' ' -f 2 "$saved" | sort -u | wc -l)|$(grep -c ' 0 ' <<< "$(grep -E '^[0-9]+ [0-9]+ 0 ' "$saved")")"
 output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/next-log.txt" with_fakes wake-report 3)
-check "with hours, only the saved days that reach into them are counted in, whole days at a time" "- Counted in below, from ears/report/counts: the counts of 1 earlier logs, saved on 1 days back to 2026-12-09. What ears last started with, and what was still so at the end, are this log's own.|- \"Hey Jarvis\" heard: 2. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(sed -n 2p <<< "$output")|$(grep '^- "Hey Jarvis" heard' <<< "$output")"
+check "with hours, only the saved days that reach into them are counted in, whole days at a time, and the line says so" "- Counted in below, from ears/report/counts: the counts of 1 earlier log, saved on 1 day back to 2026-12-09. Saved days are counted whole, so some of what's below can be older than the last 3 hours. What ears last started with, and what was still so at the end, are this log's own.|- \"Hey Jarvis\" heard: 2. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(sed -n 2p <<< "$output")|$(grep '^- "Hey Jarvis" heard' <<< "$output")"
 check "and the whole log is read as well, to save from" "docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix --since 3h ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(cat "$DOCKER_LOG")"
@@ -1289,7 +1289,7 @@ LOG
 now=$(/usr/bin/date -d 2026-12-08T11:00:00Z +%s)
 fresh
 FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-days.txt" with_fakes wake-save > /dev/null
-check "the saved counts keep each run's time, its gap (-1 for the first) and whether it came just after a run with no text, and the times kept warm, with the two counts at the end of the first line" "0 0 0 0 0 0 0 0 1 1
+check "the saved counts keep each run's time, its gap (-1 for the first) and whether it came just after a run with no text, and the times kept warm, with the two counts on the first line, before the night's three" "0 0 0 0 0 0 0 0 1 1 0 0 0
 20261208 11256099 29 1500 6100 1700
 20261208 11256099 30 -1 598 1
 20261208 11256099 31 0 0 1
@@ -2090,6 +2090,69 @@ tail -n +3 "$work/night-log.txt" | head -8 > "$work/night-part-log.txt"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-part-log.txt" with_fakes wake-report)
 check "a part of the log without ears's start still counts the night's lines, without the hours" "- Night rule: 2 wake recordings ended in the night's hours. Went on as the owner's voice, 2 (scores 0.63 to 0.71, median 0.67). Ignored, 0: not the owner's voice, 0; too little speech to judge, 0; couldn't be checked, 0. Let through because guests were on: 0." "$(grep '^- Night rule' <<< "$output")"
 check "and a log from ears with the rule off has no night line" "0|0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'Night rule')|$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/voice-log.txt" with_fakes wake-report | grep -c 'Night rule')"
+
+cat > "$work/night-days-log.txt" << 'LOG'
+2026-12-08T23:00:00.000000000Z Ears is ready and muted, with the pretend microphone. Unmute it with bash host/ears.sh unmute.
+2026-12-08T23:00:00.100000000Z The night rule is on: from 23:00 to 07:00, London time, a recording after the wake word only goes on if its voice counts as the owner's at the threshold of 0.45. One in another voice, or with too little speech to judge, or that can't be checked, is ignored: it isn't turned into text and nothing of it reaches Jarvis. Follow-ups, the talk button and /talk aren't checked by it, and guests being on lets every voice through.
+2026-12-08T23:10:00.000000000Z Voice: Best score: 0.71. At the threshold of 0.45, that counts as the owner's voiceprint.
+2026-12-08T23:10:00.100000000Z Night rule: the owner's voice (score 0.71), so it goes on.
+2026-12-08T23:20:00.000000000Z Voice: Best score: 0.40. At the threshold of 0.45, that counts as nobody's voiceprint.
+2026-12-08T23:20:00.100000000Z Night rule: ignored, not the owner's voice (score 0.40).
+2026-12-08T23:30:00.000000000Z Night rule: ignored, too little speech to judge.
+2026-12-09T01:00:00.000000000Z Voice: Best score: 0.08. At the threshold of 0.45, that counts as nobody's voiceprint.
+2026-12-09T01:00:00.100000000Z Night rule: ignored, not the owner's voice (score 0.08).
+2026-12-09T01:20:00.000000000Z Night rule: ignored, the voice couldn't be checked.
+2026-12-09T01:30:00.000000000Z Night rule: let through, since guests are on.
+2026-12-09T01:40:00.000000000Z Voice: Best score: 0.63. At the threshold of 0.45, that counts as the owner's voiceprint.
+2026-12-09T01:40:00.100000000Z Night rule: the owner's voice (score 0.63), so it goes on.
+LOG
+night_line="- Night rule: 7 wake recordings ended in the night's hours. Went on as the owner's voice, 2 (scores 0.63 to 0.71, median 0.67). Ignored, 4: not the owner's voice, 2 (scores 0.08 to 0.40, median 0.24); too little speech to judge, 1; couldn't be checked, 1. Let through because guests were on: 1."
+night_scores="- Voice scores to choose EARS_VOICE_ID_THRESHOLD from, 4 of them, each a recording's best score against the voiceprints (against yours alone when it's the only one), lowest first in steps of 0.05: 0.05 to 0.09, 1; 0.10 to 0.14, 0; 0.15 to 0.19, 0; 0.20 to 0.24, 0; 0.25 to 0.29, 0; 0.30 to 0.34, 0; 0.35 to 0.39, 0; 0.40 to 0.44, 1; 0.45 to 0.49, 0; 0.50 to 0.54, 0; 0.55 to 0.59, 0; 0.60 to 0.64, 1; 0.65 to 0.69, 0; 0.70 to 0.74, 1."
+now=$(/usr/bin/date -d 2026-12-09T02:00:00Z +%s)
+night_saved="$work/repo/ears/report/counts"
+fresh
+own=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-days-log.txt" with_fakes wake-report)
+rm -rf "$work/repo/ears/report"
+FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-days-log.txt" with_fakes wake-save > /dev/null
+check "the night rule's counts are saved at the end of each day's line of counts, each day's its own, and its scores as two lines of their own beside the voice scores" "1 0 0|0 1 1|20261208 11256099 26 0.71
+20261208 11256099 28 0.4
+20261208 11256099 33 0.71
+20261208 11256099 34 0.4
+20261209 11256099 26 0.63
+20261209 11256099 28 0.08
+20261209 11256099 33 0.63
+20261209 11256099 34 0.08" "$(grep '^20261208 [0-9]* 0 ' "$night_saved" | rev | cut -d ' ' -f 1-3 | rev)|$(grep '^20261209 [0-9]* 0 ' "$night_saved" | rev | cut -d ' ' -f 1-3 | rev)|$(grep -E '^[0-9]+ [0-9]+ (26|27|28|33|34) ' "$night_saved")"
+check "still numbers only, with the night's lines in it" "0" "$(grep -c '[^-0-9. ]' "$night_saved")"
+once=$(cat "$night_saved")
+FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-days-log.txt" with_fakes wake-save > /dev/null
+check "saving the same night log twice counts none of it twice" "$once" "$(cat "$night_saved")"
+check "and the report on that same log reads the log, not the file, so the night line and the scores are counted once" "$own" "$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-days-log.txt" with_fakes wake-report)"
+cat > "$work/after-night-log.txt" << 'LOG'
+2026-12-09T03:00:00.100000000Z Ears is ready and muted, with the pretend microphone. Unmute it with bash host/ears.sh unmute.
+LOG
+now=$(/usr/bin/date -d 2026-12-09T04:00:00Z +%s)
+output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/after-night-log.txt" with_fakes wake-report)
+check "after ears's container is made again, the night rule's line is still there from the saved days, without the hours, which are a log's own" "$night_line" "$(grep '^- Night rule' <<< "$output")"
+check "and its advice" "1" "$(grep -c '^- If one of the ignored was you' <<< "$output")"
+check "the voice scores are still laid out to choose a threshold from, and still counted towards the 20 it needs, with no line about this log's threshold when the scores all come from earlier logs" "$night_scores|- Suggested EARS_VOICE_ID_THRESHOLD: not enough yet. It needs at least 20 scored recordings, some of them other voices, like the TV or a visitor, and has 4." "$(grep '^- Voice scores' <<< "$output")|$(grep '^- Suggested EARS_VOICE_ID_THRESHOLD' <<< "$output")"
+cat >> "$work/after-night-log.txt" << 'LOG'
+2026-12-09T03:10:00.000000000Z Voice: Best score: 0.80. At the threshold of 0.5, that counts as the owner's voiceprint.
+2026-12-09T03:20:00.000000000Z Voice: Best score: 0.20. At the threshold of 0.5, that counts as nobody's voiceprint.
+2026-12-09T03:30:00.000000000Z Night rule: ignored, too little speech to judge.
+LOG
+output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/after-night-log.txt" with_fakes wake-report)
+check "with scores of its own as well, the threshold sentence is about this log's own scores only, and says the rest may have been made with another" "- Suggested EARS_VOICE_ID_THRESHOLD: not enough yet. It needs at least 20 scored recordings, some of them other voices, like the TV or a visitor, and has 6. At the threshold in this log, 0.5, the lowest of this log's own that counted as the owner's was 0.80 and the highest that counted as nobody's was 0.20. The other 4 scores come from earlier logs, which may have been made with another threshold." "$(grep '^- Suggested EARS_VOICE_ID_THRESHOLD' <<< "$output")"
+check "and the night's counts add up across the logs" "- Night rule: 8 wake recordings ended in the night's hours. Went on as the owner's voice, 2 (scores 0.63 to 0.71, median 0.67). Ignored, 5: not the owner's voice, 2 (scores 0.08 to 0.40, median 0.24); too little speech to judge, 2; couldn't be checked, 1. Let through because guests were on: 1." "$(grep '^- Night rule' <<< "$output")"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/after-night-log.txt" with_fakes wake-report 1)
+check "one hour is said as 1 hour, and the line about saved days as the last hour" "In the last 1 hour of ears's log, covering 60 minutes:|- Counted in below, from ears/report/counts: the counts of 1 earlier log, saved on 1 day back to 2026-12-09. Saved days are counted whole, so some of what's below can be older than the last hour. What ears last started with, and what was still so at the end, are this log's own." "$(sed -n 1p <<< "$output")|$(sed -n 2p <<< "$output")"
+check "three logs' worth saved, still numbers only" "2|0" "$(cut -d ' ' -f 2 "$night_saved" | sort -u | wc -l)|$(grep -c '[^-0-9. ]' "$night_saved")"
+fresh
+mkdir -p "$work/repo/ears/report"
+printf '%s\n' "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0 0 0" "20261208 11256099 26 0.71" "20261208 11256099 27 0.62" "20261208 11256099 28 0.21" > "$night_saved"
+head -1 "$work/after-night-log.txt" > "$work/after-old-log.txt"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/after-old-log.txt" with_fakes wake-report)
+check "a line of counts saved before the night's three were added still loads, its voice scores are laid out, and there's no night line from it" "- \"Hey Jarvis\" heard: 1. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough.|- Voice scores to choose EARS_VOICE_ID_THRESHOLD from, 3 of them, each a recording's best score against the voiceprints (against yours alone when it's the only one), lowest first in steps of 0.05: 0.20 to 0.24, 1; 0.25 to 0.29, 0; 0.30 to 0.34, 0; 0.35 to 0.39, 0; 0.40 to 0.44, 0; 0.45 to 0.49, 0; 0.50 to 0.54, 0; 0.55 to 0.59, 0; 0.60 to 0.64, 1; 0.65 to 0.69, 0; 0.70 to 0.74, 1.|0" "$(grep '^- \"Hey Jarvis\" heard' <<< "$output")|$(grep '^- Voice scores' <<< "$output")|$(grep -c 'Night rule' <<< "$output")"
+check "and the save after it keeps the old line as it was, beside the new log's" "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0 0 0|2" "$(grep '^20261208 11256099 0 ' "$night_saved")|$(cut -d ' ' -f 2 "$night_saved" | sort -u | wc -l)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

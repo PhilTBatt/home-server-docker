@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import { logLine, type LogContext, type Outcome } from "./answer-log.js";
@@ -881,6 +882,16 @@ test("with JARVIS_NO_FOLLOW_AFTER_FULL off, a full-length recording opens its fo
   await on.running;
   for (const reason of ["it reached the 30-second limit", "it reached the 0.4-second limit", "it reached the 45-second limit"]) assert.equal(ranFullLength(reason), true, reason);
   for (const reason of ["it went quiet for 1.5 seconds after you spoke", "the speech detector heard no speech for 1.5 seconds after you spoke", "you pressed Enter", "it reached the 30-second limit, and more", "before it reached the 30-second limit", "", null, undefined]) assert.equal(ranFullLength(reason), false, String(reason));
+});
+
+test("the length-limit reason Jarvis counts as full length is the one ears writes, in the recorder and in the tap, for any limit ears can be given", () => {
+  for (const file of ["recorder.ts", "tap.ts"]) {
+    const source = readFileSync(new URL(`../../ears/src/${file}`, import.meta.url), "utf8");
+    const written = [...source.matchAll(/`([^`]*\$\{limitMs \/ 1000\}[^`]*)`/g)].map((found) => found[1]);
+    assert.deepEqual(written, ["it reached the ${limitMs / 1000}-second limit"], `${file} writes the limit reason once, in these words`);
+    for (const limitMs of [30_000, 45_000, 400, 1_500, 120_000]) assert.equal(ranFullLength(written[0].replace("${limitMs / 1000}", String(limitMs / 1000))), true, `${file} ${limitMs}`);
+    assert.equal([...source.matchAll(/-second limit/g)].length, 1, `${file} has no second wording for the limit`);
+  }
 });
 
 test("with it on, a look-up asked in a full-length recording opens no follow-up after its answer, and one in a short recording still does", { timeout: 5_000 }, async () => {

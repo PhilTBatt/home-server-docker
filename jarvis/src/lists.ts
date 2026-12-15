@@ -17,6 +17,12 @@ export const listsPronounItems = ["that", "this", "it", "them", "those", "these"
 const hubListsOff = "Lists are switched off: set LISTS to on in api/.env";
 const notLists = ["play", "queue", "watch", "block", "guest wifi", "wifi", "build", "deals", "can't do", "cant do"];
 const sameAsDefault = ["shopping", "grocery", "groceries", "food shopping", "food"];
+export const listInstructionStarts = ["add", "put", "stick", "pop", "take", "remove", "cross", "tick", "strike", "scratch", "delete", "clear", "empty", "wipe", "read", "tell", "remind", "set", "turn", "switch", "play", "show", "open", "start", "stop"];
+export const listNotHeldNote = "by voice only the shopping list and lists that already have something on them are used";
+
+export function listNotHeldSay(list: string): string {
+  return `I don't have a ${list} list. Ask me to start one, or say the shopping list.`;
+}
 
 const name = "[a-z0-9]+(?: [a-z0-9]+)?";
 const which = `(?:(?:the|my|our) (?:(${name}) )?|(shopping) )list`;
@@ -41,6 +47,7 @@ function itemsOf(said: string, words: string): string[] | null {
   const parts = withCommas(said, words).split(/, (?:and )?| and /).map((part) => part.replace(/^(?:some|a|an|the) (?=\S)/, "").trim()).filter((part) => part !== "" && part !== "and");
   if (parts.length === 0 || parts.length > listItemsAtOnce) return null;
   if (parts.some((part) => listsPronounItems.includes(part) || [...part].length > listItemMost)) return null;
+  if (parts.slice(1).some((part) => listInstructionStarts.includes(part.split(" ")[0]))) return null;
   return [...new Set(parts)];
 }
 
@@ -87,11 +94,11 @@ export function listDoes(word: ListWord): { does: string } | { not: string } {
 }
 
 function plain(text: string): string {
-  return text.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/ {2,}/g, " ").trim();
+  return text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/ {2,}/g, " ").trim();
 }
 
 function speakable(text: string): string {
-  return [...text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}⠀]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, listItemMost).join("");
+  return [...text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, listItemMost).join("");
 }
 
 function joined(parts: readonly string[]): string {
@@ -116,6 +123,10 @@ export function readHeld(fields: Record<string, unknown>, list: string): HeldIte
     if (words !== "") items.push({ id, text: words });
   }
   return items;
+}
+
+export function listHeld(fields: Record<string, unknown>, list: string): boolean {
+  return Array.isArray(fields.lists) && (fields.lists as unknown[]).some((one) => typeof one === "object" && one !== null && (one as { name?: unknown }).name === list && Array.isArray((one as { items?: unknown }).items) && ((one as { items: unknown[] }).items).length > 0);
 }
 
 export function spokenList(list: string, items: readonly HeldItem[]): string {
@@ -149,6 +160,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
     if (status !== 200) return refusal(word, status, fields);
     const items = readHeld(fields, word.list);
     if (items === "guest") return { say: listsGuestSay };
+    if (items !== null && items.length === 0 && word.list !== listDefault && !listHeld(fields, word.list)) return { say: listNotHeldSay(word.list), note: listNotHeldNote };
     return items ?? { say: failed(word), note: "the hub's reply wasn't its lists" };
   };
   const path = (list: string) => `/lists/${encodeURIComponent(list)}`;
@@ -162,6 +174,10 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
       const token = options.token;
       try {
         if (word.kind === "add") {
+          if (word.list !== listDefault) {
+            const there = await held(token, word, signal);
+            if (!Array.isArray(there)) return there;
+          }
           const added: string[] = [];
           const already: string[] = [];
           for (const item of word.items) {

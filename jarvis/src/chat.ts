@@ -1742,7 +1742,11 @@ async function pageReply(deps: ChatDeps, state: ChatState, reply: PageModeReply)
 
 function listenAfterMisheard(deps: ChatDeps, state: ChatState, heard: Heard): void {
   if (deps.pageMode?.active() === true) pageListen(deps, state);
-  else if (heard.wake === true || heard.follow === true || heard.button === true) openFollow(deps, state);
+  else if (heard.wake === true || heard.follow === true || heard.button === true) {
+    state.heardFull = heard.full === true;
+    openFollow(deps, state);
+    state.heardFull = false;
+  }
 }
 
 function pageListen(deps: ChatDeps, state: ChatState): void {
@@ -2177,7 +2181,7 @@ function typedModeWord(deps: ChatDeps, state: ChatState, message: string): Typed
 
 export const foundWindowMs = 2 * 60_000;
 
-function ringGoing(deps: ChatDeps, state: ChatState): boolean {
+export function ringGoing(deps: ChatDeps, state: ChatState): boolean {
   if (state.ringUntil === null || state.rangAt === null || state.guest || deps.codeWords?.found === undefined) return false;
   if ((deps.clock?.() ?? new Date()).getTime() <= state.ringUntil) return true;
   state.ringUntil = null;

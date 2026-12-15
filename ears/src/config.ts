@@ -213,11 +213,11 @@ export function readWhisperLimit(value: string | undefined): number | null {
 export const keepWarmMinutes = { least: 1, most: 30, usual: 5 };
 
 export function readKeepWarm(value: string | undefined, minutes: string | undefined): number | null {
-  const every = minutes?.trim() ?? "";
-  if (every !== "" && (!/^[1-9][0-9]?$/.test(every) || Number(every) < keepWarmMinutes.least || Number(every) > keepWarmMinutes.most)) throw new Error(`EARS_KEEP_WARM_MINUTES must be a whole number of minutes from ${keepWarmMinutes.least} to ${keepWarmMinutes.most}, like ${keepWarmMinutes.usual}, not "${every}"`);
   const setting = value?.trim() ?? "";
   if (setting === "" || setting === "off") return null;
   if (setting !== "on") throw new Error(`EARS_KEEP_WARM must be on or off, not "${setting}"`);
+  const every = minutes?.trim() ?? "";
+  if (every !== "" && (!/^[1-9][0-9]?$/.test(every) || Number(every) < keepWarmMinutes.least || Number(every) > keepWarmMinutes.most)) throw new Error(`EARS_KEEP_WARM_MINUTES must be a whole number of minutes from ${keepWarmMinutes.least} to ${keepWarmMinutes.most}, like ${keepWarmMinutes.usual}, not "${every}"`);
   return (every === "" ? keepWarmMinutes.usual : Number(every)) * 60_000;
 }
 

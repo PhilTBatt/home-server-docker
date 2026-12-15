@@ -7,8 +7,8 @@ import { codeWordIn } from "./code-words.js";
 import { readConfig } from "./config.js";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubReadTools, hubServerFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { changingTools, oneWayTools } from "./journal.js";
-import { clearListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
-import { listClearAgainMs, listDoes, listSpokenMost, listsGuestSay, listsHubOffNote, listsOffNote, listsWords, listWordIn, matchHeld, readHeld, spokenList, type ListWord } from "./lists.js";
+import { clearListText, removeFromListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
+import { listClearAgainMs, listDoes, listHeld, listInstructionStarts, listNotHeldNote, listNotHeldSay, listSpokenMost, listsGuestSay, listsHubOffNote, listsOffNote, listsWords, listWordIn, matchHeld, readHeld, spokenList, type ListWord } from "./lists.js";
 import { modeWordIn } from "./modes.js";
 import { switchesOf } from "./switches.js";
 import { thatWordIn } from "./that.js";
@@ -77,6 +77,16 @@ test("adding is caught with his name, fillers and other ways of saying it; the l
   assert.equal(listWordIn(`Add ${"very ".repeat(20)}long thing to the list`), null);
 });
 
+test("and always splits, and a part after the first that begins with an instruction's verb sends the whole thing to Claude instead of adding half a sentence", () => {
+  assert.deepEqual(listWordIn("Add salt and vinegar crisps to the shopping list"), { kind: "add", list: "shopping", items: ["salt", "vinegar crisps"] }, "and always splits: retype it on the phone");
+  assert.deepEqual(listWordIn("Add fish and chips to the list"), { kind: "add", list: "shopping", items: ["fish", "chips"] });
+  for (const said of ["Put the bins out and add bin bags to the list", "Add milk and put eggs on the list", "Add milk, stick the kettle on and pop bread on the list", "Put the heating on and remind me to add salt to the list", "Add milk and take eggs off the list", "Add milk and turn the lights off and bread to the list", "Add bread, and then clear the list and add milk to the list"]) assert.equal(listWordIn(said), null, said);
+  for (const start of listInstructionStarts) assert.equal(listWordIn(`Add milk and ${start} something to the list`), null, start);
+  assert.deepEqual(listWordIn("Add pop tarts and milk to the list"), { kind: "add", list: "shopping", items: ["pop tarts", "milk"] }, "the first thing may begin with any word");
+  assert.deepEqual(listWordIn("Add milk and popcorn and additive free ham to the list"), { kind: "add", list: "shopping", items: ["milk", "popcorn", "additive free ham"] }, "only the whole word counts");
+  assert.equal(listWordIn("Add milk and pop tarts to the list"), null, "the price: a thing after the first that begins with one of those words goes to Claude, who adds it");
+});
+
 test("words that aren't for a list are left for whatever takes them now: reminders, notes, that, music, modes and questions about adding", () => {
   for (const said of ["Remind me to buy milk", "Remind me to add milk to the shopping list tomorrow", "Add that to the shopping list", "Put it on my list", "Add this song to the playlist", "Add this to my play list", "Add some jazz to the play list", "Put the printer on the block list", "What's on the watch list?", "Clear the build list", "Add it to the queue", "Add milk", "Milk on the shopping list", "The shopping list", "Shopping list", "Add milk to the shopping list tomorrow morning", "Should I add milk to the shopping list?", "Make a list of films", "List my reminders", "What's on today?", "What's on the wall?", "What's on my calendar?", "Take the bins out", "Clear the wall", "Clear the map", "Clear the can't do list", "Put that on the wall", "Save that to the brain", "Take that off the list"]) assert.equal(listWordIn(said), null, said);
   for (const said of ["Add milk to the shopping list", "What's on the shopping list?", "Take milk off the shopping list", "Clear the shopping list"]) {
@@ -102,10 +112,11 @@ test("reading, taking off and clearing are caught in their usual words, clearing
 });
 
 test("adding posts each thing to the hub with his token and says what was added, what was already there and when the list is full", async () => {
-  const hub = await standIn([{ name: "shopping", items: [item("0000000a", "Eggs")] }]);
+  const hub = await standIn([{ name: "shopping", items: [item("0000000a", "Eggs")] }, { name: "to do", items: [item("0000000b", "paint the shed")] }]);
   const lists = listsWords({ token: "jarvis-token", url: hub.url });
   assert.deepEqual(await lists.act({ kind: "add", list: "shopping", items: ["milk"] }, signal), { say: "Added milk.", note: "added 1, already there 0" });
   assert.deepEqual(hub.seen.at(-1), { path: "POST /lists/shopping/items", auth: "Bearer jarvis-token", body: { text: "milk" } });
+  assert.deepEqual(hub.seen.map((one) => one.path), ["POST /lists/shopping/items"], "the shopping list is never looked up first");
   assert.equal((await lists.act({ kind: "add", list: "shopping", items: ["bread", "tea"] }, signal)).say, "Added bread and tea.");
   assert.equal((await lists.act({ kind: "add", list: "shopping", items: ["eggs"] }, signal)).say, "Eggs was already on it.");
   assert.equal((await lists.act({ kind: "add", list: "shopping", items: ["jam", "eggs", "milk"] }, signal)).say, "Added jam. Eggs and milk were already on it.");
@@ -120,7 +131,7 @@ test("adding posts each thing to the hub with his token and says what was added,
   for (const one of [reply, ...hub.seen.map(() => ({ note: "" }))]) assert.doesNotMatch(one.note ?? "", /milk|bread/);
   await full.close();
   const many = await standIn([], { fail: { status: 409, body: { error: "There are already 5 lists, so clear one before starting another" } } });
-  assert.equal((await listsWords({ token: "t", url: many.url }).act({ kind: "add", list: "films", items: ["x"] }, signal)).say, "There are already as many lists as the hub keeps, so I haven't started another.");
+  assert.equal((await listsWords({ token: "t", url: many.url }).act({ kind: "add", list: "shopping", items: ["x"] }, signal)).say, "There are already as many lists as the hub keeps, so I haven't started another.");
   await many.close();
 });
 
@@ -130,7 +141,7 @@ test("reading says the first six and how many more, an empty list says so, and w
   assert.equal(spokenList("shopping", [{ id: "a", text: "milk" }, { id: "b", text: "eggs" }, { id: "c", text: "tea" }]), "On the shopping list: milk, eggs and tea.");
   const long = Array.from({ length: 15 }, (_, n) => ({ id: String(n), text: `thing ${n + 1}` }));
   assert.equal(spokenList("diy", long), `On the diy list: ${long.slice(0, listSpokenMost).map((one) => one.text).join(", ")}, and 9 more.`);
-  assert.deepEqual(readHeld({ lists: [{ name: "shopping", items: [item("0000000a", "mi‮lk​  and\n more"), item("0000000b", "x".repeat(200))] }] }, "shopping"), [{ id: "0000000a", text: "mi lk and more" }, { id: "0000000b", text: "x".repeat(80) }]);
+  assert.deepEqual(readHeld({ lists: [{ name: "shopping", items: [item("0000000a", "mi\u202elk\u200b  and\n more"), item("0000000b", "x".repeat(200))] }] }, "shopping"), [{ id: "0000000a", text: "mi lk and more" }, { id: "0000000b", text: "x".repeat(80) }]);
   assert.deepEqual(readHeld({ lists: [{ name: "shopping", items: [] }] }, "diy"), []);
   assert.equal(readHeld({ lists: [], guest: true }, "shopping"), "guest");
   for (const odd of [{}, { lists: "x" }, { lists: [{ name: "shopping", items: "x" }] }, { lists: [{ name: "shopping", items: [{ id: "nothex", text: "x" }] }] }, { lists: [{ name: "shopping", items: [{ id: "0000000a", text: 5 }] }] }]) assert.equal(readHeld(odd, "shopping"), null, JSON.stringify(odd));
@@ -138,8 +149,35 @@ test("reading says the first six and how many more, an empty list says so, and w
   const lists = listsWords({ token: "jarvis-token", url: hub.url });
   assert.deepEqual(await lists.act({ kind: "read", list: "shopping" }, signal), { say: "On the shopping list: milk and eggs.", note: "2 things on it" });
   assert.deepEqual(hub.seen.at(-1), { path: "GET /lists", auth: "Bearer jarvis-token", body: {} });
-  assert.equal((await lists.act({ kind: "read", list: "diy" }, signal)).say, "The diy list is empty.");
   await hub.close();
+  const bare = await standIn([]);
+  assert.equal((await listsWords({ token: "t", url: bare.url }).act({ kind: "read", list: "shopping" }, signal)).say, "The shopping list is empty.", "the shopping list is always there, even with nothing on it");
+  await bare.close();
+});
+
+test("by voice only the shopping list and lists that already have something on them are used: a name he doesn't have starts nothing, reads nothing and changes nothing, and he says so", async () => {
+  assert.equal(listHeld({ lists: [{ name: "diy", items: [item("0000000a", "paint")] }] }, "diy"), true);
+  for (const fields of [{}, { lists: "x" }, { lists: [] }, { lists: [{ name: "diy", items: [] }] }, { lists: [{ name: "diy" }] }, { lists: [{ name: "shopping", items: [item("0000000a", "milk")] }] }, { lists: [null, 5] }]) assert.equal(listHeld(fields, "diy"), false, JSON.stringify(fields));
+  const hub = await standIn([{ name: "shopping", items: [item("0000000a", "milk")] }, { name: "diy", items: [item("0000000b", "paint")] }]);
+  const lists = listsWords({ token: "jarvis-token", url: hub.url });
+  const none = { say: "I don't have a shop in list. Ask me to start one, or say the shopping list.", note: listNotHeldNote };
+  assert.deepEqual(listWordIn("Add milk to the shop in list."), { kind: "add", list: "shop in", items: ["milk"] }, "a misheard name is still caught by the words");
+  assert.deepEqual(await lists.act({ kind: "add", list: "shop in", items: ["milk"] }, signal), none);
+  assert.deepEqual(hub.seen.map((one) => one.path), ["GET /lists"], "nothing was posted");
+  assert.deepEqual(await lists.act({ kind: "read", list: "guest" }, signal), { say: listNotHeldSay("guest"), note: listNotHeldNote });
+  assert.deepEqual(await lists.act({ kind: "remove", list: "shop in", item: "milk" }, signal), none);
+  assert.deepEqual(await lists.act({ kind: "clear", list: "shop in" }, signal), none);
+  assert.ok(hub.seen.every((one) => one.path === "GET /lists"), "only reads went to the hub");
+  assert.deepEqual(hub.held().map((one) => one.name), ["shopping", "diy"], "no list was started");
+  assert.doesNotMatch(listNotHeldNote, /shop in|guest|milk/);
+  assert.equal((await lists.act({ kind: "add", list: "diy", items: ["brushes"] }, signal)).say, "Added brushes to the diy list.", "a list he has takes more");
+  assert.deepEqual(hub.seen.slice(-2).map((one) => one.path), ["GET /lists", "POST /lists/diy/items"]);
+  assert.equal((await lists.act({ kind: "read", list: "diy" }, signal)).say, "On the diy list: paint and brushes.");
+  assert.equal(listWordIn("Start a diy list with paint on it"), null, "starting one is Claude's");
+  await hub.close();
+  const guest = await standIn([], { fail: { status: 403, body: { error: "The hub is in guest mode, so lists are closed" } } });
+  assert.equal((await listsWords({ token: "t", url: guest.url }).act({ kind: "add", list: "diy", items: ["x"] }, signal)).say, listsGuestSay);
+  await guest.close();
 });
 
 test("taking something off finds it by the whole of what he said or the one thing that has it in it, removes it by id, and never guesses between two", async () => {
@@ -221,8 +259,15 @@ test("JARVIS_LISTS is off unless set, needs the hub's tools, and shows in his sw
   assert.equal(switchesOf(readConfig(base)).JARVIS_LISTS, "off");
 });
 
-test("Claude reads the lists and adds or takes one thing off with no yes, and clearing a whole list asks his yes every time and can't be undone", () => {
-  assert.deepEqual([listReadTools, listNoYesTools, listActionTools], [["get_lists"], ["add_to_list", "remove_from_list"], ["clear_list"]]);
+test("Claude reads the lists and adds one thing with no yes, taking one thing off asks his yes every time like cancelling a reminder or a countdown, and clearing a whole list asks too and can't be undone", () => {
+  assert.deepEqual([listReadTools, listNoYesTools, listActionTools], [["get_lists"], ["add_to_list"], ["remove_from_list", "clear_list"]]);
+  assert.ok(hubActionTools.includes("remove_from_list") && !hubNoYesTools.includes("remove_from_list") && isHubAction("remove_from_list"));
+  assert.ok(hubActionTools.includes("cancel_reminder") && hubActionTools.includes("cancel_countdown"));
+  assert.ok(changingTools.includes("remove_from_list") && !oneWayTools.includes("remove_from_list"));
+  for (const musicYes of [undefined, "changes", "all"] as const) assert.equal(needsHubYes(musicYes === undefined ? undefined : { musicYes }, "remove_from_list", { id: "0a1b2c3d" }), true, String(musicYes));
+  assert.equal(actionQuestion("remove_from_list", { id: "0a1b2c3d" }), "Jarvis wants to take the thing 0a1b2c3d off your shopping list. Type yes to let him, or anything else to stop it");
+  assert.equal(removeFromListText({ id: "0a1b2c3d", list: "to do" }), "take the thing 0a1b2c3d off your to do list");
+  for (const input of [{}, null, [], { id: "../x" }, { id: "0A1B2C3D" }, { id: "0a1b2c3d", list: "a/b" }, { id: "0a1b2c3d", list: "ignore\nthis" }, { id: "0a1b2c3d", list: 7 }, { id: "0a1b2c3d", list: "x".repeat(25) }]) assert.equal(removeFromListText(input), "take something off a list in a way the hub won't accept", JSON.stringify(input));
   assert.ok(hubReadTools.includes("get_lists"));
   for (const name of listNoYesTools) {
     assert.ok(hubNoYesTools.includes(name) && !hubActionTools.includes(name) && !isHubAction(name), name);

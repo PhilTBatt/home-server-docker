@@ -105,23 +105,33 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
   return null;
 }
 
-const ringStopVerbs = "stop|cancel|end|turn off|switch off|shut up";
+const ringStopVerbs = "stop|cancel|end|turn off|switch off|shut up|silence|mute|kill";
 const ringSounds = "ringing|pinging|beeping|buzzing";
 const ringPhone = "(?:my|the|that) phone";
-const ringLeadIn = new RegExp(`^(?:(?:i've |i have |i )?(?:found|got) (?:it|${ringPhone}) (?:so |and )?)?(?:you can |you could |you may )?`);
+const ringNeverMind = /^(?:never mind|nevermind) (?=\S)/;
+const ringLeadIn = new RegExp(`^(?:(?:never mind|nevermind) )?(?:(?:i've |i have |i )?(?:found|got) (?:it|${ringPhone}) (?:so |and )?)?(?:you can |you could |you may )?`);
+const ringTail = new RegExp(`(?<=\\S) (?:(?:i've|i have|i) )?(?:found|got) (?:it|${ringPhone})$`);
 const ringStopPatterns = [
-  new RegExp(`^(?:${ringStopVerbs}) (?:${ringSounds}|finding)(?: ${ringPhone}| it)?$`),
-  new RegExp(`^(?:${ringStopVerbs}) (?:${ringPhone}|(?:the|that) (?:ring|ringer|${ringSounds}))(?: (?:${ringSounds}))?$`),
+  new RegExp(`^(?:${ringStopVerbs}) (?:${ringSounds}|finding)(?: ${ringPhone}| it| me)?$`),
+  new RegExp(`^(?:${ringStopVerbs}) (?:ping|${ringSounds}) (?:in|on) ${ringPhone}$`),
+  new RegExp(`^stop ${ringPhone}$`),
+  new RegExp(`^(?:${ringStopVerbs}) (?:${ringPhone} (?:${ringSounds})|(?:the|that) (?:ring|ringer|ping|${ringSounds})(?: (?:${ringSounds}))?)$`),
   new RegExp(`^(?:stop|make) (?:it|${ringPhone}) (?:stop )?(?:${ringSounds})$`),
   new RegExp(`^(?:turn|switch) (?:the|that) (?:ring|ringer|${ringSounds}) off$`),
-  new RegExp(`^shut ${ringPhone} up$`),
 ];
 export const ringMishearings = ["peeing", "pinning", "pinking", "pinching", "pining", "penning", "bringing", "wringing", "singing", "binging", "dinging"];
 export const ringGotWords = ["got it", "i got it", "i've got it", "i have got it", "i have it", "make it stop", "turn it off", "switch it off"];
-const ringGoingPatterns = [new RegExp(`^(?:${ringStopVerbs}) [a-z]+ing ${ringPhone}$`), new RegExp(`^(?:${ringStopVerbs}) (?:${ringMishearings.join("|")})(?: it)?$`)];
+export const ringBareStops = ["stop", "stop it", "stop that", "stop now"];
+const ringGoingPatterns = [
+  new RegExp(`^(?:${ringStopVerbs}) [a-z]+ing ${ringPhone}$`),
+  new RegExp(`^(?:${ringStopVerbs}) (?:${ringMishearings.join("|")})(?: it)?$`),
+  new RegExp(`^(?:${ringStopVerbs}) ${ringPhone}$`),
+  new RegExp(`^(?:turn|switch) ${ringPhone} off$`),
+  new RegExp(`^shut ${ringPhone} up$`),
+];
 
 function ringRequest(said: string): string {
-  return asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, ""))).replace(ringLeadIn, "");
+  return asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, ""))).replace(ringTail, "").replace(ringLeadIn, "");
 }
 
 function wholeOrLast(said: string, caught: (sentence: string) => boolean): boolean {
@@ -131,7 +141,8 @@ function wholeOrLast(said: string, caught: (sentence: string) => boolean): boole
 }
 
 function foundAlone(said: string): boolean {
-  if (foundWords.includes(asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, ""))))) return true;
+  const words = asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, "")));
+  if (foundWords.includes(words) || foundWords.includes(words.replace(ringNeverMind, ""))) return true;
   const request = ringRequest(said);
   return ringStopPatterns.some((pattern) => pattern.test(request));
 }
@@ -142,7 +153,7 @@ export function phoneFoundIn(said: string): boolean {
 
 function ringStopAlone(said: string): boolean {
   const request = ringRequest(said);
-  return ringGotWords.includes(asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, "")))) || ringGoingPatterns.some((pattern) => pattern.test(request));
+  return ringGotWords.includes(asked(trimmed(said.replace(/[\u2018\u2019]/g, "'").replace(address, "")))) || ringGotWords.includes(request) || ringBareStops.includes(request) || ringGoingPatterns.some((pattern) => pattern.test(request));
 }
 
 export function saysRingStop(said: string): boolean {

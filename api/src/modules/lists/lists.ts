@@ -127,10 +127,14 @@ export function createLists(options: { file?: string; note?: ListsNote; save?: (
         throw new Error(listsCouldNotRead);
       }
     }
-    toldUnreadable = false;
     const kept = text === null ? [] : readListsFile(text);
-    if (kept === null) options.note?.({ event: "bad file" }, "the lists' file wasn't the right shape, so the lists start empty");
-    held = kept ?? [];
+    if (kept === null) {
+      if (!toldUnreadable) options.note?.({ event: "bad file" }, "the lists' file wasn't the right shape, so nothing is shown or changed until it's put right");
+      toldUnreadable = true;
+      throw new Error(listsCouldNotRead);
+    }
+    toldUnreadable = false;
+    held = kept;
     options.note?.({ event: "loaded", lists: held.length, items: held.reduce((sum, one) => sum + one.items.length, 0) }, "the lists were read");
     return held;
   };

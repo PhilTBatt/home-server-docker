@@ -310,7 +310,7 @@ test("the config holds the night's hours only when EARS_NIGHT_VOICE is set, and 
   assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "off", EARS_NIGHT_VOICE: "23:00-07:00" }), /it needs EARS_VOICE_ID=observe/);
 });
 
-test("Whisper isn't kept warm unless EARS_KEEP_WARM says on, every 5 minutes unless EARS_KEEP_WARM_MINUTES gives 1 to 30, and anything else stops ears, saying what it must be", () => {
+test("Whisper isn't kept warm unless EARS_KEEP_WARM says on, every 5 minutes unless EARS_KEEP_WARM_MINUTES gives 1 to 30, anything else stops ears, saying what it must be, and the minutes are only looked at while keeping warm is on", () => {
   assert.deepEqual(keepWarmMinutes, { least: 1, most: 30, usual: 5 });
   for (const value of [undefined, "", "  ", "off", " off "]) {
     assert.equal("keepWarmMs" in readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: value }), false, String(value));
@@ -320,7 +320,9 @@ test("Whisper isn't kept warm unless EARS_KEEP_WARM says on, every 5 minutes unl
   for (const [minutes, ms] of [["1", 60_000], [" 3 ", 180_000], ["30", 1_800_000], ["", 300_000], ["  ", 300_000]] as const) assert.equal(readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: "on", EARS_KEEP_WARM_MINUTES: minutes }).keepWarmMs, ms, minutes);
   for (const value of ["ON", "yes", "true", "1", "5"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: value }), { message: `EARS_KEEP_WARM must be on or off, not "${value}"` }, value);
   for (const minutes of ["0", "31", "05", "5m", "2.5", "-5", "off", "100"]) {
-    for (const warm of ["on", "off", undefined]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: warm, EARS_KEEP_WARM_MINUTES: minutes }), { message: `EARS_KEEP_WARM_MINUTES must be a whole number of minutes from 1 to 30, like 5, not "${minutes}"` }, minutes);
+    for (const warm of ["on", " on "]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: warm, EARS_KEEP_WARM_MINUTES: minutes }), { message: `EARS_KEEP_WARM_MINUTES must be a whole number of minutes from 1 to 30, like 5, not "${minutes}"` }, minutes);
+    for (const warm of ["off", "", undefined]) assert.equal("keepWarmMs" in readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: warm, EARS_KEEP_WARM_MINUTES: minutes }), false, `a stray ${minutes} with keeping warm ${String(warm)} doesn't stop ears starting`);
+    assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: "yes", EARS_KEEP_WARM_MINUTES: minutes }), { message: 'EARS_KEEP_WARM must be on or off, not "yes"' }, minutes);
   }
   assert.equal(readKeepWarm(undefined, undefined), null);
   assert.equal(readKeepWarm("on", "2"), 120_000);
