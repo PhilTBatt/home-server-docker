@@ -7,6 +7,21 @@ export type Microphone = (typeof microphones)[number];
 
 export type MicLevel = number | "keep";
 
+export type MicChannel = { take: number; of: number };
+
+export const mostMicChannels = 16;
+
+export function readMicChannel(env: Record<string, string | undefined>): MicChannel | null {
+  const channel = env.EARS_MIC_CHANNEL?.trim() ?? "";
+  if (channel === "" || channel === "all") return null;
+  if (!/^(0|[1-9][0-9]?)$/.test(channel)) throw new Error(`EARS_MIC_CHANNEL must be all, or one channel's number counting from 0, like 1, not "${channel}"`);
+  const count = env.EARS_MIC_CHANNELS?.trim() ?? "";
+  if (count === "") throw new Error(`EARS_MIC_CHANNEL is ${channel}, but ears wasn't told how many channels the card's microphone has. Start it with bash host/ears.sh start, which reads that from the card`);
+  if (!/^[1-9][0-9]?$/.test(count) || Number(count) > mostMicChannels) throw new Error(`EARS_MIC_CHANNELS must be the card's number of channels, from 1 to ${mostMicChannels}, which bash host/ears.sh start fills in, not "${count}"`);
+  if (Number(channel) >= Number(count)) throw new Error(`EARS_MIC_CHANNEL is ${channel}, but the card's microphone has ${count} channel${count === "1" ? "" : "s"}, numbered from 0 to ${Number(count) - 1}. bash host/ears.sh mic-test channels shows each one`);
+  return { take: Number(channel), of: Number(count) };
+}
+
 export type MicSettings = { micLevel: MicLevel; micControl: string; micBoost: MicLevel; micBoostControl: string };
 
 export const voiceIdModes = ["off", "observe", "require"] as const;
@@ -19,7 +34,7 @@ export const voiceNamePattern = /^[a-z0-9-]{1,20}$/;
 
 export const defaultVoiceIdThreshold = 0.5;
 
-export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number } & MicSettings;
+export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number; micChannel?: MicChannel } & MicSettings;
 
 export const wakePauses = { least: 1, most: 5, usual: 1.5 };
 
@@ -188,7 +203,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const interruptCheck = readInterruptCheck(env.EARS_INTERRUPT_CHECK, noiseCheck);
   const micReopen = readMicReopen(env.EARS_MIC_REOPEN);
   const whisperLimitMs = readWhisperLimit(env.EARS_WHISPER_LIMIT);
-  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }) };
+  const micChannel = mic === "card" ? readMicChannel(env) : null;
+  return { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }), ...(micChannel === null ? {} : { micChannel }) };
 }
 
 export function cutInCheckLine(config: Config): string | null {

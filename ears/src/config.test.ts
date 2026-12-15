@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { mostMicChannels, readMicChannel, cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -239,4 +239,30 @@ test("the start-up line for opening the microphone again is there only with the 
   assert.equal(micReopenLine(readConfig({ ...card, EARS_WAKE: "on", EARS_MIC_REOPEN: "on" })), "The microphone is opened again by itself, up to 3 times, if it sends no sound for 5 seconds while ears is listening.");
   for (const wake of [undefined, "off"]) assert.equal(micReopenLine(readConfig({ ...card, EARS_WAKE: wake, EARS_MIC_REOPEN: "on" })), "EARS_MIC_REOPEN is on, but EARS_WAKE is off, so ears never keeps the microphone open to listen, and there's nothing to open again.", String(wake));
   for (const reopen of [undefined, "off"]) assert.equal(micReopenLine(readConfig({ ...card, EARS_WAKE: "on", EARS_MIC_REOPEN: reopen })), null, String(reopen));
+});
+
+test("EARS_MIC_CHANNEL is left out or all for the card's own mix, or one channel's number from 0, which needs the card's count from the start script", () => {
+  for (const env of [{}, { EARS_MIC_CHANNEL: "" }, { EARS_MIC_CHANNEL: " all " }, { EARS_MIC_CHANNEL: "all", EARS_MIC_CHANNELS: "6" }, { EARS_MIC_CHANNELS: "6" }]) assert.equal(readMicChannel(env), null);
+  assert.deepEqual(readMicChannel({ EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "6" }), { take: 1, of: 6 });
+  assert.deepEqual(readMicChannel({ EARS_MIC_CHANNEL: " 0 ", EARS_MIC_CHANNELS: " 2 " }), { take: 0, of: 2 });
+  assert.deepEqual(readMicChannel({ EARS_MIC_CHANNEL: "15", EARS_MIC_CHANNELS: "16" }), { take: 15, of: 16 });
+  assert.equal(mostMicChannels, 16);
+  for (const bad of ["one", "-1", "1.5", "01", "100", "mix", "1 2"]) assert.throws(() => readMicChannel({ EARS_MIC_CHANNEL: bad, EARS_MIC_CHANNELS: "6" }), { message: `EARS_MIC_CHANNEL must be all, or one channel's number counting from 0, like 1, not "${bad}"` });
+  assert.throws(() => readMicChannel({ EARS_MIC_CHANNEL: "1" }), { message: "EARS_MIC_CHANNEL is 1, but ears wasn't told how many channels the card's microphone has. Start it with bash host/ears.sh start, which reads that from the card" });
+  assert.throws(() => readMicChannel({ EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: " " }), /wasn't told how many channels/);
+  for (const bad of ["0", "17", "six", "2.0"]) assert.throws(() => readMicChannel({ EARS_MIC_CHANNEL: "0", EARS_MIC_CHANNELS: bad }), { message: `EARS_MIC_CHANNELS must be the card's number of channels, from 1 to 16, which bash host/ears.sh start fills in, not "${bad}"` });
+  assert.throws(() => readMicChannel({ EARS_MIC_CHANNEL: "6", EARS_MIC_CHANNELS: "6" }), { message: "EARS_MIC_CHANNEL is 6, but the card's microphone has 6 channels, numbered from 0 to 5. bash host/ears.sh mic-test channels shows each one" });
+  assert.throws(() => readMicChannel({ EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "1" }), { message: "EARS_MIC_CHANNEL is 1, but the card's microphone has 1 channel, numbered from 0 to 0. bash host/ears.sh mic-test channels shows each one" });
+});
+
+test("the config holds a channel only for a card microphone with one named, and is otherwise exactly as before", () => {
+  const token = "t".repeat(32);
+  const plain = readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "card" });
+  assert.equal("micChannel" in plain, false);
+  assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "card", EARS_MIC_CHANNEL: "all", EARS_MIC_CHANNELS: "6" }), plain);
+  assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "card", EARS_MIC_CHANNELS: "" }), plain);
+  assert.deepEqual(readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "card", EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "6" }), { ...plain, micChannel: { take: 1, of: 6 } });
+  assert.equal("micChannel" in readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_MIC_CHANNEL: "1" }), false);
+  assert.equal("micChannel" in readConfig({ EARS_TOKEN: token, EARS_MIC_CHANNEL: "1" }), false);
+  assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "card", EARS_MIC_CHANNEL: "1" }), /wasn't told how many channels/);
 });

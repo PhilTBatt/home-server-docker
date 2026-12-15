@@ -129,3 +129,21 @@ test("only a missing sentence file means the built-in sentences; one that's ther
   assert.equal(await loadSentences(async () => Promise.reject(denied)), "couldn't read ears/hear-test.txt (EACCES: permission denied)");
   assert.deepEqual(await loadSentences(async () => "Trains from Example Road.\n"), ["Trains from Example Road."]);
 });
+
+test("the hearing test records through the channel ears takes, with none named as before, and a channel the card lacks stops it", { timeout: 30_000 }, async () => {
+  const asked: unknown[] = [];
+  const plain = harness({ answers: ["q"], recorder: (found, channel) => (asked.push(channel), pretend(`process.stdout.write(Buffer.alloc(3200)); setInterval(() => {}, 1000);`)()) });
+  await runHearTest(plain.deps);
+  assert.ok(asked.length > 0);
+  assert.ok(asked.every((channel) => channel === null));
+  const named: unknown[] = [];
+  const run = harness({ answers: ["q"], recorder: (found, channel) => (named.push(channel), pretend(`process.stdout.write(Buffer.alloc(3200)); setInterval(() => {}, 1000);`)()) });
+  run.deps.env = { ...run.deps.env, EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "6" };
+  await runHearTest(run.deps);
+  assert.ok(named.length > 0);
+  assert.ok(named.every((channel) => JSON.stringify(channel) === `{"take":1,"of":6}`));
+  const bad = harness({ recorder: () => assert.fail("it recorded") });
+  bad.deps.env = { ...bad.deps.env, EARS_MIC_CHANNEL: "7", EARS_MIC_CHANNELS: "6" };
+  assert.equal(await runHearTest(bad.deps), 1);
+  assert.match(bad.said.at(-1) ?? "", /^The hearing test didn't start: EARS_MIC_CHANNEL is 7, but the card's microphone has 6 channels/);
+});

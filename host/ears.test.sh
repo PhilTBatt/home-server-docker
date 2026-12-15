@@ -303,7 +303,9 @@ check "the mic file gives ears only the named card's mixer and microphone, and t
       - /dev/snd/controlC${MIC_CARD_NUMBER:?start it with bash host/ears.sh start}:/dev/snd/controlC${MIC_CARD_NUMBER:?}:rw
       - /dev/snd/pcmC${MIC_CARD_NUMBER:?}D0c:/dev/snd/pcmC${MIC_CARD_NUMBER:?}D0c:rw
     group_add:
-      - "${AUDIO_GROUP_ID:?start it with bash host/ears.sh start}"' "$(cat "$mic_file")"
+      - "${AUDIO_GROUP_ID:?start it with bash host/ears.sh start}"
+    environment:
+      EARS_MIC_CHANNELS: "${MIC_CARD_CHANNELS:-}"' "$(cat "$mic_file")"
 check "never a speaker" "0" "$(grep -c 'D[0-9]*p' "$mic_file")"
 check "the voice file gives ears only the voiceprint's folder, read-only, and more memory for the voice model" 'services:
   ears:
@@ -320,7 +322,7 @@ check "and the main file gives ears no voiceprint" "0" "$(grep -c 'ears/voice' "
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
-echo "docker $* | MIC_CARD_NUMBER=${MIC_CARD_NUMBER:-} AUDIO_GROUP_ID=${AUDIO_GROUP_ID:-}" >> "$DOCKER_LOG"
+echo "docker $* | MIC_CARD_NUMBER=${MIC_CARD_NUMBER:-} AUDIO_GROUP_ID=${AUDIO_GROUP_ID:-}${MIC_CARD_CHANNELS+ MIC_CARD_CHANNELS=$MIC_CARD_CHANNELS}" >> "$DOCKER_LOG"
 if [ -n "${WAKE_THRESHOLD+set}" ]; then echo "WAKE_THRESHOLD=$WAKE_THRESHOLD for: docker $*" >> "$DOCKER_LOG.wake"; fi
 if [ "$1 $2" = "compose ps" ] && [ -n "${FAKE_EARS_ID:-}" ]; then echo "$FAKE_EARS_ID"; fi
 if [ "$1 $2" = "compose logs" ] && [ -n "${FAKE_EARS_LOG:-}" ]; then cat "$FAKE_EARS_LOG"; exit "${FAKE_LOGS_EXIT:-0}"; fi
@@ -1106,7 +1108,7 @@ if [ "$1 $2" = "build -q" ]; then
   exit 0
 fi
 if [ "$1" = run ] && [[ " $* " == *" dist/voice-enrol-run.js "* ]]; then
-  echo "enrol: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_MIC_BOOST=${EARS_MIC_BOOST-unset} EARS_MIC_BOOST_CONTROL=${EARS_MIC_BOOST_CONTROL-unset} EARS_VOICE_ID_THRESHOLD=${EARS_VOICE_ID_THRESHOLD-unset} EARS_TOKEN=${EARS_TOKEN-unset}" >> "$MIC_LOG"
+  echo "enrol: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_MIC_BOOST=${EARS_MIC_BOOST-unset} EARS_MIC_BOOST_CONTROL=${EARS_MIC_BOOST_CONTROL-unset} EARS_VOICE_ID_THRESHOLD=${EARS_VOICE_ID_THRESHOLD-unset} EARS_TOKEN=${EARS_TOKEN-unset}${EARS_MIC_CHANNEL+ EARS_MIC_CHANNEL=$EARS_MIC_CHANNEL}${EARS_MIC_CHANNELS+ EARS_MIC_CHANNELS=$EARS_MIC_CHANNELS}${EARS_MIC_TEST_CHANNELS+ EARS_MIC_TEST_CHANNELS=$EARS_MIC_TEST_CHANNELS}" >> "$MIC_LOG"
   echo "Sentence 1 of 5. Read it at your normal speed when it says Go:" >&2
   if [ -n "${FAKE_ENROL_FAIL:-}" ]; then echo "$FAKE_ENROL_FAIL" >&2; exit 1; fi
   if [ -n "${FAKE_ENROL_INT:-}" ]; then
@@ -1125,20 +1127,20 @@ if [ "$1" = ps ]; then
   exit 0
 fi
 if [ "$1" = run ] && [[ " $* " == *" dist/hear-test-run.js "* ]]; then
-  echo "hear: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_TOKEN=${EARS_TOKEN-unset}" >> "$MIC_LOG"
+  echo "hear: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_TOKEN=${EARS_TOKEN-unset}${EARS_MIC_CHANNEL+ EARS_MIC_CHANNEL=$EARS_MIC_CHANNEL}${EARS_MIC_CHANNELS+ EARS_MIC_CHANNELS=$EARS_MIC_CHANNELS}${EARS_MIC_TEST_CHANNELS+ EARS_MIC_TEST_CHANNELS=$EARS_MIC_TEST_CHANNELS}" >> "$MIC_LOG"
   echo "Pass 1: 9 of 10 words right (90%), 0 extra words, Whisper took a median of 0.8 s."
   exit 0
 fi
 if [ "$1" = run ] && [[ " $* " == *" dist/voice-check-run.js "* ]]; then
-  echo "check: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_VOICE_ID_THRESHOLD=${EARS_VOICE_ID_THRESHOLD-unset} EARS_VOICE_CHECK_WAIT=${EARS_VOICE_CHECK_WAIT-unset} EARS_TOKEN=${EARS_TOKEN-unset}" >> "$MIC_LOG"
+  echo "check: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_VOICE_ID_THRESHOLD=${EARS_VOICE_ID_THRESHOLD-unset} EARS_VOICE_CHECK_WAIT=${EARS_VOICE_CHECK_WAIT-unset} EARS_TOKEN=${EARS_TOKEN-unset}${EARS_MIC_CHANNEL+ EARS_MIC_CHANNEL=$EARS_MIC_CHANNEL}${EARS_MIC_CHANNELS+ EARS_MIC_CHANNELS=$EARS_MIC_CHANNELS}${EARS_MIC_TEST_CHANNELS+ EARS_MIC_TEST_CHANNELS=$EARS_MIC_TEST_CHANNELS}" >> "$MIC_LOG"
   echo "Score against the voiceprint: 0.73. At the threshold of 0.5, that counts as the voiceprint's voice."
   exit "${FAKE_CHECK_EXIT:-0}"
 fi
 if [ "$1" = run ] && [[ " $* " == *" home-hub-ears "* ]]; then
-  echo "recorder: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_MIC_BOOST=${EARS_MIC_BOOST-unset} EARS_MIC_BOOST_CONTROL=${EARS_MIC_BOOST_CONTROL-unset} EARS_WAKE_END=${EARS_WAKE_END-unset} EARS_WAKE_PAUSE=${EARS_WAKE_PAUSE-unset} EARS_MIC_TEST_WAIT=${EARS_MIC_TEST_WAIT-unset} EARS_TOKEN=${EARS_TOKEN-unset}" >> "$MIC_LOG"
+  echo "recorder: docker $* | EARS_MIC_LEVEL=${EARS_MIC_LEVEL-unset} EARS_MIC_CONTROL=${EARS_MIC_CONTROL-unset} EARS_MIC_BOOST=${EARS_MIC_BOOST-unset} EARS_MIC_BOOST_CONTROL=${EARS_MIC_BOOST_CONTROL-unset} EARS_WAKE_END=${EARS_WAKE_END-unset} EARS_WAKE_PAUSE=${EARS_WAKE_PAUSE-unset} EARS_MIC_TEST_WAIT=${EARS_MIC_TEST_WAIT-unset} EARS_TOKEN=${EARS_TOKEN-unset}${EARS_MIC_CHANNEL+ EARS_MIC_CHANNEL=$EARS_MIC_CHANNEL}${EARS_MIC_CHANNELS+ EARS_MIC_CHANNELS=$EARS_MIC_CHANNELS}${EARS_MIC_TEST_CHANNELS+ EARS_MIC_TEST_CHANNELS=$EARS_MIC_TEST_CHANNELS}" >> "$MIC_LOG"
   echo "The room's background is 41, so speech is anything above 300." >&2
   if [ -n "${FAKE_RECORDER_FAIL:-}" ]; then echo "$FAKE_RECORDER_FAIL" >&2; exit 1; fi
-  if [ -n "${FAKE_RECORDER_SILENT:-}" ]; then exit 0; fi
+  if [ -n "${FAKE_RECORDER_SILENT:-}" ] || [ -n "${EARS_MIC_TEST_CHANNELS:-}" ]; then exit 0; fi
   if [ -n "${FAKE_RECORDER_SAYS:-}" ]; then echo "$FAKE_RECORDER_SAYS"; exit 0; fi
   if [ -n "${FAKE_RECORDER_INT:-}" ]; then
     if [ "$FAKE_RECORDER_INT" = sends ]; then trap 'printf "sound follows\n"; cat "$SOUND"; exit 0' INT; else trap 'exit 130' INT; fi
@@ -1391,7 +1393,7 @@ for args in "mic-test 5 6" "mute 5" "start 5" "whisper-model x" "wake-report 5 6
   read -r -a words <<< "$args"
   mic_test "${words[@]}"
   check "too many arguments are refused before anything runs: '$args'" "1|" "$mic_status|$(cat "$MIC_LOG")"
-  check_has "with the usage: '$args'" "Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]" "$mic_output"
+  check_has "with the usage: '$args'" "Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [channels] [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]" "$mic_output"
 done
 
 voice_dir="$work/repo/ears/voice"
@@ -1581,6 +1583,178 @@ check "with ears/hear-test.txt, only that file is lent, read-only, and the ears 
 mic_setup
 FAKE_WHISPER_NETS="docker_ears" FAKE_PS="0123abcd" FAKE_HEALTH="200 idle" mic_test hear-test
 check "with ears unmuted, hear-test stops before recording" "1|0" "$mic_status|$(grep -c '^hear:' "$MIC_LOG")"
+
+asound="$work/asound"
+usb_array() {
+  rm -rf "${asound:?}"
+  mkdir -p "$asound/card2" "$asound/card1"
+  printf '%s\n' "Example Array at usb-0000:00:14.0-1, full speed : USB Audio" "" "Playback:" "  Status: Stop" "  Interface 1" "    Altset 1" "    Format: S16_LE" "    Channels: 2" "    Rates: 16000" "" "Capture:" "  Status: Stop" "  Interface 2" "    Altset 1" "    Format: S16_LE" "    Channels: ${1:-6}" "    Endpoint: 0x81 (1 IN) (ASYNC)" "    Rates: 16000" > "$asound/card2/stream0"
+}
+usb_env() {
+  printf 'EARS_TOKEN=a-secret-token\nEARS_MICROPHONE=card\nEARS_SOUND_CARD=usb-0000:00:14.0-1\nEARS_MIC_LEVEL=keep\nEARS_MIC_BOOST=keep\n%s\n' "$1" > "$work/repo/ears/.env"
+}
+usb_group() {
+  stat -c %g "$snd/controlC2"
+}
+export ASOUND_DIR="$asound"
+
+mic_setup
+usb_array
+usb_env "EARS_MIC_CHANNEL=1"
+mic_test mic-test
+check "with EARS_MIC_CHANNEL, mic-test reads the card's channel count and passes the channel and the count by name, with the same devices and nothing else new" "0|recorder: $hardened --group-add $(usb_group) --device /dev/snd/controlC2:/dev/snd/controlC2:rw --device /dev/snd/pcmC2D0c:/dev/snd/pcmC2D0c:rw -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_WAKE_END -e EARS_WAKE_PAUSE -e EARS_MIC_TEST_WAIT -e EARS_MIC_CHANNEL -e EARS_MIC_CHANNELS home-hub-ears node dist/mic-test-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_MIC_BOOST=keep EARS_MIC_BOOST_CONTROL= EARS_WAKE_END= EARS_WAKE_PAUSE= EARS_MIC_TEST_WAIT=0 EARS_TOKEN=unset EARS_MIC_CHANNEL=1 EARS_MIC_CHANNELS=6|1" "$mic_status|$(grep '^recorder:' "$MIC_LOG")|$(grep -c '^player:' "$MIC_LOG")"
+
+for line in "" "EARS_MIC_CHANNEL=" "EARS_MIC_CHANNEL=all"; do
+  mic_setup
+  rm -rf "${asound:?}"
+  usb_env "$line"
+  mic_test mic-test
+  check "with no channel named ('$line'), mic-test's recorder is run exactly as before, with no channel passed and the card's channels never read" "0|recorder: $hardened --group-add $(usb_group) --device /dev/snd/controlC2:/dev/snd/controlC2:rw --device /dev/snd/pcmC2D0c:/dev/snd/pcmC2D0c:rw -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_WAKE_END -e EARS_WAKE_PAUSE -e EARS_MIC_TEST_WAIT home-hub-ears node dist/mic-test-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_MIC_BOOST=keep EARS_MIC_BOOST_CONTROL= EARS_WAKE_END= EARS_WAKE_PAUSE= EARS_MIC_TEST_WAIT=0 EARS_TOKEN=unset" "$mic_status|$(grep '^recorder:' "$MIC_LOG")"
+done
+
+for case in "one|EARS_MIC_CHANNEL is one in ears/.env, but it must be all, or one channel's number counting from 0, like 1." "-1|EARS_MIC_CHANNEL is -1 in ears/.env, but it must be all, or one channel's number counting from 0, like 1." "01|EARS_MIC_CHANNEL is 01 in ears/.env, but it must be all, or one channel's number counting from 0, like 1." "6|EARS_MIC_CHANNEL is 6 in ears/.env, but sound card 2's microphone has 6 channels, numbered from 0 to 5. bash host/ears.sh mic-test channels shows each one." "12|EARS_MIC_CHANNEL is 12 in ears/.env, but sound card 2's microphone has 6 channels, numbered from 0 to 5. bash host/ears.sh mic-test channels shows each one."; do
+  for command in mic-test voice-enrol voice-check hear-test; do
+    mic_setup
+    usb_array
+    usb_env "EARS_MIC_CHANNEL=${case%%|*}"
+    mkdir -p "$work/repo/ears/voice"
+    cp "$VOICEPRINT" "$work/repo/ears/voice/voiceprint.json"
+    FAKE_WHISPER_NETS="docker_ears" mic_test "$command"
+    check "a channel that can't be taken stops $command before Docker: '${case%%|*}'" "1|" "$mic_status|$(cat "$MIC_LOG")"
+    check_has "saying why ($command): '${case%%|*}'" "${case#*|}" "$mic_output"
+  done
+done
+
+mic_setup
+usb_array
+usb_env "EARS_MIC_CHANNEL=5"
+mic_test mic-test
+check "the last channel the card has is taken" "0|1" "$mic_status|$(grep -c 'EARS_MIC_CHANNEL=5 EARS_MIC_CHANNELS=6$' "$MIC_LOG")"
+
+mic_setup
+usb_array
+printf '%s\n' "    Altset 2" "    Format: S16_LE" "    Channels: 2" >> "$asound/card2/stream0"
+usb_env "EARS_MIC_CHANNEL=0"
+mic_test mic-test
+check "a card with more than one capture setting is asked for the most channels it gives" "0|1" "$mic_status|$(grep -c 'EARS_MIC_CHANNEL=0 EARS_MIC_CHANNELS=6$' "$MIC_LOG")"
+
+for shape in missing playback-only none strange; do
+  mic_setup
+  usb_array
+  case "$shape" in
+    missing) rm "$asound/card2/stream0" ;;
+    playback-only) printf '%s\n' "Example Speaker : USB Audio" "" "Playback:" "  Interface 1" "    Channels: 2" > "$asound/card2/stream0" ;;
+    none) printf '%s\n' "Capture:" "  Interface 2" "    Channels: 0" > "$asound/card2/stream0" ;;
+    strange) printf '%s\n' "Capture:" "  Interface 2" "    Channels: 64" > "$asound/card2/stream0" ;;
+  esac
+  usb_env "EARS_MIC_CHANNEL=1"
+  mic_test mic-test
+  check "a card that doesn't say how many channels it has ($shape) stops mic-test before Docker when a channel is named" "1|" "$mic_status|$(cat "$MIC_LOG")"
+  check_has "saying why and how to go back ($shape)" "Sound card 2 doesn't say how many channels its microphone has, so one can't be picked out. A USB microphone says in /proc/asound/card2/stream0, under Capture. Take the line EARS_MIC_CHANNEL out of ears/.env to use this card as before." "$mic_output"
+  usb_env ""
+  mic_test mic-test channels
+  check "and stops mic-test channels too ($shape)" "1|" "$mic_status|$(cat "$MIC_LOG")"
+done
+
+mic_setup
+usb_array
+usb_env ""
+rm "$work/repo/jarvis/.env"
+mic_test mic-test channels
+check "mic-test channels builds only ears's image, checks ears isn't listening, then records every channel in one throwaway container with only the microphone and its mixer, the count passed by name, and no player" "0|docker build -q -t home-hub-ears ears
+docker compose ps --status running --quiet ears
+recorder: $hardened --group-add $(usb_group) --device /dev/snd/controlC2:/dev/snd/controlC2:rw --device /dev/snd/pcmC2D0c:/dev/snd/pcmC2D0c:rw -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_WAKE_END -e EARS_WAKE_PAUSE -e EARS_MIC_TEST_WAIT -e EARS_MIC_TEST_CHANNELS home-hub-ears node dist/mic-test-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_MIC_BOOST=keep EARS_MIC_BOOST_CONTROL= EARS_WAKE_END= EARS_WAKE_PAUSE= EARS_MIC_TEST_WAIT=0 EARS_TOKEN=unset EARS_MIC_TEST_CHANNELS=6" "$mic_status|$(cat "$MIC_LOG")"
+check_has "saying what it will do" "It records all 6 of sound card 2's channels at once and gives each one's figures. Nothing is played back." "$mic_output"
+check_has "passing on what the check says" "The room's background is 41, so speech is anything above 300." "$mic_output"
+check_has "and that it's done" "Done. Run it again from somewhere else to compare." "$mic_output"
+check "nothing is played or written" "missing|" "$([ -e "$PLAYED" ] && echo there || echo missing)|$(ls -A "$work/tmp")"
+
+mic_setup
+usb_array 2
+usb_env "EARS_MIC_CHANNEL=1
+EARS_WAKE_END=silero"
+mic_test mic-test channels 09
+check "mic-test channels takes a wait, and passes the channel ears takes now so the check can mark it" "0|1" "$mic_status|$(grep -c -- '-e EARS_MIC_TEST_WAIT -e EARS_MIC_TEST_CHANNELS -e EARS_MIC_CHANNEL -e EARS_MIC_CHANNELS home-hub-ears node dist/mic-test-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_MIC_BOOST=keep EARS_MIC_BOOST_CONTROL= EARS_WAKE_END=silero EARS_WAKE_PAUSE= EARS_MIC_TEST_WAIT=9 EARS_TOKEN=unset EARS_MIC_CHANNEL=1 EARS_MIC_CHANNELS=2 EARS_MIC_TEST_CHANNELS=2$' "$MIC_LOG")"
+
+mic_setup
+usb_array
+usb_env ""
+mic_test mic-test channels 61
+check "mic-test channels with a wait over a minute is refused before Docker" "1|" "$mic_status|$(cat "$MIC_LOG")"
+check_has "saying what the wait must be" "The wait is 61, but it must be a whole number of seconds from 0 to 60" "$mic_output"
+FAKE_RECORDER_FAIL="The check didn't start: no card." mic_test mic-test channels
+check "a check of every channel that fails makes mic-test fail" "1|0" "$mic_status|$(grep -c 'Done\.' <<< "$mic_output")"
+FAKE_PS="0123abcd" FAKE_HEALTH="200 idle" mic_test mic-test channels
+check "with ears unmuted, mic-test channels stops before recording" "1|0" "$mic_status|$(grep -c '^recorder:' "$MIC_LOG")"
+output=$(cd "$work/repo" && PATH="$work/micbin:$PATH" SOUND_DIR="$snd" bash host/ears.sh mic-test channels < /dev/null 2>&1)
+check "mic-test channels without a terminal is refused" "1" "$?"
+for words in "mic-test all 5" "mic-test 5 channels" "mic-test channels 5 6" "voice-check channels 5" "start channels 5"; do
+  output=$(cd "$work/repo" && PATH="$work/micbin:$PATH" SOUND_DIR="$snd" bash host/ears.sh $words < /dev/null 2>&1)
+  check "three words are only taken as mic-test channels and a wait: '$words'" "1|Usage: " "$?|${output:0:7}"
+done
+check_has "the usage names it" "bash host/ears.sh mic-test [channels] [seconds to wait]" "$output"
+
+mic_setup
+usb_array
+usb_env "EARS_MIC_CHANNEL=1
+EARS_VOICE_ID_THRESHOLD=0.45"
+mic_test voice-enrol
+check "voice-enrol records through the channel ears takes: the channel and the card's count are passed by name" "0|enrol: $hardened --group-add $(usb_group) --device /dev/snd/controlC2:/dev/snd/controlC2:rw --device /dev/snd/pcmC2D0c:/dev/snd/pcmC2D0c:rw -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_VOICE_ID_THRESHOLD -e EARS_MIC_CHANNEL -e EARS_MIC_CHANNELS home-hub-ears node dist/voice-enrol-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_MIC_BOOST=keep EARS_MIC_BOOST_CONTROL= EARS_VOICE_ID_THRESHOLD=0.45 EARS_TOKEN=unset EARS_MIC_CHANNEL=1 EARS_MIC_CHANNELS=6" "$mic_status|$(grep '^enrol:' "$MIC_LOG")"
+check "and the voiceprint is saved as before" "same" "$(cmp -s <(cat "$VOICEPRINT"; echo) "$work/repo/ears/voice/voiceprint.json" && echo same || echo different)"
+mic_test voice-check 5
+check "voice-check records through the same channel" "0|1" "$mic_status|$(grep -c -- '-e EARS_VOICE_ID_THRESHOLD -e EARS_MIC_CHANNEL -e EARS_MIC_CHANNELS -e EARS_VOICE_CHECK_WAIT -e EARS_VOICE_OWNER --mount .* home-hub-ears node dist/voice-check-run.js | EARS_MIC_LEVEL=keep EARS_VOICE_ID_THRESHOLD=0.45 EARS_VOICE_CHECK_WAIT=5 EARS_TOKEN=unset EARS_MIC_CHANNEL=1 EARS_MIC_CHANNELS=6$' "$MIC_LOG")"
+FAKE_WHISPER_NETS="docker_ears" mic_test hear-test
+check "hear-test records through the same channel" "0|1" "$mic_status|$(grep -c -- '-e EARS_MIC_BOOST_CONTROL -e EARS_MIC_CHANNEL -e EARS_MIC_CHANNELS home-hub-ears node dist/hear-test-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_TOKEN=unset EARS_MIC_CHANNEL=1 EARS_MIC_CHANNELS=6$' "$MIC_LOG")"
+
+mic_setup
+rm -rf "${asound:?}"
+usb_env "EARS_VOICE_ID_THRESHOLD=0.45"
+mic_test voice-enrol
+check "with no channel named, voice-enrol on a USB card is run exactly as before, and the card's channels are never read" "0|enrol: $hardened --group-add $(usb_group) --device /dev/snd/controlC2:/dev/snd/controlC2:rw --device /dev/snd/pcmC2D0c:/dev/snd/pcmC2D0c:rw -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_VOICE_ID_THRESHOLD home-hub-ears node dist/voice-enrol-run.js | EARS_MIC_LEVEL=keep EARS_MIC_CONTROL= EARS_MIC_BOOST=keep EARS_MIC_BOOST_CONTROL= EARS_VOICE_ID_THRESHOLD=0.45 EARS_TOKEN=unset" "$mic_status|$(grep '^enrol:' "$MIC_LOG")"
+
+usb_start() {
+  fresh
+  mic_cards
+  fake_model
+  mkdir -p "$work/repo/ears"
+  usb_env "$1"
+}
+
+usb_start "EARS_MIC_CHANNEL=1"
+usb_array
+output=$(SOUND_DIR="$snd" with_fakes start)
+check "with EARS_MIC_CHANNEL, start reads the card's channel count and gives it to compose beside the card's number" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml up -d --build --wait ears | MIC_CARD_NUMBER=2 AUDIO_GROUP_ID=$(usb_group) MIC_CARD_CHANNELS=6" "$?|$(cat "$DOCKER_LOG")"
+check_has "saying which channel" "Starting ears with sound card 2's microphone, taking channel 1 of its 6, and Whisper..." "$output"
+
+for line in "" "EARS_MIC_CHANNEL=all" "EARS_MIC_CHANNEL="; do
+  usb_start "$line"
+  rm -rf "${asound:?}"
+  output=$(SOUND_DIR="$snd" with_fakes start)
+  check "with no channel named ('$line'), start is exactly as before: no count is given and the card's channels are never read" "0|docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml up -d --build --wait ears | MIC_CARD_NUMBER=2 AUDIO_GROUP_ID=$(usb_group)" "$?|$(cat "$DOCKER_LOG")"
+  check_has "and says what it did before ('$line')" "Starting ears with sound card 2's microphone, and Whisper..." "$output"
+done
+
+for case in "6|EARS_MIC_CHANNEL is 6 in ears/.env, but sound card 2's microphone has 6 channels, numbered from 0 to 5. bash host/ears.sh mic-test channels shows each one." "x|EARS_MIC_CHANNEL is x in ears/.env, but it must be all, or one channel's number counting from 0, like 1."; do
+  usb_start "EARS_MIC_CHANNEL=${case%%|*}"
+  usb_array
+  output=$(SOUND_DIR="$snd" with_fakes start)
+  check "a channel that can't be taken stops start before Docker: '${case%%|*}'" "1|" "$?|$(cat "$DOCKER_LOG")"
+  check_has "saying why: '${case%%|*}'" "${case#*|}" "$output"
+done
+
+usb_start "EARS_MIC_CHANNEL=1"
+rm -rf "${asound:?}"
+output=$(SOUND_DIR="$snd" with_fakes start)
+check "a card that doesn't say its channels stops start before Docker when a channel is named" "1|" "$?|$(cat "$DOCKER_LOG")"
+check_has "saying why" "Sound card 2 doesn't say how many channels its microphone has, so one can't be picked out." "$output"
+
+fresh
+fake_model
+mkdir -p "$work/repo/ears"
+printf 'EARS_TOKEN=x\nEARS_MICROPHONE=pretend\nEARS_MIC_CHANNEL=1\n' > "$work/repo/ears/.env"
+output=$(with_fakes start)
+check "with the pretend microphone a named channel changes nothing about start" "0|docker compose up -d --build --wait ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$DOCKER_LOG")"
+unset ASOUND_DIR
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

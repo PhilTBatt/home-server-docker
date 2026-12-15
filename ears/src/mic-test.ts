@@ -1,7 +1,7 @@
 import type { Writable } from "node:stream";
-import { mostBoostSteps, readMicSettings, readWakeEnd, readWakePause, type MicSettings } from "./config.js";
+import { mostBoostSteps, mostMicChannels, readMicChannel, readMicSettings, readWakeEnd, readWakePause, type MicChannel, type MicSettings } from "./config.js";
 import { backgroundLevel, frameBytes, frameLevel, frameMs, quietForMs, speakingLevel, speakingTimes } from "./levels.js";
-import { applyMicSettings, findMicCard, recorderArgs, recorderCommand, type MicCard, type MicSetters } from "./mic-card.js";
+import { applyMicSettings, cardRecorder, channelText, findMicCard, recorderArgs, recorderCommand, type MicCard, type MicSetters } from "./mic-card.js";
 import { bytesPerSecond, startRecording, type Recorder } from "./recorder.js";
 import { createDetector, heardSpeech, loadSilero, type SileroStep } from "./silero.js";
 
@@ -131,6 +131,45 @@ export function readWait(value: string | undefined): number {
   throw new Error(`the wait must be a whole number of seconds from 0 to ${longestWait}, not "${wait}"`);
 }
 
+export function readEvery(value: string | undefined): number | null {
+  const count = value?.trim() ?? "";
+  if (count === "") return null;
+  if (/^[1-9][0-9]?$/.test(count) && Number(count) <= mostMicChannels) return Number(count);
+  throw new Error(`the card's number of channels must be a whole number from 1 to ${mostMicChannels}, which bash host/ears.sh mic-test channels fills in, not "${count}"`);
+}
+
+export function everyRecorder(card: MicCard, count: number): Recorder {
+  return { command: recorderCommand, args: recorderArgs(card, count) };
+}
+
+export function splitChannels(sound: Uint8Array, count: number): Uint8Array[] {
+  const frames = Math.floor(sound.length / (count * 2));
+  const channels = Array.from({ length: count }, () => new Uint8Array(frames * 2));
+  for (let frame = 0; frame < frames; frame++) {
+    for (let index = 0; index < count; index++) {
+      const at = (frame * count + index) * 2;
+      channels[index][frame * 2] = sound[at];
+      channels[index][frame * 2 + 1] = sound[at + 1];
+    }
+  }
+  return channels;
+}
+
+export function mixChannels(sound: Uint8Array, count: number): Uint8Array {
+  const frames = Math.floor(sound.length / (count * 2));
+  const from = new DataView(sound.buffer, sound.byteOffset, frames * count * 2);
+  const mixed = new Uint8Array(frames * 2);
+  const to = new DataView(mixed.buffer);
+  for (let frame = 0; frame < frames; frame++) {
+    let sum = 0;
+    for (let index = 0; index < count; index++) sum += from.getInt16((frame * count + index) * 2, true);
+    to.setInt16(frame * 2, Math.round(sum / count), true);
+  }
+  return mixed;
+}
+
+export const takeChannelLine = "To make ears take one channel alone, put EARS_MIC_CHANNEL and its number in ears/.env, like EARS_MIC_CHANNEL=1, then run bash host/ears.sh stop and bash host/ears.sh start. After that, bash host/ears.sh mic-test records and plays back that channel.";
+
 export const busyLine = "The microphone is busy: something else has it open, most likely ears, recording or listening for Hey Jarvis. Mute ears with bash host/ears.sh mute, wait a second, run this again, and unmute it afterwards.";
 
 export function sendSound(out: Writable): (sound: Uint8Array) => Promise<void> {
@@ -143,7 +182,8 @@ export type MicTestDeps = MicSetters & {
   say: (line: string) => void;
   send: (sound: Uint8Array) => Promise<void>;
   findCard?: () => Promise<MicCard>;
-  recorder?: (card: MicCard) => Recorder;
+  recorder?: (card: MicCard, channel: MicChannel | null) => Recorder;
+  everyRecorder?: (card: MicCard, count: number) => Recorder;
   sleep?: (ms: number) => Promise<void>;
   limitMs?: number;
 };
@@ -159,8 +199,12 @@ export async function runMicTest(deps: MicTestDeps): Promise<number> {
   let level: string;
   let silero: Promise<SileroStep> | null = null;
   let pauseMs: number;
+  let channel: MicChannel | null;
+  let every: number | null;
   try {
     settings = readMicSettings(deps.env);
+    channel = readMicChannel(deps.env);
+    every = readEvery(deps.env.EARS_MIC_TEST_CHANNELS);
     pauseMs = readWakePause(deps.env.EARS_WAKE_PAUSE);
     wait = readWait(deps.env.EARS_MIC_TEST_WAIT);
     if (readWakeEnd(deps.env.EARS_WAKE_END) === "silero") {
@@ -178,23 +222,41 @@ export async function runMicTest(deps: MicTestDeps): Promise<number> {
     await (deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(wait * 1000);
   }
   const limitMs = deps.limitMs ?? micTestMs;
-  deps.say(`Recording ${secondsOf(limitMs)} from sound card ${card.number}'s microphone (${level}). Stay quiet for the first ${secondsOf(roomUntilMs)}, then talk as you would to Jarvis.`);
-  const stopped = await startRecording({ recorder: (deps.recorder ?? ((found) => ({ command: recorderCommand, args: recorderArgs(found) })))(card), limitMs }).ended;
+  const describe = async (sound: Uint8Array, indent: string): Promise<void> => {
+    const report = measure(sound);
+    for (const line of describeMic(report, settings, pauseMs)) deps.say(`${indent}${line}`);
+    if (silero === null) return;
+    try {
+      const view = await detectorView(sound, await silero);
+      const loud = measuredFrames(sound).map((frame) => frameLevel(frame) > report.line);
+      for (const line of describeDetector(view, report, loud, pauseMs)) deps.say(`${indent}${line}`);
+    } catch (error) {
+      deps.say(`${indent}The speech detector couldn't run: ${messageOf(error)}.`);
+    }
+  };
+  if (every !== null) {
+    deps.say(`Recording ${secondsOf(limitMs)} from sound card ${card.number}'s microphone (${level}), ${every === 1 ? "its one channel" : `all ${every} of its channels at once`}. Stay quiet for the first ${secondsOf(roomUntilMs)}, then talk as you would to Jarvis.`);
+    const all = await startRecording({ recorder: (deps.everyRecorder ?? everyRecorder)(card, every), limitMs, maxBytes: Math.ceil((limitMs / 1000) * bytesPerSecond * every * 1.25) }).ended;
+    if (all.failed) {
+      deps.say(/busy/i.test(all.reason) ? busyLine : `The recording didn't work: ${all.reason}.`);
+      return 1;
+    }
+    for (const [index, sound] of splitChannels(all.sound, every).entries()) {
+      deps.say(`Channel ${index}${channel !== null && channel.take === index ? ", the one ears takes now" : ""}:`);
+      await describe(sound, "  ");
+    }
+    deps.say(`All ${every} mixed into one here${channel === null ? ", much as ears takes them now, with EARS_MIC_CHANNEL not set" : ""}:`);
+    await describe(mixChannels(all.sound, every), "  ");
+    deps.say(takeChannelLine);
+    return 0;
+  }
+  deps.say(`Recording ${secondsOf(limitMs)} from sound card ${card.number}'s microphone (${level}${channelText(channel)}). Stay quiet for the first ${secondsOf(roomUntilMs)}, then talk as you would to Jarvis.`);
+  const stopped = await startRecording({ recorder: (deps.recorder ?? cardRecorder)(card, channel), limitMs }).ended;
   if (stopped.failed) {
     deps.say(/busy/i.test(stopped.reason) ? busyLine : `The recording didn't work: ${stopped.reason}.`);
     return 1;
   }
-  const report = measure(stopped.sound);
-  for (const line of describeMic(report, settings, pauseMs)) deps.say(line);
-  if (silero !== null) {
-    try {
-      const view = await detectorView(stopped.sound, await silero);
-      const loud = measuredFrames(stopped.sound).map((frame) => frameLevel(frame) > report.line);
-      for (const line of describeDetector(view, report, loud, pauseMs)) deps.say(line);
-    } catch (error) {
-      deps.say(`The speech detector couldn't run: ${messageOf(error)}.`);
-    }
-  }
+  await describe(stopped.sound, "");
   await deps.send(stopped.sound);
   return 0;
 }

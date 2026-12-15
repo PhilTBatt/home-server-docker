@@ -6,7 +6,20 @@ export const recordingRate = 16_000;
 export const bytesPerSecond = recordingRate * 2;
 export const killAfterMs = 1_000;
 
-export type Recorder = { command: string; args: string[] };
+export type Recorder = { command: string; args: string[]; pick?: { take: number; of: number } };
+
+export function channelPicker(pick: { take: number; of: number }): (chunk: Buffer) => Buffer {
+  const frame = pick.of * 2;
+  let rest: Buffer = Buffer.alloc(0);
+  return (chunk) => {
+    const all = rest.length === 0 ? chunk : Buffer.concat([rest, chunk]);
+    const frames = Math.floor(all.length / frame);
+    const out = Buffer.alloc(frames * 2);
+    for (let index = 0; index < frames; index++) all.copy(out, index * 2, index * frame + pick.take * 2, index * frame + pick.take * 2 + 2);
+    rest = Buffer.from(all.subarray(frames * frame));
+    return out;
+  };
+}
 
 export type WordsJudged = { looks: number; verdict: "done" | "more" | "unsure" | null; by: "rules" | "chat" | null };
 
@@ -59,7 +72,10 @@ export function startRecording(options: RecordingOptions): Recording {
     return ended;
   }
 
-  child.stdout?.on("data", (chunk: Buffer) => {
+  const picker = options.recorder.pick === undefined ? null : channelPicker(options.recorder.pick);
+  child.stdout?.on("data", (heard: Buffer) => {
+    const chunk = picker === null ? heard : picker(heard);
+    if (chunk.length === 0) return;
     options.onSound?.(chunk);
     if (keep && bytes + chunk.length <= maxBytes) pieces.push(chunk);
     bytes += chunk.length;

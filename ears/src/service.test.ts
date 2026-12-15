@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { movedOn, slowText } from "./ears.js";
 import { notAsking, wakeOffError } from "./server.js";
-import { gatedWords, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
+import { chooseRecorder, gatedWords, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
 import type { SileroStep } from "./silero.js";
 import { notYourVoice } from "./ears.js";
 import { createEventReader, encodeEvent } from "./wyoming.js";
@@ -924,4 +924,12 @@ test("while guests are on, the words so far are read whoever is speaking, and th
   guests = false;
   await assert.rejects(words(new Uint8Array(10), new AbortController().signal), { message: notYoursSoFar });
   assert.equal(checked, 1);
+});
+
+test("ears's own recorder takes the channel EARS_MIC_CHANNEL names and says so, and with none it is the recorder from before", async () => {
+  const config = { token: "t".repeat(32), microphone: "card" as const, micLevel: "keep" as const, micControl: "Capture", micBoost: "keep" as const, micBoostControl: "Internal Mic Boost", wake: false, wakeEnd: "loudness" as const, wakePauseMs: 1500, turnWords: false, interrupt: "off" as const, voiceId: { mode: "off" as const, threshold: 0.5 } };
+  const findCard = async () => ({ number: 2, device: "plughw:2,0", capture: "pcmC2D0c", mixer: "controlC2" });
+  assert.deepEqual(await chooseRecorder({ config, log: () => {}, findCard }), { recorder: { command: "arecord", args: ["-q", "-D", "plughw:2,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"] }, microphone: "sound card 2's microphone (at its own level)" });
+  assert.deepEqual(await chooseRecorder({ config: { ...config, micChannel: { take: 1, of: 6 } }, log: () => {}, findCard }), { recorder: { command: "arecord", args: ["-q", "-D", "plughw:2,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "6"], pick: { take: 1, of: 6 } }, microphone: "sound card 2's microphone (at its own level, channel 1 of its 6)" });
+  assert.deepEqual((await chooseRecorder({ config: { ...config, microphone: "pretend", micChannel: { take: 1, of: 6 } }, log: () => {} })).recorder, pretendMic);
 });

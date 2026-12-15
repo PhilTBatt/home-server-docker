@@ -1,6 +1,6 @@
-import { readMicSettings } from "./config.js";
+import { readMicChannel, readMicSettings, type MicChannel } from "./config.js";
 import { busyLine } from "./mic-test.js";
-import { applyMicSettings, findMicCard, recorderArgs, recorderCommand, type MicCard, type MicSetters } from "./mic-card.js";
+import { applyMicSettings, cardRecorder, findMicCard, type MicCard, type MicSetters } from "./mic-card.js";
 import { startRecording, type Recorder } from "./recorder.js";
 import type { ToText } from "./whisper.js";
 
@@ -31,7 +31,7 @@ export type HearDeps = MicSetters & {
   readLine: () => Promise<string | null>;
   sentences: readonly string[];
   findCard?: () => Promise<MicCard>;
-  recorder?: (card: MicCard) => Recorder;
+  recorder?: (card: MicCard, channel: MicChannel | null) => Recorder;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   clipMs?: (sentence: string) => number;
@@ -178,7 +178,9 @@ async function hearPass(deps: HearDeps, sounds: readonly Uint8Array[], pass: num
 export async function runHearTest(deps: HearDeps): Promise<number> {
   const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   let card: MicCard;
+  let channel: MicChannel | null;
   try {
+    channel = readMicChannel(deps.env);
     card = await (deps.findCard ?? (() => findMicCard()))();
     await applyMicSettings(card.number, readMicSettings(deps.env), deps);
   } catch (error) {
@@ -192,7 +194,7 @@ export async function runHearTest(deps: HearDeps): Promise<number> {
     await sleep(hearReadyMs);
     const limitMs = (deps.clipMs ?? clipMsFor)(sentence);
     deps.say(`   Recording for ${secondsText(limitMs)}...`);
-    const stopped = await startRecording({ recorder: (deps.recorder ?? ((found) => ({ command: recorderCommand, args: recorderArgs(found) })))(card), limitMs }).ended;
+    const stopped = await startRecording({ recorder: (deps.recorder ?? cardRecorder)(card, channel), limitMs }).ended;
     if (stopped.failed) {
       deps.say(/busy/i.test(stopped.reason) ? busyLine : `The recording didn't work: ${stopped.reason}.`);
       return 1;

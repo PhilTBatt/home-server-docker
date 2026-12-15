@@ -5,7 +5,7 @@ import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { MicSettings } from "./config.js";
-import { busyLine, describeDetector, describeMic, detectorView, longestPauseOf, longestWait, louder, markMs, measure, measuredFrames, micTestMs, quietTimes, readWait, roomAdvice, roomUntilMs, runMicTest, secondsOf, sendSound, skipMs, softer, soundFollows, strip, verdict, type MicReport, type MicTestDeps } from "./mic-test.js";
+import { everyRecorder, mixChannels, readEvery, splitChannels, takeChannelLine, busyLine, describeDetector, describeMic, detectorView, longestPauseOf, longestWait, louder, markMs, measure, measuredFrames, micTestMs, quietTimes, readWait, roomAdvice, roomUntilMs, runMicTest, secondsOf, sendSound, skipMs, softer, soundFollows, strip, verdict, type MicReport, type MicTestDeps } from "./mic-test.js";
 import type { SileroStep } from "./silero.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -431,4 +431,116 @@ test("an EARS_WAKE_END that isn't loudness or silero stops the check before it r
   const run = harness({ env: { EARS_WAKE_END: "vad" }, recorder: () => assert.fail("it recorded") });
   assert.equal(await runMicTest(run.deps), 1);
   assert.deepEqual(run.said, [`The check didn't start: EARS_WAKE_END must be loudness or silero, not "vad".`]);
+});
+
+const threeChannels = `const sound = Buffer.alloc(96000); for (let f = 0; f < 16000; f++) { const up = f % 2 === 0 ? 1 : -1; sound.writeInt16LE(f >= 9600 ? up * 2000 : 0, f * 6); sound.writeInt16LE(f >= 9600 ? up * 6000 : 0, f * 6 + 2); sound.writeInt16LE(0, f * 6 + 4); } process.stdout.write(sound); setInterval(() => {}, 1000);`;
+
+test("with no channel named, the check asks for the recorder with none, and says nothing about channels", { timeout: 15_000 }, async () => {
+  const asked: unknown[] = [];
+  const run = harness({ recorder: (found, channel) => (asked.push([found.number, channel]), pretend(speaking)()) });
+  assert.equal(await runMicTest(run.deps), 0);
+  assert.deepEqual(asked, [[3, null]]);
+  assert.equal(run.said[0], "Recording 1 second from sound card 3's microphone (Capture set to 80%). Stay quiet for the first 2 seconds, then talk as you would to Jarvis.");
+  const again: unknown[] = [];
+  const all = harness({ env: { EARS_MIC_CHANNEL: "all" }, recorder: (found, channel) => (again.push([found.number, channel]), pretend(speaking)()) });
+  assert.equal(await runMicTest(all.deps), 0);
+  assert.deepEqual(again, [[3, null]]);
+});
+
+test("with EARS_MIC_CHANNEL the check records, reports and sends that channel alone, as ears would hear it", { timeout: 15_000 }, async () => {
+  const asked: unknown[] = [];
+  const run = harness({ env: { EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "3" }, recorder: (found, channel) => (asked.push(channel), { ...pretend(threeChannels)(), ...(channel === null ? {} : { pick: channel }) }) });
+  assert.equal(await runMicTest(run.deps), 0);
+  assert.deepEqual(asked, [{ take: 1, of: 3 }]);
+  assert.equal(run.said[0], "Recording 1 second from sound card 3's microphone (Capture set to 80%, channel 1 of its 3). Stay quiet for the first 2 seconds, then talk as you would to Jarvis.");
+  assert.equal(run.sent.length, 1);
+  assert.equal(run.sent[0].length, 32_000);
+  assert.equal(measure(run.sent[0]).typical, 6_000);
+  assert.deepEqual(run.said.slice(1), describeMic(measure(run.sent[0]), usual));
+});
+
+test("a channel the card doesn't have, or one with no count, stops the check before anything records", { timeout: 15_000 }, async () => {
+  for (const [env, why] of [
+    [{ EARS_MIC_CHANNEL: "3", EARS_MIC_CHANNELS: "3" }, "The check didn't start: EARS_MIC_CHANNEL is 3, but the card's microphone has 3 channels, numbered from 0 to 2. bash host/ears.sh mic-test channels shows each one."],
+    [{ EARS_MIC_CHANNEL: "1" }, "The check didn't start: EARS_MIC_CHANNEL is 1, but ears wasn't told how many channels the card's microphone has. Start it with bash host/ears.sh start, which reads that from the card."],
+    [{ EARS_MIC_TEST_CHANNELS: "many" }, `The check didn't start: the card's number of channels must be a whole number from 1 to 16, which bash host/ears.sh mic-test channels fills in, not "many".`],
+  ] as const) {
+    const run = harness({ env, recorder: () => assert.fail("it recorded"), everyRecorder: () => assert.fail("it recorded") });
+    assert.equal(await runMicTest(run.deps), 1);
+    assert.deepEqual(run.said, [why]);
+    assert.deepEqual(run.sent, []);
+  }
+});
+
+test("sound with several channels splits into each channel's own, and mixes into their average", () => {
+  const sound = new Uint8Array(14);
+  const view = new DataView(sound.buffer);
+  [100, -300, 5, 200, -100, -6].forEach((value, index) => view.setInt16(index * 2, value, true));
+  const samples = (part: Uint8Array) => Array.from({ length: part.length / 2 }, (_, index) => new DataView(part.buffer, part.byteOffset, part.length).getInt16(index * 2, true));
+  assert.deepEqual(splitChannels(sound, 3).map(samples), [[100, 200], [-300, -100], [5, -6]]);
+  assert.deepEqual(splitChannels(sound, 2).map(samples), [[100, 5, -100], [-300, 200, -6]]);
+  assert.deepEqual(samples(mixChannels(sound, 3)), [-65, 31]);
+  assert.deepEqual(samples(mixChannels(sound, 2)), [-100, 103, -53]);
+  assert.deepEqual(splitChannels(sound.subarray(2), 3).map(samples), [[-300, -100], [5, -6], [200, 0]]);
+});
+
+test("the recorder for every channel is arecord on the card asking for all of them, and the count is a whole number from 1 to 16", () => {
+  assert.deepEqual(everyRecorder(card, 6), { command: "arecord", args: ["-q", "-D", "plughw:3,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "6"] });
+  assert.deepEqual([readEvery(undefined), readEvery(" "), readEvery("1"), readEvery(" 6 "), readEvery("16")], [null, null, 1, 6, 16]);
+  for (const bad of ["0", "17", "six", "-2", "1.5"]) assert.throws(() => readEvery(bad), { message: `the card's number of channels must be a whole number from 1 to 16, which bash host/ears.sh mic-test channels fills in, not "${bad}"` });
+});
+
+test("the check of every channel records them all at once, gives each channel's figures in turn in the usual words, then all of them mixed, and plays nothing", { timeout: 15_000 }, async () => {
+  const asked: unknown[] = [];
+  const run = harness({ env: { EARS_MIC_TEST_CHANNELS: "3" }, recorder: () => assert.fail("it recorded one channel"), everyRecorder: (found, count) => (asked.push([found.number, count]), pretend(threeChannels)()) });
+  assert.equal(await runMicTest(run.deps), 0);
+  assert.deepEqual(asked, [[3, 3]]);
+  assert.deepEqual(run.sent, []);
+  const sound = new Uint8Array(96_000);
+  const view = new DataView(sound.buffer);
+  for (let frame = 0; frame < 16_000; frame++) {
+    const up = frame % 2 === 0 ? 1 : -1;
+    view.setInt16(frame * 6, frame >= 9_600 ? up * 2_000 : 0, true);
+    view.setInt16(frame * 6 + 2, frame >= 9_600 ? up * 6_000 : 0, true);
+  }
+  const parts = splitChannels(sound, 3);
+  const indented = (part: Uint8Array) => describeMic(measure(part), usual).map((line) => `  ${line}`);
+  assert.deepEqual(run.said, [
+    "Recording 1 second from sound card 3's microphone (Capture set to 80%), all 3 of its channels at once. Stay quiet for the first 2 seconds, then talk as you would to Jarvis.",
+    "Channel 0:",
+    ...indented(parts[0]),
+    "Channel 1:",
+    ...indented(parts[1]),
+    "Channel 2:",
+    ...indented(parts[2]),
+    "All 3 mixed into one here, much as ears takes them now, with EARS_MIC_CHANNEL not set:",
+    ...indented(mixChannels(sound, 3)),
+    takeChannelLine,
+  ]);
+  assert.equal(measure(parts[0]).typical, 2_000);
+  assert.equal(measure(parts[1]).typical, 6_000);
+  assert.equal(measure(parts[2]).loudest, 0);
+  assert.equal(measure(mixChannels(sound, 3)).typical, 2_667);
+  assert.equal(takeChannelLine, "To make ears take one channel alone, put EARS_MIC_CHANNEL and its number in ears/.env, like EARS_MIC_CHANNEL=1, then run bash host/ears.sh stop and bash host/ears.sh start. After that, bash host/ears.sh mic-test records and plays back that channel.");
+});
+
+test("the check of every channel marks the one ears takes now, takes a second's worth of every channel, and says so for a card with one", { timeout: 15_000 }, async () => {
+  const run = harness({ env: { EARS_MIC_TEST_CHANNELS: "3", EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "3" }, everyRecorder: pretend(threeChannels) });
+  assert.equal(await runMicTest(run.deps), 0);
+  assert.deepEqual(run.said.filter((line) => !line.startsWith("  ")).slice(1), ["Channel 0:", "Channel 1, the one ears takes now:", "Channel 2:", "All 3 mixed into one here:", takeChannelLine]);
+  assert.match(run.said[0], /microphone \(Capture set to 80%\), all 3 of its channels at once\./);
+  const one = harness({ env: { EARS_MIC_TEST_CHANNELS: "1" }, everyRecorder: pretend(speaking) });
+  assert.equal(await runMicTest(one.deps), 0);
+  assert.match(one.said[0], /microphone \(Capture set to 80%\), its one channel\. Stay quiet/);
+  assert.deepEqual(one.said.filter((line) => !line.startsWith("  ")).slice(1), ["Channel 0:", "All 1 mixed into one here, much as ears takes them now, with EARS_MIC_CHANNEL not set:", takeChannelLine]);
+  const busy = harness({ env: { EARS_MIC_TEST_CHANNELS: "3" }, everyRecorder: pretend(`process.stderr.write("arecord: main:850: audio open error: Device or resource busy\\n"); process.exit(1);`) });
+  assert.equal(await runMicTest(busy.deps), 1);
+  assert.deepEqual(busy.said.slice(1), [busyLine]);
+});
+
+test("with EARS_WAKE_END=silero the check of every channel adds the detector's view under each", { timeout: 15_000 }, async () => {
+  const run = harness({ env: { EARS_MIC_TEST_CHANNELS: "2", EARS_WAKE_END: "silero" }, loadSilero: async () => loudStep(), everyRecorder: pretend(speaking) });
+  assert.equal(await runMicTest(run.deps), 0);
+  assert.equal(run.said.filter((line) => /^  The speech detector heard (speech for|no speech at all)/.test(line)).length, 3);
+  assert.equal(run.said.filter((line) => line.startsWith("    loudness         ")).length, 3);
 });

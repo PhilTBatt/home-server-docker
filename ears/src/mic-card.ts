@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readdir } from "node:fs/promises";
-import { mostBoostSteps, type MicSettings } from "./config.js";
-import { recordingRate } from "./recorder.js";
+import { mostBoostSteps, type MicChannel, type MicSettings } from "./config.js";
+import { recordingRate, type Recorder } from "./recorder.js";
 
 export const soundDir = "/dev/snd";
 export const mixerCommand = "amixer";
@@ -44,8 +44,17 @@ export async function findMicCard(dir = soundDir, list: (dir: string) => Promise
   return { number, device: `plughw:${number},0`, capture, mixer: `controlC${number}` };
 }
 
-export function recorderArgs(card: MicCard): string[] {
-  return ["-q", "-D", card.device, "-t", "raw", "-f", "S16_LE", "-r", String(recordingRate), "-c", "1"];
+export function recorderArgs(card: MicCard, channels = 1): string[] {
+  return ["-q", "-D", card.device, "-t", "raw", "-f", "S16_LE", "-r", String(recordingRate), "-c", String(channels)];
+}
+
+export function cardRecorder(card: MicCard, channel: MicChannel | null = null): Recorder {
+  if (channel === null) return { command: recorderCommand, args: recorderArgs(card) };
+  return { command: recorderCommand, args: recorderArgs(card, channel.of), pick: { take: channel.take, of: channel.of } };
+}
+
+export function channelText(channel: MicChannel | null): string {
+  return channel === null ? "" : `, channel ${channel.take} of its ${channel.of}`;
 }
 
 export function micLevelArgs(card: number, control: string, level: number): string[] {

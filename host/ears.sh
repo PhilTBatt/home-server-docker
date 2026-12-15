@@ -2,8 +2,8 @@
 
 cd "$(dirname "$0")/.." || exit 1
 
-usage="Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]"
-if [ $# -eq 0 ] || [ $# -gt 2 ] || { [ $# -eq 2 ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-check ] && [ "$1" != voice-enrol ] && [ "$1" != voice-forget ]; } || { [ $# -eq 1 ] && [ "$1" = voice-forget ]; } || { [ "$1" != mute ] && [ "$1" != unmute ] && [ "$1" != start ] && [ "$1" != stop ] && [ "$1" != talk ] && [ "$1" != whisper-model ] && [ "$1" != mic-test ] && [ "$1" != hear-test ] && [ "$1" != wake-report ] && [ "$1" != voice-enrol ] && [ "$1" != voice-check ] && [ "$1" != voice-list ] && [ "$1" != voice-forget ]; }; then
+usage="Usage: bash host/ears.sh mute|unmute|start|stop|talk|whisper-model|voice-list, bash host/ears.sh voice-enrol [name], bash host/ears.sh voice-forget <name>, bash host/ears.sh mic-test [channels] [seconds to wait], bash host/ears.sh hear-test, bash host/ears.sh voice-check [seconds to wait], or bash host/ears.sh wake-report [hours]"
+if [ $# -eq 0 ] || { [ $# -gt 2 ] && ! { [ $# -eq 3 ] && [ "$1" = mic-test ] && [ "$2" = channels ]; }; } || { [ $# -eq 2 ] && [ "$1" != mic-test ] && [ "$1" != wake-report ] && [ "$1" != voice-check ] && [ "$1" != voice-enrol ] && [ "$1" != voice-forget ]; } || { [ $# -eq 1 ] && [ "$1" = voice-forget ]; } || { [ "$1" != mute ] && [ "$1" != unmute ] && [ "$1" != start ] && [ "$1" != stop ] && [ "$1" != talk ] && [ "$1" != whisper-model ] && [ "$1" != mic-test ] && [ "$1" != hear-test ] && [ "$1" != wake-report ] && [ "$1" != voice-enrol ] && [ "$1" != voice-check ] && [ "$1" != voice-list ] && [ "$1" != voice-forget ]; }; then
   echo "$usage" >&2
   exit 1
 fi
@@ -39,6 +39,38 @@ card_of() {
 
 mic_card() {
   card_of EARS_SOUND_CARD ears/.env c "the microphone's card" microphone
+}
+
+card_channels() {
+  local count
+  count=$(awk '/^Capture:/ { on = 1; next } /^[^ \t]/ { on = 0 } on && $1 == "Channels:" && $2 + 0 > most { most = $2 + 0 } END { print most + 0 }' "${ASOUND_DIR:-/proc/asound}/card$1/stream0" 2> /dev/null)
+  if [[ ! "$count" =~ ^[1-9][0-9]?$ ]] || [ "$count" -gt 16 ]; then
+    echo "Sound card $1 doesn't say how many channels its microphone has, so one can't be picked out. A USB microphone says in /proc/asound/card$1/stream0, under Capture. Take the line EARS_MIC_CHANNEL out of ears/.env to use this card as before." >&2
+    return 1
+  fi
+  echo "$count"
+}
+
+channel_args=()
+
+mic_channel() {
+  local channel count
+  channel=$(setting EARS_MIC_CHANNEL)
+  channel_args=()
+  if [ -z "$channel" ] || [ "$channel" = all ]; then
+    return 0
+  fi
+  if [[ ! "$channel" =~ ^(0|[1-9][0-9]?)$ ]]; then
+    echo "EARS_MIC_CHANNEL is $channel in ears/.env, but it must be all, or one channel's number counting from 0, like 1." >&2
+    return 1
+  fi
+  count=$(card_channels "$1") || return 1
+  if [ "$channel" -ge "$count" ]; then
+    echo "EARS_MIC_CHANNEL is $channel in ears/.env, but sound card $1's microphone has $count channels, numbered from 0 to $((count - 1)). bash host/ears.sh mic-test channels shows each one." >&2
+    return 1
+  fi
+  export EARS_MIC_CHANNEL="$channel" EARS_MIC_CHANNELS="$count"
+  channel_args=(-e EARS_MIC_CHANNEL -e EARS_MIC_CHANNELS)
 }
 
 hardened=(--rm --init --log-driver none --network none --cap-drop ALL --security-opt no-new-privileges)
@@ -433,12 +465,37 @@ if [ "$1" = mic-test ]; then
     exit 1
   fi
   wait_for=${2:-0}
+  every=
+  if [ "${2-}" = channels ]; then
+    every=1
+    wait_for=${3:-0}
+  fi
   if [[ ! "$wait_for" =~ ^[0-9]{1,2}$ ]] || [ "$((10#$wait_for))" -gt 60 ]; then
     echo "The wait is $wait_for, but it must be a whole number of seconds from 0 to 60, like 10 to give you time to move away from the server." >&2
     exit 1
   fi
   card=$(mic_card) || exit 1
   read -r number group <<< "$card"
+  mic_channel "$number" || exit 1
+  if [ -n "$every" ]; then
+    count=$(card_channels "$number") || exit 1
+    echo "Getting ears's image ready..."
+    docker build -q -t home-hub-ears ears > /dev/null || exit 1
+    ears_muted || exit 1
+    echo "It records all $count of sound card $number's channels at once and gives each one's figures. Nothing is played back."
+    export EARS_MIC_LEVEL EARS_MIC_CONTROL EARS_MIC_BOOST EARS_MIC_BOOST_CONTROL EARS_WAKE_END EARS_WAKE_PAUSE EARS_MIC_TEST_WAIT EARS_MIC_TEST_CHANNELS
+    EARS_MIC_LEVEL=$(setting EARS_MIC_LEVEL)
+    EARS_MIC_CONTROL=$(setting EARS_MIC_CONTROL)
+    EARS_MIC_BOOST=$(setting EARS_MIC_BOOST)
+    EARS_MIC_BOOST_CONTROL=$(setting EARS_MIC_BOOST_CONTROL)
+    EARS_WAKE_END=$(setting EARS_WAKE_END)
+    EARS_WAKE_PAUSE=$(setting EARS_WAKE_PAUSE)
+    EARS_MIC_TEST_WAIT=$((10#$wait_for))
+    EARS_MIC_TEST_CHANNELS=$count
+    docker run "${hardened[@]}" --group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_WAKE_END -e EARS_WAKE_PAUSE -e EARS_MIC_TEST_WAIT -e EARS_MIC_TEST_CHANNELS "${channel_args[@]}" home-hub-ears node dist/mic-test-run.js || exit $?
+    echo "Done. Run it again from somewhere else to compare."
+    exit 0
+  fi
   card=$(card_of JARVIS_SOUND_CARD jarvis/.env p "the speakers' name" speakers) || exit 1
   read -r speakers speakers_group <<< "$card"
   volume=$(setting JARVIS_VOLUME jarvis/.env)
@@ -465,7 +522,7 @@ if [ "$1" = mic-test ]; then
   EARS_MIC_TEST_WAIT=$((10#$wait_for))
   interrupted=
   trap 'interrupted=1' INT
-  docker run "${hardened[@]}" --group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_WAKE_END -e EARS_WAKE_PAUSE -e EARS_MIC_TEST_WAIT home-hub-ears node dist/mic-test-run.js | play_back
+  docker run "${hardened[@]}" --group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_WAKE_END -e EARS_WAKE_PAUSE -e EARS_MIC_TEST_WAIT "${channel_args[@]}" home-hub-ears node dist/mic-test-run.js | play_back
   codes=("${PIPESTATUS[@]}")
   if [ -n "$interrupted" ]; then
     trap - INT
@@ -539,6 +596,7 @@ if [ "$1" = hear-test ]; then
   fi
   card=$(mic_card) || exit 1
   read -r number group <<< "$card"
+  mic_channel "$number" || exit 1
   network=$(docker ps --filter name=^whisper$ --filter health=healthy --format '{{.Networks}}' 2> /dev/null | tr ',' '\n' | grep -m 1 '_ears$')
   if [ -z "$network" ]; then
     echo "Whisper isn't running and healthy, so nothing would hear the recordings. Start ears with bash host/ears.sh start, mute it with bash host/ears.sh mute, then run this again." >&2
@@ -559,7 +617,7 @@ if [ "$1" = hear-test ]; then
   else
     echo "Using the built-in sentences. Put your own in ears/hear-test.txt, one on each line, to test your words."
   fi
-  exec docker run --rm --init --log-driver none --network "$network" --cap-drop ALL --security-opt no-new-privileges -it --group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL "${sentences[@]}" home-hub-ears node dist/hear-test-run.js
+  exec docker run --rm --init --log-driver none --network "$network" --cap-drop ALL --security-opt no-new-privileges -it --group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL "${channel_args[@]}" "${sentences[@]}" home-hub-ears node dist/hear-test-run.js
 fi
 
 if [ "$1" = voice-enrol ] || [ "$1" = voice-check ]; then
@@ -586,6 +644,7 @@ if [ "$1" = voice-enrol ] || [ "$1" = voice-check ]; then
   fi
   card=$(mic_card) || exit 1
   read -r number group <<< "$card"
+  mic_channel "$number" || exit 1
   echo "Getting ears's image ready..."
   docker build -q -t home-hub-ears ears > /dev/null || exit 1
   ears_muted || exit 1
@@ -597,7 +656,7 @@ if [ "$1" = voice-enrol ] || [ "$1" = voice-check ]; then
   EARS_MIC_BOOST_CONTROL=$(setting EARS_MIC_BOOST_CONTROL)
   EARS_VOICE_ID_THRESHOLD=$(setting EARS_VOICE_ID_THRESHOLD)
   EARS_VOICE_CHECK_WAIT=$((10#$wait_for))
-  microphone=(--group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_VOICE_ID_THRESHOLD)
+  microphone=(--group-add "$group" --device "/dev/snd/controlC$number:/dev/snd/controlC$number:rw" --device "/dev/snd/pcmC${number}D0c:/dev/snd/pcmC${number}D0c:rw" -e EARS_MIC_LEVEL -e EARS_MIC_CONTROL -e EARS_MIC_BOOST -e EARS_MIC_BOOST_CONTROL -e EARS_VOICE_ID_THRESHOLD "${channel_args[@]}")
   if [ "$1" = voice-check ]; then
     exec docker run "${hardened[@]}" --user "$(id -u):$(id -g)" "${microphone[@]}" -e EARS_VOICE_CHECK_WAIT -e EARS_VOICE_OWNER --mount "type=bind,source=$PWD/ears/voice,target=/voice,readonly" home-hub-ears node dist/voice-check-run.js
   fi
@@ -739,6 +798,11 @@ if [ "$1" = start ]; then
   if [ "$microphone" = card ]; then
     card=$(mic_card) || exit 1
     read -r number group <<< "$card"
+    mic_channel "$number" || exit 1
+    if [ ${#channel_args[@]} -gt 0 ]; then
+      export MIC_CARD_CHANNELS="$EARS_MIC_CHANNELS"
+      with_card="taking channel $EARS_MIC_CHANNEL of its $EARS_MIC_CHANNELS, $with_card"
+    fi
     echo "Starting ears with sound card $number's microphone, $with_card..."
     MIC_CARD_NUMBER="$number" AUDIO_GROUP_ID="$group" exec docker compose -f docker-compose.yaml -f compose/docker-compose.mic.yaml "${voice_file[@]}" up -d --build --wait "${services[@]}"
   fi

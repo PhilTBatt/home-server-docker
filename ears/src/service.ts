@@ -9,7 +9,7 @@ import { createEars, type Ears, type VoiceGate } from "./ears.js";
 import { createLoudness } from "./loudness.js";
 import { createBeepLabeller, createSounds, hearsIn, soundsFor } from "./sounds.js";
 import { createListener, wakeHost, wakeOff, wakePort, type Listener, type ListenerDeps } from "./listener.js";
-import { applyMicSettings, findMicCard, recorderArgs, recorderCommand, type MicCard } from "./mic-card.js";
+import { applyMicSettings, cardRecorder, channelText, findMicCard, type MicCard } from "./mic-card.js";
 import { switchEveryMs, switchFile, watchSwitch } from "./mute.js";
 import { startRecording, type Recorder } from "./recorder.js";
 import { createDetector, loadSilero, type SileroStep } from "./silero.js";
@@ -40,13 +40,13 @@ export type ServiceOptions = {
 
 export type Service = { ears: Ears; server: Server; microphone: string; wake: WakeApi; close(): Promise<void> };
 
-async function chooseRecorder(options: ServiceOptions): Promise<{ recorder: Recorder; microphone: string }> {
+export async function chooseRecorder(options: ServiceOptions): Promise<{ recorder: Recorder; microphone: string }> {
   const { config } = options;
   if (config.microphone === null) return { recorder: options.recorder ?? pretendMic, microphone: "no microphone set" };
   if (config.microphone === "pretend") return { recorder: options.recorder ?? pretendMic, microphone: "the pretend microphone" };
   const card = await (options.findCard ?? (() => findMicCard()))();
   const level = await applyMicSettings(card.number, config, { setLevel: options.setLevel, setBoost: options.setBoost });
-  return { recorder: options.recorder ?? { command: recorderCommand, args: recorderArgs(card) }, microphone: `sound card ${card.number}'s microphone (${level})` };
+  return { recorder: options.recorder ?? cardRecorder(card, config.micChannel ?? null), microphone: `sound card ${card.number}'s microphone (${level}${channelText(config.micChannel ?? null)})` };
 }
 
 export const notYoursSoFar = "the voice so far hasn't counted as any voiceprint's";

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { bytesPerSecond, killAfterMs, recordingLimitMs, recordingRate, startRecording } from "./recorder.js";
+import { bytesPerSecond, channelPicker, killAfterMs, recordingLimitMs, recordingRate, startRecording } from "./recorder.js";
 
 const pretend = { command: process.execPath, args: [join(fileURLToPath(new URL(".", import.meta.url)), "pretend-mic-run.js")] };
 const node = (code: string) => ({ command: process.execPath, args: ["-e", code] });
@@ -243,4 +243,52 @@ test("pieces are handed on even when they're also kept", { timeout: 10_000 }, as
   await pause(300);
   const stopped = await recording.stop("asked to stop");
   assert.deepEqual([[...stopped.sound], pieces], [[1, 2, 3, 4], [1, 2, 3, 4]]);
+});
+
+function threeChannels(frames: number): Buffer {
+  const sound = Buffer.alloc(frames * 6);
+  for (let frame = 0; frame < frames; frame++) for (let channel = 0; channel < 3; channel++) sound.writeInt16LE(channel * 1000 + frame, (frame * 3 + channel) * 2);
+  return sound;
+}
+
+test("the channel picker keeps one channel's samples, in order, however the sound is cut into pieces", () => {
+  const sound = threeChannels(50);
+  for (const take of [0, 1, 2]) {
+    for (const cut of [1, 5, 6, 7, 300]) {
+      const pick = channelPicker({ take, of: 3 });
+      const pieces: Buffer[] = [];
+      for (let at = 0; at < sound.length; at += cut) pieces.push(pick(Buffer.from(sound.subarray(at, at + cut))));
+      const out = Buffer.concat(pieces);
+      assert.equal(out.length, 100);
+      for (let frame = 0; frame < 50; frame++) assert.equal(out.readInt16LE(frame * 2), take * 1000 + frame);
+    }
+  }
+  const part = channelPicker({ take: 0, of: 3 });
+  assert.equal(part(Buffer.alloc(5)).length, 0);
+  assert.equal(part(Buffer.alloc(1)).length, 2);
+});
+
+test("a recorder that names a channel gives only that channel's sound, to the recording and to whoever listens as it comes, and counts only that", { timeout: 10_000 }, async () => {
+  const script = `const sound = Buffer.alloc(600); for (let f = 0; f < 100; f++) for (let c = 0; c < 3; c++) sound.writeInt16LE(c * 1000 + f, (f * 3 + c) * 2); process.stdout.write(sound.subarray(0, 5)); setTimeout(() => process.stdout.write(sound.subarray(5)), 100); setInterval(() => {}, 1000);`;
+  const live: Buffer[] = [];
+  const recording = recorded({ recorder: { ...node(script), pick: { take: 1, of: 3 } }, limitMs: 500, onSound: (sound) => void live.push(sound) });
+  const stopped = await recording.ended;
+  assert.equal(stopped.failed, false);
+  assert.equal(stopped.bytes, 200);
+  assert.equal(stopped.sound.length, 200);
+  const view = new DataView(stopped.sound.buffer, stopped.sound.byteOffset, stopped.sound.length);
+  for (let frame = 0; frame < 100; frame++) assert.equal(view.getInt16(frame * 2, true), 1000 + frame);
+  assert.deepEqual(Buffer.concat(live), Buffer.from(stopped.sound));
+  assert.ok(live.every((sound) => sound.length > 0), "a piece too short to hold a whole frame is held back, not passed on empty");
+  const whole = recorded({ recorder: node(script), limitMs: 500 });
+  assert.equal((await whole.ended).bytes, 600);
+});
+
+test("the time limit's allowance of sound is counted on the channel taken, not on all the card sends", { timeout: 10_000 }, async () => {
+  const script = `process.stdout.write(Buffer.alloc(6000)); setInterval(() => {}, 1000);`;
+  const taken = await recorded({ recorder: { ...node(script), pick: { take: 0, of: 6 } }, limitMs: 300, maxBytes: 1000 }).ended;
+  assert.equal(taken.reason, "it reached the 0.3-second limit");
+  assert.equal(taken.bytes, 1000);
+  const all = await recorded({ recorder: node(script), limitMs: 300, maxBytes: 1000 }).ended;
+  assert.equal(all.reason, "more sound came than the time limit allows");
 });

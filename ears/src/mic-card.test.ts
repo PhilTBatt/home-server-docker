@@ -3,7 +3,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { applyMicSettings, findMicCard, micBoostArgs, micLevelArgs, mixerCommand, recorderArgs, recorderCommand, runCommand, setMicBoost, setMicLevel, soundDir, SpeakersPassedIn, startHint } from "./mic-card.js";
+import { applyMicSettings, cardRecorder, channelText, findMicCard, micBoostArgs, micLevelArgs, mixerCommand, recorderArgs, recorderCommand, runCommand, setMicBoost, setMicLevel, soundDir, SpeakersPassedIn, startHint } from "./mic-card.js";
 
 const folders: string[] = [];
 after(async () => {
@@ -177,4 +177,19 @@ test("a command is given only PATH from ears's settings, so the token never reac
   const seen = await readFile(join(folder, "env"), "utf8");
   assert.equal(seen.includes("secret"), false);
   assert.ok(seen.includes("PATH="));
+});
+
+test("with no channel named the card's recorder is exactly the one before: arecord for one channel, with nothing picked", () => {
+  const card = { number: 2, device: "plughw:2,0", capture: "pcmC2D0c", mixer: "controlC2" };
+  assert.deepEqual(cardRecorder(card), { command: "arecord", args: ["-q", "-D", "plughw:2,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"] });
+  assert.deepEqual(cardRecorder(card, null), { command: recorderCommand, args: recorderArgs(card) });
+  assert.equal("pick" in cardRecorder(card), false);
+  assert.equal(channelText(null), "");
+});
+
+test("with a channel named the recorder asks the card for every channel it has, and ears keeps the one named", () => {
+  const card = { number: 2, device: "plughw:2,0", capture: "pcmC2D0c", mixer: "controlC2" };
+  assert.deepEqual(cardRecorder(card, { take: 1, of: 6 }), { command: "arecord", args: ["-q", "-D", "plughw:2,0", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "6"], pick: { take: 1, of: 6 } });
+  assert.deepEqual(cardRecorder(card, { take: 0, of: 2 }).args.slice(-2), ["-c", "2"]);
+  assert.equal(channelText({ take: 1, of: 6 }), ", channel 1 of its 6");
 });

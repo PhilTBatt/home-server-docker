@@ -1,7 +1,7 @@
 import type { Writable } from "node:stream";
-import { readMicSettings, readVoiceIdThreshold, readVoiceOwner } from "./config.js";
+import { readMicChannel, readMicSettings, readVoiceIdThreshold, readVoiceOwner, type MicChannel } from "./config.js";
 import { busyLine, readWait, secondsOf } from "./mic-test.js";
-import { applyMicSettings, findMicCard, recorderArgs, recorderCommand, type MicCard, type MicSetters } from "./mic-card.js";
+import { applyMicSettings, cardRecorder, channelText, findMicCard, type MicCard, type MicSetters } from "./mic-card.js";
 import { startRecording, type Recorder } from "./recorder.js";
 import { cosine, describeVoice, embedSpeech, loadVoiceModel, loadVoiceprints, makeVoiceprint, scoreVoice, voiceprintText, type Embedder, type Heard, type NamedVoiceprint } from "./voice-id.js";
 
@@ -24,7 +24,7 @@ export type VoiceToolDeps = MicSetters & {
   say: (line: string) => void;
   loadModel?: () => Promise<Embedder>;
   findCard?: () => Promise<MicCard>;
-  recorder?: (card: MicCard) => Recorder;
+  recorder?: (card: MicCard, channel: MicChannel | null) => Recorder;
   sleep?: (ms: number) => Promise<void>;
   limitMs?: number;
 };
@@ -41,17 +41,18 @@ function sleeper(deps: VoiceToolDeps): (ms: number) => Promise<void> {
   return deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 }
 
-async function prepare(deps: VoiceToolDeps): Promise<{ card: MicCard; level: string; embedder: Embedder; threshold: number }> {
+async function prepare(deps: VoiceToolDeps): Promise<{ card: MicCard; level: string; embedder: Embedder; threshold: number; channel: MicChannel | null }> {
   const settings = readMicSettings(deps.env);
+  const channel = readMicChannel(deps.env);
   const threshold = readVoiceIdThreshold(deps.env.EARS_VOICE_ID_THRESHOLD);
   const embedder = await (deps.loadModel ?? (() => loadVoiceModel()))();
   const card = await (deps.findCard ?? (() => findMicCard()))();
-  const level = await applyMicSettings(card.number, settings, deps);
-  return { card, level, embedder, threshold };
+  const level = `${await applyMicSettings(card.number, settings, deps)}${channelText(channel)}`;
+  return { card, level, embedder, threshold, channel };
 }
 
-async function record(deps: VoiceToolDeps, card: MicCard, limitMs: number): Promise<Uint8Array | string> {
-  const stopped = await startRecording({ recorder: (deps.recorder ?? ((found) => ({ command: recorderCommand, args: recorderArgs(found) })))(card), limitMs }).ended;
+async function record(deps: VoiceToolDeps, card: MicCard, limitMs: number, channel: MicChannel | null): Promise<Uint8Array | string> {
+  const stopped = await startRecording({ recorder: (deps.recorder ?? cardRecorder)(card, channel), limitMs }).ended;
   if (stopped.failed) return /busy/i.test(stopped.reason) ? busyLine : `The recording didn't work: ${stopped.reason}.`;
   return stopped.sound;
 }
@@ -88,7 +89,7 @@ export async function runVoiceEnrol(deps: EnrolDeps): Promise<number> {
       deps.say(`  "${sentence}"`);
       await sleep(enrolReadyMs);
       deps.say(`Go (${secondsOf(deps.limitMs ?? enrolClipMs)}).`);
-      const sound = await record(deps, ready.card, deps.limitMs ?? enrolClipMs);
+      const sound = await record(deps, ready.card, deps.limitMs ?? enrolClipMs, ready.channel);
       if (typeof sound === "string") {
         deps.say(sound);
         return 1;
@@ -145,7 +146,7 @@ export async function runVoiceCheck(deps: CheckDeps): Promise<number> {
   }
   const limitMs = deps.limitMs ?? checkMs;
   deps.say(`Recording ${secondsOf(limitMs)} from sound card ${ready.card.number}'s microphone (${ready.level}). Talk as you would to Jarvis, or let whoever you're testing talk.`);
-  const sound = await record(deps, ready.card, limitMs);
+  const sound = await record(deps, ready.card, limitMs, ready.channel);
   if (typeof sound === "string") {
     deps.say(sound);
     return 1;

@@ -281,3 +281,42 @@ test("a check lists every voiceprint with the owner marked, never their numbers,
   assert.equal(await runVoiceCheck(bad.deps), 1);
   assert.match(bad.said[0], /^The check didn't start: EARS_VOICE_OWNER must be/);
 });
+
+test("enrolment and the voice check record through the channel ears takes, and with none named ask for the recorder as before", { timeout: 30_000 }, async () => {
+  const asked: unknown[] = [];
+  const plain = enrolHarness({ recorder: (found, channel) => (asked.push(channel), pretend(speaking(1_600))()) });
+  assert.equal(await runVoiceEnrol(plain.deps), 0);
+  assert.deepEqual(asked, enrolSentences.map(() => null));
+  assert.match(plain.said[0], /into sound card 3's microphone \(Capture set to 80%\)\. /);
+  const named: unknown[] = [];
+  const run = enrolHarness({ env: { EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "6" }, recorder: (found, channel) => (named.push(channel), pretend(speaking(1_600))()) });
+  assert.equal(await runVoiceEnrol(run.deps), 0);
+  assert.deepEqual(named, enrolSentences.map(() => ({ take: 1, of: 6 })));
+  assert.match(run.said[0], /into sound card 3's microphone \(Capture set to 80%, channel 1 of its 6\)\. /);
+  assert.equal(run.sent.length, 1);
+  const checked: unknown[] = [];
+  const check = checkHarness({ env: { EARS_MIC_CHANNEL: "0", EARS_MIC_CHANNELS: "2" }, recorder: (found, channel) => (checked.push(channel), pretend(speaking(1_600))()) });
+  assert.equal(await runVoiceCheck(check.deps), 0);
+  assert.deepEqual(checked, [{ take: 0, of: 2 }]);
+  assert.ok(check.said.some((line) => /^Recording .* from sound card 3's microphone \(Capture set to 80%, channel 0 of its 2\)\. /.test(line)));
+});
+
+test("enrolment hears only the channel named: a voice on another channel alone leaves nothing to enrol from", { timeout: 30_000 }, async () => {
+  const twoChannels = `const sound = Buffer.alloc(128000); for (let f = 3200; f < 28800; f++) sound.writeInt16LE(f % 2 === 0 ? 2000 : -2000, f * 4 + 2); process.stdout.write(sound); setInterval(() => {}, 1000);`;
+  const withPick = (found: unknown, channel: { take: number; of: number } | null) => ({ ...pretend(twoChannels)(), ...(channel === null ? {} : { pick: channel }) });
+  const quiet = enrolHarness({ env: { EARS_MIC_CHANNEL: "0", EARS_MIC_CHANNELS: "2" }, recorder: withPick, limitMs: 2_000 });
+  assert.equal(await runVoiceEnrol(quiet.deps), 1);
+  assert.match(quiet.said.at(-1) ?? "", /^No speech was heard in that one\. That was 3 tries/);
+  const heard = enrolHarness({ env: { EARS_MIC_CHANNEL: "1", EARS_MIC_CHANNELS: "2" }, recorder: withPick, limitMs: 2_000 });
+  assert.equal(await runVoiceEnrol(heard.deps), 0);
+  assert.equal(heard.sent.length, 1);
+});
+
+test("a channel the card doesn't have stops enrolment and the voice check before they record", { timeout: 15_000 }, async () => {
+  const enrol = enrolHarness({ env: { EARS_MIC_CHANNEL: "6", EARS_MIC_CHANNELS: "6" }, recorder: () => assert.fail("it recorded") });
+  assert.equal(await runVoiceEnrol(enrol.deps), 1);
+  assert.deepEqual(enrol.said, ["The enrolment didn't start: EARS_MIC_CHANNEL is 6, but the card's microphone has 6 channels, numbered from 0 to 5. bash host/ears.sh mic-test channels shows each one."]);
+  const check = checkHarness({ env: { EARS_MIC_CHANNEL: "1" }, recorder: () => assert.fail("it recorded") });
+  assert.equal(await runVoiceCheck(check.deps), 1);
+  assert.match(check.said.at(-1) ?? "", /^The check didn't start: EARS_MIC_CHANNEL is 1, but ears wasn't told how many channels/);
+});

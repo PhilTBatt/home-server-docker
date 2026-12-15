@@ -5,3 +5,5 @@ services:
       - /dev/snd/pcmC${MIC_CARD_NUMBER:?}D0c:/dev/snd/pcmC${MIC_CARD_NUMBER:?}D0c:rw
     group_add:
       - "${AUDIO_GROUP_ID:?start it with bash host/ears.sh start}"
+    environment:
+      EARS_MIC_CHANNELS: "${MIC_CARD_CHANNELS:-}"
