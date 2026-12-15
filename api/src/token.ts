@@ -1,12 +1,12 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export function isAuthorized(token: string, apiToken: string): boolean {
   if (apiToken === "") {
     return false;
   }
-  const given = Buffer.from(token);
-  const expected = Buffer.from(apiToken);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  const given = createHash("sha256").update(token).digest();
+  const expected = createHash("sha256").update(apiToken).digest();
+  return timingSafeEqual(given, expected);
 }
 
 export function tokenFromHeader(header: string | undefined): string | undefined {

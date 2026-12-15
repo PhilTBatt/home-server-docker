@@ -81,6 +81,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
       return reply.code(401).send({ error: "Unauthorized" });
     }
     if (sessions !== undefined) {
+      const before = await sessions.keyOf(request.cookies[sessionCookie]);
       let id: string;
       try {
         id = await sessions.create(request.headers["user-agent"]);
@@ -88,6 +89,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
         if (error instanceof SessionsNotSaved) return reply.code(500).send({ error: error.message });
         throw error;
       }
+      if (before !== null) await sessions.removeKey(before).catch(() => undefined);
       reply.setCookie(sessionCookie, id, cookieFlags);
       reply.clearCookie("hub_token", clearFlags);
       return { status: "logged in" };

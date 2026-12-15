@@ -892,6 +892,26 @@ check "and changes nothing" "REMINDERS=off" "$(apply_rest)"
 
 fresh
 apply_env $'REMINDERS=off'
+cat > "$work/bin/head" <<'FAKE'
+#!/bin/bash
+if [ "$1 $2" = "-c 1025" ]; then
+  for held in "$HOME_HUB_DIR"/chores/results/.request-*; do
+    [ -f "$held" ] && { printf 'switches-apply\nREMINDERS=on\n'; for i in $(seq 1 100); do printf 'MODES=off\n'; done; } > "$held"
+  done
+fi
+PATH="${PATH#*:}" exec head "$@"
+FAKE
+chmod +x "$work/bin/head"
+ask_apply "$id1" $'MODES=off\n'
+run > /dev/null
+rm -f "$work/bin/head"
+check_has "a list that grows past 1024 bytes after its size was checked (its writer can keep the file open) is refused as too long when it's copied, by the copy's own size" '"job":"switches-apply","state":"refused","why":"the list of changes was too long"' "$(result "$id1")"
+check "and changes nothing" "REMINDERS=off" "$(apply_rest)"
+check "and the API isn't restarted" "" "$(cat "$work/docker.log" 2> /dev/null)"
+check "and the copy is gone afterwards" "" "$(ls -A "$work/hub/chores/results" | grep '^\.apply-')"
+
+fresh
+apply_env $'REMINDERS=off'
 printf 'rebuild-api\n%s\n' "REMINDERS=on REMINDERS=on REMINDERS=on REMINDERS=on REMINDERS=on REMINDERS=on" > "$work/hub/chores/requests/$id1.job"
 run > /dev/null
 check_has "only this job gets the longer limit: any other job over 64 bytes is still refused" '"state":"refused","why":"the request was too long"' "$(result "$id1")"

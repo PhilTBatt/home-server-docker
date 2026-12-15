@@ -312,7 +312,19 @@ queue 201 xylophone
 queue 202 trombone
 echo "sk-ant-oat01-abcdefghijklmnopqrstuvwxyz" > "$work/home/overnight/token"
 chmod 600 "$work/home/overnight/token"
+cat > "$work/bin/env" <<'FAKE'
+#!/bin/bash
+printf 'env %s\n' "$*" >> "$HOME/command-lines.log"
+PATH="${PATH#*:}" exec env "$@"
+FAKE
+cat > "$work/home/.local/bin/timeout" <<'FAKE'
+#!/bin/bash
+printf 'timeout %s\n' "$*" >> "$HOME/command-lines.log"
+PATH="${PATH#*:}" exec timeout "$@"
+FAKE
+chmod +x "$work/bin/env" "$work/home/.local/bin/timeout"
 out=$(run)
+rm -f "$work/bin/env"
 check_has "a task with a commit makes a patch" "task 201 patch, 1 commit(s), 1 file(s)" "$out"
 check "both tasks ran" "2" "$(ran_claude)"
 check "the patch is written" "1" "$(grep -c '^+made$' "$work/home/overnight/out/201/201.patch")"
@@ -337,6 +349,10 @@ check_lacks "and isn't allowed" "WebSearch" "$(sed -n '/--allowedTools/,/--disal
 check_has "the budget is passed" "5" "$(sed -n '/--max-budget-usd/{n;p}' "$work/home/"claude-args.* | sort -u)"
 env_seen=$(cat "$work/home/"claude-env.* | sort -u)
 check_has "the plan's token reaches Claude Code" "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-abcdefghijklmnopqrstuvwxyz" "$env_seen"
+check_has "Claude's own command line is among those recorded" "--print" "$(grep '^timeout ' "$work/home/command-lines.log")"
+check_lacks "the token is never on a command line, where ps would show it: not env's, not timeout's" "sk-ant" "$(cat "$work/home/command-lines.log")"
+check_lacks "nor Claude's own" "sk-ant" "$args"
+check "Claude Code gets exactly the environment it's given, nothing more" "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC CLAUDE_CODE_OAUTH_TOKEN DISABLE_AUTOUPDATER DISABLE_ERROR_REPORTING DISABLE_TELEMETRY ENABLE_CLAUDEAI_MCP_SERVERS GIT_ASKPASS GIT_TERMINAL_PROMPT HOME LANG PATH SSH_ASKPASS TERM" "$(printf '%s\n' "$env_seen" | sed -n -E 's/^([A-Z_]+)=.*/\1/p' | grep -v -x -e PWD -e SHLVL -e _ -e OLDPWD | sort -u | paste -sd ' ')"
 check_has "with telemetry off" "DISABLE_TELEMETRY=1" "$env_seen"
 check_has "and the non-essential traffic off" "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1" "$env_seen"
 check_lacks "and nothing else from the caller's environment" "OVERNIGHT_ROOT" "$env_seen"
@@ -364,6 +380,12 @@ fresh
 queue 205
 echo slow > "$work/home/fake-mode"
 check_has "a run past its time says so" "task 205 timed-out" "$(run)"
+
+fresh
+queue 215
+out=$(run SHELLOPTS=braceexpand:hashall:interactive-comments SNEAKED_IN=yes)
+check_has "an environment that can't be emptied (a read-only variable bash won't unset) stops the task before Claude Code starts" "task 215 claude-failed" "$out"
+check "and Claude never ran with it" "0" "$(ran_claude)"
 fresh
 queue 206
 echo invisible > "$work/home/fake-mode"
