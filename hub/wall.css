@@ -1033,6 +1033,13 @@ body {
   display: none;
 }
 
+body.wcast-talk {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .wcast-heading {
   margin: 0;
   font-family: var(--heading);

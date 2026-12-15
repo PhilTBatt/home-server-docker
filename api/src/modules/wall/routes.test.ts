@@ -7,7 +7,7 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
+import { castTalkFor, noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
 import { cardOnlyPages, openOnlyPages, outsideTextPages, pageIds, pageShownMs } from "./pages.js";
 import type { SlideShow } from "./sets.js";
 import { createJarvisSwitches, jarvisSwitchesShape, mostJarvisSwitches } from "./switchboard.js";
@@ -794,4 +794,16 @@ test("only Jarvis, or the hub's token he uses without his own, tells the wall wh
     for (const one of his) assert.equal((await app.inject({ method: "POST", ...one })).statusCode, 200, `${caller} ${one.url}`);
   }
   await app.close();
+});
+
+test("castTalkFor offers hold to talk only with WALL_CAST_TALK, WALL_CAST, WALL and TALK all on, and only to the phone's login or the hub's token", () => {
+  const on = { cast: true as const, castTalk: true as const };
+  const features = { wall: true, talk: true };
+  assert.equal(castTalkFor(on, features, "login"), true);
+  assert.equal(castTalkFor(on, features, "hub"), true);
+  for (const caller of ["wall", "jarvis", "deckbuilder", "location", "none"] as const) assert.equal(castTalkFor(on, features, caller), false, caller);
+  assert.equal(castTalkFor({ cast: true }, features, "login"), false, "off by default");
+  assert.equal(castTalkFor({ castTalk: true }, features, "login"), false, "needs WALL_CAST");
+  assert.equal(castTalkFor(on, { wall: true, talk: false }, "login"), false, "needs TALK");
+  assert.equal(castTalkFor(on, { wall: false, talk: true }, "login"), false, "needs WALL");
 });

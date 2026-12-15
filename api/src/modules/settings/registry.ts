@@ -72,6 +72,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_LOOKING", name: "letting Jarvis know what's on the wall", category: "wall", phone: "off-only" },
   { key: "WALL_SURFACES", name: "a clock or card beside the wall", category: "wall", phone: "both" },
   { key: "WALL_CAST", name: "casting the wall to a TV", category: "wall", phone: "off-only" },
+  { key: "WALL_CAST_TALK", name: "hold the cast wall to talk to Jarvis", category: "wall", phone: "off-only" },
   { key: "WALL_SHAPED_ORBIT", name: "the ring round Jarvis fits the moment", category: "wall", phone: "both" },
   { key: "WALL_CITY_STANDBY", name: "the city asleep on standby", category: "scenes", phone: "both" },
   { key: "WALL_NOTES", name: "waiting notes as fireflies on the wall", category: "pages", phone: "off-only" },

@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
+import { readFileSync } from "node:fs";
+import { onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 
 test("an answer's voice is as many pieces as the hub says, or one whole voice from an older hub, or none", () => {
   assert.equal(voicePieces({ voices: 3, voice: true }), 3);
@@ -36,4 +37,19 @@ test("the first piece to come starts his voice; later ones play on while it's pl
   assert.equal(onArrival(false, true), "start");
   assert.equal(onArrival(true, true), "play");
   assert.equal(onArrival(true, false), "keep");
+});
+
+test("a recording becomes 16-bit sound at the rate asked for, averaged down and kept within range", () => {
+  assert.deepEqual([...toPcm16([new Float32Array([0, 1, -1, 0.5]), new Float32Array([2, -2])], 16_000, 16_000)], [0, 32767, -32767, 16384, 32767, -32767]);
+  assert.deepEqual([...toPcm16([new Float32Array([0.3, 0.3, 0.3, -0.6]), new Float32Array([-0.6, -0.6])], 48_000, 16_000)], [9830, -19660]);
+  assert.equal(toPcm16([new Float32Array(48_000)], 48_000, 16_000).length, 16_000);
+  assert.equal(toPcm16([], 48_000, 16_000).length, 0);
+});
+
+test("the phone page and the cast wall make their recordings with the same code", () => {
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  const castTalk = readFileSync(new URL("./wall-cast-talk.js", import.meta.url), "utf8");
+  assert.match(app, /const pcm = toPcm16\(chunks, context\.sampleRate, talkRate\);/);
+  assert.doesNotMatch(app, /function toPcm16/);
+  assert.match(castTalk, /toPcm16\(chunks, sound\.sampleRate, talkRate\)/);
 });

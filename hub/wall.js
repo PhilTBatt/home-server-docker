@@ -98,6 +98,7 @@ import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, keepAwake, startCast } from "./wall-cast.js";
+import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
 import { sayHint } from "./tap-answers.js";
@@ -181,6 +182,27 @@ const castShade = byId("wcast");
 const castNoteLine = byId("wcast-note");
 /** @type {{ asked: boolean, started: boolean, lock: import("./wall-cast.js").AwakeLock | null, noteTimer: number | undefined }} */
 const casting = { asked: castAsked(location.search), started: false, lock: null, noteTimer: undefined };
+/** @type {{ jarvis: JarvisView | null, at: number }} */
+const told = { jarvis: null, at: 0 };
+const castTalkStep = document.createElement("li");
+castTalkStep.textContent = talkStep;
+castTalkStep.hidden = true;
+const castTalk = startCastTalk({
+  offered: () => talkOffered(location.search, state.picture) && talkSupported(),
+  on: () => talkOffered(location.search, state.picture) && talkSupported() && document.fullscreenElement !== null && login.hidden === true && setup.hidden === true,
+  sound: browserTalkSound(),
+  ask: (address, init) => fetch(address, init),
+  later: (run, ms) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+  now: () => Date.now(),
+  changed: () => {
+    showTold();
+    carriedOn(render);
+  },
+  buzz: () => void navigator.vibrate?.(15),
+});
 const pairCode = byId("pair-code");
 const pairMessage = byId("login-message");
 const setup = byId("setup");
@@ -5378,9 +5400,10 @@ async function followJarvis(signal) {
       if (!response.ok) throw new Error(`the hub answered ${response.status}`);
       /** @type {JarvisView} */
       const jarvis = await response.json();
-      state.jarvis = jarvis;
+      told.jarvis = jarvis;
+      told.at = Date.now();
+      showTold();
       takePages(jarvis);
-      state.jarvisAt = Date.now();
       state.seq = jarvis.seq;
       state.jarvisFailures = 0;
       carriedOn(render);
@@ -5715,12 +5738,31 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement === null) void stopCast();
 });
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement === null) castTalk.cancel();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) castTalk.cancel();
+});
+window.addEventListener("blur", () => castTalk.cancel());
+window.addEventListener("pointerdown", (event) => {
+  if (event.isPrimary) castTalk.down({ x: event.clientX, y: event.clientY });
+  else castTalk.cancel();
+});
+window.addEventListener("pointermove", (event) => castTalk.move({ x: event.clientX, y: event.clientY }));
+window.addEventListener("pointerup", () => castTalk.up());
+window.addEventListener("pointercancel", () => castTalk.cancel());
+window.addEventListener("contextmenu", (event) => {
+  if (document.body.classList.contains("wcast-talk")) event.preventDefault();
+});
 setText(byId("wcast-heading"), castHeading);
 byId("wcast-steps").replaceChildren(...castSteps.map((step) => {
   const item = document.createElement("li");
   item.textContent = step;
   return item;
 }));
+byId("wcast-steps").append(castTalkStep);
+byId("wcast-start").addEventListener("click", () => castTalk.wake());
 byId("wcast-start").addEventListener("click", () => void beginCast());
 stillMotion.addEventListener("change", () => {
   sky.look = topLook(sky.top, { still: stillNow(stillMotion.matches, state.picture) });
@@ -5743,6 +5785,13 @@ function start() {
   if (!touching) void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
   void followSkyBack(running.signal);
   if (!touching) void followGlow({ signal: running.signal, on: () => glowLevelOf(state.picture) !== null && !document.hidden, ask: (address, signal) => fetch(address, { cache: "no-store", signal: limited(signal, glowLimitMs) }), refused, pause, take: glow.take });
+}
+
+function showTold() {
+  const now = Date.now();
+  const over = talkOver(told.jarvis, now - told.at, castTalk.shown(), now);
+  state.jarvis = over ?? told.jarvis;
+  state.jarvisAt = over === null ? told.at : now;
 }
 
 function showLogin() {
@@ -5817,6 +5866,9 @@ const surfacing = { draft: null, target: -1, main: fitting.corners };
 function showCastShade(picture) {
   const shown = castShadeShown({ asked: casting.asked, on: castOn(picture), paired: login.hidden === true, full: document.fullscreenElement !== null });
   if (castShade.hidden === shown) castShade.hidden = !shown;
+  const talks = talkOffered(location.search, picture) && talkSupported();
+  if (castTalkStep.hidden === talks) castTalkStep.hidden = !talks;
+  document.body.classList.toggle("wcast-talk", talks && document.fullscreenElement !== null);
 }
 
 /** @returns {import("./wall-cast.js").AwakeAsk | null} */
@@ -5966,6 +6018,7 @@ function closeSetup() {
 function offerSetup() {
   if (touching || !setup.hidden || !login.hidden) return;
   if (!usesCorners(profileNow())) return;
+  if (document.body.classList.contains("wcast-talk")) return;
   fitOpen.hidden = false;
   if (fitting.buttonTimer !== null) clearTimeout(fitting.buttonTimer);
   fitting.buttonTimer = setTimeout(() => (fitOpen.hidden = true), fitButtonMs);

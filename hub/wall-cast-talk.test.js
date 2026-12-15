@@ -1,0 +1,439 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { cantAnswerHere, freshTalk, gaveUp, holdArmMs, holdSlidePx, micFailed, micRefused, micWords, noAnswer, notChecked, notReached, notSent, readTalkView, saidUpTo, sentencesOf, startCastTalk, talkAddress, talkGiveUpMs, talkKeptMs, talkLeastMs, talkMarginMs, talkMostMs, talkOffered, talkOver, talkPollMs, talkRate, talkReadMs, talkStep } from "./wall-cast-talk.js";
+import { captionFor, poseFor } from "./wall-logic.js";
+
+const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+const own = readFileSync(new URL("./wall-cast-talk.js", import.meta.url), "utf8");
+const desk = readFileSync(new URL("../api/src/modules/talk/desk.ts", import.meta.url), "utf8");
+
+/** @type {import("./wall-logic.js").JarvisView} */
+const waiting = { seq: 4, running: true, activity: "waiting", muted: false, heard: null, said: null, saidAgeMs: null };
+const id = "00000000000000a1";
+
+/**
+ * @param {number} status
+ * @param {unknown} body
+ * @returns {Response}
+ */
+function json(status, body) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+/**
+ * @param {Partial<import("./wall-cast-talk.js").TalkView>} more
+ * @returns {import("./wall-cast-talk.js").TalkView}
+ */
+function view(more) {
+  return { id, state: "waiting", heard: null, text: null, question: null, asks: 0, voiceComing: false, voice: false, voices: 0, ...more };
+}
+
+/**
+ * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], lookFails?: boolean }} [options]
+ */
+function rig(options = {}) {
+  let now = 1_000_000;
+  /** @type {{ at: number, run: () => void }[]} */
+  let timers = [];
+  /** @type {string[]} */
+  const did = [];
+  /** @type {{ address: string, init: RequestInit | undefined }[]} */
+  const asks = [];
+  const views = [...(options.views ?? [])];
+  let changes = 0;
+  const flush = async () => {
+    for (let turn = 0; turn < 30; turn++) await Promise.resolve();
+  };
+  const talk = startCastTalk({
+    offered: () => options.offered ?? true,
+    on: () => options.on ?? true,
+    sound: {
+      async wake() {
+        did.push("wake");
+      },
+      record:
+        options.record ??
+        (async () => {
+          did.push("record");
+          return {
+            stop() {
+              did.push("stop");
+              return new Int16Array(options.samples ?? 16_000);
+            },
+            drop() {
+              did.push("drop");
+            },
+          };
+        }),
+      async play(wav) {
+        did.push(`play ${new Uint8Array(wav)[0]}`);
+        await options.play?.();
+      },
+      hush() {
+        did.push("hush");
+      },
+    },
+    ask: async (address, init) => {
+      asks.push({ address, init });
+      if (address === talkAddress) return options.post?.() ?? json(202, { id });
+      if (address === `${talkAddress}/${id}`) {
+        if (options.lookFails === true) throw new Error("offline");
+        return json(200, views.length > 1 ? views.shift() : views[0]);
+      }
+      const part = Number(new URL(address, "https://hub.home").searchParams.get("part"));
+      return new Response(new Uint8Array([part]), { status: 200 });
+    },
+    later: (run, ms) => {
+      const timer = { at: now + ms, run };
+      timers.push(timer);
+      return () => void (timers = timers.filter((one) => one !== timer));
+    },
+    now: () => now,
+    changed: () => void changes++,
+    buzz: () => void did.push("buzz"),
+  });
+  /**
+   * @param {number} ms
+   */
+  const pass = async (ms) => {
+    const until = now + ms;
+    await flush();
+    for (;;) {
+      const due = timers.filter((timer) => timer.at <= until).sort((a, b) => a.at - b.at)[0];
+      if (due === undefined) break;
+      timers = timers.filter((timer) => timer !== due);
+      now = Math.max(now, due.at);
+      due.run();
+      await flush();
+    }
+    now = until;
+    await flush();
+  };
+  const hold = async (/** @type {number} */ ms) => {
+    talk.down({ x: 100, y: 100 });
+    await pass(holdArmMs);
+    await pass(ms);
+  };
+  return { talk, did, asks, pass, hold, changes: () => changes, now: () => now, posts: () => asks.filter((ask) => ask.address === talkAddress) };
+}
+
+test("hold to talk is offered only on the cast=1 page, with WALL_CAST on and the picture saying castTalk true", () => {
+  assert.equal(talkOffered("?cast=1", { cast: true, castTalk: true }), true);
+  assert.equal(talkOffered("", { cast: true, castTalk: true }), false, "a wall opened any other way never offers it");
+  assert.equal(talkOffered("?touch=1", { cast: true, castTalk: true }), false);
+  assert.equal(talkOffered("?cast=1", { cast: true }), false, "off by default, and for a screen with only the wall's cookie");
+  assert.equal(talkOffered("?cast=1", { castTalk: true }), false, "needs WALL_CAST");
+  for (const picture of [null, "castTalk", { cast: true, castTalk: "true" }, { cast: true, castTalk: 1 }]) assert.equal(talkOffered("?cast=1", picture), false, JSON.stringify(picture));
+});
+
+test("with nothing held and nothing asked, the wall draws exactly what the hub told it", () => {
+  assert.equal(talkOver(waiting, 500, freshTalk(), 9_000), null);
+  assert.equal(talkOver(waiting, 500, null, 9_000), null);
+  assert.equal(talkOver(null, 0, { ...freshTalk(), hold: "recording" }, 9_000), null);
+  assert.equal(talkOver(waiting, 0, { ...freshTalk(), hold: "arming" }, 9_000), null, "a finger just down changes nothing yet");
+  assert.equal(talkOver(waiting, 0, { ...freshTalk(), hold: "opening" }, 9_000), null, "nor does waiting for the microphone");
+});
+
+test("while recording Jarvis shows listening and no words, and never claims to run when he isn't", () => {
+  const over = talkOver({ ...waiting, said: "Earlier words.", saidAgeMs: 100 }, 0, { ...freshTalk(), hold: "recording" }, 9_000);
+  assert.deepEqual(over, { ...waiting, activity: "listening", heard: null, said: null, saidAgeMs: null });
+  assert.equal(poseFor({ jarvis: over, connected: true, mode: null, phase: "daytime" }), "listening");
+  assert.equal(captionFor(over, 0, "#fff"), null);
+  const off = talkOver({ ...waiting, running: false }, 0, { ...freshTalk(), hold: "recording" }, 9_000);
+  assert.equal(poseFor({ jarvis: off, connected: true, mode: null, phase: "daytime" }), "off");
+});
+
+test("what he heard shows as You said, his answer as Jarvis, with the wall's own caption rules and ages", () => {
+  const now = 50_000;
+  const sent = talkOver(waiting, 0, { ...freshTalk(), asking: "waiting" }, now);
+  assert.equal(sent?.activity, "thinking");
+  assert.equal(talkOver({ ...waiting, activity: "looking" }, 0, { ...freshTalk(), asking: "waiting" }, now)?.activity, "looking", "what the hub says he's doing wins over thinking");
+  const heard = talkOver(waiting, 0, { ...freshTalk(), asking: "waiting", heard: "what time is it", heardAt: now - 1_000 }, now);
+  assert.deepEqual(captionFor(heard, 0, "#abc"), { who: "you", text: "what time is it", colour: "#abc" });
+  const said = talkOver(waiting, 0, { ...freshTalk(), asking: "answered", heard: "what time is it", heardAt: now - 3_000, said: "It's ten past four.", saidAt: now - 200, speaking: true }, now);
+  assert.equal(said?.activity, "speaking");
+  assert.deepEqual(captionFor(said, 0, "#abc"), { who: "him", text: "It's ten past four.", colour: "#abc" });
+  const hubHeard = talkOver({ ...waiting, heard: { text: "from the room", voice: "other", slot: 1, ageMs: 2_000 } }, 700, { ...freshTalk(), asking: "sending" }, now);
+  assert.equal(hubHeard?.heard?.ageMs, 2_700, "what the hub heard keeps its age");
+  const old = { ...freshTalk(), asking: /** @type {const} */ ("answered"), heard: "what time is it", heardAt: now - talkKeptMs - 5_000, said: "It's ten past four.", saidAt: now - talkKeptMs };
+  assert.equal(talkOver(waiting, 0, old, now), null, "and once it's old, the wall is the hub's again");
+  assert.notEqual(talkOver(waiting, 0, { ...old, speaking: true }, now), null, "but not while his voice is still playing");
+});
+
+test("an answer is cut into sentences so the caption follows his voice a piece at a time", () => {
+  assert.deepEqual(sentencesOf("One.  Two?\nThree! Four"), ["One.", "Two?", "Three!", "Four"]);
+  assert.deepEqual(sentencesOf("  "), []);
+  assert.equal(saidUpTo("One. Two. Three.", 1), "One.");
+  assert.equal(saidUpTo("One. Two. Three.", 2), "One. Two.");
+  assert.equal(saidUpTo("One. Two. Three.", 9), "One. Two. Three.");
+  assert.equal(saidUpTo("One. Two.", 0), "One.");
+});
+
+test("a talk view is read strictly, like the phone page reads it", () => {
+  assert.notEqual(readTalkView(view({})), null);
+  assert.notEqual(readTalkView({ ...view({}), voices: undefined }), null);
+  for (const bad of [null, [], { ...view({}), id: 5 }, { ...view({}), state: "done" }, { ...view({}), heard: 1 }, { ...view({}), asks: "1" }, { ...view({}), voice: "yes" }, { ...view({}), voiceComing: 1 }, { ...view({}), voices: -1 }, { ...view({}), voices: 1.5 }]) assert.equal(readTalkView(bad), null, JSON.stringify(bad));
+});
+
+test("a tap or a short touch records nothing and sends nothing", async () => {
+  const { talk, did, asks, pass } = rig();
+  talk.down({ x: 10, y: 10 });
+  await pass(holdArmMs - 1);
+  talk.up();
+  await pass(5_000);
+  assert.deepEqual(did, []);
+  assert.deepEqual(asks, []);
+  assert.deepEqual(talk.shown(), freshTalk());
+});
+
+test("where hold to talk isn't on (not offered, not full screen, a panel up) a hold does nothing at all", async () => {
+  const { talk, did, asks, hold, changes } = rig({ on: false, offered: false });
+  await hold(2_000);
+  talk.up();
+  talk.wake();
+  assert.deepEqual(did, []);
+  assert.deepEqual(asks, []);
+  assert.equal(changes(), 0);
+  assert.deepEqual(talk.shown(), freshTalk());
+});
+
+test("the Start tap wakes the sound and asks for the microphone only where hold to talk is offered", async () => {
+  const offered = rig({ on: false });
+  offered.talk.wake();
+  await offered.pass(0);
+  assert.deepEqual(offered.did, ["wake"]);
+});
+
+test("a hold records after the least hold, and letting go sends it as the phone's talk button does", async () => {
+  const { talk, did, posts, hold, pass } = rig({ views: [view({})] });
+  await hold(0);
+  assert.deepEqual(did, ["hush", "record", "buzz"]);
+  assert.equal(talk.shown().hold, "recording");
+  await pass(1_500);
+  talk.up();
+  await pass(0);
+  assert.equal(talk.shown().hold, null);
+  assert.equal(talk.shown().asking, "waiting");
+  assert.equal(posts().length, 1);
+  const init = posts()[0].init;
+  assert.equal(init?.method, "POST");
+  assert.deepEqual(init?.headers, { "Content-Type": "application/octet-stream" });
+  assert.equal(/** @type {ArrayBuffer} */ (init?.body).byteLength, 32_000);
+  assert.equal(talkAddress, "/api/talk", "the same origin's API, so the login cookie and the origin check both hold");
+});
+
+test("a finger that slides away, a second finger, or the page losing focus drops the recording unsent", async () => {
+  for (const leave of [(/** @type {import("./wall-cast-talk.js").CastTalk} */ talk) => talk.move({ x: 100 + holdSlidePx + 1, y: 100 }), (/** @type {import("./wall-cast-talk.js").CastTalk} */ talk) => talk.down({ x: 300, y: 300 }), (/** @type {import("./wall-cast-talk.js").CastTalk} */ talk) => talk.cancel()]) {
+    const { talk, did, asks, hold, pass } = rig();
+    await hold(1_000);
+    leave(talk);
+    talk.up();
+    await pass(60_000);
+    assert.deepEqual(did, ["hush", "record", "buzz", "drop"]);
+    assert.deepEqual(asks, []);
+    assert.equal(talk.shown().hold, null);
+    assert.equal(talk.shown().asking, "idle");
+  }
+  const near = rig({ views: [view({})] });
+  await near.hold(1_000);
+  near.talk.move({ x: 100 + holdSlidePx - 1, y: 100 });
+  assert.equal(near.talk.shown().hold, "recording", "a small wobble keeps it");
+  const early = rig();
+  early.talk.down({ x: 0, y: 0 });
+  early.talk.move({ x: 0, y: holdSlidePx + 1 });
+  await early.pass(5_000);
+  assert.deepEqual(early.did, [], "a swipe never starts the microphone");
+});
+
+test("letting go while the microphone is still opening drops it", async () => {
+  /** @type {(recording: import("./wall-cast-talk.js").Recording) => void} */
+  let open = () => {};
+  /** @type {string[]} */
+  const mic = [];
+  const { talk, asks, pass } = rig({ record: () => new Promise((resolve) => (open = resolve)) });
+  talk.down({ x: 1, y: 1 });
+  await pass(holdArmMs);
+  assert.equal(talk.shown().hold, "opening");
+  talk.up();
+  open({ stop: () => (mic.push("stop"), null), drop: () => void mic.push("drop") });
+  await pass(1_000);
+  assert.deepEqual(mic, ["drop"]);
+  assert.deepEqual(asks, []);
+  assert.equal(talk.shown().hold, null);
+});
+
+test("a recording too short to hear, or with no sound in it, isn't sent", async () => {
+  const short = rig();
+  await short.hold(talkLeastMs - 1);
+  short.talk.up();
+  await short.pass(1_000);
+  assert.deepEqual(short.asks, []);
+  assert.equal(short.talk.shown().asking, "idle");
+  const empty = rig({ samples: 0 });
+  await empty.hold(2_000);
+  empty.talk.up();
+  await empty.pass(1_000);
+  assert.deepEqual(empty.asks, []);
+});
+
+test("a hold is cut and sent just short of the longest recording the talk desk takes", async () => {
+  const most = Number(/export const mostTalkSeconds = (\d+);/.exec(desk)?.[1]);
+  assert.equal(talkMostMs, most * 1000, "the same limit as the API's desk");
+  assert.equal(talkRate, Number(/export const talkRate = ([\d_]+);/.exec(desk)?.[1].replace(/_/g, "")));
+  const { talk, posts, hold, pass } = rig({ views: [view({})] });
+  await hold(talkMostMs - talkMarginMs - 1);
+  assert.equal(posts().length, 0);
+  await pass(1);
+  assert.equal(posts().length, 1);
+  assert.equal(talk.shown().hold, null);
+  talk.up();
+  await pass(0);
+  assert.equal(posts().length, 1, "letting go afterwards sends nothing more");
+});
+
+test("what he heard, then the answer and its voice a piece at a time, show and play in order", async () => {
+  const answer = "It's ten past four. The next train is at five. Anything else?";
+  const { talk, did, hold, pass, asks } = rig({ views: [view({}), view({ state: "taken" }), view({ state: "heard", heard: "what time is it" }), view({ state: "answered", heard: "what time is it", text: answer, voiceComing: true, voice: true, voices: 2 }), view({ state: "answered", heard: "what time is it", text: answer, voiceComing: false, voice: true, voices: 3 })] });
+  await hold(2_000);
+  talk.up();
+  await pass(talkPollMs * 2);
+  assert.equal(talk.shown().heard, "what time is it");
+  assert.equal(talk.shown().said, null);
+  await pass(talkPollMs * 3);
+  assert.deepEqual(did.filter((line) => line.startsWith("play")), ["play 0", "play 1", "play 2"]);
+  assert.equal(talk.shown().said, answer);
+  assert.equal(talk.shown().speaking, false);
+  assert.equal(talk.shown().asking, "answered");
+  const looks = asks.filter((ask) => ask.address === `${talkAddress}/${id}`).length;
+  await pass(60_000);
+  assert.equal(asks.filter((ask) => ask.address === `${talkAddress}/${id}`).length, looks, "and it stops asking once the answer is whole");
+});
+
+test("the caption follows the piece that's playing", async () => {
+  /** @type {(() => void)[]} */
+  const ends = [];
+  const answer = "One. Two. Three.";
+  const { talk, hold, pass } = rig({ views: [view({ state: "answered", text: answer, voice: true, voices: 3 })], play: () => new Promise((resolve) => void ends.push(resolve)) });
+  await hold(2_000);
+  talk.up();
+  await pass(0);
+  assert.equal(talk.shown().said, "One.");
+  assert.equal(talk.shown().speaking, true);
+  ends[0]();
+  await pass(0);
+  assert.equal(talk.shown().said, "One. Two.");
+  ends[1]();
+  await pass(0);
+  assert.equal(talk.shown().said, answer);
+  assert.equal(talk.shown().speaking, true);
+  ends[2]();
+  await pass(0);
+  assert.equal(talk.shown().said, answer);
+  assert.equal(talk.shown().speaking, false);
+});
+
+test("an answer with no voice is shown a sentence at a time", async () => {
+  const { talk, did, hold, pass } = rig({ views: [view({ state: "answered", text: "One. Two. Three.", voice: false, voices: 0 })] });
+  await hold(2_000);
+  talk.up();
+  await pass(0);
+  assert.equal(talk.shown().said, "One.");
+  await pass(talkReadMs);
+  assert.equal(talk.shown().said, "One. Two.");
+  await pass(talkReadMs);
+  assert.equal(talk.shown().said, "One. Two. Three.");
+  assert.equal(did.some((line) => line.startsWith("play")), false);
+});
+
+test("what goes wrong is said in the phone page's words, as Jarvis's caption", async () => {
+  const refused = rig({ post: () => json(503, { error: "Jarvis isn't running on the server" }) });
+  await refused.hold(2_000);
+  refused.talk.up();
+  await refused.pass(0);
+  assert.equal(refused.talk.shown().said, "Couldn't send it: Jarvis isn't running on the server.");
+  assert.equal(refused.talk.shown().asking, "failed");
+  const bare = rig({ post: () => new Response("", { status: 401 }) });
+  await bare.hold(2_000);
+  bare.talk.up();
+  await bare.pass(0);
+  assert.equal(bare.talk.shown().said, notSent("the API replied 401"));
+  const offline = rig({ post: () => { throw new Error("offline"); } });
+  await offline.hold(2_000);
+  offline.talk.up();
+  await offline.pass(0);
+  assert.equal(offline.talk.shown().said, notReached);
+  const lost = rig({ lookFails: true });
+  await lost.hold(2_000);
+  lost.talk.up();
+  await lost.pass(talkPollMs * 10);
+  assert.equal(lost.talk.shown().said, notChecked);
+  const failed = rig({ views: [view({ state: "failed", text: "I didn't hear anything in that recording." })] });
+  await failed.hold(2_000);
+  failed.talk.up();
+  await failed.pass(0);
+  assert.equal(failed.talk.shown().said, "I didn't hear anything in that recording.");
+  const wordless = rig({ views: [view({ state: "failed" })] });
+  await wordless.hold(2_000);
+  wordless.talk.up();
+  await wordless.pass(0);
+  assert.equal(wordless.talk.shown().said, noAnswer);
+  const slow = rig({ views: [view({ state: "taken" })] });
+  await slow.hold(2_000);
+  slow.talk.up();
+  await slow.pass(talkGiveUpMs + talkPollMs * 2);
+  assert.equal(slow.talk.shown().said, gaveUp);
+  const denied = rig({ record: () => Promise.reject(Object.assign(new Error("no"), { name: "NotAllowedError" })) });
+  await denied.hold(0);
+  assert.equal(denied.talk.shown().said, micRefused);
+  assert.equal(denied.talk.shown().hold, null);
+  assert.equal(micWords(new Error("busy")), micFailed);
+});
+
+test("a yes or no he needs is shown with where to answer it, since the cast wall has no buttons", async () => {
+  const { talk, hold, pass } = rig({ views: [view({ state: "asking", heard: "turn it off", question: "Turn the projector off?", asks: 1 })] });
+  await hold(2_000);
+  talk.up();
+  await pass(talkPollMs);
+  assert.equal(talk.shown().said, `Turn the projector off? ${cantAnswerHere}`);
+});
+
+test("a new hold hushes the last answer and stops following it", async () => {
+  const { talk, did, hold, pass, asks } = rig({ views: [view({ state: "taken" })] });
+  await hold(2_000);
+  talk.up();
+  await pass(talkPollMs * 2);
+  await hold(1_000);
+  assert.equal(did.filter((line) => line === "hush").length, 2);
+  assert.equal(talk.shown().heard, null);
+  assert.equal(talk.shown().asking, "idle");
+  const looks = asks.length;
+  await pass(talkPollMs * 5);
+  assert.equal(asks.length, looks, "the old question isn't polled while he's recording a new one");
+});
+
+test("the wall page wires it only through the cast page's own switches, and draws nothing new", () => {
+  assert.match(wall, /offered: \(\) => talkOffered\(location\.search, state\.picture\) && talkSupported\(\)/);
+  assert.match(wall, /on: \(\) => talkOffered\(location\.search, state\.picture\) && talkSupported\(\) && document\.fullscreenElement !== null && login\.hidden === true && setup\.hidden === true/);
+  assert.match(wall, /byId\("wcast-start"\)\.addEventListener\("click", \(\) => castTalk\.wake\(\)\);\nbyId\("wcast-start"\)\.addEventListener\("click", \(\) => void beginCast\(\)\);/, "the Start tap is the gesture that wakes the sound and asks for the microphone, before full screen is asked for");
+  assert.match(wall, /if \(document\.fullscreenElement === null\) castTalk\.cancel\(\);/);
+  assert.match(wall, /if \(document\.hidden\) castTalk\.cancel\(\);/);
+  assert.match(wall, /window\.addEventListener\("blur", \(\) => castTalk\.cancel\(\)\);/);
+  assert.match(wall, /window\.addEventListener\("pointercancel", \(\) => castTalk\.cancel\(\)\);/);
+  assert.match(wall, /state\.jarvis = over \?\? told\.jarvis;\n  state\.jarvisAt = over === null \? told\.at : now;/);
+  assert.match(wall, /castTalkStep\.hidden = true;/);
+  assert.match(wall, /const talks = talkOffered\(location\.search, picture\) && talkSupported\(\);\n  if \(castTalkStep\.hidden === talks\) castTalkStep\.hidden = !talks;\n  document\.body\.classList\.toggle\("wcast-talk", talks && document\.fullscreenElement !== null\);/);
+  assert.doesNotMatch(html, /talk/i, "no button, sheet or other element is added to the wall");
+  assert.match(wall, /function offerSetup\(\) \{\n  if \(touching \|\| !setup\.hidden \|\| !login\.hidden\) return;\n  if \(!usesCorners\(profileNow\(\)\)\) return;\n  if \(document\.body\.classList\.contains\("wcast-talk"\)\) return;/, "a finger on the cast wall doesn't bring up the Fit to the wall button for the TV to show");
+  assert.match(css, /body\.wcast-talk \{\n  touch-action: none;\n  user-select: none;/);
+  assert.equal(talkStep, "Hold a finger anywhere on the wall to talk to Jarvis, and let go to send it.");
+});
+
+test("the recording goes only by fetch to the hub's own API: no form, beacon, socket or outside address", () => {
+  assert.doesNotMatch(own, /sendBeacon|<form|WebSocket|EventSource|https?:\/\/|innerHTML/);
+  assert.doesNotMatch(own, /refused\(/, "a refused post is never taken as the wall's own login ending");
+  assert.match(own, /deps\.ask\(talkAddress, \{ method: "POST", headers: \{ "Content-Type": "application\/octet-stream" \}, body: pcm\.buffer \}\)/);
+});

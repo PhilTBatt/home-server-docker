@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features, WallSettings } from "../../config.js";
-import { fromJarvis } from "../../caller.js";
+import { fromJarvis, type Caller } from "../../caller.js";
 import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./jarvis.js";
 import { codePattern, createPairings, pairCookie, pairIdPattern, pairingMs, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
@@ -25,6 +25,10 @@ export const wallCookie = "wall_token";
 export const wallCookieDays = 365;
 export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /library/poster/:id", "GET /wall/weather", "GET /wall/voice/next", "GET /wall/voice/clip", "GET /wall/loudness", "GET /wall/sky"]);
 export const notebookPhotoRead = "GET /notebook/photos/:photo";
+
+export function castTalkFor(settings: Pick<WallSettings, "cast" | "castTalk">, features: Pick<Features, "wall" | "talk">, caller: Caller): boolean {
+  return settings.castTalk === true && settings.cast === true && features.wall && features.talk && (caller === "login" || caller === "hub");
+}
 export const switchedOff = { error: "The wall is switched off" };
 export const notOpenNow = { error: "That page only gives its details while it's open on the wall" };
 export const noSuchCode = { error: "No screen is showing that code. Check the code on the screen and try again." };
@@ -107,10 +111,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (!options.features.wall) return reply.code(404).send(switchedOff);
   });
 
-  app.get("/", async (_request, reply) => {
+  app.get("/", async (request, reply) => {
     if (options.picture === undefined) return reply.code(503).send({ error: "The wall has nothing to show yet" });
     try {
-      return reply.header("cache-control", "no-store").send(await options.picture());
+      const picture = await options.picture();
+      return reply.header("cache-control", "no-store").send(castTalkFor(options.settings, options.features, request.caller) ? { ...picture, castTalk: true } : picture);
     } catch {
       return reply.code(502).send({ error: "Couldn't put the wall's picture together" });
     }

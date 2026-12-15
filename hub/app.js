@@ -1,5 +1,5 @@
 // @ts-check
-import { onArrival, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
+import { onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
@@ -3648,31 +3648,6 @@ function isTalkView(reply) {
   return isObject(reply) && typeof reply.id === "string" && ["waiting", "taken", "heard", "asking", "answered", "failed"].includes(String(reply.state)) && text(reply.heard) && text(reply.text) && text(reply.question) && typeof reply.asks === "number" && typeof reply.voiceComing === "boolean" && typeof reply.voice === "boolean" && (reply.voices === undefined || (typeof reply.voices === "number" && Number.isInteger(reply.voices) && reply.voices >= 0));
 }
 
-/**
- * @param {Float32Array[]} chunks
- * @param {number} fromRate
- * @returns {Int16Array<ArrayBuffer>}
- */
-function toPcm16(chunks, fromRate) {
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const all = new Float32Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    all.set(chunk, at);
-    at += chunk.length;
-  }
-  const step = fromRate / talkRate;
-  const pcm = new Int16Array(Math.floor(total / step));
-  for (let index = 0; index < pcm.length; index++) {
-    const start = Math.floor(index * step);
-    const end = Math.max(start + 1, Math.min(total, Math.floor((index + 1) * step)));
-    let sum = 0;
-    for (let sample = start; sample < end; sample++) sum += all[sample];
-    pcm[index] = Math.round(Math.max(-1, Math.min(1, sum / (end - start))) * 0x7fff);
-  }
-  return pcm;
-}
-
 function stopTalkPolling() {
   clearTimeout(talking.pollTimer);
   talking.pollTimer = undefined;
@@ -3820,7 +3795,7 @@ async function finishTalking() {
     talkStatus.textContent = "Nothing was recorded: the browser hadn't let the page use sound yet. Hold the button again.";
     return;
   }
-  const pcm = toPcm16(chunks, context.sampleRate);
+  const pcm = toPcm16(chunks, context.sampleRate, talkRate);
   talkStatus.textContent = "Sending...";
   try {
     /** @type {Record<string, string>} */

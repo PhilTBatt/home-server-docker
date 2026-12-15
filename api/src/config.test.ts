@@ -1071,6 +1071,18 @@ test("WALL_CAST is off unless set to on, left out of the settings while off, nee
   for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST (off or on)" }, value);
 });
 
+test("WALL_CAST_TALK is off unless set to on, left out of the settings while off, needs WALL_CAST and TALK, and anything else is refused", () => {
+  assert.equal("castTalk" in readConfig(complete).wall, false);
+  assert.equal("castTalk" in readConfig({ ...complete, WALL_CAST: "on" }).wall, false);
+  assert.equal("castTalk" in readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: "off" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: "on" }).wall.castTalk, true);
+  assert.deepEqual({ ...readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: "on" }), wall: undefined }, { ...readConfig({ ...complete, WALL_CAST: "on" }), wall: undefined }, "nothing outside the wall's settings changes");
+  assert.throws(() => readConfig({ ...complete, WALL_CAST_TALK: "on" }), /WALL_CAST_TALK \(on needs WALL_CAST=on and TALK=on too\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_CAST: "on", TALK: "off", WALL_CAST_TALK: "on" }), /WALL_CAST_TALK \(on needs WALL_CAST=on and TALK=on too\)/);
+  assert.equal("castTalk" in readConfig({ ...complete, TALK: "off", WALL_CAST_TALK: "off" }).wall, false);
+  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST_TALK (off or on)" }, value);
+});
+
 test("WALL_MUSIC is off unless set to on, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.music, false);
   assert.equal(readConfig({ ...complete, WALL_MUSIC: "on" }).wall.music, true);

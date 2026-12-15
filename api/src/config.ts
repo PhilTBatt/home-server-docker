@@ -150,6 +150,7 @@ export type WallSettings = {
   library?: true;
   touch?: true;
   cast?: true;
+  castTalk?: true;
   pins?: true;
   roomTwin?: true;
   glow?: GlowLevel;
@@ -610,6 +611,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (readChoice("WALL_GAMES_R9", ["off", "on"] as const, false) === "on") wall.gamesR9 = true;
   if (readChoice("WALL_CAST", ["off", "on"] as const, false) === "on") wall.cast = true;
   if (wall.cast === true && !features.wall) notAllowed.push("WALL_CAST (on needs WALL=on too)");
+  if (readChoice("WALL_CAST_TALK", ["off", "on"] as const, false) === "on") {
+    if (wall.cast !== true || !features.talk) notAllowed.push("WALL_CAST_TALK (on needs WALL_CAST=on and TALK=on too)");
+    else wall.castTalk = true;
+  }
   if (readChoice("WALL_PINS", ["off", "on"] as const, false) === "on") wall.pins = true;
   if (wall.pins === true && !features.wall) notAllowed.push("WALL_PINS (on needs WALL=on too)");
   const loginOriginCheck = readChoice("LOGIN_ORIGIN_CHECK", ["off", "on"] as const, false) === "on";

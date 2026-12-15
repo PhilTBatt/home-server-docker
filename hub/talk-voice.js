@@ -37,3 +37,29 @@ export function onArrival(played, live) {
   if (!played) return "start";
   return live ? "play" : "keep";
 }
+
+/**
+ * @param {Float32Array[]} chunks
+ * @param {number} fromRate
+ * @param {number} toRate
+ * @returns {Int16Array<ArrayBuffer>}
+ */
+export function toPcm16(chunks, fromRate, toRate) {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const all = new Float32Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, at);
+    at += chunk.length;
+  }
+  const step = fromRate / toRate;
+  const pcm = new Int16Array(Math.floor(total / step));
+  for (let index = 0; index < pcm.length; index++) {
+    const start = Math.floor(index * step);
+    const end = Math.max(start + 1, Math.min(total, Math.floor((index + 1) * step)));
+    let sum = 0;
+    for (let sample = start; sample < end; sample++) sum += all[sample];
+    pcm[index] = Math.round(Math.max(-1, Math.min(1, sum / (end - start))) * 0x7fff);
+  }
+  return pcm;
+}
