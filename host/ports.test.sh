@@ -146,7 +146,7 @@ api_block() {
 }
 check "the API's healthcheck asks its health with node, which reads API_TOKEN from the container's own environment, so the token is never on a command line that ps shows every account on the server" "$api_health" "$(api_block "$compose")"
 check "and the lab's API does the same" "$api_health" "$(api_block "$repo/compose/docker-compose.lab.yaml")"
-check "every healthcheck in every compose file runs its command directly, never through a shell, and fills in no variable, so no secret can be put on its command line" "$(cat "${everyfile[@]}" | grep -cE '^[[:space:]]*test:')|0" "$(cat "${everyfile[@]}" | grep -cE '^[[:space:]]*test: \["CMD", ')|$(cat "${everyfile[@]}" | grep -E '^[[:space:]]*test:' | grep -c '[$]')"
+check "every healthcheck in every compose file runs its command directly, never through a shell, and fills in no variable and has no backtick, so no secret can be put on its command line" "$(cat "${everyfile[@]}" | grep -cE '^[[:space:]]*test:')|0" "$(cat "${everyfile[@]}" | grep -cE '^[[:space:]]*test: \["CMD", ')|$(cat "${everyfile[@]}" | grep -E '^[[:space:]]*test:' | grep -c '[$`]')"
 
 if [ -z "${PORTS_TEST_COPY:-}" ]; then
   copy=$(mktemp -d)
@@ -156,15 +156,15 @@ if [ -z "${PORTS_TEST_COPY:-}" ]; then
   cp "$services" "$copy/homepage/config/"
   cp "$security" "$copy/api/src/modules/wall/"
   cp "$repo/.github/workflows/safety.yaml" "$copy/.github/workflows/"
-  printf 'services:\n  extra:\n    ports:\n      - "9000:9000"\n    privileged: true\n' > "$copy/compose/docker-compose.extra.yml"
+  printf 'services:\n  extra:\n    ports:\n      - "9000:9000"\n    privileged: true\n    healthcheck:\n      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/health?token=`cat /run/token`"]\n' > "$copy/compose/docker-compose.extra.yml"
   printf 'services:\n  other:\n    network_mode: host\n    cap_add:\n      - NET_ADMIN\n' > "$copy/compose.yml"
   out=$(PORTS_TEST_COPY=1 bash "$copy/host/ports.test.sh")
   rm -rf "$copy"
   seen=0
-  for want in "FAIL: the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "FAIL: the add-on compose files are the six in compose/, and none is left beside the main one" "FAIL: only the Beszel agent uses the server's own network" "FAIL: its privileged services are the compose files'" "FAIL: no compose file adds Linux capabilities, which the page's risky settings don't show"; do
+  for want in "FAIL: the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "FAIL: the add-on compose files are the six in compose/, and none is left beside the main one" "FAIL: only the Beszel agent uses the server's own network" "FAIL: its privileged services are the compose files'" "FAIL: no compose file adds Linux capabilities, which the page's risky settings don't show" "FAIL: every healthcheck in every compose file runs its command directly, never through a shell, and fills in no variable and has no backtick, so no secret can be put on its command line"; do
     grep -qxF "$want" <<< "$out" && seen=$((seen + 1))
   done
-  check "a .yml add-on in compose/ and a compose.yml beside the main file are read too" "5" "$seen"
+  check "a .yml add-on in compose/ and a compose.yml beside the main file are read too, and a made-up healthcheck with a backtick in one is refused" "6" "$seen"
 fi
 
 echo "$passed passed, $failed failed"
