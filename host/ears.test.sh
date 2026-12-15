@@ -696,7 +696,7 @@ A Jarvis chat took the talk-button recording.
 Recording stopped after 5.8 seconds: nothing loud enough to be speech came within 5 seconds, so it wasn't sent to Whisper.
 The microphone is closed: no Jarvis chat is listening for the wake word.
 LOG
-unset_settings="- Settings in the files now, each used from that program's next start: EARS_WAKE=off (not set), EARS_INTERRUPT=off (not set), EARS_NOISE_CHECK=off (not set), EARS_NOISE_RUN=off (not set), EARS_INTERRUPT_CHECK=off (not set), EARS_WAKE_THRESHOLD=0.5 (not set), EARS_WHISPER_LIMIT=off (not set), EARS_MIC_REOPEN=off (not set) in ears/.env; JARVIS_EARS=off (not set), JARVIS_INTERRUPT=off (not set) in jarvis/.env."
+unset_settings="- Settings in the files now, each used from that program's next start: EARS_WAKE=off (not set), EARS_INTERRUPT=off (not set), EARS_NOISE_CHECK=off (not set), EARS_NOISE_RUN=off (not set), EARS_INTERRUPT_CHECK=off (not set), EARS_WAKE_THRESHOLD=0.5 (not set), EARS_WHISPER_LIMIT=off (not set), EARS_MIC_REOPEN=off (not set), EARS_KEEP_WARM=off (not set), EARS_KEEP_WARM_MINUTES=5 (not set) in ears/.env; JARVIS_EARS=off (not set), JARVIS_INTERRUPT=off (not set) in jarvis/.env."
 no_start="- Ears's last start isn't in this part of the log, so what it's using now can only be read from the files."
 expected_report="$unset_settings
 - Ears started 1 times in this log. The last time: the wake word on; interrupting off, so nothing you say reaches Jarvis while he thinks or speaks; the noise check off.
@@ -1028,10 +1028,10 @@ done
 printf '%s\n' "Ears is ready and muted, with the pretend microphone. Unmute it with bash host/ears.sh unmute." > "$work/start-log.txt"
 check "with the wake word off, it says only the talk button works" "- Ears started 1 times in this log. The last time: the wake word off, so only the talk button and /talk work." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/start-log.txt" with_fakes wake-report | grep '^- Ears started')"
 mkdir -p "$work/repo/ears" "$work/repo/jarvis"
-printf '%s\n' "EARS_TOKEN=$(printf 'k%.0s' {1..64})" "EARS_WAKE=on" "EARS_INTERRUPT=off" "EARS_INTERRUPT=wake" "EARS_NOISE_CHECK=on" "EARS_NOISE_RUN = 400" "EARS_WAKE_THRESHOLD=\"0.65\"" "EARS_WHISPER_LIMIT=20 # tried" "EARS_MIC_REOPEN=on secret" "EARS_INTERRUPT_CHECK=" > "$work/repo/ears/.env"
+printf '%s\n' "EARS_TOKEN=$(printf 'k%.0s' {1..64})" "EARS_WAKE=on" "EARS_INTERRUPT=off" "EARS_INTERRUPT=wake" "EARS_NOISE_CHECK=on" "EARS_NOISE_RUN = 400" "EARS_WAKE_THRESHOLD=\"0.65\"" "EARS_WHISPER_LIMIT=20 # tried" "EARS_MIC_REOPEN=on secret" "EARS_INTERRUPT_CHECK=" "EARS_KEEP_WARM=on" "EARS_KEEP_WARM_MINUTES=45" > "$work/repo/ears/.env"
 printf '%s\n' "JARVIS_EARS=wake" "JARVIS_INTERRUPT=yes" > "$work/repo/jarvis/.env"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/empty-log.txt" with_fakes wake-report)
-check "the settings line reads both files as the scripts do, the last line counting, and shows a value only when it's one the setting takes, never anything else in them" "- Settings in the files now, each used from that program's next start: EARS_WAKE=on, EARS_INTERRUPT=wake, EARS_NOISE_CHECK=on, EARS_NOISE_RUN=400, EARS_INTERRUPT_CHECK=off (not set), EARS_WAKE_THRESHOLD=0.65, EARS_WHISPER_LIMIT=20, EARS_MIC_REOPEN=not a value it takes in ears/.env; JARVIS_EARS=wake, JARVIS_INTERRUPT=not a value it takes in jarvis/.env.|0|1" "$(sed -n 2p <<< "$output")|$(grep -c -e kkkk -e secret -e yes <<< "$output")|$(grep -c '^- Ears.s last start isn.t in this part of the log' <<< "$output")"
+check "the settings line reads both files as the scripts do, the last line counting, and shows a value only when it's one the setting takes, never anything else in them" "- Settings in the files now, each used from that program's next start: EARS_WAKE=on, EARS_INTERRUPT=wake, EARS_NOISE_CHECK=on, EARS_NOISE_RUN=400, EARS_INTERRUPT_CHECK=off (not set), EARS_WAKE_THRESHOLD=0.65, EARS_WHISPER_LIMIT=20, EARS_MIC_REOPEN=not a value it takes, EARS_KEEP_WARM=on, EARS_KEEP_WARM_MINUTES=not a value it takes in ears/.env; JARVIS_EARS=wake, JARVIS_INTERRUPT=not a value it takes in jarvis/.env.|0|1" "$(sed -n 2p <<< "$output")|$(grep -c -e kkkk -e secret -e yes <<< "$output")|$(grep -c '^- Ears.s last start isn.t in this part of the log' <<< "$output")"
 rm -rf "$work/repo/ears" "$work/repo/jarvis"
 spoken() {
   echo "Checked the wake word: 800 ms of speech in the 1.5 seconds before it, $1 ms in one run in its last second, so it counts as spoken."
@@ -1118,7 +1118,7 @@ cat > "$work/days-log.txt" << 'LOG'
 2026-12-09T01:10:19.500000000Z Turned into text in 14.5 seconds.
 2026-12-09T01:10:19.600000000Z Whisper is slow: over 10 seconds on a recording of 5 seconds.
 LOG
-days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0
+days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 2 4200 0 0 0 0 0 0
 20261208 11256099 1 0.4
 20261208 11256099 2 2.1
 20261208 11256099 3 0.3
@@ -1126,7 +1126,7 @@ days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 20261208 11256099 26 0.71
 20261208 11256099 27 0.62
 20261208 11256099 28 0.21
-20261209 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 3600 0 0 0 0
+20261209 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 3600 0 0 0 0 0 0
 20261209 11256099 1 0.6
 20261209 11256099 2 3.1
 20261209 11256099 3 0.5
@@ -1145,7 +1145,7 @@ check "saving the same log twice counts nothing twice" "$days_counts" "$(cat "$s
 head -8 "$work/days-log.txt" > "$work/days-short.txt"
 fresh
 FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/days-short.txt" with_fakes wake-save > /dev/null
-check "a save part of the way through the log holds what it has so far" "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3600 0 0 0 0
+check "a save part of the way through the log holds what it has so far" "20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3600 0 0 0 0 0 0
 20261208 11256099 1 0.4
 20261208 11256099 2 2.1
 20261208 11256099 3 0.3
@@ -1230,6 +1230,76 @@ Starting ears and Whisper...|1" "$?|$output|$(grep -c 'up -d --build --wait ears
 fresh
 output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/days-log.txt" with_fakes stop)
 check "stop's report saves them before it stops" "0|$days_counts|docker compose stop ears whisper openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$saved")|$(tail -1 "$DOCKER_LOG")"
+
+check "the report reads Whisper's timed runs word for word too: a run that made text and one that didn't" "1|1" "$(grep -cF '`Whisper run: text in ${ms} ms, ${gap}.`' "$here/../ears/src/whisper.ts")|$(grep -cF '`Whisper run: no text after ${ms} ms, ${gap}.`' "$here/../ears/src/whisper.ts")"
+check "the gap before each" "1" "$(grep -cF 'return gapMs === null ? "the first since ears started" : `${Math.round(gapMs / 1000)} seconds after the one before ended`;' "$here/../ears/src/whisper.ts")"
+check "and keeping Whisper warm, and failing to" "1|1" "$(grep -cF '`Whisper kept warm in ${ms} ms, ${gap}.`' "$here/../ears/src/whisper.ts")|$(grep -cF '`Whisper wasn'"'"'t kept warm: no answer after ${ms} ms, ${gap}.`' "$here/../ears/src/whisper.ts")"
+check "the report's long gap, 5 minutes, is how often Whisper is kept warm unless told otherwise" "1|1" "$(grep -c '^export const keepWarmMinutes = { least: 1, most: 30, usual: 5 };$' "$here/../ears/src/config.ts")|$(grep -c 'values\["run gap", i\] >= 300 ? "long"' "$here/ears.sh")"
+check "ears times every Whisper run through the one wrapper, and keeps Whisper warm only when the setting gave a time, and only while ears is idle" "1|1" "$(grep -cF 'const service = await startService({ config, log, toText: whisper.toText });' "$here/../ears/src/main.ts")|$(grep -cF 'const warming = config.keepWarmMs === undefined ? null : keepWarm(whisper, { everyMs: config.keepWarmMs, idle: () => service.ears.view().state === "idle" });' "$here/../ears/src/main.ts")"
+timed_log() {
+  local i gap ms
+  echo "Whisper run: text in 9000 ms, the first since ears started."
+  for i in $(seq 1 "$1"); do
+    gap=20
+    ms=$((1500 + i * 10))
+    if [ $((i % 4)) -eq 0 ]; then
+      gap=900
+      [ $((i % 8)) -eq 0 ] && [ "$2" != even ] && ms=9000
+      [ "$i" -eq 24 ] && [ "$2" = two ] && ms=1500
+    fi
+    [ "$i" -eq 13 ] && ms=8000
+    [ $((i % 5)) -eq 1 ] && [ "$2" = busy ] && ms=8000
+    echo "Whisper run: text in $ms ms, $gap seconds after the one before ended."
+    if [ "$i" -eq 5 ]; then
+      echo "Whisper run: no text after 800 ms, 2 seconds after the one before ended."
+      echo "Whisper run: text in 7000 ms, 1 seconds after the one before ended."
+      echo "Whisper run: no text after 900 ms, 3 seconds after the one before ended."
+      echo "Whisper run: text in 1600 ms, 31 seconds after the one before ended."
+    fi
+  done
+}
+fresh
+timed_log 30 gaps > "$work/timed-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report)
+check "the report counts every timed Whisper run, sets the slow ones against the gap before them, and suggests keeping Whisper warm when they follow long gaps" "- Whisper runs timed, the looks at each pause included: 33 made text, in a median of 1690 ms, 1510 to 9000; 2 ended with no text (given up, called off or failed).
+- Slow runs, over twice the usual (over 3380 ms here): 3 of the 7 that came 5 minutes or more after the run before; 1 of the 1 within 30 seconds of a run that ended with no text; 1 of the 24 others. Left out: 1 that were the first after ears started.
+- Suggested: EARS_KEEP_WARM=on. Whisper was slow after 3 of the 7 long gaps and in 1 of the 24 other runs, so a keep-warm would probably have helped. Why a gap makes it slow is still a guess until the server's memory graphs say so." "$(grep -e '^- Whisper runs timed' -e '^- Slow runs' -e 'EARS_KEEP_WARM' <<< "$output" | grep -v '^- Settings')"
+timed_log 30 even > "$work/timed-log.txt"
+check "and leaving it off when the slow runs don't follow long gaps" "- Suggested: leave EARS_KEEP_WARM off. Whisper was slow after 0 of the 7 long gaps and in 1 of the 24 other runs, so a keep-warm wouldn't have helped here." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report | grep 'Suggested.*EARS_KEEP_WARM')"
+timed_log 30 two > "$work/timed-log.txt"
+check "or when fewer than 3 of the long gaps were slow" "- Suggested: leave EARS_KEEP_WARM off. Whisper was slow after 2 of the 7 long gaps and in 1 of the 24 other runs, so a keep-warm wouldn't have helped here." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report | grep 'Suggested.*EARS_KEEP_WARM')"
+timed_log 30 busy > "$work/timed-log.txt"
+check "or when runs with no long gap were slow at least half as often" "- Suggested: leave EARS_KEEP_WARM off. Whisper was slow after 3 of the 7 long gaps and in 6 of the 24 other runs, so a keep-warm wouldn't have helped here." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report | grep 'Suggested.*EARS_KEEP_WARM')"
+timed_log 18 gaps > "$work/timed-log.txt"
+check "with under 20 timed runs or under 5 after a long gap, it says there isn't enough yet" "- Suggested EARS_KEEP_WARM: not enough yet. It needs at least 20 timed runs and 5 that came 5 minutes or more after the run before, and has 21 and 4." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report | grep 'Suggested.*EARS_KEEP_WARM')"
+timed_log 30 gaps > "$work/timed-log.txt"
+printf '%s\n' "Whisper kept warm in 310 ms, 300 seconds after the one before ended." "Whisper kept warm in 2900 ms, 300 seconds after the one before ended." "Whisper wasn't kept warm: no answer after 60000 ms, 300 seconds after the one before ended." >> "$work/timed-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report)
+check "with Whisper kept warm in the log it suggests nothing, and says how long keeping it warm took" "- Suggested EARS_KEEP_WARM: nothing from these figures, since Whisper was kept warm for some of them, so long gaps are rare. Compare the slow runs with a report from before it was on.
+- Whisper kept warm: 2 times, in a median of 1605 ms, 310 to 2900; it didn't answer 1 times." "$(grep -e 'Suggested.*EARS_KEEP_WARM' -e '^- Whisper kept warm' <<< "$output")"
+check "a log from before runs were timed has none of those lines" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c -e '^- Whisper runs timed' -e '^- Slow runs' -e 'Suggested.*EARS_KEEP_WARM' -e '^- Whisper kept warm')"
+cat > "$work/timed-days.txt" << 'LOG'
+2026-12-08T10:00:00.000000000Z Whisper run: text in 1500 ms, the first since ears started.
+2026-12-08T10:10:00.000000000Z Whisper run: text in 6100 ms, 598 seconds after the one before ended.
+2026-12-08T10:10:05.000000000Z Whisper run: no text after 700 ms, 4 seconds after the one before ended.
+2026-12-08T10:10:07.000000000Z Whisper run: text in 1700 ms, 1 seconds after the one before ended.
+2026-12-08T10:20:00.000000000Z Whisper kept warm in 310 ms, 300 seconds after the one before ended.
+2026-12-08T10:25:00.000000000Z Whisper wasn't kept warm: no answer after 60000 ms, 300 seconds after the one before ended.
+LOG
+now=$(/usr/bin/date -d 2026-12-08T11:00:00Z +%s)
+fresh
+FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/timed-days.txt" with_fakes wake-save > /dev/null
+check "the saved counts keep each run's time, its gap (-1 for the first) and whether it came just after a run with no text, and the times kept warm, with the two counts at the end of the first line" "0 0 0 0 0 0 0 0 1 1
+20261208 11256099 29 1500 6100 1700
+20261208 11256099 30 -1 598 1
+20261208 11256099 31 0 0 1
+20261208 11256099 32 310" "$(sed -n 1p "$saved" | cut -d ' ' -f 56-)
+$(sed -n '2,$p' "$saved")"
+timed_log 30 gaps > "$work/timed-log.txt"
+output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/timed-log.txt" with_fakes wake-report)
+check "and a later log's report counts them in" "- Whisper runs timed, the looks at each pause included: 36 made text, in a median of 1695 ms, 1500 to 9000; 3 ended with no text (given up, called off or failed).
+- Slow runs, over twice the usual (over 3390 ms here): 4 of the 8 that came 5 minutes or more after the run before; 1 of the 2 within 30 seconds of a run that ended with no text; 1 of the 24 others. Left out: 2 that were the first after ears started.
+- Whisper kept warm: 1 times, in a median of 310 ms, 310 to 310; it didn't answer 1 times." "$(grep -e '^- Whisper runs timed' -e '^- Slow runs' -e '^- Whisper kept warm' <<< "$output")"
 
 listening="Listening, and a Jarvis chat has taken it. Speak after his chime: ears sends it when you stop talking, or press again once you've spoken to send it now."
 fresh

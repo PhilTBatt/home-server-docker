@@ -34,7 +34,7 @@ export const voiceNamePattern = /^[a-z0-9-]{1,20}$/;
 
 export const defaultVoiceIdThreshold = 0.5;
 
-export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number; micChannel?: MicChannel; nightVoice?: NightVoice } & MicSettings;
+export type Config = { token: string; microphone: Microphone | null; wake: boolean; wakeEnd: Ender; wakePauseMs: number; turnWords: boolean; interrupt: Interrupt; voiceId: VoiceIdSettings; loudness?: true; sounds?: "beeps"; noiseCheck?: true; noiseRunMs?: number; interruptCheck?: true; micReopen?: true; whisperLimitMs?: number; micChannel?: MicChannel; nightVoice?: NightVoice; keepWarmMs?: number } & MicSettings;
 
 export const wakePauses = { least: 1, most: 5, usual: 1.5 };
 
@@ -210,6 +210,17 @@ export function readWhisperLimit(value: string | undefined): number | null {
   return Number(limit) * 1000;
 }
 
+export const keepWarmMinutes = { least: 1, most: 30, usual: 5 };
+
+export function readKeepWarm(value: string | undefined, minutes: string | undefined): number | null {
+  const every = minutes?.trim() ?? "";
+  if (every !== "" && (!/^[1-9][0-9]?$/.test(every) || Number(every) < keepWarmMinutes.least || Number(every) > keepWarmMinutes.most)) throw new Error(`EARS_KEEP_WARM_MINUTES must be a whole number of minutes from ${keepWarmMinutes.least} to ${keepWarmMinutes.most}, like ${keepWarmMinutes.usual}, not "${every}"`);
+  const setting = value?.trim() ?? "";
+  if (setting === "" || setting === "off") return null;
+  if (setting !== "on") throw new Error(`EARS_KEEP_WARM must be on or off, not "${setting}"`);
+  return (every === "" ? keepWarmMinutes.usual : Number(every)) * 60_000;
+}
+
 function readWake(value: string | undefined, microphone: Microphone | null): boolean {
   const wake = value?.trim() ?? "";
   if (wake === "" || wake === "off") return false;
@@ -235,7 +246,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const micReopen = readMicReopen(env.EARS_MIC_REOPEN);
   const whisperLimitMs = readWhisperLimit(env.EARS_WHISPER_LIMIT);
   const micChannel = mic === "card" ? readMicChannel(env) : null;
-  const config: Config = { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }), ...(micChannel === null ? {} : { micChannel }) };
+  const keepWarmMs = readKeepWarm(env.EARS_KEEP_WARM, env.EARS_KEEP_WARM_MINUTES);
+  const config: Config = { token, microphone: mic, micLevel: settings.micLevel, micControl: settings.micControl, micBoost: settings.micBoost, micBoostControl: settings.micBoostControl, wake, wakeEnd: readWakeEnd(env.EARS_WAKE_END), wakePauseMs: readWakePause(env.EARS_WAKE_PAUSE), turnWords: readTurnWords(env.EARS_TURN_WORDS), interrupt: readInterrupt(env.EARS_INTERRUPT), voiceId: readVoiceIdSettings(env), ...(loudness ? { loudness: true as const } : {}), ...(sounds === "beeps" ? { sounds: "beeps" as const } : {}), ...(noiseCheck ? { noiseCheck: true as const } : {}), ...(noiseRunMs === null ? {} : { noiseRunMs }), ...(interruptCheck ? { interruptCheck: true as const } : {}), ...(micReopen ? { micReopen: true as const } : {}), ...(whisperLimitMs === null ? {} : { whisperLimitMs }), ...(micChannel === null ? {} : { micChannel }), ...(keepWarmMs === null ? {} : { keepWarmMs }) };
   const nightVoice = readNightVoice(env.EARS_NIGHT_VOICE, config.voiceId.mode);
   return nightVoice === null ? config : { ...config, nightVoice };
 }
@@ -257,4 +269,10 @@ export function nightVoiceLine(config: Config): string | null {
   if (config.nightVoice === undefined) return null;
   if (!config.wake) return "EARS_NIGHT_VOICE is set, but EARS_WAKE is off, so there are no wake words for the night rule to check.";
   return `The night rule is on: from ${clockText(config.nightVoice.from)} to ${clockText(config.nightVoice.to)}, London time, a recording after the wake word only goes on if its voice counts as the owner's at the threshold of ${config.voiceId.threshold}. One in another voice, or with too little speech to judge, or that can't be checked, is ignored: it isn't turned into text and nothing of it reaches Jarvis. Follow-ups, the talk button and /talk aren't checked by it, and guests being on lets every voice through.`;
+}
+
+export function keepWarmLine(config: Config): string | null {
+  if (config.keepWarmMs === undefined) return null;
+  const minutes = config.keepWarmMs / 60_000;
+  return `Whisper is kept warm: while ears is unmuted and idle, a second of silence that ears makes itself goes to Whisper whenever it hasn't been used for ${minutes} ${minutes === 1 ? "minute" : "minutes"}, so its model stays in memory. Nothing from the microphone is in it, and what Whisper makes of it is thrown away.`;
 }

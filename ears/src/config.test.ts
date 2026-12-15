@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockText, isNight, londonMinutes, nightVoiceLine, nightZone, readNightVoice, mostMicChannels, readMicChannel, cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
+import { clockText, isNight, londonMinutes, nightVoiceLine, nightZone, readNightVoice, mostMicChannels, readMicChannel, cutInCheckLine, defaultMicBoostControl, defaultMicControl, defaultMicLevel, defaultVoiceIdThreshold, microphones, mostBoostSteps, readConfig, readMicSettings, readInterruptCheck, micReopenLine, readMicReopen, readWhisperLimit, whisperLimits, keepWarmLine, keepWarmMinutes, readKeepWarm, readNoiseCheck, readNoiseRun, noiseRuns, readVoiceIdMode, readVoiceIdSettings, readVoiceQuietLog, readVoiceIdThreshold, readVoiceOwner, readWakeEnd, readWakePause, shortestToken, voiceIdModes, wakePauses } from "./config.js";
 
 const token = "t".repeat(64);
 
@@ -309,3 +309,26 @@ test("the config holds the night's hours only when EARS_NIGHT_VOICE is set, and 
   assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_NIGHT_VOICE: "23:00-07:00" }), /it needs EARS_VOICE_ID=observe \(or require\) and a voiceprint too/);
   assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_MICROPHONE: "pretend", EARS_WAKE: "on", EARS_VOICE_ID: "off", EARS_NIGHT_VOICE: "23:00-07:00" }), /it needs EARS_VOICE_ID=observe/);
 });
+
+test("Whisper isn't kept warm unless EARS_KEEP_WARM says on, every 5 minutes unless EARS_KEEP_WARM_MINUTES gives 1 to 30, and anything else stops ears, saying what it must be", () => {
+  assert.deepEqual(keepWarmMinutes, { least: 1, most: 30, usual: 5 });
+  for (const value of [undefined, "", "  ", "off", " off "]) {
+    assert.equal("keepWarmMs" in readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: value }), false, String(value));
+    assert.equal("keepWarmMs" in readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: value, EARS_KEEP_WARM_MINUTES: "3" }), false, String(value));
+  }
+  assert.equal(readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: " on " }).keepWarmMs, 300_000);
+  for (const [minutes, ms] of [["1", 60_000], [" 3 ", 180_000], ["30", 1_800_000], ["", 300_000], ["  ", 300_000]] as const) assert.equal(readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: "on", EARS_KEEP_WARM_MINUTES: minutes }).keepWarmMs, ms, minutes);
+  for (const value of ["ON", "yes", "true", "1", "5"]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: value }), { message: `EARS_KEEP_WARM must be on or off, not "${value}"` }, value);
+  for (const minutes of ["0", "31", "05", "5m", "2.5", "-5", "off", "100"]) {
+    for (const warm of ["on", "off", undefined]) assert.throws(() => readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: warm, EARS_KEEP_WARM_MINUTES: minutes }), { message: `EARS_KEEP_WARM_MINUTES must be a whole number of minutes from 1 to 30, like 5, not "${minutes}"` }, minutes);
+  }
+  assert.equal(readKeepWarm(undefined, undefined), null);
+  assert.equal(readKeepWarm("on", "2"), 120_000);
+});
+
+test("the start-up line for keeping Whisper warm is there only with it on, and says how often and that nothing from the microphone is sent", () => {
+  assert.equal(keepWarmLine(readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: "on" })), "Whisper is kept warm: while ears is unmuted and idle, a second of silence that ears makes itself goes to Whisper whenever it hasn't been used for 5 minutes, so its model stays in memory. Nothing from the microphone is in it, and what Whisper makes of it is thrown away.");
+  assert.equal(keepWarmLine(readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: "on", EARS_KEEP_WARM_MINUTES: "1" })), "Whisper is kept warm: while ears is unmuted and idle, a second of silence that ears makes itself goes to Whisper whenever it hasn't been used for 1 minute, so its model stays in memory. Nothing from the microphone is in it, and what Whisper makes of it is thrown away.");
+  for (const warm of [undefined, "off"]) assert.equal(keepWarmLine(readConfig({ EARS_TOKEN: token, EARS_KEEP_WARM: warm, EARS_KEEP_WARM_MINUTES: "3" })), null, String(warm));
+});
+

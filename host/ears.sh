@@ -211,7 +211,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     exit 1
   fi
   files=""
-  for pair in "EARS_WAKE off on|off" "EARS_INTERRUPT off off|wake|speech" "EARS_NOISE_CHECK off on|off" "EARS_NOISE_RUN off off|[1-9][0-9]{2,3}" "EARS_INTERRUPT_CHECK off on|off" "EARS_WAKE_THRESHOLD 0.5 0\.[0-9]{1,3}" "EARS_WHISPER_LIMIT off off|[1-9][0-9]?" "EARS_MIC_REOPEN off on|off" "JARVIS_EARS off off|push|wake" "JARVIS_INTERRUPT off on|off"; do
+  for pair in "EARS_WAKE off on|off" "EARS_INTERRUPT off off|wake|speech" "EARS_NOISE_CHECK off on|off" "EARS_NOISE_RUN off off|[1-9][0-9]{2,3}" "EARS_INTERRUPT_CHECK off on|off" "EARS_WAKE_THRESHOLD 0.5 0\.[0-9]{1,3}" "EARS_WHISPER_LIMIT off off|[1-9][0-9]?" "EARS_MIC_REOPEN off on|off" "EARS_KEEP_WARM off on|off" "EARS_KEEP_WARM_MINUTES 5 [1-9]|[12][0-9]|30" "JARVIS_EARS off off|push|wake" "JARVIS_INTERRUPT off on|off"; do
     read -r name usual allowed <<< "$pair"
     file=ears/.env
     [[ "$name" == JARVIS_* ]] && file=jarvis/.env
@@ -252,7 +252,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       row = row " " (unjudged + 0) " " (reused + 0) " " (lostCut + 0) " " (slowText + 0) " " (gaveUpText + 0) " " (micQuiet + 0) " " (micOpened + 0) " " (micGaveUp + 0) " " (micBack + 0) " " (micLongest + 0)
       for (i = 1; i <= 4; i++) { k = kinds[i]; row = row " " (started[k] + 0) " " (quiet[k] + 0) " " (untaken[k] + 0) " " (off[k] + 0) " " (text[k] + 0) " " (untext[k] + 0) }
       for (i = 1; i <= 3; i++) { k = states[i]; row = row " " (times[k] + 0) " " int(spent[k] + 0) }
-      print row
+      print row " " (noTextRuns + 0) " " (warmFailed + 0)
       for (i = 1; i <= 4; i++) {
         k = kinds[i]
         for (j = 1; j <= measured[k]; j++) { values["m1", j] = first[k, j]; values["m2", j] = amount[k, j]; values["m3", j] = pause[k, j] }
@@ -271,11 +271,12 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       series(d, 27, "v2", j)
       for (i = 1; i <= others; i++) values["v3", i] = score["others", i]
       series(d, 28, "v3", others)
+      for (i = 1; i <= 4; i++) series(d, 28 + i, timed[i], held[timed[i]])
     }
     function clear() {
       heard = late = unlistened = noise = unstarted = taken = unpressed = pressTaken = starved = back = 0
       unjudgedVoice = uncheckedVoice = blockedVoice = guestPassed = cutWake = cutSpeech = finished = more = unsure = chat = 0
-      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = 0
+      unjudged = reused = lostCut = slowText = gaveUpText = micQuiet = micOpened = micGaveUp = micBack = micLongest = others = namecount = noTextRuns = warmFailed = 0
       split("", started); split("", quiet); split("", untaken); split("", off); split("", text); split("", untext); split("", times); split("", spent)
       split("", measured); split("", first); split("", amount); split("", pause); split("", held); split("", values)
       split("", named); split("", names); split("", score); split("", owned)
@@ -306,6 +307,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
           if (part[33] + 0 > micLongest) micLongest = part[33] + 0
           for (i = 1; i <= 4; i++) { k = kinds[i]; j = 28 + i * 6; started[k] += part[j]; quiet[k] += part[j + 1]; untaken[k] += part[j + 2]; off[k] += part[j + 3]; text[k] += part[j + 4]; untext[k] += part[j + 5] }
           for (i = 1; i <= 3; i++) { k = states[i]; j = 56 + i * 2; times[k] += part[j]; spent[k] += part[j + 1] }
+          noTextRuns += part[64]; warmFailed += part[65]
         } else if (code <= 12) {
           k = kinds[int((code - 1) / 3) + 1]
           j = (code - 1) % 3
@@ -322,6 +324,8 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
           for (i = 4; i <= n; i++) voice("another voiceprint in earlier logs", part[i] + 0)
         } else if (code == 28) {
           for (i = 4; i <= n; i++) score["others", ++others] = part[i] + 0
+        } else if (code <= 32) {
+          for (i = 4; i <= n; i++) add(timed[code - 28], part[i] + 0)
         }
       }
       close(saved)
@@ -330,6 +334,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       split("wake follow button other", kinds, " ")
       split("muted failed down", states, " ")
       split("wake spoken speech|wake spoken run|wake noise speech|wake noise run|cut spoken speech|cut spoken run|cut noise speech|cut noise run|false run|real run|behind|quiet|whisper", kept, "|")
+      split("run ms|run gap|run after|warm", timed, "|")
     }
     function epoch(stamp,   y, m, d, era, yoe, doy, seconds) {
       y = substr(stamp, 1, 4) + 0; m = substr(stamp, 6, 2) + 0; d = substr(stamp, 9, 2) + 0
@@ -471,6 +476,16 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     /^Turned into text in [0-9.]+ seconds?\.$/ { add("whisper", $5 * 1000) }
     /^Whisper is slow: over / { slowText++ }
     /^Couldn.t turn it into text: Whisper took longer than / { gaveUpText++ }
+    /^Whisper run: text in [0-9]+ ms, (the first since ears started|[0-9]+ seconds after the one before ended)\.$/ {
+      gap = $7 == "the" ? -1 : $7 + 0
+      add("run ms", $5 + 0)
+      add("run gap", gap)
+      add("run after", gaveUpBefore && gap >= 0 && gap <= 30 ? 1 : 0)
+      gaveUpBefore = 0
+    }
+    /^Whisper run: no text after [0-9]+ ms, / { noTextRuns++; gaveUpBefore = 1 }
+    /^Whisper kept warm in [0-9]+ ms, / { add("warm", $5 + 0); gaveUpBefore = 0 }
+    /^Whisper wasn.t kept warm: no answer after [0-9]+ ms, / { warmFailed++ }
     /^The microphone has gone quiet: / { micQuiet++ }
     /^Opening the microphone again \(try / { micOpened++ }
     /^Opening the microphone again [0-9]+ times didn.t / { micGaveUp++ }
@@ -585,6 +600,28 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
         else if (limit > 60) printf "- Suggested: leave EARS_WHISPER_LIMIT off. Whisper\047s slowest here, %.1f seconds, is too close to its usual minute for a limit to help.\n", highest("whisper") / 1000
         else printf "- Suggested: EARS_WHISPER_LIMIT=%d, about 3 times Whisper\047s slowest here, %.1f seconds.\n", limit, highest("whisper") / 1000
       }
+      runCount = held["run ms"] + 0
+      if (held["run gap"] + 0 < runCount) runCount = held["run gap"] + 0
+      if (held["run after"] + 0 < runCount) runCount = held["run after"] + 0
+      if (runCount + noTextRuns > 0) {
+        held["run ms"] = runCount
+        printf "- Whisper runs timed, the looks at each pause included: %d made text, in %s; %d ended with no text (given up, called off or failed).\n", runCount, spread("run ms"), noTextRuns
+      }
+      if (runCount > 0) {
+        usual = median(runCount)
+        split("", slowIn); split("", allIn)
+        for (i = 1; i <= runCount; i++) {
+          where = values["run gap", i] < 0 ? "first" : values["run after", i] ? "after" : values["run gap", i] >= 300 ? "long" : "rest"
+          allIn[where]++
+          if (values["run ms", i] > 2 * usual) slowIn[where]++
+        }
+        printf "- Slow runs, over twice the usual (over %d ms here): %d of the %d that came 5 minutes or more after the run before; %d of the %d within 30 seconds of a run that ended with no text; %d of the %d others.%s\n", 2 * usual, slowIn["long"], allIn["long"], slowIn["after"], allIn["after"], slowIn["rest"], allIn["rest"], (allIn["first"] > 0 ? sprintf(" Left out: %d that were the first after ears started.", allIn["first"]) : "")
+        if (held["warm"] > 0) print "- Suggested EARS_KEEP_WARM: nothing from these figures, since Whisper was kept warm for some of them, so long gaps are rare. Compare the slow runs with a report from before it was on."
+        else if (runCount < 20 || allIn["long"] < 5) printf "- Suggested EARS_KEEP_WARM: not enough yet. It needs at least 20 timed runs and 5 that came 5 minutes or more after the run before, and has %d and %d.\n", runCount, allIn["long"]
+        else if (slowIn["long"] >= 3 && slowIn["long"] * allIn["rest"] >= 2 * slowIn["rest"] * allIn["long"]) printf "- Suggested: EARS_KEEP_WARM=on. Whisper was slow after %d of the %d long gaps and in %d of the %d other runs, so a keep-warm would probably have helped. Why a gap makes it slow is still a guess until the server\047s memory graphs say so.\n", slowIn["long"], allIn["long"], slowIn["rest"], allIn["rest"]
+        else printf "- Suggested: leave EARS_KEEP_WARM off. Whisper was slow after %d of the %d long gaps and in %d of the %d other runs, so a keep-warm wouldn\047t have helped here.\n", slowIn["long"], allIn["long"], slowIn["rest"], allIn["rest"]
+      }
+      if (held["warm"] + warmFailed > 0) printf "- Whisper kept warm: %d times, in %s; it didn\047t answer %d times.\n", held["warm"], spread("warm"), warmFailed
       if (micQuiet > 0) printf "- The microphone went quiet while it was open: %d times, and sound came back %d times (after %.1f seconds at the longest). Ears opened it again %d times, and gave up doing that %d times.\n", micQuiet, micBack, micLongest, micOpened, micGaveUp
       print speech("wake", "wake recordings")
       print speech("follow", "follow-up windows")

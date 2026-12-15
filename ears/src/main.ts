@@ -1,16 +1,24 @@
-import { cutInCheckLine, micReopenLine, nightVoiceLine, readConfig } from "./config.js";
+import { cutInCheckLine, keepWarmLine, micReopenLine, nightVoiceLine, readConfig } from "./config.js";
 import { secondsText } from "./ears.js";
 import { startService } from "./service.js";
 import { doneAfterMs, moreAfterMs } from "./turn.js";
-import { textLimitMs, whisperOptions, whisperText } from "./whisper.js";
+import { keepWarm, textLimitMs, timedWhisper, whisperOptions, whisperText } from "./whisper.js";
 
 const log = (line: string) => process.stdout.write(`${line}\n`);
 
 try {
   const config = readConfig(process.env);
-  const service = await startService({ config, log, toText: whisperText(whisperOptions(config)) });
-  process.on("SIGTERM", () => void service.close());
-  process.on("SIGINT", () => void service.close());
+  const whisper = timedWhisper(whisperText(whisperOptions(config)), log);
+  const service = await startService({ config, log, toText: whisper.toText });
+  const warming = config.keepWarmMs === undefined ? null : keepWarm(whisper, { everyMs: config.keepWarmMs, idle: () => service.ears.view().state === "idle" });
+  process.on("SIGTERM", () => {
+    warming?.stop();
+    void service.close();
+  });
+  process.on("SIGINT", () => {
+    warming?.stop();
+    void service.close();
+  });
   log(`Ears is ready and muted, with ${service.microphone}. Unmute it with bash host/ears.sh unmute.`);
   if (config.wake) log(`The wake word is on: ears listens for it whenever it's unmuted and a Jarvis chat with JARVIS_EARS=wake is open. A recording after it ends when ${config.wakeEnd === "silero" ? "the speech detector hears no speech" : "it goes quiet"} for ${secondsText(config.wakePauseMs)} after you speak.`);
   if (config.wake && config.turnWords) log(`Your words are looked at too: at each pause ears turns what you've said so far into text, ends sooner (${secondsText(doneAfterMs)}) when it reads as finished, and waits longer (${secondsText(Math.max(config.wakePauseMs, moreAfterMs))}) when it reads as unfinished.`);
@@ -23,6 +31,8 @@ try {
   if (config.whisperLimitMs !== undefined) log(`Whisper's limit is ${secondsText(config.whisperLimitMs)}, not the usual ${secondsText(textLimitMs)}: a recording it hasn't turned into text by then is given up, so ears can hear you again.`);
   const reopen = micReopenLine(config);
   if (reopen !== null) log(reopen);
+  const warm = keepWarmLine(config);
+  if (warm !== null) log(warm);
   if (config.loudness === true) log("The room's loudness is on: while ears listens for the wake word, it keeps a number for how loud the room is over the last half second, for the music bars on the wall. No sound is kept or sent.");
   if (config.voiceId.mode === "observe") log(`Voice ID is on to observe: each recording's voice is scored against your voiceprint and the score is logged, against a threshold of ${config.voiceId.threshold}. Nothing is blocked.`);
   if (config.voiceId.mode !== "off" && config.voiceId.quietLog === true) log("Voice ID's log lines leave out names: each says only whether the best match was the owner's voiceprint, another person's or nobody's.");
