@@ -48,7 +48,7 @@ test("waiting ends at once when the pairing is already gone, and at its expiry r
   clock.at = pairingMs - 20;
   const begun = Date.now();
   const waited = pairings.wait(started.id, 10_000, new AbortController().signal, () => clock.at);
-  setTimeout(() => (clock.at = pairingMs), 10);
+  clock.at = pairingMs;
   assert.equal((await waited).state, "gone");
   assert.ok(Date.now() - begun < 2_000);
 });

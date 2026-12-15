@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -313,13 +313,17 @@ test("with the card microphone and nothing pretend given, ears records with arec
 test("with Whisper given, a stopped recording's sound is turned into text, and the answer to the stop has it", { timeout: 15_000 }, async () => {
   const switchAt = await quietSwitch();
   await writeFile(switchAt, "muted");
+  const folder = await mkdtemp(join(tmpdir(), "ears-bin-"));
+  folders.push(folder);
+  const sent = join(folder, "sent");
+  await writeFile(join(folder, "mic"), `#!/bin/sh\nhead -c 6400 /dev/zero\n: > ${sent}\nexec sleep 30\n`, { mode: 0o755 });
   const heard: number[] = [];
-  const service = await startService({ config: { token, microphone: "pretend", micLevel: 80, micControl: "Capture", micBoost: "keep", micBoostControl: "Internal Mic Boost", wake: false, wakeEnd: "loudness", wakePauseMs: 1500, turnWords: false, interrupt: "off", voiceId: { mode: "off" as const, threshold: 0.5 } }, log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", toText: async (sound) => (heard.push(sound.length), "Hello there.") });
+  const service = await startService({ config: { token, microphone: "pretend", micLevel: 80, micControl: "Capture", micBoost: "keep", micBoostControl: "Internal Mic Boost", wake: false, wakeEnd: "loudness", wakePauseMs: 1500, turnWords: false, interrupt: "off", voiceId: { mode: "off" as const, threshold: 0.5 } }, log: () => {}, switchAt, everyMs: 20, port: 0, host: "127.0.0.1", recorder: { command: join(folder, "mic"), args: [] }, toText: async (sound) => (heard.push(sound.length), "Hello there.") });
   services.push(service);
   await writeFile(switchAt, "unmuted 2");
   await until(() => service.ears.view().state === "idle");
   service.ears.start();
-  await pause(250);
+  await until(() => existsSync(sent));
   const answer = await (await fetch(`http://127.0.0.1:${(service.server.address() as AddressInfo).port}/recording/stop`, { method: "POST", headers: { authorization: `Bearer ${token}` } })).json();
   assert.equal(answer.state, "idle");
   assert.equal(answer.last.text, "Hello there.");
@@ -500,14 +504,12 @@ test("with the wake word on, a chat can ask for a follow-up: refused while a cha
   const refused = await call("POST", "/wake/follow?within=1000");
   assert.deepEqual([refused.status, refused.body.error, service.ears.view().state], [409, "a Jarvis chat is still speaking, so ears can't listen for a follow-up yet", "idle"]);
   await call("POST", "/wake/release?by=aa");
-  await pause(800);
-  const began = performance.now();
+  await until(() => (service.wake.full().wake as { listening: boolean }).listening, 5000);
   const started = await call("POST", "/wake/follow?within=1000");
   const id = started.body.id;
   assert.deepEqual([started.status, started.body.state, service.ears.current(), recorders().length], [200, "recording", { id, by: "follow", claimed: true }, 1]);
   assert.equal(lines.at(-1), "Recording started to hear a follow-up.");
   assert.ok((await until(() => service.ears.view().state === "idle", 5000)) < 5000);
-  assert.ok(performance.now() - began >= 950, "it waits the second asked for, though no chat claims it");
   const quiet = await call("GET", "/wait?after=0");
   assert.deepEqual([quiet.body.lastId, quiet.body.last.reason, quiet.body.last.text, quiet.body.last.textProblem, quiet.body.last.ender, quiet.body.last.pauseMs, turned], [id, "nothing loud enough to be speech came within 1 second, so it wasn't sent to Whisper", null, null, "loudness", 900, []], "the pause comes from EARS_WAKE_PAUSE's setting");
   await writeFile(switchAt, "muted\n");

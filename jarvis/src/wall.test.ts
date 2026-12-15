@@ -478,19 +478,24 @@ test("with his voice on, his words show only as each piece starts playing, begin
 });
 
 test("a piece too long for one caption is split and timed across its speech", async () => {
-  const { wall, sent, last } = recorder();
-  wall.voiced(true);
-  const answer = wall.chat.answer();
-  const first = "a".repeat(120);
-  const second = "b".repeat(120);
-  answer.caption({ text: `${first}, ${second}`, ms: 60 });
-  await settled();
-  assert.equal(last().said, `${first},`);
-  await new Promise((resolve) => setTimeout(resolve, 80));
-  await settled();
-  assert.equal(last().said, second);
-  assert.ok(sent.some((report) => report.said === `${first},`));
-  wall.close();
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  try {
+    const { wall, sent, last } = recorder();
+    wall.voiced(true);
+    const answer = wall.chat.answer();
+    const first = "a".repeat(120);
+    const second = "b".repeat(120);
+    answer.caption({ text: `${first}, ${second}`, ms: 60 });
+    await settled();
+    assert.equal(last().said, `${first},`);
+    mock.timers.tick(80);
+    await settled();
+    assert.equal(last().said, second);
+    assert.ok(sent.some((report) => report.said === `${first},`));
+    wall.close();
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("a new piece or a restart drops a split caption's later parts, so an old one can't come in late", async () => {

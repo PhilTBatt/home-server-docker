@@ -70,6 +70,15 @@ async function scratch(): Promise<string> {
   return folder;
 }
 
+async function written(file: string): Promise<void> {
+  while (!(await readFile(file, "utf8").then(() => true, () => false))) await new Promise((resolve) => setTimeout(resolve, 5));
+}
+
+async function deafScript(): Promise<{ script: string; ready: string }> {
+  const ready = join(await scratch(), "ready");
+  return { ready, script: `process.on("SIGTERM",()=>{});require("fs").writeFileSync(${JSON.stringify(ready)},"");process.stdin.resume();setInterval(()=>{},1000);setTimeout(()=>process.exit(0),8000)` };
+}
+
 function realPlayer(script: string, args: string[] = []) {
   return (playerArgsGiven: readonly string[]) => spawnPlayer(["-e", script, "--", ...args, ...playerArgsGiven], process.execPath);
 }
@@ -451,10 +460,10 @@ test("with a real process that never stops by itself, stopping ends it", async (
 });
 
 test("with a real process that ignores being asked to stop, stopping still ends it", { timeout: 10_000 }, async () => {
-  const script = `process.on("SIGTERM",()=>{});process.stdin.resume();setInterval(()=>{},1000);setTimeout(()=>process.exit(0),8000)`;
+  const { script, ready } = await deafScript();
   const player = startPlayer({ device: "plughw:1,0", rate: 24_000, spawn: realPlayer(script), killAfterMs: 300 });
   await player.write(new Uint8Array(1024));
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await written(ready);
   const started = performance.now();
   player.stop();
   await player.finish();
@@ -488,10 +497,10 @@ test("ended settles once the process has gone, whether it finished, failed or wa
 });
 
 test("with a real process that ignores being asked to stop, ended waits until it has really been killed", { timeout: 10_000 }, async () => {
-  const script = `process.on("SIGTERM",()=>{});process.stdin.resume();setInterval(()=>{},1000);setTimeout(()=>process.exit(0),8000)`;
+  const { script, ready } = await deafScript();
   const player = startPlayer({ device: "plughw:1,0", rate: 24_000, spawn: realPlayer(script), killAfterMs: 300 });
   await player.write(new Uint8Array(1024));
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await written(ready);
   const started = performance.now();
   player.stop();
   assert.equal(await Promise.race([player.ended?.then(() => "ended"), new Promise((resolve) => setTimeout(() => resolve("still there"), 150))]), "still there");

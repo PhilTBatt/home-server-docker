@@ -611,6 +611,11 @@ test("a wake that takes over a /talk recording is the one dropped when something
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function until(done: () => boolean, ms = 2_000): Promise<void> {
+  const began = performance.now();
+  while (!done() && performance.now() - began < ms) await pause(1);
+}
+
 function heldSpeech() {
   let over = false;
   let finish = () => {};
@@ -1748,26 +1753,27 @@ test("a follow-up that hears only Hey Jarvis keeps listening for the rest instea
   chat.wake.push({ kind: "wake", id: 4 });
   await settled();
   chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
-  await pause(20);
+  await until(() => chat.asks.length === 1);
   assert.deepEqual(chat.asks, ["ask"]);
   chat.wake.push({ kind: "wake", id: 5, follow: true });
   await settled();
   chat.wake.push({ kind: "done", id: 5, answer: earsDone("Hey, Jarvis."), textMs: 400 });
-  await pause(20);
+  await until(() => chat.asks.length === 2);
   assert.ok(chat.output().includes(`(${onlyAddressedNote})`), chat.output());
   assert.deepEqual(chat.asks, ["ask", "ask"], "listening again straight away");
   assert.equal(chat.recorded.length, 1, "nothing went to Claude");
   chat.wake.push({ kind: "wake", id: 6, follow: true });
   await settled();
   chat.wake.push({ kind: "done", id: 6, answer: earsDone("What's the weather?"), textMs: 700 });
-  await pause(20);
+  await until(() => chat.asks.length === 3);
   assert.ok(chat.output().includes("Jarvis: Dry."), chat.output());
   assert.equal(chat.recorded.length, 2);
   for (const id of [7, 8, 9]) {
+    const asked = chat.asks.length;
     chat.wake.push({ kind: "wake", id, follow: true });
     await settled();
     chat.wake.push({ kind: "done", id, answer: earsDone("Hey Jarvis."), textMs: 400 });
-    await pause(20);
+    await until(() => chat.asks.length > asked);
   }
   assert.equal(chat.output().split(onlyAddressedNote).length - 1, 3, "once, then twice in a row, and no more");
   assert.ok(chat.output().includes("Jarvis: Yes?"), "the third in a row goes to Claude as before");
