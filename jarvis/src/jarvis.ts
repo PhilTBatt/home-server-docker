@@ -56,6 +56,7 @@ import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { thatTracker } from "./that.js";
 import { listsWords } from "./lists.js";
+import { pageReviewWords } from "./page-review.js";
 import { dayGatherer } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
@@ -458,6 +459,7 @@ try {
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
     that: config.that === true ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,
     lists: config.lists === true ? listsWords({ token: config.hubToken }) : undefined,
+    pageReview: config.pageReview === true ? pageReviewWords({ token: config.hubToken }) : undefined,
     lockdown: lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: quieting?.chat ?? shown?.chat,

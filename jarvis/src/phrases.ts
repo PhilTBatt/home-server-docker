@@ -23,6 +23,7 @@ import { missedIn, missedWords } from "./missed.js";
 import { dayIn, dayWords } from "./day.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
+import { reviewWordIn, reviewWords, type ReviewWord } from "./page-review.js";
 import { snoozeWordIn } from "./snooze.js";
 import { ringStopIn, stopWordIn, stopWords } from "./interrupt.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
@@ -99,6 +100,7 @@ export const matchers = {
   snoozeWordOf: { run: (said) => { const word = snoozeWordIn(said); return word === null ? null : { kind: word.minutes === null ? "not now" : "again in" }; }, kinds: { "not now": true, "again in": true } },
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
   "lists.wordIn": { run: (said) => listWordIn(said), kinds: { add: true, remove: true, read: true, clear: true } satisfies Record<ListWord["kind"], boolean> },
+  "pageReview.wordIn": { run: (said) => named(reviewWordIn(said)), kinds: { start: true, next: true, finished: true, "needs work": true, bin: true, unbin: true } satisfies Record<ReviewWord, boolean> },
   conversationWordIn: { run: (said) => named(conversationWordIn(said)), kinds: { start: true, end: true } satisfies Record<ConversationWord, boolean> },
   stopWordIn: { run: (said) => yes("stop", stopWordIn(said)), kinds: { stop: true } },
   "pageMode.endIn": { run: (said) => named(pageModeEndIn(said)), kinds: { done: true, cancel: true, keep: true } satisfies Record<PageModeWord, boolean> },
@@ -202,6 +204,12 @@ export const phrases: readonly Phrase[] = [
   { id: "list-read", matcher: "lists.wordIn", kind: "read", does: "read out what's on a list: the first six, then how many more", says: ["what's on the shopping list?", "read me the shopping list", "what's on my list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
   { id: "list-remove", matcher: "lists.wordIn", kind: "remove", does: "take one thing off a list", says: ["take milk off the shopping list", "cross milk off my list", "remove milk from the shopping list"], parts: "take [a thing] off the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
   { id: "list-clear", matcher: "lists.wordIn", kind: "clear", does: "empty a list, once you've said it twice within 30 seconds", says: ["clear the shopping list", "empty the shopping list"], phone: "says why", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
+  { id: "review-start", matcher: "pageReview.wordIn", kind: "start", does: "start the page review: put the next page you haven't sorted up on the wall", says: reviewWords.start, phone: "says why", typed: "to Claude", switches: ["JARVIS_PAGE_REVIEW"], hub: ["PAGE_REVIEW"] },
+  { id: "review-next", matcher: "pageReview.wordIn", kind: "next", does: "put the next page you haven't sorted up on the wall", says: reviewWords.next, phone: "says why", typed: "to Claude", switches: ["JARVIS_PAGE_REVIEW"], hub: ["PAGE_REVIEW"] },
+  { id: "review-finished", matcher: "pageReview.wordIn", kind: "finished", does: "sort the page that's on the wall as finished", says: reviewWords.finished, phone: "says why", typed: "to Claude", switches: ["JARVIS_PAGE_REVIEW"], hub: ["PAGE_REVIEW"] },
+  { id: "review-needs-work", matcher: "pageReview.wordIn", kind: "needs work", does: "sort the page that's on the wall as needing work (type the note on your phone)", says: reviewWords["needs work"], phone: "says why", typed: "to Claude", switches: ["JARVIS_PAGE_REVIEW"], hub: ["PAGE_REVIEW"] },
+  { id: "review-bin", matcher: "pageReview.wordIn", kind: "bin", does: "bin the page that's on the wall, so it isn't opened or offered until you bring it back", says: reviewWords.bin, phone: "says why", typed: "to Claude", switches: ["JARVIS_PAGE_REVIEW"], hub: ["PAGE_REVIEW"] },
+  { id: "review-unbin", matcher: "pageReview.wordIn", kind: "unbin", does: "bring the binned page that's on the wall back, as not reviewed", says: reviewWords.unbin, phone: "says why", typed: "to Claude", switches: ["JARVIS_PAGE_REVIEW"], hub: ["PAGE_REVIEW"] },
   { id: "conversation", matcher: "conversationWordIn", kind: "start", does: "keep listening while you keep talking, with no Hey Jarvis, only your voice", says: conversationStartWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_CONVERSATION", "JARVIS_VOICES"] },
   { id: "conversation-end", matcher: "conversationWordIn", kind: "end", does: "end conversation mode", says: conversationEndWords, phone: "to Claude", typed: "to Claude", when: "in conversation mode", switches: ["JARVIS_CONVERSATION"] },
   { id: "stop", matcher: "stopWordIn", kind: "stop", does: "stop him talking, and ask nothing", says: stopWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_INTERRUPT"] },

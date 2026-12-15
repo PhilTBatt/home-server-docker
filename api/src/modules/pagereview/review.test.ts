@@ -10,7 +10,7 @@ import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { createModes } from "../modes/modes.js";
 import { hubSettings } from "../settings/registry.js";
 import { cardOnlyPages, pageLongestSeconds, wallFolders, wallPages } from "../wall/pages.js";
-import { pageReviewOff, readPileAsk, readShowAsk, reviewFirst, reviewFromPhone, reviewGuest, reviewLast, reviewNoPage, reviewNoSuch, reviewNoneUnsorted, reviewNotRead, reviewNotSaved, reviewPageOff, reviewPileShape, reviewReaders, reviewShowShape, stepTarget } from "./routes.js";
+import { pageReviewOff, readPileAsk, readShowAsk, reviewFirst, reviewFromPhone, reviewGuest, reviewJarvisOnly, reviewLast, reviewNoPage, reviewNoSuch, reviewNoneUnsorted, reviewNotRead, reviewNotSaved, reviewPageOff, reviewPileShape, reviewReaders, reviewShowShape, stepTarget } from "./routes.js";
 import { createPageReview, readReviewFile, reviewCouldNotRead, reviewCounts, reviewFileMostBytes, reviewNote, reviewNoteMost, reviewTodo, reviewablePages } from "./review.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
@@ -120,7 +120,7 @@ test("the file is read strictly: too big, the wrong shape or one wrong entry rej
   assert.equal(readReviewFile(`${JSON.stringify({ pages: {} })}${" ".repeat(reviewFileMostBytes)}`), null);
 });
 
-test("who may call: the phone's login reads, shows and sorts; the hub's token only reads; Jarvis and the wall get nothing", async () => {
+test("who may call: the phone's login reads, shows and sorts; the hub's token only reads; Jarvis's only does what his code words need; the wall gets nothing", async () => {
   const { app, file } = await appWith({ PAGE_REVIEW: "on" });
   assert.equal((await app.inject({ url: "/system/features", headers: hub })).json().pageReview, true);
   const shown = await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "weather" } });
@@ -135,7 +135,8 @@ test("who may call: the phone's login reads, shows and sorts; the hub's token on
     for (const [method, url, payload] of [["POST", "/page-review/show", { page: "server" }], ["POST", "/page-review/show", { step: "next" }], ["POST", "/page-review/pile", { pile: "finished", page: "server" }], ["DELETE", "/page-review/server", undefined], ["DELETE", "/page-review", undefined]] as const) {
       const refused = await app.inject({ method, url, ...who, payload });
       assert.ok(refused.statusCode === 403 || refused.statusCode === 401, `${method} ${url} ${refused.statusCode}`);
-      if (who.headers !== wall) assert.deepEqual(refused.json(), reviewFromPhone);
+      if (who.headers !== wall && (who.headers === hub || method === "DELETE")) assert.deepEqual(refused.json(), reviewFromPhone);
+      else if (who.headers === jarvis) assert.deepEqual(refused.json(), reviewJarvisOnly);
     }
   }
   for (const url of ["/page-review", "/page-review/todo"]) {

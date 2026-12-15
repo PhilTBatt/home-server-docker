@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
+import { reviewWordIn, type ReviewWord } from "./page-review.js";
 import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
@@ -128,7 +129,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean } = {}) {
+function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -208,6 +209,7 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
     ...(options.pins === true ? { pins: { wordIn: (said: string) => pinWordIn(said, [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }], true), act: async (word: PinWord) => (phone.push(`pin ${JSON.stringify(word)}`), { say: "Kept." }) } } : {}),
     ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
     ...(options.lists === true ? { lists: { wordIn: listWordIn, act: async (word: ListWord) => (phone.push(`list ${word.kind} ${word.list}`), { say: word.kind === "read" ? "On the shopping list: milk." : "Added." }) } } : {}),
+    ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async (word: ReviewWord) => (phone.push(`review ${word}`), { say: `Review: ${word}.` }) } } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.routines === undefined ? {} : { routines: { list: () => options.routines ?? [] } }),
     ...(options.pageMode === undefined ? {} : { pageMode: options.pageMode }),
@@ -2134,4 +2136,32 @@ test("with JARVIS_PAGE_MOVES on, a chat held because the hub is in guest mode mo
   await held.say("Next page.");
   assert.equal(held.phone.map(String).filter((one) => one.startsWith("move ")).length, 0);
   await held.end();
+});
+
+test("with JARVIS_PAGE_REVIEW on, the page review words run in his own code before Claude is asked, a bare next stays the slideshow's, typed words go to Claude, and a guest hears only a refusal", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, review: true, pages: true, sets: { running: true } });
+  await chat.say("Review the pages.");
+  await chat.say("Jarvis, next page to review.");
+  await chat.say("This one's finished.");
+  await chat.say("This page needs work.");
+  await chat.say("Bin this page.");
+  await chat.say("Bring that page back.");
+  assert.deepEqual(chat.phone, ["review start", "review next", "review finished", "review needs work", "review bin", "review unbin"]);
+  assert.equal(chat.spoken.at(-1), "Review: unbin.");
+  assert.equal(chat.asked.length, 0, "none of them reached Claude");
+  await chat.say("Next.");
+  assert.equal(chat.phone.at(-1), "control next", "a bare next is still the slideshow's");
+  await chat.type("bin this page");
+  assert.equal(chat.asked.length, 1, "typed words go to Claude, who has no tool for it");
+  assert.equal(chat.phone.filter((one) => String(one).startsWith("review ")).length, 6);
+  await chat.type("/guest");
+  await chat.say("Bin this page.");
+  assert.equal(chat.phone.filter((one) => String(one).startsWith("review ")).length, 6, "nothing is asked of the hub for a guest");
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+  const off = modeChat({ modes: true, pages: true });
+  await off.say("Bin this page.");
+  assert.deepEqual(off.phone, []);
+  assert.ok(off.asked.at(-1)?.endsWith("Bin this page."), "with it off, the words go to Claude as before");
+  await off.end();
 });

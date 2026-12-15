@@ -294,6 +294,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_LATER: "do it later",
   JARVIS_LIVE_FACTS: "knows what is switched on",
   JARVIS_LISTS: "your shopping list by voice",
+  JARVIS_PAGE_REVIEW: "sorting and binning wall pages by voice",
   JARVIS_LOCKDOWN: "lockdown by voice",
   JARVIS_LOG: "a log of his answers",
   JARVIS_LOOKING_AT: "what am I looking at",

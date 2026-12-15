@@ -126,7 +126,7 @@ import { growthRoutes } from "./modules/wall/growth-routes.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { createFolderPick, folderMap, guessHome } from "./modules/wall/folders.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
-import { cardOnlyPages, hiddenNow, openOnlyPages, wallPages, wordsNow } from "./modules/wall/pages.js";
+import { cardOnlyPages, hiddenNow, openOnlyPages, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
@@ -954,7 +954,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     bareDesk.openPage(id, "wand", at, ms);
     if (id === "pages") folderPick?.shut();
   };
-  app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), off: (id) => openOnlyPages.includes(id) && pageDetails[id] === undefined, open: openForReview });
+  app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), off: (id) => openOnlyPages.includes(id) && pageDetails[id] === undefined, open: openForReview, openNow: (at) => {
+    const open = bareDesk.view(at).page;
+    return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
+  } });
   app.register(pinRoutes, { prefix: "/wall/pin", binned: binnedPage, pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) });
   app.register(mapMarksRoutes, { prefix: "/wall/map/marks", features: options.config.features, marks: mapMarks, desk, own: locationReader === undefined ? undefined : () => locationReader.spots(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), guest: guestNow, books: trainLines.books });

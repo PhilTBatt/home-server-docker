@@ -65,6 +65,7 @@ import type { SpokenPiece, WallChat } from "./wall.js";
 import type { PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
 import { listDoes, type ListsWords } from "./lists.js";
+import { reviewPhoneSay, type PageReviewWords } from "./page-review.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
 import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
@@ -361,6 +362,7 @@ export type ChatDeps = {
   routines?: RoutineList;
   that?: That;
   lists?: ListsWords;
+  pageReview?: PageReviewWords;
   pageWords?: () => readonly WallPageWords[] | null;
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
@@ -1652,6 +1654,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.lists.act(listWord, deps.closing ?? new AbortController().signal), !refused && listWord.kind === "read" ? "outside" : "own");
     return "go";
   }
+  const reviewWord = state.questions === null && deps.pageReview !== undefined ? deps.pageReview.wordIn(sent.heard.text) : null;
+  if (reviewWord !== null && deps.pageReview !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.pageReview.act(reviewWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   const talkWord = state.questions === null && deps.conversation !== undefined ? conversationWordIn(sent.heard.text) : null;
   if (talkWord === "start" || (talkWord === "end" && deps.conversation?.active() === true)) {
     counted(sent.heard, state);
@@ -2685,6 +2695,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (that !== null) return { does: thatDoes(that) };
   const listed = deps.lists === undefined ? null : deps.lists.wordIn(text);
   if (listed !== null) return listDoes(listed);
+  if (deps.pageReview !== undefined && deps.pageReview.wordIn(text) !== null) return { not: reviewPhoneSay };
   if (deps.conversation !== undefined && conversationWordIn(text) === "start") return { not: phoneConversationSay };
   if (deps.pageMode !== undefined && deps.pageMode.startIn(text) !== null) return { not: phonePageModeSay };
   const word = codeWordIn(text, deps.clock !== undefined, deps.web !== undefined, deps.projectorWords === true, deps.pageWords?.() ?? null, deps.dogWords === true, deps.wallWords?.show !== undefined, deps.wallWords?.move !== undefined);
