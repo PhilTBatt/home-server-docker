@@ -840,3 +840,25 @@ test("done waits for a filler that's playing, and gives the same promise while n
   await spoken;
   await done;
 });
+
+test("his speech reads as quiet only once nothing is waiting, being made or playing, and not while a filler plays", async () => {
+  const { filler, plays, release, until } = pretendFiller(0);
+  const making: { finish: (() => void) | null } = { finish: null };
+  const { speech, clock } = setUp({ filler, make: () => new Promise<Uint8Array>((resolve) => (making.finish = () => resolve(Uint8Array.of(7)))) });
+  assert.equal(speech.quiet?.(), true, "nothing said yet");
+  speech.text("Let me look.");
+  speech.gap();
+  assert.equal(speech.quiet?.(), false, "a sentence is waiting");
+  await until(() => making.finish !== null);
+  assert.equal(speech.quiet?.(), false, "a sentence is being made");
+  making.finish?.();
+  await until(() => speech.quiet?.() === true);
+  speech.tool();
+  clock.at = 20_000;
+  await until(() => plays.length === 1);
+  assert.equal(speech.quiet?.(), false, "the filler is playing");
+  release();
+  await until(() => speech.quiet?.() === true);
+  speech.end();
+  await speech.done();
+});

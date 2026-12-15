@@ -7,7 +7,8 @@ export const earsStopMs = 70_000;
 export type Ender = "loudness" | "silero";
 
 export type EarsVoice = { who: string | null; owner: boolean; score: number | null };
-export type EarsLast = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: EarsVoice };
+export type Unscored = "too short" | "no speech" | "unchecked";
+export type EarsLast = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: EarsVoice; unscored?: Unscored };
 export type EarsCurrent = { id: number; by: "push" | "wake" | "follow" | "button"; claimed: boolean };
 export type EarsAsking = { id: number; n: number; text: string };
 export type EarsWake = { on: boolean; listening: boolean; held: boolean; problem: string | null; late?: { count: number; behindMs: number | null }; noise?: number; interrupt?: "wake" | "speech" };
@@ -30,7 +31,7 @@ function lastOf(value: unknown): EarsLast | null {
   if (last.text !== null && typeof last.text !== "string") return null;
   if (last.textProblem !== null && typeof last.textProblem !== "string") return null;
   const voice = voiceOf(last.voice);
-  return { seconds: last.seconds, reason: tidy(last.reason), text: last.text, textProblem: last.textProblem === null ? null : tidy(last.textProblem), ...(last.ender === "loudness" || last.ender === "silero" ? { ender: last.ender } : {}), ...(count(last.pauseMs, 1) === null ? {} : { pauseMs: last.pauseMs as number }), ...(voice === null ? {} : { voice }) };
+  return { seconds: last.seconds, reason: tidy(last.reason), text: last.text, textProblem: last.textProblem === null ? null : tidy(last.textProblem), ...(last.ender === "loudness" || last.ender === "silero" ? { ender: last.ender } : {}), ...(count(last.pauseMs, 1) === null ? {} : { pauseMs: last.pauseMs as number }), ...(voice === null ? {} : { voice }), ...(voice === null && (last.unscored === "too short" || last.unscored === "no speech" || last.unscored === "unchecked") ? { unscored: last.unscored } : {}) };
 }
 
 export function voiceOf(value: unknown): EarsVoice | null {

@@ -335,6 +335,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_SPEECH_BUNDLE: "smoother speech between sentences",
   JARVIS_SPEND: "what he spends",
   JARVIS_SPOKEN_STYLE: "answers written for the ear",
+  JARVIS_SPOKEN_YES: "a spoken yes in your voice",
   JARVIS_STAMPS: "times on his lines",
   JARVIS_TAP_ANSWERS: "tap to answer",
   JARVIS_TEACH: "teach me the last patch",

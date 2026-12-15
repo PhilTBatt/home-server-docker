@@ -1273,7 +1273,7 @@ test("with voice ID required, speech too quiet for the voice check to find is bl
   assert.deepEqual(slowLines.slice(-2), ["Voice: couldn't be checked (it took longer than 0.1 seconds).", `Not turned into text: ${voiceNotChecked}.`]);
 });
 
-test("each scored recording tells Jarvis who it was in last.voice, the owner or another voiceprint or nobody, with the best score and never the numbers, and an unscored one has none", async () => {
+test("each scored recording tells Jarvis who it was in last.voice, the owner or another voiceprint or nobody, with the best score and never the numbers, and an unscored one has none but says why in last.unscored", async () => {
   const visitor: VoiceResult = { verdict: "match", score: 0.8123, speechMs: 2_000, who: "visitor", owner: false, against: 2 };
   const owner: VoiceResult = { verdict: "match", score: 0.9, speechMs: 2_000, who: "voiceprint", owner: true, against: 2 };
   const nobody: VoiceResult = { verdict: "different", score: 0.2, speechMs: 2_000, who: null, owner: false, against: 2 };
@@ -1285,8 +1285,21 @@ test("each scored recording tells Jarvis who it was in last.voice, the owner or 
   assert.deepEqual((await said("wake"))?.voice, { who: null, owner: false, score: 0.2 });
   const unscored = await said("wake");
   assert.equal(unscored !== null && "voice" in unscored, false);
+  assert.equal(unscored?.unscored, "too short");
   assert.ok(lines.includes("Voice: Best score of 2 voiceprints: 0.81, visitor's. At the threshold of 0.5, that counts as visitor."));
   assert.ok(lines.includes("Voice: Best score of 2 voiceprints: 0.90, voiceprint's. At the threshold of 0.5, that counts as voiceprint, the owner."));
+});
+
+test("a recording voice ID couldn't score says why in last.unscored: no speech, too short, or unchecked when the check failed", async () => {
+  const silent: VoiceResult = { verdict: "no speech", score: null, speechMs: 0, who: null, owner: false };
+  const short: VoiceResult = { verdict: "too short", score: null, speechMs: 400, who: null, owner: false };
+  const { ears, said } = setUpVoice("observe", [silent, short, new Error("the model broke")]);
+  await ears.unmute();
+  assert.equal((await said("follow"))?.unscored, "no speech");
+  assert.equal((await said("follow"))?.unscored, "too short");
+  assert.equal((await said("follow"))?.unscored, "unchecked");
+  const scored = await said("follow");
+  assert.equal(scored !== null && "unscored" in scored, false, "a scored one has its voice instead");
 });
 
 test("with the quiet voice log, each scored recording's line says the owner's voiceprint, another person's or nobody's and never a voiceprint's name, while last.voice still names it for Jarvis; switched off, the line is as before", async () => {

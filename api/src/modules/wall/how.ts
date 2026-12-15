@@ -64,7 +64,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "talking",
     name: "Talking to him",
     says: "Hey Jarvis or the talk button, listening on after an answer, chatting without the wake word, “Jarvis, stop”, your voice",
-    switches: ["JARVIS_EARS", "JARVIS_FOLLOW_UP", "JARVIS_NO_FOLLOW_AFTER_FULL", "JARVIS_CONVERSATION", "JARVIS_TURN_CHECK", "JARVIS_INTERRUPT", "JARVIS_VOICES", "JARVIS_CAREFUL_HEARING", "JARVIS_WAKE_WHY"],
+    switches: ["JARVIS_EARS", "JARVIS_FOLLOW_UP", "JARVIS_NO_FOLLOW_AFTER_FULL", "JARVIS_CONVERSATION", "JARVIS_TURN_CHECK", "JARVIS_INTERRUPT", "JARVIS_VOICES", "JARVIS_CAREFUL_HEARING", "JARVIS_WAKE_WHY", "JARVIS_SPOKEN_YES"],
     tools: [],
   },
   {

@@ -212,3 +212,12 @@ test("ears's guest door is only there with the wake word, since voice ID only ho
   await assert.rejects(door(false), /No such route/);
   assert.deepEqual(calls, ["POST /wake/guests?on=1", "POST /wake/guests?on=0"]);
 });
+
+test("why ears couldn't score a recording's voice is kept only as one of its three words, and only when there's no voice", () => {
+  const recorded = { seconds: 1.2, reason: "it went quiet for 1.5 seconds after you spoke", text: "Yes.", textProblem: null };
+  for (const unscored of ["too short", "no speech", "unchecked"] as const) assert.equal(readEarsAnswer(200, { state: "idle", last: { ...recorded, unscored } }).last?.unscored, unscored);
+  assert.equal(readEarsAnswer(200, { state: "idle", last: { ...recorded, unscored: "maybe" } }).last?.unscored, undefined);
+  const both = readEarsAnswer(200, { state: "idle", last: { ...recorded, unscored: "too short", voice: { who: "voiceprint", owner: true, score: 0.8 } } }).last;
+  assert.deepEqual([both?.voice, both?.unscored], [{ who: "voiceprint", owner: true, score: 0.8 }, undefined]);
+  assert.equal(readEarsAnswer(200, { state: "idle", last: recorded }).last !== null && "unscored" in (readEarsAnswer(200, { state: "idle", last: recorded }).last ?? {}), false);
+});

@@ -518,6 +518,21 @@ test("JARVIS_NO_FOLLOW_AFTER_FULL is off unless it's set to on, which needs JARV
   assert.deepEqual([switchesOf(readConfig(wake)).JARVIS_NO_FOLLOW_AFTER_FULL, switchesOf(readConfig({ ...wake, JARVIS_NO_FOLLOW_AFTER_FULL: "on" })).JARVIS_NO_FOLLOW_AFTER_FULL], ["off", "on"]);
 });
 
+test("JARVIS_SPOKEN_YES is off unless it's set to on, which needs JARVIS_EARS=wake but not JARVIS_FOLLOW_UP", () => {
+  const wake = { ...base, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
+  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal(readConfig({ ...wake, JARVIS_SPOKEN_YES: value }).spokenYes, undefined, String(value));
+  assert.equal(readConfig({ ...wake, JARVIS_SPOKEN_YES: " on " }).spokenYes, true, "no follow-up window needed");
+  for (const value of ["yes", "ON", "1"]) assert.throws(() => readConfig({ ...wake, JARVIS_SPOKEN_YES: value }), { message: `JARVIS_SPOKEN_YES must be on or off, not "${value}"` });
+  for (const ears of [{}, { JARVIS_EARS: "off" }, { JARVIS_EARS: "push", EARS_TOKEN: "e".repeat(64) }]) {
+    assert.throws(() => readConfig({ ...base, ...ears, JARVIS_SPOKEN_YES: "on" }), { message: "JARVIS_SPOKEN_YES is on, but he listens for your yes the way he listens for a follow-up, which needs the wake word, so it needs JARVIS_EARS=wake. Set that, or set JARVIS_SPOKEN_YES=off" });
+    assert.equal(readConfig({ ...base, ...ears, JARVIS_SPOKEN_YES: "off" }).spokenYes, undefined);
+  }
+  const jarvis = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.ok(jarvis.includes("config.followUp === null && !pageModeOn && config.spokenYes !== true ? undefined : createFollowAsk()"), "the follow-up ask exists for a yes even with follow-ups off");
+  assert.ok(jarvis.includes("return yesListen?.take(event) === true;"), "the yes listener sees the wake stream before the chat");
+  assert.deepEqual([switchesOf(readConfig(wake)).JARVIS_SPOKEN_YES, switchesOf(readConfig({ ...wake, JARVIS_SPOKEN_YES: "on" })).JARVIS_SPOKEN_YES], ["off", "on"]);
+});
+
 test("JARVIS_TURN_CHECK is off unless it's set to on, which needs JARVIS_EARS=wake, and it's checked after JARVIS_FOLLOW_UP and before JARVIS_TRAIN_ALERTS", () => {
   const wake = { ...base, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
   assert.equal(readConfig(base).turnCheck, false);

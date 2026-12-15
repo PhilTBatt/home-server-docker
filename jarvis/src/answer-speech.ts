@@ -14,6 +14,7 @@ export type AnswerSpeech = {
   finish(): boolean;
   done(): Promise<void>;
   report(): SpeechReport;
+  quiet?(): boolean;
 };
 
 export type Filler = { waitMs: number; checkMs: number; quiet(): boolean; play(signal: AbortSignal): Promise<void> };
@@ -75,6 +76,7 @@ export function startAnswerSpeech(deps: AnswerSpeechDeps): AnswerSpeech {
   const hushed = new AbortController();
   let listening: AbortController | null = null;
   let filled: Promise<void> = Promise.resolve();
+  let filling = false;
   let finished: { queue: Promise<void>; filled: Promise<void>; both: Promise<void> } | null = null;
   const calm = () => {
     listening?.abort();
@@ -98,7 +100,8 @@ export function startAnswerSpeech(deps: AnswerSpeechDeps): AnswerSpeech {
       quietSince ??= at;
       if (at - quietSince < filler.waitMs) return;
       calm();
-      filled = filler.play(hushed.signal).catch(() => {});
+      filling = true;
+      filled = filler.play(hushed.signal).catch(() => {}).finally(() => (filling = false));
     };
     const timer = setInterval(check, filler.checkMs);
     timer.unref();
@@ -149,6 +152,7 @@ export function startAnswerSpeech(deps: AnswerSpeechDeps): AnswerSpeech {
       if (finished === null || finished.queue !== queue || finished.filled !== filled) finished = { queue, filled, both: Promise.all([queue, filled]).then(() => {}) };
       return finished.both;
     },
+    quiet: () => current.queue.quiet() && !filling,
     report: () => {
       const latest = current.queue.report();
       return { ...latest, requests: earlier.requests + latest.requests, requestedSentences: earlier.requestedSentences + latest.requestedSentences };

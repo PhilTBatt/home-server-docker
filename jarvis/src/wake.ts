@@ -21,6 +21,7 @@ export function mutedFrom(line: string): boolean | null {
 
 export const oldEarsLine = "off: this ears doesn't know the wake word yet, so start it again with bash host/ears.sh start, which rebuilds it";
 export const oldFollowWhy = "this ears doesn't know follow-ups yet, so start it again with bash host/ears.sh start, which rebuilds it";
+export const recordingFollowWhy = "ears is already recording for the chat, so it can't listen for a follow-up";
 
 export type FollowAsk = { ask(withinMs: number): void; take(): number | null; onAsk(poke: () => void): () => void };
 
@@ -126,7 +127,7 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
         } else {
           yield { kind: "no follow-up", why: followRefusal(started) };
         }
-      }
+      } else if (within !== null) yield { kind: "no follow-up", why: recordingFollowWhy };
       const nudge = new AbortController();
       const unhook = deps.follow?.onAsk(() => nudge.abort()) ?? (() => {});
       let answer: EarsAnswer;
@@ -217,7 +218,9 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
   }
 }
 
-export type WakeHold = { during(spoken: () => Promise<void>): void; active(): boolean; close(): void };
+export type WakeLend = { ready: Promise<void>; back(): void };
+
+export type WakeHold = { during(spoken: () => Promise<void>): void; active(): boolean; lend(): WakeLend; close(): void };
 
 export function holderId(): string {
   return randomUUID().replaceAll("-", "").slice(0, 16);
@@ -225,6 +228,7 @@ export function holderId(): string {
 
 export function startWakeHold(call: EarsCall, by = holderId(), everyMs = holdEveryMs): WakeHold {
   let count = 0;
+  let lent = 0;
   let closed = false;
   let timer: ReturnType<typeof setInterval> | null = null;
   let chain: Promise<void> = Promise.resolve();
@@ -234,32 +238,51 @@ export function startWakeHold(call: EarsCall, by = holderId(), everyMs = holdEve
       () => {},
     ));
   };
-  const letGo = () => {
-    if (closed) return;
-    count--;
-    if (count > 0) return;
+  const hold = () => {
+    tell("/wake/hold");
+    timer = setInterval(() => tell("/wake/hold"), everyMs);
+    timer.unref();
+  };
+  const release = () => {
     if (timer !== null) clearInterval(timer);
     timer = null;
     tell("/wake/release");
+  };
+  const letGo = () => {
+    if (closed) return;
+    count--;
+    if (count > 0 || lent > 0) return;
+    release();
   };
   return {
     during(spoken) {
       if (closed) return;
       count++;
-      if (count === 1) {
-        tell("/wake/hold");
-        timer = setInterval(() => tell("/wake/hold"), everyMs);
-        timer.unref();
-      }
+      if (count === 1 && lent === 0) hold();
       void spoken().then(letGo, letGo);
     },
-    active: () => count > 0,
+    active: () => count > 0 && lent === 0,
+    lend() {
+      if (closed) return { ready: Promise.resolve(), back: () => {} };
+      lent++;
+      if (lent === 1 && count > 0) release();
+      let given = false;
+      return {
+        ready: chain,
+        back() {
+          if (given) return;
+          given = true;
+          lent--;
+          if (lent === 0 && count > 0 && !closed) hold();
+        },
+      };
+    },
     close() {
       if (closed) return;
       closed = true;
       if (timer !== null) clearInterval(timer);
       timer = null;
-      if (count > 0) tell("/wake/release");
+      if (count > 0 && lent === 0) tell("/wake/release");
       count = 0;
     },
   };
@@ -283,7 +306,7 @@ export function stopOnCutIn(speeches: Iterable<{ stop(): void }>, also?: () => v
   };
 }
 
-export function eager<T>(source: AsyncIterable<T>, seen?: (event: T) => void): AsyncIterable<T> {
+export function eager<T>(source: AsyncIterable<T>, seen?: (event: T) => boolean | void): AsyncIterable<T> {
   const waiting: T[] = [];
   let over = false;
   let problem: { error: unknown } | null = null;
@@ -294,7 +317,7 @@ export function eager<T>(source: AsyncIterable<T>, seen?: (event: T) => void): A
       for (;;) {
         const next = await iterator.next();
         if (next.done === true) break;
-        seen?.(next.value);
+        if (seen?.(next.value) === true) continue;
         waiting.push(next.value);
         wake();
       }

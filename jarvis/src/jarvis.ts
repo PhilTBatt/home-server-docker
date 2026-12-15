@@ -32,7 +32,7 @@ import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askFirstIn, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor } from "./chat.js";
 import { brainDir, readConfig, type VoiceMode } from "./config.js";
-import { earsCaller, guestDoor, wakeDoor } from "./ears-client.js";
+import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
 import { checkHubServer, describeWithHub, hubServerFile, hubServerFor } from "./hub-tools.js";
@@ -86,6 +86,7 @@ import { turnCheck } from "./turn-check.js";
 import { followOnCheck } from "./look-up-follow.js";
 import { voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
+import { createYesListen } from "./spoken-yes.js";
 import { conversation } from "./conversation.js";
 import { createTapAnswers, hubAnswers, type TapAnswers } from "./tap-answers.js";
 import { quietWall } from "./interrupt.js";
@@ -343,10 +344,13 @@ try {
   const quieting = config.interrupt === true && shown !== undefined ? quietWall(shown.chat) : undefined;
   const cutIn = stopOnCutIn(speeches, quieting?.cut);
   const pageModeOn = config.pageMode === true && pageMaker !== undefined && config.hubToken !== null && earsCall !== null && config.ears === "wake";
-  const follow = config.followUp === null && !pageModeOn ? undefined : createFollowAsk();
+  const follow = config.followUp === null && !pageModeOn && config.spokenYes !== true ? undefined : createFollowAsk();
+  const yesCall = earsCall;
+  const yesListen = config.spokenYes !== true || follow === undefined || yesCall === null || config.ears !== "wake" ? undefined : createYesListen({ follow, ...(hold === undefined ? {} : { lend: () => hold.lend() }), cancel: (id) => void yesCall("POST", `/recording/cancel?id=${id}`, earsQuickMs).catch(() => {}) });
   const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: config.turnCheck ? turnCheck({ apiKey: config.apiKey, model: chatModel }) : undefined, speaking: () => hold?.active() ?? false, timed: config.timings === true }), (event) => {
     cutIn(event);
     if (event.kind === "status") shown?.muted(mutedFrom(event.line));
+    return yesListen?.take(event) === true;
   });
   const followSeconds = config.followUp;
   const pageModeToken = config.hubToken;
@@ -391,6 +395,7 @@ try {
     doneSounds: config.doneSounds === true && speaking !== null ? doneSoundsFor(speaking) : undefined,
     followUp: wake === undefined || follow === undefined || followSeconds === null ? undefined : { seconds: followSeconds, ask: (seconds?: number) => follow.ask((seconds ?? followSeconds) * 1000), ...(config.noFollowAfterFull === true ? { notAfterFull: true as const } : {}) },
     conversation: config.conversation === true && wake !== undefined && follow !== undefined ? conversation() : undefined,
+    spokenYes: yesListen === undefined || wake === undefined ? undefined : { listen: (withinMs, signal) => yesListen.listen(withinMs, signal), busy: () => yesListen.busy() },
     pageMode,
     codeWords: { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(config.dogLog === true, config.hubToken) },
     wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), ...(config.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: config.wallPages === "on" },

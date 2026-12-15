@@ -54,7 +54,8 @@ import { tvWordIn, type TvWord } from "./tv-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
-import { spokenOf, type WakeEvent } from "./wake.js";
+import { pause, spokenOf, type WakeEvent } from "./wake.js";
+import { judgeYes, spokenYesAsk, yesAgainNote, yesHeardNote, yesListenMs, yesListeningNote, yesLongerSay, yesQuietCheckMs, yesQuietMs, yesTalkingNote, yesUnquietNote, type YesListened } from "./spoken-yes.js";
 import { doneSoundsAllowed } from "./done-sounds.js";
 import { createHold, markOnly, notForMeMark, freshDue, freshNote, misheardIn, misheardNote, misheardMineSay, misheardNothingSay, misheardUnjudgedSay, misheardSay, loneNoiseNote, notForMeNote, onlyNoise, wakeTailNote, withMisheard, withoutWakeTail } from "./hearing.js";
 import { phoneStopSay, ringStopIn, stoppedNote, stopWordIn } from "./interrupt.js";
@@ -77,8 +78,8 @@ export const questionTimeoutMs = 120_000;
 export const confirmMs = 60_000;
 export const confirmPrompt = "  Your answer: ";
 
-export function questionPrompt(question: string): string {
-  return `  (${printable(question)})\n${confirmPrompt}`;
+export function questionPrompt(question: string, also?: string): string {
+  return `  (${printable(question)})\n${also === undefined ? "" : `  (${printable(also)})\n`}${confirmPrompt}`;
 }
 export const confirmNotes = { yes: "going ahead", no: "not done", none: "no answer, so not done" };
 export const apiMaxTokens = 4000;
@@ -314,6 +315,7 @@ export type ChatDeps = {
   newChat?: () => Promise<NewChat>;
   confirm?: (prompt: string, signal: AbortSignal) => Promise<string | null>;
   askYes?: (question: string, signal: AbortSignal) => Promise<string | null>;
+  spokenYes?: SpokenYes;
   answered?: (result: { text: string } | { error: string }) => void;
   fromPhone?: boolean;
   phoneWords?: true;
@@ -597,6 +599,77 @@ export function askOnce(lines: QuestionLine, query: string, ms: number, cancel?:
   });
 }
 
+export type SpokenYes = { listen(withinMs: number, signal: AbortSignal): Promise<YesListened>; busy?(): boolean; withinMs?: number; gapMs?: number; quietMs?: number; checkMs?: number };
+
+async function quietWithin(speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, signal: AbortSignal, maxMs: number, checkMs: number): Promise<boolean> {
+  let over = earlier === undefined;
+  void earlier?.then(
+    () => (over = true),
+    () => (over = true),
+  );
+  const quiet = () => over && (speech?.quiet === undefined || speech.quiet());
+  for (let waited = 0; !signal.aborted && !quiet() && waited < maxMs; waited += checkMs) await pause(checkMs, signal);
+  return quiet();
+}
+
+async function sayAloud(deps: ChatDeps, text: string, signal: AbortSignal): Promise<void> {
+  const told = deps.speak?.();
+  if (told === undefined) return;
+  const stop = () => told.stop();
+  signal.addEventListener("abort", stop, { once: true });
+  told.text(text);
+  told.end();
+  await spokenOf(told)();
+  signal.removeEventListener("abort", stop);
+}
+
+async function hearYes(deps: ChatDeps, yes: SpokenYes, question: string, speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, signal: AbortSignal): Promise<{ answer: string | null; lines: string[] }> {
+  const lines: string[] = [];
+  if (!(await quietWithin(speech, earlier, signal, yes.quietMs ?? yesQuietMs, yes.checkMs ?? yesQuietCheckMs))) return { answer: null, lines: signal.aborted ? [] : [`  (${yesUnquietNote})\n`] };
+  let said = spokenYesAsk(question);
+  for (let round = 0; ; round++) {
+    if (signal.aborted) return { answer: null, lines };
+    if (yes.busy?.() === true) return { answer: null, lines: [...lines, `  (${yesTalkingNote})\n`] };
+    await sayAloud(deps, said, signal);
+    await pause(yes.gapMs ?? deps.followUp?.gapMs ?? followGapMs, signal);
+    if (signal.aborted) return { answer: null, lines };
+    const listened = await yes.listen(yes.withinMs ?? yesListenMs, signal);
+    if (signal.aborted) return { answer: null, lines };
+    if (listened.kind === "heard" && listened.text !== null) lines.push(`You said: ${printable(listened.text)}\n`);
+    const verdict = judgeYes(listened);
+    if (verdict === "short" && round === 0) {
+      lines.push(`  (${yesAgainNote})\n`);
+      said = yesLongerSay;
+      continue;
+    }
+    const note = yesHeardNote(verdict, listened);
+    if (note !== null) lines.push(`  (${printable(note)})\n`);
+    return { answer: verdict === "yes" ? "yes" : verdict === "nothing" ? null : "no", lines };
+  }
+}
+
+async function voiceOrTyped(deps: ChatDeps, yes: SpokenYes, question: string, speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, typed: (prompt: string, signal: AbortSignal) => Promise<string | null>, signal: AbortSignal): Promise<string | null> {
+  const both = new AbortController();
+  const stop = () => both.abort();
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    const typing = typed(questionPrompt(question, yesListeningNote(Math.round((yes.withinMs ?? yesListenMs) / 1000))), both.signal).then((answer) => ({ typed: answer }));
+    const hearing = hearYes(deps, yes, question, speech, earlier, both.signal).then((heard) => ({ heard }));
+    const first = await Promise.race([typing, hearing]);
+    both.abort();
+    if ("typed" in first) {
+      await hearing;
+      return first.typed;
+    }
+    await typing;
+    for (const line of first.heard.lines) deps.write(line);
+    return first.heard.answer;
+  } finally {
+    both.abort();
+    signal.removeEventListener("abort", stop);
+  }
+}
+
 export function printable(text: string): string {
   return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 }
@@ -704,13 +777,17 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   state.hearing = null;
   show("Jarvis: ");
   const shown = (heard === undefined ? deps.wall?.quiet : deps.wall)?.answer();
-  const speech = deps.speak?.(state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {}), shown === undefined ? undefined : (piece) => shown.caption(piece)) ?? null;
+  const earlier = state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {});
+  const speech = deps.speak?.(earlier, shown === undefined ? undefined : (piece) => shown.caption(piece)) ?? null;
   state.speech = speech;
   let waiting: Promise<unknown> = Promise.resolve();
   const asking = new AbortController();
   const declined = new Set<string>();
   const typedYes = deps.confirm;
-  const answerer = deps.askYes ?? (typedYes === undefined ? undefined : (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal));
+  const voiceYes = deps.spokenYes !== undefined && heard !== undefined && deps.fromPhone !== true && deps.askYes === undefined ? deps.spokenYes : undefined;
+  const answerer =
+    deps.askYes ??
+    (typedYes === undefined ? undefined : voiceYes === undefined ? (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal) : (question: string, signal: AbortSignal) => voiceOrTyped(deps, voiceYes, question, speech ?? undefined, earlier, typedYes, signal));
   const confirm = (tool: string, input: unknown): Promise<boolean> => {
     const asked = waiting.then(async () => {
       if (answerer === undefined || asking.signal.aborted) return false;

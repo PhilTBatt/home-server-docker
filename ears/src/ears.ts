@@ -9,7 +9,9 @@ export type EarsState = "muted" | "idle" | "recording" | "working" | "failed";
 
 export type HeardVoice = { who: string | null; owner: boolean; score: number | null };
 
-export type LastRecording = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: HeardVoice };
+export type Unscored = "too short" | "no speech" | "unchecked";
+
+export type LastRecording = { seconds: number; reason: string; text: string | null; textProblem: string | null; ender?: Ender; pauseMs?: number; voice?: HeardVoice; unscored?: Unscored };
 
 export type WakeCheck = { speechMs: number; runMs: number; cutIn?: true };
 
@@ -219,6 +221,7 @@ export function createEars(deps: EarsDeps): Ears {
           const result = typeof judged === "string" ? null : judged;
           deps.log(result === null ? `Voice: couldn't be checked (${judged}).` : `Voice: ${describeVoice(result, gate.threshold, gate.quietLog !== true)}`);
           if (result !== null && result.score !== null) heard.voice = { who: result.who ?? null, owner: result.owner === true, score: Math.round(result.score * 1000) / 1000 };
+          else heard.unscored = result === null ? "unchecked" : result.verdict === "no speech" ? "no speech" : "too short";
           if (facts !== undefined && heard.voice !== undefined) facts.score = heard.voice.score;
           if (by === "wake" && gate.night?.() === true) {
             const score = result === null || result.score === null ? null : result.score.toFixed(2);

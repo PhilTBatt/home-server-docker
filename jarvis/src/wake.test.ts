@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
-import { busyClaimMs, createFollowAsk, eager, holdEveryMs, holderId, oldEarsLine, oldFollowWhy, retryMs, spokenOf, startWakeHold, stopOnCutIn, waitAskMs, wakeStatus, watchWake, type WakeEvent } from "./wake.js";
+import { busyClaimMs, createFollowAsk, eager, holdEveryMs, holderId, oldEarsLine, oldFollowWhy, recordingFollowWhy, retryMs, spokenOf, startWakeHold, stopOnCutIn, waitAskMs, wakeStatus, watchWake, type WakeEvent } from "./wake.js";
+import { createYesListen } from "./spoken-yes.js";
 
 function view(fields: Partial<EarsAnswer> = {}): EarsAnswer {
   return { status: 200, state: "idle", reason: null, error: null, seconds: null, last: null, version: 1, run: "aa", lastId: null, current: null, wake: { on: true, listening: true, held: false, problem: null }, ...fields };
@@ -265,7 +266,7 @@ test("when asking for a follow-up fails or is called off, a follow-up ears start
   assert.deepEqual((await run({ id: 14, by: "follow", claimed: true }, true)).posts, ["/wake/follow?within=5000 signal", "/recording/cancel?id=14 no signal"], "called off while asking, it still cleans up");
 });
 
-test("a follow-up asked for while the chat already has a recording is let go without asking ears, and one is asked for only once", { timeout: 5_000 }, async () => {
+test("a follow-up asked for while the chat already has a recording is let go without asking ears, said as no follow-up with why, and asked for only once", { timeout: 5_000 }, async () => {
   const signal = new AbortController();
   const follow = createFollowAsk();
   const ears = pretendEars(
@@ -275,7 +276,9 @@ test("a follow-up asked for while the chat already has a recording is let go wit
   const events = watchWake({ call: ears.call, signal: signal.signal, wait: noPause, first: "on: say Hey Jarvis", follow });
   assert.deepEqual(await take(events, 1), [{ kind: "wake", id: 6 }]);
   follow.ask(5000);
-  assert.deepEqual((await take(events, 1))[0].kind, "done");
+  const [refused, done] = await take(events, 2);
+  assert.deepEqual(refused, { kind: "no follow-up", why: recordingFollowWhy });
+  assert.equal(done.kind, "done");
   assert.equal(follow.take(), null, "it was taken and let go");
   assert.deepEqual(ears.asked.filter((one) => one.method === "POST").map((one) => one.path), ["/wake/claim?id=6"]);
   signal.abort();
@@ -854,4 +857,86 @@ test("the pump shows each event to its watcher as soon as it's read, before anyo
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(hold.active(), false);
   hold.close();
+});
+
+test("an event the watcher's seen hook takes never reaches the chat; the others still do, in order", { timeout: 5_000 }, async () => {
+  const source = (async function* () {
+    yield 1;
+    yield 2;
+    yield 3;
+    yield 4;
+  })();
+  const taken: number[] = [];
+  for await (const event of eager(source, (event) => event % 2 === 0)) taken.push(event);
+  assert.deepEqual(taken, [1, 3]);
+});
+
+test("lending the hold lets go while a yes is listened for and holds again after, only while he's still speaking", { timeout: 5_000 }, async () => {
+  const { told, call } = pretendHolds();
+  const hold = startWakeHold(call, "ab12", 60_000);
+  let over: () => void = () => {};
+  hold.during(() => new Promise<void>((resolve) => (over = resolve)));
+  const lent = hold.lend();
+  assert.equal(hold.active(), false, "not speaking while it listens");
+  await lent.ready;
+  assert.deepEqual(told, ["POST /wake/hold?by=ab12", "POST /wake/release?by=ab12"], "ready once ears has been told to let go");
+  lent.back();
+  lent.back();
+  assert.equal(hold.active(), true);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(told, ["POST /wake/hold?by=ab12", "POST /wake/release?by=ab12", "POST /wake/hold?by=ab12"], "given back once");
+  over();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(told.at(-1), "POST /wake/release?by=ab12");
+  const quiet = pretendHolds();
+  const idle = startWakeHold(quiet.call, "ab12", 60_000);
+  idle.lend().back();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(quiet.told, [], "nothing held, nothing to lend");
+  hold.close();
+  idle.close();
+});
+
+test("speech that starts or ends while the hold is lent changes nothing until it's given back, and closing while lent doesn't let go twice", { timeout: 5_000 }, async () => {
+  const { told, call } = pretendHolds();
+  const hold = startWakeHold(call, "ab12", 60_000);
+  let first: () => void = () => {};
+  hold.during(() => new Promise<void>((resolve) => (first = resolve)));
+  const lent = hold.lend();
+  let second: () => void = () => {};
+  hold.during(() => new Promise<void>((resolve) => (second = resolve)));
+  first();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(told, ["POST /wake/hold?by=ab12", "POST /wake/release?by=ab12"]);
+  lent.back();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(told.at(-1), "POST /wake/hold?by=ab12", "the second speech is still on");
+  const again = hold.lend();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  hold.close();
+  again.back();
+  second();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(told, ["POST /wake/hold?by=ab12", "POST /wake/release?by=ab12", "POST /wake/hold?by=ab12", "POST /wake/release?by=ab12"]);
+});
+
+test("with the real watcher: the yes's follow-up and its words never reach the chat, and a follow-up ears can't start ends the yes at once and leaves the chat's next one alone", { timeout: 5_000 }, async () => {
+  const signal = new AbortController();
+  const follow = createFollowAsk();
+  const voice = { who: null, owner: true, score: 0.84 };
+  const ears = pretendEars(
+    [view({ version: 2, state: "idle", lastId: 7, last: { ...last("Yes, go ahead."), voice } }), view({ version: 3, state: "recording", current: { id: 8, by: "wake", claimed: false } }), view({ version: 5, state: "recording", current: { id: 8, by: "wake", claimed: true } })],
+    [view({ version: 1, state: "recording", current: { id: 7, by: "follow", claimed: true }, id: 7 }), view({ version: 4, state: "recording", current: { id: 8, by: "wake", claimed: true } })],
+  );
+  const yes = createYesListen({ follow });
+  const hearing = yes.listen(5000, new AbortController().signal);
+  await new Promise((resolve) => setImmediate(resolve));
+  const chat = eager(watchWake({ call: ears.call, signal: signal.signal, wait: noPause, first: "on: say Hey Jarvis", follow }), (event) => yes.take(event))[Symbol.asyncIterator]();
+  assert.deepEqual(await hearing, { kind: "heard", text: "Yes, go ahead.", problem: null, voice });
+  assert.deepEqual((await chat.next()).value, { kind: "wake", id: 8 }, "the chat's first event is the next wake word, not the yes");
+  assert.deepEqual(await yes.listen(5000, new AbortController().signal), { kind: "none", why: recordingFollowWhy });
+  follow.ask(4000);
+  assert.deepEqual((await chat.next()).value, { kind: "no follow-up", why: recordingFollowWhy }, "the chat's own ask still reaches the chat");
+  assert.deepEqual(ears.asked.filter((one) => one.method === "POST").map((one) => one.path), ["/wake/follow?within=5000", "/wake/claim?id=8"]);
+  signal.abort();
 });
