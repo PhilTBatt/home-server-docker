@@ -11,7 +11,7 @@ import { choresFor } from "../chores/setup.js";
 import { createModes } from "../modes/modes.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { notSwitches, problemOf, settingNames, startCheck, startProblems, type CheckAnswer } from "./check.js";
-import { applyByPage, choreByPage, choreOnByHand, choreSwitchesOn, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, flipWontStart, fromOwnPage, hubOrigin, offOnlyWarning, ownOrigins, phoneKeys, phoneTap, switchState, tapFor } from "./flip.js";
+import { applyByPage, choreByPage, choreOnByHand, choreSwitchesOn, featureOfSwitch, flipBody, flipBodyOf, flipCallers, flipElsewhere, flipGuest, flipNotASwitch, flipNotRunning, flipOff, flipRules, flipWontStart, fromOwnPage, hubOrigin, noTapChoice, noTapDesk, noTapNever, noTapOffOnly, noTapUnread, noTapWhy, offOnlyWarning, ownOrigins, phoneKeys, phoneTap, switchState, tapFor } from "./flip.js";
 import { hubSettings } from "./registry.js";
 import { settingsRoutes } from "./routes.js";
 import { settingsPage, type SettingRow } from "./page.js";
@@ -553,4 +553,37 @@ test("the route fails closed: with no check to run or a queue that can't write l
     }
   }
   await failing.close();
+});
+
+test("a row with no button says why in plain words, from the rule the setting already has; a row with a button, and every row when nothing is tapped from the phone, says nothing", () => {
+  const config = readConfig({ ...fewest, TALK: "on", GMAIL: "on", GOOGLE_CLIENT_ID: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "GOCSPX-0123456789abcdef", WALL_PREACT: "on" });
+  assert.ok(config.settings !== undefined);
+  const seen = { ...config.settings.seen, COUNTDOWNS: { value: "set", given: true }, RECAP_SUNDAY: { value: "set", given: true } };
+  const page = settingsPage(seen, config.features, null, true);
+  const rows = page.hub.groups.flatMap((group) => group.rows);
+  const why = (key: string) => rows.find((one) => one.key === key)?.why;
+  assert.deepEqual([why("CHORES"), why("SWITCHES")], [noTapNever, noTapNever], "the two the hub couldn't switch back on");
+  assert.deepEqual([why("SESSIONS"), why("GOOGLE_CALENDAR"), why("DIARY")], [noTapOffOnly, noTapOffOnly, noTapOffOnly], "a door that's shut, whether a main switch or not");
+  assert.deepEqual([why("TALK"), why("GMAIL"), why("REMINDERS"), why("WALL_PREACT")], [undefined, undefined, undefined, undefined], "a row with a button has no reason");
+  assert.deepEqual([why("FORECAST_SOURCE"), why("WALL_GLOW"), why("WALL_SPEAKING"), why("XBOX_API_BASE")], [noTapChoice, noTapChoice, noTapChoice, noTapChoice], "a choice of words isn't on or off");
+  assert.deepEqual([why("LOGIN_GUARD"), why("SETTINGS_FLIP"), why("DEALS_AI"), why("TRAIN_EXPLORER_STANDIN")], [noTapDesk, noTapDesk, noTapDesk, noTapDesk]);
+  assert.deepEqual([why("COUNTDOWNS"), why("RECAP_SUNDAY")], [noTapUnread, noTapUnread], "a line that isn't on or off, whichever way the phone could have switched it");
+  assert.ok(rows.every((one) => one.tap !== ("why" in one)), "every row has a button or a reason, never both and never neither");
+  assert.ok(rows.every((one) => !("why" in one) || one.why === noTapWhy(one.key, config.features, seen)));
+  for (const entry of hubSettings) {
+    const now = switchState(entry.key, config.features, seen);
+    assert.equal(noTapWhy(entry.key, config.features, seen) === null, now !== null && phoneTap(entry.key, !now).allowed, entry.key);
+  }
+  assert.equal(noTapWhy("NOT_A_SETTING", config.features, seen), null);
+  for (const words of [noTapNever, noTapChoice, noTapDesk, noTapOffOnly, noTapUnread]) {
+    assert.ok(words.length <= 160 && /^[A-Z].*\.$/.test(words), words);
+    assert.doesNotMatch(words.replace("api/.env", ""), /[A-Z]{3}|403|chore|registry/, "plain words, with no key name");
+  }
+  assert.equal(new Set([noTapNever, noTapChoice, noTapDesk, noTapOffOnly, noTapUnread]).size, 5);
+  const off = settingsPage(seen, { ...config.features, switches: false }, null, true);
+  const untapped = settingsPage(seen, config.features, null);
+  for (const one of [off, untapped]) assert.ok(one.hub.groups.flatMap((group) => group.rows).every((each) => !("why" in each)), "with nothing tapped from the phone the rows are exactly as before");
+  const his = settingsPage(seen, config.features, { switches: [["JARVIS_EARS", "wake"]], ageMs: 0 }, true);
+  assert.ok(his.jarvis?.groups.flatMap((group) => group.rows).every((each) => !("why" in each)), "Jarvis's rows have one sentence for all of them on the page, not one each");
+  assert.deepEqual([settingsPage(seen, config.features, null, true, true).jarvisSoon, "jarvisSoon" in settingsPage(seen, config.features, null, true), "jarvisSoon" in his, "jarvisSoon" in settingsPage(seen, config.features, { switches: [], ageMs: 0 }, true, true)], [true, false, false, false]);
 });

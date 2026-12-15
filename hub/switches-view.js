@@ -14,9 +14,14 @@ export const flipGiveUpMs = 6 * 60_000;
 export const flipUnpickedMs = 150_000;
 export const flipAskedSays = "Asked. Waiting for the hub's runner to pick it up.";
 export const flipRunningSays = "Changing the settings file and restarting the hub.";
-export const flipDownSays = "The hub is restarting. This page carries on by itself.";
+export const flipDownSays = "The hub is restarting: it's given 2 minutes to come back, and if it doesn't, its settings are put back. This page carries on by itself.";
 export const flipSlowSays = "This is taking longer than usual. Still checking.";
-export const flipUnpickedSays = "The server's runner didn't pick this up within 2 minutes, so nothing changed. At the desk, systemctl is-active \"home-hub-runner@$USER.path\" should print active.";
+export const flipUnpickedSays = "The server's runner didn't pick this up within 2 minutes, so nothing changed. It may have been busy with another job, or couldn't tell whether the hub is locked down, so try again in a few minutes. If it keeps happening, at the desk systemctl is-active \"home-hub-runner@$USER.path\" should print active, and journalctl -u \"home-hub-runner@$USER\" says what the runner did.";
+export const jarvisNotToldSays = "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on.";
+export const jarvisSoonSays = "Waiting for Jarvis to send them: the hub has only just started, and he does every few minutes.";
+export const howTapSays = "Tap the switches you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button says why under its name. One that says so can also be switched by asking Jarvis.";
+export const howAskSays = "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server.";
+export const howDeskSays = "Switches are changed in their settings files on the server. Nothing on this page changes one.";
 export const flipGaveUpSays = "I've stopped checking after 6 minutes. Open this page again in a few minutes to see how it ended.";
 export const flipUnknownSays = "I couldn't read the hub's answer, so I can't tell whether it took that. Checking the switches in a moment.";
 export const flipUnknownDetail = "The hub's answer to the flip didn't arrive or couldn't be read, so it may still be about to change: look again in a minute.";
@@ -47,6 +52,7 @@ export const deskAfterSays = "This check only sees the settings the hub started 
  * @property {string | null} say
  * @property {boolean} tap
  * @property {string | null} warning
+ * @property {string} [why]
  */
 
 /** @typedef {{ key: string, on: boolean }} Change */
@@ -89,6 +95,7 @@ export const deskAfterSays = "This check only sees the settings the hub started 
  * @property {boolean} tapping
  * @property {{ on: number, off: number, groups: SettingGroup[] }} hub
  * @property {{ on: number, off: number, ageMs: number, groups: SettingGroup[] } | null} jarvis
+ * @property {true} [jarvisSoon]
  */
 
 /**
@@ -112,7 +119,7 @@ function isCount(value) {
  * @returns {value is SettingRow}
  */
 function isRow(value) {
-  return isObject(value) && typeof value.key === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(value.key) && typeof value.name === "string" && value.name.length > 0 && value.name.length <= 60 && typeof value.value === "string" && settingWord.test(value.value) && typeof value.given === "boolean" && typeof value.on === "boolean" && (value.flip === null || (typeof value.flip === "string" && /^switch-(on|off)-[a-z0-9-]{1,48}$/.test(value.flip))) && (value.say === null || (typeof value.say === "string" && value.say.length > 0 && value.say.length <= 60)) && typeof value.tap === "boolean" && (value.warning === null || (typeof value.warning === "string" && value.warning.length > 0 && value.warning.length <= 200));
+  return isObject(value) && typeof value.key === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(value.key) && typeof value.name === "string" && value.name.length > 0 && value.name.length <= 60 && typeof value.value === "string" && settingWord.test(value.value) && typeof value.given === "boolean" && typeof value.on === "boolean" && (value.flip === null || (typeof value.flip === "string" && /^switch-(on|off)-[a-z0-9-]{1,48}$/.test(value.flip))) && (value.say === null || (typeof value.say === "string" && value.say.length > 0 && value.say.length <= 60)) && typeof value.tap === "boolean" && (value.warning === null || (typeof value.warning === "string" && value.warning.length > 0 && value.warning.length <= 200)) && (value.why === undefined || (typeof value.why === "string" && value.why.length > 0 && value.why.length <= 200));
 }
 
 /**
@@ -140,6 +147,7 @@ export function isSettingsPage(value) {
   if (value.flipping !== "on" && value.flipping !== "chores-off" && value.flipping !== "off") return false;
   if (typeof value.tapping !== "boolean") return false;
   if (!isSide(value.hub)) return false;
+  if (value.jarvisSoon !== undefined && value.jarvisSoon !== true) return false;
   return value.jarvis === null || (isSide(value.jarvis) && isObject(value.jarvis) && typeof value.jarvis.ageMs === "number" && value.jarvis.ageMs >= 0);
 }
 
@@ -246,6 +254,44 @@ export function countWords(side) {
 export function agoWords(ms) {
   const minutes = Math.floor(ms / 60_000);
   return minutes < 1 ? "just now" : minutes === 1 ? "a minute ago" : `${minutes} minutes ago`;
+}
+
+/**
+ * @param {SettingsPage} page
+ * @returns {string}
+ */
+export function jarvisCountWords(page) {
+  if (page.jarvis !== null) return `${countWords(page.jarvis)}, as he last told the hub ${agoWords(page.jarvis.ageMs)}.`;
+  return page.jarvisSoon === true ? jarvisSoonSays : jarvisNotToldSays;
+}
+
+/**
+ * @param {SettingsPage} page
+ * @returns {string}
+ */
+export function howWords(page) {
+  return page.tapping ? howTapSays : page.flipping === "on" ? howAskSays : howDeskSays;
+}
+
+/**
+ * @param {SettingsPage} page
+ * @param {SettingRow} row
+ * @returns {string}
+ */
+export function whyWords(page, row) {
+  return page.tapping && !row.tap && row.why !== undefined ? row.why : "";
+}
+
+/**
+ * @param {SettingsPage | null} page
+ * @returns {(key: string) => string}
+ */
+export function keyNamer(page) {
+  const rows = page === null ? [] : page.hub.groups.flatMap((group) => group.rows);
+  return (key) => {
+    const row = rows.find((one) => one.key === key);
+    return row === undefined ? key : `${row.name} (${key})`;
+  };
 }
 
 /**
@@ -369,26 +415,28 @@ function capital(name) {
 /**
  * @param {CheckFound} found
  * @param {SettingRow} row
+ * @param {(key: string) => string} [named]
  * @returns {string}
  */
-export function checkRowWords(found, row) {
+export function checkRowWords(found, row, named = (key) => key) {
   const name = capital(row.name);
   const others = [...new Set([...found.wrong, ...found.with])].filter((key) => key !== row.key);
   /** @type {string[]} */
   const parts = [];
-  if (found.missing.length > 0) parts.push(`${name} needs ${listWords(found.missing)} set in api/.env first.`);
-  if (others.length > 0) parts.push(`${found.missing.length > 0 ? "It" : name} doesn't fit with ${listWords(others)} as ${others.length === 1 ? "it is" : "they are"} now: change them together, or sort it out in api/.env first.`);
+  if (found.missing.length > 0) parts.push(`${name} needs ${listWords(found.missing.map(named))} set in api/.env first.`);
+  if (others.length > 0) parts.push(`${found.missing.length > 0 ? "It" : name} doesn't fit with ${listWords(others.map(named))} as ${others.length === 1 ? "it is" : "they are"} now: change them together, or sort it out in api/.env first.`);
   if (parts.length === 0) parts.push(`The hub wouldn't start with ${row.name} switched ${row.on ? "off" : "on"}. That needs sorting out in api/.env first.`);
   return [...parts, deskAfterSays].join(" ");
 }
 
 /**
  * @param {CheckFound} found
+ * @param {(key: string) => string} [named]
  * @returns {string}
  */
-export function generalWords(found) {
+export function generalWords(found, named = (key) => key) {
   const names = [...new Set([...found.missing, ...found.wrong, ...found.with])];
-  return names.length === 0 ? "Something else would stop the hub starting. That needs looking at on the server first." : `Something else would stop the hub starting: look at ${listWords(names)} in api/.env on the server first.`;
+  return names.length === 0 ? "Something else would stop the hub starting. That needs looking at on the server first." : `Something else would stop the hub starting: look at ${listWords(names.map(named))} in api/.env on the server first.`;
 }
 
 /**
@@ -405,9 +453,10 @@ export function checkRowOf(check, key) {
  * @param {CheckState} check
  * @param {boolean} busy
  * @param {boolean} [again]
+ * @param {(key: string) => string} [named]
  * @returns {string}
  */
-export function barWords(rows, check, busy, again = false) {
+export function barWords(rows, check, busy, again = false, named = (key) => key) {
   const count = rows.length;
   if (busy) return count === 1 ? "Making this change now." : `Making these ${count} changes now.`;
   const waiting = `${count} ${count === 1 ? "change" : "changes"} waiting${count >= applyMost ? ` (${applyMost} is the most at once)` : ""}.`;
@@ -416,9 +465,9 @@ export function barWords(rows, check, busy, again = false) {
   if (check.state === "failed") return `${waiting} ${check.said}`;
   if (check.state !== "blocked" || check.answer === null) return waiting;
   const stuck = check.answer.rows.flatMap((found) => rows.filter((row) => row.key === found.key).slice(0, 1).map((row) => ({ found, row })));
-  const first = stuck.length === 1 ? ` ${checkRowWords(stuck[0].found, stuck[0].row)} Or take it out.` : "";
+  const first = stuck.length === 1 ? ` ${checkRowWords(stuck[0].found, stuck[0].row, named)} Or take it out.` : "";
   const many = stuck.length > 1 ? ` ${stuck.length} can't go through yet: ${listWords(stuck.map((one) => one.row.name))}. The reason is under each one. Take them out, or fix them in api/.env and recreate the API at the desk with docker compose up -d api, then Check again.` : "";
-  return `${waiting}${first}${many}${check.answer.general === null ? "" : ` ${generalWords(check.answer.general)}${stuck.length === 0 ? ` ${deskAfterSays}` : ""}`}`;
+  return `${waiting}${first}${many}${check.answer.general === null ? "" : ` ${generalWords(check.answer.general, named)}${stuck.length === 0 ? ` ${deskAfterSays}` : ""}`}`;
 }
 
 /**

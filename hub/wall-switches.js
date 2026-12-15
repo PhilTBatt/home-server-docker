@@ -9,6 +9,10 @@ export const roomyRows = 3;
 export const mostBlockRows = 4;
 export const mostCategories = blockColumns * mostBlockRows - 1;
 export const mostCategoryRows = 30;
+export const panelColumns = 3;
+export const panelBox = { height: 544, pad: 18, edge: 1, head: 21, after: 14, row: 26, rowGap: 10 };
+export const panelRows = Math.floor((panelBox.height - 2 * (panelBox.pad + panelBox.edge) - panelBox.head - panelBox.after + panelBox.rowGap) / (panelBox.row + panelBox.rowGap));
+export const mostPanelSwitches = panelColumns * panelRows;
 export const blockBox = { width: 1216, height: 560, gap: 12, padX: 12, padY: 10, edge: 1, title: 18, count: 18, after: 6, dot: 10, dotGap: 4, smallDot: 6, smallGap: 3, name: 16, nameGap: 12, letter: 6.4 };
 
 /**
@@ -18,7 +22,7 @@ export const blockBox = { width: 1216, height: 560, gap: 12, padX: 12, padY: 10,
  * @typedef {{ id: string, name: string, rows: SwitchDot[] }} SwitchCategory
  * @typedef {{ kind: "switches", flipping: string, groups: SwitchGroup[], jarvisAgeMs: number | null, categories?: unknown, phone?: unknown }} Switchboard
  * @typedef {{ key: string, label: string, on: boolean, sub: string, hand: boolean, flipped: boolean }} SwitchView
- * @typedef {{ id: string, title: string, count: string, rows: SwitchView[], empty: string }} PanelView
+ * @typedef {{ id: string, title: string, count: string, rows: SwitchView[], empty: string, more: string }} PanelView
  * @typedef {{ text: string, on: boolean, flipped: boolean }} DotRow
  * @typedef {{ his: boolean, title: string, count: string, span: number, small: boolean, lines: number, dots: { on: boolean, flipped: boolean }[], names: { text: string, flipped: boolean }[], more: string, note: string }} BlockView
  * @typedef {{ panels: PanelView[], how: string, said: string, rows?: number, blocks?: BlockView[] }} SwitchboardView
@@ -106,12 +110,35 @@ function countOf(rows) {
   return `${rows.filter((row) => row.on).length} of ${rows.length} on`;
 }
 
+const countNames = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
 /**
- * @param {string} flipping
+ * @param {number} hand
  * @returns {string}
  */
-export function howWords(flipping) {
-  if (flipping === "on") return "With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first; then the server flips it in api/.env and restarts the hub, putting it back if the hub doesn't come back. Jarvis's own switches change in jarvis/.env, and the two marked by hand are never flipped for you.";
+export function byHandWords(hand) {
+  if (hand < 1) return "";
+  return hand === 1 ? ", and the one marked by hand is never flipped for you" : `, and the ${countNames[hand] ?? String(hand)} marked by hand are never flipped for you`;
+}
+
+/**
+ * @param {SwitchView[]} rows
+ * @returns {{ rows: SwitchView[], more: string }}
+ */
+export function panelFit(rows) {
+  if (rows.length <= mostPanelSwitches) return { rows, more: "" };
+  const shown = rows.slice(0, mostPanelSwitches - 1);
+  const rest = rows.slice(mostPanelSwitches - 1);
+  return { rows: shown, more: `and ${rest.length} more, ${rest.filter((row) => row.on).length} on` };
+}
+
+/**
+ * @param {string} flipping
+ * @param {number} [hand]
+ * @returns {string}
+ */
+export function howWords(flipping, hand = 0) {
+  if (flipping === "on") return `With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first; then the server flips it in api/.env and restarts the hub, putting it back if the hub doesn't come back. Jarvis's own switches change in jarvis/.env${byHandWords(hand)}.`;
   if (flipping === "chores-off") return "Dev chores are off (CHORES), so nothing here is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.";
   return "Switch flipping is off (SWITCHES), so nothing here is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.";
 }
@@ -191,14 +218,16 @@ export function switchboardView(board, seen, now) {
   const blockRows = Math.max(roomyRows, Math.ceil(((categories?.length ?? 0) + 1) / blockColumns));
   const blocks = categories?.map((category) => blockOf(category.name, category.rows.map(dotOf), 1, blockRows, false)) ?? [];
   const every = categories?.flatMap((category) => category.rows) ?? [];
+  const hubFit = panelFit(hubRows);
+  const jarvisFit = panelFit(jarvisRows);
   return {
     view: {
       panels: [
-        { id: "hub", title: "The hub", count: countOf([...hub.rows, ...hand.rows]), rows: hubRows, empty: "" },
-        { id: "jarvis", title: "Jarvis", count: jarvis.rows.length === 0 ? "" : countOf(jarvis.rows), rows: jarvisRows, empty: jarvis.rows.length === 0 ? "Jarvis hasn't told the hub his switches. He does every 5 minutes while he runs with JARVIS_WALL on." : "" },
+        { id: "hub", title: "The hub", count: countOf([...hub.rows, ...hand.rows]), rows: hubFit.rows, empty: "", more: hubFit.more },
+        { id: "jarvis", title: "Jarvis", count: jarvis.rows.length === 0 ? "" : countOf(jarvis.rows), rows: jarvisFit.rows, empty: jarvis.rows.length === 0 ? "Jarvis hasn't told the hub his switches. He does every 5 minutes while he runs with JARVIS_WALL on." : "", more: jarvisFit.more },
       ],
-      how: howWords(board.flipping),
-      said: categories === undefined ? "Every switch, and whether it's on" : categories === null ? "The list by category can't be drawn, so these are the main switches only" : `${every.filter((row) => row.on).length} of ${every.length} of the hub's switches on${jarvis.rows.length === 0 ? "" : ` · ${jarvis.rows.filter((row) => row.on).length} of ${jarvis.rows.length} of Jarvis's`}`,
+      how: howWords(board.flipping, hand.rows.length),
+      said: categories === undefined ? (hubFit.more === "" && jarvisFit.more === "" ? "Every switch, and whether it's on" : "As many switches as fit, and whether each is on") : categories === null ? "The list by category can't be drawn, so these are the main switches only" : `${every.filter((row) => row.on).length} of ${every.length} of the hub's switches on${jarvis.rows.length === 0 ? "" : ` · ${jarvis.rows.filter((row) => row.on).length} of ${jarvis.rows.length} of Jarvis's`}`,
       ...(categories === undefined || categories === null ? {} : { how: howWordsByCategory(board.flipping, hub.rows.length, "phone" in board && board.phone === true), rows: blockRows, blocks: [...blocks, blockOf("Jarvis", jarvisRows.map((row) => ({ text: row.label, on: row.on, flipped: row.flipped })), blockColumns - (blocks.length % blockColumns), blockRows, true)] }),
     },
     seen: next,

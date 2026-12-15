@@ -97,6 +97,24 @@ export function phoneTap(key: string, on: boolean): PhoneTap {
   return { allowed: true, warning: !on && entry.phone === "off-only" ? offOnlyWarning : null };
 }
 
+export const noTapNever = "Desk only: switched off here, the hub couldn't switch it back on.";
+export const noTapChoice = "A choice, not on/off: set at the desk, in api/.env.";
+export const noTapDesk = "Desk only: changed in api/.env on the server.";
+export const noTapOffOnly = "Only switched on at the desk, in api/.env.";
+export const noTapUnread = "Its line in api/.env isn't on or off: put it right at the desk.";
+
+export function noTapWhy(key: string, features: Features, seen: Readonly<Record<string, Seen>>): string | null {
+  const entry = hubSettings.find((one) => one.key === key);
+  if (entry === undefined) return null;
+  const now = switchState(key, features, seen);
+  if (now !== null && phoneTap(key, !now).allowed) return null;
+  const feature = featureOfSwitch(key);
+  if (feature !== null) return flipRules[feature].way === "never" ? noTapNever : noTapOffOnly;
+  if (entry.words !== undefined) return noTapChoice;
+  if (entry.phone === "desk") return noTapDesk;
+  return now === null ? noTapUnread : noTapOffOnly;
+}
+
 export function switchState(key: string, features: Features, seen: Readonly<Record<string, Seen>>): boolean | null {
   const feature = featureOfSwitch(key);
   if (feature !== null) return features[feature];

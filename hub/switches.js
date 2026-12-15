@@ -1,6 +1,6 @@
 // @ts-check
 import { loadWords } from "./settings-view.js";
-import { agoWords, applyAsk, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, isSettingsPage, keptWaiting, markWords, queryOf, runCheck, putBackSays, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords } from "./switches-view.js";
+import { applyAsk, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords, whyWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
@@ -114,8 +114,10 @@ function draw(list, groups, narrowed, whole) {
             button.addEventListener("click", () => mark(row));
             words.append(button);
             const stuck = marked ? checkRowOf(check, row.key) : null;
-            if (stuck !== null) words.append(made("span", "switches-warning small", checkRowWords(stuck, row)));
+            if (stuck !== null) words.append(made("span", "switches-warning small", checkRowWords(stuck, row, keyNamer(page))));
           }
+          const why = page === null ? "" : whyWords(page, row);
+          if (why !== "") words.append(made("span", "switches-why small", why));
           if (marked) item.classList.add("is-waiting");
           item.append(words, made("span", "switches-value", valueWords(row)));
           return item;
@@ -141,18 +143,14 @@ function render() {
   found.textContent = narrowed ? `${count === 0 ? "No switch matches that." : `${count} ${count === 1 ? "switch" : "switches"} found.`}${hiddenWaitingWords(hidden)}` : "";
   jarvisOnly.hidden = !page.tapping;
   hubCount.textContent = countWords(page.hub);
-  jarvisCount.textContent = page.jarvis === null ? "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on." : `${countWords(page.jarvis)}, as he last told the hub ${agoWords(page.jarvis.ageMs)}.`;
+  jarvisCount.textContent = jarvisCountWords(page);
   bar.hidden = waiting.length === 0;
-  barSays.textContent = barWords(waiting, check, gate.busy(), sameChanges(changesOf(waiting), putBack));
+  barSays.textContent = barWords(waiting, check, gate.busy(), sameChanges(changesOf(waiting), putBack), keyNamer(page));
   applyButton.disabled = !canApply(waiting.length, check, gate.busy());
   clearButton.disabled = gate.busy();
   recheckButton.hidden = check.state !== "blocked" && check.state !== "failed";
   recheckButton.disabled = gate.busy();
-  how.textContent = page.tapping
-    ? "A switch with a button can be changed from here. Tap the ones you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button is changed in its settings file on the server. One that says so can also be switched by asking Jarvis."
-    : page.flipping === "on"
-      ? "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server."
-      : "Switches are changed in their settings files on the server. Nothing on this page changes one.";
+  how.textContent = howWords(page);
   for (const [name, button] of Object.entries(onlyButtons)) button.setAttribute("aria-pressed", String(name === only));
 }
 

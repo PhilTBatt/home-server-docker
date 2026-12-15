@@ -14,7 +14,7 @@ import { connectionsFor } from "../trains/journeys.js";
 import { leavePlan } from "../trains/leave.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { createJarvisVolumes, volumesNotTaken } from "../wall/jarvis-volumes.js";
-import { generalLinks, generalPage, hiddenPagesOf, keyRows, keysOf, laterWaiting, sentAgo, soundIds, trainChangeOf, tramChangeOf, volumeWords, volumesNever, volumesOld, walkOf, type GeneralFacts, type GeneralVolumes } from "./general.js";
+import { generalLinks, generalPage, hiddenPagesOf, jarvisFirstWaitMs, jarvisSoon, jarvisTellsEvery, jarvisTellsEveryMs, keyRows, keysOf, laterWaiting, sentAgo, soundIds, trainChangeOf, tramChangeOf, switchesSoon, switchesSoonWhere, volumeWords, volumesNever, volumesOld, volumesSoon, walkOf, type GeneralFacts, type GeneralVolumes } from "./general.js";
 import { hubSettings } from "./registry.js";
 import { generalOff, generalReaders, settingsGuest, settingsRoutes } from "./routes.js";
 
@@ -117,7 +117,7 @@ test("SETTINGS_GENERAL is off unless on; off, the route is a 404; on, only the p
     assert.equal(reply.headers["cache-control"], "no-store");
     const rows = reply.json().groups.flatMap((group: { rows: { id: string; value: string }[] }) => group.rows);
     const value = (id: string) => rows.find((row: { id: string }) => row.id === id)?.value;
-    assert.deepEqual([value("hub-switches"), value("office-days"), value("routines"), value("hidden-pages"), value("key-steam"), value("key-ntfy"), value("key-xbox"), value("voice")], ["The Switches page is switched off", "Tue and Thu", "0 saved, of 20 at most", "1 page", "Set", "Set", "Not set", "Jarvis hasn't told the hub his switches yet"]);
+    assert.deepEqual([value("hub-switches"), value("office-days"), value("routines"), value("hidden-pages"), value("key-steam"), value("key-ntfy"), value("key-xbox"), value("voice")], ["The Switches page is switched off", "Tue and Thu", "0 saved, of 20 at most", "1 page", "Set", "Set", "Not set", "Waiting for Jarvis to send his switches"]);
     assert.deepEqual([value("tram-change"), value("later"), value("walk")], ["Not used", "Doing things later is switched off", "Not set"]);
     for (const secret of ["steam-key-not-to-be-shown", "test-topic-not-to-be-shown", fewest.API_TOKEN, fewest.WALL_TOKEN, fewest.JARVIS_API_TOKEN]) assert.ok(!reply.body.includes(secret), secret);
   }
@@ -216,9 +216,9 @@ test("at the route: his numbers reach the Settings page only from his own token,
   const sound = async () => (await app.inject({ url: "/settings/general", cookies: phone })).json().groups[1].rows.map((row: { value: string }) => row.value);
   const tell = (switches: Record<string, string>) => app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches } });
   assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" })).statusCode, 200);
-  assert.deepEqual(await sound(), [volumesNever, volumesNever, volumesNever]);
+  assert.deepEqual(await sound(), [volumesSoon, volumesSoon, volumesSoon]);
   assert.deepEqual([(await post(app, hub)).statusCode, (await post(app, undefined, phone)).statusCode, (await post(app, { authorization: `Bearer ${fewest.WALL_TOKEN}` })).statusCode, (await post(app, undefined)).statusCode, (await post(app, undefined, { wall_token: fewest.WALL_TOKEN })).statusCode], [403, 403, 401, 401, 401], "the hub's token, the phone and the wall can't plant numbers");
-  assert.deepEqual(await sound(), [volumesNever, volumesNever, volumesNever]);
+  assert.deepEqual(await sound(), [volumesSoon, volumesSoon, volumesSoon]);
   const scrubbed = (value: unknown): unknown => (Array.isArray(value) ? value.map(scrubbed) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).filter(([key]) => !/^(at|ageMs|jarvisAgeMs)$/.test(key)).map(([key, one]) => [key, scrubbed(one)])) : value);
   const others: [string, Record<string, unknown>][] = [
     ["/wall/pages/switches", { headers: jarvis }],
@@ -343,4 +343,47 @@ test("no station, stop or place's name is ever on the Settings page, and the wal
   assert.doesNotMatch(reply.body, /\b[45] minutes?\b/, "neither the spare minutes nor the walk from the tram stop to work has a row");
   const source = readFileSync(new URL("../../../src/modules/settings/general.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /\.from\b|\.to\b|\.at\b|\.stop\b|places|station:|stop:/, "general.ts is never handed a station, a stop or a place to begin with");
+});
+
+test("for the first 6 minutes after the hub starts, what Jarvis hasn't sent yet is said to be on its way, on the Settings page and the Switches page; after that, and without a start time, the words are as before", async () => {
+  const clock = { at: 5_000_000 };
+  const started = clock.at;
+  const switches = createJarvisSwitches();
+  const volumes = createJarvisVolumes();
+  const config = readConfig({ ...fewest, SETTINGS: "on" });
+  const build = async (startedAt: number | undefined) => {
+    const app = Fastify();
+    app.decorateRequest("caller", "login");
+    await app.register(settingsRoutes, { prefix: "/settings", seen: config.settings?.seen, general: async () => ({ officeDays: null, walk: null, trainChange: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: config.features, jarvisSwitches: switches, jarvisVolumes: volumes, guest: () => false, now: () => clock.at, ...(startedAt === undefined ? {} : { startedAt }) });
+    return app;
+  };
+  const app = await build(started);
+  const plain = await build(undefined);
+  type Row = { id: string; value: string; where: string; set: boolean };
+  const rows = async (from: typeof app): Promise<Row[]> => (await from.inject({ url: "/settings/general" })).json().groups.flatMap((group: { rows: Row[] }) => group.rows);
+  const row = async (from: typeof app, id: string) => (await rows(from)).find((one) => one.id === id);
+  const page = async (from: typeof app) => (await from.inject({ url: "/settings" })).json();
+  const before = "Jarvis hasn't told the hub his switches yet";
+  assert.deepEqual(await row(app, "jarvis-switches"), { id: "jarvis-switches", name: "Jarvis's switches", value: switchesSoon, set: false, where: switchesSoonWhere, link: null });
+  assert.deepEqual([(await row(app, "voice"))?.value, (await row(app, "voice"))?.where, (await row(app, "alarm"))?.value, (await row(app, "reminders"))?.value], ["Waiting for Jarvis to send his switches", switchesSoonWhere, "Waiting for Jarvis to send his switches", "Waiting for Jarvis to send his switches"]);
+  assert.deepEqual([(await page(app)).jarvis, (await page(app)).jarvisSoon], [null, true]);
+  assert.deepEqual([(await row(plain, "jarvis-switches"))?.value, (await row(plain, "voice"))?.value, "jarvisSoon" in (await page(plain))], [before, before, false], "a hub that isn't told when it started says what it always said");
+  clock.at = started + jarvisFirstWaitMs;
+  assert.equal((await row(app, "jarvis-switches"))?.value, switchesSoon, "still inside the wait at its last millisecond");
+  switches.tell({ switches: { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" } }, clock.at);
+  assert.deepEqual([(await row(app, "voice"))?.value, (await row(app, "voice"))?.set, (await row(plain, "voice"))?.value], [volumesSoon, false, volumesNever], "his switches are in but his volumes aren't yet");
+  assert.equal("jarvisSoon" in (await page(app)), false, "once his switches are in, the Switches page isn't told to wait");
+  clock.at = started + jarvisFirstWaitMs + 1;
+  assert.equal((await row(app, "voice"))?.value, volumesNever, "past the wait, volumes that never came are said to be not known");
+  clock.at += 16 * 60_000;
+  assert.deepEqual([(await row(app, "jarvis-switches"))?.value, (await row(app, "jarvis-switches"))?.where, (await row(app, "voice"))?.value, "jarvisSoon" in (await page(app))], [before, "He does when he's running with JARVIS_WALL on.", before, false], "past the wait with nothing from him, the words are as before");
+  assert.deepEqual([jarvisSoon(undefined, 5), jarvisSoon(10, 9), jarvisSoon(10, 10), jarvisSoon(10, 10 + jarvisFirstWaitMs), jarvisSoon(10, 11 + jarvisFirstWaitMs)], [false, false, true, true, false]);
+  const his = readFileSync(new URL("../../../../jarvis/src/switches.ts", import.meta.url), "utf8");
+  assert.ok(his.includes(`export const switchesEveryMs = ${jarvisTellsEveryMs / 60_000} * 60_000;`), "Jarvis sends his switches as often as the hub's wait assumes");
+  assert.equal(jarvisFirstWaitMs, jarvisTellsEveryMs + 60_000);
+  assert.equal(jarvisTellsEvery, "every few minutes");
+  assert.ok(volumesSoon.length <= 80 && switchesSoon.length <= 80 && volumesSoon.includes(jarvisTellsEvery) && switchesSoonWhere.includes(jarvisTellsEvery));
+  for (const words of [volumesSoon, switchesSoon, switchesSoonWhere]) assert.doesNotMatch(words, /\d/, "no number, so the Settings page's walks stay the only minutes on it");
+  await app.close();
+  await plain.close();
 });

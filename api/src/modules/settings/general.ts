@@ -48,6 +48,7 @@ export type GeneralFacts = {
   jarvis: { on: number; off: number } | null;
   his: Readonly<Record<string, string>> | null;
   volumes: GeneralVolumes | null;
+  soon?: boolean;
   officeDays: readonly string[] | null;
   walk: number | "unused" | null;
   trainChange: number | null;
@@ -106,8 +107,19 @@ export function volumeWords(volumes: Extract<GeneralVolumes, { state: "known" }>
   return `${how}, ${sentAgo(volumes.ageMs)}`;
 }
 
+export const jarvisTellsEveryMs = 5 * 60_000;
+export const jarvisFirstWaitMs = jarvisTellsEveryMs + 60_000;
+export const jarvisTellsEvery = "every few minutes";
+
+export function jarvisSoon(startedAt: number | undefined, at: number): boolean {
+  return startedAt !== undefined && at >= startedAt && at - startedAt <= jarvisFirstWaitMs;
+}
+
 export const volumesOld = "Not known: Jarvis last sent them over 15 minutes ago";
 export const volumesNever = "Not known: Jarvis hasn't sent his volumes yet";
+export const volumesSoon = `Waiting for Jarvis to send them: he does ${jarvisTellsEvery}`;
+export const switchesSoon = "Waiting for Jarvis to send them";
+export const switchesSoonWhere = `The hub has only just started. He sends them ${jarvisTellsEvery} while he's running with JARVIS_WALL on.`;
 
 export function generalPage(facts: GeneralFacts): GeneralPage {
   const row = (id: string, name: string, value: string, set: boolean, where: string, link: string | null = null): GeneralRow => ({ id, name, value, set, where, link });
@@ -115,13 +127,15 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
   const his = (key: string): "on" | "off" | "unknown" => (facts.his === null ? "unknown" : facts.his[key] === "on" ? "on" : "off");
   const volumes = his("JARVIS_VOLUMES");
   const told = his("JARVIS_VOLUMES_SHOWN") === "on" ? facts.volumes : null;
-  const loud = (id: SoundId): { value: string; set: boolean } => (told === null ? { value: heard, set: true } : told.state === "known" ? { value: volumeWords(told, id), set: !told.defaults.includes(id) } : { value: told.state === "old" ? volumesOld : volumesNever, set: false });
+  const loud = (id: SoundId): { value: string; set: boolean } => (told === null ? { value: heard, set: true } : told.state === "known" ? { value: volumeWords(told, id), set: !told.defaults.includes(id) } : { value: told.state === "old" ? volumesOld : facts.soon === true ? volumesSoon : volumesNever, set: false });
   const sound = (id: SoundId, name: string, say: string): GeneralRow =>
     volumes === "on"
       ? row(id, `${name}: volume`, loud(id).value, loud(id).set, `Say "${say}", or ask "what's your volume" to hear it.`)
       : volumes === "off"
         ? row(id, `${name}: volume`, "One volume for everything he says", false, "The JARVIS_VOLUME line in jarvis/.env. A volume for each kind needs JARVIS_VOLUMES on there.")
-        : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.");
+        : facts.soon === true
+          ? row(id, `${name}: volume`, "Waiting for Jarvis to send his switches", false, switchesSoonWhere)
+          : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.");
   const officeSay = his("JARVIS_OFFICE_DAYS") === "on" ? ' For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".' : his("JARVIS_OFFICE_DAYS") === "off" ? " Telling Jarvis about one day needs JARVIS_OFFICE_DAYS on in jarvis/.env." : "";
   const laterSay = his("JARVIS_LATER") === "on" ? 'Ask Jarvis, like "stop the music in 30 minutes".' : his("JARVIS_LATER") === "off" ? "Asking Jarvis for one needs JARVIS_LATER on in jarvis/.env." : "Jarvis sets these when you ask him, with JARVIS_LATER on in jarvis/.env.";
   const groups: GeneralGroup[] = [
@@ -133,7 +147,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
         facts.switches === null
           ? row("hub-switches", "the hub's switches", "The Switches page is switched off", false, "SETTINGS=on in api/.env on the server.")
           : row("hub-switches", "the hub's switches", `${facts.switches.on} on, ${facts.switches.off} off`, true, "Every one is on the Switches page, in categories.", generalLinks.switches),
-        ...(facts.switches === null ? [] : [facts.jarvis === null ? row("jarvis-switches", "Jarvis's switches", "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.") : row("jarvis-switches", "Jarvis's switches", `${facts.jarvis.on} on, ${facts.jarvis.off} off`, true, "They're on the Switches page too, under the hub's.")]),
+        ...(facts.switches === null ? [] : [facts.jarvis === null ? (facts.soon === true ? row("jarvis-switches", "Jarvis's switches", switchesSoon, false, switchesSoonWhere) : row("jarvis-switches", "Jarvis's switches", "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.")) : row("jarvis-switches", "Jarvis's switches", `${facts.jarvis.on} on, ${facts.jarvis.off} off`, true, "They're on the Switches page too, under the hub's.")]),
       ],
     },
     {

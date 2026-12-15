@@ -2966,6 +2966,7 @@ body.morning-on .caption {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  height: 21px;
 }
 
 .sw-name {
@@ -2999,6 +3000,12 @@ body.morning-on .caption {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  height: 26px;
+}
+
+.sw-rest {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .sw-pill {

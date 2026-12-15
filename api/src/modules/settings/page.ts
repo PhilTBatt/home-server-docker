@@ -2,16 +2,16 @@ import { featureLabels, switchKeys, type Features } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
 import { flippingOf, type Flipping, type JarvisSwitchesView } from "../wall/switchboard.js";
 import { howGroups } from "../wall/how.js";
-import { choreSwitchesOn, phoneTap, switchState } from "./flip.js";
+import { choreSwitchesOn, noTapWhy, phoneTap, switchState } from "./flip.js";
 import { hubSettings, isOn, jarvisNameOf, settingCategories, settingUnset, settingWord, type Seen } from "./registry.js";
 
-export type SettingRow = { key: string; name: string; value: string; given: boolean; on: boolean; flip: string | null; say: string | null; tap: boolean; warning: string | null };
+export type SettingRow = { key: string; name: string; value: string; given: boolean; on: boolean; flip: string | null; say: string | null; tap: boolean; warning: string | null; why?: string };
 export type SettingGroup = { id: string; name: string; about: string; on: number; rows: SettingRow[] };
-export type SettingsPage = { flipping: Flipping; tapping: boolean; hub: { on: number; off: number; groups: SettingGroup[] }; jarvis: { on: number; off: number; ageMs: number; groups: SettingGroup[] } | null };
+export type SettingsPage = { flipping: Flipping; tapping: boolean; hub: { on: number; off: number; groups: SettingGroup[] }; jarvis: { on: number; off: number; ageMs: number; groups: SettingGroup[] } | null; jarvisSoon?: true };
 
 export const jarvisOtherGroup = { id: "other", name: "Everything else of his", about: "Switches of his that aren't in a group yet" };
 
-export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Features, jarvis: JarvisSwitchesView | null, taps = false): SettingsPage {
+export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Features, jarvis: JarvisSwitchesView | null, taps = false, soon = false): SettingsPage {
   const flipping = flippingOf(features);
   const tapping = taps && flipping === "on";
   const spoken = new Map<string, string>((Object.keys(switchKeys) as (keyof Features)[]).map((feature) => [switchKeys[feature], featureLabels[feature]]));
@@ -24,13 +24,14 @@ export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Fea
         const say = flipping === "on" && (on || choreSwitchesOn(entry.key)) ? (spoken.get(entry.key) ?? null) : null;
         const now = tapping ? switchState(entry.key, features, seen) : null;
         const tap = now === null ? null : phoneTap(entry.key, !now);
-        return { key: entry.key, name: entry.name, value, given, on, flip: say === null ? null : switchJobOf(entry.key, !on), say, tap: tap?.allowed === true, warning: tap?.allowed === true ? tap.warning : null };
+        const why = tapping ? noTapWhy(entry.key, features, seen) : null;
+        return { key: entry.key, name: entry.name, value, given, on, flip: say === null ? null : switchJobOf(entry.key, !on), say, tap: tap?.allowed === true, warning: tap?.allowed === true ? tap.warning : null, ...(why === null ? {} : { why }) };
       });
     return { ...category, on: rows.filter((row) => row.on).length, rows };
   });
   const all = groups.flatMap((group) => group.rows);
   const hub = { on: all.filter((row) => row.on).length, off: all.filter((row) => !row.on).length, groups };
-  if (jarvis === null) return { flipping, tapping, hub, jarvis: null };
+  if (jarvis === null) return { flipping, tapping, hub, jarvis: null, ...(soon ? { jarvisSoon: true as const } : {}) };
   const told = new Map(jarvis.switches);
   const placed = new Set<string>();
   const rowOf = (key: string): SettingRow => {

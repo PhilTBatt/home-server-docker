@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { hubDownSays } from "./settings-view.js";
-import { deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
+import { howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords } from "./switches-view.js";
 
 const row = (/** @type {Partial<import("./switches-view.js").SettingRow>} */ more = {}) => ({ key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null, ...more });
 const group = (/** @type {import("./switches-view.js").SettingRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The morning and reminders", on: rows.filter((one) => one.on).length, rows });
@@ -128,7 +128,7 @@ test("following a flip: waiting, running and a hub that's restarting all carry o
   assert.equal(flipStep({ kind: "odd", status: 500 }, 4_000).say, "The hub answered 500 when asked how it's going. Still checking.");
   assert.equal(flipStep({ kind: "stopped", why: "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?" }, 130_000).say, "It wasn't changed: the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?", "no full stop after a question mark");
   assert.deepEqual(flipStep({ kind: "unpicked" }, 120_000), { say: flipUnpickedSays, end: "stop", detail: "" }, "the hub dropped it: nothing ran");
-  assert.equal(flipUnpickedSays, "The server's runner didn't pick this up within 2 minutes, so nothing changed. At the desk, systemctl is-active \"home-hub-runner@$USER.path\" should print active.");
+  assert.equal(flipUnpickedSays, "The server's runner didn't pick this up within 2 minutes, so nothing changed. It may have been busy with another job, or couldn't tell whether the hub is locked down, so try again in a few minutes. If it keeps happening, at the desk systemctl is-active \"home-hub-runner@$USER.path\" should print active, and journalctl -u \"home-hub-runner@$USER\" says what the runner did.");
   assert.deepEqual(flipStep({ kind: "waiting" }, flipUnpickedMs), { say: flipUnpickedSays, end: "stop", detail: "" }, "still waiting after two and a half minutes: the runner refuses anything that old, so stop");
   assert.equal(flipUnpickedMs, 150_000);
   assert.deepEqual(flipStep({ kind: "waiting" }, flipUnpickedMs - 1), { say: `${flipAskedSays} ${flipSlowSays}`, end: "no", detail: "" });
@@ -293,12 +293,12 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   assert.match(script, /button\.addEventListener\("click", \(\) => mark\(row\)\);/, "a row's button marks; it never sends");
   assert.match(script, /  check = \{ state: "checking", answer: null, said: "" \};\n  render\(\);\n  const found = await runCheck\(asked, waiting\);\n  if \(mine !== checks\) return;\n  check = found;\n  render\(\);/, "Apply is off while the hub is asked, and an answer about an older list is dropped");
   assert.match(script, /  applyButton\.disabled = !canApply\(waiting\.length, check, gate\.busy\(\)\);/, "Apply can be pressed only when the check passed");
-  assert.match(script, /  bar\.hidden = waiting\.length === 0;\n  barSays\.textContent = barWords\(waiting, check, gate\.busy\(\), sameChanges\(changesOf\(waiting\), putBack\)\);/);
+  assert.match(script, /  bar\.hidden = waiting\.length === 0;\n  barSays\.textContent = barWords\(waiting, check, gate\.busy\(\), sameChanges\(changesOf\(waiting\), putBack\), keyNamer\(page\)\);/);
   assert.match(script, /  recheckButton\.hidden = check\.state !== "blocked" && check\.state !== "failed";/);
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(css, /\.switches-bar-buttons button\[hidden\] \{\n  display: none;\n\}/, "the page gives its buttons a display of their own, which would otherwise show one that's marked hidden");
   assert.match(script, /clearButton\.addEventListener\("click", \(\) => \{\n  if \(gate\.busy\(\) \|\| ask\.open\) return;\n  waiting = \[\];\n  status\(""\);\n  void recheck\(\);\n\}\);/);
-  assert.match(script, /const stuck = marked \? checkRowOf\(check, row\.key\) : null;\n            if \(stuck !== null\) words\.append\(made\("span", "switches-warning small", checkRowWords\(stuck, row\)\)\);/, "the warning goes under the row it's about");
+  assert.match(script, /const stuck = marked \? checkRowOf\(check, row\.key\) : null;\n            if \(stuck !== null\) words\.append\(made\("span", "switches-warning small", checkRowWords\(stuck, row, keyNamer\(page\)\)\)\);/, "the warning goes under the row it's about");
   assert.ok(script.includes(`function question() {
   if (ask.open || !canApply(waiting.length, check, gate.busy()) || !gate.ask(waiting)) return;
   const words = applyAsk(waiting);
@@ -512,4 +512,74 @@ test("Apply asks one question that lists every change with its warning, and a li
   const putBack = flipWith([[200, { id: "0123456789abcdef", job: "switches-apply" }], [200, { state: "done", exit: 70, output: ["x"] }]]);
   putBack.deps.read = async () => after({});
   assert.equal(await runFlip(putBack.deps, list), `None of the 3 changed. ${putBackSays}`);
+});
+
+test("the instructions are above the lists, and a row with no button says the hub's reason under its name, only on a page that can change anything", () => {
+  const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
+  const script = readFileSync(new URL("./switches.js", import.meta.url), "utf8");
+  assert.match(html, /<div id="switches-all" hidden>\n      <p id="switches-how" class="small"><\/p>\n      <label class="switches-search"/, "the instructions come first, above the search and every list");
+  assert.equal(html.match(/id="switches-how"/g)?.length, 1);
+  assert.ok(html.indexOf('id="switches-how"') < html.indexOf('id="switches-hub"') && html.indexOf('id="switches-how"') < html.indexOf('id="switches-jarvis"'));
+  assert.match(script, /\n  how\.textContent = howWords\(page\);\n/);
+  const tapping = { ...page(), tapping: true };
+  assert.deepEqual([howWords(tapping), howWords(page()), howWords({ ...page(), flipping: "off" }), howWords({ ...page(), flipping: "chores-off" })], [howTapSays, howAskSays, howDeskSays, howDeskSays]);
+  assert.match(howTapSays, /^Tap the switches you want, then Apply: nothing changes until you say yes/);
+  assert.ok(howTapSays.includes("A switch with no button says why under its name."));
+  assert.equal(howAskSays, "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server.", "with nothing tapped from the phone the words are as they were");
+  assert.equal(howDeskSays, "Switches are changed in their settings files on the server. Nothing on this page changes one.");
+  const why = "Desk only: changed in api/.env on the server.";
+  assert.equal(whyWords(tapping, row({ why })), why);
+  assert.equal(whyWords(tapping, row({ why, tap: true })), "", "a row with a button never also says it can't be changed");
+  assert.equal(whyWords(tapping, row()), "", "a hub from before this sends no reason, and the row is as it was");
+  assert.equal(whyWords(page(), row({ why })), "", "a page that changes nothing has no buttons to explain");
+  assert.equal(isSettingsPage({ ...page(), hub: { on: 1, off: 1, groups: [group([row({ why })])] } }), true);
+  for (const bad of ["", 5, null, "x".repeat(201)]) assert.equal(isSettingsPage({ ...page(), hub: { on: 1, off: 1, groups: [group([row({ why: /** @type {string} */ (bad) })])] } }), false, String(bad));
+  assert.match(script, /\n          const why = page === null \? "" : whyWords\(page, row\);\n          if \(why !== ""\) words\.append\(made\("span", "switches-why small", why\)\);\n/, "the reason goes in the row it's about, as text");
+  const api = readFileSync(new URL("../api/src/modules/settings/flip.ts", import.meta.url), "utf8");
+  const reasons = [...api.matchAll(/\nexport const noTap[A-Za-z]+ = "([^"]+)";/g)].map(([, words]) => words);
+  assert.equal(reasons.length, 5);
+  for (const words of reasons) assert.equal(isSettingsPage({ ...page(), hub: { on: 1, off: 1, groups: [group([row({ why: words })])] } }), true, `the page takes the hub's reason: ${words}`);
+});
+
+test("Jarvis's switches not sent yet: just after the hub starts the page says they're on their way, and otherwise what it always said", () => {
+  const none = { ...page(), jarvis: null };
+  assert.equal(jarvisCountWords(page()), "1 on, 0 off, as he last told the hub a minute ago.");
+  assert.equal(jarvisCountWords(none), jarvisNotToldSays);
+  assert.equal(jarvisNotToldSays, "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on.");
+  assert.equal(jarvisCountWords({ ...none, jarvisSoon: true }), jarvisSoonSays);
+  assert.equal(jarvisSoonSays, "Waiting for Jarvis to send them: the hub has only just started, and he does every few minutes.");
+  assert.equal(jarvisCountWords({ ...page(), jarvisSoon: true }), "1 on, 0 off, as he last told the hub a minute ago.", "what he's sent always wins");
+  assert.deepEqual([isSettingsPage({ ...none, jarvisSoon: true }), isSettingsPage({ ...none, jarvisSoon: false }), isSettingsPage({ ...none, jarvisSoon: "yes" })], [true, false, false]);
+  const api = readFileSync(new URL("../api/src/modules/settings/general.ts", import.meta.url), "utf8");
+  assert.ok(api.includes('export const jarvisTellsEvery = "every few minutes";') && jarvisSoonSays.includes("every few minutes"), "the phone's words and the hub's say the same wait");
+  assert.match(readFileSync(new URL("./switches.js", import.meta.url), "utf8"), /\n  jarvisCount\.textContent = jarvisCountWords\(page\);\n/);
+});
+
+test("the check's warnings name each setting in plain words with its key in brackets, and a setting with no plain name by its key", () => {
+  const named = keyNamer({ ...page(), hub: { on: 0, off: 3, groups: [group([row({ key: "TRAINS", name: "train times", on: false }), row({ key: "WALL", name: "the wall" })]), group([row({ key: "WALL_PREACT", name: "the wall's new drawing" })], "wall", "The wall")] } });
+  assert.deepEqual([named("TRAINS"), named("WALL_PREACT"), named("TRAINS_FROM"), named("JARVIS_EARS")], ["train times (TRAINS)", "the wall's new drawing (WALL_PREACT)", "TRAINS_FROM", "JARVIS_EARS"], "only the hub's own switches have a plain name here");
+  assert.equal(keyNamer(null)("TRAINS"), "TRAINS");
+  const found = (/** @type {Partial<import("./switches-view.js").CheckFound>} */ more = {}) => ({ missing: [], wrong: [], with: [], other: false, ...more });
+  const alerts = row({ key: "TRAIN_ALERTS", name: "morning train alerts to your phone", tap: true, on: false, value: "off" });
+  const sets = row({ key: "WALL_PAGE_SETS", name: "page sets and slideshows", tap: true, on: false, value: "off" });
+  assert.equal(checkRowWords(found({ missing: ["TRAINS_FROM"], with: ["TRAINS"] }), alerts, named), `Morning train alerts to your phone needs TRAINS_FROM set in api/.env first. It doesn't fit with train times (TRAINS) as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL", "WALL_PREACT"] }), sets, named), `Page sets and slideshows doesn't fit with the wall (WALL) and the wall's new drawing (WALL_PREACT) as they are now: change them together, or sort it out in api/.env first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ missing: ["WALL", "WALL_TOKEN"] }), sets, named), `Page sets and slideshows needs the wall (WALL) and WALL_TOKEN set in api/.env first. ${deskAfterSays}`, "what it needs is named the same way");
+  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL"] }), sets), `Page sets and slideshows doesn't fit with WALL as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays}`, "without the page's names it says the keys, as before");
+  assert.equal(generalWords(found({ wrong: ["TRAINS"], with: ["TRAINS_TO"] }), named), "Something else would stop the hub starting: look at train times (TRAINS) and TRAINS_TO in api/.env on the server first.");
+  const one = { state: /** @type {const} */ ("blocked"), answer: { ok: false, rows: [{ key: "TRAIN_ALERTS", ...found({ with: ["TRAINS"] }) }], general: found({ wrong: ["WALL"] }) }, said: "" };
+  assert.equal(barWords([alerts], one, false, false, named), `1 change waiting. Morning train alerts to your phone doesn't fit with train times (TRAINS) as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays} Or take it out. Something else would stop the hub starting: look at the wall (WALL) in api/.env on the server first.`, "the bar says the same names as the row");
+});
+
+test("the restart's words say the wait the runner really gives the hub, and an unpicked list names the runner's other reasons", () => {
+  const runner = readFileSync(new URL("../host/runner.sh", import.meta.url), "utf8");
+  const apply = runner.slice(runner.indexOf("\napply_job() {\n"));
+  const waits = [...apply.slice(0, apply.indexOf("\n}\n")).matchAll(/timeout --kill-after=15 (\d+) docker compose --ansi never up -d --no-deps --force-recreate --wait api/g)].map(([, seconds]) => Number(seconds));
+  assert.deepEqual(waits, [120, 120], "the restart with the changes, then the one after putting them back");
+  assert.equal(flipDownSays, `The hub is restarting: it's given ${waits[0] / 60} minutes to come back, and if it doesn't, its settings are put back. This page carries on by itself.`);
+  assert.ok(flipGiveUpMs > (waits[0] + waits[1] + 30) * 1000, "the page keeps checking for longer than both restarts can take");
+  assert.match(runner, /\n  unsure\)\n    say "the hub couldn't say it isn't locked down, so no chore runs and the requests are left as they are/, "the runner leaves a request alone while it can't tell about a lockdown");
+  assert.match(runner, /say "another run is going, so this one leaves the requests to it"/, "and while another run has the lock");
+  assert.match(flipUnpickedSays, /It may have been busy with another job, or couldn't tell whether the hub is locked down, so try again in a few minutes\./);
+  assert.match(flipUnpickedSays, /systemctl is-active "home-hub-runner@\$USER\.path" should print active, and journalctl -u "home-hub-runner@\$USER" says what the runner did\.$/);
 });

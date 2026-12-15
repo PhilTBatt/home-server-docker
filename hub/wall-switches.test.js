@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { blockBox, blockColumns, blockFit, categoriesOf, flipShownMs, howWords, howWordsByCategory, isSwitchboard, mostBlockRows, mostCategories, mostCategoryRows, mostSwitchRows, roomyRows, switchboardView } from "./wall-switches.js";
+import { byHandWords, mostPanelSwitches, panelBox, panelColumns, panelFit, panelRows, blockBox, blockColumns, blockFit, categoriesOf, flipShownMs, howWords, howWordsByCategory, isSwitchboard, mostBlockRows, mostCategories, mostCategoryRows, mostSwitchRows, roomyRows, switchboardView } from "./wall-switches.js";
 
 /** @returns {import("./wall-switches.js").Switchboard} */
 function board(reminders = false, jarvis = true) {
@@ -92,7 +92,8 @@ test("a group of up to 100 rows is read, Jarvis's included, and 101 isn't, the s
     assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows) }), true, `${good.groups[at].id}: 100`);
     assert.equal(isSwitchboard({ ...good, groups: groups(mostSwitchRows + 1) }), false, `${good.groups[at].id}: 101`);
   }
-  assert.equal(switchboardView({ ...good, groups: [good.groups[0], good.groups[1], { id: "jarvis", rows: rows(61) }] }, {}, 0).view.panels[1].rows.length, 61, "61 of his switches are drawn, where 60 was the most");
+  assert.equal(switchboardView({ ...good, groups: [good.groups[0], good.groups[1], { id: "jarvis", rows: rows(61) }] }, {}, 0).view.blocks?.at(-1)?.dots.length, undefined, "without categories there are no blocks");
+  assert.equal(switchboardView({ ...good, categories: [category("day", 3, 1)], groups: [good.groups[0], good.groups[1], { id: "jarvis", rows: rows(61) }] }, {}, 0).view.blocks?.at(-1)?.dots.length, 61, "61 of his switches are drawn, where 60 was the most");
   const api = readFileSync(new URL("../api/src/modules/wall/switchboard.ts", import.meta.url), "utf8");
   assert.equal(Number(/^export const mostJarvisSwitches = (\d+);$/m.exec(api)?.[1]), mostSwitchRows, "so the wall draws every switch the hub takes from him");
 });
@@ -119,7 +120,7 @@ function manyCategories(count) {
 test("without categories the page is read and drawn exactly as it was", () => {
   const plain = switchboardView(board(), {}, 0);
   assert.deepEqual(Object.keys(plain.view), ["panels", "how", "said"]);
-  assert.deepEqual([plain.view.said, plain.view.how], ["Every switch, and whether it's on", howWords("on")]);
+  assert.deepEqual([plain.view.said, plain.view.how], ["Every switch, and whether it's on", howWords("on", 1)]);
   assert.deepEqual(Object.keys(plain.seen), ["ALERTS", "REMINDERS", "LOGIN_GUARD", "JARVIS_VOICE", "JARVIS_GUEST"]);
   const withThem = switchboardView({ ...board(), categories: [category("day", 3, 1)] }, {}, 0);
   assert.deepEqual(withThem.view.panels, plain.view.panels, "the two panels are still worked out the same");
@@ -369,9 +370,56 @@ test("the wall draws the blocks only when the view has them, with textContent on
   assert.match(drawing, /box\.classList\.toggle\("cats", blocks !== undefined\);/);
   assert.match(drawing, /if \(blocks !== undefined\) \{/);
   assert.equal(/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(drawing), false);
-  assert.equal(drawing.split(".textContent = ").length - 1, 10);
+  assert.equal(drawing.split(".textContent = ").length - 1, 11);
   assert.match(drawing, /if \(box\.dataset\.shown === key && Date\.now\(\) < switchesSettleAt\) return true;/);
   assert.match(drawing, /switchesSettleAt = blocks\?\.some\(\(block\) => block\.dots\.some\(\(dot\) => dot\.flipped\)\) === true \? Date\.now\(\) \+ flipShownMs : Infinity;/);
   assert.match(page, /\nlet switchesSettleAt = Infinity;\n/);
   assert.equal(/p-\$\{block|`sw-cat \$\{block\.(id|title)/.test(drawing), false, "nothing the hub sent becomes a class name");
+});
+
+test("a panel with more switches than fit shows the first of them and says how many more there are and how many of those are on, and the words at the top stop saying every switch", () => {
+  /** @type {(count: number) => import("./wall-switches.js").SwitchRow[]} */
+  const rows = (count) => Array.from({ length: count }, (_, i) => ({ key: `JARVIS_SWITCH_${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`, label: "a switch", on: i % 3 !== 0, value: i % 3 !== 0 ? "on" : "off", flip: null }));
+  /** @type {(count: number) => import("./wall-switches.js").SwitchboardView} */
+  const viewOf = (count) => switchboardView({ ...board(), groups: [board().groups[0], board().groups[1], { id: "jarvis", rows: rows(count) }] }, {}, 0).view;
+  assert.deepEqual([panelColumns, panelRows, mostPanelSwitches], [3, 13, 39]);
+  const fits = viewOf(mostPanelSwitches);
+  assert.deepEqual([fits.panels[1].rows.length, fits.panels[1].more, fits.said], [39, "", "Every switch, and whether it's on"], "exactly a panel's worth is drawn whole, with nothing said");
+  const over = viewOf(mostPanelSwitches + 1);
+  assert.deepEqual([over.panels[1].rows.length, over.panels[1].more, over.panels[1].count], [38, "and 2 more, 1 on", "26 of 40 on"], "one too many: the last place says what's left, so the rows and that line still fill the panel exactly");
+  assert.equal(over.said, "As many switches as fit, and whether each is on");
+  const most = viewOf(mostSwitchRows);
+  assert.deepEqual([most.panels[1].rows.length, most.panels[1].more, most.panels[1].count], [38, "and 62 more, 41 on", "66 of 100 on"], "the count at the top is always of all of them");
+  assert.equal(most.panels[1].rows.length + 1, mostPanelSwitches);
+  assert.deepEqual(most.panels[1].rows.map((row) => row.key), rows(38).map((row) => row.key), "the first ones he sent, in his order");
+  assert.deepEqual([most.panels[0].more, most.panels[0].rows.length], ["", 3], "the hub's panel is fitted the same way, and has room");
+  const hubOver = switchboardView({ ...board(), groups: [{ id: "hub", rows: rows(38).map((row) => ({ ...row, key: row.key.replace("JARVIS_", "HUB_") })) }, { id: "hand", rows: [board().groups[1].rows[0], { key: "DEALS_AI", label: "AI deal checks", on: false, value: "off", flip: null }] }, board().groups[2]] }, {}, 0).view;
+  assert.deepEqual([hubOver.panels[0].rows.length, hubOver.panels[0].more], [38, "and 2 more, 1 on"]);
+  assert.equal(Object.keys(switchboardView({ ...board(), groups: [board().groups[0], board().groups[1], { id: "jarvis", rows: rows(100) }] }, {}, 0).seen).length, 103, "a switch that isn't drawn is still remembered, so it doesn't flash when it comes into view");
+  assert.deepEqual(panelFit([]), { rows: [], more: "" });
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  /** @type {(selector: string) => string} */
+  const rule = (selector) => css.split(`\n${selector} {\n`)[1]?.split("\n}")[0] ?? "";
+  assert.equal(panelBox.height, 720 - Number(/top: (\d+)px;/.exec(rule(".sw-panels"))?.[1]) - Number(/bottom: (\d+)px;/.exec(rule(".sw-panels"))?.[1]));
+  assert.match(rule(".sw-panel"), new RegExp(`border: ${panelBox.edge}px solid [^;]+;\\n  border-radius: 16px;\\n  padding: ${panelBox.pad}px 19px;[^]*\\n  gap: ${panelBox.after}px;\\n  overflow: hidden;`));
+  assert.match(rule(".sw-head"), new RegExp(`\\n  height: ${panelBox.head}px;`));
+  assert.match(rule(".sw-row"), new RegExp(`\\n  height: ${panelBox.row}px;`));
+  assert.match(rule(".sw-grid"), new RegExp(`grid-template-columns: repeat\\(${panelColumns}, minmax\\(0, 1fr\\)\\);\\n  gap: ${panelBox.rowGap}px 16px;`));
+  const room = panelBox.height - 2 * (panelBox.pad + panelBox.edge) - panelBox.head - panelBox.after;
+  assert.ok(panelRows * (panelBox.row + panelBox.rowGap) - panelBox.rowGap <= room && (panelRows + 1) * (panelBox.row + panelBox.rowGap) - panelBox.rowGap > room, "as many whole rows as the panel has room for, and not one more");
+  const page = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(page, /\n      if \(panel\.more !== ""\) \{\n        const rest = made\("div", "sw-row sw-rest"\);\n        rest\.textContent = panel\.more;\n        grid\.append\(rest\);\n      \}\n/, "what's left is said in the grid's last place, as text");
+});
+
+test("the words at the bottom count the switches marked by hand from the page's own list", () => {
+  assert.deepEqual([byHandWords(0), byHandWords(1), byHandWords(2), byHandWords(3), byHandWords(12)], ["", ", and the one marked by hand is never flipped for you", ", and the two marked by hand are never flipped for you", ", and the three marked by hand are never flipped for you", ", and the 12 marked by hand are never flipped for you"]);
+  assert.match(howWords("on", 3), /Jarvis's own switches change in jarvis\/\.env, and the three marked by hand are never flipped for you\.$/);
+  assert.match(howWords("on"), /Jarvis's own switches change in jarvis\/\.env\.$/, "with none marked by hand it says nothing about them");
+  assert.equal(switchboardView(board(), {}, 0).view.how, howWords("on", 1));
+  const three = { ...board(), groups: [board().groups[0], { id: "hand", rows: [board().groups[1].rows[0], { key: "DEALS_AI", label: "AI deal checks", on: false, value: "off", flip: null }, { key: "LOGIN_SESSIONS", label: "a login per device", on: false, value: "off", flip: null }] }, board().groups[2]] };
+  assert.equal(switchboardView(three, {}, 0).view.how, howWords("on", 3));
+  assert.match(switchboardView(three, {}, 0).view.how, /the three marked by hand/);
+  const api = readFileSync(new URL("../api/src/modules/wall/switchboard.ts", import.meta.url), "utf8");
+  const hand = api.slice(api.indexOf("const hand: SwitchRow[] = ["), api.indexOf("const jarvisRows"));
+  assert.equal(hand.split("{ key: ").length - 1, 3, "the hub sends three by hand today, which is what the wall then says");
 });

@@ -1200,6 +1200,11 @@ function showSwitches(open, now) {
           return line;
         }),
       );
+      if (panel.more !== "") {
+        const rest = made("div", "sw-row sw-rest");
+        rest.textContent = panel.more;
+        grid.append(rest);
+      }
       one.append(grid);
       return one;
     }),
