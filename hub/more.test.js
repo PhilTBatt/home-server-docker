@@ -1,0 +1,171 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { houseLine } from "./home-devices.js";
+import { iconNames } from "./icons.js";
+import { securityLine } from "./lockdown-card.js";
+import { featuresOf, fixture, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
+import { healthFace, newRing, ringColour, worstFirst } from "./ring.js";
+import { pages } from "./sections.js";
+import { updatesLine } from "./updates-card.js";
+
+/**
+ * @param {Awaited<ReturnType<typeof openPage>>} page
+ * @param {string} place
+ * @returns {Record<string, string>}
+ */
+function doors(page, place) {
+  return Object.fromEntries(page.page.querySelectorAll(`[data-doors="${place}"] [data-page]`).filter(page.shown).map((/** @type {any} */ one) => [one.querySelector(".door-name").textContent, one.querySelector(".door-line").textContent]));
+}
+
+test("the ring's words come from what's been read: how many are fine, the worst one's name, and the backup, disk and alerts only once they're known", () => {
+  const ring = newRing();
+  assert.deepEqual(healthFace(ring), { title: "Checking", count: "-", line: "", look: false });
+  const good = { ...ring, services: /** @type {const} */ ("ok"), backup: /** @type {const} */ ("ok"), alerts: /** @type {const} */ ("ok"), fine: 18, counted: 18, backupAt: "03:05", diskFree: 65, alertsUp: 0 };
+  assert.deepEqual(healthFace(good), { title: "All good", count: "18/18", line: "Backup 03:05 · 65% disk free · no alerts", look: false });
+  assert.deepEqual(healthFace({ ...good, services: "problem", worst: "Jellyfin", fine: 17, alerts: "problem", alertsUp: 1 }), { title: "Needs a look: Jellyfin", count: "17/18", line: "Backup 03:05 · 65% disk free · 1 alert", look: true });
+  assert.equal(healthFace({ ...good, backup: "problem" }).title, "The backup failed");
+  assert.equal(healthFace({ ...good, backup: "problem" }).line, "Backup failed 03:05 · 65% disk free · no alerts");
+  assert.equal(healthFace({ ...good, alerts: "problem", alertsUp: 2 }).title, "An alert is up");
+  assert.equal(healthFace({ ...good, backup: "unknown", backupAt: null }).title, "Checking", "one it can't read isn't all good");
+  assert.deepEqual(["services", "backup"].map((part) => ringColour({ ...good, services: "problem" }, /** @type {"services" | "backup"} */ (part))), ["#FF9F5A", "#8FA8FF"]);
+});
+
+test("the services are listed problems first, then what needs a look, then the rest as the doctor gave them, without what's switched off", () => {
+  const checks = /** @type {{ name: string, state: "ok" | "warn" | "problem" | "off" }[]} */ ([{ name: "Caddy", state: "ok" }, { name: "Lab", state: "off" }, { name: "Jellyfin", state: "warn" }, { name: "API", state: "ok" }, { name: "Disk", state: "problem" }]);
+  assert.deepEqual(worstFirst(checks).map((one) => one.name), ["Disk", "Jellyfin", "Caddy", "API"]);
+});
+
+test("the rows' lines say what the hub said, and what needs doing stands out", () => {
+  assert.deepEqual(securityLine({ locked: false, logins: 3 }), { text: "Not locked down · 3 logins", look: false });
+  assert.deepEqual(securityLine({ locked: true, logins: 1 }), { text: "Locked down · 1 login", look: true });
+  assert.deepEqual(securityLine({ locked: null, logins: 2 }), { text: "2 logins", look: false });
+  assert.equal(securityLine({ locked: null, logins: null }), null);
+  const updates = fixture("updates-card", "fixture");
+  assert.deepEqual(updatesLine({ ...updates, newer: 1 }), { text: "1 container waiting", look: true });
+  assert.deepEqual(updatesLine({ ...updates, newer: 2 }), { text: "2 containers waiting", look: true });
+  assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "ok" } }), { text: "Nothing newer", look: false });
+  assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "failed" } }), { text: "The last check failed", look: true });
+  assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "never" } }), { text: "Not checked yet", look: false });
+  const devices = fixture("home-devices", "page");
+  assert.equal(houseLine({ ...devices, counts: { ...devices.counts, online: 14, newToday: 1 } }).text, "14 devices here · 1 new today");
+  assert.equal(houseLine({ ...devices, counts: { ...devices.counts, online: 1, newToday: 0 } }).text, "1 device here");
+});
+
+test("every page behind a tile or a row has an icon that's been drawn and a colour the style sheet has", () => {
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  for (const page of pages.filter((one) => one.place !== "tab")) {
+    assert.ok(iconNames.includes(page.icon), `${page.id}: ${page.icon}`);
+    assert.ok(style.includes(`\n.tone-${page.tone} {\n`), `${page.id}: ${page.tone}`);
+    assert.ok(page.about !== "", page.id);
+  }
+});
+
+test("More is the ring with every service under it, problems first, then your things, the server's rows and the settings, with live lines", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.click("tab-button-more");
+  assert.deepEqual([page.text("health-title"), page.text("health-line")], ["Needs a look: Jellyfin", "Backup 03:05 · 65% disk free · 1 alert"]);
+  assert.equal(page.byId("health-ring").querySelector("text").textContent, "17/18");
+  const services = page.byId("health-services").children.map((/** @type {any} */ one) => [one.textContent, one.className]);
+  assert.deepEqual(services.slice(0, 2), [["Jellyfin", "service service-warn"], ["Caddy", "service service-ok"]]);
+  assert.equal(services.length, 18);
+  assert.deepEqual(Object.keys(doors(page, "things")), ["Deals", "Projects", "Lab notebook", "Parts drawer"]);
+  const server = doors(page, "server");
+  assert.deepEqual(Object.keys(server), ["Health", "Around the house", "Security", "Updates"]);
+  assert.match(server["Around the house"], /^\d+ devices? here/);
+  assert.equal(server.Security, "Not locked down · 2 logins");
+  assert.equal(server.Updates, "2 containers waiting");
+  assert.deepEqual(Object.keys(doors(page, "settings")), ["Switches and settings"]);
+  await page.click("health-card");
+  assert.equal(page.shown("page-health"), true);
+});
+
+test("a row is there exactly when one of its cards is on: Health, Security and the settings always, and your things' heading goes with its last tile", async () => {
+  const of = async (/** @type {Record<string, boolean>} */ features, replies = pageReplies()) => {
+    const page = await openPage({ features, replies });
+    await page.click("tab-button-more");
+    return { page, rows: Object.keys({ ...doors(page, "things"), ...doors(page, "server"), ...doors(page, "settings") }) };
+  };
+  const none = await of({});
+  assert.deepEqual(none.rows, ["Health", "Security", "Switches and settings"]);
+  assert.equal(none.page.shown("your-things"), false);
+  for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["watchers", "Deals"], ["projects", "Projects"], ["labNotebook", "Lab notebook"], ["parts", "Parts drawer"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
+    const on = await of({ [flag]: true });
+    assert.deepEqual(on.rows.filter((one) => !none.rows.includes(one)), [name], flag);
+  }
+  const { "/api/lockdown": _off, ...unlocked } = pageReplies();
+  assert.deepEqual((await of({}, unlocked)).rows, ["Health", "Switches and settings"], "with the lockdown's routes off and nothing else on, Security goes");
+  const knows = await of({ privacy: true }, unlocked);
+  assert.ok(knows.rows.includes("Security"), "its one row is still reached through it");
+  await knows.page.open("privacy");
+  assert.equal(knows.page.shown("privacy"), true);
+  await knows.page.back();
+  assert.equal(knows.page.shown("page-security"), true);
+});
+
+test("Around the house is named by the views that are on until the hub has counted the devices, and goes back to that when it can't", async () => {
+  const page = await openPage({ features: { devices: true, houseMap: true }, replies: { ...pageReplies(), "/api/devices": offline } });
+  await page.click("tab-button-more");
+  assert.equal(doors(page, "server")["Around the house"], "Devices · House map");
+  page.replies["/api/devices"] = pageReplies()["/api/devices"];
+  await page.pass(31_000);
+  assert.match(doors(page, "server")["Around the house"], /here/);
+  for (const bad of [() => replied(500, { error: "starting" }), offline]) {
+    page.replies["/api/devices"] = bad;
+    await page.pass(61_000);
+    assert.equal(doors(page, "server")["Around the house"], "Devices \u00b7 House map");
+    page.replies["/api/devices"] = pageReplies()["/api/devices"];
+    await page.pass(61_000);
+    assert.match(doors(page, "server")["Around the house"], /here/);
+  }
+});
+
+test("locking down shows on More's row without waiting for the next refresh", async () => {
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "POST /api/lockdown": { ...fixture("lockdown-card", "open"), locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone" } } });
+  await page.open("security");
+  await page.click("lockdown-lock");
+  if (page.shown("lockdown-lock-yes")) await page.click("lockdown-lock-yes");
+  await page.back();
+  const row = page.page.querySelector('[data-page="security"] .door-line');
+  assert.match(row.textContent, /^Locked down/);
+  assert.equal(row.classList.contains("look"), true);
+});
+
+test("Health shows what needs a look with what to try, and folds the fine and the switched-off away with their counts", async () => {
+  const page = await openPage({ features: featuresOf("most"), replies: pageReplies() });
+  await page.open("health");
+  assert.deepEqual(page.byId("doctor-checks").children.map((/** @type {any} */ one) => one.children.map((/** @type {any} */ part) => part.textContent)), [["Look at: Jellyfin", "Transcode folder is 23 GB.", "Try: Clear old transcodes in Jellyfin's dashboard."]]);
+  assert.deepEqual(["doctor-fine-count", "doctor-off-count"].map(page.text), ["Fine: 17", "Switched off: 4"]);
+  assert.equal(page.byId("doctor-fine").open, false);
+  assert.match(page.text("doctor-fine-all"), /^Caddy, AdGuard, .*Disk\.$/);
+  page.replies["/api/system/doctor"] = offline;
+  await page.pass(61_000);
+  assert.equal(page.text("doctor-summary"), "Couldn't reach the API.");
+  assert.deepEqual(["doctor-fine", "doctor-off", "health-services"].map((id) => page.byId(id).hidden), [true, true, true], "no old list is left standing");
+});
+
+test("a device's own page is a level of its own: back goes to the list, and so does leaving for another view or tab", async () => {
+  const page = await openPage({ features: { devices: true, devicesR9: true, houseMap: true }, replies: pageReplies() });
+  await page.open("house");
+  const row = () => page.byId("home-devices-app").querySelector(".dva-row");
+  assert.ok(row());
+  const at = page.view.history.at;
+  for (const way of ["back", "button", "view", "tab"]) {
+    await page.click(row());
+    assert.equal(row(), null, "the device's page");
+    assert.equal(page.view.history.at, at + 1);
+    if (way === "back") await page.back();
+    if (way === "button") await page.click(page.byId("home-devices-app").querySelector(".dva-back"));
+    if (way === "view") await page.click(page.page.querySelector('#segments-house [data-view="map"]'));
+    if (way === "tab") await page.click("tab-button-home");
+    await page.pass(5);
+    if (way === "back" || way === "button") assert.deepEqual([row() !== null, page.view.history.at], [true, at], way);
+    if (way === "view") assert.deepEqual([page.shown("house-map"), page.view.history.at], [true, at]);
+    if (way === "tab") assert.deepEqual([page.shown("page-home"), page.view.history.at], [true, 0]);
+    await page.open("house/devices");
+    assert.ok(row(), way);
+    assert.equal(page.view.history.at, at, way);
+  }
+});

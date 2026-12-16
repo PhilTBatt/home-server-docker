@@ -229,6 +229,26 @@ export async function openPage(options = {}) {
     }
     return found.isConnected;
   };
+  /** @param {string} where */
+  async function open(where) {
+    const [id, view] = where.split("/");
+    const button = page.getElementById(`tab-button-${id}`);
+    if (button !== null) button.click();
+    else {
+      const door = page.querySelector(`[data-page="${id}"]`);
+      const from = door?.closest(".tab")?.id.replace("page-", "");
+      if (door === null || from === undefined) throw new Error(`no tile or row opens ${id}`);
+      if (!shown(door)) await open(from);
+      page.querySelector(`[data-page="${id}"]`)?.click();
+    }
+    await pass(5);
+    if (view === undefined) return;
+    const segment = page.querySelector(`#segments-${id} [data-view="${view}"]`);
+    if (segment !== null) segment.click();
+    else if (page.getElementById(`view-${id}-${view}`)?.hasAttribute("hidden") !== false) throw new Error(`no way to ${where}`);
+    await settle();
+  }
+
   return {
     page,
     view,
@@ -252,48 +272,21 @@ export async function openPage(options = {}) {
       for (const box of away) box.toggleAttribute("hidden", true);
       return is;
     },
-    async open(/** @type {string} */ where) {
-      const [id, view] = where.split("/");
-      const button = page.getElementById(`tab-button-${id}`);
-      if (button !== null) button.click();
-      else {
-        page.getElementById("tab-button-home")?.click();
-        await pass(5);
-        const tile = page.querySelector(`.section-tile[data-page="${id}"]`);
-        if (tile === null) throw new Error(`no tile opens ${id}`);
-        tile.click();
-      }
-      await pass(5);
-      if (view === undefined) return;
-      const segment = page.querySelector(`#segments-${id} [data-view="${view}"]`);
-      if (segment !== null) segment.click();
-      else if (page.getElementById(`view-${id}-${view}`)?.hasAttribute("hidden") !== false) throw new Error(`no way to ${where}`);
-      await settle();
-    },
+    open,
     async tour(/** @type {(where: string) => unknown} */ visit) {
       const look = async (/** @type {string} */ id) => {
+        await open(id);
         const box = page.getElementById(`segments-${id}`);
         const segments = box === null || !shown(box) ? [] : box.children.map((one) => one.dataset.view);
         if (segments.length === 0) await visit(id);
         for (const view of segments) {
-          page.querySelector(`#segments-${id} [data-view="${view}"]`)?.click();
-          await settle();
+          await open(`${id}/${view}`);
           await visit(`${id}/${view}`);
         }
+        await open(id);
+        for (const door of page.querySelectorAll(`#page-${id} [data-page]`).filter(shown).map((one) => one.dataset.page ?? "")) await look(door);
       };
-      for (const tab of page.querySelectorAll(".tabs [data-tab]").map((one) => one.dataset.tab ?? "")) {
-        page.getElementById(`tab-button-${tab}`)?.click();
-        await pass(5);
-        await look(tab);
-        const here = page.querySelector(`#page-${tab}`);
-        for (const id of (here?.querySelectorAll("[data-page]") ?? []).map((one) => one.dataset.page ?? "")) {
-          page.getElementById(`tab-button-${tab}`)?.click();
-          await pass(5);
-          here?.querySelector(`[data-page="${id}"]`)?.click();
-          await pass(5);
-          await look(id);
-        }
-      }
+      for (const tab of page.querySelectorAll(".tabs [data-tab]").map((one) => one.dataset.tab ?? "")) await look(tab);
     },
     async back() {
       view.history.back();

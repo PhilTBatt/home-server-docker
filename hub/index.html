@@ -422,55 +422,7 @@
           </div>
         </section>
 
-        <section id="parts-card" class="card" aria-labelledby="parts-heading" hidden>
-          <h2 id="parts-heading" class="card-label">Parts drawer</h2>
-          <p id="parts-summary" class="small">Loading...</p>
-          <div class="pair parts-actions">
-            <button id="parts-scan" type="button" hidden>Scan a barcode</button>
-            <button id="parts-stop" type="button" hidden>Stop scanning</button>
-            <button id="parts-new" type="button">Add by hand</button>
-          </div>
-          <video id="parts-camera" class="parts-camera" muted playsinline hidden></video>
-          <form id="parts-find" class="parts-find">
-            <label for="parts-code">Code on the part or its bag</label>
-            <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
-            <button type="submit">Look up</button>
-          </form>
-          <form id="parts-form" class="parts-form" hidden>
-            <h3 id="parts-form-title" class="parts-form-title">New part</h3>
-            <label for="parts-name">Name</label>
-            <input id="parts-name" maxlength="40" autocomplete="off" required>
-            <label for="parts-form-code">Code (empty for none)</label>
-            <input id="parts-form-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <div class="parts-pair">
-              <div>
-                <label for="parts-count">How many</label>
-                <input id="parts-count" type="number" min="0" max="99999" step="1" inputmode="numeric">
-              </div>
-              <div>
-                <label for="parts-want">Keep at least</label>
-                <input id="parts-want" type="number" min="1" max="99999" step="1" inputmode="numeric">
-              </div>
-            </div>
-            <label for="parts-place">Where it's kept</label>
-            <input id="parts-place" maxlength="20" autocomplete="off">
-            <label for="parts-words">Deal words while it's missing (empty for none)</label>
-            <input id="parts-words" maxlength="100" autocomplete="off" autocapitalize="off">
-            <label for="parts-most">Top price in pounds</label>
-            <input id="parts-most" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal">
-            <div class="projector-buttons">
-              <button id="parts-save" type="submit">Add to the drawer</button>
-              <button id="parts-cancel" type="button">Cancel</button>
-            </div>
-            <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
-          </form>
-          <label for="parts-filter">Find in the list</label>
-          <input id="parts-filter" type="search" autocomplete="off">
-          <ul id="parts-list" class="parts-list"></ul>
-          <p id="parts-status" class="small" aria-live="polite"></p>
-        </section>
-
-        <div id="section-tiles" class="section-tiles"></div>
+        <div class="section-tiles" data-doors="home"></div>
       </div>
 
       <div id="page-media" class="tab" hidden>
@@ -589,112 +541,29 @@
 
       <div id="page-more" class="tab" hidden>
         <h1>More</h1>
-        <section id="lockdown-card" class="card" aria-labelledby="lockdown-heading" hidden>
-          <h2 id="lockdown-heading">Lockdown</h2>
-          <p id="lockdown-text" aria-live="polite">Loading...</p>
-          <button id="lockdown-lock" type="button" hidden>Lock down now</button>
-          <div id="lockdown-ask" role="group" aria-labelledby="lockdown-ask-text" hidden>
-            <p id="lockdown-ask-text">Lock everything down?</p>
-            <div class="pair">
-              <button id="lockdown-lock-yes" type="button">Yes, lock down</button>
-              <button id="lockdown-lock-cancel" type="button">Cancel</button>
-            </div>
-          </div>
-          <button id="lockdown-undo" type="button" hidden>Undo lockdown</button>
-          <div id="lockdown-sure" hidden>
-            <label for="lockdown-pin">Undo PIN</label>
-            <input id="lockdown-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
-            <div class="pair">
-              <button id="lockdown-yes" type="button">Yes, undo it</button>
-              <button id="lockdown-keep" type="button">Keep it locked</button>
-            </div>
-          </div>
-          <form id="lockdown-pin-form" hidden>
-            <div id="lockdown-old" hidden>
-              <label for="lockdown-old-pin">Current undo PIN</label>
-              <input id="lockdown-old-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
-            </div>
-            <label for="lockdown-new-pin">New undo PIN (6 to 12 digits)</label>
-            <input id="lockdown-new-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
-            <button id="lockdown-save-pin" type="submit">Set undo PIN</button>
-          </form>
-        </section>
-        <section id="doctor-card" class="card">
-          <h2>Is everything OK?</h2>
-          <p id="doctor-summary">Loading...</p>
-          <ul id="doctor-checks"></ul>
-        </section>
-        <section id="explain-card" class="card" hidden>
-          <h2>Explain this problem</h2>
-          <p id="explain-text" aria-live="polite">Loading...</p>
-          <p id="explain-when" class="small"></p>
-          <button id="explain-ask" type="button">Ask Claude</button>
-        </section>
-        <section id="alerts-card" class="card">
-          <h2>Alerts</h2>
-          <ul id="alerts">
-            <li>Loading...</li>
-          </ul>
-        </section>
-        <section id="status-card" class="card">
-          <h2>Server</h2>
-          <p id="server">Loading...</p>
-        </section>
-        <section id="backup-card" class="card">
-          <h2>Backups</h2>
-          <p id="backup">Loading...</p>
-        </section>
-        <section id="wifi-card" class="card">
-          <h2>Wi-Fi</h2>
-          <p id="wifi">Loading...</p>
-        </section>
-        <section id="home-devices" class="card" aria-labelledby="home-devices-heading" hidden>
-          <h2 id="home-devices-heading">Every device</h2>
-          <p id="home-devices-summary" class="small"></p>
-          <ul id="home-devices-list" class="home-devices"></ul>
-          <div id="home-devices-app" class="dva" hidden></div>
-          <p id="home-devices-status" class="small" aria-live="polite"></p>
-        </section>
-        <section id="home-explorer" class="card" aria-labelledby="home-explorer-heading" hidden>
-          <h2 id="home-explorer-heading">What's out there?</h2>
-          <p id="home-explorer-summary" class="small"></p>
-          <ul id="home-explorer-list" class="home-explorer"></ul>
-          <p class="small">Read-only: the hub only asks the questions devices answer anyway, once an hour. It never logs in, sends commands or checks ports.</p>
-        </section>
-        <section id="house-map" class="card" aria-labelledby="house-map-heading" hidden>
-          <h2 id="house-map-heading">House map</h2>
-          <p id="house-map-summary" class="small"></p>
-          <div class="hc-tools" role="group" aria-label="What to do on the map">
-            <button id="house-map-rooms-mode" type="button" aria-pressed="false">Draw rooms</button>
-            <button id="house-map-devices-mode" type="button" aria-pressed="true">Place devices</button>
-          </div>
-          <div id="house-map-plan" class="hc-plan"></div>
-          <form id="house-map-room-form" class="hc-room-form" hidden>
-            <input id="house-map-room-name" placeholder="Room name, like Lounge" aria-label="Room name" autocomplete="off">
-            <button type="submit">Save room</button>
-            <button id="house-map-room-delete" type="button" class="plain">Delete room</button>
-            <button id="house-map-room-cancel" type="button" class="plain">Cancel</button>
-          </form>
-          <button id="house-map-take-off" type="button" class="plain" hidden>Take it off the map</button>
-          <p id="house-map-help" class="small"></p>
-          <ul id="house-map-tray" class="hc-tray"></ul>
-          <p id="house-map-status" class="small" aria-live="polite"></p>
-          <p class="small">Home or away only: the map never says which room anyone is in.</p>
-        </section>
-        <section id="room-twin-card" class="card" aria-labelledby="room-twin-heading" hidden>
-          <h2 id="room-twin-heading">Room in 3D</h2>
-          <p class="small">Your room built from your measurements: move furniture and devices, aim the projector and try layouts before moving anything.</p>
-          <p><a href="room.html">Open the room in 3D</a></p>
-        </section>
-        <div id="expiry" class="card" hidden>
-          <h2>Expiring</h2>
-          <ul id="expiry-list"></ul>
+        <button id="health-card" class="card health-card" type="button">
+          <span class="health-top">
+            <span id="health-ring" class="health-ring"></span>
+            <span class="row-words"><span id="health-title" class="door-name">Checking</span><span id="health-line" class="row-sub"></span></span>
+          </span>
+          <span id="health-services" class="health-services" hidden></span>
+        </button>
+        <div id="your-things" class="doors-group" hidden>
+          <h2 class="quiet-label">Your things</h2>
+          <div class="section-tiles" data-doors="things"></div>
         </div>
+        <div class="doors-group">
+          <h2 class="quiet-label">Server</h2>
+          <div class="rows" data-doors="server"></div>
+        </div>
+        <div class="rows" data-doors="settings"></div>
+
         <div id="catch-up" class="card" hidden>
           <h2>Where was I?</h2>
           <p id="catch-up-summary">Loading...</p>
           <ul id="catch-up-repos"></ul>
         </div>
+
         <section id="pair-screen" class="card" hidden>
           <h2>Pair a screen</h2>
           <p>Type the code the wall shows, to let that screen show the wall. It can only show the wall.</p>
@@ -710,34 +579,6 @@
           </form>
           <p id="pair-status" aria-live="polite"></p>
         </section>
-        <section id="devices" class="card" aria-labelledby="devices-heading" hidden>
-          <h2 id="devices-heading">Devices logged in</h2>
-          <ul id="devices-list" class="devices"></ul>
-          <button id="devices-others" type="button" hidden>Log out the other devices</button>
-          <p id="devices-status" class="small" aria-live="polite"></p>
-        </section>
-        <section id="image-updates" class="card" aria-labelledby="image-updates-heading" hidden>
-          <h2 id="image-updates-heading">Container updates</h2>
-          <p class="updates-summary">Loading...</p>
-          <ul class="updates-list devices"></ul>
-          <p class="updates-rest small"></p>
-          <p class="updates-status small" aria-live="polite"></p>
-        </section>
-        <section id="privacy" class="card" aria-labelledby="privacy-heading" hidden>
-          <h2 id="privacy-heading">What the hub knows about me</h2>
-          <p class="privacy-summary">Loading...</p>
-          <ul class="privacy-list"></ul>
-          <p class="privacy-status small" aria-live="polite"></p>
-        </section>
-        <section id="switches-card" class="card">
-          <h2>Switches</h2>
-          <p id="switches">Loading...</p>
-          <p id="switches-link" hidden><a class="sign-in-link" href="switches.html">Every switch, in categories</a></p>
-          <p id="settings-link" hidden><a class="sign-in-link" href="settings.html">Settings: sound, your day and keys</a></p>
-          <p id="page-review-link" hidden><a class="sign-in-link" href="page-review.html">Page review: sort the wall's pages</a></p>
-        </section>
-        <button id="logout" class="plain" type="button">Log out</button>
-        <p id="logout-status" class="small" aria-live="polite"></p>
       </div>
 
       <div id="page-travel" class="tab" hidden>
@@ -1077,6 +918,262 @@
           </section>
           <div id="notebook-timeline" class="nb-timeline"></div>
         </div>
+      </div>
+
+      <div id="page-parts" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Parts drawer</h1>
+        </header>
+        <section id="parts-card" class="card" aria-labelledby="parts-heading" hidden>
+          <h2 id="parts-heading" class="card-label">Parts drawer</h2>
+          <p id="parts-summary" class="small">Loading...</p>
+          <div class="pair parts-actions">
+            <button id="parts-scan" type="button" hidden>Scan a barcode</button>
+            <button id="parts-stop" type="button" hidden>Stop scanning</button>
+            <button id="parts-new" type="button">Add by hand</button>
+          </div>
+          <video id="parts-camera" class="parts-camera" muted playsinline hidden></video>
+          <form id="parts-find" class="parts-find">
+            <label for="parts-code">Code on the part or its bag</label>
+            <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+            <button type="submit">Look up</button>
+          </form>
+          <form id="parts-form" class="parts-form" hidden>
+            <h3 id="parts-form-title" class="parts-form-title">New part</h3>
+            <label for="parts-name">Name</label>
+            <input id="parts-name" maxlength="40" autocomplete="off" required>
+            <label for="parts-form-code">Code (empty for none)</label>
+            <input id="parts-form-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="parts-pair">
+              <div>
+                <label for="parts-count">How many</label>
+                <input id="parts-count" type="number" min="0" max="99999" step="1" inputmode="numeric">
+              </div>
+              <div>
+                <label for="parts-want">Keep at least</label>
+                <input id="parts-want" type="number" min="1" max="99999" step="1" inputmode="numeric">
+              </div>
+            </div>
+            <label for="parts-place">Where it's kept</label>
+            <input id="parts-place" maxlength="20" autocomplete="off">
+            <label for="parts-words">Deal words while it's missing (empty for none)</label>
+            <input id="parts-words" maxlength="100" autocomplete="off" autocapitalize="off">
+            <label for="parts-most">Top price in pounds</label>
+            <input id="parts-most" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal">
+            <div class="projector-buttons">
+              <button id="parts-save" type="submit">Add to the drawer</button>
+              <button id="parts-cancel" type="button">Cancel</button>
+            </div>
+            <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
+          </form>
+          <label for="parts-filter">Find in the list</label>
+          <input id="parts-filter" type="search" autocomplete="off">
+          <ul id="parts-list" class="parts-list"></ul>
+          <p id="parts-status" class="small" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <div id="page-health" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Health</h1>
+        </header>
+        <section id="doctor-card" class="card">
+          <h2>Is everything OK?</h2>
+          <p id="doctor-summary">Loading...</p>
+          <ul id="doctor-checks" class="doctor-checks"></ul>
+        </section>
+
+        <section id="explain-card" class="card" hidden>
+          <h2>Explain this problem</h2>
+          <p id="explain-text" aria-live="polite">Loading...</p>
+          <p id="explain-when" class="small"></p>
+          <button id="explain-ask" type="button">Ask Claude</button>
+        </section>
+
+        <section id="alerts-card" class="card">
+          <h2>Alerts</h2>
+          <ul id="alerts">
+            <li>Loading...</li>
+          </ul>
+        </section>
+
+        <div>
+          <h2 class="quiet-label">The rest</h2>
+          <div class="rows">
+            <section id="backup-card" class="row">
+              <span class="door-icon tone-mint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span>
+              <div class="row-words"><h3>Backups</h3><p id="backup" class="row-sub">Loading...</p></div>
+            </section>
+            <section id="status-card" class="row">
+              <span class="door-icon tone-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2"></circle></svg></span>
+              <div class="row-words"><h3>Memory and disk</h3><p id="server" class="row-sub">Loading...</p></div>
+            </section>
+            <section id="wifi-card" class="row">
+              <span class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"></path></svg></span>
+              <div class="row-words"><h3>Wi-Fi</h3><p id="wifi" class="row-sub">Loading...</p></div>
+            </section>
+          </div>
+        </div>
+        <details id="doctor-fine" class="fold" hidden>
+          <summary><span class="fold-words"><span id="doctor-fine-count" class="fold-name"></span><span id="doctor-fine-first" class="fold-sub"></span></span></summary>
+          <p id="doctor-fine-all" class="small"></p>
+        </details>
+        <details id="doctor-off" class="fold" hidden>
+          <summary><span class="fold-words"><span id="doctor-off-count" class="fold-name"></span><span id="doctor-off-first" class="fold-sub"></span></span></summary>
+          <p id="doctor-off-all" class="small"></p>
+        </details>
+      </div>
+
+      <div id="page-house" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Around the house</h1>
+        </header>
+        <div id="segments-house" class="segments" role="group" aria-label="Around the house" hidden></div>
+        <div id="view-house-devices" class="stack view" hidden>
+          <section id="home-devices" class="card" aria-labelledby="home-devices-heading" hidden>
+            <h2 id="home-devices-heading">Every device</h2>
+            <p id="home-devices-summary" class="small"></p>
+            <ul id="home-devices-list" class="home-devices"></ul>
+            <div id="home-devices-app" class="dva" hidden></div>
+            <p id="home-devices-status" class="small" aria-live="polite"></p>
+          </section>
+        </div>
+        <div id="view-house-explorer" class="stack view" hidden>
+          <section id="home-explorer" class="card" aria-labelledby="home-explorer-heading" hidden>
+            <h2 id="home-explorer-heading">What's out there?</h2>
+            <p id="home-explorer-summary" class="small"></p>
+            <ul id="home-explorer-list" class="home-explorer"></ul>
+            <p class="small">Read-only: the hub only asks the questions devices answer anyway, once an hour. It never logs in, sends commands or checks ports.</p>
+          </section>
+        </div>
+        <div id="view-house-map" class="stack view" hidden>
+          <section id="house-map" class="card" aria-labelledby="house-map-heading" hidden>
+            <h2 id="house-map-heading">House map</h2>
+            <p id="house-map-summary" class="small"></p>
+            <div class="hc-tools" role="group" aria-label="What to do on the map">
+              <button id="house-map-rooms-mode" type="button" aria-pressed="false">Draw rooms</button>
+              <button id="house-map-devices-mode" type="button" aria-pressed="true">Place devices</button>
+            </div>
+            <div id="house-map-plan" class="hc-plan"></div>
+            <form id="house-map-room-form" class="hc-room-form" hidden>
+              <input id="house-map-room-name" placeholder="Room name, like Lounge" aria-label="Room name" autocomplete="off">
+              <button type="submit">Save room</button>
+              <button id="house-map-room-delete" type="button" class="plain">Delete room</button>
+              <button id="house-map-room-cancel" type="button" class="plain">Cancel</button>
+            </form>
+            <button id="house-map-take-off" type="button" class="plain" hidden>Take it off the map</button>
+            <p id="house-map-help" class="small"></p>
+            <ul id="house-map-tray" class="hc-tray"></ul>
+            <p id="house-map-status" class="small" aria-live="polite"></p>
+            <p class="small">Home or away only: the map never says which room anyone is in.</p>
+          </section>
+        </div>
+        <div id="view-house-room" class="stack view" hidden>
+          <section id="room-twin-card" class="card" aria-labelledby="room-twin-heading" hidden>
+            <h2 id="room-twin-heading">Room in 3D</h2>
+            <p class="small">Your room built from your measurements: move furniture and devices, aim the projector and try layouts before moving anything.</p>
+            <p><a href="room.html">Open the room in 3D</a></p>
+          </section>
+        </div>
+      </div>
+
+      <div id="page-security" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Security</h1>
+        </header>
+        <section id="lockdown-card" class="card" aria-labelledby="lockdown-heading" hidden>
+          <h2 id="lockdown-heading">Lockdown</h2>
+          <p id="lockdown-text" aria-live="polite">Loading...</p>
+          <button id="lockdown-lock" type="button" hidden>Lock down now</button>
+          <div id="lockdown-ask" role="group" aria-labelledby="lockdown-ask-text" hidden>
+            <p id="lockdown-ask-text">Lock everything down?</p>
+            <div class="pair">
+              <button id="lockdown-lock-yes" type="button">Yes, lock down</button>
+              <button id="lockdown-lock-cancel" type="button">Cancel</button>
+            </div>
+          </div>
+          <button id="lockdown-undo" type="button" hidden>Undo lockdown</button>
+          <div id="lockdown-sure" hidden>
+            <label for="lockdown-pin">Undo PIN</label>
+            <input id="lockdown-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+            <div class="pair">
+              <button id="lockdown-yes" type="button">Yes, undo it</button>
+              <button id="lockdown-keep" type="button">Keep it locked</button>
+            </div>
+          </div>
+          <form id="lockdown-pin-form" hidden>
+            <div id="lockdown-old" hidden>
+              <label for="lockdown-old-pin">Current undo PIN</label>
+              <input id="lockdown-old-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+            </div>
+            <label for="lockdown-new-pin">New undo PIN (6 to 12 digits)</label>
+            <input id="lockdown-new-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+            <button id="lockdown-save-pin" type="submit">Set undo PIN</button>
+          </form>
+        </section>
+
+        <section id="devices" class="card" aria-labelledby="devices-heading" hidden>
+          <h2 id="devices-heading">Devices logged in</h2>
+          <ul id="devices-list" class="devices"></ul>
+          <button id="devices-others" type="button" hidden>Log out the other devices</button>
+          <p id="devices-status" class="small" aria-live="polite"></p>
+        </section>
+
+        <div id="expiry" class="card" hidden>
+          <h2>Expiring</h2>
+          <ul id="expiry-list"></ul>
+        </div>
+
+        <div class="rows" data-doors="security"></div>
+      </div>
+
+      <div id="page-privacy" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>What the hub knows about me</h1>
+        </header>
+        <section id="privacy" class="card" aria-labelledby="privacy-heading" hidden>
+          <h2 id="privacy-heading">What the hub knows about me</h2>
+          <p class="privacy-summary">Loading...</p>
+          <ul class="privacy-list"></ul>
+          <p class="privacy-status small" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <div id="page-updates" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Updates</h1>
+        </header>
+        <section id="image-updates" class="card" aria-labelledby="image-updates-heading" hidden>
+          <h2 id="image-updates-heading">Container updates</h2>
+          <p class="updates-summary">Loading...</p>
+          <ul class="updates-list devices"></ul>
+          <p class="updates-rest small"></p>
+          <p class="updates-status small" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <div id="page-settings" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Switches and settings</h1>
+        </header>
+        <section id="switches-card" class="card">
+          <h2>Main switches</h2>
+          <p id="switches">Loading...</p>
+        </section>
+        <div class="rows">
+          <p id="switches-link" hidden><a class="row door" href="switches.html"><span class="row-words"><span class="door-name">Switches</span><span class="row-sub">Every switch, in categories</span></span></a></p>
+          <p id="settings-link" hidden><a class="row door" href="settings.html"><span class="row-words"><span class="door-name">Settings</span><span class="row-sub">Sound, your day and keys</span></span></a></p>
+          <p id="page-review-link" hidden><a class="row door" href="page-review.html"><span class="row-words"><span class="door-name">Page review</span><span class="row-sub">Sort the wall's pages</span></span></a></p>
+        </div>
+        <button id="logout" class="plain" type="button">Log out</button>
+        <p id="logout-status" class="small" aria-live="polite"></p>
       </div>
 
       <dialog id="pick-sheet" class="sheet" aria-labelledby="pick-title">

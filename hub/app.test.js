@@ -221,7 +221,7 @@ test("a refused mode change keeps its reason on a line of its own, and the next 
 test("a wrong undo PIN leaves Undo up to try again, whichever way the undo failed", async () => {
   const locked = { ...fixture("lockdown-card", "open"), locked: true, since: "2026-12-14T08:00:00.000Z", by: "phone" };
   const page = await openPage({ replies: { "GET /api/lockdown": locked, "/api/lockdown/undo/ask": { challenge: "ab".repeat(16) }, "/api/lockdown/undo": () => replied(403, { error: "that isn't the PIN" }) } });
-  await page.open("more");
+  await page.open("security");
   const tryOnce = async () => {
     await page.click("lockdown-undo");
     assert.equal(page.shown("lockdown-undo"), false);

@@ -30,6 +30,15 @@ export function devicesSummary(page, now) {
 }
 
 /**
+ * @param {import("./wall-devices.js").DevicesPage} page
+ * @returns {{ text: string, look: boolean }}
+ */
+export function houseLine(page) {
+  const { online, newToday } = page.counts;
+  return { text: `${online} ${online === 1 ? "device" : "devices"} here${newToday > 0 ? ` \u00b7 ${newToday} new today` : ""}`, look: false };
+}
+
+/**
  * @param {string} name
  * @param {string} kind
  * @returns {{ name: string, kind: string } | null}

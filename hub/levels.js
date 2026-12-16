@@ -1,4 +1,5 @@
 // @ts-check
+import { drawDoors } from "./doors.js";
 import { hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
 
 /**
@@ -27,6 +28,8 @@ export function createLevels(deps) {
   let goingBack = null;
   /** @type {Map<string, number>} */
   const scrolled = new Map();
+  /** @type {Map<string, { text: string, look: boolean }>} */
+  const lines = new Map();
 
   /**
    * @param {string} id
@@ -143,17 +146,19 @@ export function createLevels(deps) {
     }
   };
 
+  const doors = /** @type {HTMLElement[]} */ ([...document.querySelectorAll("[data-doors]")]);
+
+  /** @param {import("./sections.js").Page} page */
+  const lineOf = (page) => {
+    const on = deps.flags();
+    const views = on === null || page.views.length < 2 ? [] : viewsOn(page, on, gone).map((view) => view.name);
+    return lines.get(page.id) ?? { text: views.length === 0 ? page.about : views.join(" \u00b7 "), look: false };
+  };
+
   const drawTiles = () => {
     const on = deps.flags();
-    byId("section-tiles").replaceChildren(...(on === null ? [] : sectionsOn(on, gone)).map((page) => {
-      const tile = document.createElement("button");
-      tile.type = "button";
-      tile.className = "section-tile";
-      tile.dataset.page = page.id;
-      tile.textContent = page.name;
-      tile.addEventListener("click", () => down({ page: page.id, view: null }));
-      return tile;
-    }));
+    const open = on === null ? [] : sectionsOn(on, gone);
+    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors), { open: (page) => down({ page, view: null }), line: lineOf });
   };
 
   /**
@@ -177,10 +182,19 @@ export function createLevels(deps) {
     show(route, "tab");
   };
 
+  const leaveOvers = () => {
+    const lowest = overs[0]?.level;
+    if (lowest === undefined) return;
+    closeOvers(lowest - 1);
+    goBack(level - lowest + 1);
+    level = lowest - 1;
+  };
+
   /** @param {Route} asked */
   const down = (asked) => {
     const route = settle(asked);
     if (isTab(route.page)) return toTab(route.page);
+    leaveOvers();
     push(route, false);
     show(route, "down");
   };
@@ -189,6 +203,7 @@ export function createLevels(deps) {
   const toView = (id) => {
     const route = settle({ page: now.page, view: id });
     if (route.view === now.view) return;
+    leaveOvers();
     put(route, level);
     show(route, "view");
   };
@@ -280,6 +295,16 @@ export function createLevels(deps) {
       if (isGone) gone.add(card);
       else gone.delete(card);
       refresh();
+    },
+    /**
+     * @param {string} page
+     * @param {string | null} text
+     * @param {boolean} [look]
+     */
+    says(page, text, look = false) {
+      if (text === null) lines.delete(page);
+      else lines.set(page, { text, look });
+      drawTiles();
     },
     /** @param {string} card */
     isGone: (card) => gone.has(card),

@@ -15,7 +15,8 @@ import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
 import { todayLines } from "./today.js";
 import { explainCard } from "./explain-card.js";
-import { lockdownCard } from "./lockdown-card.js";
+import { lockdownCard, securityLine } from "./lockdown-card.js";
+import { healthFace, newRing, ringColour, ringPicture, worstFirst } from "./ring.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
@@ -46,11 +47,11 @@ import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
-import { showImageUpdates } from "./updates-card.js";
+import { showImageUpdates, updatesLine } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
 import { readDevicesPage } from "./wall-devices.js";
 import { createHouseCard } from "./house-card.js";
-import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
+import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody, houseLine } from "./home-devices.js";
 import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { createProjectsTab } from "./projects-tab.js";
@@ -501,7 +502,12 @@ const doctorSummary = byId("doctor-summary");
 const doctorChecks = byId("doctor-checks");
 const explainer = explainCard({ card: byId("explain-card"), text: byId("explain-text"), when: byId("explain-when"), ask: /** @type {HTMLButtonElement} */ (byId("explain-ask")) });
 byId("explain-ask").addEventListener("click", () => void explainer.ask());
-const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdown-text"), lock: /** @type {HTMLButtonElement} */ (byId("lockdown-lock")), ask: byId("lockdown-ask"), askText: byId("lockdown-ask-text"), undo: /** @type {HTMLButtonElement} */ (byId("lockdown-undo")), sure: byId("lockdown-sure"), pin: /** @type {HTMLInputElement} */ (byId("lockdown-pin")), yes: /** @type {HTMLButtonElement} */ (byId("lockdown-yes")), keep: /** @type {HTMLButtonElement} */ (byId("lockdown-keep")), pinForm: byId("lockdown-pin-form"), oldBox: byId("lockdown-old"), oldPin: /** @type {HTMLInputElement} */ (byId("lockdown-old-pin")), newPin: /** @type {HTMLInputElement} */ (byId("lockdown-new-pin")), savePin: /** @type {HTMLButtonElement} */ (byId("lockdown-save-pin")) });
+const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdown-text"), lock: /** @type {HTMLButtonElement} */ (byId("lockdown-lock")), ask: byId("lockdown-ask"), askText: byId("lockdown-ask-text"), undo: /** @type {HTMLButtonElement} */ (byId("lockdown-undo")), sure: byId("lockdown-sure"), pin: /** @type {HTMLInputElement} */ (byId("lockdown-pin")), yes: /** @type {HTMLButtonElement} */ (byId("lockdown-yes")), keep: /** @type {HTMLButtonElement} */ (byId("lockdown-keep")), pinForm: byId("lockdown-pin-form"), oldBox: byId("lockdown-old"), oldPin: /** @type {HTMLInputElement} */ (byId("lockdown-old-pin")), newPin: /** @type {HTMLInputElement} */ (byId("lockdown-new-pin")), savePin: /** @type {HTMLButtonElement} */ (byId("lockdown-save-pin")) }, {
+  seen: (locked) => {
+    securitySeen.locked = locked;
+    showSecurity();
+  },
+});
 byId("lockdown-lock").addEventListener("click", () => void lockdown.askLock());
 byId("lockdown-lock-yes").addEventListener("click", () => void lockdown.lock());
 byId("lockdown-lock-cancel").addEventListener("click", () => lockdown.cancelLock());
@@ -529,6 +535,8 @@ const homeExplorerCard = byId("home-explorer");
 const homeExplorerSummary = byId("home-explorer-summary");
 const homeExplorerList = byId("home-explorer-list");
 const homeDevicesApp = byId("home-devices-app");
+/** @type {(() => void) | null} */
+let leaveDevice = null;
 /** @type {{ page: import("./wall-devices.js").DevicesPage | null, heard: import("./wall-explorer.js").HeardDevice[], screen: { kind: "list" } | { kind: "detail" | "name", id: string }, later: Set<string>, more: boolean }} */
 const devicesApp = { page: null, heard: [], screen: { kind: "list" }, later: new Set(), more: false };
 const projectorCard = byId("projector-card");
@@ -612,6 +620,10 @@ const openNoteButton = /** @type {HTMLButtonElement} */ (byId("open-note"));
 const noteDialog = /** @type {HTMLDialogElement} */ (byId("note-dialog"));
 const closeNoteButton = byId("close-note");
 const ringButton = byId("ring");
+const healthRing = byId("health-ring");
+const healthTitle = byId("health-title");
+const healthLine = byId("health-line");
+const healthServices = byId("health-services");
 const ringTitle = byId("ring-title");
 const ringSub = byId("ring-sub");
 const ringServices = byId("ring-services");
@@ -702,9 +714,9 @@ const modeIcons = {
 };
 const ringLength = 502.65;
 const ringParts = { services: [0, 200], backup: [218, 130], alerts: [366, 118.65] };
-const ringColours = { services: "#5EE3B0", backup: "#8FA8FF", alerts: "#F5D547", problem: "#FF9F5A", unknown: "#3A4A63" };
-/** @type {{ services: "ok" | "problem" | "unknown", backup: "ok" | "problem" | "unknown", alerts: "ok" | "problem" | "unknown", worst: string | null, doctor: "ok" | "warn" | "problem" | null }} */
-const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", worst: null, doctor: null };
+const ringState = newRing();
+/** @type {import("./ring.js").Check[]} */ let doctorsChecks = [];
+/** @type {{ locked: boolean | null, logins: number | null }} */ const securitySeen = { locked: null, logins: null };
 /** @type {Features | null} */ let knownFeatures = null;
 let modeRun = 0;
 /** @type {number | undefined} */ let homeTimer;
@@ -712,6 +724,7 @@ let modeRun = 0;
 /** @type {number | undefined} */ let phoneRingingTimer;
 /** @type {Map<string, number>} */
 const loadedAt = new Map();
+const leastEveryMs = 5_000;
 const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
@@ -884,7 +897,9 @@ async function loadServer() {
   const memoryFree = (status.memoryAvailableMB / 1024).toFixed(1);
   const memoryTotal = (status.memoryTotalMB / 1024).toFixed(1);
   serverText.textContent = `Up ${formatUptime(status.uptimeSeconds)}. Memory: ${memoryFree} of ${memoryTotal} GB available. Disk: ${status.diskAvailableGB} of ${status.diskTotalGB} GB free.`;
-  ringDiskText.textContent = status.diskTotalGB > 0 ? `${Math.round((status.diskAvailableGB / status.diskTotalGB) * 100)}%` : "-";
+  ringState.diskFree = status.diskTotalGB > 0 ? Math.round((status.diskAvailableGB / status.diskTotalGB) * 100) : null;
+  ringDiskText.textContent = ringState.diskFree === null ? "-" : `${ringState.diskFree}%`;
+  showRing();
 }
 
 /**
@@ -904,13 +919,15 @@ async function loadBackup() {
   if ("text" in got) {
     backupText.textContent = got.text;
     ringState.backup = "unknown";
+    ringState.backupAt = null;
     showRing();
     return false;
   }
   const backup = /** @type {BackupState} */ (got.reply);
   backupText.textContent = backupSummary(backup);
   ringState.backup = backup.lastRun === null ? "unknown" : backup.lastRun.problem === null ? "ok" : "problem";
-  ringBackupText.textContent = backup.lastRun === null ? "never" : new Date(backup.lastRun.time).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  ringState.backupAt = backup.lastRun === null ? null : new Date(backup.lastRun.time).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+  ringBackupText.textContent = ringState.backupAt ?? "never";
   showRing();
 }
 
@@ -919,12 +936,14 @@ async function loadAlerts() {
   if ("text" in got) {
     alertsList.replaceChildren(listItem(got.text));
     ringState.alerts = "unknown";
+    ringState.alertsUp = null;
     showRing();
     return false;
   }
   const alerts = /** @type {Alerts} */ (got.reply);
   ringState.alerts = alerts.ok ? "ok" : "problem";
-  ringAlertsText.textContent = String(alerts.ok ? 0 : alerts.problems.length);
+  ringState.alertsUp = alerts.ok ? 0 : alerts.problems.length;
+  ringAlertsText.textContent = String(ringState.alertsUp);
   showRing();
   if (alerts.ok) {
     alertsList.replaceChildren(listItem("All good."));
@@ -946,14 +965,33 @@ function isDoctorReport(reply) {
  * @returns {HTMLLIElement[]}
  */
 function doctorItems(report) {
-  /** @param {string} state */
-  const named = (state) => report.checks.filter((check) => check.state === state).map((check) => check.name);
-  const items = ["problem", "warn"].flatMap((state) => report.checks.filter((check) => check.state === state)).map((check) => listItem(`${check.state === "problem" ? "Problem" : "Look at"}: ${check.name}. ${check.detail}${check.next === null ? "" : ` Try: ${check.next}`}`));
-  const fine = named("ok");
-  const off = named("off");
-  if (fine.length > 0) items.push(listItem(`Fine: ${fine.join(", ")}.`));
-  if (off.length > 0) items.push(listItem(`Switched off: ${off.join(", ")}.`));
-  return items;
+  return worstFirst(report.checks).filter((check) => check.state !== "ok").map((check) => {
+    const item = document.createElement("li");
+    item.className = `doctor-${check.state}`;
+    const name = document.createElement("strong");
+    name.textContent = `${check.state === "problem" ? "Problem" : "Look at"}: ${check.name}`;
+    const detail = document.createElement("span");
+    detail.textContent = check.detail;
+    item.append(name, detail);
+    if (check.next !== null) {
+      const next = document.createElement("span");
+      next.className = "small";
+      next.textContent = `Try: ${check.next}`;
+      item.append(next);
+    }
+    return item;
+  });
+}
+
+/**
+ * @param {"fine" | "off"} which
+ * @param {string[]} names
+ */
+function foldNames(which, names) {
+  byId(`doctor-${which}`).hidden = names.length === 0;
+  byId(`doctor-${which}-count`).textContent = `${which === "fine" ? "Fine" : "Switched off"}: ${names.length}`;
+  byId(`doctor-${which}-first`).textContent = names.join(", ");
+  byId(`doctor-${which}-all`).textContent = `${names.join(", ")}.`;
 }
 
 /**
@@ -962,8 +1000,13 @@ function doctorItems(report) {
 function doctorNotRead(text) {
   doctorSummary.textContent = text;
   doctorChecks.replaceChildren();
+  doctorsChecks = [];
+  foldNames("fine", []);
+  foldNames("off", []);
   ringState.services = "unknown";
   ringState.worst = null;
+  ringState.fine = null;
+  ringState.counted = null;
   showRing();
 }
 
@@ -979,12 +1022,17 @@ async function loadDoctor() {
   }
   doctorSummary.textContent = got.reply.summary;
   doctorChecks.replaceChildren(...doctorItems(got.reply));
+  doctorsChecks = got.reply.checks;
+  foldNames("fine", got.reply.checks.filter((check) => check.state === "ok").map((check) => check.name));
+  foldNames("off", got.reply.checks.filter((check) => check.state === "off").map((check) => check.name));
   const counted = got.reply.checks.filter((check) => check.state !== "off");
   const bad = counted.filter((check) => check.state === "problem" || check.state === "warn");
   ringState.services = bad.length === 0 ? "ok" : "problem";
   ringState.doctor = got.reply.state;
   ringState.worst = bad.length === 0 ? null : (bad.find((check) => check.state === "problem") ?? bad[0]).name;
-  ringServicesText.textContent = `${counted.length - bad.length}/${counted.length}`;
+  ringState.fine = counted.length - bad.length;
+  ringState.counted = counted.length;
+  ringServicesText.textContent = `${ringState.fine}/${ringState.counted}`;
   showRing();
 }
 
@@ -1058,6 +1106,8 @@ function devicesProblem(text) {
 function devicesNotLoaded(text) {
   devicesList.replaceChildren();
   devicesOthers.hidden = true;
+  securitySeen.logins = null;
+  showSecurity();
   sayLoad(devicesStatus, text);
 }
 
@@ -1072,6 +1122,7 @@ async function loadHomeDevices() {
     reply = await response.json().catch(() => null);
   } catch {
     homeDevicesSummary.textContent = "Couldn't reach the API.";
+    levels.says("house", null);
     return false;
   }
   if (response.status === 404) {
@@ -1083,8 +1134,10 @@ async function loadHomeDevices() {
   if (read === null) {
     homeDevicesList.replaceChildren();
     homeDevicesSummary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the devices: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
-    return;
+    levels.says("house", null);
+    return false;
   }
+  levels.says("house", houseLine(read.page).text);
   const now = Date.now();
   if (knownFeatures?.devicesR9 === true) {
     devicesApp.page = read.page;
@@ -1230,6 +1283,14 @@ function dvaStrip(spans, nowPct, label, warm) {
  * @param {{ kind: "list" } | { kind: "detail" | "name", id: string }} screen
  */
 function devicesAppGo(screen) {
+  if (screen.kind !== "list") leaveDevice ??= levels.over(() => {
+    leaveDevice = null;
+    devicesAppGo({ kind: "list" });
+  });
+  else {
+    leaveDevice?.();
+    leaveDevice = null;
+  }
   devicesApp.screen = screen;
   homeDevicesStatus.textContent = "";
   drawDevicesApp();
@@ -1249,6 +1310,8 @@ function drawDevicesApp() {
     homeDevicesApp.replaceChildren(...(screen.kind === "detail" ? devicesAppDetail(device, page, now) : devicesAppName(device, page, now)));
     return;
   }
+  leaveDevice?.();
+  leaveDevice = null;
   devicesApp.screen = { kind: "list" };
   const view = devicesAppView(page, { now, later: devicesApp.later });
   /** @type {HTMLElement[]} */
@@ -1592,6 +1655,8 @@ async function loadDevices() {
     return;
   }
   clearLoad(devicesStatus);
+  securitySeen.logins = sessions.length;
+  showSecurity();
   devicesList.replaceChildren(...(sessions.length === 0 ? [listItem("No devices are logged in.")] : sessions.map(deviceItem)));
   devicesOthers.hidden = othersCount(sessions) === 0;
 }
@@ -2555,20 +2620,12 @@ function linkArrived(hash) {
   if (step === "later") leaveAsked.onMyWay = true;
 }
 
-/**
- * @param {"services" | "backup" | "alerts"} part
- * @returns {string}
- */
-function ringColour(part) {
-  const state = ringState[part];
-  return state === "ok" ? ringColours[part] : state === "problem" ? ringColours.problem : ringColours.unknown;
-}
 
 function showRing() {
   /** @type {["services" | "backup" | "alerts", HTMLElement, HTMLElement][]} */
   const parts = [["services", ringServices, ringServicesText], ["backup", ringBackup, ringBackupText], ["alerts", ringAlerts, ringAlertsText]];
   for (const [part, segment, text] of parts) {
-    segment.setAttribute("stroke", ringColour(part));
+    segment.setAttribute("stroke", ringColour(ringState, part));
     text.parentElement?.querySelector(".dot")?.classList.toggle("problem", ringState[part] === "problem");
   }
   const states = [ringState.services, ringState.backup, ringState.alerts];
@@ -2582,6 +2639,27 @@ function showRing() {
     ringTitle.textContent = "All good";
     ringSub.textContent = "Tap for details";
   }
+  showHealthCard();
+}
+
+function showHealthCard() {
+  const face = healthFace(ringState);
+  healthRing.replaceChildren(ringPicture(ringState, { size: 96, thick: 12, words: face.count }));
+  healthTitle.textContent = face.title;
+  healthLine.textContent = face.line;
+  const services = worstFirst(doctorsChecks);
+  healthServices.hidden = services.length === 0;
+  healthServices.replaceChildren(...services.map((check) => {
+    const one = document.createElement("span");
+    one.className = `service service-${check.state}`;
+    one.textContent = check.name;
+    return one;
+  }));
+}
+
+function showSecurity() {
+  const line = securityLine(securitySeen);
+  levels.says("security", line?.text ?? null, line?.look ?? false);
 }
 
 /**
@@ -2634,6 +2712,18 @@ function showHome(features) {
   if (!moved) refreshHome();
 }
 
+async function loadImageUpdates() {
+  const read = await showImageUpdates(byId("image-updates"), true);
+  const line = read === null || read === false ? null : updatesLine(read);
+  levels.says("updates", line?.text ?? null, line?.look ?? false);
+  return read !== false;
+}
+
+/** @type {Record<string, string[]>} */
+const alsoNeeds = {
+  more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
+};
+
 /** @type {Record<string, { every: number, load: () => unknown, busy?: () => boolean }>} */
 const cardLoads = {
   "ring": { every: 0, load: () => loadCards(["doctor-card", "alerts-card", "backup-card", "status-card"]) },
@@ -2684,7 +2774,7 @@ const cardLoads = {
   "expiry": { every: slowEveryMs, load: () => loadExpiry() },
   "catch-up": { every: slowEveryMs, load: () => loadCatchUp() },
   "pair-screen": { every: 0, load: () => (pairOpenBox.hidden ? null : loadPairOpen()) },
-  "image-updates": { every: slowEveryMs, load: () => showImageUpdates(byId("image-updates"), true) },
+  "image-updates": { every: slowEveryMs, load: () => loadImageUpdates() },
   "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true) },
   "deals": { every: slowEveryMs, load: () => loadDeals() },
   "deals-worth": { every: slowEveryMs, load: () => loadWorth() },
@@ -2700,7 +2790,7 @@ const cardLoads = {
 async function loadCard(id) {
   const one = cardLoads[id];
   if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true || one.busy?.() === true) return;
-  if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < one.every) return;
+  if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < Math.max(one.every, leastEveryMs)) return;
   loadedAt.set(id, Date.now());
   const read = await one.load();
   const card = byId(id);
@@ -2724,7 +2814,7 @@ function refreshHome() {
   if (knownFeatures.spotify === true) loadPlaying();
   if (knownFeatures.talk === true) loadTalkStatus();
   const { page, view } = levels.now();
-  void loadCards(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []);
+  void loadCards([...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 
 /**
@@ -4169,7 +4259,8 @@ talkClose.addEventListener("click", () => {
   talkSheet.hidden = true;
 });
 
-ringButton.addEventListener("click", () => levels.tab("more"));
+ringButton.addEventListener("click", () => levels.down({ page: "health", view: null }));
+byId("health-card").addEventListener("click", () => levels.down({ page: "health", view: null }));
 findPhoneButton.addEventListener("click", findPhone);
 openNoteButton.addEventListener("click", () => {
   noteStatus.textContent = "";

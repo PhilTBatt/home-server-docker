@@ -121,11 +121,12 @@ export function updateAnswer(status, body) {
  * @param {HTMLElement} section
  * @param {boolean} on
  * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, timeOf?: (at: string) => string }} [given]
+ * @returns {Promise<ImageUpdates | null | false>}
  */
 export async function showImageUpdates(section, on, given = {}) {
   if (!on) {
     section.hidden = true;
-    return;
+    return null;
   }
   const ask = given.fetch ?? ((input, init) => fetch(input, init));
   const confirmIt = given.confirm ?? ((text) => window.confirm(text));
@@ -134,17 +135,18 @@ export async function showImageUpdates(section, on, given = {}) {
   const list = section.querySelector(".updates-list");
   const rest = section.querySelector(".updates-rest");
   const status = section.querySelector(".updates-status");
-  if (summary === null || list === null || rest === null || status === null) return;
+  if (summary === null || list === null || rest === null || status === null) return null;
   /** @type {Response} */
   let response;
   try {
     response = await ask("/api/image-updates");
   } catch {
-    return;
+    summary.textContent = "Couldn't reach the API.";
+    return false;
   }
   if (response.status === 404) {
     section.hidden = true;
-    return;
+    return null;
   }
   const updates = response.ok ? imageUpdatesFrom(await response.json().catch(() => null)) : null;
   section.hidden = false;
@@ -152,7 +154,7 @@ export async function showImageUpdates(section, on, given = {}) {
     summary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the update watch: the API replied ${response.status}.`;
     list.replaceChildren();
     rest.textContent = "";
-    return;
+    return false;
   }
   summary.textContent = updatesSummary(updates, timeOf);
   const groups = updatesGroups(updates);
@@ -196,4 +198,15 @@ export async function showImageUpdates(section, on, given = {}) {
   if (groups.current.length > 0) lines.push(`Up to date: ${groups.current.join(", ")}.`);
   if (groups.unknown.length > 0) lines.push(`Can't tell: ${groups.unknown.join(", ")}.`);
   rest.textContent = lines.join(" ");
+  return updates;
+}
+
+/**
+ * @param {ImageUpdates} updates
+ * @returns {{ text: string, look: boolean }}
+ */
+export function updatesLine(updates) {
+  if (updates.check.state === "never") return { text: "Not checked yet", look: false };
+  if (updates.newer === 0) return updates.check.state === "failed" ? { text: "The last check failed", look: true } : { text: "Nothing newer", look: false };
+  return { text: `${updates.newer} ${updates.newer === 1 ? "container" : "containers"} waiting`, look: true };
 }

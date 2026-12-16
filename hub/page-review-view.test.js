@@ -83,6 +83,6 @@ test("the page draws with textContent only, checks the hub's answer before using
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(html, /<button id="pr-bin" type="button">Bin<\/button>/);
   assert.match(script, /void send\("POST", "\/pile", \{ pile: "binned", page: now\.id \}\);/, "the Bin button sorts the page into the binned pile");
-  assert.match(index, /<p id="page-review-link" hidden><a class="sign-in-link" href="page-review\.html">/);
+  assert.match(index, /<p id="page-review-link" hidden><a class="row door" href="page-review\.html">/);
   assert.doesNotMatch(index, /page-review\.js/, "its own page, not a card on the main one");
 });

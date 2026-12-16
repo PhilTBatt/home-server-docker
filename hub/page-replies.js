@@ -39,13 +39,14 @@ export function away(ms) {
 const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "leavePlan", "shared", "projector", "tvs"];
 const always = ["alerts", "heartbeat", "dailySummary", "memoryInbox", "memoryUpload", "deals", "findPhone", "trains", "reminders", "chores", "sessions", "spotify", "talk", "wall", "events", "morning", "switches", "modes", "settings", "loginSessions"];
 const others = ["trainAlerts", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "projectsR9", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube"];
+const rest = ["devicesR9", "libraryPhone", "libraryPlay", "libraryWall"];
 
 /**
  * @param {"none" | "few" | "most" | "all"} how
  * @returns {Record<string, boolean>}
  */
 export function featuresOf(how) {
-  const on = how === "none" ? [] : how === "few" ? always : how === "most" ? [...always, ...others].filter((one) => !offNow.includes(one)) : [...always, ...others];
+  const on = how === "none" ? [] : how === "few" ? always : how === "most" ? [...always, ...others].filter((one) => !offNow.includes(one)) : [...always, ...others, ...rest];
   return { ...Object.fromEntries(always.map((one) => [one, false])), ...Object.fromEntries(on.map((one) => [one, true])) };
 }
 

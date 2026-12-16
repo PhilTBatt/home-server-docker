@@ -4,7 +4,8 @@
  * @typedef {Record<string, unknown>} Flags
  * @typedef {"home" | "media" | "wall" | "more"} TabId
  * @typedef {{ id: string, name: string, cards: string[] }} View
- * @typedef {{ id: string, tab: TabId, name: string, views: View[] }} Page
+ * @typedef {"tab" | "home" | "things" | "server" | "settings" | "security"} Place
+ * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], inside?: string[] }} Page
  * @typedef {{ page: string, view: string | null }} Route
  */
 
@@ -53,6 +54,7 @@ export const cardRules = {
   "lib-card": (on) => on.library === true,
   "library-card": always,
   "wand-card": always,
+  "health-card": always,
   "lockdown-card": always,
   "doctor-card": always,
   "explain-card": (on) => on.explain === true,
@@ -80,14 +82,21 @@ export const cardRules = {
 
 /** @type {Page[]} */
 export const pages = [
-  { id: "home", tab: "home", name: "Home", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "nfc-card", "mode", "reminders-card", "here-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "dogs-card", "bins-card", "countdowns-card", "inbox-card", "shared-card", "trackpad-card", "football-card", "deckbuilder-card", "party-card", "canvas-card", "parts-card"] }] },
-  { id: "media", tab: "media", name: "Media", views: [{ id: "all", name: "Media", cards: ["spotify-card", "downloads-card", "lib-card", "library-card"] }] },
-  { id: "wall", tab: "wall", name: "Wall", views: [{ id: "wand", name: "Wand", cards: ["wand-card"] }] },
-  { id: "more", tab: "more", name: "More", views: [{ id: "all", name: "More", cards: ["lockdown-card", "doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "home-devices", "home-explorer", "house-map", "room-twin-card", "expiry", "catch-up", "pair-screen", "devices", "image-updates", "privacy", "switches-card"] }] },
-  { id: "travel", tab: "home", name: "Travel", views: [{ id: "now", name: "Now", cards: ["train-card", "tsh-card"] }, { id: "boards", name: "Boards", cards: ["board-card"] }, { id: "plan", name: "Plan", cards: ["txc-card", "jny-card", "lpl-card"] }, { id: "stats", name: "Stats", cards: ["commute-card"] }] },
-  { id: "deals", tab: "home", name: "Deals", views: [{ id: "all", name: "Deals", cards: ["deals", "deals-worth", "watchers"] }] },
-  { id: "projects", tab: "home", name: "Projects", views: [{ id: "all", name: "Projects", cards: ["projects-card"] }] },
-  { id: "notebook", tab: "home", name: "Lab notebook", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
+  { id: "home", tab: "home", place: "tab", name: "Home", about: "", icon: "", tone: "", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "nfc-card", "mode", "reminders-card", "here-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "dogs-card", "bins-card", "countdowns-card", "inbox-card", "shared-card", "trackpad-card", "football-card", "deckbuilder-card", "party-card", "canvas-card"] }] },
+  { id: "media", tab: "media", place: "tab", name: "Media", about: "", icon: "", tone: "", views: [{ id: "all", name: "Media", cards: ["spotify-card", "downloads-card", "lib-card", "library-card"] }] },
+  { id: "wall", tab: "wall", place: "tab", name: "Wall", about: "", icon: "", tone: "", views: [{ id: "wand", name: "Wand", cards: ["wand-card"] }] },
+  { id: "more", tab: "more", place: "tab", name: "More", about: "", icon: "", tone: "", views: [{ id: "all", name: "More", cards: ["health-card", "catch-up", "pair-screen"] }] },
+  { id: "travel", tab: "home", place: "home", name: "Travel", about: "The next train, boards and plans", icon: "train", tone: "blue", views: [{ id: "now", name: "Now", cards: ["train-card", "tsh-card"] }, { id: "boards", name: "Boards", cards: ["board-card"] }, { id: "plan", name: "Plan", cards: ["txc-card", "jny-card", "lpl-card"] }, { id: "stats", name: "Stats", cards: ["commute-card"] }] },
+  { id: "deals", tab: "more", place: "things", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "all", name: "Deals", cards: ["deals", "deals-worth", "watchers"] }] },
+  { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "all", name: "Projects", cards: ["projects-card"] }] },
+  { id: "notebook", tab: "more", place: "things", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
+  { id: "parts", tab: "more", place: "things", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
+  { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },
+  { id: "house", tab: "more", place: "server", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
+  { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", inside: ["privacy"], views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
+  { id: "privacy", tab: "more", place: "security", name: "What the hub knows about me", about: "Everything it keeps, and how to forget it", icon: "eye", tone: "purple", views: [{ id: "all", name: "What the hub knows about me", cards: ["privacy"] }] },
+  { id: "updates", tab: "more", place: "server", name: "Updates", about: "Newer versions of what's running", icon: "refresh", tone: "accent", views: [{ id: "all", name: "Updates", cards: ["image-updates"] }] },
+  { id: "settings", tab: "more", place: "settings", name: "Switches and settings", about: "What's switched on, and logging out", icon: "toggle", tone: "muted", views: [{ id: "all", name: "Switches and settings", cards: ["switches-card"] }] },
 ];
 
 /** @type {TabId[]} */
@@ -138,7 +147,20 @@ export function viewsOn(page, on, gone) {
  * @returns {Page[]}
  */
 export function sectionsOn(on, gone) {
-  return pages.filter((page) => !isTab(page.id) && viewsOn(page, on, gone).length > 0);
+  return pages.filter((page) => !isTab(page.id) && pageOn(page, on, gone));
+}
+
+/**
+ * @param {Page} page
+ * @param {Flags} on
+ * @param {ReadonlySet<string>} [gone]
+ * @returns {boolean}
+ */
+export function pageOn(page, on, gone) {
+  return isTab(page.id) || viewsOn(page, on, gone).length > 0 || (page.inside ?? []).some((id) => {
+    const inner = pageOf(id);
+    return inner !== null && pageOn(inner, on, gone);
+  });
 }
 
 /**
@@ -162,7 +184,7 @@ export function settled(route, on, gone) {
   const page = pageOf(route.page);
   if (page === null) return { page: "home", view: null };
   const views = viewsOn(page, on, gone);
-  if (views.length === 0 && !isTab(page.id)) return { page: page.tab, view: null };
+  if (!pageOn(page, on, gone)) return { page: page.tab, view: null };
   const view = views.find((one) => one.id === route.view) ?? views[0];
   return { page: page.id, view: view?.id ?? null };
 }

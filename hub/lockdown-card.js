@@ -33,12 +33,21 @@ export function lockdownShows(view, clock) {
   return { line: `Locked down. ${how} Only this phone can undo it, with your undo PIN.`, lock: false, undo: true, pinForm: false, oldPin: false };
 }
 
+/**
+ * @param {{ locked: boolean | null, logins: number | null }} seen
+ * @returns {{ text: string, look: boolean } | null}
+ */
+export function securityLine(seen) {
+  const parts = [seen.locked === null ? null : seen.locked ? "Locked down" : "Not locked down", seen.logins === null ? null : `${seen.logins} ${seen.logins === 1 ? "login" : "logins"}`].filter((part) => part !== null);
+  return parts.length === 0 ? null : { text: parts.join(" \u00b7 "), look: seen.locked === true };
+}
+
 export const lockAskLine = "Lock everything down?";
 
 /**
  * @param {{ card: HTMLElement; text: HTMLElement; lock: HTMLButtonElement; ask: HTMLElement; askText: HTMLElement; undo: HTMLButtonElement; sure: HTMLElement; pin: HTMLInputElement; yes: HTMLButtonElement; keep: HTMLButtonElement; pinForm: HTMLElement; oldBox: HTMLElement; oldPin: HTMLInputElement; newPin: HTMLInputElement; savePin: HTMLButtonElement }} parts
- * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string }} [deps]
- * @returns {{ busy(): boolean; load(): Promise<void>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
+ * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string; seen?: (locked: boolean | null) => void }} [deps]
+ * @returns {{ busy(): boolean; load(): Promise<void | false>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
  */
 export function lockdownCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
@@ -51,6 +60,7 @@ export function lockdownCard(parts, deps = {}) {
   /** @param {LockdownView} view */
   const show = (view) => {
     const shown = lockdownShows(view, clock);
+    deps.seen?.(view.locked);
     locked = view.locked;
     answered = null;
     confirm = view.confirm === true;
@@ -107,15 +117,20 @@ export function lockdownCard(parts, deps = {}) {
         }
         parts.card.hidden = false;
         const view = await response.json().catch(() => null);
-        if (!response.ok || !isLockdown(view)) say("Couldn't read the lockdown.");
-        else {
+        if (!response.ok || !isLockdown(view)) {
+          deps.seen?.(null);
+          say("Couldn't read the lockdown.");
+          return false;
+        } else {
           const kept = answered;
           show(view);
           if (kept !== null && kept.locked === view.locked) answer(kept.line);
         }
       } catch {
         parts.card.hidden = false;
+        deps.seen?.(null);
         say("Couldn't reach the API.");
+        return false;
       }
     },
     async askLock() {

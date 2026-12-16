@@ -20,7 +20,7 @@ function where(page) {
  * @returns {string[]}
  */
 function tiles(page) {
-  return page.page.querySelectorAll(".section-tile").map((/** @type {any} */ one) => one.dataset.page);
+  return page.page.querySelectorAll("[data-page]").map((/** @type {any} */ one) => one.dataset.page);
 }
 
 test("the bar is the same four tabs and the talk button whatever is switched on, and a tab shows its page and marks its button", async () => {
@@ -50,14 +50,14 @@ test("a tile opens its section with Android's back going up to where it was, scr
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   for (const way of ["back", "header"]) {
     page.view.scrollTo(0, 640);
-    await page.click(page.page.querySelector('.section-tile[data-page="deals"]'));
-    assert.equal(where(page), "deals");
-    assert.equal(page.view.location.hash, "#deals");
+    await page.click(page.page.querySelector('[data-page="travel"]'));
+    assert.equal(where(page), "travel");
+    assert.equal(page.view.location.hash, "#travel");
     assert.equal(page.view.scrolled, 0);
     assert.equal(page.byId("tab-button-home").getAttribute("aria-current"), "page");
     if (way === "back") await page.back();
     else {
-      await page.click(page.page.querySelector("#page-deals .page-back"));
+      await page.click(page.page.querySelector("#page-travel .page-back"));
       await page.pass(5);
     }
     assert.equal(where(page), "home", way);
@@ -66,22 +66,22 @@ test("a tile opens its section with Android's back going up to where it was, scr
   }
 });
 
-test("a section opened by a link has its tab under it, so back goes up to the tab and not out of the app", async () => {
+test("a section opened by a link has its own tab under it, so back goes up to the tab and not out of the app", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#deals" });
   assert.equal(page.view.history.length, 2);
   await page.back();
-  assert.equal(where(page), "home");
+  assert.equal(where(page), "more");
   const again = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#deals" });
   again.view.history.replaceState({ level: 1 }, "", "#deals");
   await again.click(again.page.querySelector("#page-deals .page-back"));
   await again.pass(5);
-  assert.equal(where(again), "home");
+  assert.equal(where(again), "more");
 });
 
 test("choosing a tab from inside a section leaves nothing behind: back from there leaves the app", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   for (let turn = 0; turn < 3; turn++) {
-    await page.click(page.page.querySelector('.section-tile[data-page="projects"]'));
+    await page.click(page.page.querySelector('[data-page="travel"]'));
     await page.click("tab-button-media");
     assert.equal(where(page), "media", "the tab shows at once");
     await page.pass(5);
@@ -95,23 +95,23 @@ test("choosing a tab from inside a section leaves nothing behind: back from ther
 
 test("a tap that comes before the browser has gone back isn't lost: the last tab or section tapped is where it ends", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  page.page.querySelector('.section-tile[data-page="projects"]')?.click();
+  page.page.querySelector('[data-page="travel"]')?.click();
   page.byId("tab-button-media").click();
   page.byId("tab-button-home").click();
-  page.page.querySelector('.section-tile[data-page="deals"]')?.click();
+  page.page.querySelector('[data-page="travel"]')?.click();
   await page.pass(5);
-  assert.equal(where(page), "deals");
-  assert.equal(page.view.location.hash, "#deals");
+  assert.equal(where(page), "travel");
+  assert.equal(page.view.location.hash, "#travel");
   await page.back();
   assert.equal(where(page), "home");
 });
 
 test("if the browser never goes back, the address is put right anyway", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.click(page.page.querySelector('.section-tile[data-page="deals"]'));
+  await page.click(page.page.querySelector('[data-page="travel"]'));
   page.view.history.go = () => {};
   await page.click("tab-button-media");
-  assert.equal(page.view.location.hash, "#deals");
+  assert.equal(page.view.location.hash, "#travel");
   await page.pass(1_000);
   assert.equal(page.view.location.hash, "#media");
   await page.click("tab-button-wall");
@@ -151,11 +151,12 @@ test("the leave nudge's link says he's on his way once, whether the app was open
 
 test("a section's tile and page are there exactly while one of its cards is on, and a link to one that's off lands on its tab", async () => {
   const sections = pages.filter((one) => !isTab(one.id));
+  const always = ["health", "security", "settings"];
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
-  assert.deepEqual(tiles(none), []);
+  assert.deepEqual(tiles(none).sort(), always);
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  assert.deepEqual(tiles(all), sections.map((one) => one.id));
-  for (const section of sections) {
+  assert.deepEqual(tiles(all).sort(), sections.map((one) => one.id).sort());
+  for (const section of sections.filter((one) => !always.includes(one.id))) {
     const off = await openPage({ features: featuresOf("none"), replies: pageReplies(), hash: `#${section.id}` });
     assert.equal(where(off), section.tab, section.id);
     await off.pass(5);
@@ -163,14 +164,14 @@ test("a section's tile and page are there exactly while one of its cards is on, 
   }
 });
 
-test("a projects link waits for the hub's projects, and goes Home with no tile if the hub has none after all", async () => {
+test("a projects link waits for the hub's projects, and goes up to More with no tile if the hub has none after all", async () => {
   const page = await openPage({ features: { projects: true }, replies: pageReplies(), hash: "#projects" });
   assert.equal(where(page), "projects");
   assert.ok(page.byId("projects-list").children.length > 0);
   const none = await openPage({ features: { projects: true }, replies: { ...pageReplies(), "/api/projects": () => replied(404, { error: "switched off" }) }, hash: "#projects" });
   await none.pass(5);
-  assert.equal(where(none), "home");
-  assert.deepEqual(tiles(none), []);
+  assert.equal(where(none), "more");
+  assert.equal(tiles(none).includes("projects"), false);
 });
 
 test("opening the app asks for each thing once, and so does opening a page", async () => {
@@ -178,10 +179,13 @@ test("opening the app asks for each thing once, and so does opening a page", asy
   await page.settle();
   const twice = () => [...new Set(page.asks.map((one) => `${one.method} ${one.path}`).filter((one, at, all) => all.indexOf(one) !== at))];
   assert.deepEqual(twice(), []);
-  for (const where of ["travel", "deals", "notebook", "more"]) {
+  for (const where of ["travel", "health", "security", "house"]) {
+    await page.open(where);
+    await page.click("tab-button-home");
+    await page.pass(6 * 60_000, 60_000);
     page.forget();
     await page.open(where);
-    assert.deepEqual(twice().filter((one) => where === "more" || !/spotify|talk/.test(one)), [], where);
+    assert.deepEqual(twice().filter((one) => !/spotify|talk/.test(one)), [], where);
   }
 });
 
@@ -239,7 +243,7 @@ test("mode and lockdown keep up too, and a refresh never wipes a refusal's reaso
   assert.match(page.text("mode-now"), /^Bedtime/);
   assert.match(page.text("mode-refused"), /the hub is locked down/);
 
-  await page.click("tab-button-more");
+  await page.open("security");
   const open = pageReplies()["/api/lockdown"];
   page.replies["/api/lockdown"] = { ...open, locked: true, since: "2026-12-14T08:00:00.000Z", by: "voice" };
   await page.pass(31_000);
@@ -262,7 +266,7 @@ test("mode and lockdown keep up too, and a refresh never wipes a refusal's reaso
 
 test("a refresh leaves a device's half-typed name alone", async () => {
   const page = await openPage({ features: { devices: true }, replies: pageReplies() });
-  await page.click("tab-button-more");
+  await page.open("house");
   await page.click(page.byId("home-devices-list").querySelector("button"));
   const box = page.byId("home-devices-list").querySelector("input");
   box.value = "Telly in the";

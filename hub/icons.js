@@ -1,0 +1,37 @@
+// @ts-check
+
+const svgSpace = "http://www.w3.org/2000/svg";
+
+/** @type {Record<string, [string, Record<string, string | number>][]>} */
+const drawings = {
+  pulse: [["path", { d: "M3 12h4l2-5 4 10 2-5h6" }]],
+  network: [["circle", { cx: 12, cy: 5, r: 2 }], ["circle", { cx: 5, cy: 19, r: 2 }], ["circle", { cx: 19, cy: 19, r: 2 }], ["path", { d: "M12 7v5M12 12l-6 5M12 12l6 5" }]],
+  shield: [["path", { d: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" }]],
+  refresh: [["path", { d: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" }]],
+  toggle: [["rect", { x: 2, y: 7, width: 20, height: 10, rx: 5 }], ["circle", { cx: 16, cy: 12, r: 3 }]],
+  eye: [["path", { d: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" }], ["circle", { cx: 12, cy: 12, r: 3 }]],
+  tag: [["path", { d: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" }]],
+  folder: [["path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" }]],
+  flask: [["path", { d: "M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" }]],
+  chip: [["rect", { x: 6, y: 6, width: 12, height: 12, rx: 2 }], ["path", { d: "M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" }]],
+  train: [["rect", { x: 5, y: 3, width: 14, height: 14, rx: 3 }], ["path", { d: "M5 11h14M8 21l2-4M16 21l-2-4" }]],
+};
+
+/**
+ * @param {string} name
+ * @param {number} [size]
+ * @returns {SVGSVGElement}
+ */
+export function icon(name, size = 18) {
+  const svg = document.createElementNS(svgSpace, "svg");
+  for (const [key, value] of Object.entries({ width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(key, String(value));
+  for (const [tag, more] of drawings[name] ?? []) {
+    const one = document.createElementNS(svgSpace, tag);
+    for (const [key, value] of Object.entries(more)) one.setAttribute(key, String(value));
+    svg.append(one);
+  }
+  return svg;
+}
+
+/** @type {string[]} */
+export const iconNames = Object.keys(drawings);

@@ -367,7 +367,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /switchesLink\.hidden = features\.settings !== true;/);
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(index, /<p id="switches-link" hidden><a class="sign-in-link" href="switches\.html">/);
+  assert.match(index, /<p id="switches-link" hidden><a class="row door" href="switches\.html">/);
 });
 
 const marked = () => [row({ tap: true, on: false, value: "off" }), row({ key: "ALERTS", name: "phone alerts when something's wrong", tap: true, warning: "The hub stops telling your phone when something's wrong." }), row({ key: "COUNTDOWNS", name: "countdowns", tap: true, on: false, value: "off", given: false })];

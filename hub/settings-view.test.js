@@ -100,7 +100,7 @@ test("the Settings page draws with textContent only, makes one read and changes 
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /settingsLink\.hidden = features\.settingsGeneral !== true;/);
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(index, /<p id="settings-link" hidden><a class="sign-in-link" href="settings\.html">/);
+  assert.match(index, /<p id="settings-link" hidden><a class="row door" href="settings\.html">/);
   const switches = readFileSync(new URL("./switches.js", import.meta.url), "utf8");
   assert.doesNotMatch(switches, /settings\/general/, "the Switches page and the Settings page are two pages, each with its own read");
 });
