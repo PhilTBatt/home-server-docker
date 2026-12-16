@@ -1,6 +1,6 @@
 // @ts-check
 import { drawDoors } from "./doors.js";
-import { hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
+import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
 
 /**
  * @typedef {import("./sections.js").Route} Route
@@ -115,9 +115,12 @@ export function createLevels(deps) {
 
   /** @param {import("./sections.js").Page} page */
   const drawViews = (page) => {
-    for (const action of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#page-${page.id} > .page-top [data-view]`))) action.hidden = action.dataset.view !== now.view;
-    if (page.views.length < 2) return;
     const on = deps.flags();
+    for (const action of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#page-${page.id} .page-action`))) {
+      const { view, card } = action.dataset;
+      action.hidden = (view !== undefined && view !== now.view) || (card !== undefined && (on === null || !cardOn(card, on, gone)));
+    }
+    if (page.views.length < 2) return;
     const views = on === null ? [] : viewsOn(page, on, gone);
     for (const view of page.views) byId(`view-${page.id}-${view.id}`).hidden = view.id !== now.view;
     const box = byId(`segments-${page.id}`);

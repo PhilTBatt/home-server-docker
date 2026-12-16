@@ -169,6 +169,7 @@ details details {
   gap: 12px;
 }
 
+.tab > .small:empty,
 .stack > .small:empty {
   margin: 0 0 -12px;
 }
@@ -412,6 +413,7 @@ details details {
   padding: 8px 14px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   list-style: none;
 }
@@ -612,6 +614,44 @@ details details {
 .plain-pill {
   background: rgba(95, 212, 244, 0.13);
   color: var(--accent);
+}
+
+.row-side {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.row-price {
+  font-family: var(--heading);
+  font-weight: 700;
+}
+
+.fold ul {
+  padding-left: 1rem;
+}
+
+.fold li > button {
+  margin: 6px 2px 0 0;
+}
+
+.fold .fold {
+  margin: 0 14px 10px;
+  border-radius: 12px;
+}
+
+.sheet .button-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #080c13;
+}
+
+.sheet .button-link[hidden] {
+  display: none;
 }
 
 .two-lines {

@@ -59,7 +59,9 @@ import { createNotebookTab } from "./notebook-tab.js";
 import { featuresRetry, openRetry } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, typesFound } from "./deals-list.js";
 import { createLevels } from "./levels.js";
+import { createSeeAll } from "./see-all.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
 import { cardOn, cardRules, pageOf } from "./sections.js";
@@ -332,24 +334,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  */
 
 /**
- * @typedef {object} DealListing
- * @property {string} title
- * @property {number} price
- * @property {number | null} postage
- * @property {number} total
- * @property {string | null} condition
- * @property {string[]} buying
- * @property {string} url
- * @property {string | null} endsAt
- * @property {"business" | "private" | null} [sellerType]
- * @property {number | null} [underGuide]
- * @property {{ unit: string, amount: number, pence: number } | null} [perUnit]
- * @property {boolean | null} [detailsMatch]
- * @property {boolean} [great]
- * @property {string[]} [cautions]
- */
-
-/**
  * @typedef {object} DealSearch
  * @property {string} id
  * @property {string} name
@@ -428,17 +412,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @typedef {object} DealHidden
  * @property {Record<string, number>} hidden
  * @property {Record<string, string[]>} examples
- */
-
-/**
- * @typedef {object} DealGroup
- * @property {string} id
- * @property {string} name
- * @property {string | null} group
- * @property {string} source
- * @property {string} checkedAt
- * @property {number} count
- * @property {DealListing[]} listings
  */
 
 /**
@@ -584,10 +557,14 @@ const noteTitle = /** @type {HTMLInputElement} */ (byId("note-title"));
 const noteText = /** @type {HTMLTextAreaElement} */ (byId("note-text"));
 const sendNoteButton = /** @type {HTMLButtonElement} */ (byId("send-note"));
 const noteStatus = byId("note-status");
-const dealsSection = byId("deals");
+const dealCards = ["deals", "deals-types", "deals-watching"];
 const dealsStatus = byId("deals-status");
 const dealsBest = byId("deals-best");
+const dealsBestNone = byId("deals-best-none");
 const dealsList = byId("deals-list");
+const dealsType = byId("deals-type");
+const dealsTypeNote = byId("deals-type-note");
+const dealsSummary = byId("deals-summary");
 const dealsSearches = byId("deals-searches");
 const checkDealsButton = /** @type {HTMLButtonElement} */ (byId("check-deals"));
 let worthOn = false;
@@ -732,17 +709,13 @@ const sheets = createSheets(levels);
 const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures });
 const notebookTab = createNotebookTab();
-const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
 /** @type {Map<string, "counting" | string[]>} */ const dealCuts = new Map();
-const dealsShownPerSearch = 5;
-const dealsReadPerSearch = 15;
+/** @type {Map<string, { checked: string | null, lines: string[] }>} */ const dealHidden = new Map();
+const dealsReadPerSearch = 50;
 const dealsFreshMs = 6 * 60 * 60 * 1000;
-const bestDealsShown = 10;
 const dealsFailing = "Couldn't load the deals";
-/** @type {[string, string][]} */
-const partTypes = [["whole pc", "Whole PCs"], ["server", "Servers"], ["cpu", "CPUs"], ["motherboard", "Motherboards"], ["ram", "RAM"], ["storage", "Storage"], ["graphics", "Graphics cards"], ["power supply", "Power supplies"], ["case", "Cases"], ["cooling", "Cooling"], ["network", "Network"], ["expansion", "Expansion cards"], ["ups", "UPS"], ["other", "Other"]];
 
 /**
  * @param {boolean} loggedIn
@@ -1968,7 +1941,7 @@ async function setMode(mode) {
  * @param {Features} features
  */
 function showDeals(features) {
-  dealsSection.hidden = !features.deals;
+  for (const id of dealCards) byId(id).hidden = features.deals !== true;
   worthOn = features.dealsPage === true;
   worthBox.hidden = !worthOn;
 }
@@ -2019,14 +1992,6 @@ async function loadWorth() {
 }
 
 /**
- * @param {number} pence
- * @returns {string}
- */
-function formatMoney(pence) {
-  return `\u00a3${(pence / 100).toFixed(2)}`;
-}
-
-/**
  * @param {number} count
  * @returns {string}
  */
@@ -2035,68 +2000,19 @@ function formatCount(count) {
 }
 
 /**
- * @param {DealListing} listing
- * @returns {string}
- */
-function dealPrice(listing) {
-  if (listing.postage === null) return `${formatMoney(listing.price)}, postage not shown`;
-  if (listing.postage === 0) return `${formatMoney(listing.price)} with free postage`;
-  return `${formatMoney(listing.price)} + ${formatMoney(listing.postage)} postage = ${formatMoney(listing.total)}`;
-}
-
-/**
  * @param {string} title
  * @param {string} url
  * @returns {HTMLAnchorElement | string}
  */
 function listingLink(title, url) {
-  if (!listingLinkStarts.some((start) => url.startsWith(start))) return title;
+  const address = listingAddress(url);
+  if (address === null) return title;
   const link = document.createElement("a");
-  link.href = url;
+  link.href = address;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.textContent = title;
   return link;
-}
-
-/**
- * @param {DealListing} listing
- * @returns {HTMLLIElement}
- */
-function dealItem(listing) {
-  const item = document.createElement("li");
-  item.append(listingLink(listing.title, listing.url));
-  const auction = listing.buying.includes("AUCTION") && !listing.buying.includes("FIXED_PRICE");
-  const details = [dealPrice(listing)];
-  if (listing.condition !== null) details.push(listing.condition);
-  if (auction) details.push(listing.endsAt === null ? "auction" : `auction, ends ${new Date(listing.endsAt).toLocaleString()}`);
-  if (listing.sellerType === "business" || listing.sellerType === "private") details.push(`${listing.sellerType} seller`);
-  if (typeof listing.underGuide === "number") details.push(listing.underGuide < 0 ? `${-listing.underGuide}% over guide` : `${listing.underGuide}% under guide`);
-  if (listing.perUnit) details.push(`about ${formatMoney(listing.perUnit.pence)} per ${listing.perUnit.unit}`);
-  if (listing.detailsMatch === true) details.push("item details match");
-  if (Array.isArray(listing.cautions) && listing.cautions.length > 0) details.push(`check: ${listing.cautions.join("; ")}`);
-  item.append(`: ${details.join(", ")}`);
-  return item;
-}
-
-/**
- * @param {string | null} group
- * @returns {string}
- */
-function partTypeName(group) {
-  if (group === null) return "No part type";
-  return partTypes.find(([id]) => id === group)?.[1] ?? group;
-}
-
-/**
- * @template {{ group: string | null }} Item
- * @param {Item[]} items
- * @returns {[string | null, Item[]][]}
- */
-function byPartType(items) {
-  /** @type {(string | null)[]} */
-  const order = [...partTypes.map(([id]) => id), ...new Set(items.map((item) => item.group).filter((group) => group !== null && !partTypes.some(([id]) => id === group))), null];
-  return order.map((group) => /** @type {[string | null, Item[]]} */ ([group, items.filter((item) => item.group === group)])).filter(([, found]) => found.length > 0);
 }
 
 /**
@@ -2107,6 +2023,7 @@ function byPartType(items) {
  */
 function dealSection(key, summaryText, contents) {
   const section = document.createElement("details");
+  section.className = "fold";
   section.open = openDealSections.has(key);
   section.addEventListener("toggle", () => {
     if (section.open) openDealSections.add(key);
@@ -2156,6 +2073,11 @@ function dealSearchItem(search) {
     show.type = "button";
     show.textContent = "What was hidden";
     const examples = document.createElement("ul");
+    const kept = dealHidden.get(search.id);
+    if (kept !== undefined && kept.checked === search.lastChecked) {
+      examples.replaceChildren(...kept.lines.map(listItem));
+      show.hidden = true;
+    }
     show.addEventListener("click", () => showHiddenExamples(search, show, examples));
     item.append(" ", show);
     lists.push(examples);
@@ -2305,7 +2227,9 @@ async function showHiddenExamples(search, button, examples) {
     /** @type {DealHidden} */
     const found = await response.json();
     const reasons = Object.entries(found.examples);
-    examples.replaceChildren(...(reasons.length === 0 ? [listItem("Nothing hidden at the last check.")] : reasons.map(([reason, titles]) => listItem(`By ${reason} (${found.hidden[reason] ?? titles.length}): ${titles.join(" | ")}`))));
+    const lines = reasons.length === 0 ? ["Nothing hidden at the last check."] : reasons.map(([reason, titles]) => `By ${reason} (${found.hidden[reason] ?? titles.length}): ${titles.join(" | ")}`);
+    dealHidden.set(search.id, { checked: search.lastChecked, lines });
+    examples.replaceChildren(...lines.map(listItem));
     button.hidden = true;
   } catch {
     examples.replaceChildren(listItem("Couldn't reach the API."));
@@ -2338,57 +2262,6 @@ async function snoozeDealSearch(search, button) {
 }
 
 /**
- * @param {DealGroup} group
- * @returns {HTMLElement[]}
- */
-function dealGroup(group) {
-  const heading = document.createElement("h4");
-  const sourceName = group.source === "ebay" ? "eBay" : group.source;
-  heading.textContent = `${group.name}: ${group.count} on ${sourceName}, checked ${new Date(group.checkedAt).toLocaleTimeString()}`;
-  const list = document.createElement("ul");
-  const shown = group.listings.slice(0, dealsShownPerSearch);
-  list.replaceChildren(...shown.map(dealItem));
-  if (group.count > shown.length) list.append(listItem(`And ${group.count - shown.length} more.`));
-  return [heading, list];
-}
-
-/**
- * @param {DealGroup[]} groups
- * @returns {HTMLLIElement[]}
- */
-function bestDeals(groups) {
-  const under = groups.flatMap((group) => group.listings.filter((listing) => typeof listing.underGuide === "number" && listing.underGuide > 0).map((listing) => ({ group, listing })));
-  under.sort((a, b) => Number(b.listing.great === true) - Number(a.listing.great === true) || (b.listing.underGuide ?? 0) - (a.listing.underGuide ?? 0));
-  if (under.length === 0) return [listItem("Nothing under its guide price right now.")];
-  return under.slice(0, bestDealsShown).map(({ group, listing }) => {
-    const item = dealItem(listing);
-    item.prepend(`${listing.great ? "Great deal, " : ""}${group.name}: `);
-    return item;
-  });
-}
-
-/**
- * @param {DealGroup[]} groups
- * @returns {HTMLElement[]}
- */
-function partTypeSections(groups) {
-  return byPartType(groups).map(([type, found]) => {
-    const withMatches = found.filter((group) => group.count > 0);
-    const total = withMatches.reduce((sum, group) => sum + group.count, 0);
-    const best = Math.max(...found.flatMap((group) => group.listings.map((listing) => listing.underGuide ?? Number.NEGATIVE_INFINITY)));
-    const bestText = best > 0 ? `, best ${best}% under guide` : "";
-    const empty = found.filter((group) => group.count === 0).map((group) => group.name);
-    const contents = withMatches.flatMap(dealGroup);
-    if (empty.length > 0) {
-      const none = document.createElement("p");
-      none.textContent = `No matches: ${empty.join(", ")}.`;
-      contents.push(none);
-    }
-    return dealSection(`matches:${type}`, `${partTypeName(type)}: ${total} match${total === 1 ? "" : "es"} in ${found.length} search${found.length === 1 ? "" : "es"}${bestText}`, contents);
-  });
-}
-
-/**
  * @param {DealSearch[]} searches
  * @returns {HTMLElement[]}
  */
@@ -2415,34 +2288,103 @@ function searchSections(searches) {
 function dealSummary(status) {
   const ran = status.lastRun === null ? "Not checked yet." : `Last checked ${new Date(status.lastRun).toLocaleString()}.`;
   const used = `Today: ${status.callsToday} of ${status.callsPerDay} calls, ${status.alertsToday} of ${status.alertsPerDay} alerts.`;
-  const parts = [ran, used, ...status.problems.map((problem) => problem.message)];
+  const parts = [ran, used];
   if (status.quiet?.now) parts.push(`Quiet hours until ${status.quiet.to}: ${status.quiet.allow === "great" ? "only great deals and ending-soon alerts come through" : "alerts are held"}.`);
   if (status.digest) parts.push(status.digest.sentToday ? `Today's digest has gone; the next is at ${status.digest.at} tomorrow.` : status.digest.skippedToday ? `Today's digest didn't go (quiet hours, or no check in its three hours); the next is at ${status.digest.at} tomorrow.` : `Digest at ${status.digest.at}.`);
   if (status.note !== null) parts.push(status.note);
   return parts.join(" ");
 }
 
+/** @type {import("./deals-list.js").DealGroup[]} */
+let dealGroups = [];
+let dealType = "";
+const dealsSeeAll = createSeeAll(byId("deals-all"), { most: listingsFirst, all: (total) => `See all ${total} listings`, redraw: () => drawDealType() });
+
+/**
+ * @param {import("./deals-list.js").FoundListing} found
+ * @returns {HTMLLIElement}
+ */
+function listingRow(found) {
+  const view = listingView(found);
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "row door";
+  const words = wordsIn("span", "row-words", "");
+  words.append(wordsIn("span", "door-name", view.title), wordsIn("span", "row-sub", view.sub));
+  const side = wordsIn("span", "row-side", "");
+  side.append(wordsIn("span", "row-price", view.price));
+  if (view.pill !== null) side.append(wordsIn("span", view.pill.great ? "pill late" : "pill", view.pill.text));
+  button.append(words, side);
+  button.addEventListener("click", () => {
+    byId("deal-title").textContent = view.title;
+    byId("deal-facts").replaceChildren(...view.facts.map(listItem));
+    const open = /** @type {HTMLAnchorElement} */ (byId("deal-open"));
+    open.hidden = view.link === null;
+    if (view.link !== null) open.href = view.link;
+    byId("deal-no-link").hidden = view.link !== null;
+    sheets.open(/** @type {HTMLDialogElement} */ (byId("deal-sheet")), button);
+  });
+  item.append(button);
+  return item;
+}
+
+function drawDealType() {
+  const types = typesFound(dealGroups);
+  const chosen = types.find((type) => type.id === dealType) ?? types[0];
+  dealsType.hidden = types.length === 0;
+  dealsType.textContent = chosen === undefined ? "" : `Part type: ${chosen.name}`;
+  const shown = chosen === undefined ? [] : dealsSeeAll.shown(chosen.read);
+  if (chosen === undefined) dealsSeeAll.shown([]);
+  dealsList.replaceChildren(...shown.map(listingRow));
+  const more = chosen === undefined ? 0 : chosen.count - chosen.read.length;
+  const count = chosen === undefined ? "" : `${chosen.count} ${chosen.count === 1 ? "listing" : "listings"}${more > 0 ? `, and the hub sends the first ${chosen.read.length}` : ""}.`;
+  const none = dealGroups.filter((group) => group.count === 0).map((group) => group.name);
+  dealsTypeNote.textContent = dealGroups.length === 0 ? "Nothing checked in the last six hours." : [count, none.length === 0 ? "" : `No matches: ${none.join(", ")}.`].filter((part) => part !== "").join(" ");
+}
+
+dealsType.addEventListener("click", () => {
+  const types = typesFound(dealGroups);
+  sheets.pick(dealsType, {
+    title: "Part type",
+    options: types.map((type) => ({ id: type.id, name: type.name, note: String(type.count) })),
+    chosen: types.find((type) => type.id === dealType)?.id ?? types[0]?.id ?? null,
+    picked: (id) => {
+      dealType = id;
+      dealsSeeAll.fewer();
+      drawDealType();
+    },
+  });
+});
+
 async function loadDeals() {
   const [statusGot, matchesGot, searchesGot] = await Promise.all([fetchReply("/api/deals/status", dealsFailing), fetchReply(`/api/deals/matches?most=${dealsReadPerSearch}`, dealsFailing), fetchReply("/api/deals/searches", dealsFailing)]);
-  if ("text" in statusGot || "text" in matchesGot) {
-    dealsStatus.textContent = "text" in statusGot ? statusGot.text : "text" in matchesGot ? matchesGot.text : "";
-    dealsBest.replaceChildren();
-    dealsList.replaceChildren();
-    dealsSearches.replaceChildren();
+  const failed = "text" in statusGot ? statusGot.text : "text" in matchesGot ? matchesGot.text : null;
+  dealsStatus.textContent = failed ?? "";
+  if (failed !== null || "text" in statusGot || "text" in matchesGot) {
+    dealGroups = [];
+    for (const box of [dealsBest, dealsList, dealsSearches]) box.replaceChildren();
+    dealsSeeAll.shown([]);
+    dealsType.hidden = true;
+    dealsBestNone.hidden = true;
+    dealsTypeNote.textContent = "";
+    dealsSummary.textContent = "";
     return false;
   }
   const searches = "text" in searchesGot ? [] : searchesGot.reply;
   dealsSearches.replaceChildren(...searchSections(Array.isArray(searches) ? /** @type {DealSearch[]} */ (searches) : []));
-  const groups = /** @type {DealGroup[]} */ (matchesGot.reply);
-  dealsStatus.textContent = dealSummary(/** @type {DealStatus} */ (statusGot.reply));
-  if (groups.length === 0) {
-    dealsBest.replaceChildren();
-    dealsList.replaceChildren("Nothing checked in the last six hours.");
-    return;
-  }
-  dealsBest.replaceChildren(...bestDeals(groups));
-  dealsList.replaceChildren(...partTypeSections(groups));
+  dealGroups = /** @type {import("./deals-list.js").DealGroup[]} */ (matchesGot.reply);
+  const status = /** @type {DealStatus} */ (statusGot.reply);
+  dealsStatus.textContent = status.problems.map((problem) => problem.message).join(" ");
+  dealsSummary.textContent = dealSummary(status);
+  const best = bestDeals(dealGroups);
+  dealsBest.replaceChildren(...best.map(listingRow));
+  dealsBestNone.hidden = best.length > 0;
+  dealsBestNone.textContent = dealGroups.length === 0 ? "Nothing checked in the last six hours." : "Nothing under its guide price right now.";
+  drawDealType();
 }
+
+byId("deals-why").addEventListener("click", () => sheets.open(/** @type {HTMLDialogElement} */ (byId("explain-sheet")), byId("deals-why")));
 
 checkDealsButton.addEventListener("click", async () => {
   checkDealsButton.disabled = true;
@@ -2453,10 +2395,11 @@ checkDealsButton.addEventListener("click", async () => {
       /** @type {DealCheck} */
       const result = await response.json();
       await loadDeals();
+      const trouble = dealsStatus.textContent;
       void loadWorth();
       const failed = result.failed === 0 ? "" : `, ${result.failed} failed`;
       const unsent = result.unsent ? " Some alerts couldn't be sent and will be tried again." : "";
-      dealsStatus.textContent = `Checked ${result.checked} search${result.checked === 1 ? "" : "es"}${failed}, ${result.alerts} alert${result.alerts === 1 ? "" : "s"} sent.${unsent} ${dealsStatus.textContent}`;
+      dealsStatus.textContent = `Checked ${result.checked} search${result.checked === 1 ? "" : "es"}${failed}, ${result.alerts} alert${result.alerts === 1 ? "" : "s"} sent.${unsent}${trouble === "" ? "" : ` ${trouble}`}`;
     } else {
       /** @type {ApiError | null} */
       const body = await response.json().catch(() => null);
@@ -2799,6 +2742,8 @@ const cardLoads = {
   "image-updates": { every: slowEveryMs, load: () => loadImageUpdates() },
   "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true) },
   "deals": { every: slowEveryMs, load: () => loadDeals() },
+  "deals-types": { every: 0, load: () => loadCard("deals") },
+  "deals-watching": { every: 0, load: () => loadCard("deals") },
   "deals-worth": { every: slowEveryMs, load: () => loadWorth() },
   "watchers": { every: 0, load: () => loadWatchers() },
   "projects-card": { every: slowEveryMs, load: () => projectsTab.shown() },
@@ -2807,7 +2752,7 @@ const cardLoads = {
 
 /**
  * @param {string} id
- * @returns {Promise<void>}
+ * @returns {Promise<unknown>}
  */
 async function loadCard(id) {
   const one = cardLoads[id];
@@ -2819,7 +2764,7 @@ async function loadCard(id) {
   if (read === false) {
     loadedAt.delete(id);
     if (!levels.isGone(id)) card.hidden = false;
-    return;
+    return false;
   }
   levels.gone(id, card.hidden === true);
 }

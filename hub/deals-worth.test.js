@@ -36,5 +36,5 @@ test("the phone asks for GET /deals/page only when the features list says dealsP
   assert.match(app, /  worthOn = features\.dealsPage === true;\n/);
   assert.match(app, /async function loadWorth\(\) \{\n  if \(!worthOn\) return;\n/);
   assert.match(app, /@property \{boolean\} \[dealsPage\]/);
-  assert.match(index, /<div id="page-deals" class="tab" hidden>[^]*?<section id="deals-worth" class="card" hidden>[^]*?<\/section>[^]*?<div id="page-projects"/);
+  assert.match(index, /<div id="page-deals" class="tab" hidden>[^]*?<div id="view-deals-worth" class="stack view" hidden>\n\s+<section id="deals-worth" class="card" hidden>/);
 });
