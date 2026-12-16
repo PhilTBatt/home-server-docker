@@ -261,19 +261,21 @@ export async function loadCanvasCards() {
     const response = await fetch("/api/canvas", { cache: "no-store" });
     if (response.status !== 200) {
       couldNotLoad(`Couldn't load the cards: the API replied ${response.status}.`);
-      return;
+      return false;
     }
     const cards = readPhoneCards(await response.json().catch(() => null));
     if (cards === null) {
       couldNotLoad("Couldn't read the API's reply.");
-      return;
+      return false;
     }
     phone.cards = keptStates(phone.cards, cards);
     phone.fetchedAt = Date.now();
     if (phone.failed) phone.shown = "";
     draw();
+    return true;
   } catch {
     couldNotLoad("Couldn't reach the API.");
+    return false;
   }
 }
 

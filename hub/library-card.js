@@ -311,13 +311,14 @@ export function createLibraryCard(options) {
       if (shelves === null) {
         status.textContent = `Couldn't load the library: ${reasonOf(body, response.status)}.`;
         state.at = 0;
-        return;
+        return false;
       }
       status.textContent = shelves.source.state === "ok" ? [shelves.counts.films === null ? "" : `${shelves.counts.films} films`, shelves.counts.shows === null ? "" : `${shelves.counts.shows} shows`].filter((part) => part !== "").join(" · ") : `Jellyfin couldn't be read: ${shelves.source.why ?? "couldn't check"}.`;
       drawShelves(cardShelves(shelves));
     } catch {
       status.textContent = "Couldn't reach the API.";
       state.at = 0;
+      return false;
     }
   }
 
@@ -537,12 +538,15 @@ export function createLibraryCard(options) {
       const body = await bodyOf(response);
       if (!response.ok) {
         youtubeStatus.textContent = `Couldn't load YouTube: ${reasonOf(body, response.status)}.`;
-        return;
+        state.at = 0;
+        return false;
       }
       youtubeStatus.textContent = youtubeLine(body);
       drawVideos(readVideos(body));
     } catch {
       youtubeStatus.textContent = "Couldn't reach the API.";
+      state.at = 0;
+      return false;
     }
   }
 
@@ -567,14 +571,14 @@ export function createLibraryCard(options) {
   });
 
   return {
-    refresh() {
+    async refresh() {
       if (features().library !== true) {
         card.hidden = true;
         return;
       }
       if (!sheet.hidden || Date.now() - state.at < libraryEveryMs) return;
-      void loadShelves();
-      void loadYoutube();
+      const read = await Promise.all([loadShelves(), loadYoutube()]);
+      return !read.includes(false);
     },
   };
 }

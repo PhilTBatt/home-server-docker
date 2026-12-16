@@ -230,7 +230,9 @@ export function createDayMapCard(sheets) {
       byId("daymap-stats").textContent = page === null ? "Couldn't read the day map." : "Private while guests are here.";
       for (const id of ["daymap-ghost", "daymap-walk", "daymap-sleepers", "daymap-ride", "daymap-stops", "daymap-where", "daymap-did", "daymap-hours"]) byId(id).replaceChildren();
       byId("daymap-doing").textContent = "";
-      return;
+      if (page !== null) return;
+      state.at = 0;
+      return false;
     }
     const was = state.page;
     state.page = page;

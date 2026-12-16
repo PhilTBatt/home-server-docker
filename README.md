@@ -111,7 +111,7 @@ Installing your own certificate authority on a phone means anything signed with 
 
 What the page does when something goes wrong (from the review of 15 Dec):
 - If your login runs out, or `API_TOKEN` changes, the login box comes back by itself with a line saying why, and every timer on the page stops, so an open page can't keep sending an old token. A note you were writing is still there after you log in.
-- If the hub can't be reached for a moment, each card says so, and the line goes once the card loads again. A line about something you did ("Couldn't cancel it") stays until the next thing you do.
+- If the hub can't be reached for a moment, each card says so and has a **Try again** button, which asks for that card straight away instead of at the next refresh (up to 30 seconds); it waits while it's asking, and goes with the line once the card loads. The mode's is in its sheet. A card that's hidden in guest mode has none, since it was read. A line about something you did ("Couldn't cancel it") stays until the next thing you do.
 - If the list of what's switched on can't be read as the page opens, the page asks again after 3, 10 and then every 30 seconds, so Home fills in without a reload.
 
 ### Finding your way round the phone page

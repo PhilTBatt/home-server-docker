@@ -46,7 +46,7 @@ test("the card is on the phone page, shown only with stationBoards in the featur
   assert.match(html, /<section id="board-card" class="stack" aria-labelledby="board-heading" hidden>/);
   assert.match(html, /<link rel="stylesheet" href="board-card.css">/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /showBoardCard\(features\.stationBoards === true, sheets\);/);
+  assert.match(app, /showBoardCard\(features\.stationBoards === true, sheets, /);
   const js = readFileSync(new URL("./board-card.js", import.meta.url), "utf8");
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(js, /encodeURIComponent\(station\)/);

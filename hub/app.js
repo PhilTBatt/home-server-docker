@@ -66,6 +66,7 @@ import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
 import { cardOn, cardRules, pageOf, tiles } from "./sections.js";
 import { onTileRead, tileFailed, tileRead } from "./tile-reads.js";
+import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -1479,7 +1480,7 @@ function devicesAppName(device, page, now) {
 async function loadHouseMap() {
   if (knownFeatures?.houseMap !== true) return;
   houseCard ??= createHouseCard();
-  await houseCard.load();
+  return houseCard.load();
 }
 
 function showCastWays() {
@@ -1522,7 +1523,7 @@ async function loadCastFound() {
   if (read === null) {
     castFoundText.textContent = "Couldn't read what the explorer heard.";
     castFoundList.hidden = true;
-    return;
+    return false;
   }
   const found = castFound(read.page.devices);
   castFoundText.textContent = castFoundLine(found);
@@ -1561,7 +1562,7 @@ async function loadHomeExplorer() {
   if (read === null) {
     homeExplorerList.replaceChildren();
     homeExplorerSummary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load what's out there: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
-    return;
+    return false;
   }
   const page = read.page;
   if (knownFeatures?.devicesR9 === true) {
@@ -1613,12 +1614,12 @@ async function loadDevices() {
   }
   if (!response.ok) {
     devicesNotLoaded(`Couldn't load the devices logged in: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
-    return;
+    return false;
   }
   const sessions = sessionsFrom(reply);
   if (sessions === null) {
     devicesNotLoaded("Couldn't read the API's reply.");
-    return;
+    return false;
   }
   clearLoad(devicesStatus);
   securitySeen.logins = sessions.length;
@@ -1769,7 +1770,7 @@ async function loadWatchers() {
   const got = await fetchReply("/api/watchers", "Couldn't load what's being watched");
   if ("text" in got) {
     watchersList.replaceChildren(listItem(got.text));
-    return;
+    return false;
   }
   const list = /** @type {WatcherList} */ (got.reply);
   watchersList.replaceChildren(...(list.watchers.length === 0 ? [listItem("Nothing. Ask Claude or Jarvis to tell you when something happens.")] : list.watchers.map(watcherItem)));
@@ -1833,7 +1834,7 @@ async function loadCatchUp() {
   if (!isCatchUpReport(got.reply)) {
     catchUpSummary.textContent = "Couldn't read the API's reply.";
     catchUpRepos.replaceChildren();
-    return;
+    return false;
   }
   catchUpSummary.textContent = got.reply.summary;
   catchUpRepos.replaceChildren(...got.reply.repos.map((repo) => listItem(catchUpText(repo))));
@@ -1968,7 +1969,7 @@ async function loadWorth() {
     worthList.replaceChildren();
     worthSteps.replaceChildren();
     worthWide.textContent = "";
-    return;
+    return false;
   }
   const view = worthCard(reply);
   worthSummary.textContent = view.summary;
@@ -2507,8 +2508,10 @@ async function loadPairOpen(method = "GET") {
     const body = await response.json().catch(() => null);
     if (response.ok && showPairOpen(body)) return;
     pairOpenStatus.textContent = isObject(body) && typeof body.error === "string" ? body.error : `The API replied ${response.status}.`;
+    return response.status === 403;
   } catch {
     pairOpenStatus.textContent = "Couldn't reach the API.";
+    return false;
   }
 }
 
@@ -2651,7 +2654,7 @@ function showHome(features) {
   showParts(features.parts === true, sheets);
   showCanvasCard(features.canvas === true);
   showClaudePages(features.canvasPages === true);
-  showBoardCard(features.stationBoards === true, sheets);
+  showBoardCard(features.stationBoards === true, sheets, (read) => cardRead("board-card", read));
   showDeliveries(features.deliveries === true);
   showTrainExplorer(features.trainExplorer === true);
   showTrainJourneys(features.trainJourneys === true);
@@ -2686,12 +2689,12 @@ const alsoNeeds = {
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
 };
 
-/** @type {Record<string, { every: number, load: () => unknown, busy?: () => boolean }>} */
+/** @type {Record<string, { every: number, load: () => unknown, busy?: () => boolean, host?: string }>} */
 const cardLoads = {
   "ring": { every: 0, load: () => loadCards(["doctor-card", "alerts-card", "backup-card", "status-card"]) },
   "morning-card": { every: 0, load: () => loadMorning() },
   "nfc-card": { every: Number.POSITIVE_INFINITY, load: () => nfcTags.show(true) },
-  "mode": { every: 0, load: () => loadMode() },
+  "mode": { every: 0, load: () => loadMode(), host: "mode-sheet" },
   "train-card": { every: trainEveryMs, load: () => loadTrain() },
   "board-card": { every: slowEveryMs, load: () => loadBoardNames() },
   "lpl-card": { every: slowEveryMs, load: () => loadLeavePlan() },
@@ -2717,8 +2720,9 @@ const cardLoads = {
   "shared-card": { every: 0, load: () => loadShared() },
   "deckbuilder-card": { every: 0, load: () => loadDeckbuilder() },
   "parts-card": { every: 0, load: () => loadParts() },
-  "canvas-card": { every: 0, load: () => Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null]) },
+  "canvas-card": { every: 0, load: async () => !(await Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null])).includes(false) },
   "downloads-card": { every: 0, load: () => loadDownloads() },
+  "spotify-card": { every: 0, load: () => loadPlaying() },
   "lib-card": { every: 0, load: () => libraryCard.refresh() },
   "library-card": { every: slowEveryMs, load: () => loadLibrary() },
   "doctor-card": { every: statusEveryMs, load: () => loadDoctor() },
@@ -2761,6 +2765,20 @@ function waiting(card, on) {
 
 /**
  * @param {string} id
+ * @param {boolean} read
+ */
+function cardRead(id, read) {
+  const host = byId(cardLoads[id].host ?? id);
+  if (read) {
+    readAgain(host);
+    return;
+  }
+  loadedAt.delete(id);
+  offerAgain(host, () => loadCard(id));
+}
+
+/**
+ * @param {string} id
  * @returns {Promise<unknown>}
  */
 async function loadCard(id) {
@@ -2770,11 +2788,14 @@ async function loadCard(id) {
   loadedAt.set(id, Date.now());
   const card = byId(id);
   if (!cardsRead.has(id)) waiting(card, true);
+  const host = byId(one.host ?? id);
+  askingAgain(host, true);
   const read = await one.load();
+  askingAgain(host, false);
   cardsRead.add(id);
   waiting(card, false);
+  cardRead(id, read !== false);
   if (read === false) {
-    loadedAt.delete(id);
     if (!levels.isGone(id)) card.hidden = false;
     tileFailed(id);
     return false;
@@ -2791,7 +2812,7 @@ async function loadCards(ids) {
 
 function refreshHome() {
   if (document.hidden || knownFeatures === null || dashboard.hidden) return;
-  if (knownFeatures.spotify === true) loadPlaying();
+  void loadCard("spotify-card");
   if (knownFeatures.talk === true) loadTalkStatus();
   const { page, view } = levels.now();
   homeTiles.draw();
@@ -3090,7 +3111,7 @@ function calendarLine(text, className) {
 
 async function loadDayMap() {
   if (knownFeatures?.dayMap !== true || dayMapCard.on() === false) return;
-  await dayMapCard.load();
+  return dayMapCard.load();
 }
 
 async function loadWrapped() {
@@ -3304,11 +3325,11 @@ async function loadProjector() {
   const got = await fetchReply("/api/projector", "Couldn't check on the projector");
   if ("text" in got) {
     projectorState.textContent = got.text;
-    return;
+    return false;
   }
   if (!isProjectorView(got.reply)) {
     projectorState.textContent = "Couldn't read the API's reply.";
-    return;
+    return false;
   }
   showProjector(got.reply);
 }
@@ -3481,12 +3502,12 @@ async function loadTvs() {
   if ("text" in got) {
     tvsState.hidden = false;
     tvsState.textContent = got.text;
-    return;
+    return false;
   }
   if (!isTvsView(got.reply)) {
     tvsState.hidden = false;
     tvsState.textContent = "Couldn't read the API's reply.";
-    return;
+    return false;
   }
   const view = got.reply;
   projectorOpenHub.hidden = !view.openHub;
@@ -3665,7 +3686,7 @@ async function loadPlaying() {
   if ("text" in got || !isPlayingNow(got.reply)) {
     nowPlaying.hidden = true;
     spotifyNow.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
-    return;
+    return false;
   }
   const playing = got.reply;
   const item = playing.item;

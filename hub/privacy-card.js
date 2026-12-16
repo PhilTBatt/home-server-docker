@@ -131,7 +131,7 @@ export function forgetAnswer(status, body) {
  * @param {HTMLElement} section
  * @param {boolean} on
  * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string }} [given]
- * @returns {Promise<void>}
+ * @returns {Promise<void | false>}
  */
 export async function showPrivacy(section, on, given = {}) {
   if (!on) {
@@ -150,7 +150,9 @@ export async function showPrivacy(section, on, given = {}) {
   try {
     response = await ask("/api/privacy", { cache: "no-store" });
   } catch {
-    return;
+    summary.textContent = "Couldn't reach the API.";
+    list.replaceChildren();
+    return false;
   }
   if (response.status === 404) {
     section.hidden = true;
@@ -166,7 +168,7 @@ export async function showPrivacy(section, on, given = {}) {
   if (shown === null) {
     summary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load what the hub knows: the API replied ${response.status}.`;
     list.replaceChildren();
-    return;
+    return false;
   }
   summary.textContent = privacySummary(shown);
   list.replaceChildren(

@@ -156,7 +156,7 @@ export function createNotebookTab(sheets) {
       if (asked !== state.asked) return;
       if (!response.ok) {
         status.textContent = `Couldn't read the lab notebook: ${await reasonOf(response)}.`;
-        return;
+        return response.status === 403;
       }
       /** @type {unknown} */
       const body = await response.json();
@@ -165,7 +165,7 @@ export function createNotebookTab(sheets) {
         const found = foundFrom(body);
         if (found === null) {
           status.textContent = "The search came back in a shape this page doesn't know.";
-          return;
+          return false;
         }
         const count = found.matches.length + found.more;
         status.textContent = `${count} ${count === 1 ? "entry matches" : "entries match"} ${found.words.join(" ")}${found.more > 0 ? ": the newest 20 shown" : ""}.`;
@@ -175,14 +175,16 @@ export function createNotebookTab(sheets) {
       const answer = listFrom(body);
       if (answer === null) {
         status.textContent = "The lab notebook came back in a shape this page doesn't know.";
-        return;
+        return false;
       }
       state.brain = answer.brain;
       brainRow.hidden = !answer.brain;
       status.textContent = `${countsLine(answer)}${answer.more > 0 ? " The newest 100 are shown." : ""}`;
       showTimeline(answer.entries, state.kind === null ? "Nothing logged yet: tap + to log a board, print, simulation or experiment." : "None of those yet.");
     } catch {
-      if (asked === state.asked) status.textContent = "Couldn't reach the API.";
+      if (asked !== state.asked) return;
+      status.textContent = "Couldn't reach the API.";
+      return false;
     }
   }
 
@@ -306,7 +308,7 @@ export function createNotebookTab(sheets) {
       state.on = on;
     },
     shown() {
-      if (state.on) load();
+      return state.on ? load() : true;
     },
   };
 }

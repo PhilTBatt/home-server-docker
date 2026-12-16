@@ -8,7 +8,7 @@ import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, re
  * @typedef {import("./wall-house.js").HouseMapPage} HouseMapPage
  * @typedef {import("./house-edit.js").Room} Room
  * @typedef {{ kind: "draw", pointer: number, start: import("./house-edit.js").Cell | null, index: number | null, moved: boolean } | { kind: "move", pointer: number, id: string, moved: boolean } | { kind: "tray", pointer: number, id: string, moved: boolean, x: number, y: number } | { kind: "drop", pointer: number }} Drag
- * @typedef {{ load: () => Promise<void>, busy: () => boolean }} HouseCard
+ * @typedef {{ load: () => Promise<void | false>, busy: () => boolean }} HouseCard
  */
 
 export const phoneLabelEdge = 8;
@@ -201,7 +201,7 @@ export function createHouseCard() {
       reply = await response.json().catch(() => null);
     } catch {
       summary.textContent = "Couldn't reach the API.";
-      return;
+      return false;
     }
     if (response.status === 404) {
       card.hidden = true;
@@ -214,7 +214,7 @@ export function createHouseCard() {
       plan.replaceChildren();
       tray.replaceChildren();
       summary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the house map: ${errorOf(reply) || `the API replied ${response.status}`}.`;
-      return;
+      return false;
     }
     page = read.page;
     draw();

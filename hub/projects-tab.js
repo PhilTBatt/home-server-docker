@@ -129,13 +129,13 @@ export function createProjectsTab(options) {
       if (asked !== state.asked) return;
       if (!response.ok) {
         status.textContent = `Couldn't read the projects: ${await reasonOf(response)}.`;
-        return;
+        return false;
       }
       const answer = answerFrom(await response.json());
       if (asked !== state.asked) return;
       if (answer === null) {
         status.textContent = "The projects came back in a shape this page doesn't know.";
-        return;
+        return false;
       }
       state.projects = answer.projects;
       const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub ${new Date(answer.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.`;
@@ -151,7 +151,9 @@ export function createProjectsTab(options) {
         if (fresh !== undefined) showProject(fresh);
       }
     } catch {
-      if (asked === state.asked) status.textContent = "Couldn't reach the API.";
+      if (asked !== state.asked) return;
+      status.textContent = "Couldn't reach the API.";
+      return false;
     }
   }
 
@@ -370,7 +372,7 @@ export function createProjectsTab(options) {
     },
     shown() {
       if (state.open === null) closeProject();
-      loadList();
+      return loadList();
     },
   };
 }

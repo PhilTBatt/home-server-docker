@@ -291,6 +291,10 @@ details details {
   overflow: hidden;
 }
 
+.options:empty {
+  display: none;
+}
+
 .option {
   min-height: 48px;
   display: flex;
@@ -1220,6 +1224,25 @@ details details {
 
 .status-dot.service-problem {
   border-radius: 2px;
+}
+
+.try-again {
+  align-self: flex-start;
+  min-height: 48px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  border-color: rgba(255, 159, 90, 0.5);
+}
+
+.try-again svg {
+  color: var(--warm);
+}
+
+.card.unread {
+  border-color: rgba(255, 159, 90, 0.5);
 }
 
 .loading-bars {

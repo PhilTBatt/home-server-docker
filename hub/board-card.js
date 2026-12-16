@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
 
 /**
@@ -114,6 +115,10 @@ export function boardError(reply, status) {
 export const linesFirst = 5;
 let wired = false;
 let busy = false;
+/** @type {string | null} */
+let unread = null;
+/** @type {(read: boolean) => void} */
+let told = () => {};
 /** @type {string[]} */
 let names = [];
 /** @type {PhoneBoard | null} */
@@ -183,10 +188,12 @@ function drawNames() {
 
 /**
  * @param {string} station
+ * @returns {Promise<boolean>}
  */
 async function loadBoard(station) {
-  if (busy) return;
+  if (busy) return true;
   busy = true;
+  unread = null;
   say("Asking National Rail...");
   try {
     const response = await fetch(`/api/stations/board?station=${encodeURIComponent(station)}`, { cache: "no-store" });
@@ -194,7 +201,9 @@ async function loadBoard(station) {
     const reply = await response.json().catch(() => null);
     if (response.status !== 200 || !isStationBoard(reply)) {
       say(boardError(reply, response.status));
-      return;
+      if (response.status !== 200 && response.status < 500) return true;
+      unread = station;
+      return false;
     }
     say("");
     board = phoneBoard(reply);
@@ -202,8 +211,11 @@ async function loadBoard(station) {
     seeAll?.fewer();
     draw();
     drawNames();
+    return true;
   } catch {
     say("The hub didn't answer.");
+    unread = station;
+    return false;
   } finally {
     busy = false;
   }
@@ -217,22 +229,37 @@ export async function loadBoardNames() {
     const response = await fetch("/api/stations", { cache: "no-store" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (response.status !== 200) return response.status === 404;
+    if (response.status === 404) return true;
+    if (response.status !== 200) {
+      sayLoad(part("board-status"), `Couldn't load your stations: ${boardError(reply, response.status)}`);
+      return false;
+    }
     names = namesFrom(reply);
+    clearLoad(part("board-status"));
     drawNames();
-    return true;
+    return unread === null ? true : loadBoard(unread);
   } catch {
+    sayLoad(part("board-status"), "Couldn't reach the API.");
     return false;
   }
 }
 
 /**
+ * @param {string} station
+ */
+async function pickBoard(station) {
+  told(await loadBoard(station));
+}
+
+/**
  * @param {boolean} on
  * @param {Sheets} sheets
+ * @param {(read: boolean) => void} tell
  */
-export function showBoardCard(on, sheets) {
+export function showBoardCard(on, sheets, tell) {
   part("board-card").hidden = !on;
   if (!on || wired) return;
+  told = tell;
   wired = true;
   seeAll = createSeeAll(part("board-all"), { most: linesFirst, all: (total) => `See all ${total} departures`, redraw: draw });
   const sheet = /** @type {HTMLDialogElement} */ (part("board-sheet"));
@@ -241,7 +268,7 @@ export function showBoardCard(on, sheets) {
     title: "Your stations",
     options: names.map((name) => ({ id: name, name })),
     chosen: names.find((name) => name.toLowerCase() === asked?.toLowerCase()) ?? null,
-    picked: (name) => void loadBoard(name),
+    picked: (name) => void pickBoard(name),
   }));
   part("board-search").addEventListener("click", () => {
     problem.textContent = "";
@@ -253,6 +280,6 @@ export function showBoardCard(on, sheets) {
     problem.textContent = station === null ? "Type a station's three-letter code, or one of your names for a station." : "";
     if (station === null) return;
     sheet.close();
-    void loadBoard(station);
+    void pickBoard(station);
   });
 }

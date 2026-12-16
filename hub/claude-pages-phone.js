@@ -337,17 +337,19 @@ export async function loadClaudePages() {
     const response = await fetch("/api/canvas/pages", { cache: "no-store" });
     if (response.status !== 200) {
       part("cpg-summary").textContent = `Couldn't load the pages: the API replied ${response.status}.`;
-      return;
+      return false;
     }
     const list = readPageList(await response.json().catch(() => null));
     if (list === null) {
       part("cpg-summary").textContent = "Couldn't read the API's reply.";
-      return;
+      return false;
     }
     gallery.list = list;
     draw();
+    return true;
   } catch {
     part("cpg-summary").textContent = "Couldn't reach the API.";
+    return false;
   }
 }
 

@@ -56,7 +56,7 @@ export function explainShows(explanation, clock) {
 /**
  * @param {{ text: HTMLElement; when: HTMLElement; ask: HTMLButtonElement; card: HTMLElement }} parts
  * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string; wait?: (ms: number) => Promise<void>; now?: () => number }} [deps]
- * @returns {{ busy(): boolean; load(): Promise<void>; show(on: boolean): Promise<void>; ask(): Promise<void> }}
+ * @returns {{ busy(): boolean; load(): Promise<void | false>; show(on: boolean): Promise<void | false>; ask(): Promise<void> }}
  */
 export function explainCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
@@ -92,11 +92,15 @@ export function explainCard(parts, deps = {}) {
         }
         const latest = latestFrom(await response.json().catch(() => null));
         parts.card.hidden = false;
-        if (latest === undefined) say("Couldn't read the API's reply.");
-        else show(latest);
+        if (latest === undefined) {
+          say("Couldn't read the API's reply.");
+          return false;
+        }
+        show(latest);
       } catch {
         parts.card.hidden = false;
         say("Couldn't reach the API.");
+        return false;
       }
     },
     async ask() {
