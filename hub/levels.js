@@ -1,5 +1,6 @@
 // @ts-check
 import { drawDoors } from "./doors.js";
+import { slideView, swapPage } from "./motion.js";
 import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, tilesOn, viewsOn } from "./sections.js";
 
 /**
@@ -32,6 +33,9 @@ export function createLevels(deps) {
   const lines = new Map();
   /** @type {Map<string, string>} */
   const labels = new Map();
+  /** @type {Map<string, string>} */
+  const tapped = new Map();
+  let opened = false;
 
   /**
    * @param {string} id
@@ -171,14 +175,44 @@ export function createLevels(deps) {
   };
 
   /**
+   * @param {string} inside
+   * @param {string} opens
+   * @returns {HTMLElement | null}
+   */
+  const tileOf = (inside, opens) => {
+    const box = byId(`page-${inside}`);
+    const tile = tapped.get(opens);
+    return (tile === undefined ? null : /** @type {HTMLElement | null} */ (box.querySelector(`[data-tile="${tile}"]`))) ?? /** @type {HTMLElement | null} */ (box.querySelector(`[data-page="${opens}"]`));
+  };
+
+  /**
+   * @param {Route} was
+   */
+  const slide = (was) => {
+    const page = pageOf(now.page);
+    const view = document.getElementById(`view-${now.page}-${now.view}`);
+    if (page === null || view === null) return;
+    const places = page.views.map((one) => one.id);
+    const segment = (/** @type {string | null} */ id) => /** @type {HTMLElement | null} */ (byId(`segments-${page.id}`).querySelector(`[data-view="${id}"]`));
+    slideView({ was: segment(was.view), now: segment(now.view), view, right: places.indexOf(now.view ?? "") > places.indexOf(was.view ?? "") });
+  };
+
+  /**
    * @param {Route} route
    * @param {Move} move
    */
   const show = (route, move) => {
     if (move !== "still") scrolled.set(now.page, window.scrollY);
+    const was = now;
     now = route;
-    draw();
-    if (move !== "still") window.scrollTo(0, move === "up" ? (scrolled.get(route.page) ?? 0) : 0);
+    const swap = () => {
+      draw();
+      if (move !== "still") window.scrollTo(0, move === "up" ? (scrolled.get(route.page) ?? 0) : 0);
+    };
+    if (!opened || move === "still" || move === "view" || was.page === route.page) swap();
+    else if (move === "down") swapPage({ move, page: byId(`page-${route.page}`), tile: () => tileOf(was.page, route.page) }, swap);
+    else swapPage({ move, page: byId(`page-${was.page}`), tile: () => tileOf(route.page, was.page) }, swap);
+    if (opened && move === "view") slide(was);
     deps.shown(route, move);
   };
 
@@ -199,10 +233,15 @@ export function createLevels(deps) {
     level = lowest - 1;
   };
 
-  /** @param {Route} asked */
-  const down = (asked) => {
+  /**
+   * @param {Route} asked
+   * @param {string} [tile]
+   */
+  const down = (asked, tile) => {
     const route = settle(asked);
     if (isTab(route.page)) return toTab(route.page);
+    if (tile === undefined) tapped.delete(route.page);
+    else tapped.set(route.page, tile);
     leaveOvers();
     push(route, false);
     show(route, "down");
@@ -277,7 +316,9 @@ export function createLevels(deps) {
         push(route, false);
       }
       drawTiles();
+      opened = false;
       show(route, "tab");
+      opened = true;
     },
     /**
      * @param {() => void} close

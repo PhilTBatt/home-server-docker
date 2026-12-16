@@ -6,6 +6,7 @@ import { deliveriesTile } from "./deliveries-card.js";
 import { weatherTile } from "./here-card.js";
 import { icon } from "./icons.js";
 import { mailTile } from "./mail-card.js";
+import { rollIn } from "./motion.js";
 import { inboxTile } from "./phone-inbox-card.js";
 import { sayTile } from "./phrases-card.js";
 import { remindersTile } from "./reminder-tags.js";
@@ -114,8 +115,11 @@ export function createHomeTiles(box, open) {
       const face = faceOf(tile, Date.now());
       const key = JSON.stringify(face);
       if (shown.get(tile.id) === key) continue;
+      const figures = () => /** @type {HTMLElement[]} */ ([...body.querySelectorAll(".tile-big, .pill")]);
+      const before = figures().map((one) => one.textContent);
       shown.set(tile.id, key);
       body.replaceChildren(...(face === null ? loadingBars() : face.map(drawn)));
+      if (before.length > 0) for (const one of figures()) if (!before.includes(one.textContent)) rollIn(one);
       element.classList.toggle("tile-failed", face !== null && face[0]?.is === "look");
     }
   };

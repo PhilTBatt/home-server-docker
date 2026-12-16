@@ -157,7 +157,7 @@ class PageWindow extends PageTarget {
 }
 
 /**
- * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, history?: { state: unknown, hash: string }[], login?: boolean }} [options]
+ * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, history?: { state: unknown, hash: string }[], login?: boolean, motion?: "on" | "reduced" | "missing" }} [options]
  */
 export async function openPage(options = {}) {
   mock.timers.reset();
@@ -168,6 +168,24 @@ export async function openPage(options = {}) {
     view.history.at = options.history.length - 1;
   }
   const page = new PageDocument(html, view);
+  /** @type {{ move: string | undefined, from: string[], to: string[] }[]} */
+  const swaps = [];
+  const growing = () => page.querySelectorAll(".grows").map((one) => one.id || one.dataset.tile || one.dataset.page || "");
+  const startViewTransition = (/** @type {() => void} */ update) => {
+    const swap = { move: page.documentElement.dataset.move, from: growing(), to: /** @type {string[]} */ ([]) };
+    swaps.push(swap);
+    const drawn = new Promise((done) => setImmediate(() => {
+      update();
+      swap.move = page.documentElement.dataset.move;
+      swap.to = growing();
+      done(undefined);
+    }));
+    return { ready: drawn, updateCallbackDone: drawn, finished: drawn.then(() => new Promise((done) => setTimeout(done, 340))) };
+  };
+  if (options.motion !== undefined) {
+    if (options.motion !== "missing") Object.assign(page, { startViewTransition });
+    Object.assign(view, { matchMedia: (/** @type {string} */ asked) => ({ matches: asked.includes("reduce)") === (options.motion === "reduced") }) });
+  }
   /** @type {Ask[]} */
   const asks = [];
   /** @type {Record<string, Reply>} */
@@ -254,6 +272,7 @@ export async function openPage(options = {}) {
     view,
     replies,
     asks,
+    swaps,
     thrown,
     byId,
     shown,

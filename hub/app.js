@@ -60,6 +60,7 @@ import { loginGoneText, watchLogin } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, typesFound } from "./deals-list.js";
 import { createLevels } from "./levels.js";
+import { letSheetsMove, rollTo } from "./motion.js";
 import { createSeeAll } from "./see-all.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
@@ -696,7 +697,8 @@ const leastEveryMs = 5_000;
 const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
-const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => levels.down({ page: tile.page, view: tile.view }));
+const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => levels.down({ page: tile.page, view: tile.view }, tile.id));
+letSheetsMove();
 onTileRead(homeTiles.draw);
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, tiles: homeTiles.show });
 const sheets = createSheets(levels);
@@ -2839,9 +2841,9 @@ async function loadTrain() {
     return;
   }
   const state = trainStateText(leg);
-  trainTime.textContent = leg.leaves;
+  rollTo(trainTime, leg.leaves);
   trainTo.textContent = leg.platform === null ? `To ${read.to}` : `To ${read.to}, platform ${leg.platform}`;
-  trainState.textContent = state.text;
+  rollTo(trainState, state.text);
   trainState.classList.toggle("late", state.late);
   const tram = tramLine(leg);
   trainTram.textContent = tram ?? "";
@@ -4282,8 +4284,8 @@ mailAccount.addEventListener("click", () => {
     },
   });
 });
-ringButton.addEventListener("click", () => levels.down({ page: "health", view: null }));
-byId("health-card").addEventListener("click", () => levels.down({ page: "health", view: null }));
+ringButton.addEventListener("click", () => levels.down({ page: "health", view: null }, "status"));
+byId("health-card").addEventListener("click", () => levels.down({ page: "health", view: null }, "health"));
 findPhoneButton.addEventListener("click", findPhone);
 openNoteButton.addEventListener("click", () => {
   noteStatus.textContent = "";
