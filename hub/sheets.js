@@ -10,8 +10,9 @@ const swipeToCloseBy = 60;
 
 /**
  * @param {{ over: (close: () => void) => () => void }} levels
+ * @param {(id: string) => void} [opened]
  */
-export function createSheets(levels) {
+export function createSheets(levels, opened = () => {}) {
   const pickSheet = /** @type {HTMLDialogElement} */ (document.getElementById("pick-sheet"));
   const pickTitle = /** @type {HTMLElement} */ (document.getElementById("pick-title"));
   const pickOptions = /** @type {HTMLElement} */ (document.getElementById("pick-options"));
@@ -24,6 +25,7 @@ export function createSheets(levels) {
   const open = (sheet, from = null) => {
     if (sheet.open) return;
     sheet.showModal();
+    opened(sheet.id);
     const closed = levels.over(() => sheet.close());
     sheet.addEventListener("close", () => {
       closed();

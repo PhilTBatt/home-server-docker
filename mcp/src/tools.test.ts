@@ -65,6 +65,7 @@ const readPaths: Record<string, string> = {
   get_last_patch: "/teach/latest",
   get_roadmap: "/roadmap",
   get_patterns: "/patterns",
+  get_app_opens: "/opens",
   get_deck: "/deck",
   get_dog_log: "/dogs",
   get_house_sounds: "/sounds",
@@ -1336,6 +1337,18 @@ test("update_container is an action only, takes one container from the fixed lis
   assert.deepEqual(fake.calls, []);
   await callTool("update_container", { service: "seerr" });
   assert.deepEqual(fake.calls, ["POST /image-updates/seerr/update"]);
+});
+
+test("get_app_opens asks GET /opens, returns it as text, and says what's counted and what never is, what a part never opened can mean, that it only reads and its 409", async () => {
+  const page = { today: "2026-12-14", since: "2026-12-01", days: 9, opened: [{ id: "travel/now", total: 12, last30: 12, days: 8, last: "2026-12-14" }], never: ["wall/trackpad"] };
+  const fake = fakeApi(page);
+  const { listTools, callTool } = await connect(fake, false);
+  const tool = (await listTools()).find((one) => one.name === "get_app_opens");
+  for (const words of [/phone app/, /most used first/, /last 30 days/, /hasn't opened once/, /whose switch is off can't be opened/, /tile:<name>/, /never what a card showed, what he typed or the time/, /nothing in guest mode/, /how long it's been counting/, /only reads/, /only Phil can clear them/, /no switch/, /409 in guest mode/]) assert.match(tool?.description ?? "", words);
+  assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
+  const reply = await callTool("get_app_opens", {});
+  assert.deepEqual(fake.calls, ["GET /opens"]);
+  assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
 test("get_deck asks GET /deck, returns it as text, and says what the deck is, its sizes, its buttons, that it counts numbers only, which ask first, that it only reads, its switch and its 404", async () => {

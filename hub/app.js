@@ -67,6 +67,7 @@ import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
 import { cardOn, cardRules, pageOf, tiles } from "./sections.js";
 import { onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
+import { createOpens, sendEveryMs } from "./app-opens.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -690,6 +691,7 @@ const ringState = newRing();
 /** @type {Features | null} */ let knownFeatures = null;
 let modeRun = 0;
 /** @type {number | undefined} */ let homeTimer;
+/** @type {number | undefined} */ let opensTimer;
 /** @type {{ timer: number | undefined, tries: number, run: number, read: boolean }} */ const readingFeatures = { timer: undefined, tries: 0, run: 0, read: false };
 /** @type {number | undefined} */ let phoneRingingTimer;
 /** @type {Map<string, number>} */
@@ -698,11 +700,17 @@ const leastEveryMs = 5_000;
 const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
-const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => levels.down({ page: tile.page, view: tile.view }, tile.id));
+/** @type {string | null} */ let modeSeen = null;
+let counting = false;
+const opens = createOpens({
+  guest: () => (knownFeatures === null ? null : knownFeatures.modes !== true ? false : modeSeen === null ? null : modeSeen === "guest"),
+  send: sendOpens,
+});
+const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
 letSheetsMove();
 onTileRead(homeTiles.draw);
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, tiles: homeTiles.show });
-const sheets = createSheets(levels);
+const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
 const dayMapCard = createDayMapCard(sheets);
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
@@ -724,6 +732,7 @@ function showView(loggedIn) {
   dashboard.hidden = !loggedIn;
   clearInterval(refreshTimer);
   clearInterval(homeTimer);
+  clearInterval(opensTimer);
   logoutStatus.textContent = "";
   clearTimeout(readingFeatures.timer);
   readingFeatures.run += 1;
@@ -737,6 +746,7 @@ function showView(loggedIn) {
 
     refreshTimer = setInterval(refreshDownloads, 10_000);
     homeTimer = setInterval(refreshHome, 30_000);
+    opensTimer = setInterval(sendWaiting, sendEveryMs);
     levels.start();
     if (leaveAsked.onMyWay) {
       leaveAsked.onMyWay = false;
@@ -1889,6 +1899,7 @@ function modeButton(mode, label, current) {
  */
 function showModeNow(now) {
   canvasMode(now.mode);
+  modeSeen = now.mode;
   modeNow.textContent = modeText(now);
   modePill.textContent = modeChoices.find(([mode]) => mode === now.mode)?.[1] ?? now.mode;
   modePill.classList.toggle("look", now.mode === "guest");
@@ -2556,9 +2567,44 @@ explainForm.addEventListener("submit", async (event) => {
 });
 
 /**
+ * @param {string} tile
  * @param {import("./sections.js").Route} route
  */
-function pageShown(route) {
+function openTile(tile, route) {
+  opens.count(`tile:${tile}`);
+  levels.down(route, tile);
+}
+
+/**
+ * @param {import("./sections.js").Route} route
+ * @param {import("./levels.js").Move} move
+ */
+function countShown(route, move) {
+  if (move !== "view") opens.count(route.page);
+  if (route.view !== null) opens.count(`${route.page}/${route.view}`);
+}
+
+async function sendWaiting() {
+  if (document.hidden || !opens.waiting()) return;
+  await loadCard("mode");
+  await opens.flush();
+}
+
+/**
+ * @param {Record<string, number>} counts
+ * @returns {Promise<number | null>}
+ */
+async function sendOpens(counts) {
+  const response = await fetch("/api/opens", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ opens: counts }) }).catch(() => null);
+  return response?.status ?? null;
+}
+
+/**
+ * @param {import("./sections.js").Route} route
+ * @param {import("./levels.js").Move} move
+ */
+function pageShown(route, move) {
+  if (counting && move !== "up" && move !== "still") countShown(route, move);
   wandTab(route.page === "wall" && route.view === "wand");
   refreshHome();
 }
@@ -2670,6 +2716,8 @@ function showHome(features) {
   byId("touch-wall").hidden = features.touch !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
   const moved = levels.refresh();
+  if (!counting) countShown(levels.now(), "tab");
+  counting = true;
   if (wand.shown) loadWandState();
   if (!moved) refreshHome();
 }
@@ -2774,7 +2822,10 @@ function cardRead(id, read) {
     return;
   }
   loadedAt.delete(id);
-  offerAgain(host, () => loadCard(id));
+  offerAgain(host, () => {
+    opens.count(`again:${id}`);
+    return loadCard(id);
+  });
 }
 
 /**
@@ -4305,8 +4356,8 @@ mailAccount.addEventListener("click", () => {
     },
   });
 });
-ringButton.addEventListener("click", () => levels.down({ page: "health", view: null }, "status"));
-byId("health-card").addEventListener("click", () => levels.down({ page: "health", view: null }, "health"));
+ringButton.addEventListener("click", () => openTile("status", { page: "health", view: null }));
+byId("health-card").addEventListener("click", () => openTile("health", { page: "health", view: null }));
 findPhoneButton.addEventListener("click", findPhone);
 openNoteButton.addEventListener("click", () => {
   noteStatus.textContent = "";
@@ -4320,6 +4371,9 @@ modePill.addEventListener("click", () => {
 playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", refreshHome);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) void opens.flush();
+});
 document.addEventListener("visibilitychange", () => wandTab(levels.now().page === "wall" && levels.now().view === "wand"));
 document.addEventListener("pointerup", wakeSound, { passive: true });
 

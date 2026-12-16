@@ -47,6 +47,7 @@ check "get_forecast_here isn't allowed ahead, so Claude Code asks before reading
 check "get_day_map isn't allowed ahead either, so Claude Code asks before reading his day" "0" "$(count '"mcp__hub__get_day_map"')"
 check "get_recap isn't allowed ahead, so Claude Code asks before reading a recap that can name his places" "0" "$(count '"mcp__hub__get_recap"')"
 
+check "get_app_opens is allowed ahead: it only reads how often each part of the phone app is opened" "1" "$(count '"mcp__hub__get_app_opens"')"
 check "get_countdowns is allowed ahead: it only reads names and dates Phil set" "1" "$(count '"mcp__hub__get_countdowns"')"
 check "set_countdown and cancel_countdown sit in the ask list" "2" "$(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -E '"mcp__hub__(set|cancel)_countdown"')"
 check "get_lists isn't allowed ahead, so Claude Code asks before reading Phil's lists, and adding to one, taking one thing off and clearing one sit in the ask list and nowhere else" "0 3 3" "$(count '"mcp__hub__get_lists"') $(sed -n '/"ask": \[/,/\]/p' <<< "$settings" | grep -c -E '"mcp__hub__(add_to_list|remove_from_list|clear_list)"') $(grep -c -E '"mcp__hub__(add_to_list|remove_from_list|clear_list)"' <<< "$settings")"

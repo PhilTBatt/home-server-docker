@@ -284,7 +284,7 @@ test("a part of Home with nothing live on it keeps a plain tile with its name, w
 
 test("Home asks for what its tiles and the top of the page need, and for nothing else, when it opens and as it's left open", async () => {
   const top = ["/api/system/doctor", "/api/system/alerts", "/api/system/backup", "/api/system/status"];
-  const background = ["/api/system/features", "/api/health", "/api/spotify/playing", "/api/talk/status", "/api/talk/answers", "/api/projects", "/api/wall/pages"];
+  const background = ["/api/system/features", "/api/health", "/api/spotify/playing", "/api/talk/status", "/api/talk/answers", "/api/projects", "/api/wall/pages", "/api/opens"];
   const asked = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => [...new Set(page.asks.map((one) => one.path.split("?")[0]))].filter((path) => !background.includes(path)).sort();
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(asked(none), [...top].sort());

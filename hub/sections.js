@@ -129,6 +129,16 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall" };
 
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "mode-sheet", "note-dialog"];
+
+/** @type {string[]} */
+export const openIds = [
+  ...pages.flatMap((page) => [page.id, ...(page.views.length < 2 ? [] : page.views.map((view) => `${page.id}/${view.id}`))]),
+  ...["status", "health", ...tiles.map((tile) => tile.id), ...pages.filter((page) => page.place === "home" && !tiles.some((tile) => tile.id === page.id)).map((page) => page.id)].map((tile) => `tile:${tile}`),
+  ...sheets.map((sheet) => `sheet:${sheet}`),
+  ...Object.keys(cardRules).map((card) => `again:${card}`),
+];
+
 /**
  * @param {string} id
  * @returns {Page | null}
