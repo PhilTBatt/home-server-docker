@@ -1,7 +1,7 @@
 // @ts-check
 
 export const dealRowsShown = 5;
-export const dealCaps = { rows: 30, steps: 6, name: 40, why: 200, pence: 100_000_000, count: 100_000 };
+export const dealCaps = { rows: 30, steps: 12, name: 40, why: 200, pence: 100_000_000, count: 100_000 };
 export const dealVerdicts = ["great", "under", "over", "check", "none", "empty", "hidden"];
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;

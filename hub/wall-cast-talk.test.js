@@ -33,7 +33,7 @@ function view(more) {
 }
 
 /**
- * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], lookFails?: boolean }} [options]
+ * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], lookFails?: boolean, look?: () => Response }} [options]
  */
 function rig(options = {}) {
   let now = 1_000_000;
@@ -82,6 +82,7 @@ function rig(options = {}) {
       if (address === talkAddress) return options.post?.() ?? json(202, { id });
       if (address === `${talkAddress}/${id}`) {
         if (options.lookFails === true) throw new Error("offline");
+        if (options.look !== undefined) return options.look();
         return json(200, views.length > 1 ? views.shift() : views[0]);
       }
       const part = Number(new URL(address, "https://hub.home").searchParams.get("part"));
@@ -118,7 +119,7 @@ function rig(options = {}) {
     await pass(holdArmMs);
     await pass(ms);
   };
-  return { talk, did, asks, pass, hold, changes: () => changes, now: () => now, posts: () => asks.filter((ask) => ask.address === talkAddress) };
+  return { talk, did, asks, pass, hold, options, changes: () => changes, now: () => now, posts: () => asks.filter((ask) => ask.address === talkAddress) };
 }
 
 test("hold to talk is offered only on the cast=1 page, with WALL_CAST on and the picture saying castTalk true", () => {
@@ -371,8 +372,26 @@ test("what goes wrong is said in the phone page's words, as Jarvis's caption", a
   const lost = rig({ lookFails: true });
   await lost.hold(2_000);
   lost.talk.up();
-  await lost.pass(talkPollMs * 10);
-  assert.equal(lost.talk.shown().said, notChecked);
+  await lost.pass(30_000);
+  assert.equal(lost.talk.shown().asking, "waiting", "a gap in the network isn't an answer: it keeps looking");
+  const looks = () => lost.asks.filter((ask) => ask.address === `${talkAddress}/${id}`).length;
+  const early = looks();
+  await lost.pass(30_000);
+  assert.ok(looks() - early <= 4, `looked ${looks() - early} times in 30 seconds`);
+  await lost.pass(talkGiveUpMs);
+  assert.equal(lost.talk.shown().said, gaveUp);
+  const back = rig({ lookFails: true, views: [view({ state: "failed", text: "I didn't hear anything." })] });
+  await back.hold(2_000);
+  back.talk.up();
+  await back.pass(5_000);
+  back.options.lookFails = false;
+  await back.pass(10_000);
+  assert.equal(back.talk.shown().said, "I didn't hear anything.", "after the gap the answer still comes");
+  const gone = rig({ look: () => json(404, { error: "no such recording" }) });
+  await gone.hold(2_000);
+  gone.talk.up();
+  await gone.pass(0);
+  assert.equal(gone.talk.shown().said, notChecked, "a question the hub doesn't know is given up on at once");
   const failed = rig({ views: [view({ state: "failed", text: "I didn't hear anything in that recording." })] });
   await failed.hold(2_000);
   failed.talk.up();

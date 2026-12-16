@@ -1,5 +1,6 @@
 // @ts-check
 import { goalDifference, isFootballView, matchShown, sourceNote, tableNote, watchedText } from "./football.js";
+import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
  * @typedef {import("./football.js").FootballView} FootballView
@@ -89,16 +90,17 @@ export async function loadFootball() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the football: ${errorText(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the football: ${errorText(reply, response.status)}.`);
       return;
     }
     if (!isFootballView(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showView(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

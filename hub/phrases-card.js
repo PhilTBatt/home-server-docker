@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
  * @typedef {object} PhraseView
@@ -133,16 +134,17 @@ export async function loadPhrases() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the list: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+      sayLoad(status, `Couldn't load the list: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
       return;
     }
     if (!isPhrasesView(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showView(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

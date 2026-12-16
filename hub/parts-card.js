@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
  * @typedef {object} PartDeal
@@ -294,13 +295,15 @@ function takeView(reply) {
 }
 
 export async function loadParts() {
+  const line = part("parts-status");
   try {
     const { status, reply } = await ask("", "GET");
-    if (status !== 200) return say(`Couldn't load the parts drawer: ${errorText(reply, status)}.`);
-    if (!isPartsView(reply)) return say("Couldn't read the API's reply.");
+    if (status !== 200) return sayLoad(line, `Couldn't load the parts drawer: ${errorText(reply, status)}.`);
+    if (!isPartsView(reply)) return sayLoad(line, "Couldn't read the API's reply.");
+    clearLoad(line);
     takeView(reply);
   } catch {
-    say("Couldn't reach the API.");
+    sayLoad(line, "Couldn't reach the API.");
   }
 }
 

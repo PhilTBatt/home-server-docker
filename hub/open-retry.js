@@ -11,3 +11,13 @@ export function openRetry(tries) {
   const wait = Number.isInteger(tries) && tries >= 0 ? (openRetryMs[tries] ?? null) : null;
   return { wait, says: wait === null ? openGaveUp : openRetrying };
 }
+
+export const featuresRetryMs = [3_000, 10_000, 30_000];
+
+/**
+ * @param {number} tries
+ * @returns {number}
+ */
+export function featuresRetry(tries) {
+  return featuresRetryMs[Math.min(Math.max(tries, 0), featuresRetryMs.length - 1)];
+}

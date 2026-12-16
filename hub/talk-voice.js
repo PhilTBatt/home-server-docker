@@ -63,3 +63,14 @@ export function toPcm16(chunks, fromRate, toRate) {
   }
   return pcm;
 }
+
+export const talkSlowestMs = 10_000;
+
+/**
+ * @param {number} misses
+ * @param {number} pollMs
+ * @returns {number}
+ */
+export function lookAgainMs(misses, pollMs) {
+  return misses <= 0 ? pollMs : Math.min(pollMs * 3 * misses, talkSlowestMs);
+}

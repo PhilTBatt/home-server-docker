@@ -1,6 +1,6 @@
 // @ts-check
 import { castAsked, castOn } from "./wall-cast.js";
-import { toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
+import { lookAgainMs, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 
 /**
  * @typedef {import("./wall-logic.js").JarvisView} JarvisView
@@ -23,7 +23,6 @@ export const talkMostMs = 30_000;
 export const talkMarginMs = 250;
 export const talkPollMs = 700;
 export const talkGiveUpMs = 7 * 60_000;
-export const talkMostMisses = 3;
 export const talkKeptMs = 12_000;
 export const talkReadMs = 4_000;
 export const talkAddress = "/api/talk";
@@ -219,15 +218,18 @@ export function startCastTalk(deps) {
     while (asked === ask) {
       /** @type {TalkView | null} */
       let view = null;
+      let gone = false;
       try {
         const response = await deps.ask(`${talkAddress}/${encodeURIComponent(id)}`, { cache: "no-store" });
+        gone = response.status === 404;
         view = response.ok ? readTalkView(await response.json()) : null;
       } catch {}
       if (asked !== ask) return;
       if (view === null) {
         misses++;
-        if (misses >= talkMostMisses) return fail(notChecked);
-        await wait(talkPollMs * 3);
+        if (gone) return fail(notChecked);
+        if (deps.now() - since > talkGiveUpMs) return fail(gaveUp);
+        await wait(lookAgainMs(misses, talkPollMs));
         continue;
       }
       misses = 0;

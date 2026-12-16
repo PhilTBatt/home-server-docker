@@ -1,5 +1,5 @@
 // @ts-check
-import { onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
+import { lookAgainMs, onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
@@ -39,7 +39,7 @@ import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js
 import { showTrainShare } from "./train-share-card.js";
 import { showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
-import { laterReminders, waitingReminders } from "./reminder-tags.js";
+import { laterReminders, reminderTime, waitingReminders } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
@@ -57,7 +57,9 @@ import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-exp
 import { createProjectsTab } from "./projects-tab.js";
 import { createLibraryCard } from "./library-card.js";
 import { createNotebookTab } from "./notebook-tab.js";
-import { openRetry } from "./open-retry.js";
+import { featuresRetry, openRetry } from "./open-retry.js";
+import { loginGoneText, watchLogin } from "./login-watch.js";
+import { clearLoad, sayLoad } from "./load-line.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -480,11 +482,13 @@ function byId(id) {
   return element;
 }
 
+watchLogin(globalThis, loginGone);
 const message = byId("message");
 const loginForm = byId("login-form");
 const tokenInput = /** @type {HTMLInputElement} */ (byId("token"));
 const dashboard = byId("dashboard");
 const logoutButton = byId("logout");
+const logoutStatus = byId("logout-status");
 const downloadsList = byId("downloads");
 const libraryText = byId("library");
 const wifiText = byId("wifi");
@@ -598,6 +602,7 @@ const catchUpRepos = byId("catch-up-repos");
 const modeSection = byId("mode");
 const modeNow = byId("mode-now");
 const modeButtons = byId("mode-buttons");
+const modeRefused = byId("mode-refused");
 const loginView = byId("login-view");
 const homeStatus = byId("home-status");
 const findPhoneButton = /** @type {HTMLButtonElement} */ (byId("find-phone"));
@@ -682,14 +687,16 @@ const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
 const talkNotMe = /** @type {HTMLButtonElement} */ (byId("talk-not-me"));
 const talkClose = byId("talk-close");
 const talkTaps = byId("talk-taps");
-/** @type {{ on: boolean, key: string | null }} */
-const tapping = { on: false, key: null };
+/** @type {{ on: boolean, key: string | null, timer: number | undefined, run: number }} */
+const tapping = { on: false, key: null, timer: undefined, run: 0 };
 const talkRate = 16_000;
 const talkMostMs = 30_000;
 const talkLeastMs = 400;
 const talkPollMs = 700;
 const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
+const askingWords = "Jarvis is asking:";
+const gaveUpWords = "Stopped waiting: Jarvis took longer than 7 minutes.";
 /** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
 const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
 /** @type {[string, string][]} */
@@ -710,6 +717,7 @@ const ringColours = { services: "#5EE3B0", backup: "#8FA8FF", alerts: "#F5D547",
 const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", worst: null, doctor: null };
 /** @type {Features | null} */ let knownFeatures = null;
 /** @type {number | undefined} */ let homeTimer;
+/** @type {{ timer: number | undefined, tries: number, run: number, read: boolean }} */ const readingFeatures = { timer: undefined, tries: 0, run: 0, read: false };
 /** @type {number | undefined} */ let phoneRingingTimer;
 let lastTrainAt = 0;
 const trainEveryMs = 120_000;
@@ -725,6 +733,7 @@ const dealsShownPerSearch = 5;
 const dealsReadPerSearch = 15;
 const dealsFreshMs = 6 * 60 * 60 * 1000;
 const bestDealsShown = 10;
+const dealsFailing = "Couldn't load the deals";
 /** @type {[string, string][]} */
 const partTypes = [["whole pc", "Whole PCs"], ["server", "Servers"], ["cpu", "CPUs"], ["motherboard", "Motherboards"], ["ram", "RAM"], ["storage", "Storage"], ["graphics", "Graphics cards"], ["power supply", "Power supplies"], ["case", "Cases"], ["cooling", "Cooling"], ["network", "Network"], ["expansion", "Expansion cards"], ["ups", "UPS"], ["other", "Other"]];
 
@@ -737,6 +746,10 @@ function showView(loggedIn) {
   dashboard.hidden = !loggedIn;
   clearInterval(refreshTimer);
   clearInterval(homeTimer);
+  logoutStatus.textContent = "";
+  clearTimeout(readingFeatures.timer);
+  readingFeatures.run += 1;
+  if (!loggedIn) stopTaps();
   if (!loggedIn) wandTab(false);
   if (!loggedIn) deckTab(false);
 
@@ -748,10 +761,8 @@ function showView(loggedIn) {
     loadBackup();
     loadAlerts();
     loadDoctor();
-    loadSwitches().catch(() => undefined).then(() => (knownFeatures?.projects === true ? projectsTab.probe() : false)).then((on) => {
-      if (!byId("tab-media").hidden) libraryCard.refresh();
-      if (!byId("tab-projects").hidden) showTab(on ? "projects" : "home");
-    });
+    readingFeatures.tries = 0;
+    readFeatures();
 
     refreshTimer = setInterval(refreshDownloads, 10_000);
     homeTimer = setInterval(refreshHome, 30_000);
@@ -762,6 +773,28 @@ function showView(loggedIn) {
       dropOnMyWayHash();
     }
   }
+}
+
+function readFeatures() {
+  const run = readingFeatures.run;
+  readingFeatures.read = false;
+  loadSwitches().catch(() => undefined).then(() => (knownFeatures?.projects === true ? projectsTab.probe() : false)).then((on) => {
+    if (run !== readingFeatures.run) return;
+    if (!readingFeatures.read) {
+      readingFeatures.timer = setTimeout(readFeatures, featuresRetry(readingFeatures.tries));
+      readingFeatures.tries += 1;
+      return;
+    }
+    if (!byId("tab-media").hidden) libraryCard.refresh();
+    if (!byId("tab-projects").hidden) showTab(on ? "projects" : "home");
+  });
+}
+
+function loginGone() {
+  if (dashboard.hidden) return;
+  if (noteDialog.open) noteDialog.close();
+  showView(false);
+  message.textContent = loginGoneText;
 }
 
 function refreshDownloads() {
@@ -815,13 +848,12 @@ function formatUptime(seconds) {
 }
 
 async function loadDownloads() {
-  const response = await fetch("/api/media/downloads");
-  if (!response.ok) {
-    downloadsList.replaceChildren(listItem(`Couldn't load downloads: the API replied ${response.status}.`));
+  const got = await fetchReply("/api/media/downloads", "Couldn't load downloads");
+  if ("text" in got) {
+    downloadsList.replaceChildren(listItem(got.text));
     return;
   }
-  /** @type {Download[]} */
-  const downloads = await response.json();
+  const downloads = /** @type {Download[]} */ (got.reply);
   if (downloads.length === 0) {
     downloadsList.replaceChildren(listItem("Nothing downloading."));
     return;
@@ -832,24 +864,22 @@ async function loadDownloads() {
 }
 
 async function loadLibrary() {
-  const response = await fetch("/api/media/library");
-  if (!response.ok) {
-    libraryText.textContent = `Couldn't load the library: the API replied ${response.status}.`;
+  const got = await fetchReply("/api/media/library", "Couldn't load the library");
+  if ("text" in got) {
+    libraryText.textContent = got.text;
     return;
   }
-  /** @type {LibraryCounts} */
-  const counts = await response.json();
+  const counts = /** @type {LibraryCounts} */ (got.reply);
   libraryText.textContent = `${counts.movies} movies, ${counts.series} series, ${counts.episodes} episodes`;
 }
 
 async function loadWifi() {
-  const response = await fetch("/api/system/wifi-reconnects");
-  if (!response.ok) {
-    wifiText.textContent = `Couldn't load Wi-Fi reconnects: the API replied ${response.status}.`;
+  const got = await fetchReply("/api/system/wifi-reconnects", "Couldn't load Wi-Fi reconnects");
+  if ("text" in got) {
+    wifiText.textContent = got.text;
     return;
   }
-  /** @type {WifiReconnects} */
-  const wifi = await response.json();
+  const wifi = /** @type {WifiReconnects} */ (got.reply);
   if (wifi.total === 0) {
     wifiText.textContent = "No reconnects logged.";
     return;
@@ -860,13 +890,12 @@ async function loadWifi() {
 
 
 async function loadServer() {
-  const response = await fetch("/api/system/status");
-  if (!response.ok) {
-    serverText.textContent = `Couldn't load the server status: the API replied ${response.status}.`;
+  const got = await fetchReply("/api/system/status", "Couldn't load the server status");
+  if ("text" in got) {
+    serverText.textContent = got.text;
     return;
   }
-  /** @type {ServerStatus} */
-  const status = await response.json();
+  const status = /** @type {ServerStatus} */ (got.reply);
   const memoryFree = (status.memoryAvailableMB / 1024).toFixed(1);
   const memoryTotal = (status.memoryTotalMB / 1024).toFixed(1);
   serverText.textContent = `Up ${formatUptime(status.uptimeSeconds)}. Memory: ${memoryFree} of ${memoryTotal} GB available. Disk: ${status.diskAvailableGB} of ${status.diskTotalGB} GB free.`;
@@ -886,13 +915,12 @@ function backupSummary(backup) {
 }
 
 async function loadBackup() {
-  const response = await fetch("/api/system/backup");
-  if (!response.ok) {
-    backupText.textContent = `Couldn't load the backup status: the API replied ${response.status}.`;
+  const got = await fetchReply("/api/system/backup", "Couldn't load the backup status");
+  if ("text" in got) {
+    backupText.textContent = got.text;
     return;
   }
-  /** @type {BackupState} */
-  const backup = await response.json();
+  const backup = /** @type {BackupState} */ (got.reply);
   backupText.textContent = backupSummary(backup);
   ringState.backup = backup.lastRun === null ? "unknown" : backup.lastRun.problem === null ? "ok" : "problem";
   ringBackupText.textContent = backup.lastRun === null ? "never" : new Date(backup.lastRun.time).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -900,13 +928,12 @@ async function loadBackup() {
 }
 
 async function loadAlerts() {
-  const response = await fetch("/api/system/alerts");
-  if (!response.ok) {
-    alertsList.replaceChildren(listItem(`Couldn't load alerts: the API replied ${response.status}.`));
+  const got = await fetchReply("/api/system/alerts", "Couldn't load alerts");
+  if ("text" in got) {
+    alertsList.replaceChildren(listItem(got.text));
     return;
   }
-  /** @type {Alerts} */
-  const alerts = await response.json();
+  const alerts = /** @type {Alerts} */ (got.reply);
   ringState.alerts = alerts.ok ? "ok" : "problem";
   ringAlertsText.textContent = String(alerts.ok ? 0 : alerts.problems.length);
   showRing();
@@ -964,13 +991,14 @@ async function loadDoctor() {
 }
 
 async function loadSwitches() {
-  const response = await fetch("/api/system/features");
-  if (!response.ok) {
-    switchesText.textContent = `Couldn't load the switches: the API replied ${response.status}.`;
+  const response = await fetch("/api/system/features").catch(() => null);
+  if (response === null || !response.ok) {
+    switchesText.textContent = response === null ? "Couldn't reach the API. Trying again." : `Couldn't load the switches: the API replied ${response.status}. Trying again.`;
     return;
   }
   /** @type {Features} */
   const features = await response.json();
+  readingFeatures.read = true;
   const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
   switchesLink.hidden = features.settings !== true;
@@ -1041,6 +1069,15 @@ function devicesLoggedOut() {
  */
 function devicesProblem(text) {
   devicesStatus.textContent = text;
+}
+
+/**
+ * @param {string} text
+ */
+function devicesNotLoaded(text) {
+  devicesList.replaceChildren();
+  devicesOthers.hidden = true;
+  sayLoad(devicesStatus, text);
 }
 
 async function loadHomeDevices() {
@@ -1557,9 +1594,7 @@ async function loadDevices() {
     response = await fetch("/api/auth/sessions");
     reply = await response.json().catch(() => null);
   } catch {
-    devicesList.replaceChildren();
-    devicesOthers.hidden = true;
-    devicesProblem("Couldn't reach the API.");
+    devicesNotLoaded("Couldn't reach the API.");
     return;
   }
   if (response.status === 401) {
@@ -1567,18 +1602,15 @@ async function loadDevices() {
     return;
   }
   if (!response.ok) {
-    devicesList.replaceChildren();
-    devicesOthers.hidden = true;
-    devicesProblem(`Couldn't load the devices logged in: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    devicesNotLoaded(`Couldn't load the devices logged in: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
     return;
   }
   const sessions = sessionsFrom(reply);
   if (sessions === null) {
-    devicesList.replaceChildren();
-    devicesOthers.hidden = true;
-    devicesProblem("Couldn't read the API's reply.");
+    devicesNotLoaded("Couldn't read the API's reply.");
     return;
   }
+  clearLoad(devicesStatus);
   devicesList.replaceChildren(...(sessions.length === 0 ? [listItem("No devices are logged in.")] : sessions.map(deviceItem)));
   devicesOthers.hidden = othersCount(sessions) === 0;
 }
@@ -1653,13 +1685,12 @@ function waitingText(waiting) {
 }
 
 async function loadInbox() {
-  const response = await fetch("/api/memory/inbox");
-  if (!response.ok) {
-    inboxText.textContent = `Couldn't load the inbox: the API replied ${response.status}.`;
+  const got = await fetchReply("/api/memory/inbox", "Couldn't load the inbox");
+  if ("text" in got) {
+    inboxText.textContent = got.text;
     return;
   }
-  /** @type {InboxCount} */
-  const count = await response.json();
+  const count = /** @type {InboxCount} */ (got.reply);
   inboxText.textContent = waitingText(count.waiting);
 }
 
@@ -1683,15 +1714,12 @@ function expiryText(item) {
 }
 
 async function loadExpiry() {
-  const response = await fetch("/api/expiry");
-  if (!response.ok) {
-    /** @type {ApiError | null} */
-    const body = await response.json().catch(() => null);
-    expiryList.replaceChildren(listItem(`Couldn't load the list: ${body?.error ?? `the API replied ${response.status}`}.`));
+  const got = await fetchReply("/api/expiry", "Couldn't load the list");
+  if ("text" in got) {
+    expiryList.replaceChildren(listItem(got.text));
     return;
   }
-  /** @type {ExpiryList} */
-  const list = await response.json();
+  const list = /** @type {ExpiryList} */ (got.reply);
   expiryList.replaceChildren(...(list.items.length === 0 ? [listItem("Nothing on the list.")] : list.items.map((item) => listItem(expiryText(item)))));
 }
 
@@ -1880,6 +1908,7 @@ async function loadMode() {
  * @param {string} mode
  */
 async function setMode(mode) {
+  modeRefused.hidden = true;
   for (const button of modeButtons.querySelectorAll("button")) button.disabled = true;
   try {
     const response = await fetch("/api/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, by: "phone" }) });
@@ -1890,10 +1919,11 @@ async function setMode(mode) {
       return;
     }
     const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
-    modeNow.textContent = `Couldn't switch the mode: ${error}.`;
+    modeRefused.textContent = `Couldn't switch the mode: ${error}.`;
   } catch {
-    modeNow.textContent = "Couldn't reach the API.";
+    modeRefused.textContent = "Couldn't reach the API, so the mode didn't change.";
   }
+  modeRefused.hidden = false;
   await loadMode();
 }
 
@@ -2124,7 +2154,7 @@ function isObject(value) {
 /**
  * @param {string} path
  * @param {string} failing
- * @returns {Promise<{ reply: unknown } | { text: string }>}
+ * @returns {Promise<{ reply: unknown } | { text: string, status: number }>}
  */
 async function fetchReply(path, failing) {
   /** @type {Response} */
@@ -2135,11 +2165,11 @@ async function fetchReply(path, failing) {
     response = await fetch(path);
     reply = response.ok ? await response.json() : await response.json().catch(() => null);
   } catch {
-    return { text: "Couldn't reach the API." };
+    return { text: "Couldn't reach the API.", status: 0 };
   }
   if (response.ok) return { reply };
   const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
-  return { text: `${failing}: ${error}.` };
+  return { text: `${failing}: ${error}.`, status: response.status };
 }
 
 /**
@@ -2358,23 +2388,18 @@ function dealSummary(status) {
 }
 
 async function loadDeals() {
-  const [statusResponse, matchesResponse, searchesResponse] = await Promise.all([fetch("/api/deals/status"), fetch(`/api/deals/matches?most=${dealsReadPerSearch}`), fetch("/api/deals/searches")]);
-  if (!statusResponse.ok || !matchesResponse.ok) {
-    const status = statusResponse.ok ? matchesResponse.status : statusResponse.status;
-    dealsStatus.textContent = `Couldn't load the deals: the API replied ${status}.`;
+  const [statusGot, matchesGot, searchesGot] = await Promise.all([fetchReply("/api/deals/status", dealsFailing), fetchReply(`/api/deals/matches?most=${dealsReadPerSearch}`, dealsFailing), fetchReply("/api/deals/searches", dealsFailing)]);
+  if ("text" in statusGot || "text" in matchesGot) {
+    dealsStatus.textContent = "text" in statusGot ? statusGot.text : "text" in matchesGot ? matchesGot.text : "";
     dealsBest.replaceChildren();
     dealsList.replaceChildren();
     dealsSearches.replaceChildren();
     return;
   }
-  /** @type {unknown} */
-  const searches = searchesResponse.ok ? await searchesResponse.json() : [];
+  const searches = "text" in searchesGot ? [] : searchesGot.reply;
   dealsSearches.replaceChildren(...searchSections(Array.isArray(searches) ? /** @type {DealSearch[]} */ (searches) : []));
-  /** @type {DealStatus} */
-  const status = await statusResponse.json();
-  /** @type {DealGroup[]} */
-  const groups = await matchesResponse.json();
-  dealsStatus.textContent = dealSummary(status);
+  const groups = /** @type {DealGroup[]} */ (matchesGot.reply);
+  dealsStatus.textContent = dealSummary(/** @type {DealStatus} */ (statusGot.reply));
   if (groups.length === 0) {
     dealsBest.replaceChildren();
     dealsList.replaceChildren("Nothing checked in the last six hours.");
@@ -2808,15 +2833,6 @@ async function sayOnMyWay() {
  */
 function isReminderItem(reminder) {
   return isObject(reminder) && typeof reminder.text === "string" && (reminder.at === null || typeof reminder.at === "string") && (reminder.snoozedTo === null || typeof reminder.snoozedTo === "string");
-}
-
-/**
- * @param {Date} when
- * @returns {string}
- */
-function reminderTime(when) {
-  const today = when.toDateString() === new Date().toDateString();
-  return today ? when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : when.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 async function loadCommute() {
@@ -3489,7 +3505,7 @@ async function loadReminders() {
       text.textContent = reminder.text;
       const when = document.createElement("span");
       when.className = reminder.when.getTime() - Date.now() < 60 * 60 * 1000 ? "when soon" : "when";
-      when.textContent = reminderTime(reminder.when);
+      when.textContent = reminderTime(reminder.when, new Date());
       item.append(text, when);
       return item;
     }),
@@ -3511,7 +3527,7 @@ async function loadReminders() {
       text.textContent = reminder.text;
       const tag = document.createElement("span");
       tag.className = "reminder-tag reminder-tag-later";
-      tag.textContent = reminder.at === null ? reminder.tag : `${reminder.tag} at ${reminderTime(new Date(reminder.at))}`;
+      tag.textContent = reminder.at === null ? reminder.tag : `${reminder.tag} at ${reminderTime(new Date(reminder.at), new Date())}`;
       const cancel = document.createElement("button");
       cancel.type = "button";
       cancel.className = "reminder-cancel";
@@ -3660,13 +3676,22 @@ async function sendNotMe() {
 function startTaps() {
   if (tapping.on) return;
   tapping.on = true;
+  tapping.run += 1;
   pollTaps();
 }
 
+function stopTaps() {
+  tapping.on = false;
+  clearTimeout(tapping.timer);
+  stopTalkPolling();
+}
+
 async function pollTaps() {
+  const run = tapping.run;
   if (!tapping.on) return;
   if (!document.hidden) {
     const got = await fetchReply("/api/talk/answers", "Couldn't check what Jarvis is asking");
+    if (!tapping.on || run !== tapping.run) return;
     const read = "text" in got ? null : readTapAnswers(got.reply);
     if (read !== null) showTaps(read.key, read.answers);
     if (read !== null && !read.taps) {
@@ -3674,7 +3699,7 @@ async function pollTaps() {
       return;
     }
   }
-  setTimeout(pollTaps, tapPollMs);
+  tapping.timer = setTimeout(pollTaps, tapPollMs);
 }
 
 /**
@@ -3686,8 +3711,9 @@ function showTaps(key, answers) {
   tapping.key = key;
   if (key !== null && answers.length > 0 && talkSheet.hidden) {
     clearTalk();
-    openTalk("Jarvis is asking:");
+    openTalk(askingWords);
   }
+  if (key === null && talkStatus.textContent === askingWords) talkSheet.hidden = true;
   talkTaps.replaceChildren(...(key === null ? [] : answerButtons(document, answers, (answer) => sendTap(key, answer))));
   talkTaps.hidden = key === null || answers.length === 0;
 }
@@ -3733,6 +3759,7 @@ function stopTalkPolling() {
   clearTimeout(talking.pollTimer);
   talking.pollTimer = undefined;
   talking.id = null;
+  talkAsking.hidden = true;
 }
 
 function stopVoice() {
@@ -3935,12 +3962,19 @@ async function pollTalk() {
   if (talking.id !== id) return;
   if ("text" in got || !isTalkView(got.reply)) {
     talking.misses += 1;
-    if (talking.misses < talkMostMisses) {
-      talking.pollTimer = setTimeout(pollTalk, talkPollMs * 3);
+    const said = "text" in got ? got.text : "Couldn't read the API's reply.";
+    if ("text" in got && got.status === 404) {
+      talkStatus.textContent = said;
+      stopTalkPolling();
       return;
     }
-    talkStatus.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
-    stopTalkPolling();
+    if (Date.now() - talking.since > talkGiveUpMs) {
+      talkStatus.textContent = gaveUpWords;
+      stopTalkPolling();
+      return;
+    }
+    if (talking.misses >= talkMostMisses) talkStatus.textContent = `${said} Still trying...`;
+    talking.pollTimer = setTimeout(pollTalk, lookAgainMs(talking.misses, talkPollMs));
     return;
   }
   talking.misses = 0;
@@ -3953,7 +3987,7 @@ async function pollTalk() {
     return;
   }
   if (Date.now() - talking.since > talkGiveUpMs) {
-    talkStatus.textContent = "Stopped waiting: Jarvis took longer than 7 minutes.";
+    talkStatus.textContent = gaveUpWords;
     stopTalkPolling();
     return;
   }
@@ -4744,8 +4778,10 @@ loginForm.addEventListener("submit", async (event) => {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token: tokenInput.value }),
-  });
-  if (response.ok) {
+  }).catch(() => null);
+  if (response === null) {
+    message.textContent = "Couldn't reach the hub. Try again.";
+  } else if (response.ok) {
     tokenInput.value = "";
     showView(true);
     message.textContent = "Logged in.";
@@ -4762,13 +4798,13 @@ loginForm.addEventListener("submit", async (event) => {
 });
 
 logoutButton.addEventListener("click", async () => {
-  const response = await fetch("/api/auth/logout", { method: "POST" });
-  if (response.ok || response.status === 401) {
+  const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+  if (response !== null && (response.ok || response.status === 401)) {
     showView(false);
     message.textContent = "Logged out.";
-  } else {
-    message.textContent = `The API replied ${response.status}.`;
+    return;
   }
+  logoutStatus.textContent = response === null ? "Couldn't reach the API, so you're still logged in." : `Couldn't log out: the API replied ${response.status}.`;
 });
 
 devicesOthers.addEventListener("click", logOutOthers);
@@ -4776,8 +4812,10 @@ devicesOthers.addEventListener("click", logOutOthers);
 scanButton.addEventListener("click", async () => {
   scanButton.disabled = true;
   libraryText.textContent = "Starting scan...";
-  const response = await fetch("/api/media/library/scan", { method: "POST" });
-  if (response.ok) {
+  const response = await fetch("/api/media/library/scan", { method: "POST" }).catch(() => null);
+  if (response === null) {
+    libraryText.textContent = "Couldn't reach the API to start a scan.";
+  } else if (response.ok) {
     libraryText.textContent = "Scan started. Refresh in a minute for new counts.";
   } else {
     libraryText.textContent = `Couldn't start a scan: the API replied ${response.status}.`;

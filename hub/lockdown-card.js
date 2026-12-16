@@ -80,6 +80,11 @@ export function lockdownCard(parts, deps = {}) {
     const error = typeof reply === "object" && reply !== null ? /** @type {Record<string, unknown>} */ (reply).error : undefined;
     return { ok: response.ok, reply, why: typeof error === "string" ? error.slice(0, 200) : `the API replied ${response.status}` };
   };
+  /** @param {string} line */
+  const sayStillLocked = (line) => {
+    say(line);
+    parts.undo.hidden = false;
+  };
   const card = {
     async load() {
       try {
@@ -141,15 +146,15 @@ export function lockdownCard(parts, deps = {}) {
         const asked = await post("/api/lockdown/undo/ask", {});
         const challenge = typeof asked.reply === "object" && asked.reply !== null ? /** @type {Record<string, unknown>} */ (asked.reply).challenge : undefined;
         if (!asked.ok || typeof challenge !== "string") {
-          say(`Couldn't undo it: ${asked.why}.`);
+          sayStillLocked(`Couldn't undo it: ${asked.why}.`);
           return;
         }
         const undone = await post("/api/lockdown/undo", { challenge, pin: parts.pin.value });
         parts.pin.value = "";
-        if (!undone.ok || !isLockdown(undone.reply)) say(`Couldn't undo it: ${undone.why}.`);
+        if (!undone.ok || !isLockdown(undone.reply)) sayStillLocked(`Couldn't undo it: ${undone.why}.`);
         else show(undone.reply);
       } catch {
-        say("Couldn't reach the API to undo it.");
+        sayStillLocked("Couldn't reach the API to undo it.");
       } finally {
         busy = false;
         parts.yes.disabled = false;

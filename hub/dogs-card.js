@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
  * @typedef {object} DogLast
@@ -129,16 +130,17 @@ export async function loadDogs() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the dog log: ${errorText(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the dog log: ${errorText(reply, response.status)}.`);
       return;
     }
     if (!isDogView(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showView(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

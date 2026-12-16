@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 export const listTextMost = 80;
 export const listsMost = 5;
@@ -219,16 +220,17 @@ export async function loadLists() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the lists: ${errorText(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the lists: ${errorText(reply, response.status)}.`);
       return;
     }
     if (!isListsReply(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showLists(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

@@ -1,0 +1,150 @@
+// @ts-check
+import { readFileSync } from "node:fs";
+import { runInThisContext } from "node:vm";
+
+/**
+ * @param {string} file
+ * @param {string} name
+ * @returns {any}
+ */
+export function fixture(file, name) {
+  const text = readFileSync(new URL(`./${file}.test.js`, import.meta.url), "utf8");
+  /** @type {Record<string, unknown>} */
+  const known = {};
+  for (const found of text.matchAll(/^const (\w+) = (.*);$|^function (\w+)\((.*)\) \{\n([^]*?)\n\}$/gm)) {
+    const [, constant, value, made, taken, body] = found;
+    const source = constant === undefined ? `function (${taken}) {\n${body}\n}` : value;
+    try {
+      known[constant ?? made] = runInThisContext(`((${Object.keys(known).join(", ")}) => (${source}))`)(...Object.values(known));
+    } catch {}
+    if ((constant ?? made) === name) break;
+  }
+  if (!(name in known)) throw new Error(`no ${name} in ${file}.test.js`);
+  return typeof known[name] === "function" ? known[name] : structuredClone(known[name]);
+}
+
+const now = Date.parse("2026-12-14T08:05:00.000Z");
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
+
+/**
+ * @param {number} ms
+ * @returns {string}
+ */
+export function away(ms) {
+  return new Date(now + ms).toISOString();
+}
+
+const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "leavePlan", "shared", "projector", "tvs"];
+const always = ["alerts", "heartbeat", "dailySummary", "memoryInbox", "memoryUpload", "deals", "findPhone", "trains", "reminders", "chores", "sessions", "spotify", "talk", "wall", "events", "morning", "switches", "modes", "settings", "loginSessions"];
+const others = ["trainAlerts", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "projectsR9", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube"];
+
+/**
+ * @param {"none" | "few" | "most" | "all"} how
+ * @returns {Record<string, boolean>}
+ */
+export function featuresOf(how) {
+  const on = how === "none" ? [] : how === "few" ? always : how === "most" ? [...always, ...others].filter((one) => !offNow.includes(one)) : [...always, ...others];
+  return { ...Object.fromEntries(always.map((one) => [one, false])), ...Object.fromEntries(on.map((one) => [one, true])) };
+}
+
+/**
+ * @returns {Record<string, any>}
+ */
+export function pageReplies() {
+  const check = (/** @type {string} */ name, /** @type {string} */ state = "ok", /** @type {string} */ detail = "fine", /** @type {string | null} */ next = null) => ({ name, state, detail, next });
+  const event = (/** @type {string} */ account, /** @type {string} */ title, /** @type {string} */ on, /** @type {string} */ from, /** @type {string} */ to, /** @type {string | null} */ location = null, tentative = false) => ({ account, title, start: `${on}T${from}:00.000Z`, end: `${on}T${to}:00.000Z`, allDay: false, kind: "event", tentative, location });
+  const phrase = (/** @type {string} */ id, /** @type {string} */ does, /** @type {string[]} */ says, more = {}) => ({ id, does, says, parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_CLOCK"], hub: [], ...more });
+  const listing = (/** @type {string} */ title, /** @type {number} */ price, /** @type {number} */ underGuide, more = {}) => ({ title, price, postage: 320, total: price + 320, condition: "Used", buying: ["FIXED_PRICE"], url: "https://www.ebay.co.uk/itm/1000000001", endsAt: null, sellerType: "private", underGuide, perUnit: null, detailsMatch: true, great: underGuide > 20, cautions: [], ...more });
+  const search = (/** @type {string} */ id, /** @type {string} */ name, /** @type {string} */ group, more = {}) => ({ id, name, group, on: true, matches: 6, lastChecked: away(-4 * minute), problem: null, snoozed: false, snoozedUntil: null, hidden: { price: 3 }, options: null, notes: [], source: "ebay", callsToday: 2, health: [], ...more });
+  const matches = (/** @type {string} */ id, /** @type {string} */ name, /** @type {string} */ group, /** @type {number} */ count) => ({ id, name, group, source: "ebay", checkedAt: away(-4 * minute), count, listings: Array.from({ length: Math.min(count, 15) }, (_, index) => listing(`${name} number ${index + 1}`, 3800 + index * 300, 24 - index * 4)) });
+  const forecast = fixture("here-card", "forecast");
+  forecast.fetchedAt = away(-10 * minute);
+  forecast.hours = forecast.hours.map((/** @type {Record<string, unknown>} */ one, /** @type {number} */ index) => ({ ...one, at: new Date(Math.floor(now / hour) * hour + index * hour).toISOString() }));
+  const session = fixture("devices-card", "phone");
+  return {
+    "/api/system/status": { uptimeSeconds: 412_000, memoryTotalMB: 7820, memoryAvailableMB: 2310, diskTotalGB: 466, diskAvailableGB: 301 },
+    "/api/system/backup": { lastRun: { time: away(-5 * hour), problem: null }, lastSuccess: away(-5 * hour) },
+    "/api/system/alerts": { ok: false, problems: [{ code: "disk", message: "Jellyfin's transcode folder is over 20 GB." }] },
+    "/api/system/doctor": { state: "warn", summary: "1 thing to look at, 17 fine, 4 switched off.", checkedAt: away(-3 * minute), checks: [...["Caddy", "AdGuard", "Tailscale", "API", "Jarvis", "Ears"].map((name) => check(name)), check("Jellyfin", "warn", "Transcode folder is 23 GB.", "Clear old transcodes in Jellyfin's dashboard."), ...["Whisper", "Kokoro", "qBittorrent", "Sonarr", "Radarr", "Seerr", "Uptime Kuma", "Beszel", "Heartbeat", "Backup", "Disk"].map((name) => check(name)), ...["Projector", "Train explorer", "Shared", "Lab"].map((name) => check(name, "off", "switched off"))] },
+    "/api/system/wifi-reconnects": { total: 14, recent: [{ time: away(-2 * day), message: "reconnected" }] },
+    "/api/media/downloads": [
+      { name: "Ocean Documentary S02E03", percent: 64, speedKBps: 2400, etaSeconds: 610, state: "downloading" },
+      { name: "Northern Lights (2019)", percent: 12, speedKBps: 980, etaSeconds: 3900, state: "downloading" },
+    ],
+    "/api/media/library": { movies: 412, series: 63, episodes: 2871 },
+    "/api/mode": { mode: "normal", since: away(-hour), until: null, by: "phone", held: 0, spotify: false },
+    "/api/lockdown": fixture("lockdown-card", "open"),
+    "/api/auth/sessions": { sessions: [{ ...session, lastSeenAt: away(-minute) }, { ...fixture("devices-card", "laptop"), lastSeenAt: away(-day) }] },
+    "/api/explain/latest": { latest: null },
+    "/api/image-updates": fixture("updates-card", "fixture"),
+    "/api/privacy": fixture("privacy-card", "fixture"),
+    "/api/expiry": { today: "2026-12-14", items: [{ name: "Spotify sign-in", date: "2026-12-26", note: null, daysLeft: 12, overdue: false }, { name: "eBay key", date: "2027-01-23", note: null, daysLeft: 40, overdue: false }] },
+    "/api/catch-up": { summary: "12 commits in 2 repos this week.", repos: [{ repo: "home-server-docker", count: 9, more: false, days: [{ day: "2026-12-14", commits: [{ at: away(-hour), message: "The readme's test line" }] }] }, { repo: "card-game", count: 3, more: false, days: [{ day: "2026-12-10", commits: [{ at: away(-4 * day), message: "Add burn" }] }] }] },
+    "/api/devices": fixture("home-devices", "page"),
+    "/api/explorer": fixture("wall-explorer", "fixture"),
+    "/api/house-map": fixture("wall-house", "page")(),
+    "/api/memory/inbox": { waiting: 2 },
+    "/api/office-days": { days: ["mon", "wed"], today: { day: "2026-12-14", weekday: "mon", office: true, oneOff: false }, tomorrow: { day: "2026-12-15", weekday: "tue", office: false, oneOff: false }, next: { day: "2026-12-16", weekday: "wed" } },
+    "/api/trains": { to: "Bravo Junction", departures: [{ due: "08:31", expected: "On time", cancelled: false, platform: "2" }, { due: "08:47", expected: "08:52", cancelled: false, platform: "2" }, { due: "09:01", expected: "On time", cancelled: false, platform: "1" }] },
+    "/api/trains/leave": { ...fixture("leave-card", "real"), day: "2026-12-14", usual: "08:31", train: "08:31", expected: "On time", leaveAt: "08:17" },
+    "/api/commute": fixture("wall-commute", "fromTheApi"),
+    "/api/stations": { names: ["home", "work"], station: "Gamma" },
+    "/api/stations/board": fixture("board-card", "fixture"),
+    "/api/reminders": { reminders: [
+      { id: "0000000a", text: "Take the parcel back", kind: "reminder", at: away(3 * hour), snoozedTo: null, firedAt: null },
+      { id: "0000000b", text: "Ring the dentist", kind: "reminder", at: away(6 * hour), snoozedTo: null, firedAt: null },
+      { id: "0000000c", text: "Renew the train card", kind: "reminder", at: away(9 * day), snoozedTo: null, firedAt: null },
+      { id: "0000000d", text: "Check the backup drive", kind: "home", at: null, snoozedTo: null, firedAt: null },
+      { id: "0000000e", text: "Stop the music", kind: "ask", at: away(13 * hour), home: false, snoozedTo: null, firedAt: null },
+    ] },
+    "/api/lists": fixture("lists-section", "fromTheApi"),
+    "/api/countdowns": { today: "2026-12-14", most: 20, countdowns: [{ id: "00000001", name: "Christmas", date: "2026-12-25", createdAt: away(-10 * day), days: 11 }, { id: "00000002", name: "Holiday", date: "2027-02-14", createdAt: away(-10 * day), days: 62 }, { id: "00000003", name: "Concert", date: "2027-03-03", createdAt: away(-4 * day), days: 79 }] },
+    "/api/watchers": { most: 10, watchers: [{ id: "w1", what: "the 17:12 is cancelled", expiresAt: away(9 * hour), lastCheck: { at: away(-minute), ok: true }, waitingToSend: false }, { id: "w2", what: "the backup finishes", expiresAt: away(day), lastCheck: null, waitingToSend: false }] },
+    "/api/calendar": { source: { state: "ok", why: null }, at: away(-5 * minute), today: "2026-12-14", timeZone: "Europe/London", accounts: [{ id: "a", label: "Home", state: "ok", why: null, more: false }, { id: "b", label: "Work", state: "ok", why: null, more: false }], days: [{ date: "2026-12-14", more: 0, events: [event("b", "Stand-up", "2026-12-14", "09:30", "09:45"), event("b", "Sprint review", "2026-12-14", "14:00", "15:00", "Room 4"), event("a", "Five-a-side", "2026-12-14", "19:00", "20:00", "Sports hall")] }, { date: "2026-12-15", more: 0, events: [event("a", "Birthday tea", "2026-12-15", "17:30", "19:00", null, true)] }, { date: "2026-12-16", more: 1, events: [event("b", "Planning", "2026-12-16", "10:00", "11:00")] }] },
+    "/api/mail": { source: { state: "ok", why: null }, at: away(-2 * minute), accounts: [{ id: "a", label: "Home", state: "ok", why: null, unread: 6, more: 3, messages: [{ id: "m1", from: "Parcel Co", subject: "Your parcel is out for delivery", at: away(-40 * minute) }, { id: "m2", from: "Book Club", subject: "December picks", at: away(-3 * hour) }, { id: "m3", from: "Energy Ltd", subject: "Your bill is ready", at: away(-9 * hour) }] }, { id: "b", label: "Work", state: "ok", why: null, unread: 3, more: 1, messages: [{ id: "m5", from: "Team", subject: "Sprint notes", at: away(-hour) }, { id: "m6", from: "IT desk", subject: "Laptop update tonight", at: away(-12 * hour) }] }] },
+    "/api/deliveries": { source: { state: "ok", why: null }, at: away(-10 * minute), guest: false, today: "2026-12-14", count: 3, todayCount: 1, deliveries: [{ id: "0000000a", shop: "Hollin Tea", ref: "1234", item: "Wool socks", status: "out", day: "2026-12-14", lastDay: null, at: away(-hour), today: true, said: "out for delivery today" }, { id: "0000000b", shop: "Parts Box", ref: "5512", item: "USB-C cables", status: "dated", day: "2026-12-16", lastDay: "2026-12-17", at: away(-day), today: false, said: "due Wed or Thu" }, { id: "0000000c", shop: "Bookshop", ref: null, item: "A novel", status: "dispatched", day: null, lastDay: null, at: away(-day), today: false, said: "on its way" }] },
+    "/api/events/today": { events: [{ at: away(-5 * hour), kind: "tests", title: "Nightly tests: all passed" }, { at: away(-3 * hour), kind: "deals", title: "Deal: 2x16GB DDR4 at £38" }, { at: away(-2 * hour), kind: "backup", title: "Backup finished in 6 minutes" }, { at: away(-hour), kind: "morning", title: "Good morning: you said you're up" }, { at: away(-12 * minute), kind: "talk", title: "Jarvis answered a question from the phone" }], more: 0 },
+    "/api/daymap": { ...fixture("wall-daymap", "page")(), day: "2026-12-14", now: 485 },
+    "/api/playtime": playTime(),
+    "/api/wrapped": fixture("wall-wrapped", "fixture"),
+    "/api/forecast/here": { ...fixture("here-card", "reply"), forecast, where: "home", forecastFor: "home", lastSeen: away(-20 * minute), home: null },
+    "/api/bins": { at: away(-2 * hour), updated: away(-2 * day), stale: false, next: [{ date: "2026-12-16", weekday: "Wed", inDays: 2, bins: ["black bin", "green bin"] }, { date: "2026-12-23", weekday: "Wed", inDays: 9, bins: ["brown bin"] }, { date: "2026-12-30", weekday: "Wed", inDays: 16, bins: ["black bin"] }], tomorrow: null, note: null, credit: "Bin days: the council's open data", tried: null, failed: null },
+    "/api/inbox": { most: 20, keptDays: 7, items: [{ id: "0a1b2c3d", from: "jarvis", title: null, text: "The next train is at 08:31.\n\nThen 08:47, running 5 minutes late.", at: away(-12 * minute) }, { id: "0a1b2c3e", from: "jarvis", title: "Recipe", text: "Tomato soup: onions, garlic, two tins of tomatoes, stock, 20 minutes.", at: away(-20 * hour) }, { id: "0a1b2c3f", from: "claude", title: null, text: "Saved the link you asked about.", at: away(-2 * day) }] },
+    "/api/shared": { most: 30, keptDays: 14, items: [fixture("shared-card", "item")] },
+    "/api/phrases": { phrases: [phrase("time", "the time", ["what time is it", "what's the time"]), phrase("bins", "which bins go out, and when", ["which bins", "is it bin day"]), phrase("find-phone", "rings this phone", ["find my phone", "ring my phone"]), phrase("weather", "the weather", ["what's the weather", "will it rain"], { phone: "as a question", typed: "his code" }), phrase("timer", "starts a timer", ["set a timer for"], { phone: null })], toldAt: away(-30 * minute), stale: false },
+    "/api/routines": { most: 20, mostSteps: 5, routines: [{ id: "0a1b2c3d", name: "I'm heading out", steps: ["I'm up", "keep the trains up"], createdAt: away(-5 * day) }, { id: "0a1b2c3e", name: "Film night", steps: ["evening mode", "dim the wall", "open the library"], createdAt: away(-3 * day) }] },
+    "/api/canvas": { cards: [] },
+    "/api/canvas/pages": { drafts: [], kept: [] },
+    "/api/parts": fixture("parts-card", "fixture"),
+    "/api/deckbuilder": fixture("deckbuilder-card", "all"),
+    "/api/notebook": fixture("notebook", "list"),
+    "/api/projects": JSON.parse(fixture("projects", "answerText")),
+    "/api/deals/status": { lastRun: away(-4 * minute), callsToday: 120, callsPerDay: 1000, alertsToday: 2, alertsPerDay: 20, note: null, problems: [], quiet: null, digest: null },
+    "/api/deals/matches": [matches("ram", "DDR4 RAM", "ram", 23), matches("sff", "Small PC", "whole pc", 4), matches("ssd", "NVMe SSD", "storage", 0)],
+    "/api/deals/searches": [search("ram", "DDR4 RAM", "ram"), search("sff", "Small PC", "whole pc"), search("ssd", "NVMe SSD", "storage", { matches: 0 })],
+    "/api/deals/page": fixture("deals-worth", "reply"),
+    "/api/morning": { phase: "done", day: "2026-12-14", at: "06:45", speakSlot: 0, upAt: away(-hour), by: "phone", snoozedUntil: null },
+    "/api/spotify/playing": { playing: true, item: { name: "A song title", by: ["An artist"] }, device: { name: "the desk speaker" } },
+    "/api/talk/status": { jarvis: true, taps: false, notMe: false },
+    "/api/talk/answers": { taps: true, key: null, answers: [] },
+    "/api/wand/state": { seq: 1, pointing: null },
+    "/api/wall/pages": { pages: [{ id: "train", title: "Your trains", private: false }, { id: "weather", title: "The weather", private: false }, { id: "mail", title: "Your email", private: true }] },
+    "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 },
+    "/api/projector": fixture("projector-card", "paired"),
+    "/api/projector/tvs": fixture("tvs-card", "view"),
+    "/api/library": { kind: "library", source: { state: "ok", why: null }, counts: { films: 412, shows: 63 }, shelves: [] },
+    "/api/library/youtube": { source: { state: "ok", why: null }, videos: [] },
+    "/api/nfc": fixture("nfc", "fixture"),
+    "/api/leave-plan": { places: [], chosen: [] },
+  };
+}
+
+/**
+ * @returns {unknown}
+ */
+function playTime() {
+  const text = readFileSync(new URL("./wall-playtime.test.js", import.meta.url), "utf8");
+  return JSON.parse(/JSON\.parse\('(\{.*\})'\)/.exec(text)?.[1] ?? "null");
+}

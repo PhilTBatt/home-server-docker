@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 export const inboxTextMost = 4000;
 export const inboxTitleMost = 60;
@@ -136,16 +137,17 @@ export async function loadInbox() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the inbox: ${errorText(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the inbox: ${errorText(reply, response.status)}.`);
       return;
     }
     if (!isInboxList(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showList(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

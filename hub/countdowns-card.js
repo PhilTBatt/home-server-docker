@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 export const countdownNameMost = 40;
 
@@ -159,16 +160,17 @@ export async function loadCountdowns() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the countdowns: ${errorText(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the countdowns: ${errorText(reply, response.status)}.`);
       return;
     }
     if (!isCountdownList(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showList(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

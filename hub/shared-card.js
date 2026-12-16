@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 export const sharedTitleMost = 120;
 export const sharedTextMost = 500;
@@ -295,16 +296,17 @@ export async function loadShared() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the shared things: ${sharedError(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the shared things: ${sharedError(reply, response.status)}.`);
       return;
     }
     if (!isSharedList(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showList(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

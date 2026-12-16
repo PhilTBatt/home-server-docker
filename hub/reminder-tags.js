@@ -57,3 +57,18 @@ export function laterReminders(reminders) {
   }
   return later.sort((a, b) => (a.at === null ? 1 : b.at === null ? -1 : Date.parse(a.at) - Date.parse(b.at))).slice(0, laterMost);
 }
+
+export const dateFromDays = 6;
+
+/**
+ * @param {Date} when
+ * @param {Date} now
+ * @returns {string}
+ */
+export function reminderTime(when, now) {
+  const day = (/** @type {Date} */ one) => Date.UTC(one.getFullYear(), one.getMonth(), one.getDate()) / 86_400_000;
+  const ahead = day(when) - day(now);
+  if (ahead === 0) return when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (Math.abs(ahead) < dateFromDays) return when.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return when.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}

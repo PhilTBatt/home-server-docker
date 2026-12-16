@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { laterReminders, waitingReminders } from "./reminder-tags.js";
+import { laterReminders, reminderTime, waitingReminders } from "./reminder-tags.js";
 
 const one = (kind, text, extra = {}) => ({ id: "0000000a", text, kind, mode: null, first: "2026-12-01T09:00:00.000Z", at: null, repeat: null, urgent: false, snoozedTo: null, firedAt: null, createdAt: "2026-12-01T09:00:00.000Z", ...extra });
 
@@ -22,4 +22,13 @@ test("things for Jarvis to do later are listed with their id for cancelling, tim
   assert.match(listed[2].tag, /when I'm home/);
   assert.deepEqual(laterReminders([one("ask", "No time"), one("ask", "Bad id", { id: "../x", at: "2026-12-01T20:00:00.000Z" }), null]), []);
   assert.deepEqual(waitingReminders([one("ask", "Music on", { home: true })]), [], "the office and home tags stay for their own kinds");
+});
+
+test("a reminder later today has only its time, one within 5 days its weekday, and one from 6 days on its date too", () => {
+  const now = new Date(2026, 11, 14, 8, 5);
+  assert.doesNotMatch(reminderTime(new Date(2026, 11, 14, 23, 0), now), /Mon|Dec/);
+  for (const days of [1, 5]) assert.doesNotMatch(reminderTime(new Date(2026, 11, 14 + days, 9, 0), now), /Dec/, `${days} days`);
+  assert.match(reminderTime(new Date(2026, 11, 15, 0, 1), now), /Tue/, "tomorrow just after midnight isn't today");
+  for (const days of [6, 7]) assert.match(reminderTime(new Date(2026, 11, 14 + days, 7, 0), now), /Dec/, `${days} days`);
+  assert.match(reminderTime(new Date(2027, 11, 13, 7, 0), now), /Dec/, "nearly a year on");
 });

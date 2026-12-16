@@ -1,0 +1,256 @@
+// @ts-check
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { mock } from "node:test";
+import { PageDocument, PageElement, PageTarget, pageEvent } from "./page-dom.js";
+
+const here = new URL(".", import.meta.url).href;
+const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const startedAt = Date.parse("2026-12-14T08:05:00.000Z");
+let opened = 0;
+
+registerHooks({
+  resolve(specifier, context, next) {
+    const found = next(specifier, context);
+    const page = /\?page=\d+$/.exec(context.parentURL ?? "");
+    return page !== null && found.url.startsWith(here) ? { ...found, url: `${found.url}${page[0]}` } : found;
+  },
+});
+
+/**
+ * @typedef {{ method: string, path: string, body: unknown }} Ask
+ * @typedef {unknown | ((ask: Ask) => unknown)} Reply
+ */
+
+export const offline = Symbol("offline");
+export const silent = Symbol("silent");
+
+/**
+ * @param {number} status
+ * @param {unknown} body
+ */
+export function replied(status, body) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+class PageHistory {
+  /** @param {PageWindow} view */
+  constructor(view) {
+    this.view = view;
+    /** @type {{ state: unknown, hash: string }[]} */
+    this.entries = [{ state: null, hash: view.location.kept }];
+    this.at = 0;
+  }
+
+  get length() {
+    return this.entries.length;
+  }
+
+  get state() {
+    return this.entries[this.at].state;
+  }
+
+  /** @param {string | undefined} address */
+  hashIn(address) {
+    if (address === undefined || address === null) return this.view.location.kept;
+    const from = address.indexOf("#");
+    return from === -1 || from === address.length - 1 ? "" : address.slice(from);
+  }
+
+  /**
+   * @param {unknown} state
+   * @param {string} _title
+   * @param {string} [address]
+   */
+  pushState(state, _title, address) {
+    this.entries = [...this.entries.slice(0, this.at + 1), { state: structuredClone(state), hash: this.hashIn(address) }];
+    this.at = this.entries.length - 1;
+    this.view.location.kept = this.entries[this.at].hash;
+  }
+
+  /**
+   * @param {unknown} state
+   * @param {string} _title
+   * @param {string} [address]
+   */
+  replaceState(state, _title, address) {
+    this.entries[this.at] = { state: structuredClone(state), hash: this.hashIn(address) };
+    this.view.location.kept = this.entries[this.at].hash;
+  }
+
+  /** @param {number} by */
+  go(by) {
+    setTimeout(() => {
+      const to = this.at + by;
+      if (to < 0 || to >= this.entries.length || by === 0) return;
+      const was = this.view.location.kept;
+      this.at = to;
+      this.view.location.kept = this.entries[to].hash;
+      this.view.dispatchEvent(pageEvent("popstate", { state: this.entries[to].state }));
+      if (was !== this.entries[to].hash) this.view.dispatchEvent(pageEvent("hashchange"));
+    }, 1);
+  }
+
+  back() {
+    this.go(-1);
+  }
+}
+
+class PageWindow extends PageTarget {
+  /** @param {string} hash */
+  constructor(hash) {
+    super();
+    const view = this;
+    this.isSecureContext = true;
+    this.scrolled = 0;
+    /** @type {string[]} */
+    this.confirmed = [];
+    this.confirms = true;
+    this.location = {
+      kept: hash,
+      pathname: "/",
+      search: "",
+      host: "hub.home",
+      origin: "https://hub.home",
+      get href() {
+        return `https://hub.home/${this.kept}`;
+      },
+      get hash() {
+        return this.kept;
+      },
+      set hash(value) {
+        const next = value === "" || value === "#" ? "" : value.startsWith("#") ? value : `#${value}`;
+        if (next === this.kept) return;
+        view.history.pushState(null, "", `/${next}`);
+        view.dispatchEvent(pageEvent("popstate", { state: null }));
+        view.dispatchEvent(pageEvent("hashchange"));
+      },
+    };
+    this.history = new PageHistory(this);
+  }
+
+  /**
+   * @param {number} _left
+   * @param {number} top
+   */
+  scrollTo(_left, top) {
+    this.scrolled = top;
+  }
+
+  get scrollY() {
+    return this.scrolled;
+  }
+
+  /** @param {string} question */
+  confirm(question) {
+    this.confirmed.push(question);
+    return this.confirms;
+  }
+
+  /**
+   * @param {() => void} run
+   * @param {number} ms
+   */
+  setInterval(run, ms) {
+    return setInterval(run, ms);
+  }
+}
+
+/**
+ * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, login?: boolean }} [options]
+ */
+export async function openPage(options = {}) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: startedAt });
+  const view = new PageWindow(options.hash ?? "");
+  const page = new PageDocument(html, view);
+  /** @type {Ask[]} */
+  const asks = [];
+  /** @type {Record<string, Reply>} */
+  const replies = { "/api/health": { ok: true }, "/api/system/features": options.features ?? {}, ...options.replies };
+  /** @type {unknown[]} */
+  const thrown = [];
+  const ask = async (/** @type {string} */ address, /** @type {RequestInit | undefined} */ init) => {
+    const path = address.split("?")[0];
+    const method = init?.method ?? "GET";
+    const one = { method, path: address, body: typeof init?.body === "string" ? JSON.parse(init.body) : (init?.body ?? null) };
+    asks.push(one);
+    const key = [`${method} ${address}`, `${method} ${path}`, address, path].find((name) => name in replies);
+    const kept = key === undefined ? undefined : replies[key];
+    const reply = typeof kept === "function" ? await kept(one) : kept;
+    if (reply === offline) throw new TypeError("fetch failed");
+    if (reply === silent) return new Promise(() => {});
+    if (reply === undefined) return replied(404, { error: "switched off" });
+    return reply instanceof Response ? reply.clone() : replied(200, reply);
+  };
+  const around = {
+    document: page,
+    window: view,
+    location: view.location,
+    history: view.history,
+    fetch: ask,
+    confirm: (/** @type {string} */ question) => view.confirm(question),
+    navigator: { vibrate: () => true },
+    HTMLElement: PageElement,
+    Element: PageElement,
+    Node: PageElement,
+  };
+  for (const [name, value] of Object.entries(around)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  Object.assign(view, around, { document: page });
+  const settle = async () => {
+    for (let turn = 0; turn < 12; turn++) await new Promise((done) => setImmediate(done));
+  };
+  opened += 1;
+  await import(`./app.js?page=${opened}`);
+  await settle();
+  const pass = async (/** @type {number} */ ms, /** @type {number} */ most = 500) => {
+    let left = ms;
+    while (left > 0) {
+      const step = Math.min(left, most);
+      mock.timers.tick(step);
+      left -= step;
+      await settle();
+    }
+  };
+  const byId = (/** @type {string} */ id) => {
+    const found = page.getElementById(id);
+    if (found === null) throw new Error(`the page has no #${id}`);
+    return /** @type {any} */ (found);
+  };
+  const shown = (/** @type {string | PageElement} */ what) => {
+    const found = typeof what === "string" ? page.getElementById(what) : what;
+    if (found === null) return false;
+    for (let one = /** @type {PageElement | null} */ (found); one !== null; one = one.parentElement) {
+      if (one.attributes.has("hidden") || (one.tagName === "DIALOG" && !one.open)) return false;
+    }
+    return found.isConnected;
+  };
+  return {
+    page,
+    view,
+    replies,
+    asks,
+    thrown,
+    byId,
+    shown,
+    pass,
+    settle,
+    text: (/** @type {string} */ id) => byId(id).textContent.trim().replace(/\s+/g, " "),
+    async click(/** @type {string | any} */ what) {
+      const one = typeof what === "string" ? byId(what) : what;
+      one.click();
+      await settle();
+    },
+    async back() {
+      view.history.back();
+      await pass(5);
+    },
+    asked: (/** @type {string} */ path, /** @type {string} */ method = "GET") => asks.filter((one) => one.method === method && one.path.split("?")[0] === path).length,
+    forget: () => void (asks.length = 0),
+    async hide(/** @type {boolean} */ hidden) {
+      page.hidden = hidden;
+      page.dispatchEvent(pageEvent("visibilitychange"));
+      await settle();
+    },
+  };
+}

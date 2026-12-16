@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
  * @typedef {{ date: string, weekday: string, inDays: number, bins: string[] }} BinDay
@@ -116,16 +117,17 @@ export async function loadBins() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't load the bin days: ${errorText(reply, response.status)}.`;
+      sayLoad(status, `Couldn't load the bin days: ${errorText(reply, response.status)}.`);
       return;
     }
     if (!isBinsView(reply)) {
-      status.textContent = "Couldn't read the API's reply.";
+      sayLoad(status, "Couldn't read the API's reply.");
       return;
     }
+    clearLoad(status);
     showView(reply);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
   }
 }
 

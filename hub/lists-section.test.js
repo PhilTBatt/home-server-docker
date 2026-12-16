@@ -41,7 +41,7 @@ test("a long list shows its first 8 with a button for the rest, so the card stay
 test("words go in only as text, clearing asks first, and the section sits in the Reminders card on the Home tab, not a card of its own", () => {
   const code = readFileSync(new URL("./lists-section.js", import.meta.url), "utf8");
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(code));
-  assert.match(code, /if \(!isListsReply\(reply\)\) \{\n\s+status\.textContent = "Couldn't read the API's reply\.";\n\s+return;/);
+  assert.match(code, /if \(!isListsReply\(reply\)\) \{\n\s+sayLoad\(status, "Couldn't read the API's reply\."\);\n\s+return;/);
   assert.match(code, /if \(!window\.confirm\(`Clear the \$\{list\.name\} list\? \$\{countWords\(list\.items\.length\)\} will go\.`\)\) return;/);
   assert.match(code, /encodeURIComponent\(name\)/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");

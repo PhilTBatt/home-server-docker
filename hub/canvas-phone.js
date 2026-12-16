@@ -200,8 +200,8 @@ export function countText(count) {
   return count === 1 ? "1 card from the last hour." : `${count} cards from the last hour.`;
 }
 
-/** @type {{ cards: { card: ShownCard, state: CardState }[], fetchedAt: number, timer: ReturnType<typeof setInterval> | null, shown: string, pictures: Map<string, Element> }} */
-const phone = { cards: [], fetchedAt: 0, timer: null, shown: "", pictures: new Map() };
+/** @type {{ cards: { card: ShownCard, state: CardState }[], fetchedAt: number, timer: ReturnType<typeof setInterval> | null, shown: string, failed: boolean, pictures: Map<string, Element> }} */
+const phone = { cards: [], fetchedAt: 0, timer: null, shown: "", failed: false, pictures: new Map() };
 
 /**
  * @param {string} id
@@ -241,29 +241,39 @@ function draw() {
   const key = JSON.stringify(views.map(stillView));
   if (phone.shown === key) return;
   phone.shown = key;
+  phone.failed = false;
   part("canvas-summary").textContent = countText(views.length);
   const pictures = { before: phone.pictures, now: new Map() };
   part("canvas-list").replaceChildren(...views.map((view, index) => build(cardNode(view), document, (tap) => void tapCard(index, tap), pictures)));
   phone.pictures = pictures.now;
 }
 
+/**
+ * @param {string} text
+ */
+function couldNotLoad(text) {
+  part("canvas-summary").textContent = text;
+  phone.failed = true;
+}
+
 export async function loadCanvasCards() {
   try {
     const response = await fetch("/api/canvas", { cache: "no-store" });
     if (response.status !== 200) {
-      part("canvas-summary").textContent = `Couldn't load the cards: the API replied ${response.status}.`;
+      couldNotLoad(`Couldn't load the cards: the API replied ${response.status}.`);
       return;
     }
     const cards = readPhoneCards(await response.json().catch(() => null));
     if (cards === null) {
-      part("canvas-summary").textContent = "Couldn't read the API's reply.";
+      couldNotLoad("Couldn't read the API's reply.");
       return;
     }
     phone.cards = keptStates(phone.cards, cards);
     phone.fetchedAt = Date.now();
+    if (phone.failed) phone.shown = "";
     draw();
   } catch {
-    part("canvas-summary").textContent = "Couldn't reach the API.";
+    couldNotLoad("Couldn't reach the API.");
   }
 }
 

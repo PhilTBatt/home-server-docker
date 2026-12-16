@@ -1,0 +1,268 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loginGoneText, saysLoginGone } from "./login-watch.js";
+import { clearLoad, sayLoad } from "./load-line.js";
+import { featuresRetry, featuresRetryMs } from "./open-retry.js";
+import { isDealPageReply } from "./deals-worth.js";
+import { featuresOf, fixture, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
+
+const talkId = "00000000000000a1";
+const talkPath = `/api/talk/${talkId}`;
+
+/**
+ * @param {Record<string, unknown>} more
+ */
+function talkView(more) {
+  return { id: talkId, state: "waiting", heard: null, text: null, question: null, asks: 0, voiceComing: false, voice: false, voices: 0, ...more };
+}
+
+/**
+ * @param {Record<string, unknown>} [replies]
+ */
+async function talkingPage(replies = {}) {
+  const page = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: false, notMe: true }, "/api/talk/not-me": () => replied(202, { id: talkId }), [talkPath]: talkView({}), ...replies } });
+  page.byId("talk-sheet").hidden = false;
+  await page.click("talk-not-me");
+  return page;
+}
+
+test("the page opens with every switch on, off, and in between, and nothing it looks up or draws throws", async () => {
+  for (const how of /** @type {const} */ (["none", "few", "most", "all"])) {
+    const page = await openPage({ features: featuresOf(how), replies: pageReplies() });
+    assert.equal(page.shown("login-view"), false, how);
+    assert.equal(page.shown("dashboard"), true, how);
+    await page.pass(31_000);
+    assert.equal(page.text("switches").includes("Couldn't"), false, how);
+  }
+});
+
+test("a gap in the network while Jarvis is thinking isn't the end of it: the page keeps looking, slower, and his answer still comes", async () => {
+  const page = await talkingPage();
+  await page.pass(700);
+  page.replies[talkPath] = offline;
+  await page.pass(5_000);
+  assert.equal(page.text("talk-status"), "Waiting for Jarvis to pick it up...", "a gap this short isn't worth saying");
+  await page.pass(5_000);
+  assert.match(page.text("talk-status"), /^Couldn't reach the API\. Still trying\.\.\.$/);
+  page.forget();
+  await page.pass(60_000);
+  assert.ok(page.asked(talkPath) >= 5 && page.asked(talkPath) <= 8, `looked ${page.asked(talkPath)} times in a minute`);
+  page.replies[talkPath] = talkView({ state: "answered", heard: "that wasn't me", text: "Marked." });
+  await page.pass(10_500);
+  assert.equal(page.text("talk-answer"), "Marked.");
+  page.forget();
+  await page.pass(30_000);
+  assert.equal(page.asked(talkPath), 0, "an answer is the end");
+});
+
+test("Yes and No stay up and work through a gap, and go whenever the page stops looking: at a 404, and at the 7 minutes", async () => {
+  const asking = talkView({ state: "asking", question: "Turn the projector off?", asks: 1 });
+  const page = await talkingPage({ [talkPath]: asking, [`${talkPath}/answer`]: { ok: true } });
+  await page.pass(700);
+  assert.equal(page.shown("talk-yes"), true);
+  page.replies[talkPath] = offline;
+  await page.pass(20_000);
+  assert.equal(page.shown("talk-yes"), true, "he's still waiting for it");
+  await page.click("talk-yes");
+  assert.deepEqual(page.asks.filter((one) => one.path === `${talkPath}/answer`).map((one) => one.body), [{ yes: true, asks: 1 }]);
+
+  const gone = await talkingPage({ [talkPath]: asking });
+  await gone.pass(700);
+  gone.replies[talkPath] = () => replied(404, { error: "no such recording" });
+  gone.forget();
+  await gone.pass(20_000);
+  assert.equal(gone.asked(talkPath), 1, "a 404 stops it at once");
+  assert.equal(gone.shown("talk-asking"), false);
+  assert.match(gone.text("talk-status"), /no such recording/);
+
+  const late = await talkingPage({ [talkPath]: asking });
+  await late.pass(700);
+  late.replies[talkPath] = offline;
+  await late.pass(7 * 60_000 + 11_000, 2_000);
+  assert.equal(late.shown("talk-asking"), false);
+  assert.equal(late.text("talk-status"), "Stopped waiting: Jarvis took longer than 7 minutes.");
+  late.forget();
+  await late.pass(60_000);
+  assert.equal(late.asked(talkPath), 0);
+});
+
+test("a line a load left is cleared by the next good load, and a line something else wrote is kept", async () => {
+  const line = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ textContent: "" }));
+  sayLoad(line, "Couldn't reach the API.");
+  clearLoad(line);
+  assert.equal(line.textContent, "");
+  sayLoad(line, "Couldn't reach the API.");
+  line.textContent = "Couldn't cancel it: no.";
+  clearLoad(line);
+  assert.equal(line.textContent, "Couldn't cancel it: no.");
+  clearLoad(line);
+  assert.equal(line.textContent, "Couldn't cancel it: no.");
+});
+
+test("when the hub comes back, no card on any tab still says it couldn't be reached", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const said = () => page.page.querySelectorAll("p, li").filter((/** @type {any} */ one) => /^Couldn't/.test(one.textContent) && page.shown(one)).map((/** @type {any} */ one) => `${one.id || one.parentElement.id}: ${one.textContent}`);
+  const tabs = ["home", "media", "deals", "server", "projects", "notebook", "wand"];
+  const round = async () => {
+    for (const tab of tabs) {
+      await page.click(`tab-button-${tab}`);
+      await page.pass(31_000, 10_000);
+    }
+    await page.click("tab-button-home");
+    await page.pass(11 * 60_000, 10_000);
+  };
+  await round();
+  assert.deepEqual(said(), []);
+  const good = { ...page.replies };
+  for (const path of Object.keys(good)) page.replies[path] = offline;
+  await round();
+  assert.ok(said().length >= 9, "cards say so while it's away");
+  Object.assign(page.replies, good);
+  await round();
+  assert.deepEqual(said(), []);
+});
+
+test("Jarvis is asking: the sheet he opened closes once he's been answered aloud, but not while an answer tapped on it is on its way, nor if he's said something since", async () => {
+  const key = "ab".repeat(8);
+  const start = () => openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: false }, "/api/talk/answers": { taps: true, key, answers: ["Yes", "No"] }, "/api/talk/tap": () => replied(202, { id: talkId }), [talkPath]: talkView({}) } });
+  const page = await start();
+  await page.pass(3_000);
+  assert.equal(page.shown("talk-sheet"), true);
+  assert.equal(page.text("talk-status"), "Jarvis is asking:");
+  page.replies["/api/talk/answers"] = { taps: true, key: null, answers: [] };
+  await page.pass(5_000);
+  assert.equal(page.shown("talk-sheet"), false);
+
+  const tapped = await start();
+  await tapped.pass(3_000);
+  await tapped.click(tapped.byId("talk-taps").querySelector("button"));
+  tapped.replies["/api/talk/answers"] = { taps: true, key: null, answers: [] };
+  await tapped.pass(5_000);
+  assert.equal(tapped.shown("talk-sheet"), true);
+});
+
+test("a login that runs out brings the login box back, with why, and stops every timer until he's in again", async () => {
+  const page = await openPage({ features: { ...featuresOf("most") }, replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, taps: true, notMe: false } } });
+  await page.click("open-note");
+  page.byId("note-text").value = "half a note";
+  const good = { ...page.replies };
+  for (const path of Object.keys(good)) page.replies[path] = () => replied(401, { error: "Unauthorized" });
+  await page.pass(31_000);
+  assert.equal(page.shown("login-form"), true);
+  assert.equal(page.shown("dashboard"), false);
+  assert.equal(page.text("message"), loginGoneText);
+  assert.equal(page.byId("note-dialog").open, false, "a dialog left open would block the login box");
+  page.forget();
+  await page.pass(120_000);
+  assert.deepEqual(page.asks, [], "a wrong token a minute is what the hub's lockout counts");
+  Object.assign(page.replies, good, { "/api/auth/login": { ok: true } });
+  page.byId("token").value = "made-up";
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.shown("dashboard"), true);
+  assert.equal(page.byId("note-text").value, "half a note", "what he was writing is still there");
+  page.forget();
+  await page.pass(30_000);
+  const looks = page.asked("/api/talk/answers");
+  assert.ok(looks > 5 && looks <= 31_000 / 1_500 + 1, `one loop asks what he can tap, not two: ${looks}`);
+});
+
+test("logging back in straight away leaves one loop asking what he can tap, whether the last ask was waiting its turn or on its way", async () => {
+  for (const waiting of [0, 2_500]) {
+    const page = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: false }, "/api/talk/answers": { taps: true, key: null, answers: [] }, "/api/auth/login": { ok: true } } });
+    /** @type {((reply: unknown) => void) | null} */
+    let late = null;
+    if (waiting > 0) page.replies["/api/talk/answers"] = () => new Promise((done) => void (late = done));
+    await page.pass(waiting);
+    page.replies["/api/talk/status"] = () => replied(401, { error: "Unauthorized" });
+    await page.hide(false);
+    assert.equal(page.shown("login-form"), true);
+    page.replies["/api/talk/status"] = { jarvis: true, taps: true, notMe: false };
+    page.replies["/api/talk/answers"] = { taps: true, key: null, answers: [] };
+    page.byId("login-form").requestSubmit();
+    await page.settle();
+    /** @type {((reply: unknown) => void) | null} */ (late)?.({ taps: true, key: null, answers: [] });
+    await page.settle();
+    page.forget();
+    await page.pass(15_000, 250);
+    assert.ok(page.asked("/api/talk/answers") <= 11, `${page.asked("/api/talk/answers")} asks in 15 seconds`);
+  }
+});
+
+test("a features list that failed isn't asked for again once the login has gone", async () => {
+  const gone = await openPage({ features: /** @type {any} */ (() => replied(401, { error: "Unauthorized" })) });
+  assert.equal(gone.shown("login-form"), true);
+  gone.forget();
+  await gone.pass(60_000);
+  assert.deepEqual(gone.asks, []);
+  const later = await openPage({ features: offline, replies: { "/api/auth/logout": { ok: true } } });
+  await later.click("logout");
+  later.forget();
+  await later.pass(60_000);
+  assert.deepEqual(later.asks, []);
+});
+
+test("only the hub's own routes say a login has gone: the login itself and the first health check say their own things", () => {
+  for (const path of ["/api/bins", "/api/wand/state", "/api/talk/answers?x=1", "/api/system/features"]) assert.equal(saysLoginGone(path), true, path);
+  for (const path of ["/api/auth/login", "/api/auth/logout", "/api/auth/sessions", "/api/health", "/talk-worklet.js", "https://www.example.com/api/bins"]) assert.equal(saysLoginGone(path), false, path);
+});
+
+test("a refused mode change keeps its reason on a line of its own, and the next change clears it", async () => {
+  const page = await openPage({ features: { modes: true }, replies: { "GET /api/mode": pageReplies()["/api/mode"], "POST /api/mode": () => replied(409, { error: "the hub is locked down" }) } });
+  const gaming = () => page.byId("mode-buttons").children.find((/** @type {any} */ one) => one.textContent === "Gaming");
+  await page.click(gaming());
+  assert.equal(page.shown("mode-refused"), true);
+  assert.equal(page.text("mode-refused"), "Couldn't switch the mode: the hub is locked down.");
+  assert.match(page.text("mode-now"), /^Normal since/);
+  page.replies["POST /api/mode"] = { ...pageReplies()["/api/mode"], mode: "gaming" };
+  await page.click(gaming());
+  assert.equal(page.shown("mode-refused"), false);
+  assert.match(page.text("mode-now"), /^Gaming since/);
+});
+
+test("a wrong undo PIN leaves Undo up to try again, whichever way the undo failed", async () => {
+  const locked = { ...fixture("lockdown-card", "open"), locked: true, since: "2026-12-14T08:00:00.000Z", by: "phone" };
+  const page = await openPage({ replies: { "GET /api/lockdown": locked, "/api/lockdown/undo/ask": { challenge: "ab".repeat(16) }, "/api/lockdown/undo": () => replied(403, { error: "that isn't the PIN" }) } });
+  await page.click("tab-button-server");
+  const tryOnce = async () => {
+    await page.click("lockdown-undo");
+    assert.equal(page.shown("lockdown-undo"), false);
+    page.byId("lockdown-pin").value = "111111";
+    await page.click("lockdown-yes");
+  };
+  await tryOnce();
+  assert.equal(page.text("lockdown-text"), "Couldn't undo it: that isn't the PIN.");
+  assert.equal(page.shown("lockdown-undo"), true);
+  page.replies["/api/lockdown/undo"] = offline;
+  await tryOnce();
+  assert.equal(page.shown("lockdown-undo"), true);
+  page.replies["/api/lockdown/undo/ask"] = () => replied(429, { error: "wait a minute" });
+  await tryOnce();
+  assert.equal(page.shown("lockdown-undo"), true);
+});
+
+test("Worth it? reads the 12 normal prices the hub keeps for a search", () => {
+  const reply = fixture("deals-worth", "reply");
+  const step = reply.rows[0].history[0];
+  const withSteps = (/** @type {number} */ count) => ({ ...reply, rows: [{ ...reply.rows[0], history: Array.from({ length: count }, () => step) }] });
+  assert.equal(isDealPageReply(withSteps(12)), true);
+  assert.equal(isDealPageReply(withSteps(13)), false);
+});
+
+test("a features list that fails as the page opens is asked for again, and the cards come when it answers", async () => {
+  for (const failing of [offline, () => replied(500, { error: "starting" })]) {
+    const page = await openPage({ features: /** @type {any} */ (failing), replies: pageReplies() });
+    assert.equal(page.shown("bins-card"), false);
+    assert.match(page.text("switches"), /Trying again\.$/);
+    await page.pass(featuresRetryMs[0] + 100);
+    page.replies["/api/system/features"] = { bins: true };
+    await page.pass(featuresRetryMs[1] + 100);
+    assert.equal(page.shown("bins-card"), true);
+    page.forget();
+    await page.pass(120_000);
+    assert.equal(page.asked("/api/system/features"), 0, "once it has answered it isn't asked again");
+  }
+  assert.deepEqual([0, 1, 2, 3, 50].map(featuresRetry), [3_000, 10_000, 30_000, 30_000, 30_000]);
+});
