@@ -8,7 +8,7 @@ import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, re
  * @typedef {import("./wall-house.js").HouseMapPage} HouseMapPage
  * @typedef {import("./house-edit.js").Room} Room
  * @typedef {{ kind: "draw", pointer: number, start: import("./house-edit.js").Cell | null, index: number | null, moved: boolean } | { kind: "move", pointer: number, id: string, moved: boolean } | { kind: "tray", pointer: number, id: string, moved: boolean, x: number, y: number } | { kind: "drop", pointer: number }} Drag
- * @typedef {{ load: () => Promise<void> }} HouseCard
+ * @typedef {{ load: () => Promise<void>, busy: () => boolean }} HouseCard
  */
 
 export const phoneLabelEdge = 8;
@@ -378,5 +378,5 @@ export function createHouseCard() {
     ghost.hidden = true;
   });
 
-  return { load };
+  return { load, busy: () => busy || drag !== null || draft !== null || picked !== null };
 }

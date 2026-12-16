@@ -40,7 +40,6 @@ async function reasonOf(response) {
  * @param {{ ideas: () => boolean, r9?: () => boolean, wall?: () => boolean }} options
  */
 export function createProjectsTab(options) {
-  const button = /** @type {HTMLButtonElement} */ (byId("tab-button-projects"));
   const status = byId("projects-status");
   const list = byId("projects-list");
   const page = byId("project-page");
@@ -354,11 +353,10 @@ export function createProjectsTab(options) {
     async probe() {
       try {
         const response = await fetch("/api/projects");
-        button.hidden = !response.ok;
+        return response.ok;
       } catch {
-        button.hidden = true;
+        return false;
       }
-      return !button.hidden;
     },
     shown() {
       if (state.open === null) closeProject();

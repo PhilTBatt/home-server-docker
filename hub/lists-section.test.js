@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { countWords, isListName, isListsReply, listAsk, listRowsShown, listTextMost, listTitle, rowsShown } from "./lists-section.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const item = { id: "0000000a", text: "Oat milk", at: "2026-12-14T09:00:00.000Z" };
 const fromTheApi = { most: { lists: 5, items: 50, text: 80 }, lists: [{ name: "shopping", items: [item] }, { name: "to do", items: [{ ...item, id: "0000000b", text: "Fix the gate" }] }] };
@@ -54,7 +55,7 @@ test("words go in only as text, clearing asks first, and the section sits in the
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /remindersCard\.hidden = features\.reminders !== true && features\.lists !== true;/);
   assert.match(app, /showListsSection\(features\.lists === true, features\.reminders === true\);/);
-  assert.match(app, /if \(knownFeatures\.lists === true\) loadLists\(\);/);
+  assert.deepEqual(wiringProblems("reminders-card", "lists", "loadLists", "lists"), []);
 });
 
 test("everything you tap is at least 44 pixels: the tick, the clear button, the box and its button", () => {

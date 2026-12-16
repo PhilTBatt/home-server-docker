@@ -53,7 +53,7 @@ export type StoreParts = {
 
 export const footballNoForget = "It's only which matches you've marked watched and when you last tapped: forgetting it would hide those scores again";
 export const guidesNoForget = "They're your own guide prices from searches.json: change or remove a search there and its history goes";
-export const notebookNoForget = "It's your own record of boards, prints and experiments: delete an entry from the Lab tab, and copies sent to the brain stay there";
+export const notebookNoForget = "It's your own record of boards, prints and experiments: delete an entry from the lab notebook on the phone, and copies sent to the brain stay there";
 export const diaryNoForget = "The diary's notes are in the brain's inbox, and the hub never deletes a note there: file or delete them in the brain yourself";
 
 const jarvisRows: Record<JarvisLog, { id: string; title: string; holds: string; kept: string }> = {

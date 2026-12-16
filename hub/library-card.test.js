@@ -88,7 +88,7 @@ test("search results, YouTube videos and searches are checked before they're dra
 test("the card lives in the Media tab, hidden until the library is on, with every element the card asks for and YouTube's links leaving the hub safely", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const source = readFileSync(new URL("./library-card.js", import.meta.url), "utf8");
-  const media = html.slice(html.indexOf('id="tab-media"'), html.indexOf('id="tab-deals"'));
+  const media = html.slice(html.indexOf('id="page-media"'), html.indexOf('id="page-wall"'));
   assert.match(media, /<section id="lib-card" class="card lib-card" aria-labelledby="lib-heading" hidden>/);
   for (const id of [...source.matchAll(/byId\("([a-z-]+)"\)/g)].map((match) => match[1])) assert.match(media, new RegExp(`id="${id}"`), id);
   const blanks = source.match(/link\.target = "_blank";/g) ?? [];

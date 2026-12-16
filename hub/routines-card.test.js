@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isRoutinesView, routineLines, routinesNote } from "./routines-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const routine = { id: "0a1b2c3d", name: "I'm heading out", steps: ["I'm up", "keep the trains up"], createdAt: "2026-12-08T12:00:00.000Z" };
 const fixture = { most: 20, mostSteps: 5, routines: [routine] };
@@ -31,5 +32,5 @@ test("the routines go in only as text, and the card is wired into the Home tab b
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /import \{ loadRoutines, showRoutines \} from "\.\/routines-card\.js";/);
   assert.match(app, /showRoutines\(features\.routines === true\);/);
-  assert.match(app, /if \(knownFeatures\.routines === true\) loadRoutines\(\);/);
+  assert.deepEqual(wiringProblems("routines-card", "routines", "loadRoutines"), []);
 });

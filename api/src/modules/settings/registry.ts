@@ -116,7 +116,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MEMORY_INBOX", name: "reading the brain's inbox", category: "phone", phone: "both" },
   { key: "MEMORY_UPLOAD", name: "sending notes to the brain", category: "phone", phone: "both" },
   { key: "NFC", name: "the Tags card, for trying NFC tags", category: "phone", phone: "both" },
-  { key: "DECK", name: "a Stream Deck tab on the phone", category: "phone", phone: "off-only" },
+  { key: "DECK", name: "what the phone's old Stream Deck tab counted", category: "phone", phone: "off-only" },
   { key: "SPOTIFY", name: "Spotify", category: "media", phone: "both" },
   { key: "LIBRARY", name: "your films and shows from Jellyfin", category: "media", phone: "both" },
   { key: "LIBRARY_PLAY", name: "play on a Jellyfin app", category: "media", phone: "off-only" },

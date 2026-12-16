@@ -30,11 +30,11 @@ test("more rows than the wall shows are checked too, and anything else is refuse
   for (const bad of [null, [], { ...reply, prices: "yes" }, { ...reply, kind: "deals" }, { ...reply, rows: [{ ...row, name: "" }] }]) assert.equal(isDealPageReply(bad), false);
 });
 
-test("the phone asks for GET /deals/page only when the features list says dealsPage, and the card sits on the Deals tab", () => {
+test("the phone asks for GET /deals/page only when the features list says dealsPage, and the card sits on the Deals page", () => {
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(app, /  worthOn = features\.dealsPage === true;\n/);
   assert.match(app, /async function loadWorth\(\) \{\n  if \(!worthOn\) return;\n/);
   assert.match(app, /@property \{boolean\} \[dealsPage\]/);
-  assert.match(index, /<div id="tab-deals" class="tab" hidden>[^]*?<section id="deals-worth" class="card" hidden>[^]*?<\/section>[^]*?<div id="tab-server"/);
+  assert.match(index, /<div id="page-deals" class="tab" hidden>[^]*?<section id="deals-worth" class="card" hidden>[^]*?<\/section>[^]*?<div id="page-projects"/);
 });

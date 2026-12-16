@@ -1,0 +1,310 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
+import { cardRules, isTab, pages } from "./sections.js";
+
+const tabs = ["home", "media", "wall", "more"];
+
+/**
+ * @param {Awaited<ReturnType<typeof openPage>>} page
+ * @returns {string}
+ */
+function where(page) {
+  return page.page.querySelectorAll("#dashboard > .tab").filter((/** @type {any} */ one) => !one.hidden).map((/** @type {any} */ one) => one.id.replace("page-", "")).join(" ");
+}
+
+/**
+ * @param {Awaited<ReturnType<typeof openPage>>} page
+ * @returns {string[]}
+ */
+function tiles(page) {
+  return page.page.querySelectorAll(".section-tile").map((/** @type {any} */ one) => one.dataset.page);
+}
+
+test("the bar is the same four tabs and the talk button whatever is switched on, and a tab shows its page and marks its button", async () => {
+  for (const how of /** @type {const} */ (["none", "few", "all"])) {
+    const page = await openPage({ features: featuresOf(how), replies: pageReplies() });
+    assert.deepEqual(page.page.querySelectorAll(".tabs button[data-tab]").filter((/** @type {any} */ one) => !one.hidden).map((/** @type {any} */ one) => one.dataset.tab), tabs, how);
+    assert.equal(page.byId("talk").hidden, how === "none");
+    for (const tab of tabs) {
+      await page.click(`tab-button-${tab}`);
+      assert.equal(where(page), tab);
+      assert.deepEqual(page.page.querySelectorAll('.tabs [aria-current="page"]').map((/** @type {any} */ one) => one.id), [`tab-button-${tab}`]);
+      assert.equal(page.view.location.hash, tab === "home" ? "" : `#${tab}`);
+      assert.equal(page.view.history.length, 1, "tabs take each other's place, so back leaves the app from any of them");
+    }
+  }
+});
+
+test("each old tab's hash, and each section's, opens its page as the app opens", async () => {
+  const lands = { "": "home", "#media": "media", "#deals": "deals", "#server": "more", "#wand": "wall", "#deck": "wall", "#projects": "projects", "#notebook": "notebook", "#nowhere": "home" };
+  for (const [hash, at] of Object.entries(lands)) {
+    const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash });
+    assert.equal(where(page), at, hash);
+  }
+});
+
+test("a tile opens its section with Android's back going up to where it was, scrolled as it was, and so does the header's back", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  for (const way of ["back", "header"]) {
+    page.view.scrollTo(0, 640);
+    await page.click(page.page.querySelector('.section-tile[data-page="deals"]'));
+    assert.equal(where(page), "deals");
+    assert.equal(page.view.location.hash, "#deals");
+    assert.equal(page.view.scrolled, 0);
+    assert.equal(page.byId("tab-button-home").getAttribute("aria-current"), "page");
+    if (way === "back") await page.back();
+    else {
+      await page.click(page.page.querySelector("#page-deals .page-back"));
+      await page.pass(5);
+    }
+    assert.equal(where(page), "home", way);
+    assert.equal(page.view.location.hash, "");
+    assert.equal(page.view.scrolled, 640);
+  }
+});
+
+test("a section opened by a link has its tab under it, so back goes up to the tab and not out of the app", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#deals" });
+  assert.equal(page.view.history.length, 2);
+  await page.back();
+  assert.equal(where(page), "home");
+  const again = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#deals" });
+  again.view.history.replaceState({ level: 1 }, "", "#deals");
+  await again.click(again.page.querySelector("#page-deals .page-back"));
+  await again.pass(5);
+  assert.equal(where(again), "home");
+});
+
+test("choosing a tab from inside a section leaves nothing behind: back from there leaves the app", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  for (let turn = 0; turn < 3; turn++) {
+    await page.click(page.page.querySelector('.section-tile[data-page="projects"]'));
+    await page.click("tab-button-media");
+    assert.equal(where(page), "media", "the tab shows at once");
+    await page.pass(5);
+    assert.equal(page.view.location.hash, "#media");
+    assert.equal(page.view.history.at, 0);
+    await page.click("tab-button-home");
+    await page.pass(5);
+  }
+  assert.ok(page.view.history.length <= 2);
+});
+
+test("a tap that comes before the browser has gone back isn't lost: the last tab or section tapped is where it ends", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  page.page.querySelector('.section-tile[data-page="projects"]')?.click();
+  page.byId("tab-button-media").click();
+  page.byId("tab-button-home").click();
+  page.page.querySelector('.section-tile[data-page="deals"]')?.click();
+  await page.pass(5);
+  assert.equal(where(page), "deals");
+  assert.equal(page.view.location.hash, "#deals");
+  await page.back();
+  assert.equal(where(page), "home");
+});
+
+test("if the browser never goes back, the address is put right anyway", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.click(page.page.querySelector('.section-tile[data-page="deals"]'));
+  page.view.history.go = () => {};
+  await page.click("tab-button-media");
+  assert.equal(page.view.location.hash, "#deals");
+  await page.pass(1_000);
+  assert.equal(page.view.location.hash, "#media");
+  await page.click("tab-button-wall");
+  assert.equal(page.view.location.hash, "#wall");
+});
+
+test("a link to somewhere else opens it while the app is open, as a notification does, and back returns", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  page.view.location.hash = "#server";
+  await page.settle();
+  assert.equal(where(page), "more");
+  await page.back();
+  assert.equal(where(page), "home");
+});
+
+test("the leave nudge's link says he's on his way once, whether the app was open, opening or waiting for a login, and lands on Home", async () => {
+  const replies = { ...pageReplies(), "/api/trains/on-board": { ok: true }, "/api/auth/login": { ok: true } };
+  const opening = await openPage({ features: featuresOf("most"), replies, hash: "#on-my-way" });
+  assert.equal(opening.asked("/api/trains/on-board", "POST"), 1);
+  assert.equal(where(opening), "home");
+  assert.equal(opening.view.location.hash, "");
+  await opening.pass(60_000);
+  assert.equal(opening.asked("/api/trains/on-board", "POST"), 1);
+  const open = await openPage({ features: featuresOf("most"), replies });
+  open.view.location.hash = "#on-my-way";
+  await open.settle();
+  assert.equal(open.asked("/api/trains/on-board", "POST"), 1);
+  assert.equal(open.view.location.hash, "");
+  const out = await openPage({ features: featuresOf("most"), replies: { ...replies, "/api/health": () => replied(401, {}) } });
+  out.view.location.hash = "#on-my-way";
+  await out.settle();
+  assert.equal(out.asked("/api/trains/on-board", "POST"), 0);
+  out.byId("login-form").requestSubmit();
+  await out.settle();
+  assert.equal(out.asked("/api/trains/on-board", "POST"), 1);
+});
+
+test("a section's tile and page are there exactly while one of its cards is on, and a link to one that's off lands on its tab", async () => {
+  const sections = pages.filter((one) => !isTab(one.id));
+  const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
+  assert.deepEqual(tiles(none), []);
+  const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  assert.deepEqual(tiles(all), sections.map((one) => one.id));
+  for (const section of sections) {
+    const off = await openPage({ features: featuresOf("none"), replies: pageReplies(), hash: `#${section.id}` });
+    assert.equal(where(off), section.tab, section.id);
+    await off.pass(5);
+    assert.equal(off.view.location.hash.replace("#", ""), section.tab === "home" ? "" : section.tab);
+  }
+});
+
+test("a projects link waits for the hub's projects, and goes Home with no tile if the hub has none after all", async () => {
+  const page = await openPage({ features: { projects: true }, replies: pageReplies(), hash: "#projects" });
+  assert.equal(where(page), "projects");
+  assert.ok(page.byId("projects-list").children.length > 0);
+  const none = await openPage({ features: { projects: true }, replies: { ...pageReplies(), "/api/projects": () => replied(404, { error: "switched off" }) }, hash: "#projects" });
+  await none.pass(5);
+  assert.equal(where(none), "home");
+  assert.deepEqual(tiles(none), []);
+});
+
+test("each page asks only for its own cards when it opens and on the 30 second timer, and nothing while the phone's screen is off", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const anywhere = ["/api/spotify/playing", "/api/talk/status"];
+  const quiet = (/** @type {string[]} */ own) => page.asks.map((one) => one.path.split("?")[0]).filter((path) => !anywhere.includes(path) && !own.includes(path));
+  page.forget();
+  await page.open("notebook");
+  await page.pass(6 * 60_000, 30_000);
+  assert.ok(page.asked("/api/notebook") >= 2, "it's asked again while it's open");
+  page.forget();
+  await page.pass(6 * 60_000, 30_000);
+  assert.deepEqual(quiet(["/api/notebook"]), []);
+  page.forget();
+  await page.click("tab-button-media");
+  await page.pass(6 * 60_000, 10_000);
+  assert.deepEqual(quiet(["/api/media/downloads", "/api/media/library", "/api/library", "/api/library/youtube"]), []);
+  await page.hide(true);
+  page.forget();
+  await page.pass(6 * 60_000, 30_000);
+  assert.deepEqual(page.asks, []);
+  await page.hide(false);
+  assert.ok(page.asks.length > 0, "coming back asks straight away");
+});
+
+test("the ring's four answers are asked for once for Home and More together, again after a minute, and when the app comes back", async () => {
+  const page = await openPage({ features: featuresOf("none"), replies: pageReplies() });
+  const routes = ["/api/system/doctor", "/api/system/alerts", "/api/system/backup", "/api/system/status"];
+  for (const route of routes) assert.equal(page.asked(route), 1, route);
+  await page.click("tab-button-more");
+  for (const route of routes) assert.equal(page.asked(route), 1, `${route}: More uses what Home read`);
+  await page.click("tab-button-home");
+  page.replies["/api/system/doctor"] = { state: "ok", summary: "All fine.", checkedAt: "2026-12-14T08:06:00.000Z", checks: [{ name: "Caddy", state: "ok", detail: "fine", next: null }] };
+  page.replies["/api/system/alerts"] = { ok: true, problems: [] };
+  assert.equal(page.text("ring-title"), "Needs a look");
+  await page.pass(61_000);
+  for (const route of routes) assert.equal(page.asked(route), 2, route);
+  assert.equal(page.text("ring-title"), "All good");
+  await page.hide(true);
+  await page.pass(10 * 60_000, 60_000);
+  page.replies["/api/system/alerts"] = () => replied(500, { error: "starting" });
+  await page.hide(false);
+  assert.equal(page.text("ring-title"), "Checking", "an answer it can't get isn't all good");
+  page.replies["/api/system/alerts"] = { ok: true, problems: [] };
+  await page.pass(30_000);
+  assert.equal(page.text("ring-title"), "All good", "one that failed is asked for again at the next refresh");
+});
+
+test("mode and lockdown keep up too, and a refresh never wipes a refusal's reason, a half-typed PIN or a question that's open", async () => {
+  const page = await openPage({ features: { modes: true }, replies: { ...pageReplies(), "POST /api/mode": () => replied(409, { error: "the hub is locked down" }) } });
+  await page.click(page.byId("mode-buttons").children[3]);
+  page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: "bedtime" };
+  await page.pass(31_000);
+  assert.match(page.text("mode-now"), /^Bedtime/);
+  assert.match(page.text("mode-refused"), /the hub is locked down/);
+
+  await page.click("tab-button-more");
+  const open = pageReplies()["/api/lockdown"];
+  page.replies["/api/lockdown"] = { ...open, locked: true, since: "2026-12-14T08:00:00.000Z", by: "voice" };
+  await page.pass(31_000);
+  assert.match(page.text("lockdown-text"), /^Locked down\./);
+  await page.click("lockdown-undo");
+  page.byId("lockdown-pin").value = "24";
+  await page.pass(61_000);
+  assert.equal(page.byId("lockdown-pin").value, "24");
+  assert.equal(page.shown("lockdown-yes"), true);
+  page.replies["/api/lockdown/undo/ask"] = () => replied(403, { error: "wait a minute" });
+  await page.click("lockdown-yes");
+  page.byId("lockdown-pin").value = "";
+  await page.pass(61_000);
+  assert.equal(page.text("lockdown-text"), "Couldn't undo it: wait a minute.");
+  assert.equal(page.shown("lockdown-undo"), true);
+  page.replies["/api/lockdown"] = open;
+  await page.pass(31_000);
+  assert.match(page.text("lockdown-text"), /^The hub is running normally/, "once the hub's state changes the old reason goes");
+});
+
+test("a refresh leaves a device's half-typed name alone", async () => {
+  const page = await openPage({ features: { devices: true }, replies: pageReplies() });
+  await page.click("tab-button-more");
+  await page.click(page.byId("home-devices-list").querySelector("button"));
+  const box = page.byId("home-devices-list").querySelector("input");
+  box.value = "Telly in the";
+  await page.pass(3 * 60_000, 30_000);
+  assert.equal(page.byId("home-devices-list").querySelector("input")?.value, "Telly in the");
+});
+
+test("switching one thing off takes its card away and stops what only it asks for, and everything else stays", async () => {
+  const flags = featuresOf("all");
+  const round = async (/** @type {Record<string, boolean>} */ features) => {
+    const page = await openPage({ features, replies: pageReplies() });
+    const shown = new Set();
+    for (const one of pages) {
+      if (!isTab(one.id) && !tiles(page).includes(one.id)) continue;
+      await page.open(one.id);
+      for (const card of Object.keys(cardRules)) if (page.shown(card)) shown.add(card);
+    }
+    return { shown, asked: new Set(page.asks.map((one) => one.path.split("?")[0])) };
+  };
+  const all = await round(flags);
+  for (const flag of Object.keys(flags).filter((one) => Object.values(cardRules).some((rule) => rule({ [one]: true }) && !rule({})))) {
+    const without = await round({ ...flags, [flag]: false });
+    const mine = Object.entries(cardRules).filter(([, rule]) => rule({ [flag]: true }) && !rule({})).map(([card]) => card);
+    const gone = [...all.shown].filter((card) => !without.shown.has(card));
+    for (const card of gone) assert.ok(mine.includes(card), `${flag} off took ${card} away too`);
+    for (const card of mine) if (all.shown.has(card) && card !== "reminders-card") assert.ok(gone.includes(card), `${flag} off left ${card}`);
+    for (const path of without.asked) assert.ok(all.asked.has(path), `${flag} off made it ask ${path}`);
+  }
+});
+
+test("a card that waits for its first answer shows its line when there isn't one, comes right by itself, and one the hub says is off stays away", async () => {
+  const lines = { "calendar-card": "/api/calendar", "mail-card": "/api/mail", "here-card": "/api/forecast/here", "wrapped-card": "/api/wrapped", "home-devices": "/api/devices", "home-explorer": "/api/explorer" };
+  const good = pageReplies();
+  const broken = Object.fromEntries(Object.values(lines).map((path) => [path, offline]));
+  const page = await openPage({ features: featuresOf("most"), replies: { ...good, ...broken } });
+  const look = async () => {
+    const shown = [];
+    for (const [card, path] of Object.entries(lines)) {
+      const home = pages.find((one) => one.views.some((view) => view.cards.includes(card)));
+      if (home === undefined || !cardRules[card](featuresOf("most"))) continue;
+      await page.open(home.id);
+      shown.push({ card, on: page.shown(card), says: /^Couldn't/.test([...page.byId(card).querySelectorAll("p, li")].map((/** @type {any} */ one) => one.textContent).find((/** @type {string} */ text) => text.startsWith("Couldn't")) ?? ""), path });
+    }
+    return shown;
+  };
+  const first = await look();
+  assert.ok(first.length >= 5);
+  for (const one of first) assert.deepEqual([one.on, one.says], [true, true], one.card);
+  for (const path of Object.values(lines)) page.replies[path] = good[path];
+  await page.pass(31 * 60_000, 60_000);
+  for (const one of await look()) assert.deepEqual([one.on, one.says], [true, false], one.card);
+  const off = await openPage({ features: featuresOf("most"), replies: { ...good, "/api/calendar": () => replied(404, { error: "switched off" }) } });
+  assert.equal(off.shown("calendar-card"), false);
+  off.replies["/api/calendar"] = offline;
+  await off.pass(31 * 60_000, 60_000);
+  assert.equal(off.shown("calendar-card"), false);
+});

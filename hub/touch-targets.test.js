@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { tabIds } from "./sections.js";
 
 const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const least = 44;
-const twoRows = ".tabs:has(:is(.projects-tab-button, .nb-tab-button):not([hidden]) ~ :is(.nb-tab-button, #tab-button-deck):not([hidden]))";
 
 /**
  * @param {string} selector
@@ -47,22 +47,9 @@ function pxOf(rule, name) {
  * @returns {number}
  */
 function barInside(screen) {
-  const side = /^\d+px (\d+)px /.exec(valueOf(ruleOf(".bottom"), "padding"));
-  assert.ok(side, "the bottom bar's side padding");
-  assert.equal(valueOf(ruleOf(".tabs"), "border"), "1px solid var(--line)");
-  return screen - 2 * Number(side[1]) - 2;
-}
-
-/**
- * @param {string} value
- * @param {number} inside
- * @returns {number}
- */
-function clamped(value, inside) {
-  const found = /^clamp\((-?\d+)px, calc\((\(?)100% - (\d+)px\)?(?: \/ (\d+))?\), (-?\d+)px\)$/.exec(value);
-  assert.ok(found, `not a clamp this test can work out: ${value}`);
-  const middle = (inside - Number(found[3])) / Number(found[4] ?? 1);
-  return Math.min(Math.max(Number(found[1]), middle), Number(found[5]));
+  const side = /^0 (\d+)px /.exec(valueOf(ruleOf(".tabs"), "padding"));
+  assert.ok(side, "the bar's side padding");
+  return screen - 2 * Number(side[1]);
 }
 
 test("the lab notebook's filter chips and its kind and brain choices are at least 44px tall, and a chip at least 44px wide", () => {
@@ -96,65 +83,39 @@ test("the Open the room in 3D link's box is at least 44px tall and takes no more
   assert.equal(valueOf(rule, "margin"), `-${padding[1]}px 0`);
 });
 
-test("the tabs that come and go are Projects, Lab and Deck in that order, which is what the two-row rule counts", () => {
+test("the bar is Home, Media, the talk button, Wall and More, in one row, and only the talk button comes and goes", () => {
   const nav = /<nav class="tabs"[^>]*>([^]*?)<\/nav>/.exec(html)?.[1] ?? "";
-  const buttons = [...nav.matchAll(/<button id="([a-z-]+)"((?: [a-z-]+(?:="[^"]*")?)*)>/g)].map((one) => ({ id: one[1], rest: one[2] }));
-  assert.deepEqual(buttons.map((one) => one.id), ["tab-button-home", "tab-button-media", "tab-button-projects", "tab-button-notebook", "talk", "tab-button-deals", "tab-button-server", "tab-button-wand", "tab-button-deck"]);
-  assert.deepEqual(buttons.filter((one) => / hidden$/.test(one.rest)).map((one) => one.id), ["tab-button-projects", "tab-button-notebook", "talk", "tab-button-deck"]);
-  assert.match(nav, /<button id="tab-button-projects" class="projects-tab-button" /);
-  assert.match(nav, /<button id="tab-button-notebook" class="nb-tab-button" /);
-  assert.match(nav, /<button id="talk" class="talk" /);
+  const buttons = [...nav.matchAll(/<button id="([a-z-]+)"((?: [a-z-]+(?:="[^"]*")?)*)>[^]*?<\/button>/g)].map((one) => ({ id: one[1], rest: one[2], words: one[0].replace(/<[^>]*>/g, "") }));
+  assert.deepEqual(buttons.map((one) => one.id), ["tab-button-home", "tab-button-media", "talk", "tab-button-wall", "tab-button-more"]);
+  assert.deepEqual(buttons.map((one) => one.words), ["Home", "Media", "", "Wall", "More"]);
+  assert.deepEqual(buttons.filter((one) => / hidden$/.test(one.rest)).map((one) => one.id), ["talk"]);
+  assert.deepEqual(buttons.filter((one) => one.id !== "talk").map((one) => /data-tab="([a-z]+)"/.exec(one.rest)?.[1]), tabIds);
 });
 
-test("with seven or eight tabs the bar has two rows of four, the microphone between them, and every tab is at least 44px each way at 360px wide", () => {
-  const bar = ruleOf(twoRows);
-  assert.equal(valueOf(bar, "display"), "grid");
-  assert.equal(valueOf(bar, "grid-template-columns"), "repeat(4, minmax(0, 1fr))");
-  assert.equal(valueOf(bar, "height"), "auto");
-  const row = pxOf(bar, "grid-auto-rows");
-  assert.ok(row >= least);
-  assert.equal(pxOf(ruleOf(`${twoRows} > button[data-tab]`), "height"), row);
-  const withTalk = /^repeat\(2, minmax\(0, 1fr\)\) (\d+)px repeat\(2, minmax\(0, 1fr\)\)$/.exec(valueOf(ruleOf(`${twoRows}:has(.talk:not([hidden]))`), "grid-template-columns"));
-  assert.ok(withTalk);
-  const talk = ruleOf(`${twoRows} > .talk`);
-  assert.equal(valueOf(talk, "grid-column"), "3");
-  assert.equal(valueOf(talk, "grid-row"), "1 / span 2");
-  assert.equal(valueOf(talk, "align-self"), "center");
-  assert.equal(valueOf(talk, "margin"), "0");
-  assert.ok(Number(withTalk[1]) >= pxOf(ruleOf(".tabs .talk"), "width"));
+test("every tab button is at least 44px each way at 360px wide, with the talk button and without it", () => {
   const inside = barInside(360);
-  assert.equal(inside, 326);
+  assert.equal(valueOf(ruleOf(".tabs"), "grid-template-columns"), "repeat(4, minmax(0, 1fr))");
+  const withTalk = /^repeat\(2, minmax\(0, 1fr\)\) (\d+)px repeat\(2, minmax\(0, 1fr\)\)$/.exec(valueOf(ruleOf(".tabs:has(.talk:not([hidden]))"), "grid-template-columns"));
+  assert.ok(withTalk);
+  assert.ok(Number(withTalk[1]) >= pxOf(ruleOf(".tabs .talk"), "width"));
   assert.ok(inside / 4 >= least);
   assert.ok((inside - Number(withTalk[1])) / 4 >= least);
+  assert.ok(pxOf(ruleOf(".tabs button"), "height") >= least);
+  assert.ok(pxOf(ruleOf(".tabs .talk"), "height") >= least);
 });
 
-test("under the two-row bar each tab's page ends as far above the bar as it does under the one-row bar", () => {
-  const oneRow = pxOf(ruleOf(".tabs"), "height");
-  const taller = 2 * pxOf(ruleOf(twoRows), "grid-auto-rows") + 2 - oneRow;
-  assert.ok(taller > 0);
-  const usual = /^\d+px \d+px (\d+)px$/.exec(valueOf(ruleOf(".tab"), "padding"));
-  assert.ok(usual);
-  const page = ruleOf("#dashboard:has(:is(.projects-tab-button, .nb-tab-button):not([hidden]) ~ :is(.nb-tab-button, #tab-button-deck):not([hidden])) .tab");
-  assert.equal(pxOf(page, "padding-bottom"), Number(usual[1]) + taller);
+test("a page ends above the bar, and above what's playing while that shows", () => {
+  const bar = /^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(".tabs"), "height"));
+  assert.ok(bar);
+  const usual = /^\d+px \d+px calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(".tab"), "padding"));
+  const playing = /^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf("#dashboard:has(.now-playing:not([hidden])) .tab"), "padding-bottom"));
+  assert.ok(usual && playing);
+  assert.ok(Number(usual[1]) >= Number(bar[1]) + 20, "the talk button stands 20px above the bar");
+  assert.ok(Number(playing[1]) >= Number(usual[1]) + 62);
 });
 
-test("six tabs and the microphone are 44px wide each at 360px, and as they were at 390px", () => {
-  const narrow = barInside(360);
-  const wide = barInside(390);
-  /** @type {[string, RegExp, number][]} */
-  const grids = [
-    [".tabs:has(#tab-button-deck:not([hidden])):has(.talk:not([hidden]))", /^repeat\(2, minmax\(0, 1fr\)\) (clamp\(.*\)) repeat\(4, minmax\(0, 1fr\)\)$/, 72],
-    [".tabs:has(.projects-tab-button:not([hidden])):has(.talk:not([hidden]))", /^repeat\(3, minmax\(0, 1fr\)\) (clamp\(.*\)) repeat\(3, minmax\(0, 1fr\)\)$/, 68],
-  ];
-  for (const [selector, shape, before] of grids) {
-    const middle = shape.exec(valueOf(ruleOf(selector), "grid-template-columns"))?.[1] ?? "";
-    assert.ok((narrow - clamped(middle, narrow)) / 6 >= least, selector);
-    assert.equal(clamped(middle, wide), before, selector);
-  }
-  const talk = ruleOf(".tabs:has(.nb-tab-button:not([hidden])) > .talk");
-  const basis = /^0 0 (\d+)px$/.exec(valueOf(talk, "flex"));
-  assert.ok(basis);
-  assert.equal(valueOf(talk, "margin-left"), valueOf(talk, "margin-right"));
-  assert.ok((narrow - Number(basis[1]) - 2 * clamped(valueOf(talk, "margin-left"), narrow)) / 6 >= least);
-  assert.equal(clamped(valueOf(talk, "margin-left"), wide), 0);
+test("a section's back button and its tile are at least 44px each way", () => {
+  const back = ruleOf(".page-back");
+  assert.ok(pxOf(back, "width") >= least && pxOf(back, "height") >= least);
+  assert.ok(pxOf(ruleOf(".section-tile"), "min-height") >= least);
 });

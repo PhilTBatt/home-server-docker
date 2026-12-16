@@ -130,7 +130,7 @@ export function titled(name) {
  * @returns {string}
  */
 export function linkWords(link) {
-  return link === "switches.html" ? "Open the Switches page" : link === "/#server" ? "Open the Server tab" : "Open the hub page";
+  return link === "switches.html" ? "Open the Switches page" : link === "/#server" ? "Open the More tab" : "Open the hub page";
 }
 
 /**

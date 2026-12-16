@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { countdownAsk, countdownLine, isCountdownList, leftWords } from "./countdowns-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const fromTheApi = { today: "2026-12-03", most: 20, countdowns: [{ id: "00000001", name: "Christmas", date: "2026-12-25", createdAt: "2026-12-03T12:00:00.000Z", days: 22 }] };
 
@@ -36,5 +37,5 @@ test("names go in only as text, cancelling asks first, and the card is wired int
   assert.match(html, /id="countdowns-name" maxlength="40"/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /showCountdowns\(features\.countdowns === true\);/);
-  assert.match(app, /if \(knownFeatures\.countdowns === true\) loadCountdowns\(\);/);
+  assert.deepEqual(wiringProblems("countdowns-card", "countdowns", "loadCountdowns"), []);
 });

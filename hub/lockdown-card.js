@@ -38,16 +38,21 @@ export const lockAskLine = "Lock everything down?";
 /**
  * @param {{ card: HTMLElement; text: HTMLElement; lock: HTMLButtonElement; ask: HTMLElement; askText: HTMLElement; undo: HTMLButtonElement; sure: HTMLElement; pin: HTMLInputElement; yes: HTMLButtonElement; keep: HTMLButtonElement; pinForm: HTMLElement; oldBox: HTMLElement; oldPin: HTMLInputElement; newPin: HTMLInputElement; savePin: HTMLButtonElement }} parts
  * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string }} [deps]
- * @returns {{ load(): Promise<void>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
+ * @returns {{ busy(): boolean; load(): Promise<void>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
  */
 export function lockdownCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
   const clock = deps.clock ?? ((/** @type {Date} */ at) => at.toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }));
   let busy = false;
   let confirm = false;
+  let locked = false;
+  /** @type {{ line: string, locked: boolean } | null} */
+  let answered = null;
   /** @param {LockdownView} view */
   const show = (view) => {
     const shown = lockdownShows(view, clock);
+    locked = view.locked;
+    answered = null;
     confirm = view.confirm === true;
     parts.text.textContent = shown.line;
     parts.lock.hidden = !shown.lock;
@@ -81,11 +86,18 @@ export function lockdownCard(parts, deps = {}) {
     return { ok: response.ok, reply, why: typeof error === "string" ? error.slice(0, 200) : `the API replied ${response.status}` };
   };
   /** @param {string} line */
+  const answer = (line) => {
+    parts.text.textContent = line;
+    answered = { line, locked };
+  };
+  /** @param {string} line */
   const sayStillLocked = (line) => {
     say(line);
+    answer(line);
     parts.undo.hidden = false;
   };
   const card = {
+    busy: () => busy || !parts.ask.hidden || !parts.sure.hidden || [parts.pin, parts.oldPin, parts.newPin].some((one) => one.value !== ""),
     async load() {
       try {
         const response = await get("/api/lockdown");
@@ -96,7 +108,11 @@ export function lockdownCard(parts, deps = {}) {
         parts.card.hidden = false;
         const view = await response.json().catch(() => null);
         if (!response.ok || !isLockdown(view)) say("Couldn't read the lockdown.");
-        else show(view);
+        else {
+          const kept = answered;
+          show(view);
+          if (kept !== null && kept.locked === view.locked) answer(kept.line);
+        }
       } catch {
         parts.card.hidden = false;
         say("Couldn't reach the API.");
@@ -120,11 +136,11 @@ export function lockdownCard(parts, deps = {}) {
       parts.lock.hidden = false;
       parts.lock.disabled = true;
       try {
-        const locked = await post("/api/lockdown", { by: "phone" });
-        if (!locked.ok || !isLockdown(locked.reply)) say(`Couldn't lock it down: ${locked.why}.`);
-        else show(locked.reply);
+        const asked = await post("/api/lockdown", { by: "phone" });
+        if (!asked.ok || !isLockdown(asked.reply)) answer(`Couldn't lock it down: ${asked.why}.`);
+        else show(asked.reply);
       } catch {
-        say("Couldn't reach the API to lock it down.");
+        answer("Couldn't reach the API to lock it down.");
       } finally {
         busy = false;
         parts.lock.disabled = false;
@@ -170,13 +186,13 @@ export function lockdownCard(parts, deps = {}) {
         if (!saved.ok || !isLockdown(saved.reply)) {
           parts.newPin.value = "";
           parts.oldPin.value = "";
-          parts.text.textContent = `Couldn't save the PIN: ${saved.why}.`;
+          answer(`Couldn't save the PIN: ${saved.why}.`);
         } else {
           show(saved.reply);
-          parts.text.textContent = "Undo PIN saved. You'll need it to undo a lockdown.";
+          answer("Undo PIN saved. You'll need it to undo a lockdown.");
         }
       } catch {
-        parts.text.textContent = "Couldn't reach the API to save the PIN.";
+        answer("Couldn't reach the API to save the PIN.");
       } finally {
         busy = false;
         parts.savePin.disabled = false;

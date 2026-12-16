@@ -7,7 +7,7 @@ const spotify = readFileSync(new URL("./spotify.js", import.meta.url), "utf8");
 const spotifyHtml = readFileSync(new URL("./spotify.html", import.meta.url), "utf8");
 const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
 
-test("the Wand tab asks for GET /wand/state only when the features list says wand, and waits for the list", () => {
+test("the Wall tab asks for GET /wand/state only when the features list says wand, and waits for the list", () => {
   assert.match(app, /async function loadWandState\(\) \{\n  clearTimeout\(wand\.stateTimer\);\n  wand\.stateTimer = undefined;\n  if \(!wand\.shown \|\| knownFeatures === null\) return;\n  if \(knownFeatures\.wand !== true\) \{\n    showWandOn\(false\);\n    return;\n  \}\n/);
   assert.match(app, /@property \{boolean\} \[wand\]/);
   assert.match(app, /function showHome\(features\) \{\n  knownFeatures = features;\n[^]*?  if \(wand\.shown\) loadWandState\(\);\n  refreshHome\(\);\n\}/);

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { applyTap, newCardState, phoneSizes } from "./canvas-card.js";
 import { build, cardNode, clockTexts, countText, guestKept, keptStates, partNode, phoneView, setClocks, stillView, svgSpace } from "./canvas-phone.js";
+import { wiringProblems } from "./card-wiring.js";
 
 /**
  * @typedef {import("./canvas-card.js").ShownCard} ShownCard
@@ -136,7 +137,7 @@ test("the app shows From Claude and asks for the cards only while the features l
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(app, /@property \{boolean\} \[canvas\]/);
   assert.match(app, /showCanvasCard\(features\.canvas === true\);/);
-  assert.match(app, /if \(knownFeatures\.canvas === true\) loadCanvasCards\(\);/);
+  assert.deepEqual(wiringProblems("canvas-card", "canvas", "loadCanvasCards"), []);
   assert.equal([...app.matchAll(/loadCanvasCards\(\)/g)].length, 1);
   assert.match(index, /<section id="canvas-card" class="card" aria-labelledby="canvas-heading" hidden>\n {10}<h2 id="canvas-heading" class="card-label">From Claude<\/h2>/);
 });

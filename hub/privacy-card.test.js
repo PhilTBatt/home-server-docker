@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { forgetAnswer, forgetQuestion, howMuch, privacyFrom, privacySummary, showPrivacy, sizeWords } from "./privacy-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const fixture = {"forget":true,"stores":[{"id":"dogs","title":"The dog log","holds":"When the dogs were fed and walked, and whether it was logged by phone or by voice","kept":"8 days, at most 100 entries","place":"disk","read":"ok","items":2,"unit":"entries","bytes":120,"oldest":"2026-11-29T08:00:00.000Z","forget":"yes","why":null},{"id":"diary","title":"The diary","holds":"Each morning, a note of yesterday's events counted by kind, sent to the brain's inbox","kept":"In the brain until you file or delete it; the hub keeps only the last day it wrote","place":"brain","read":"ok","items":null,"unit":"notes","bytes":null,"oldest":null,"forget":"no","why":"The diary's notes are in the brain's inbox, and the hub never deletes a note there: file or delete them in the brain yourself"},{"id":"jarvis-answers","title":"Jarvis's answer log","holds":"A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words","kept":"Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)","place":"jarvis","read":"ok","items":null,"unit":"lines","bytes":null,"oldest":null,"forget":"waiting","why":"Asked: Jarvis forgets it at his next report"}]};
 const dayOf = (/** @type {string} */ at) => at.slice(0, 10);
@@ -96,11 +97,11 @@ test("with PRIVACY off (a 404) or not in the features list the card stays hidden
   assert.deepEqual([section.hidden, parts[".privacy-summary"].textContent, parts[".privacy-list"].children], [false, "Hidden in guest mode.", []]);
 });
 
-test("the card is on the Server tab, hidden until the features list says privacy, and its class names are its own", () => {
+test("the card is on the More tab, hidden until the features list says privacy, and its class names are its own", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(html, /<section id="privacy" class="card" aria-labelledby="privacy-heading" hidden>/);
-  assert.match(app, /void showPrivacy\(byId\("privacy"\), features\.privacy === true\);/);
+  assert.deepEqual(wiringProblems("privacy", "privacy", "showPrivacy"), []);
   for (const name of ["wall.css", "style.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
     const own = (css.match(/\.privacy-[a-z]+/g) ?? []).filter((one, i, all) => all.indexOf(one) === i).sort();

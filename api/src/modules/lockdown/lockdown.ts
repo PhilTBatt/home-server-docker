@@ -26,7 +26,7 @@ export const appLink = "https://hub.home/#server";
 
 export const lockedNote: Notification = {
   title: "Home Hub locked down",
-  message: "Outside reads, the wall, look-ups, the room mic, the scout, chores and Claude Code's hub tools are paused. Only your phone can undo it, from the Server tab.",
+  message: "Outside reads, the wall, look-ups, the room mic, the scout, chores and Claude Code's hub tools are paused. Only your phone can undo it, from the More tab.",
   tags: "lock",
   priority: 4,
   urgent: true,

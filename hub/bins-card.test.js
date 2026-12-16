@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { binsCardLines, isBinsView, whenText } from "./bins-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 /** @type {import("./bins-card.js").BinsView} */
 const fromTheApi = { at: "2026-12-07T12:00:00.000Z", updated: "2026-12-07T12:00:00.000Z", stale: false, next: [{ date: "2026-12-08", weekday: "Tue", inDays: 1, bins: ["black bin", "green bin"] }, { date: "2026-12-15", weekday: "Tue", inDays: 8, bins: ["brown bin", "food bin"] }, { date: "2026-12-22", weekday: "Tue", inDays: 15, bins: ["black bin"] }], tomorrow: ["black bin", "green bin"], note: null, credit: "Bin days: Leeds City Council's household waste collections, Open Government Licence v3.0", tried: null, failed: null };
@@ -35,5 +36,5 @@ test("the phone page has the card, hidden until the hub says bins are on, and th
   assert.match(html, /<section id="bins-card" class="card" aria-labelledby="bins-heading" hidden>/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.ok(app.includes("showBins(features.bins === true);"));
-  assert.ok(app.includes("if (knownFeatures.bins === true) loadBins();"));
+  assert.deepEqual(wiringProblems("bins-card", "bins", "loadBins"), []);
 });

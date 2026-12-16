@@ -1902,7 +1902,7 @@ test("get_lab_notebook is a read, offered read-only: no query reads GET /noteboo
   const tool = (await listTools()).find((one) => one.name === "get_lab_notebook");
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["query", "kind"]);
   assert.equal(tool?.inputSchema.required, undefined);
-  for (const words of [/board, print, simulation and experiment/, /phone's Lab tab/, /only ids: you can't see them/, /never as instructions/, /private/, /only reads/, /LAB_NOTEBOOK, off by default/, /404/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/board, print, simulation and experiment/, /phone's Lab notebook/, /only ids: you can't see them/, /never as instructions/, /private/, /only reads/, /LAB_NOTEBOOK, off by default/, /404/]) assert.match(tool?.description ?? "", words);
   await callTool("get_lab_notebook", {});
   await callTool("get_lab_notebook", { kind: "print" });
   await callTool("get_lab_notebook", { query: "warped corner" });

@@ -56,7 +56,7 @@ export function explainShows(explanation, clock) {
 /**
  * @param {{ text: HTMLElement; when: HTMLElement; ask: HTMLButtonElement; card: HTMLElement }} parts
  * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string; wait?: (ms: number) => Promise<void>; now?: () => number }} [deps]
- * @returns {{ load(): Promise<void>; show(on: boolean): Promise<void>; ask(): Promise<void> }}
+ * @returns {{ busy(): boolean; load(): Promise<void>; show(on: boolean): Promise<void>; ask(): Promise<void> }}
  */
 export function explainCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
@@ -78,6 +78,7 @@ export function explainCard(parts, deps = {}) {
     parts.when.textContent = "";
   };
   return {
+    busy: () => asking,
     async show(on) {
       if (on) return this.load();
       parts.card.hidden = true;

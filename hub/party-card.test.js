@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { errorText, isPartyReply, matchText, musicText, playersFrom, playingText, skipText, summaryText, tracksFrom } from "./party-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const fixture = {"on":true,"since":"2026-11-28T19:30:00.000Z","guests":4,"food":{"at":"2026-11-28T20:40:00.000Z","minutes":18},"playing":{"name":"Rocket League","game":"00000001","since":"2026-11-28T20:00:00.000Z","by":"console"},"tonight":[{"name":"Rocket League","plays":2,"minutes":40,"last":"2026-11-28T20:00:00.000Z"}],"bracket":{"game":null,"name":"The bracket","players":3,"rounds":2,"matches":[{"round":1,"match":2,"a":"Jo","b":"Dan","winner":null,"next":true,"final":false},{"round":2,"match":1,"a":"Sam","b":null,"winner":null,"next":false,"final":true}],"champion":null},"games":[{"id":"00000001","name":"Rocket League","players":2,"rules":"First to 3","added":"2026-11-28T19:00:00.000Z","plays":2,"last":"2026-11-28T20:00:00.000Z"}],"mostPlayed":[{"name":"Rocket League","plays":2,"minutes":40,"last":"2026-11-28T20:00:00.000Z"}],"plays":2,"votes":{"count":1,"needed":2},"songs":{"count":3,"last":[{"name":"Neon Harbour","by":"Paper Satellites"}]},"skipped":0,"music":{"playing":{"song":"Neon Harbour","by":"Paper Satellites","playing":true,"progressMs":1000,"durationMs":200000},"next":[],"problem":null}};
 
@@ -52,5 +53,5 @@ test("the card is on the Home tab, hidden until the hub says party mode is on, a
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /showParty\(features\.party === true\);/);
-  assert.match(app, /if \(knownFeatures\.party === true\) loadParty\(\);/);
+  assert.deepEqual(wiringProblems("party-card", "party", "loadParty"), []);
 });

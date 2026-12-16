@@ -59,7 +59,6 @@ async function shrunk(file) {
 }
 
 export function createNotebookTab() {
-  const button = byId("tab-button-notebook");
   const status = byId("notebook-status");
   const form = /** @type {HTMLFormElement} */ (byId("notebook-form"));
   const title = /** @type {HTMLInputElement} */ (byId("notebook-title"));
@@ -292,7 +291,6 @@ export function createNotebookTab() {
      */
     show(on) {
       state.on = on;
-      button.hidden = !on;
     },
     shown() {
       if (state.on) load();

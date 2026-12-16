@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { powerLine, projectorLine } from "./projector-card.js";
 import { isTvsView, otherTvs, tvThing, tvTitle } from "./tvs-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const status = { paired: true, pairedAt: "2026-11-30T09:00:00.000Z", busy: null, on: null, onSeenAt: null, problem: null };
 const view = { tvs: [{ id: "projector", name: "projector", ...status }, { id: "spare-room", name: "spare room", ...status }], openHub: true };
@@ -28,5 +29,5 @@ test("the page has the TVs card hidden until the hub says it has TVs, and the pr
   assert.match(page, /<button id="projector-open-hub" type="button" hidden>Open the hub<\/button>/);
   const app = await readFile(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /tvsCard\.hidden = features\.tvs !== true;/);
-  assert.match(app, /if \(knownFeatures\.tvs === true\) loadTvs\(\);/);
+  assert.deepEqual(wiringProblems("tvs-card", "tvs", "loadTvs"), []);
 });

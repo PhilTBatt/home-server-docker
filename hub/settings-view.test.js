@@ -78,7 +78,7 @@ test("search looks in a row's group, name, value and where it's changed, every w
 
 test("the words are plain", () => {
   assert.deepEqual([titled("office days"), titled("Jarvis's voice")], ["Office days", "Jarvis's voice"]);
-  assert.deepEqual(settingsLinks.map(linkWords), ["Open the Switches page", "Open the Server tab", "Open the hub page"]);
+  assert.deepEqual(settingsLinks.map(linkWords), ["Open the Switches page", "Open the More tab", "Open the hub page"]);
   assert.equal(settingsError({ error: "The Settings page is switched off" }, 404), "The Settings page is switched off");
   assert.equal(settingsError("<html>", 502), "the hub replied 502");
   assert.deepEqual([502, 503, 504].map((status) => loadWords("the settings", "<html>", status)), [hubDownSays, hubDownSays, hubDownSays], "a hub that's restarting is called that");

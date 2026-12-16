@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { deliveriesView, deliveryLine, isDeliveriesReply, isDelivery } from "./deliveries-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 /** @type {import("./deliveries-card.js").DeliveryShown} */
 const out = { id: "0000000a", shop: "Hollin Tea", ref: "1234", item: "Wool socks", status: "out", day: "2026-12-03", lastDay: null, at: "2026-12-03T08:00:00.000Z", today: true, said: "out for delivery today" };
@@ -36,7 +37,7 @@ test("the phone asks for GET /deliveries only when the features list says delive
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(app, /@property \{boolean\} \[deliveries\]/);
   assert.match(app, /\n  showDeliveries\(features\.deliveries === true\);\n/);
-  assert.match(app, /\n  if \(knownFeatures\.deliveries === true\) loadDeliveries\(\);\n/);
+  assert.deepEqual(wiringProblems("deliveries-card", "deliveries", "loadDeliveries"), []);
   for (const id of ["deliveries-card", "deliveries-summary", "deliveries-list", "deliveries-note"]) assert.equal(html.split(`id="${id}"`).length, 2, id);
   assert.ok(html.includes('<section id="deliveries-card" class="card" aria-labelledby="deliveries-heading" hidden>'));
   for (const name of ["deliveries-list", "deliveries-item", "deliveries-today", "deliveries-done", "deliveries-title", "deliveries-detail"]) assert.equal(css.split(`.${name} {`).length, 2, name);

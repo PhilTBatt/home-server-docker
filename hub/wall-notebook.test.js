@@ -27,7 +27,7 @@ test("guests see the counts only, and an empty notebook says how to start", () =
   assert.deepEqual([guest.cards, guest.empty], [[], "The lab notebook is private while guests are here."]);
   const empty = notebookView(/** @type {any} */ ({ ...page, count: 0, photos: 0, kinds: { board: 0, print: 0, simulation: 0, experiment: 0 }, entries: [] }), now);
   assert.equal(empty.counts, "Nothing logged yet");
-  assert.match(empty.empty, /phone's Lab tab/);
+  assert.match(empty.empty, /phone's Lab notebook/);
 });
 
 test("older days are dated, with the year only when it isn't this year", () => {

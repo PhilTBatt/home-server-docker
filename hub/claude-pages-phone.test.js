@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { actionNote, dayMs, folderChoices, keptByFolder, listSummary, mostFolders, pageRow, readFolders, readListedPage, readPageList, sourceAnchor, whenLine } from "./claude-pages-phone.js";
 import { sourceLinks } from "./claude-page.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
 const made = "2026-12-01T18:00:00.000Z";
@@ -66,7 +67,7 @@ test("the gallery is in the From Claude card, shown only while the features list
   assert.match(html, /<div id="canvas-list" class="cv-list-phone"><\/div>\n {10}<div id="cpg" class="cpg" hidden>/);
   for (const id of ["cpg-summary", "cpg-open", "cpg-open-title", "cpg-close", "cpg-frame", "cpg-list"]) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(app, /showClaudePages\(features\.canvasPages === true\);/);
-  assert.match(app, /if \(knownFeatures\.canvasPages === true\) loadClaudePages\(\);/);
+  assert.deepEqual(wiringProblems("canvas-card", "canvas", "loadClaudePages", "canvasPages"), []);
   assert.match(phone, /fetch\("\/api\/canvas\/pages", \{ cache: "no-store" \}\)/);
   assert.match(phone, /fetch\(`\/api\/canvas\/pages\/\$\{what\}`/);
   assert.match(phone, /createPageFrame\(\{/, "the phone's frame is the wall's, rules and all");

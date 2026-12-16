@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { emptyWords, inboxLine, isInboxList } from "./phone-inbox-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const fromTheApi = { most: 20, keptDays: 7, items: [{ id: "0a1b2c3d", from: "jarvis", title: null, text: "The next train is at 08:12.\n\nThen 08:42.", at: "2026-12-05T10:00:00.000Z" }] };
 
@@ -35,7 +36,7 @@ test("the words go in only as text, clearing asks first, and the card is wired i
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /showInbox\(features\.phoneInbox === true\);/);
   assert.match(app, /import \{ loadInbox as loadPhoneInbox, showInbox \} from "\.\/phone-inbox-card\.js";/);
-  assert.match(app, /if \(knownFeatures\.phoneInbox === true\) loadPhoneInbox\(\);/);
+  assert.deepEqual(wiringProblems("inbox-card", "phoneInbox", "loadPhoneInbox"), []);
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(style, /\.inbox-text \{[^}]*white-space: pre-wrap;/);
 });

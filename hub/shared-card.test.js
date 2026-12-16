@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { hostWords, isSharedItem, isSharedList, safeLink, sharedEmptyWords, sharedError, sharedFrom, sharedLine, sharedPreview, sharedWallSeconds, withoutTail } from "./shared-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const item = { id: "0123abcd", title: "A clip", text: "for the printer", link: "https://www.example.com/reel/1?x=2", print: true, at: "2026-12-08T14:05:00.000Z" };
 
@@ -71,7 +72,7 @@ test("the phone page shows the card only when the features list says shared, ope
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const card = readFileSync(new URL("./shared-card.js", import.meta.url), "utf8");
   assert.match(app, /  showSharedCard\(features\.shared === true\);\n/);
-  assert.match(app, /  if \(knownFeatures\.shared === true\) loadShared\(\);\n/);
+  assert.deepEqual(wiringProblems("shared-card", "shared", "loadShared"), []);
   assert.match(app, /@property \{boolean\} \[shared\]/);
   assert.match(html, /<section id="shared-card" class="card" aria-labelledby="shared-heading" hidden>/);
   for (const id of ["shared-list", "shared-empty", "shared-wall", "shared-status"]) assert.ok(html.includes(`id="${id}"`) && card.includes(`part("${id}")`), id);

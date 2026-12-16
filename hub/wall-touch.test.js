@@ -289,7 +289,7 @@ test("wall.js in touch mode: no voice, no Pong, no pairing code, no keystone set
   assert.ok(wall.includes("if (touching) {\n  document.body.classList.add(\"tw-touch\");"));
 });
 
-test("the phone's Wand tab offers Touch the wall only when the hub's features say touch, as a plain same-site link", () => {
+test("the phone's Wall tab offers Touch the wall only when the hub's features say touch, as a plain same-site link", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.ok(/<section id="touch-wall" class="card"[^>]* hidden>/.test(html));
   assert.ok(html.includes('<a id="touch-wall-open" class="touch-wall-open" href="/wall.html?touch=1">'));

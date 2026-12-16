@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { loginGoneText, saysLoginGone } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { featuresRetry, featuresRetryMs } from "./open-retry.js";
+import { pages } from "./sections.js";
 import { isDealPageReply } from "./deals-worth.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -103,12 +104,11 @@ test("a line a load left is cleared by the next good load, and a line something 
 
 test("when the hub comes back, no card on any tab still says it couldn't be reached", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  const said = () => page.page.querySelectorAll("p, li").filter((/** @type {any} */ one) => /^Couldn't/.test(one.textContent) && page.shown(one)).map((/** @type {any} */ one) => `${one.id || one.parentElement.id}: ${one.textContent}`);
-  const tabs = ["home", "media", "deals", "server", "projects", "notebook", "wand"];
+  const said = () => page.page.querySelectorAll("p, li").filter((/** @type {any} */ one) => /^Couldn't/.test(one.textContent) && page.reachable(one)).map((/** @type {any} */ one) => `${one.id || one.parentElement.id}: ${one.textContent}`);
   const round = async () => {
-    for (const tab of tabs) {
-      await page.click(`tab-button-${tab}`);
-      await page.pass(31_000, 10_000);
+    for (const one of pages) {
+      await page.open(one.id);
+      await page.pass(6 * 60_000, 10_000);
     }
     await page.click("tab-button-home");
     await page.pass(11 * 60_000, 10_000);
@@ -225,7 +225,7 @@ test("a refused mode change keeps its reason on a line of its own, and the next 
 test("a wrong undo PIN leaves Undo up to try again, whichever way the undo failed", async () => {
   const locked = { ...fixture("lockdown-card", "open"), locked: true, since: "2026-12-14T08:00:00.000Z", by: "phone" };
   const page = await openPage({ replies: { "GET /api/lockdown": locked, "/api/lockdown/undo/ask": { challenge: "ab".repeat(16) }, "/api/lockdown/undo": () => replied(403, { error: "that isn't the PIN" }) } });
-  await page.click("tab-button-server");
+  await page.open("more");
   const tryOnce = async () => {
     await page.click("lockdown-undo");
     assert.equal(page.shown("lockdown-undo"), false);

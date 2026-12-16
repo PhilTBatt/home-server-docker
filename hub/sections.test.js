@@ -1,0 +1,72 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { PageDocument } from "./page-dom.js";
+import { featuresOf } from "./page-replies.js";
+import { cardOn, cardRules, hashOf, isTab, movedHashes, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
+
+const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const page = new PageDocument(html, {});
+const all = featuresOf("all");
+
+test("every card on the map is in the page, once, inside the page the map puts it on, and every card in the page is on the map", () => {
+  const placed = pages.flatMap((one) => one.views.flatMap((view) => view.cards.map((card) => ({ card, page: one.id }))));
+  assert.deepEqual([...new Set(placed.map((one) => one.card))].length, placed.length, "no card is in two places");
+  assert.deepEqual(placed.map((one) => one.card).sort(), Object.keys(cardRules).sort());
+  for (const one of placed) assert.equal(page.getElementById(one.card)?.closest(".tab")?.id, `page-${one.page}`, one.card);
+  const known = new Set(Object.keys(cardRules));
+  const inside = (/** @type {import("./page-dom.js").PageElement} */ card) => {
+    for (let at = /** @type {import("./page-dom.js").PageElement | null} */ (card); at !== null; at = at.parentElement) if (known.has(at.id)) return true;
+    return false;
+  };
+  for (const card of page.querySelectorAll(".tab .card")) assert.ok(inside(card), `#${card.id || card.textContent.trim().slice(0, 40)} isn't on the map`);
+});
+
+test("every page on the map is in index.html with its name at the top, and a section has a back button where a tab has none", () => {
+  assert.deepEqual(page.querySelectorAll("#dashboard > .tab").map((one) => one.id), pages.map((one) => `page-${one.id}`));
+  assert.deepEqual(pages.filter((one) => isTab(one.id)).map((one) => one.id), tabIds);
+  for (const one of pages) {
+    const found = page.getElementById(`page-${one.id}`);
+    if (one.id !== "home") assert.equal(found?.querySelector("h1")?.textContent, one.name, one.id);
+    assert.equal(found?.querySelectorAll(".page-back").length, isTab(one.id) ? 0 : 1, one.id);
+    assert.ok(tabIds.includes(one.tab), one.id);
+    assert.equal(new Set(one.views.map((view) => view.id)).size, one.views.length, one.id);
+  }
+});
+
+test("a section is there only while one of its cards is on, and a tab always is", () => {
+  assert.deepEqual(sectionsOn({}), []);
+  for (const one of pages.filter((each) => !isTab(each.id))) {
+    const cards = one.views.flatMap((view) => view.cards);
+    assert.ok(sectionsOn(all).includes(one), one.id);
+    assert.equal(sectionsOn(all, new Set(cards)).includes(one), false, `${one.id} goes when all its cards have`);
+    for (const card of cards) assert.ok(sectionsOn(all, new Set(cards.filter((other) => other !== card))).includes(one), `${one.id} stays for ${card}`);
+  }
+  assert.equal(cardOn("not-a-card", all), false);
+});
+
+test("a hash is read as a page and a view the map has, the old tabs' hashes land where their cards went, and anything else is Home", () => {
+  for (const one of pages) {
+    assert.deepEqual(routeFrom(`#${one.id}`), { page: one.id, view: null });
+    for (const view of one.views) assert.deepEqual(routeFrom(`#${one.id}/${view.id}`), { page: one.id, view: view.id });
+    assert.deepEqual(routeFrom(`#${one.id}/nowhere`), { page: one.id, view: null });
+  }
+  assert.deepEqual(["#media", "#deals", "#server", "#wand", "#deck", "#projects", "#notebook"].map((hash) => routeFrom(hash).page), ["media", "deals", "more", "wall", "wall", "projects", "notebook"]);
+  for (const to of Object.values(movedHashes)) assert.notEqual(pageOf(to), null);
+  for (const odd of ["", "#", "#on-my-way", "#nowhere", "#constructor", "#__proto__", "#deals/../more"]) assert.equal(routeFrom(odd).page, odd.startsWith("#deals") ? "deals" : "home", odd);
+});
+
+test("a route settles on a view that's on: its own, else its page's first, else its section's tab, and its hash reads back as itself", () => {
+  for (const one of pages) {
+    for (const view of one.views) {
+      const route = settled({ page: one.id, view: view.id }, all);
+      assert.deepEqual(route, { page: one.id, view: view.id });
+      assert.deepEqual(settled(routeFrom(hashOf(route, all)), all), route);
+    }
+    const none = settled({ page: one.id, view: null }, {}, new Set(Object.keys(cardRules)));
+    assert.deepEqual(none, { page: isTab(one.id) ? one.id : one.tab, view: null });
+    assert.equal(settled({ page: one.id, view: null }, all).view, viewsOn(one, all)[0].id);
+  }
+  assert.equal(hashOf({ page: "home", view: null }, all), "");
+});

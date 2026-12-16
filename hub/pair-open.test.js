@@ -34,7 +34,7 @@ test("the button lives in the Pair a screen card, hidden until the hub says the 
   const card = /<section id="pair-screen" class="card" hidden>([^]*?)<\/section>/.exec(html)?.[1] ?? "";
   assert.match(card, /<div id="pair-open" hidden>\n\s*<button id="pair-open-button" type="button">Pair a screen<\/button>\n\s*<p id="pair-open-status" aria-live="polite"><\/p>\n\s*<p id="pair-open-refused" hidden><\/p>\n\s*<\/div>\n\s*<form id="pair-form">/);
   assert.equal(html.match(/id="pair-open/g)?.length, 4);
-  assert.match(app, /pairOpenBox\.hidden = features\.wall !== true \|\| features\.pairWindow !== true;\n\s*if \(!pairOpenBox\.hidden\) void loadPairOpen\(\);/);
+  assert.match(app, /pairOpenBox\.hidden = features\.wall !== true \|\| features\.pairWindow !== true;\n/);
   assert.equal(app.match(/\/api\/wall\/pair\/open/g)?.length, 1, "one place asks, inside loadPairOpen");
-  assert.deepEqual(app.match(/.*loadPairOpen\(.*/g)?.map((line) => line.trim()), ["if (!pairOpenBox.hidden) void loadPairOpen();", "async function loadPairOpen(method = \"GET\") {", "await loadPairOpen(\"POST\");", "if (!pairOpenBox.hidden) void loadPairOpen();"], "asked only when the box is shown, or by its own button");
+  assert.deepEqual(app.match(/.*loadPairOpen\(.*/g)?.map((line) => line.trim()), ["async function loadPairOpen(method = \"GET\") {", "await loadPairOpen(\"POST\");", "if (!pairOpenBox.hidden) void loadPairOpen();", "\"pair-screen\": { every: 0, load: () => (pairOpenBox.hidden ? null : loadPairOpen()) },"], "asked only when the box is shown, or by its own button");
 });

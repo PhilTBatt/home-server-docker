@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { countsLine, dayLabel, draftFrom, entryFrom, entryView, foundFrom, listFrom, photoSize, timeline } from "./notebook.js";
+import { cardOn } from "./sections.js";
 
 const entry = { id: "0123456789ab", kind: "board", title: "Blink board", notes: "Dim LED", at: "2026-11-30T21:14:00.000Z", photos: ["0123456789abcdef"], sentAt: null };
 const list = { count: 1, photos: 1, kinds: { board: 1, print: 0, simulation: 0, experiment: 0 }, brain: true, entries: [entry], more: 0 };
@@ -48,10 +49,11 @@ test("the counts line", () => {
   assert.equal(countsLine(/** @type {any} */ ({ ...list, count: 3, photos: 1, kinds: { board: 1, print: 2, simulation: 0, experiment: 0 } })), "3 entries: 1 board, 2 prints. 1 photo.");
 });
 
-test("the tab is in the page, hidden until the hub says the notebook is on, and posts photos as JPEGs only", () => {
+test("the notebook is a page of its own, there only while the hub says it's on, and posts photos as JPEGs only", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(html, /<div id="tab-notebook" class="tab" hidden>/);
-  assert.match(html, /<button id="tab-button-notebook" class="nb-tab-button" type="button" data-tab="notebook" hidden>/);
+  assert.match(html, /<div id="page-notebook" class="tab" hidden>/);
+  assert.equal(cardOn("notebook-card", {}), false);
+  assert.equal(cardOn("notebook-card", { labNotebook: true }), true);
   assert.match(html, /<input id="notebook-photos" type="file" accept="image\/\*" multiple>/);
   const tab = readFileSync(new URL("./notebook-tab.js", import.meta.url), "utf8");
   assert.match(tab, /canvas\.toBlob\(done, "image\/jpeg", photoQuality\)/, "every photo is drawn again on a canvas, which leaves its Exif behind");

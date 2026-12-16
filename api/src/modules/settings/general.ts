@@ -201,7 +201,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
       name: "Privacy and keys",
       about: "What the hub knows, and which outside services have a key. A key itself is never shown",
       rows: [
-        facts.privacy ? row("knows", "what the hub knows about me", "On the hub page's Server tab", true, "It lists everything the hub keeps about you.", generalLinks.privacy) : row("knows", "what the hub knows about me", "Switched off", false, "PRIVACY=on in api/.env on the server."),
+        facts.privacy ? row("knows", "what the hub knows about me", "On the hub page's More tab", true, "It lists everything the hub keeps about you.", generalLinks.privacy) : row("knows", "what the hub knows about me", "Switched off", false, "PRIVACY=on in api/.env on the server."),
         ...keyRows.map((key) => {
           const state = facts.keys[key.id] ?? "unset";
           const lines = `${listed(key.settings)} in api/.env on the server`;

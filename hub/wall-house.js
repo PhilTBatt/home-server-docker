@@ -202,7 +202,7 @@ export function houseView(page, options) {
     waitingTitle: page.counts.waiting === 0 ? "Nothing waiting" : `Waiting to be placed · ${page.counts.waiting}`,
     waiting,
     waitingMore: `${more > 0 ? `and ${more} more in the hub app.` : ""}${heard}`.trim(),
-    empty: page.rooms.length === 0 ? "No rooms yet: draw them once in the hub app's House map card, on the Server tab." : page.placed.length === 0 ? "No devices on the map yet: drag them into place in the hub app's House map card." : "",
+    empty: page.rooms.length === 0 ? "No rooms yet: draw them once in the hub app's House map card, on the More tab." : page.placed.length === 0 ? "No devices on the map yet: drag them into place in the hub app's House map card." : "",
     scout: page.scout === "ok" ? "" : page.scout === "stale" ? "The scout hasn't looked for a while, so nothing glows." : "The scout couldn't look, so nothing glows.",
     guest: [guest ? "Guest mode: the plan and names only." : "", dropped > 0 ? `${counted(dropped, "thing", "things")} left out: the hub sent something the wall didn't expect.` : ""].filter((one) => one !== "").join(" "),
     note: houseNote,

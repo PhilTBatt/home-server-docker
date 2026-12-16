@@ -48,7 +48,6 @@ import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
 import { showImageUpdates } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
-import { deckTab, showDeckSwitches } from "./deck-tab.js";
 import { readDevicesPage } from "./wall-devices.js";
 import { createHouseCard } from "./house-card.js";
 import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody } from "./home-devices.js";
@@ -60,6 +59,8 @@ import { createNotebookTab } from "./notebook-tab.js";
 import { featuresRetry, openRetry } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createLevels } from "./levels.js";
+import { cardOn, cardRules, pageOf } from "./sections.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -134,7 +135,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [routines]
  * @property {boolean} [imageUpdates]
  * @property {boolean} heartbeat
- * @property {boolean} [deck]
  * @property {boolean} dailySummary
  * @property {boolean} [nfc]
  * @property {boolean} memoryInbox
@@ -631,17 +631,11 @@ const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
 const todayCard = byId("today-card");
 const playTimeCard = byId("playtime-card");
-/** @type {boolean | null} */
-let playTimeOn = null;
 const commuteCard = byId("commute-card");
 const calendarBox = byId("calendar-card");
 const calendarDays = byId("calendar-days");
 const castEveryMs = 300_000;
-let castAt = 0;
 const calendarEveryMs = 120_000;
-let calendarAt = 0;
-/** @type {boolean | null} */
-let calendarOn = null;
 const dayMapCard = createDayMapCard();
 const mailBox = byId("mail-card");
 const mailTabs = byId("mail-tabs");
@@ -649,12 +643,6 @@ const mailList = byId("mail-list");
 const mailEveryMs = 120_000;
 const wrappedCard = byId("wrapped-card");
 const wrappedEveryMs = 600_000;
-let wrappedAt = 0;
-/** @type {boolean | null} */
-let wrappedOn = null;
-let mailAt = 0;
-/** @type {boolean | null} */
-let mailOn = null;
 /** @type {"a" | "b" | null} */
 let mailChosen = null;
 /** @type {import("./mail-card.js").MailReply | null} */
@@ -662,9 +650,6 @@ let mailReply = null;
 const hereBox = byId("here-card");
 const hereBody = byId("here-body");
 const hereEveryMs = 5 * 60_000;
-let hereAt = 0;
-/** @type {boolean | null} */
-let hereOn = null;
 const todayList = byId("today-list");
 const spotifyCard = byId("spotify-card");
 const spotifyNow = byId("spotify-now");
@@ -716,12 +701,16 @@ const ringColours = { services: "#5EE3B0", backup: "#8FA8FF", alerts: "#F5D547",
 /** @type {{ services: "ok" | "problem" | "unknown", backup: "ok" | "problem" | "unknown", alerts: "ok" | "problem" | "unknown", worst: string | null, doctor: "ok" | "warn" | "problem" | null }} */
 const ringState = { services: "unknown", backup: "unknown", alerts: "unknown", worst: null, doctor: null };
 /** @type {Features | null} */ let knownFeatures = null;
+let modeRun = 0;
 /** @type {number | undefined} */ let homeTimer;
 /** @type {{ timer: number | undefined, tries: number, run: number, read: boolean }} */ const readingFeatures = { timer: undefined, tries: 0, run: 0, read: false };
 /** @type {number | undefined} */ let phoneRingingTimer;
-let lastTrainAt = 0;
+/** @type {Map<string, number>} */
+const loadedAt = new Map();
 const trainEveryMs = 120_000;
-const tabNames = ["home", "media", "deals", "server", "wand", "deck", "projects", "notebook"];
+const statusEveryMs = 60_000;
+const slowEveryMs = 300_000;
+const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived });
 const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures });
 const notebookTab = createNotebookTab();
@@ -751,26 +740,18 @@ function showView(loggedIn) {
   readingFeatures.run += 1;
   if (!loggedIn) stopTaps();
   if (!loggedIn) wandTab(false);
-  if (!loggedIn) deckTab(false);
 
   if (loggedIn) {
-    loadDownloads();
-    loadLibrary();
-    loadWifi();
-    loadServer();
-    loadBackup();
-    loadAlerts();
-    loadDoctor();
+    loadedAt.clear();
     readingFeatures.tries = 0;
     readFeatures();
 
     refreshTimer = setInterval(refreshDownloads, 10_000);
     homeTimer = setInterval(refreshHome, 30_000);
-    showTab(tabFromHash());
+    levels.start();
     if (leaveAsked.onMyWay) {
       leaveAsked.onMyWay = false;
       sayOnMyWay();
-      dropOnMyWayHash();
     }
   }
 }
@@ -785,8 +766,7 @@ function readFeatures() {
       readingFeatures.tries += 1;
       return;
     }
-    if (!byId("tab-media").hidden) libraryCard.refresh();
-    if (!byId("tab-projects").hidden) showTab(on ? "projects" : "home");
+    levels.gone("projects-card", on !== true);
   });
 }
 
@@ -798,10 +778,8 @@ function loginGone() {
 }
 
 function refreshDownloads() {
-  if (document.hidden) {
-    return;
-  }
-  loadDownloads();
+  if (document.hidden || levels.now().page !== "media") return;
+  void loadCard("downloads-card");
 }
 
 /**
@@ -851,7 +829,7 @@ async function loadDownloads() {
   const got = await fetchReply("/api/media/downloads", "Couldn't load downloads");
   if ("text" in got) {
     downloadsList.replaceChildren(listItem(got.text));
-    return;
+    return false;
   }
   const downloads = /** @type {Download[]} */ (got.reply);
   if (downloads.length === 0) {
@@ -867,7 +845,7 @@ async function loadLibrary() {
   const got = await fetchReply("/api/media/library", "Couldn't load the library");
   if ("text" in got) {
     libraryText.textContent = got.text;
-    return;
+    return false;
   }
   const counts = /** @type {LibraryCounts} */ (got.reply);
   libraryText.textContent = `${counts.movies} movies, ${counts.series} series, ${counts.episodes} episodes`;
@@ -877,7 +855,7 @@ async function loadWifi() {
   const got = await fetchReply("/api/system/wifi-reconnects", "Couldn't load Wi-Fi reconnects");
   if ("text" in got) {
     wifiText.textContent = got.text;
-    return;
+    return false;
   }
   const wifi = /** @type {WifiReconnects} */ (got.reply);
   if (wifi.total === 0) {
@@ -893,7 +871,7 @@ async function loadServer() {
   const got = await fetchReply("/api/system/status", "Couldn't load the server status");
   if ("text" in got) {
     serverText.textContent = got.text;
-    return;
+    return false;
   }
   const status = /** @type {ServerStatus} */ (got.reply);
   const memoryFree = (status.memoryAvailableMB / 1024).toFixed(1);
@@ -918,7 +896,9 @@ async function loadBackup() {
   const got = await fetchReply("/api/system/backup", "Couldn't load the backup status");
   if ("text" in got) {
     backupText.textContent = got.text;
-    return;
+    ringState.backup = "unknown";
+    showRing();
+    return false;
   }
   const backup = /** @type {BackupState} */ (got.reply);
   backupText.textContent = backupSummary(backup);
@@ -931,7 +911,9 @@ async function loadAlerts() {
   const got = await fetchReply("/api/system/alerts", "Couldn't load alerts");
   if ("text" in got) {
     alertsList.replaceChildren(listItem(got.text));
-    return;
+    ringState.alerts = "unknown";
+    showRing();
+    return false;
   }
   const alerts = /** @type {Alerts} */ (got.reply);
   ringState.alerts = alerts.ok ? "ok" : "problem";
@@ -967,17 +949,26 @@ function doctorItems(report) {
   return items;
 }
 
+/**
+ * @param {string} text
+ */
+function doctorNotRead(text) {
+  doctorSummary.textContent = text;
+  doctorChecks.replaceChildren();
+  ringState.services = "unknown";
+  ringState.worst = null;
+  showRing();
+}
+
 async function loadDoctor() {
   const got = await fetchReply("/api/system/doctor", "Couldn't check the server");
   if ("text" in got) {
-    doctorSummary.textContent = got.text;
-    doctorChecks.replaceChildren();
-    return;
+    doctorNotRead(got.text);
+    return false;
   }
   if (!isDoctorReport(got.reply)) {
-    doctorSummary.textContent = "Couldn't read the API's reply.";
-    doctorChecks.replaceChildren();
-    return;
+    doctorNotRead("Couldn't read the API's reply.");
+    return false;
   }
   doctorSummary.textContent = got.reply.summary;
   doctorChecks.replaceChildren(...doctorItems(got.reply));
@@ -1004,26 +995,18 @@ async function loadSwitches() {
   switchesLink.hidden = features.settings !== true;
   settingsLink.hidden = features.settingsGeneral !== true;
   pageReviewLink.hidden = features.pageReview !== true;
-  void explainer.show(features.explain === true);
-  void lockdown.load();
+  if (features.explain !== true) void explainer.show(false);
   showBrain(features);
   showDeals(features);
   showExpiry(features);
   showWatchers(features);
   showCatchUp(features);
-  showMode(features);
-  showHome(features);
-  showDevices(features);
-  showImageUpdates(byId("image-updates"), features.imageUpdates === true);
-  void showPrivacy(byId("privacy"), features.privacy === true);
-  loadHomeDevices();
-  loadHomeExplorer();
-  loadHouseMap();
+  modeSection.hidden = !features.modes;
+  devicesSection.hidden = features.loginSessions !== true;
   byId("room-twin-card").hidden = features.roomTwin !== true;
   pairSection.hidden = features.wall !== true;
   pairOpenBox.hidden = features.wall !== true || features.pairWindow !== true;
-  if (!pairOpenBox.hidden) void loadPairOpen();
-  showDeckSwitches(features, features.deck === true);
+  showHome(features);
 }
 
 /**
@@ -1034,15 +1017,6 @@ function showBrain(features) {
   openNoteButton.hidden = brainSection.hidden;
   inboxText.hidden = !features.memoryInbox;
   noteForm.hidden = !features.memoryUpload;
-  if (features.memoryInbox) loadInbox();
-}
-
-/**
- * @param {Features} features
- */
-function showDevices(features) {
-  devicesSection.hidden = features.loginSessions !== true;
-  if (features.loginSessions === true) loadDevices();
 }
 
 /**
@@ -1091,7 +1065,7 @@ async function loadHomeDevices() {
     reply = await response.json().catch(() => null);
   } catch {
     homeDevicesSummary.textContent = "Couldn't reach the API.";
-    return;
+    return false;
   }
   if (response.status === 404) {
     homeDevicesCard.hidden = true;
@@ -1540,7 +1514,7 @@ async function loadHomeExplorer() {
     reply = await response.json().catch(() => null);
   } catch {
     homeExplorerSummary.textContent = "Couldn't reach the API.";
-    return;
+    return false;
   }
   if (response.status === 404) {
     homeExplorerCard.hidden = true;
@@ -1595,7 +1569,7 @@ async function loadDevices() {
     reply = await response.json().catch(() => null);
   } catch {
     devicesNotLoaded("Couldn't reach the API.");
-    return;
+    return false;
   }
   if (response.status === 401) {
     devicesLoggedOut();
@@ -1699,7 +1673,6 @@ async function loadInbox() {
  */
 function showExpiry(features) {
   expirySection.hidden = !features.expiryAlerts;
-  if (features.expiryAlerts) loadExpiry();
 }
 
 /**
@@ -1717,7 +1690,7 @@ async function loadExpiry() {
   const got = await fetchReply("/api/expiry", "Couldn't load the list");
   if ("text" in got) {
     expiryList.replaceChildren(listItem(got.text));
-    return;
+    return false;
   }
   const list = /** @type {ExpiryList} */ (got.reply);
   expiryList.replaceChildren(...(list.items.length === 0 ? [listItem("Nothing on the list.")] : list.items.map((item) => listItem(expiryText(item)))));
@@ -1728,7 +1701,6 @@ async function loadExpiry() {
  */
 function showWatchers(features) {
   watchersSection.hidden = !features.watchers;
-  if (features.watchers) loadWatchers();
 }
 
 /**
@@ -1791,7 +1763,6 @@ async function cancelWatcher(watcher, button) {
  */
 function showCatchUp(features) {
   catchUpSection.hidden = !features.catchUp;
-  if (features.catchUp) loadCatchUp();
 }
 
 /**
@@ -1819,7 +1790,7 @@ async function loadCatchUp() {
   if ("text" in got) {
     catchUpSummary.textContent = got.text;
     catchUpRepos.replaceChildren();
-    return;
+    return false;
   }
   if (!isCatchUpReport(got.reply)) {
     catchUpSummary.textContent = "Couldn't read the API's reply.";
@@ -1828,14 +1799,6 @@ async function loadCatchUp() {
   }
   catchUpSummary.textContent = got.reply.summary;
   catchUpRepos.replaceChildren(...got.reply.repos.map((repo) => listItem(catchUpText(repo))));
-}
-
-/**
- * @param {Features} features
- */
-function showMode(features) {
-  modeSection.hidden = !features.modes;
-  if (features.modes) loadMode();
 }
 
 /**
@@ -1891,7 +1854,9 @@ function showModeNow(now) {
 }
 
 async function loadMode() {
+  const run = modeRun;
   const got = await fetchReply("/api/mode", "Couldn't load the mode");
+  if (run !== modeRun) return;
   if ("text" in got) {
     modeNow.textContent = got.text;
     modeButtons.replaceChildren();
@@ -1908,6 +1873,7 @@ async function loadMode() {
  * @param {string} mode
  */
 async function setMode(mode) {
+  modeRun += 1;
   modeRefused.hidden = true;
   for (const button of modeButtons.querySelectorAll("button")) button.disabled = true;
   try {
@@ -1932,10 +1898,8 @@ async function setMode(mode) {
  */
 function showDeals(features) {
   dealsSection.hidden = !features.deals;
-  if (features.deals) loadDeals();
   worthOn = features.dealsPage === true;
   worthBox.hidden = !worthOn;
-  if (worthOn) void loadWorth();
 }
 
 async function loadWorth() {
@@ -2394,7 +2358,7 @@ async function loadDeals() {
     dealsBest.replaceChildren();
     dealsList.replaceChildren();
     dealsSearches.replaceChildren();
-    return;
+    return false;
   }
   const searches = "text" in searchesGot ? [] : searchesGot.reply;
   dealsSearches.replaceChildren(...searchSections(Array.isArray(searches) ? /** @type {DealSearch[]} */ (searches) : []));
@@ -2568,32 +2532,20 @@ explainForm.addEventListener("submit", async (event) => {
 });
 
 /**
- * @returns {string}
+ * @param {import("./sections.js").Route} route
  */
-function tabFromHash() {
-  const asked = location.hash.slice(1);
-  return tabNames.includes(asked) ? asked : "home";
+function pageShown(route) {
+  wandTab(route.page === "wall" && route.view === "wand");
+  refreshHome();
 }
 
 /**
- * @param {string} name
+ * @param {string} hash
  */
-function showTab(name) {
-  for (const button of tabButtons) {
-    const chosen = button.dataset.tab === name;
-    if (chosen) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
-    byId(`tab-${button.dataset.tab}`).hidden = !chosen;
-  }
-  const hash = name === "home" ? "" : `#${name}`;
-  if (location.hash !== hash) history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
-  window.scrollTo(0, 0);
-  wandTab(name === "wand");
-  deckTab(name === "deck");
-  if (name === "projects" && knownFeatures?.projects === true) projectsTab.shown();
-  if (name === "media") libraryCard.refresh();
-  if (name === "notebook") notebookTab.shown();
-  if (name === "home") refreshHome();
+function linkArrived(hash) {
+  const step = onMyWayStep(hash, !dashboard.hidden);
+  if (step === "send") sayOnMyWay();
+  if (step === "later") leaveAsked.onMyWay = true;
 }
 
 /**
@@ -2639,7 +2591,6 @@ function showHome(features) {
   tvsCard.hidden = features.tvs !== true;
   if (features.tvs !== true) projectorOpenHub.hidden = true;
   castCard.hidden = features.cast !== true;
-  castAt = 0;
   if (features.cast === true) showCastWays();
   showDogs(features.dogLog === true);
   showPhrases(features.phrases === true);
@@ -2652,8 +2603,6 @@ function showHome(features) {
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true);
   notebookTab.show(features.labNotebook === true);
-  if (features.labNotebook !== true && !byId("tab-notebook").hidden) showTab("home");
-  else if (features.labNotebook === true && !byId("tab-notebook").hidden) notebookTab.shown();
   showParts(features.parts === true);
   showParty(features.party === true);
   showCanvasCard(features.canvas === true);
@@ -2666,73 +2615,108 @@ function showHome(features) {
   showTrainShare(features.trainShare === true);
   showLeavePlan(features.leavePlan === true);
   todayCard.hidden = features.events !== true;
-  playTimeOn = null;
   commuteCard.hidden = features.commute !== true;
-  wrappedOn = null;
-  wrappedAt = 0;
   if (features.morning !== true) morningCard.hidden = true;
-  nfcTags.show(features.nfc === true);
+  if (features.nfc !== true) nfcTags.show(false);
   talkButton.hidden = features.talk !== true;
   wandAsk.hidden = features.talk !== true;
   byId("touch-wall").hidden = features.touch !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
-  lastTrainAt = 0;
+  levels.refresh();
   if (wand.shown) loadWandState();
   refreshHome();
+}
+
+/** @type {Record<string, { every: number, load: () => unknown, busy?: () => boolean }>} */
+const cardLoads = {
+  "ring": { every: 0, load: () => loadCards(["doctor-card", "alerts-card", "backup-card", "status-card"]) },
+  "morning-card": { every: 0, load: () => loadMorning() },
+  "nfc-card": { every: Number.POSITIVE_INFINITY, load: () => nfcTags.show(true) },
+  "mode": { every: 0, load: () => loadMode() },
+  "train-card": { every: trainEveryMs, load: () => loadTrain() },
+  "reminders-card": { every: 0, load: () => Promise.all([knownFeatures?.reminders === true ? loadReminders() : null, knownFeatures?.lists === true ? loadLists() : null]) },
+  "here-card": { every: hereEveryMs, load: () => loadHere() },
+  "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
+  "mail-card": { every: mailEveryMs, load: () => loadMail() },
+  "deliveries-card": { every: 0, load: () => loadDeliveries() },
+  "daymap-card": { every: 0, load: () => loadDayMap() },
+  "today-card": { every: 0, load: () => loadToday() },
+  "playtime-card": { every: 0, load: () => loadPlayTime() },
+  "commute-card": { every: 0, load: () => loadCommute() },
+  "wrapped-card": { every: wrappedEveryMs, load: () => loadWrapped() },
+  "projector-card": { every: 0, load: () => loadProjector() },
+  "tvs-card": { every: 0, load: () => loadTvs() },
+  "cast-card": { every: castEveryMs, load: () => loadCastFound() },
+  "phrases-card": { every: 0, load: () => loadPhrases() },
+  "routines-card": { every: 0, load: () => loadRoutines() },
+  "dogs-card": { every: 0, load: () => loadDogs() },
+  "bins-card": { every: 0, load: () => loadBins() },
+  "countdowns-card": { every: 0, load: () => loadCountdowns() },
+  "inbox-card": { every: 0, load: () => loadPhoneInbox() },
+  "shared-card": { every: 0, load: () => loadShared() },
+  "football-card": { every: 0, load: () => loadFootball() },
+  "deckbuilder-card": { every: 0, load: () => loadDeckbuilder() },
+  "parts-card": { every: 0, load: () => loadParts() },
+  "party-card": { every: 0, load: () => loadParty() },
+  "canvas-card": { every: 0, load: () => Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null]) },
+  "downloads-card": { every: 0, load: () => loadDownloads() },
+  "lib-card": { every: 0, load: () => libraryCard.refresh() },
+  "library-card": { every: slowEveryMs, load: () => loadLibrary() },
+  "doctor-card": { every: statusEveryMs, load: () => loadDoctor() },
+  "alerts-card": { every: statusEveryMs, load: () => loadAlerts() },
+  "backup-card": { every: statusEveryMs, load: () => loadBackup() },
+  "status-card": { every: statusEveryMs, load: () => loadServer() },
+  "wifi-card": { every: statusEveryMs, load: () => loadWifi() },
+  "explain-card": { every: statusEveryMs, load: () => explainer.load(), busy: () => explainer.busy() },
+  "lockdown-card": { every: 0, load: () => lockdown.load(), busy: () => lockdown.busy() },
+  "devices": { every: statusEveryMs, load: () => loadDevices() },
+  "home-devices": { every: statusEveryMs, load: () => loadHomeDevices(), busy: () => homeDevicesCard.querySelector("form") !== null },
+  "home-explorer": { every: slowEveryMs, load: () => loadHomeExplorer(), busy: () => homeDevicesCard.querySelector("form") !== null },
+  "house-map": { every: statusEveryMs, load: () => loadHouseMap(), busy: () => houseCard !== null && houseCard.busy() },
+  "expiry": { every: slowEveryMs, load: () => loadExpiry() },
+  "catch-up": { every: slowEveryMs, load: () => loadCatchUp() },
+  "pair-screen": { every: 0, load: () => (pairOpenBox.hidden ? null : loadPairOpen()) },
+  "image-updates": { every: slowEveryMs, load: () => showImageUpdates(byId("image-updates"), true) },
+  "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true) },
+  "deals": { every: slowEveryMs, load: () => loadDeals() },
+  "deals-worth": { every: slowEveryMs, load: () => loadWorth() },
+  "watchers": { every: 0, load: () => loadWatchers() },
+  "projects-card": { every: slowEveryMs, load: () => projectsTab.shown() },
+  "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
+};
+
+/**
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+async function loadCard(id) {
+  const one = cardLoads[id];
+  if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true || one.busy?.() === true) return;
+  if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < one.every) return;
+  loadedAt.set(id, Date.now());
+  const read = await one.load();
+  const card = byId(id);
+  if (read === false) {
+    loadedAt.delete(id);
+    if (!levels.isGone(id)) card.hidden = false;
+    return;
+  }
+  levels.gone(id, card.hidden === true);
+}
+
+/**
+ * @param {string[]} ids
+ */
+async function loadCards(ids) {
+  await Promise.all(ids.map(loadCard));
 }
 
 function refreshHome() {
   if (document.hidden || knownFeatures === null || dashboard.hidden) return;
   if (knownFeatures.spotify === true) loadPlaying();
   if (knownFeatures.talk === true) loadTalkStatus();
-  if (byId("tab-home").hidden) return;
-  if (knownFeatures.reminders === true) loadReminders();
-  if (knownFeatures.projector === true) loadProjector();
-  if (knownFeatures.tvs === true) loadTvs();
-  if (knownFeatures.cast === true && Date.now() - castAt >= castEveryMs) {
-    castAt = Date.now();
-    loadCastFound();
-  }
-  if (knownFeatures.dogLog === true) loadDogs();
-  if (knownFeatures.phrases === true) loadPhrases();
-  if (knownFeatures.routines === true) loadRoutines();
-  if (knownFeatures.countdowns === true) loadCountdowns();
-  if (knownFeatures.phoneInbox === true) loadPhoneInbox();
-  if (knownFeatures.shared === true) loadShared();
-  if (knownFeatures.lists === true) loadLists();
-  if (knownFeatures.football === true) loadFootball();
-  if (knownFeatures.bins === true) loadBins();
-  if (knownFeatures.deckbuilder === true) loadDeckbuilder();
-  if (knownFeatures.parts === true) loadParts();
-  if (knownFeatures.party === true) loadParty();
-  if (knownFeatures.canvas === true) loadCanvasCards();
-  if (knownFeatures.canvasPages === true) loadClaudePages();
-  if (knownFeatures.deliveries === true) loadDeliveries();
-  if (knownFeatures.events === true) loadToday();
-  if (playTimeOn !== false) loadPlayTime();
-  if (knownFeatures.commute === true) loadCommute();
-  if (calendarOn !== false && Date.now() - calendarAt >= calendarEveryMs) {
-    calendarAt = Date.now();
-    loadCalendar();
-  }
-  if (wrappedOn !== false && Date.now() - wrappedAt >= wrappedEveryMs) {
-    wrappedAt = Date.now();
-    loadWrapped();
-  }
-  if (mailOn !== false && Date.now() - mailAt >= mailEveryMs) {
-    mailAt = Date.now();
-    loadMail();
-  }
-  if (hereOn !== false && Date.now() - hereAt >= hereEveryMs) {
-    hereAt = Date.now();
-    loadHere();
-  }
-  loadDayMap();
-  if (knownFeatures.morning === true) loadMorning();
-  if (knownFeatures.trains && Date.now() - lastTrainAt >= trainEveryMs) {
-    lastTrainAt = Date.now();
-    loadTrain();
-  }
+  const { page, view } = levels.now();
+  void loadCards(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []);
 }
 
 /**
@@ -2811,10 +2795,6 @@ async function loadLeave() {
   leaveGo.hidden = !isLeaveView(got) || !onMyWayShown(got);
 }
 
-function dropOnMyWayHash() {
-  if (wantsOnMyWay(location.hash)) history.replaceState(null, "", location.pathname + location.search);
-}
-
 async function sayOnMyWay() {
   leaveGo.disabled = true;
   const response = await fetch("/api/trains/on-board", { method: "POST" }).catch(() => null);
@@ -2886,14 +2866,12 @@ async function loadPlayTime() {
     return;
   }
   if (response.status === 404) {
-    playTimeOn = false;
     playTimeCard.hidden = true;
     return;
   }
   const reply = response.ok ? await response.json().catch(() => null) : null;
   const page = isObject(reply) ? { kind: "playtime", ...reply } : null;
   if (!isPlayTimePage(page)) return;
-  playTimeOn = true;
   playTimeCard.hidden = false;
   const view = playTimeShown(page);
   byId("playtime-total").textContent = view.total;
@@ -2936,19 +2914,16 @@ async function loadCalendar() {
     reply = await response.json().catch(() => null);
   } catch {
     calendarDays.replaceChildren(calendarLine("Couldn't reach the API."));
-    return;
+    return false;
   }
   if (response.status === 404) {
-    calendarOn = false;
     calendarBox.hidden = true;
     return;
   }
-  calendarOn = true;
   calendarBox.hidden = false;
   if (!response.ok || !isCalendarReply(reply)) {
     calendarDays.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the calendar: ${reply.error}.` : "Couldn't read the API's reply."));
-    calendarAt = 0;
-    return;
+    return false;
   }
   const view = calendarCard(reply, Date.now());
   calendarDays.replaceChildren(
@@ -3008,21 +2983,19 @@ async function loadWrapped() {
   try {
     response = await fetch("/api/wrapped?places=on", { cache: "no-store" });
   } catch {
-    wrappedAt = 0;
-    return;
+    byId("wrapped-note").textContent = "Couldn't reach the API.";
+    return false;
   }
   if (response.status === 404) {
-    wrappedOn = false;
     wrappedCard.hidden = true;
     return;
   }
   const reply = response.ok ? await response.json().catch(() => null) : null;
   const page = readWrappedPage(isObject(reply) ? { kind: "wrapped", guest: false, ...reply } : null);
   if (page === null) {
-    wrappedAt = 0;
-    return;
+    byId("wrapped-note").textContent = "Couldn't load this card.";
+    return false;
   }
-  wrappedOn = true;
   wrappedCard.hidden = false;
   const view = wrappedShown(page);
   byId("wrapped-heading").textContent = view.title;
@@ -3056,20 +3029,17 @@ async function loadMail() {
     reply = await response.json().catch(() => null);
   } catch {
     mailList.replaceChildren(calendarLine("Couldn't reach the API."));
-    return;
+    return false;
   }
   if (response.status === 404) {
-    mailOn = false;
     mailBox.hidden = true;
     return;
   }
-  mailOn = true;
   mailBox.hidden = false;
   if (!response.ok || !isMailReply(reply)) {
     mailTabs.replaceChildren();
     mailList.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the email: ${reply.error}.` : "Couldn't read the API's reply."));
-    mailAt = 0;
-    return;
+    return false;
   }
   mailReply = reply;
   drawMail();
@@ -3138,20 +3108,16 @@ async function loadHere() {
     reply = await response.json().catch(() => null);
   } catch {
     hereBody.replaceChildren(calendarLine("Couldn't reach the API."));
-    hereAt = 0;
-    return;
+    return false;
   }
   if (response.status === 404) {
-    hereOn = false;
     hereBox.hidden = true;
     return;
   }
-  hereOn = true;
   hereBox.hidden = false;
   if (!response.ok || !isHereReply(reply)) {
     hereBody.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the forecast: ${reply.error}.` : "Couldn't read the API's reply."));
-    hereAt = 0;
-    return;
+    return false;
   }
   const view = hereCard(reply, Date.now());
   const list = document.createElement("ul");
@@ -3641,7 +3607,8 @@ async function findPhone() {
   findPhoneButton.disabled = false;
 }
 
-for (const button of tabButtons) button.addEventListener("click", () => showTab(button.dataset.tab ?? "home"));
+for (const button of tabButtons) button.addEventListener("click", () => levels.tab(button.dataset.tab ?? "home"));
+for (const button of document.querySelectorAll(".page-back")) button.addEventListener("click", () => levels.up());
 
 async function loadTalkStatus() {
   const got = await fetchReply("/api/talk/status", "Couldn't check on Jarvis");
@@ -4135,12 +4102,6 @@ const nfcTags = nfcCard({
 });
 morningUp.addEventListener("click", () => morningSay("up"));
 leaveGo.addEventListener("click", () => sayOnMyWay());
-window.addEventListener("hashchange", () => {
-  const step = onMyWayStep(location.hash, !dashboard.hidden);
-  if (step === "send") sayOnMyWay();
-  if (step === "later") leaveAsked.onMyWay = true;
-  if (step === "send") dropOnMyWayHash();
-});
 morningSnooze.addEventListener("click", () => morningSay("snooze"));
 projectorOn.addEventListener("click", () => projectorTo(true));
 projectorOff.addEventListener("click", () => projectorTo(false));
@@ -4189,17 +4150,18 @@ talkClose.addEventListener("click", () => {
   talkSheet.hidden = true;
 });
 
-ringButton.addEventListener("click", () => showTab("server"));
+ringButton.addEventListener("click", () => levels.tab("more"));
 findPhoneButton.addEventListener("click", findPhone);
 openNoteButton.addEventListener("click", () => {
   noteStatus.textContent = "";
+  if (knownFeatures?.memoryInbox === true) loadInbox();
   noteDialog.showModal();
 });
 closeNoteButton.addEventListener("click", () => noteDialog.close());
 playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", refreshHome);
-document.addEventListener("visibilitychange", () => wandTab(!byId("tab-wand").hidden));
+document.addEventListener("visibilitychange", () => wandTab(levels.now().page === "wall" && levels.now().view === "wand"));
 document.addEventListener("pointerup", wakeSound, { passive: true });
 
 const wandOff = byId("wand-off");

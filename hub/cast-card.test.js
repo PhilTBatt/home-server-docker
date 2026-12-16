@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { castCardNote, castFound, castFoundLine, castHow, castTargetsShown, castWays } from "./cast-card.js";
+import { wiringProblems } from "./card-wiring.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -54,8 +55,9 @@ test("at most six are listed and the rest counted, with plain words when nothing
 
 test("the card shows only when the features list says cast, and asks the explorer only when it's on, at most every 5 minutes", () => {
   assert.match(index, /<section id="cast-card" class="card" aria-labelledby="cast-heading" hidden>/);
-  assert.match(app, /  castCard\.hidden = features\.cast !== true;\n  castAt = 0;\n  if \(features\.cast === true\) showCastWays\(\);\n/);
-  assert.match(app, /  if \(knownFeatures\.cast === true && Date\.now\(\) - castAt >= castEveryMs\) \{\n    castAt = Date\.now\(\);\n    loadCastFound\(\);\n  \}\n/);
+  assert.match(app, /  castCard\.hidden = features\.cast !== true;\n  if \(features\.cast === true\) showCastWays\(\);\n/);
+  assert.deepEqual(wiringProblems("cast-card", "cast", "loadCastFound"), []);
+  assert.match(app, /  "cast-card": \{ every: castEveryMs, /);
   assert.match(app, /const castEveryMs = 300_000;/);
   assert.match(app, /async function loadCastFound\(\) \{\n  if \(knownFeatures\?\.explorer !== true\) \{/);
   assert.equal(app.match(/fetch\("\/api\/explorer"\)/g)?.length, 2);

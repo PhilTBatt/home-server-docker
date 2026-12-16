@@ -40,8 +40,8 @@ export const watchWhys = {
   nothingNewer: "Nothing newer is known for that container: the daily check says when there is",
 } as const;
 
-export const updateNote = "Open the hub's Server tab to read the release notes and update one at a time, or ask Jarvis. Nothing updates without your yes.";
-export const pinnedNote = "The release notes are on the hub's Server tab.";
+export const updateNote = "Open the hub's More tab to read the release notes and update one at a time, or ask Jarvis. Nothing updates without your yes.";
+export const pinnedNote = "The release notes are on the hub's More tab.";
 
 export function pinnedWhy(service: string): string {
   return `${service} is pinned by digest: move its pin by hand to update it (README, "Pinned images")`;

@@ -241,6 +241,27 @@ export async function openPage(options = {}) {
       one.click();
       await settle();
     },
+    reachable(/** @type {PageElement} */ one) {
+      const tab = one.closest(".tab");
+      if (tab === null) return shown(one);
+      const was = tab.attributes.has("hidden");
+      tab.toggleAttribute("hidden", false);
+      const is = shown(one);
+      tab.toggleAttribute("hidden", was);
+      return is;
+    },
+    async open(/** @type {string} */ id) {
+      const button = page.getElementById(`tab-button-${id}`);
+      if (button !== null) button.click();
+      else {
+        page.getElementById("tab-button-home")?.click();
+        await pass(5);
+        const tile = page.querySelector(`.section-tile[data-page="${id}"]`);
+        if (tile === null) throw new Error(`no tile opens ${id}`);
+        tile.click();
+      }
+      await pass(5);
+    },
     async back() {
       view.history.back();
       await pass(5);
