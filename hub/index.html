@@ -91,55 +91,28 @@
           <p id="mode-refused" class="small" aria-live="polite" hidden></p>
         </div>
 
-        <div class="pair">
-          <section id="train-card" class="card" aria-labelledby="train-heading" hidden>
-            <h2 id="train-heading" class="card-label">Next train</h2>
-            <p id="train-time" class="big-time">-</p>
-            <p id="train-to" class="small"></p>
-            <p id="train-state" class="train-state"></p>
-            <p id="train-tram" class="small" hidden></p>
-            <p id="leave-line" class="small leave-line" aria-live="polite" hidden></p>
-            <button id="leave-go" class="leave-go" type="button" hidden>On my way</button>
-          </section>
-          <section id="reminders-card" class="card" aria-labelledby="reminders-heading" hidden>
-            <h2 id="reminders-heading" class="card-label">Reminders</h2>
-            <ul id="reminders-list" class="reminders"></ul>
-            <div id="lists-section" class="lists-section" hidden>
-              <p id="lists-guest" class="small" hidden>Your lists are hidden while the hub's in guest mode.</p>
-              <div id="lists-all"></div>
-              <form id="lists-form" class="lists-form">
-                <label for="lists-text">Add to a list</label>
-                <div class="lists-add-row">
-                  <input id="lists-text" maxlength="80" autocomplete="off" placeholder="Milk">
-                  <button id="lists-add" type="submit">Add</button>
-                </div>
-                <label id="lists-which-label" for="lists-which" hidden>Which list</label>
-                <select id="lists-which" hidden></select>
-              </form>
-              <p id="lists-status" class="small" aria-live="polite"></p>
-            </div>
-          </section>
-        </div>
+        <section id="reminders-card" class="card" aria-labelledby="reminders-heading" hidden>
+          <h2 id="reminders-heading" class="card-label">Reminders</h2>
+          <ul id="reminders-list" class="reminders"></ul>
+          <div id="lists-section" class="lists-section" hidden>
+            <p id="lists-guest" class="small" hidden>Your lists are hidden while the hub's in guest mode.</p>
+            <div id="lists-all"></div>
+            <form id="lists-form" class="lists-form">
+              <label for="lists-text">Add to a list</label>
+              <div class="lists-add-row">
+                <input id="lists-text" maxlength="80" autocomplete="off" placeholder="Milk">
+                <button id="lists-add" type="submit">Add</button>
+              </div>
+              <label id="lists-which-label" for="lists-which" hidden>Which list</label>
+              <select id="lists-which" hidden></select>
+            </form>
+            <p id="lists-status" class="small" aria-live="polite"></p>
+          </div>
+        </section>
 
         <section id="here-card" class="card" aria-labelledby="here-heading" hidden>
           <h2 id="here-heading" class="card-label">Weather where you are</h2>
           <div id="here-body" aria-live="polite"></div>
-        </section>
-
-        <section id="board-card" class="card" aria-labelledby="board-heading" hidden>
-          <h2 id="board-heading" class="card-label">Any station's board</h2>
-          <form id="board-form" class="board-form">
-            <label for="board-station" class="small">Station code or one of your names</label>
-            <input id="board-station" class="board-input" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <button id="board-go" type="submit">Show</button>
-          </form>
-          <div id="board-names" class="board-names"></div>
-          <p id="board-status" class="small" aria-live="polite"></p>
-          <div id="board-shown" class="board-screen" hidden>
-            <div class="board-head"><span id="board-title" class="board-title"></span><span id="board-made" class="board-made"></span></div>
-            <ol id="board-lines" class="board-lines"></ol>
-            <div id="board-notes"></div>
-          </div>
         </section>
 
         <section id="calendar-card" class="card" aria-labelledby="calendar-heading" hidden>
@@ -202,14 +175,6 @@
           <p id="playtime-last" class="small"></p>
           <ul id="playtime-list" class="playtime-list"></ul>
           <p id="playtime-note" class="small"></p>
-        </section>
-
-        <section id="commute-card" class="card" aria-labelledby="commute-heading" hidden>
-          <h2 id="commute-heading" class="card-label">Commute this month</h2>
-          <p id="commute-late" class="big-time">-</p>
-          <p id="commute-summary" class="small"></p>
-          <ul id="commute-list" class="commute-list"></ul>
-          <p id="commute-note" class="small"></p>
         </section>
 
         <section id="wrapped-card" class="card" aria-labelledby="wrapped-heading" hidden>
@@ -357,129 +322,6 @@
           <h3 id="deckbuilder-runs-heading" class="card-label" hidden>Recent runs</h3>
           <ul id="deckbuilder-runs" class="reminders"></ul>
           <p id="deckbuilder-status" class="small" aria-live="polite"></p>
-        </section>
-
-        <section id="txc-card" class="card" aria-labelledby="txc-heading" hidden>
-          <h2 id="txc-heading" class="card-label">Any train</h2>
-          <form id="txc-form" class="txc-form">
-            <label for="txc-from">From (a station's name or code)</label>
-            <input id="txc-from" maxlength="60" autocomplete="off" spellcheck="false">
-            <div class="txc-row">
-              <label for="txc-at">Leaving at</label>
-              <input id="txc-at" type="time" step="60">
-              <label class="txc-check"><input id="txc-tomorrow" type="checkbox"> Tomorrow</label>
-            </div>
-            <label for="txc-to">Getting off at (optional)</label>
-            <input id="txc-to" maxlength="60" autocomplete="off" spellcheck="false">
-            <div class="txc-buttons">
-              <button type="submit">Show the train</button>
-              <button id="txc-wall" type="button">On the wall</button>
-            </div>
-          </form>
-          <p id="txc-status" class="small" aria-live="polite"></p>
-          <div id="txc-run" hidden>
-            <h3 id="txc-title" class="txc-title"></h3>
-            <p id="txc-sub" class="small"></p>
-            <p id="txc-where" class="txc-where"></p>
-            <ol id="txc-stops" class="txc-stops"></ol>
-            <p id="txc-weather" class="small"></p>
-            <p id="txc-reasons" class="small"></p>
-            <p id="txc-credit" class="small txc-credit"></p>
-          </div>
-        </section>
-
-        <section id="jny-card" class="card" aria-labelledby="jny-heading" hidden>
-          <h2 id="jny-heading" class="card-label">From A to B</h2>
-          <form id="jny-form" class="jny-form">
-            <label for="jny-from">From (a station's name or code)</label>
-            <input id="jny-from" maxlength="60" autocomplete="off" spellcheck="false">
-            <label for="jny-to">To</label>
-            <input id="jny-to" maxlength="60" autocomplete="off" spellcheck="false">
-            <div class="jny-row">
-              <select id="jny-mode" aria-label="Leaving after or arriving by">
-                <option value="leave">Leaving after</option>
-                <option value="arrive">Arriving by</option>
-              </select>
-              <input id="jny-time" type="time" step="60" aria-label="Time">
-              <label class="jny-check"><input id="jny-tomorrow" type="checkbox"> Tomorrow</label>
-            </div>
-            <div class="jny-row">
-              <label for="jny-change">Minutes to change trains</label>
-              <input id="jny-change" class="jny-minutes" type="number" min="1" max="30" step="1" inputmode="numeric">
-            </div>
-            <div class="jny-buttons">
-              <button type="submit">Find journeys</button>
-              <button id="jny-wall" type="button">On the wall</button>
-              <button id="jny-diagram" type="button" hidden>On the diagram</button>
-            </div>
-          </form>
-          <p id="jny-status" class="small" aria-live="polite"></p>
-          <div id="jny-found" hidden>
-            <p id="jny-head" class="jny-head"></p>
-            <p id="jny-disruption" class="small jny-disruption"></p>
-            <p id="jny-empty" class="small"></p>
-            <div id="jny-options" class="jny-options"></div>
-            <p class="small">Tap a stop to see what else calls there soon.</p>
-            <p id="jny-searched" class="small"></p>
-            <p id="jny-misses" class="small"></p>
-            <p id="jny-credit" class="small jny-credit"></p>
-          </div>
-          <div id="jny-chain" class="jny-chain" hidden>
-            <h3 class="jny-title">Your chain</h3>
-            <ol id="jny-chain-list" class="jny-chain-list"></ol>
-            <ol id="jny-run" class="jny-run"></ol>
-            <button id="jny-chain-clear" type="button">Start again</button>
-          </div>
-          <div id="jny-soon" class="jny-soon" hidden>
-            <h3 id="jny-soon-title" class="jny-title"></h3>
-            <p id="jny-soon-note" class="small"></p>
-            <ol id="jny-soon-list" class="jny-soon-list"></ol>
-            <button id="jny-soon-close" type="button">Close</button>
-          </div>
-        </section>
-
-        <section id="tsh-card" class="card" aria-labelledby="tsh-heading" hidden>
-          <h2 id="tsh-heading" class="card-label">Share my train</h2>
-          <p class="small">Sends someone Realtime Trains' own page for the train you're on, so they can see when you get in. Nothing else leaves the hub.</p>
-          <button id="tsh-share" type="button" class="tsh-main">Share my train</button>
-          <p id="tsh-status" class="small" aria-live="polite"></p>
-          <div id="tsh-ready" hidden>
-            <p id="tsh-train" class="tsh-train"></p>
-            <p id="tsh-note" class="small"></p>
-            <label for="tsh-url" class="small">The link</label>
-            <input id="tsh-url" class="tsh-url" readonly spellcheck="false">
-            <div class="tsh-buttons">
-              <button id="tsh-again" type="button">Share</button>
-              <button id="tsh-copy" type="button">Copy link</button>
-              <a id="tsh-open" class="tsh-open" target="_blank" rel="noopener noreferrer">Open</a>
-            </div>
-            <p id="tsh-credit" class="small tsh-credit"></p>
-          </div>
-        </section>
-
-        <section id="lpl-card" class="card" aria-labelledby="lpl-heading" hidden>
-          <h2 id="lpl-heading" class="card-label">When do I need to leave?</h2>
-          <form id="lpl-form" class="lpl-form">
-            <label for="lpl-place">Where</label>
-            <select id="lpl-place"></select>
-            <div class="lpl-row">
-              <label for="lpl-time">Be there by</label>
-              <input id="lpl-time" type="time" step="60" value="09:00">
-              <label class="lpl-check"><input id="lpl-tomorrow" type="checkbox"> Tomorrow</label>
-            </div>
-            <button type="submit">Work it out</button>
-          </form>
-          <p id="lpl-status" class="small" aria-live="polite"></p>
-          <div id="lpl-found" hidden>
-            <p id="lpl-head" class="lpl-head"></p>
-            <ol id="lpl-steps" class="lpl-steps"></ol>
-            <p id="lpl-nudge" class="small"></p>
-            <button id="lpl-set" type="button" hidden></button>
-            <p id="lpl-note" class="small"></p>
-            <p id="lpl-credit" class="small"></p>
-          </div>
-          <p id="lpl-usual" class="small"></p>
-          <ul id="lpl-chosen" class="lpl-chosen"></ul>
         </section>
 
         <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
@@ -898,6 +740,202 @@
         <p id="logout-status" class="small" aria-live="polite"></p>
       </div>
 
+      <div id="page-travel" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Travel</h1>
+        </header>
+        <div id="segments-travel" class="segments" role="group" aria-label="Travel" hidden></div>
+        <div id="view-travel-now" class="stack view" hidden>
+          <section id="train-card" class="stack" aria-labelledby="train-heading" hidden>
+            <div class="card">
+              <div class="card-top">
+                <h2 id="train-heading" class="card-label">Next train</h2>
+                <span id="train-state" class="pill"></span>
+              </div>
+              <div class="train-next">
+                <p id="train-time" class="big-time">-</p>
+                <p id="train-to" class="train-to"></p>
+              </div>
+              <p id="train-change" class="train-change" hidden></p>
+              <p id="train-tram" class="small" hidden></p>
+              <p id="leave-line" class="small leave-line" aria-live="polite" hidden></p>
+              <button id="leave-go" class="primary" type="button" hidden>On my way</button>
+            </div>
+            <div id="train-later" hidden>
+              <h2 class="quiet-label">Later</h2>
+              <ol id="train-later-list" class="rows"></ol>
+            </div>
+          </section>
+
+          <section id="tsh-card" class="card" aria-labelledby="tsh-heading" hidden>
+            <h2 id="tsh-heading" class="card-label">Share my train</h2>
+            <p class="small">Sends someone Realtime Trains' own page for the train you're on, so they can see when you get in. Nothing else leaves the hub.</p>
+            <button id="tsh-share" type="button" class="tsh-main">Share my train</button>
+            <p id="tsh-status" class="small" aria-live="polite"></p>
+            <div id="tsh-ready" hidden>
+              <p id="tsh-train" class="tsh-train"></p>
+              <p id="tsh-note" class="small"></p>
+              <label for="tsh-url" class="small">The link</label>
+              <input id="tsh-url" class="tsh-url" readonly spellcheck="false">
+              <div class="tsh-buttons">
+                <button id="tsh-again" type="button">Share</button>
+                <button id="tsh-copy" type="button">Copy link</button>
+                <a id="tsh-open" class="tsh-open" target="_blank" rel="noopener noreferrer">Open</a>
+              </div>
+              <p id="tsh-credit" class="small tsh-credit"></p>
+            </div>
+          </section>
+        </div>
+        <div id="view-travel-boards" class="stack view" hidden>
+          <section id="board-card" class="stack" aria-labelledby="board-heading" hidden>
+            <h2 id="board-heading" class="quiet-label">Any station's board</h2>
+            <div class="pick-row">
+              <button id="board-names" class="pick" type="button" aria-haspopup="dialog" hidden>Your stations</button>
+              <button id="board-search" class="board-search" type="button" aria-haspopup="dialog" aria-label="Find another station"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button>
+            </div>
+            <p id="board-status" class="small" aria-live="polite"></p>
+            <div id="board-shown" class="stack" hidden>
+              <p class="small"><strong id="board-title"></strong> <span id="board-made"></span></p>
+              <div class="rows">
+                <ol id="board-lines" class="rows-in"></ol>
+                <button id="board-all" class="see-all" type="button" hidden></button>
+              </div>
+              <details id="board-notices" class="fold" hidden>
+                <summary><span class="fold-words"><span id="board-notices-count" class="fold-name"></span><span id="board-notices-first" class="fold-sub"></span></span></summary>
+                <div id="board-notes"></div>
+              </details>
+            </div>
+            <dialog id="board-sheet" class="sheet" aria-labelledby="board-sheet-title">
+              <div class="sheet-top">
+                <h2 id="board-sheet-title">Another station</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <form id="board-form">
+                <label for="board-station">Station code or one of your names</label>
+                <input id="board-station" class="board-input" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <p id="board-form-status" class="small" aria-live="polite"></p>
+                <button id="board-go" class="primary" type="submit">Show the board</button>
+              </form>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-travel-plan" class="stack view" hidden>
+          <section id="txc-card" class="card" aria-labelledby="txc-heading" hidden>
+            <h2 id="txc-heading" class="card-label">Any train</h2>
+            <form id="txc-form" class="txc-form">
+              <label for="txc-from">From (a station's name or code)</label>
+              <input id="txc-from" maxlength="60" autocomplete="off" spellcheck="false">
+              <div class="txc-row">
+                <label for="txc-at">Leaving at</label>
+                <input id="txc-at" type="time" step="60">
+                <label class="txc-check"><input id="txc-tomorrow" type="checkbox"> Tomorrow</label>
+              </div>
+              <label for="txc-to">Getting off at (optional)</label>
+              <input id="txc-to" maxlength="60" autocomplete="off" spellcheck="false">
+              <div class="txc-buttons">
+                <button type="submit">Show the train</button>
+                <button id="txc-wall" type="button">On the wall</button>
+              </div>
+            </form>
+            <p id="txc-status" class="small" aria-live="polite"></p>
+            <div id="txc-run" hidden>
+              <h3 id="txc-title" class="txc-title"></h3>
+              <p id="txc-sub" class="small"></p>
+              <p id="txc-where" class="txc-where"></p>
+              <ol id="txc-stops" class="txc-stops"></ol>
+              <p id="txc-weather" class="small"></p>
+              <p id="txc-reasons" class="small"></p>
+              <p id="txc-credit" class="small txc-credit"></p>
+            </div>
+          </section>
+
+          <section id="jny-card" class="card" aria-labelledby="jny-heading" hidden>
+            <h2 id="jny-heading" class="card-label">From A to B</h2>
+            <form id="jny-form" class="jny-form">
+              <label for="jny-from">From (a station's name or code)</label>
+              <input id="jny-from" maxlength="60" autocomplete="off" spellcheck="false">
+              <label for="jny-to">To</label>
+              <input id="jny-to" maxlength="60" autocomplete="off" spellcheck="false">
+              <div class="jny-row">
+                <select id="jny-mode" aria-label="Leaving after or arriving by">
+                  <option value="leave">Leaving after</option>
+                  <option value="arrive">Arriving by</option>
+                </select>
+                <input id="jny-time" type="time" step="60" aria-label="Time">
+                <label class="jny-check"><input id="jny-tomorrow" type="checkbox"> Tomorrow</label>
+              </div>
+              <div class="jny-row">
+                <label for="jny-change">Minutes to change trains</label>
+                <input id="jny-change" class="jny-minutes" type="number" min="1" max="30" step="1" inputmode="numeric">
+              </div>
+              <div class="jny-buttons">
+                <button type="submit">Find journeys</button>
+                <button id="jny-wall" type="button">On the wall</button>
+                <button id="jny-diagram" type="button" hidden>On the diagram</button>
+              </div>
+            </form>
+            <p id="jny-status" class="small" aria-live="polite"></p>
+            <div id="jny-found" hidden>
+              <p id="jny-head" class="jny-head"></p>
+              <p id="jny-disruption" class="small jny-disruption"></p>
+              <p id="jny-empty" class="small"></p>
+              <div id="jny-options" class="jny-options"></div>
+              <p class="small">Tap a stop to see what else calls there soon.</p>
+              <p id="jny-searched" class="small"></p>
+              <p id="jny-misses" class="small"></p>
+              <p id="jny-credit" class="small jny-credit"></p>
+            </div>
+            <div id="jny-chain" class="jny-chain" hidden>
+              <h3 class="jny-title">Your chain</h3>
+              <ol id="jny-chain-list" class="jny-chain-list"></ol>
+              <ol id="jny-run" class="jny-run"></ol>
+              <button id="jny-chain-clear" type="button">Start again</button>
+            </div>
+            <div id="jny-soon" class="jny-soon" hidden>
+              <h3 id="jny-soon-title" class="jny-title"></h3>
+              <p id="jny-soon-note" class="small"></p>
+              <ol id="jny-soon-list" class="jny-soon-list"></ol>
+              <button id="jny-soon-close" type="button">Close</button>
+            </div>
+          </section>
+
+          <section id="lpl-card" class="card" aria-labelledby="lpl-heading" hidden>
+            <h2 id="lpl-heading" class="card-label">When do I need to leave?</h2>
+            <form id="lpl-form" class="lpl-form">
+              <label for="lpl-place">Where</label>
+              <select id="lpl-place"></select>
+              <div class="lpl-row">
+                <label for="lpl-time">Be there by</label>
+                <input id="lpl-time" type="time" step="60" value="09:00">
+                <label class="lpl-check"><input id="lpl-tomorrow" type="checkbox"> Tomorrow</label>
+              </div>
+              <button type="submit">Work it out</button>
+            </form>
+            <p id="lpl-status" class="small" aria-live="polite"></p>
+            <div id="lpl-found" hidden>
+              <p id="lpl-head" class="lpl-head"></p>
+              <ol id="lpl-steps" class="lpl-steps"></ol>
+              <p id="lpl-nudge" class="small"></p>
+              <button id="lpl-set" type="button" hidden></button>
+              <p id="lpl-note" class="small"></p>
+              <p id="lpl-credit" class="small"></p>
+            </div>
+            <p id="lpl-usual" class="small"></p>
+            <ul id="lpl-chosen" class="lpl-chosen"></ul>
+          </section>
+        </div>
+        <div id="view-travel-stats" class="stack view" hidden>
+          <section id="commute-card" class="card" aria-labelledby="commute-heading" hidden>
+            <h2 id="commute-heading" class="card-label">Commute this month</h2>
+            <p id="commute-late" class="big-time">-</p>
+            <p id="commute-summary" class="small"></p>
+            <ul id="commute-list" class="commute-list"></ul>
+            <p id="commute-note" class="small"></p>
+          </section>
+        </div>
+      </div>
+
       <div id="page-deals" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
@@ -1040,6 +1078,14 @@
           <div id="notebook-timeline" class="nb-timeline"></div>
         </div>
       </div>
+
+      <dialog id="pick-sheet" class="sheet" aria-labelledby="pick-title">
+        <div class="sheet-top">
+          <h2 id="pick-title"></h2>
+          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <div id="pick-options" class="options"></div>
+      </dialog>
 
       <dialog id="note-dialog" aria-labelledby="note-heading">
         <div id="brain" hidden>

@@ -157,12 +157,16 @@ class PageWindow extends PageTarget {
 }
 
 /**
- * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, login?: boolean }} [options]
+ * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, history?: { state: unknown, hash: string }[], login?: boolean }} [options]
  */
 export async function openPage(options = {}) {
   mock.timers.reset();
   mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: startedAt });
-  const view = new PageWindow(options.hash ?? "");
+  const view = new PageWindow(options.hash ?? options.history?.at(-1)?.hash ?? "");
+  if (options.history !== undefined) {
+    view.history.entries = options.history;
+    view.history.at = options.history.length - 1;
+  }
   const page = new PageDocument(html, view);
   /** @type {Ask[]} */
   const asks = [];
@@ -242,15 +246,14 @@ export async function openPage(options = {}) {
       await settle();
     },
     reachable(/** @type {PageElement} */ one) {
-      const tab = one.closest(".tab");
-      if (tab === null) return shown(one);
-      const was = tab.attributes.has("hidden");
-      tab.toggleAttribute("hidden", false);
+      const away = [one.closest(".tab"), one.closest(".view")].flatMap((box) => (box !== null && box.hasAttribute("hidden") ? [box] : []));
+      for (const box of away) box.toggleAttribute("hidden", false);
       const is = shown(one);
-      tab.toggleAttribute("hidden", was);
+      for (const box of away) box.toggleAttribute("hidden", true);
       return is;
     },
-    async open(/** @type {string} */ id) {
+    async open(/** @type {string} */ where) {
+      const [id, view] = where.split("/");
       const button = page.getElementById(`tab-button-${id}`);
       if (button !== null) button.click();
       else {
@@ -261,6 +264,36 @@ export async function openPage(options = {}) {
         tile.click();
       }
       await pass(5);
+      if (view === undefined) return;
+      const segment = page.querySelector(`#segments-${id} [data-view="${view}"]`);
+      if (segment !== null) segment.click();
+      else if (page.getElementById(`view-${id}-${view}`)?.hasAttribute("hidden") !== false) throw new Error(`no way to ${where}`);
+      await settle();
+    },
+    async tour(/** @type {(where: string) => unknown} */ visit) {
+      const look = async (/** @type {string} */ id) => {
+        const box = page.getElementById(`segments-${id}`);
+        const segments = box === null || !shown(box) ? [] : box.children.map((one) => one.dataset.view);
+        if (segments.length === 0) await visit(id);
+        for (const view of segments) {
+          page.querySelector(`#segments-${id} [data-view="${view}"]`)?.click();
+          await settle();
+          await visit(`${id}/${view}`);
+        }
+      };
+      for (const tab of page.querySelectorAll(".tabs [data-tab]").map((one) => one.dataset.tab ?? "")) {
+        page.getElementById(`tab-button-${tab}`)?.click();
+        await pass(5);
+        await look(tab);
+        const here = page.querySelector(`#page-${tab}`);
+        for (const id of (here?.querySelectorAll("[data-page]") ?? []).map((one) => one.dataset.page ?? "")) {
+          page.getElementById(`tab-button-${tab}`)?.click();
+          await pass(5);
+          here?.querySelector(`[data-page="${id}"]`)?.click();
+          await pass(5);
+          await look(id);
+        }
+      }
     },
     async back() {
       view.history.back();

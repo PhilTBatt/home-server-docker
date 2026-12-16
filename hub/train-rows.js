@@ -1,0 +1,68 @@
+// @ts-check
+
+/**
+ * @typedef {{ leaves: string, expected: string, cancelled: boolean, platform: string | null }} Leg
+ * @typedef {{ time: string, where: string, change: string | null, state: string, late: boolean }} TrainRow
+ */
+
+const clock = /^\d\d:\d\d$/;
+export const mostLater = 4;
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @param {unknown} due
+ * @param {unknown} expected
+ * @returns {string | null}
+ */
+function comes(due, expected) {
+  if (typeof expected === "string" && clock.test(expected)) return expected;
+  return typeof due === "string" && clock.test(due) ? due : null;
+}
+
+/**
+ * @param {Leg} leg
+ * @returns {{ text: string, late: boolean }}
+ */
+export function trainStateText(leg) {
+  if (leg.cancelled) return { text: "Cancelled", late: true };
+  if (leg.expected === "On time") return { text: "On time", late: false };
+  if (clock.test(leg.expected)) return { text: `Expected ${leg.expected}`, late: true };
+  return { text: leg.expected, late: true };
+}
+
+/**
+ * @param {unknown} via
+ * @param {unknown} leg
+ * @returns {string | null}
+ */
+export function changeLine(via, leg) {
+  if (typeof via !== "string" || via === "" || !isObject(leg) || leg.cancelled === true || !("best" in leg)) return null;
+  const tight = !isObject(leg.best) && isObject(leg.tight);
+  const next = isObject(leg.best) ? leg.best : isObject(leg.tight) ? leg.tight : null;
+  if (next === null) return `Change at ${via}: no train on the board yet`;
+  const arrives = comes(leg.arrives, leg.arrivesExpected);
+  const leaves = comes(next.leaves, next.expected);
+  if (arrives === null || leaves === null) return null;
+  const platform = typeof next.platform === "string" ? `, platform ${next.platform}` : "";
+  const minutes = typeof next.change === "number" && Number.isInteger(next.change) ? ` (${next.change} min${tight ? ", tight" : ""})` : "";
+  return `Change at ${via}: ${arrives} to ${leaves}${platform}${minutes}`;
+}
+
+/**
+ * @param {unknown} via
+ * @param {Leg[]} legs
+ * @returns {TrainRow[]}
+ */
+export function laterTrains(via, legs) {
+  return legs.slice(1, 1 + mostLater).map((leg) => {
+    const state = trainStateText(leg);
+    return { time: leg.leaves, where: leg.platform === null ? "No platform yet" : `Platform ${leg.platform}`, change: changeLine(via, leg), state: state.text, late: state.late };
+  });
+}

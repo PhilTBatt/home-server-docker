@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { tabIds } from "./sections.js";
+import { pages, tabIds } from "./sections.js";
 
 const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -118,4 +118,26 @@ test("a section's back button and its tile are at least 44px each way", () => {
   const back = ruleOf(".page-back");
   assert.ok(pxOf(back, "width") >= least && pxOf(back, "height") >= least);
   assert.ok(pxOf(ruleOf(".section-tile"), "min-height") >= least);
+});
+
+test("the shared parts are big enough to tap: a view's segment even with four at 360px wide, a dropdown and its options, See all, a folded section, a sheet's close button and the main button", () => {
+  const box = ruleOf(".segments");
+  const inside = 360 - 2 * 16 - 2 * pxOf(box, "padding") - 2 - 3 * pxOf(box, "gap");
+  assert.ok(Math.max(...pages.map((page) => page.views.length)) <= 4, "with five or more the page needs rows instead");
+  assert.ok(inside / 4 >= least);
+  assert.ok(pxOf(ruleOf(".segment"), "height") >= least);
+  for (const name of [".pick", ".option", ".see-all", ".fold > summary", ".primary"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
+  assert.equal(valueOf(ruleOf(".sheet-close"), "flex"), "0 0 44px");
+  for (const tag of html.match(/<button class="sheet-close[^>]*>/g) ?? []) assert.match(tag, /class="sheet-close round" type="button" aria-label="Close"/);
+  assert.equal(html.match(/<dialog [^>]*class="sheet"/g)?.length, html.match(/class="sheet-close /g)?.length);
+});
+
+test("nothing on the page moves for someone who's asked their phone for less motion", () => {
+  const moving = /(?:^|[;{\s])(?:animation|transition)(?:-[a-z]+)?\s*:/;
+  for (const name of ["style.css", "board-card.css"]) {
+    const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    const still = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{\n[^]*?\n\}\n/g, "");
+    assert.doesNotMatch(still, moving, name);
+  }
+  assert.match(style, moving);
 });

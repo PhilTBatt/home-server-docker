@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { wiringProblems } from "./card-wiring.js";
 import { boardError, isStationBoard, namesFrom, phoneBoard, stationAsked } from "./board-card.js";
 
 const fixture = {"station":"GGG","name":"Gamma","at":"2026-11-22T07:50:12.000Z","departures":[{"due":"08:14","expected":"On time","platform":"16","destination":"Delta","via":"via Epsilon","operator":"Made Up Rail","cancelled":false,"reason":null},{"due":"08:20","expected":"08:31","platform":null,"destination":"Zeta & Eta","via":null,"operator":null,"cancelled":false,"reason":"a fault"},{"due":"08:25","expected":"Cancelled","platform":null,"destination":"Theta","via":null,"operator":null,"cancelled":true,"reason":"a shortage of staff"},{"due":"08:30","expected":"On time","platform":"2","destination":null,"via":null,"operator":null,"cancelled":false,"reason":null}],"buses":2,"messages":["Disruption between Gamma & Delta."],"platforms":true};
@@ -42,13 +43,14 @@ test("what's typed is a code or a plain name, checked as the hub checks it, and 
 
 test("the card is on the phone page, shown only with stationBoards in the features, draws words only as text, and its board- classes clash with nothing", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(html, /<section id="board-card" class="card" aria-labelledby="board-heading" hidden>/);
+  assert.match(html, /<section id="board-card" class="stack" aria-labelledby="board-heading" hidden>/);
   assert.match(html, /<link rel="stylesheet" href="board-card.css">/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /showBoardCard\(features\.stationBoards === true\);/);
+  assert.match(app, /showBoardCard\(features\.stationBoards === true, sheets\);/);
   const js = readFileSync(new URL("./board-card.js", import.meta.url), "utf8");
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(js, /encodeURIComponent\(station\)/);
+  assert.deepEqual(wiringProblems("board-card", "stationBoards", "loadBoardNames"), []);
   const others = ["style.css", "wall.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.board-/);
   const css = readFileSync(new URL("./board-card.css", import.meta.url), "utf8");

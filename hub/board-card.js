@@ -1,6 +1,8 @@
 // @ts-check
+import { createSeeAll } from "./see-all.js";
 
 /**
+ * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
  * @typedef {{ due: string, expected: string, platform: string | null, destination: string | null, via: string | null, operator: string | null, cancelled: boolean, reason: string | null }} StationDeparture
  * @typedef {{ station: string, name: string, at: string, departures: StationDeparture[], buses: number, messages: string[], platforms: boolean | null }} StationBoardReply
  * @typedef {{ time: string, destination: string, platform: string, status: string, late: boolean, reason: string }} PhoneBoardLine
@@ -109,8 +111,17 @@ export function boardError(reply, status) {
   return `The hub answered ${status}.`;
 }
 
+export const linesFirst = 5;
 let wired = false;
 let busy = false;
+/** @type {string[]} */
+let names = [];
+/** @type {PhoneBoard | null} */
+let board = null;
+/** @type {string | null} */
+let asked = null;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
 
 /**
  * @param {string} id
@@ -142,24 +153,32 @@ function made(tag, text, name) {
   return element;
 }
 
-/**
- * @param {PhoneBoard} board
- */
-function draw(board) {
+function draw() {
+  if (board === null || seeAll === null) return;
   part("board-title").textContent = board.title;
   part("board-made").textContent = board.made;
   part("board-lines").replaceChildren(
-    ...board.lines.map((line) => {
-      const item = document.createElement("li");
-      item.className = line.late ? "board-line board-late" : "board-line";
-      item.append(made("span", line.time, "board-time"), made("span", line.destination, "board-where"), made("span", line.platform, "board-plat"), made("span", line.status, "board-status-word"));
-      if (line.reason !== "") item.append(made("span", line.reason, "board-reason"));
+    ...seeAll.shown(board.lines).map((line) => {
+      const item = made("li", "", "row");
+      const words = made("span", "", "row-words");
+      words.append(made("span", line.destination, "row-name"), made("span", line.platform === "" ? "No platform yet" : `Platform ${line.platform}`, "row-sub"));
+      if (line.reason !== "") words.append(made("span", line.reason, "row-sub"));
+      item.append(made("span", line.time, "row-time"), words, made("span", line.status, line.late ? "pill late" : "pill"));
       return item;
     }),
-    ...(board.empty === null ? [] : [made("li", board.empty, "board-line board-none")]),
+    ...(board.empty === null ? [] : [made("li", board.empty, "row")]),
   );
-  part("board-notes").replaceChildren(...board.notes.map((note) => made("p", note, "small board-note")));
+  part("board-notices").hidden = board.notes.length === 0;
+  part("board-notices-count").textContent = board.notes.length === 1 ? "1 notice" : `${board.notes.length} notices`;
+  part("board-notices-first").textContent = board.notes[0] ?? "";
+  part("board-notes").replaceChildren(...board.notes.map((note) => made("p", note, "small")));
   part("board-shown").hidden = false;
+}
+
+function drawNames() {
+  const pick = part("board-names");
+  pick.hidden = names.length === 0;
+  pick.textContent = asked === null ? "Your stations" : (names.find((name) => name.toLowerCase() === asked?.toLowerCase()) ?? "Another station");
 }
 
 /**
@@ -178,7 +197,11 @@ async function loadBoard(station) {
       return;
     }
     say("");
-    draw(phoneBoard(reply));
+    board = phoneBoard(reply);
+    asked = station;
+    seeAll?.fewer();
+    draw();
+    drawNames();
   } catch {
     say("The hub didn't answer.");
   } finally {
@@ -186,37 +209,50 @@ async function loadBoard(station) {
   }
 }
 
-async function loadNames() {
+/**
+ * @returns {Promise<boolean>}
+ */
+export async function loadBoardNames() {
   try {
     const response = await fetch("/api/stations", { cache: "no-store" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (response.status !== 200) return;
-    part("board-names").replaceChildren(
-      ...namesFrom(reply).map((name) => {
-        const button = made("button", name, "board-name");
-        button.setAttribute("type", "button");
-        button.addEventListener("click", () => void loadBoard(name));
-        return button;
-      }),
-    );
+    if (response.status !== 200) return response.status === 404;
+    names = namesFrom(reply);
+    drawNames();
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
 
 /**
  * @param {boolean} on
+ * @param {Sheets} sheets
  */
-export function showBoardCard(on) {
+export function showBoardCard(on, sheets) {
   part("board-card").hidden = !on;
   if (!on || wired) return;
   wired = true;
+  seeAll = createSeeAll(part("board-all"), { most: linesFirst, all: (total) => `See all ${total} departures`, redraw: draw });
+  const sheet = /** @type {HTMLDialogElement} */ (part("board-sheet"));
+  const problem = part("board-form-status");
+  part("board-names").addEventListener("click", () => sheets.pick(part("board-names"), {
+    title: "Your stations",
+    options: names.map((name) => ({ id: name, name })),
+    chosen: names.find((name) => name.toLowerCase() === asked?.toLowerCase()) ?? null,
+    picked: (name) => void loadBoard(name),
+  }));
+  part("board-search").addEventListener("click", () => {
+    problem.textContent = "";
+    sheets.open(sheet, part("board-search"));
+  });
   part("board-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const station = stationAsked(/** @type {HTMLInputElement} */ (part("board-station")).value);
-    if (station === null) return say("Type a station's three-letter code, or one of your names for a station.");
+    problem.textContent = station === null ? "Type a station's three-letter code, or one of your names for a station." : "";
+    if (station === null) return;
+    sheet.close();
     void loadBoard(station);
   });
-  void loadNames();
 }

@@ -173,6 +173,18 @@ test("a projects link waits for the hub's projects, and goes Home with no tile i
   assert.deepEqual(tiles(none), []);
 });
 
+test("opening the app asks for each thing once, and so does opening a page", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.settle();
+  const twice = () => [...new Set(page.asks.map((one) => `${one.method} ${one.path}`).filter((one, at, all) => all.indexOf(one) !== at))];
+  assert.deepEqual(twice(), []);
+  for (const where of ["travel", "deals", "notebook", "more"]) {
+    page.forget();
+    await page.open(where);
+    assert.deepEqual(twice().filter((one) => where === "more" || !/spotify|talk/.test(one)), [], where);
+  }
+});
+
 test("each page asks only for its own cards when it opens and on the 30 second timer, and nothing while the phone's screen is off", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   const anywhere = ["/api/spotify/playing", "/api/talk/status"];
@@ -263,11 +275,9 @@ test("switching one thing off takes its card away and stops what only it asks fo
   const round = async (/** @type {Record<string, boolean>} */ features) => {
     const page = await openPage({ features, replies: pageReplies() });
     const shown = new Set();
-    for (const one of pages) {
-      if (!isTab(one.id) && !tiles(page).includes(one.id)) continue;
-      await page.open(one.id);
+    await page.tour(() => {
       for (const card of Object.keys(cardRules)) if (page.shown(card)) shown.add(card);
-    }
+    });
     return { shown, asked: new Set(page.asks.map((one) => one.path.split("?")[0])) };
   };
   const all = await round(flags);
@@ -290,8 +300,9 @@ test("a card that waits for its first answer shows its line when there isn't one
     const shown = [];
     for (const [card, path] of Object.entries(lines)) {
       const home = pages.find((one) => one.views.some((view) => view.cards.includes(card)));
+      const view = home?.views.find((one) => one.cards.includes(card));
       if (home === undefined || !cardRules[card](featuresOf("most"))) continue;
-      await page.open(home.id);
+      await page.open(home.views.length === 1 ? home.id : `${home.id}/${view?.id}`);
       shown.push({ card, on: page.shown(card), says: /^Couldn't/.test([...page.byId(card).querySelectorAll("p, li")].map((/** @type {any} */ one) => one.textContent).find((/** @type {string} */ text) => text.startsWith("Couldn't")) ?? ""), path });
     }
     return shown;

@@ -32,7 +32,7 @@ import { loadParts, showParts } from "./parts-card.js";
 import { loadParty, showParty } from "./party-card.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
-import { showBoardCard } from "./board-card.js";
+import { loadBoardNames, showBoardCard } from "./board-card.js";
 import { loadDeliveries, showDeliveries } from "./deliveries-card.js";
 import { showTrainExplorer } from "./train-explorer-card.js";
 import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js";
@@ -60,6 +60,8 @@ import { featuresRetry, openRetry } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { createLevels } from "./levels.js";
+import { createSheets } from "./sheets.js";
+import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
 import { cardOn, cardRules, pageOf } from "./sections.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
@@ -623,6 +625,9 @@ const trainCard = byId("train-card");
 const trainTime = byId("train-time");
 const trainTo = byId("train-to");
 const trainState = byId("train-state");
+const trainChange = byId("train-change");
+const trainLater = byId("train-later");
+const trainLaterList = byId("train-later-list");
 const trainTram = byId("train-tram");
 const leaveText = byId("leave-line");
 const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
@@ -711,6 +716,7 @@ const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived });
+const sheets = createSheets(levels);
 const projectsTab = createProjectsTab({ ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures });
 const notebookTab = createNotebookTab();
@@ -773,6 +779,7 @@ function readFeatures() {
 function loginGone() {
   if (dashboard.hidden) return;
   if (noteDialog.open) noteDialog.close();
+  sheets.closeAll();
   showView(false);
   message.textContent = loginGoneText;
 }
@@ -2607,7 +2614,7 @@ function showHome(features) {
   showParty(features.party === true);
   showCanvasCard(features.canvas === true);
   showClaudePages(features.canvasPages === true);
-  showBoardCard(features.stationBoards === true);
+  showBoardCard(features.stationBoards === true, sheets);
   showDeliveries(features.deliveries === true);
   showTrainExplorer(features.trainExplorer === true);
   showTrainJourneys(features.trainJourneys === true);
@@ -2622,9 +2629,9 @@ function showHome(features) {
   wandAsk.hidden = features.talk !== true;
   byId("touch-wall").hidden = features.touch !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
-  levels.refresh();
+  const moved = levels.refresh();
   if (wand.shown) loadWandState();
-  refreshHome();
+  if (!moved) refreshHome();
 }
 
 /** @type {Record<string, { every: number, load: () => unknown, busy?: () => boolean }>} */
@@ -2634,6 +2641,7 @@ const cardLoads = {
   "nfc-card": { every: Number.POSITIVE_INFINITY, load: () => nfcTags.show(true) },
   "mode": { every: 0, load: () => loadMode() },
   "train-card": { every: trainEveryMs, load: () => loadTrain() },
+  "board-card": { every: slowEveryMs, load: () => loadBoardNames() },
   "reminders-card": { every: 0, load: () => Promise.all([knownFeatures?.reminders === true ? loadReminders() : null, knownFeatures?.lists === true ? loadLists() : null]) },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
@@ -2729,25 +2737,14 @@ function isTrainLeg(leg) {
 
 /**
  * @param {unknown} reply
- * @returns {{ to: string, legs: TrainLeg[] } | null}
+ * @returns {{ to: string, via: unknown, legs: TrainLeg[] } | null}
  */
 function trainLegs(reply) {
   if (!isObject(reply) || typeof reply.to !== "string") return null;
-  if (Array.isArray(reply.journeys)) return reply.journeys.every(isTrainLeg) ? { to: reply.to, legs: reply.journeys } : null;
+  if (Array.isArray(reply.journeys)) return reply.journeys.every(isTrainLeg) ? { to: reply.to, via: reply.via, legs: reply.journeys } : null;
   if (!Array.isArray(reply.departures)) return null;
   const legs = reply.departures.map((departure) => (isObject(departure) ? { ...departure, leaves: departure.due } : departure));
-  return legs.every(isTrainLeg) ? { to: reply.to, legs } : null;
-}
-
-/**
- * @param {TrainLeg} leg
- * @returns {{ text: string, late: boolean }}
- */
-function trainStateText(leg) {
-  if (leg.cancelled) return { text: "Cancelled", late: true };
-  if (leg.expected === "On time") return { text: "On time", late: false };
-  if (/^\d\d:\d\d$/.test(leg.expected)) return { text: `Expected ${leg.expected}`, late: true };
-  return { text: leg.expected, late: true };
+  return legs.every(isTrainLeg) ? { to: reply.to, via: null, legs } : null;
 }
 
 async function loadTrain() {
@@ -2756,26 +2753,16 @@ async function loadTrain() {
   if (trainCard.hidden) return;
   loadLeave();
   const got = await fetchReply("/api/trains", "Couldn't load the trains");
+  const read = "text" in got ? null : trainLegs(got.reply);
+  const leg = read?.legs[0];
   trainTram.hidden = true;
-  if ("text" in got) {
+  trainChange.hidden = true;
+  trainLater.hidden = true;
+  if (read === null || leg === undefined) {
     trainTime.textContent = "-";
-    trainTo.textContent = got.text;
+    trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;
     trainState.textContent = "";
-    return;
-  }
-  const read = trainLegs(got.reply);
-  if (read === null) {
-    trainTime.textContent = "-";
-    trainTo.textContent = "Couldn't read the API's reply.";
-    trainState.textContent = "";
-    return;
-  }
-  const leg = read.legs[0];
-  if (leg === undefined) {
-    trainTime.textContent = "-";
-    trainTo.textContent = `No trains to ${read.to} listed right now.`;
-    trainState.textContent = "";
-    return;
+    return "text" in got ? false : undefined;
   }
   const state = trainStateText(leg);
   trainTime.textContent = leg.leaves;
@@ -2785,6 +2772,38 @@ async function loadTrain() {
   const tram = tramLine(leg);
   trainTram.textContent = tram ?? "";
   trainTram.hidden = tram === null;
+  const change = changeLine(read.via, leg);
+  trainChange.textContent = change ?? "";
+  trainChange.hidden = change === null;
+  const later = laterTrains(read.via, read.legs);
+  trainLater.hidden = later.length === 0;
+  trainLaterList.replaceChildren(...later.map(trainRow));
+}
+
+/**
+ * @param {import("./train-rows.js").TrainRow} one
+ * @returns {HTMLLIElement}
+ */
+function trainRow(one) {
+  const item = document.createElement("li");
+  item.className = "row";
+  const time = document.createElement("span");
+  time.className = "row-time";
+  time.textContent = one.time;
+  const words = document.createElement("span");
+  words.className = "row-words";
+  words.append(one.where);
+  if (one.change !== null) {
+    const change = document.createElement("span");
+    change.className = "row-sub";
+    change.textContent = one.change;
+    words.append(change);
+  }
+  const state = document.createElement("span");
+  state.className = one.late ? "pill late" : "pill";
+  state.textContent = one.state;
+  item.append(time, words, state);
+  return item;
 }
 
 async function loadLeave() {

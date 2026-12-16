@@ -1,10 +1,11 @@
 // @ts-check
-import { hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds } from "./sections.js";
+import { hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
 
 /**
  * @typedef {import("./sections.js").Route} Route
  * @typedef {import("./sections.js").Flags} Flags
- * @typedef {"tab" | "down" | "up" | "still"} Move
+ * @typedef {"tab" | "down" | "up" | "view" | "still"} Move
+ * @typedef {{ level: number, close: () => void }} Over
  */
 
 const slowBackMs = 600;
@@ -18,8 +19,12 @@ export function createLevels(deps) {
   /** @type {Route} */
   let now = { page: "home", view: null };
   let level = 0;
-  /** @type {{ tab: Route, then: Route | null, timer: ReturnType<typeof setTimeout> } | null} */
-  let leaving = null;
+  /** @type {Over[]} */
+  const overs = [];
+  /** @type {(() => void)[]} */
+  const steps = [];
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let goingBack = null;
   /** @type {Map<string, number>} */
   const scrolled = new Map();
 
@@ -48,9 +53,89 @@ export function createLevels(deps) {
    */
   const addressOf = (route) => `${location.pathname}${location.search}${hashOf(route, deps.flags() ?? {}, gone)}`;
 
+  const run = () => {
+    while (goingBack === null && steps.length > 0) steps.shift()?.();
+  };
+
+  /** @param {() => void} step */
+  const next = (step) => {
+    steps.push(step);
+    run();
+  };
+
+  const wentBack = () => {
+    if (goingBack !== null) clearTimeout(goingBack);
+    goingBack = null;
+    run();
+  };
+
+  /** @param {number} by */
+  const goBack = (by) => next(() => {
+    goingBack = setTimeout(wentBack, slowBackMs);
+    history.go(-by);
+  });
+
+  /**
+   * @param {Route} route
+   * @param {number} at
+   */
+  const put = (route, at) => {
+    level = at;
+    next(() => history.replaceState({ level: at }, "", addressOf(route)));
+  };
+
+  /**
+   * @param {Route} route
+   * @param {boolean} over
+   */
+  const push = (route, over) => {
+    level += 1;
+    const state = over ? { level, over } : { level };
+    next(() => history.pushState(state, "", addressOf(route)));
+  };
+
+  /**
+   * @param {number} down
+   * @returns {boolean}
+   */
+  const closeOvers = (down) => {
+    let closed = false;
+    for (let last = overs.at(-1); last !== undefined && last.level > down; last = overs.at(-1)) {
+      overs.pop();
+      closed = true;
+      last.close();
+    }
+    return closed;
+  };
+
+  /** @param {import("./sections.js").Page} page */
+  const drawViews = (page) => {
+    if (page.views.length < 2) return;
+    const on = deps.flags();
+    const views = on === null ? [] : viewsOn(page, on, gone);
+    for (const view of page.views) byId(`view-${page.id}-${view.id}`).hidden = view.id !== now.view;
+    const box = byId(`segments-${page.id}`);
+    box.hidden = views.length < 2;
+    const drawn = [...box.children].map((one) => /** @type {HTMLElement} */ (one).dataset.view).join(" ");
+    if (drawn !== views.map((view) => view.id).join(" ")) {
+      box.replaceChildren(...views.map((view) => {
+        const segment = document.createElement("button");
+        segment.type = "button";
+        segment.className = "segment";
+        segment.dataset.view = view.id;
+        segment.textContent = view.name;
+        segment.addEventListener("click", () => toView(view.id));
+        return segment;
+      }));
+    }
+    for (const one of box.children) one.setAttribute("aria-pressed", String(/** @type {HTMLElement} */ (one).dataset.view === now.view));
+  };
+
   const draw = () => {
     for (const page of pages) byId(`page-${page.id}`).hidden = page.id !== now.page;
-    const tab = pageOf(now.page)?.tab ?? "home";
+    const page = pageOf(now.page);
+    if (page !== null) drawViews(page);
+    const tab = page?.tab ?? "home";
     for (const id of tabIds) {
       const button = byId(`tab-button-${id}`);
       if (id === tab) button.setAttribute("aria-current", "page");
@@ -83,36 +168,12 @@ export function createLevels(deps) {
     deps.shown(route, move);
   };
 
-  /**
-   * @param {Route} route
-   * @param {number} at
-   */
-  const put = (route, at) => {
-    level = at;
-    history.replaceState({ level }, "", addressOf(route));
-  };
-
-  const left = () => {
-    if (leaving === null) return;
-    const { tab, then, timer } = leaving;
-    clearTimeout(timer);
-    leaving = null;
-    put(tab, 0);
-    if (then === null) return;
-    level = 1;
-    history.pushState({ level }, "", addressOf(then));
-  };
-
   /** @param {string} id */
   const toTab = (id) => {
     const route = settle({ page: id, view: null });
-    if (leaving !== null) {
-      leaving.tab = route;
-      leaving.then = null;
-    } else if (level > 0) {
-      leaving = { tab: route, then: null, timer: setTimeout(left, slowBackMs) };
-      history.go(-level);
-    } else put(route, 0);
+    closeOvers(0);
+    if (level > 0) goBack(level);
+    put(route, 0);
     show(route, "tab");
   };
 
@@ -120,60 +181,95 @@ export function createLevels(deps) {
   const down = (asked) => {
     const route = settle(asked);
     if (isTab(route.page)) return toTab(route.page);
-    if (leaving !== null) leaving.then = route;
-    else {
-      level += 1;
-      history.pushState({ level }, "", addressOf(route));
-    }
+    push(route, false);
     show(route, "down");
   };
 
+  /** @param {string} id */
+  const toView = (id) => {
+    const route = settle({ page: now.page, view: id });
+    if (route.view === now.view) return;
+    put(route, level);
+    show(route, "view");
+  };
+
   const up = () => {
-    if (level > 0 && leaving === null) history.back();
+    if (level > 0) next(() => history.back());
     else toTab(pageOf(now.page)?.tab ?? "home");
   };
 
+  /** @returns {boolean} */
   const refresh = () => {
     drawTiles();
     const route = settle(now);
-    if (route.page === now.page && route.view === now.view) return;
-    if (route.page !== now.page) return toTab(route.page);
-    if (leaving === null) put(route, level);
-    show(route, "still");
+    if (route.page === now.page && route.view === now.view) {
+      drawViews(/** @type {import("./sections.js").Page} */ (pageOf(now.page)));
+      return false;
+    }
+    if (route.page !== now.page) toTab(route.page);
+    else {
+      put(route, level);
+      show(route, "still");
+    }
+    return true;
   };
 
   window.addEventListener("popstate", () => {
-    if (leaving !== null) return left();
-    const state = /** @type {{ level?: unknown } | null} */ (history.state);
-    if (typeof state?.level !== "number") deps.linked(location.hash);
+    if (goingBack !== null) return wentBack();
+    const state = /** @type {{ level?: unknown, over?: unknown } | null} */ (history.state);
+    const at = typeof state?.level === "number" ? state.level : null;
+    if (at === null) deps.linked(location.hash);
     const route = settle(routeFrom(location.hash));
-    if (typeof state?.level !== "number") {
+    if (at === null) {
+      closeOvers(0);
       put(route, level + 1);
       show(route, "tab");
       return;
     }
+    if (at > level && state?.over === true) return goBack(1);
     const was = level;
-    level = state.level;
-    show(route, level < was ? "up" : "down");
+    level = at;
+    if (closeOvers(at) && route.page === now.page && route.view === now.view) return;
+    show(route, at < was ? "up" : "down");
   });
 
   return {
     down,
     tab: toTab,
+    view: toView,
     up,
     refresh,
     start() {
       const route = settle(routeFrom(location.hash));
-      const state = /** @type {{ level?: unknown } | null} */ (history.state);
-      if (isTab(route.page)) put(route, 0);
-      else if (typeof state?.level === "number" && state.level > 0) level = state.level;
+      const state = /** @type {{ level?: unknown, over?: unknown } | null} */ (history.state);
+      const at = typeof state?.level === "number" ? state.level : 0;
+      if (state?.over === true && at > 0) {
+        goBack(1);
+        level = at - 1;
+      } else if (isTab(route.page)) put(route, 0);
+      else if (at > 0) level = at;
       else {
         put({ page: pageOf(route.page)?.tab ?? "home", view: null }, 0);
-        level = 1;
-        history.pushState({ level }, "", addressOf(route));
+        push(route, false);
       }
       drawTiles();
       show(route, "tab");
+    },
+    /**
+     * @param {() => void} close
+     * @returns {() => void}
+     */
+    over(close) {
+      push(now, true);
+      const one = { level, close };
+      overs.push(one);
+      return () => {
+        if (!overs.includes(one)) return;
+        closeOvers(one.level);
+        overs.pop();
+        goBack(level - one.level + 1);
+        level = one.level - 1;
+      };
     },
     /**
      * @param {string} card

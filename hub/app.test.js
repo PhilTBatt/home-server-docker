@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { loginGoneText, saysLoginGone } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { featuresRetry, featuresRetryMs } from "./open-retry.js";
-import { pages } from "./sections.js";
 import { isDealPageReply } from "./deals-worth.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -106,10 +105,7 @@ test("when the hub comes back, no card on any tab still says it couldn't be reac
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   const said = () => page.page.querySelectorAll("p, li").filter((/** @type {any} */ one) => /^Couldn't/.test(one.textContent) && page.reachable(one)).map((/** @type {any} */ one) => `${one.id || one.parentElement.id}: ${one.textContent}`);
   const round = async () => {
-    for (const one of pages) {
-      await page.open(one.id);
-      await page.pass(6 * 60_000, 10_000);
-    }
+    await page.tour(() => page.pass(6 * 60_000, 10_000));
     await page.click("tab-button-home");
     await page.pass(11 * 60_000, 10_000);
   };

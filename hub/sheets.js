@@ -1,0 +1,89 @@
+// @ts-check
+
+/**
+ * @typedef {{ id: string, name: string, note?: string }} Option
+ * @typedef {{ title: string, options: Option[], chosen: string | null, picked: (id: string) => void }} Choice
+ */
+
+const swipeToCloseBy = 60;
+
+/**
+ * @param {{ over: (close: () => void) => () => void }} levels
+ */
+export function createSheets(levels) {
+  const pickSheet = /** @type {HTMLDialogElement} */ (document.getElementById("pick-sheet"));
+  const pickTitle = /** @type {HTMLElement} */ (document.getElementById("pick-title"));
+  const pickOptions = /** @type {HTMLElement} */ (document.getElementById("pick-options"));
+  const sheets = /** @type {HTMLDialogElement[]} */ ([...document.querySelectorAll("dialog.sheet")]);
+
+  /**
+   * @param {HTMLDialogElement} sheet
+   * @param {HTMLElement | null} [from]
+   */
+  const open = (sheet, from = null) => {
+    if (sheet.open) return;
+    sheet.showModal();
+    const closed = levels.over(() => sheet.close());
+    sheet.addEventListener("close", () => {
+      closed();
+      from?.focus();
+    }, { once: true });
+  };
+
+  for (const sheet of sheets) {
+    /** @type {number | null} */
+    let from = null;
+    const top = sheet.querySelector(".sheet-top");
+    sheet.querySelector(".sheet-close")?.addEventListener("click", () => sheet.close());
+    sheet.addEventListener("click", (event) => {
+      if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
+    });
+    top?.addEventListener("pointerdown", (event) => {
+      from = /** @type {PointerEvent} */ (event).clientY;
+    });
+    top?.addEventListener("pointerup", (event) => {
+      const far = from === null ? 0 : /** @type {PointerEvent} */ (event).clientY - from;
+      from = null;
+      if (far >= swipeToCloseBy) sheet.close();
+    });
+    top?.addEventListener("pointercancel", () => {
+      from = null;
+    });
+  }
+
+  return {
+    open,
+    closeAll() {
+      for (const sheet of sheets) sheet.close();
+    },
+    /**
+     * @param {HTMLElement} button
+     * @param {Choice} choice
+     */
+    pick(button, choice) {
+      pickTitle.textContent = choice.title;
+      pickOptions.replaceChildren(...choice.options.map((one) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "option";
+        option.setAttribute("aria-pressed", String(one.id === choice.chosen));
+        const name = document.createElement("span");
+        name.className = "option-name";
+        name.textContent = one.name;
+        option.append(name);
+        if (one.note !== undefined) {
+          const note = document.createElement("span");
+          note.className = "option-note";
+          note.textContent = one.note;
+          option.append(note);
+        }
+        option.addEventListener("click", () => {
+          pickSheet.close();
+          choice.picked(one.id);
+        });
+        return option;
+      }));
+      open(pickSheet, button);
+    },
+  };
+}

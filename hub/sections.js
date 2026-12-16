@@ -80,10 +80,11 @@ export const cardRules = {
 
 /** @type {Page[]} */
 export const pages = [
-  { id: "home", tab: "home", name: "Home", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "nfc-card", "mode", "train-card", "reminders-card", "here-card", "board-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "commute-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "dogs-card", "bins-card", "countdowns-card", "inbox-card", "shared-card", "trackpad-card", "football-card", "deckbuilder-card", "txc-card", "jny-card", "tsh-card", "lpl-card", "party-card", "canvas-card", "parts-card"] }] },
+  { id: "home", tab: "home", name: "Home", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "nfc-card", "mode", "reminders-card", "here-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "dogs-card", "bins-card", "countdowns-card", "inbox-card", "shared-card", "trackpad-card", "football-card", "deckbuilder-card", "party-card", "canvas-card", "parts-card"] }] },
   { id: "media", tab: "media", name: "Media", views: [{ id: "all", name: "Media", cards: ["spotify-card", "downloads-card", "lib-card", "library-card"] }] },
   { id: "wall", tab: "wall", name: "Wall", views: [{ id: "wand", name: "Wand", cards: ["wand-card"] }] },
   { id: "more", tab: "more", name: "More", views: [{ id: "all", name: "More", cards: ["lockdown-card", "doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "home-devices", "home-explorer", "house-map", "room-twin-card", "expiry", "catch-up", "pair-screen", "devices", "image-updates", "privacy", "switches-card"] }] },
+  { id: "travel", tab: "home", name: "Travel", views: [{ id: "now", name: "Now", cards: ["train-card", "tsh-card"] }, { id: "boards", name: "Boards", cards: ["board-card"] }, { id: "plan", name: "Plan", cards: ["txc-card", "jny-card", "lpl-card"] }, { id: "stats", name: "Stats", cards: ["commute-card"] }] },
   { id: "deals", tab: "home", name: "Deals", views: [{ id: "all", name: "Deals", cards: ["deals", "deals-worth", "watchers"] }] },
   { id: "projects", tab: "home", name: "Projects", views: [{ id: "all", name: "Projects", cards: ["projects-card"] }] },
   { id: "notebook", tab: "home", name: "Lab notebook", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
