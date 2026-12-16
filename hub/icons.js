@@ -20,6 +20,7 @@ const drawings = {
   bin: [["path", { d: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14" }]],
   parcel: [["path", { d: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8" }]],
   mic: [["rect", { x: 9, y: 3, width: 6, height: 11, rx: 3 }], ["path", { d: "M5 11a7 7 0 0 0 14 0M12 18v3" }]],
+  clock: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M12 7v5l3 2" }]],
   train: [["rect", { x: 5, y: 3, width: 14, height: 14, rx: 3 }], ["path", { d: "M5 11h14M8 21l2-4M16 21l-2-4" }]],
 };
 

@@ -17,15 +17,29 @@ function isHubEvent(event) {
 }
 
 /**
+ * @typedef {{ rows: { time: string, title: string }[], earlier: number }} TodayView
+ */
+
+export const todayFirst = 6;
+
+/**
  * @param {unknown} reply
  * @param {(at: string) => string} timeOf
- * @returns {string[] | null}
+ * @returns {TodayView | null}
  */
-export function todayLines(reply, timeOf) {
+export function todayRows(reply, timeOf) {
   if (!isObject(reply) || !Array.isArray(reply.events) || !reply.events.every(isHubEvent) || typeof reply.more !== "number") return null;
   /** @type {{ at: string, title: string }[]} */
   const events = reply.events;
-  const lines = [...events].reverse().map((event) => `${timeOf(event.at)} ${event.title}`);
-  if (reply.more > 0) lines.push(`and ${reply.more} earlier`);
-  return lines.length === 0 ? ["Nothing yet today."] : lines;
+  return { rows: [...events].reverse().map((event) => ({ time: timeOf(event.at), title: event.title })), earlier: reply.more };
+}
+
+/**
+ * @param {TodayView} view
+ * @returns {string}
+ */
+export function todayWords(view) {
+  const count = view.rows.length + view.earlier;
+  if (count === 0) return "Nothing yet today.";
+  return `${count} ${count === 1 ? "thing" : "things"} so far today${view.earlier > 0 ? `, the last ${view.rows.length} here` : ""}.`;
 }

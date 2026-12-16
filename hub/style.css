@@ -2966,21 +2966,13 @@ dialog::backdrop {
   color: var(--muted);
 }
 
-.football-standing {
+.bins-tonight {
   margin: 6px 0 0;
   font-size: 1.05rem;
   font-weight: 600;
 }
 
-.football-sub {
-  margin: 14px 0 0;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.football-list {
+.bins-list {
   list-style: none;
   padding: 0;
   margin: 6px 0 0;
@@ -2989,17 +2981,6 @@ dialog::backdrop {
   gap: 6px;
   font-size: 0.85rem;
   overflow-wrap: anywhere;
-}
-
-.football-more {
-  margin-top: 14px;
-}
-
-.football-more summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  min-height: 44px;
-  padding: 12px 0;
 }
 
 .worth-list {
@@ -3449,14 +3430,12 @@ dialog::backdrop {
   display: none;
 }
 
-.daymap-days,
 .daymap-controls {
   display: flex;
   gap: 8px;
   margin: 8px 0;
 }
 
-.daymap-day,
 .daymap-play {
   flex: 1;
   min-height: 44px;
@@ -3469,7 +3448,6 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-.daymap-day-on,
 .daymap-play-on {
   border-color: var(--accent);
   background: rgba(255, 255, 255, 0.06);
@@ -4002,106 +3980,6 @@ dialog::backdrop {
 .parts-buttons button {
   min-width: 44px;
   padding: 0 0.6rem;
-}
-
-.party-actions {
-  display: flex;
-  margin: 8px 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.party-actions > [hidden] {
-  display: none;
-}
-
-.party-actions > button {
-  min-width: 44px;
-}
-
-.party-actions > select {
-  flex: 1 1 10rem;
-}
-
-#party-card select {
-  min-height: 44px;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--panel, #0d1520);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-
-.party-inline {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.party-number {
-  width: 5rem;
-}
-
-.party-count {
-  min-width: 2ch;
-  text-align: center;
-  font-family: var(--mono);
-}
-
-.party-form {
-  display: flex;
-  flex-direction: column;
-  margin-top: 6px;
-}
-
-.party-form > button {
-  align-self: flex-start;
-}
-
-.party-title {
-  margin: 14px 0 4px;
-  font-size: 0.95rem;
-}
-
-.party-list {
-  list-style: none;
-  padding: 0;
-  margin: 6px 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.party-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.9rem;
-}
-
-.party-row-name {
-  flex: 1 1 10rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.party-more {
-  margin-top: 12px;
-}
-
-.party-more summary {
-  min-height: 44px;
-  padding: 10px 0;
-}
-
-#party-night[hidden],
-#party-music-tools[hidden] {
-  display: none;
 }
 
 .cv-list-phone {

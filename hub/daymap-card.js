@@ -51,7 +51,12 @@ function byId(id) {
   return found;
 }
 
-export function createDayMapCard() {
+const dayNames = { today: "Today", yesterday: "Yesterday" };
+
+/**
+ * @param {ReturnType<typeof import("./sheets.js").createSheets>} sheets
+ */
+export function createDayMapCard(sheets) {
   const box = byId("daymap-card");
   const scrub = /** @type {HTMLInputElement} */ (byId("daymap-scrub"));
   /** @type {CardState} */
@@ -174,17 +179,18 @@ export function createDayMapCard() {
     state.play = scrubbedTo(state.page, Number(scrub.value), Date.now());
     run();
   });
-  for (const [id, day] of /** @type {const} */ ([["daymap-today", "today"], ["daymap-yesterday", "yesterday"]])) {
-    byId(id).addEventListener("click", () => {
-      state.day = day;
-      for (const [other, which] of /** @type {const} */ ([["daymap-today", "today"], ["daymap-yesterday", "yesterday"]])) {
-        byId(other).classList.toggle("daymap-day-on", which === day);
-        byId(other).setAttribute("aria-pressed", String(which === day));
-      }
+  const dayPick = byId("daymap-day");
+  dayPick.addEventListener("click", () => sheets.pick(dayPick, {
+    title: "Which day",
+    options: Object.entries(dayNames).map(([id, name]) => ({ id, name })),
+    chosen: state.day,
+    picked: (id) => {
+      state.day = id === "yesterday" ? "yesterday" : "today";
+      dayPick.textContent = dayNames[state.day];
       state.at = 0;
       void load(true);
-    });
-  }
+    },
+  }));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
     else if (state.play?.playing === true) run();
@@ -205,7 +211,8 @@ export function createDayMapCard() {
       reply = await response.json().catch(() => null);
     } catch {
       byId("daymap-doing").textContent = "Couldn't reach the API.";
-      return;
+      state.at = 0;
+      return false;
     }
     if (response.status === 404) {
       state.on = false;

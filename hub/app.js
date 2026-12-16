@@ -13,7 +13,7 @@ import { isMailReply, mailCard, mailTabNote, mailTabWords, mailUnread } from "./
 import { isDealPageReply, worthCard } from "./deals-worth.js";
 import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
-import { todayLines } from "./today.js";
+import { todayFirst, todayRows, todayWords } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
 import { healthFace, newRing, ringColour, ringPicture, worstFirst } from "./ring.js";
@@ -25,11 +25,9 @@ import { loadLists, showListsSection } from "./lists-section.js";
 import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
 import { showTrackpad } from "./trackpad.js";
-import { loadFootball, showFootball } from "./football-card.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { loadParts, showParts } from "./parts-card.js";
-import { loadParty, showParty } from "./party-card.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
 import { loadBoardNames, showBoardCard } from "./board-card.js";
@@ -165,7 +163,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [deckbuilder]
  * @property {boolean} [parts]
  * @property {boolean} [tvs]
- * @property {boolean} [party]
  * @property {boolean} [canvas]
  * @property {boolean} [canvasPages]
  * @property {boolean} [deliveries]
@@ -199,7 +196,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [libraryPhone]
  * @property {boolean} [libraryYoutube]
  * @property {boolean} [libraryWall]
- * @property {boolean} [football]
  * @property {boolean} [bins]
  * @property {boolean} [dealsPage]
  * @property {boolean} [forecastHere]
@@ -629,7 +625,6 @@ const calendarBox = byId("calendar-card");
 const calendarDays = byId("calendar-days");
 const castEveryMs = 300_000;
 const calendarEveryMs = 120_000;
-const dayMapCard = createDayMapCard();
 const mailBox = byId("mail-card");
 const mailAccount = byId("mail-account");
 const mailList = byId("mail-list");
@@ -644,6 +639,7 @@ const hereBox = byId("here-card");
 const hereBody = byId("here-body");
 const hereEveryMs = 5 * 60_000;
 const todayList = byId("today-list");
+const todayStatus = byId("today-status");
 const spotifyCard = byId("spotify-card");
 const spotifyNow = byId("spotify-now");
 const nowPlaying = byId("now-playing");
@@ -706,6 +702,7 @@ const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived });
 const sheets = createSheets(levels);
+const dayMapCard = createDayMapCard(sheets);
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures });
 const notebookTab = createNotebookTab(sheets);
@@ -2648,12 +2645,10 @@ function showHome(features) {
   showInboxFrom();
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
-  showFootball(features.football === true);
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
   notebookTab.show(features.labNotebook === true);
   showParts(features.parts === true, sheets);
-  showParty(features.party === true);
   showCanvasCard(features.canvas === true);
   showClaudePages(features.canvasPages === true);
   showBoardCard(features.stationBoards === true, sheets);
@@ -2717,10 +2712,8 @@ const cardLoads = {
   "countdowns-card": { every: 0, load: () => loadCountdowns() },
   "inbox-card": { every: 0, load: () => loadPhoneInbox() },
   "shared-card": { every: 0, load: () => loadShared() },
-  "football-card": { every: 0, load: () => loadFootball() },
   "deckbuilder-card": { every: 0, load: () => loadDeckbuilder() },
   "parts-card": { every: 0, load: () => loadParts() },
-  "party-card": { every: 0, load: () => loadParty() },
   "canvas-card": { every: 0, load: () => Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null]) },
   "downloads-card": { every: 0, load: () => loadDownloads() },
   "lib-card": { every: 0, load: () => libraryCard.refresh() },
@@ -2898,7 +2891,8 @@ async function loadCommute() {
   try {
     response = await fetch("/api/commute", { cache: "no-store" });
   } catch {
-    return;
+    byId("commute-note").textContent = "Couldn't reach the API.";
+    return false;
   }
   if (response.status === 404) {
     commuteCard.hidden = true;
@@ -2906,7 +2900,10 @@ async function loadCommute() {
   }
   const reply = response.ok ? await response.json().catch(() => null) : null;
   const page = isObject(reply) ? { kind: "commute", ...reply } : null;
-  if (!isCommutePage(page)) return;
+  if (!isCommutePage(page)) {
+    byId("commute-note").textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the commute: the API replied ${response.status}.`;
+    return false;
+  }
   commuteCard.hidden = false;
   const view = commuteShown(page);
   byId("commute-late").textContent = `${view.late} late`;
@@ -2939,7 +2936,8 @@ async function loadPlayTime() {
   try {
     response = await fetch("/api/playtime", { cache: "no-store" });
   } catch {
-    return;
+    byId("playtime-note").textContent = "Couldn't reach the API.";
+    return false;
   }
   if (response.status === 404) {
     playTimeCard.hidden = true;
@@ -2947,7 +2945,10 @@ async function loadPlayTime() {
   }
   const reply = response.ok ? await response.json().catch(() => null) : null;
   const page = isObject(reply) ? { kind: "playtime", ...reply } : null;
-  if (!isPlayTimePage(page)) return;
+  if (!isPlayTimePage(page)) {
+    byId("playtime-note").textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the play time: the API replied ${response.status}.`;
+    return false;
+  }
   playTimeCard.hidden = false;
   const view = playTimeShown(page);
   byId("playtime-total").textContent = view.total;
@@ -3211,14 +3212,32 @@ async function loadHere() {
   );
 }
 
+/** @type {import("./today.js").TodayView | null} */
+let todayView = null;
+const todaySeeAll = createSeeAll(byId("today-all"), { most: todayFirst, all: (total) => `See all ${total}`, redraw: () => drawToday() });
+
+function drawToday() {
+  if (todayView === null) return;
+  todayList.replaceChildren(...todaySeeAll.shown(todayView.rows).map((one) => {
+    const item = wordsIn("li", "row", "");
+    item.append(wordsIn("span", "row-time row-when", one.time), wordsIn("span", "row-words", one.title));
+    return item;
+  }));
+}
+
 async function loadToday() {
   const got = await fetchReply("/api/events/today?most=20", "Couldn't load today");
-  if ("text" in got) {
-    todayList.replaceChildren(listItem(got.text));
-    return;
+  const view = "text" in got ? null : todayRows(got.reply, (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }));
+  if (view === null) {
+    todayStatus.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
+    todayView = null;
+    todayList.replaceChildren();
+    todaySeeAll.shown([]);
+    return false;
   }
-  const lines = todayLines(got.reply, (at) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
-  todayList.replaceChildren(...(lines ?? ["Couldn't read the API's reply."]).map(listItem));
+  todayStatus.textContent = todayWords(view);
+  todayView = view;
+  drawToday();
 }
 
 /**

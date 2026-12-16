@@ -62,8 +62,8 @@ test("the lab notebook's filter chips and its kind and brain choices are at leas
   assert.match(readFileSync(new URL("./notebook-tab.js", import.meta.url), "utf8"), /make\("button", "nb-chip", words\)/);
 });
 
-test("the football table's, the games list's and the Tags card's Write a tag summaries are at least 44px tall", () => {
-  for (const name of ["football-more", "party-more", "nfc-more"]) {
+test("the Tags card's Write a tag summary is at least 44px tall", () => {
+  for (const name of ["nfc-more"]) {
     const rule = ruleOf(`.${name} summary`);
     assert.ok(pxOf(rule, "min-height") >= least, name);
     assert.match(valueOf(rule, "padding"), /^\d+px 0$/, name);

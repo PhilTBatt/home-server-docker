@@ -20,8 +20,8 @@ test("the card's controls are 44px targets, the card starts hidden, and its clas
   assert.match(card, /^<section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>/);
   for (const play of ["rewind", "1", "8", "60"]) assert.match(card, new RegExp(`data-play="${play}"`));
   assert.doesNotMatch(card, /style=/);
-  assert.match(style, /\.daymap-day,\n\.daymap-play \{[^}]*min-height: 44px;/);
+  assert.match(style, /\.daymap-play \{[^}]*min-height: 44px;/);
   assert.match(style, /\.daymap-scrub \{[^}]*min-height: 44px;/);
-  const classes = [...card.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")).filter((name) => name !== "card" && name !== "card-label" && name !== "small");
+  const classes = [...card.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")).filter((name) => name !== "card" && name !== "card-label" && name !== "small" && name !== "pick");
   for (const name of classes) assert.match(name, /^daymap-/, name);
 });

@@ -70,55 +70,6 @@
           <p id="mode-refused" class="small" aria-live="polite" hidden></p>
         </div>
 
-        <section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>
-          <h2 id="daymap-heading" class="card-label">Your day</h2>
-          <div class="daymap-days" role="group" aria-label="Which day">
-            <button type="button" id="daymap-today" class="daymap-day daymap-day-on" aria-pressed="true">Today</button>
-            <button type="button" id="daymap-yesterday" class="daymap-day" aria-pressed="false">Yesterday</button>
-          </div>
-          <p id="daymap-stats" class="daymap-stats"></p>
-          <svg id="daymap-map" class="daymap-map" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-            <g id="daymap-ghost" class="daymap-ghost"></g>
-            <g id="daymap-walk" class="daymap-walk"></g>
-            <g id="daymap-sleepers" class="daymap-sleepers"></g>
-            <g id="daymap-ride" class="daymap-ride"></g>
-            <g id="daymap-stops"></g>
-            <g id="daymap-dot" class="daymap-dot"><circle class="daymap-dot-core" r="12"></circle></g>
-          </svg>
-          <p id="daymap-doing" class="daymap-doing" aria-live="polite"></p>
-          <div id="daymap-where" class="daymap-row"></div>
-          <div id="daymap-did" class="daymap-row daymap-row-doing"></div>
-          <input id="daymap-scrub" class="daymap-scrub" type="range" min="0" max="1440" step="1" value="0" aria-label="Scrub through the day">
-          <div id="daymap-hours" class="daymap-hours" aria-hidden="true"></div>
-          <div class="daymap-controls" role="group" aria-label="Play the day">
-            <button type="button" class="daymap-play" data-play="rewind">Rewind</button>
-            <button type="button" class="daymap-play" data-play="1">1&times;</button>
-            <button type="button" class="daymap-play" data-play="8">8&times;</button>
-            <button type="button" class="daymap-play" data-play="60">60&times;</button>
-          </div>
-          <p id="daymap-note" class="small">1&times; is live. 8&times; plays the whole day in 3 hours, 60&times; in 24 minutes. Kept on the server; nothing while guests are here.</p>
-        </section>
-
-        <section id="today-card" class="card" aria-labelledby="today-heading" hidden>
-          <h2 id="today-heading" class="card-label">Today</h2>
-          <ul id="today-list" class="reminders"></ul>
-        </section>
-
-        <section id="playtime-card" class="card" aria-labelledby="playtime-heading" hidden>
-          <h2 id="playtime-heading" class="card-label">Play time this week</h2>
-          <p id="playtime-total" class="big-time">-</p>
-          <p id="playtime-last" class="small"></p>
-          <ul id="playtime-list" class="playtime-list"></ul>
-          <p id="playtime-note" class="small"></p>
-        </section>
-
-        <section id="wrapped-card" class="card" aria-labelledby="wrapped-heading" hidden>
-          <h2 id="wrapped-heading" class="card-label">Your year</h2>
-          <ul id="wrapped-tiles" class="wrapped-tiles"></ul>
-          <ul id="wrapped-tops" class="wrapped-tops"></ul>
-          <p id="wrapped-note" class="small"></p>
-        </section>
-
         <section id="projector-card" class="card" aria-labelledby="projector-heading" hidden>
           <h2 id="projector-heading" class="card-label">Projector</h2>
           <p id="projector-state" class="small" aria-live="polite">Loading...</p>
@@ -155,109 +106,6 @@
           <p class="small">Swipe left or right for the next or previous page in the same folder as the one on the wall, up to go up a level, down to close the page.</p>
           <div id="trackpad-pad" class="trackpad-pad" aria-label="Swipe here to move the pages on the wall"></div>
           <p id="trackpad-status" class="small" aria-live="polite"></p>
-        </section>
-
-        <section id="football-card" class="card" aria-labelledby="football-heading" hidden>
-          <h2 id="football-heading" class="card-label">Football</h2>
-          <p id="football-team" class="small"></p>
-          <p id="football-standing" class="football-standing"></p>
-          <h3 class="football-sub">Next</h3>
-          <ul id="football-next" class="football-list"></ul>
-          <h3 class="football-sub">Lately</h3>
-          <ul id="football-recent" class="football-list"></ul>
-          <details class="football-more">
-            <summary>The table</summary>
-            <ul id="football-table" class="football-list"></ul>
-          </details>
-          <div class="projector-buttons">
-            <button id="football-watched" type="button">I've watched it</button>
-          </div>
-          <p id="football-status" class="small" aria-live="polite"></p>
-          <p id="football-rule" class="small"></p>
-          <p id="football-note" class="small"></p>
-          <p id="football-credit" class="small"></p>
-        </section>
-
-        <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
-          <h2 id="party-heading" class="card-label">Party mode</h2>
-          <p id="party-summary" class="small">Loading...</p>
-          <div class="party-actions">
-            <label id="party-start-label" for="party-start-guests" class="party-inline">How many in</label>
-            <input id="party-start-guests" class="party-number" type="number" min="0" max="30" step="1" value="0" inputmode="numeric">
-            <button id="party-start" type="button">Start the party</button>
-            <button id="party-end" type="button" hidden>End the party</button>
-          </div>
-          <div id="party-night" hidden>
-            <div class="party-actions">
-              <span class="party-inline">In</span>
-              <button id="party-less" type="button" aria-label="One fewer in">-</button>
-              <span id="party-guests" class="party-count">0</span>
-              <button id="party-more" type="button" aria-label="One more in">+</button>
-            </div>
-            <p id="party-food-now" class="small"></p>
-            <form id="party-food" class="party-form">
-              <label for="party-food-minutes">Food arrives in (minutes)</label>
-              <input id="party-food-minutes" type="number" min="1" max="240" step="1" inputmode="numeric">
-              <div class="projector-buttons">
-                <button type="submit">Start the countdown</button>
-                <button id="party-food-clear" type="button">Clear it</button>
-              </div>
-            </form>
-            <h3 class="party-title">What's being played</h3>
-            <p id="party-playing" class="small"></p>
-            <div class="party-actions">
-              <select id="party-game" aria-label="A game on the list"></select>
-              <button id="party-pick" type="button">Playing this</button>
-              <button id="party-stop" type="button" hidden>Stopped playing</button>
-            </div>
-            <form id="party-other" class="party-form">
-              <label for="party-other-name">Or something not on the list</label>
-              <input id="party-other-name" maxlength="40" autocomplete="off">
-              <button type="submit">Playing this</button>
-            </form>
-            <h3 class="party-title">Tonight</h3>
-            <ul id="party-tonight" class="reminders"></ul>
-            <h3 class="party-title">Bracket</h3>
-            <form id="party-bracket" class="party-form">
-              <label for="party-players">First names, best first, with commas (2 to 8)</label>
-              <input id="party-players" maxlength="200" autocomplete="off">
-              <label for="party-bracket-game">Game</label>
-              <select id="party-bracket-game"></select>
-              <button type="submit">Draw the bracket</button>
-            </form>
-            <ul id="party-matches" class="party-list"></ul>
-            <p id="party-champion" class="small"></p>
-            <button id="party-bracket-clear" class="plain" type="button" hidden>Clear the bracket</button>
-          </div>
-          <h3 class="party-title">Music</h3>
-          <p id="party-music" class="small"></p>
-          <button id="party-skip" type="button" hidden>Vote to skip</button>
-          <div id="party-music-tools">
-            <ul id="party-next" class="reminders"></ul>
-            <form id="party-search" class="party-form">
-              <label for="party-search-words">Add a song to the queue</label>
-              <input id="party-search-words" type="search" maxlength="200" autocomplete="off">
-              <button type="submit">Find</button>
-            </form>
-            <ul id="party-found" class="party-list"></ul>
-            <button id="party-save" class="plain" type="button" hidden>Save tonight's songs as a playlist</button>
-          </div>
-          <details class="party-more">
-            <summary>The games list</summary>
-            <ul id="party-games" class="party-list"></ul>
-            <form id="party-add" class="party-form">
-              <label for="party-add-name">Game</label>
-              <input id="party-add-name" maxlength="40" autocomplete="off" required>
-              <label for="party-add-players">Players (empty for any)</label>
-              <input id="party-add-players" type="number" min="1" max="16" step="1" inputmode="numeric">
-              <label for="party-add-rules">House rules (empty for none)</label>
-              <input id="party-add-rules" maxlength="60" autocomplete="off">
-              <button type="submit">Add to the list</button>
-            </form>
-            <h3 class="party-title">Most played at parties</h3>
-            <ul id="party-most" class="reminders"></ul>
-          </details>
-          <p id="party-status" class="small" aria-live="polite"></p>
         </section>
 
         <div class="section-tiles" data-doors="home"></div>
@@ -715,8 +563,8 @@
         </header>
         <section id="bins-card" class="card" aria-labelledby="bins-heading" hidden>
           <h2 id="bins-heading" class="card-label">Bin days</h2>
-          <p id="bins-tonight" class="football-standing" hidden></p>
-          <ul id="bins-list" class="football-list"></ul>
+          <p id="bins-tonight" class="bins-tonight" hidden></p>
+          <ul id="bins-list" class="bins-list"></ul>
           <p id="bins-note" class="small" hidden></p>
           <p id="bins-status" class="small" aria-live="polite"></p>
           <p id="bins-credit" class="small"></p>
@@ -831,6 +679,68 @@
               </div>
               <div id="cpg-list" class="cpg-list"></div>
             </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="page-day" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Your day</h1>
+        </header>
+        <div id="segments-day" class="segments" role="group" aria-label="Your day" hidden></div>
+        <div id="view-day-map" class="stack view" hidden>
+          <section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>
+            <h2 id="daymap-heading" class="card-label">Your day</h2>
+            <button type="button" id="daymap-day" class="pick" aria-haspopup="dialog">Today</button>
+            <p id="daymap-stats" class="daymap-stats"></p>
+            <svg id="daymap-map" class="daymap-map" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <g id="daymap-ghost" class="daymap-ghost"></g>
+              <g id="daymap-walk" class="daymap-walk"></g>
+              <g id="daymap-sleepers" class="daymap-sleepers"></g>
+              <g id="daymap-ride" class="daymap-ride"></g>
+              <g id="daymap-stops"></g>
+              <g id="daymap-dot" class="daymap-dot"><circle class="daymap-dot-core" r="12"></circle></g>
+            </svg>
+            <p id="daymap-doing" class="daymap-doing" aria-live="polite"></p>
+            <div id="daymap-where" class="daymap-row"></div>
+            <div id="daymap-did" class="daymap-row daymap-row-doing"></div>
+            <input id="daymap-scrub" class="daymap-scrub" type="range" min="0" max="1440" step="1" value="0" aria-label="Scrub through the day">
+            <div id="daymap-hours" class="daymap-hours" aria-hidden="true"></div>
+            <div class="daymap-controls" role="group" aria-label="Play the day">
+              <button type="button" class="daymap-play" data-play="rewind">Rewind</button>
+              <button type="button" class="daymap-play" data-play="1">1&times;</button>
+              <button type="button" class="daymap-play" data-play="8">8&times;</button>
+              <button type="button" class="daymap-play" data-play="60">60&times;</button>
+            </div>
+            <p id="daymap-note" class="small">1&times; is live. 8&times; plays the whole day in 3 hours, 60&times; in 24 minutes. Kept on the server; nothing while guests are here.</p>
+          </section>
+        </div>
+        <div id="view-day-timeline" class="stack view" hidden>
+          <section id="today-card" class="stack" aria-labelledby="today-heading" hidden>
+            <h2 id="today-heading" class="unseen">Today</h2>
+            <p id="today-status" class="small" aria-live="polite">Loading...</p>
+            <div class="rows">
+              <ul id="today-list" class="rows-in"></ul>
+              <button id="today-all" class="see-all" type="button" hidden></button>
+            </div>
+          </section>
+        </div>
+        <div id="view-day-play" class="stack view" hidden>
+          <section id="playtime-card" class="card" aria-labelledby="playtime-heading" hidden>
+            <h2 id="playtime-heading" class="card-label">Play time this week</h2>
+            <p id="playtime-total" class="big-time">-</p>
+            <p id="playtime-last" class="small"></p>
+            <ul id="playtime-list" class="playtime-list"></ul>
+            <p id="playtime-note" class="small"></p>
+          </section>
+        </div>
+        <div id="view-day-year" class="stack view" hidden>
+          <section id="wrapped-card" class="card" aria-labelledby="wrapped-heading" hidden>
+            <h2 id="wrapped-heading" class="card-label">Your year</h2>
+            <ul id="wrapped-tiles" class="wrapped-tiles"></ul>
+            <ul id="wrapped-tops" class="wrapped-tops"></ul>
+            <p id="wrapped-note" class="small"></p>
           </section>
         </div>
       </div>
