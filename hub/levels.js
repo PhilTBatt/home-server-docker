@@ -30,6 +30,8 @@ export function createLevels(deps) {
   const scrolled = new Map();
   /** @type {Map<string, { text: string, look: boolean }>} */
   const lines = new Map();
+  /** @type {Map<string, string>} */
+  const labels = new Map();
 
   /**
    * @param {string} id
@@ -113,6 +115,7 @@ export function createLevels(deps) {
 
   /** @param {import("./sections.js").Page} page */
   const drawViews = (page) => {
+    for (const action of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#page-${page.id} > .page-top [data-view]`))) action.hidden = action.dataset.view !== now.view;
     if (page.views.length < 2) return;
     const on = deps.flags();
     const views = on === null ? [] : viewsOn(page, on, gone);
@@ -126,12 +129,14 @@ export function createLevels(deps) {
         segment.type = "button";
         segment.className = "segment";
         segment.dataset.view = view.id;
-        segment.textContent = view.name;
         segment.addEventListener("click", () => toView(view.id));
         return segment;
       }));
     }
-    for (const one of box.children) one.setAttribute("aria-pressed", String(/** @type {HTMLElement} */ (one).dataset.view === now.view));
+    for (const one of /** @type {HTMLElement[]} */ ([...box.children])) {
+      one.textContent = labels.get(`${page.id}/${one.dataset.view}`) ?? views.find((view) => view.id === one.dataset.view)?.name ?? "";
+      one.setAttribute("aria-pressed", String(one.dataset.view === now.view));
+    }
   };
 
   const draw = () => {
@@ -305,6 +310,16 @@ export function createLevels(deps) {
       if (text === null) lines.delete(page);
       else lines.set(page, { text, look });
       drawTiles();
+    },
+    /**
+     * @param {string} where
+     * @param {string | null} text
+     */
+    label(where, text) {
+      if (text === null) labels.delete(where);
+      else labels.set(where, text);
+      const page = pageOf(now.page);
+      if (page !== null) drawViews(page);
     },
     /** @param {string} card */
     isGone: (card) => gone.has(card),

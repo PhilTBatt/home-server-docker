@@ -28,7 +28,7 @@ test("the form needs a name of 1 to 40 characters and a date, before anything is
   assert.equal(countdownAsk("Trip", ""), "Pick a date.");
 });
 
-test("names go in only as text, cancelling asks first, and the card is wired into the Home tab", () => {
+test("names go in only as text, cancelling asks first, and the card is wired into the Lists page", () => {
   const code = readFileSync(new URL("./countdowns-card.js", import.meta.url), "utf8");
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(code));
   assert.match(code, /window\.confirm\(`Cancel the countdown to \$\{item\.name\}\?`\)/);
@@ -36,6 +36,6 @@ test("names go in only as text, cancelling asks first, and the card is wired int
   for (const id of ["countdowns-card", "countdowns-list", "countdowns-empty", "countdowns-form", "countdowns-name", "countdowns-date", "countdowns-add", "countdowns-status"]) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /id="countdowns-name" maxlength="40"/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /showCountdowns\(features\.countdowns === true\);/);
+  assert.match(app, /showCountdowns\(features\.countdowns === true, sheets\);/);
   assert.deepEqual(wiringProblems("countdowns-card", "countdowns", "loadCountdowns"), []);
 });

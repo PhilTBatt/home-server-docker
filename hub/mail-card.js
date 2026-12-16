@@ -94,3 +94,28 @@ export function mailCard(reply, wanted, now) {
   const empty = chosenAccount.state === "ok" && chosenAccount.unread === 0 ? "Nothing unread in the inbox." : "";
   return { tabs, chosen: chosenAccount.id, lines, more: chosenAccount.more > 0 ? `+ ${chosenAccount.more} more unread` : "", problem, empty, addGmail: chosenAccount.state === "no-access" && /tick every box$/.test(chosenAccount.why ?? "") && !/older, wider Gmail permission/.test(chosenAccount.why ?? "") };
 }
+
+/**
+ * @param {MailTab} tab
+ * @returns {string}
+ */
+export function mailTabNote(tab) {
+  return tab.badge === "!" ? "needs signing in again" : tab.badge === "?" ? "couldn't be read" : `${tab.badge} unread`;
+}
+
+/**
+ * @param {MailTab} tab
+ * @returns {string}
+ */
+export function mailTabWords(tab) {
+  return `${tab.name} \u00b7 ${mailTabNote(tab)}`;
+}
+
+/**
+ * @param {MailReply} reply
+ * @returns {number | null}
+ */
+export function mailUnread(reply) {
+  const known = reply.accounts.flatMap((one) => (one.state === "ok" && one.unread !== null ? [one.unread] : []));
+  return known.length === 0 ? null : known.reduce((sum, one) => sum + one, 0);
+}

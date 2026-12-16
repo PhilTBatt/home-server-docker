@@ -91,50 +91,6 @@
           <p id="mode-refused" class="small" aria-live="polite" hidden></p>
         </div>
 
-        <section id="reminders-card" class="card" aria-labelledby="reminders-heading" hidden>
-          <h2 id="reminders-heading" class="card-label">Reminders</h2>
-          <ul id="reminders-list" class="reminders"></ul>
-          <div id="lists-section" class="lists-section" hidden>
-            <p id="lists-guest" class="small" hidden>Your lists are hidden while the hub's in guest mode.</p>
-            <div id="lists-all"></div>
-            <form id="lists-form" class="lists-form">
-              <label for="lists-text">Add to a list</label>
-              <div class="lists-add-row">
-                <input id="lists-text" maxlength="80" autocomplete="off" placeholder="Milk">
-                <button id="lists-add" type="submit">Add</button>
-              </div>
-              <label id="lists-which-label" for="lists-which" hidden>Which list</label>
-              <select id="lists-which" hidden></select>
-            </form>
-            <p id="lists-status" class="small" aria-live="polite"></p>
-          </div>
-        </section>
-
-        <section id="here-card" class="card" aria-labelledby="here-heading" hidden>
-          <h2 id="here-heading" class="card-label">Weather where you are</h2>
-          <div id="here-body" aria-live="polite"></div>
-        </section>
-
-        <section id="calendar-card" class="card" aria-labelledby="calendar-heading" hidden>
-          <h2 id="calendar-heading" class="card-label">Calendar</h2>
-          <div id="calendar-days" class="calendar-days" aria-live="polite"></div>
-          <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a></p>
-        </section>
-
-        <section id="mail-card" class="card" aria-labelledby="mail-heading" hidden>
-          <h2 id="mail-heading" class="card-label">Email</h2>
-          <div id="mail-tabs" class="mail-tabs" role="group" aria-label="Which Google account"></div>
-          <div id="mail-list" class="mail-list" aria-live="polite"></div>
-          <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a> &middot; unread in the inbox, read-only</p>
-        </section>
-
-        <section id="deliveries-card" class="card" aria-labelledby="deliveries-heading" hidden>
-          <h2 id="deliveries-heading" class="card-label">Deliveries</h2>
-          <p id="deliveries-summary" class="small" aria-live="polite">Loading...</p>
-          <ul id="deliveries-list" class="deliveries-list"></ul>
-          <p id="deliveries-note" class="small"></p>
-        </section>
-
         <section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>
           <h2 id="daymap-heading" class="card-label">Your day</h2>
           <div class="daymap-days" role="group" aria-label="Which day">
@@ -225,39 +181,6 @@
           <h2 id="routines-heading" class="card-label">Routines</h2>
           <p id="routines-status" class="small" aria-live="polite"></p>
           <ul id="routines-list" class="reminders"></ul>
-        </section>
-
-        <section id="dogs-card" class="card" aria-labelledby="dogs-heading" hidden>
-          <h2 id="dogs-heading" class="card-label">Dogs</h2>
-          <ul id="dogs-list" class="reminders"></ul>
-          <div class="projector-buttons">
-            <button id="dogs-fed" type="button">Fed the dogs</button>
-            <button id="dogs-walked" type="button">Walked the dogs</button>
-          </div>
-          <p id="dogs-status" class="small" aria-live="polite"></p>
-        </section>
-
-        <section id="bins-card" class="card" aria-labelledby="bins-heading" hidden>
-          <h2 id="bins-heading" class="card-label">Bin days</h2>
-          <p id="bins-tonight" class="football-standing" hidden></p>
-          <ul id="bins-list" class="football-list"></ul>
-          <p id="bins-note" class="small" hidden></p>
-          <p id="bins-status" class="small" aria-live="polite"></p>
-          <p id="bins-credit" class="small"></p>
-        </section>
-
-        <section id="countdowns-card" class="card" aria-labelledby="countdowns-heading" hidden>
-          <h2 id="countdowns-heading" class="card-label">Countdowns</h2>
-          <ul id="countdowns-list" class="reminders countdowns"></ul>
-          <p id="countdowns-empty" class="small" hidden>Nothing counting down. Name a day below, or ask Jarvis to count down to it.</p>
-          <form id="countdowns-form" class="countdowns-form">
-            <label for="countdowns-name">Count down to</label>
-            <input id="countdowns-name" maxlength="40" autocomplete="off" placeholder="Christmas">
-            <label for="countdowns-date">On</label>
-            <input id="countdowns-date" type="date">
-            <button id="countdowns-add" type="submit">Start counting down</button>
-          </form>
-          <p id="countdowns-status" class="small" aria-live="polite"></p>
         </section>
 
         <section id="inbox-card" class="card" aria-labelledby="inbox-heading" hidden>
@@ -777,6 +700,133 @@
         </div>
       </div>
 
+      <div id="page-lists" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Lists</h1>
+          <button id="countdowns-new" class="round" type="button" aria-label="New countdown" aria-haspopup="dialog" data-view="countdowns" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        </header>
+        <div id="segments-lists" class="segments" role="group" aria-label="Lists" hidden></div>
+        <div id="view-lists-reminders" class="stack view" hidden>
+          <section id="reminders-card" class="stack" aria-labelledby="reminders-heading" hidden>
+            <h2 id="reminders-heading" class="unseen">Reminders</h2>
+            <p id="reminders-status" class="small" aria-live="polite">Loading...</p>
+            <div id="reminders-list" class="stack"></div>
+            <p class="small">Ask Jarvis or Claude to add one.</p>
+          </section>
+        </div>
+        <div id="view-lists-countdowns" class="stack view" hidden>
+          <section id="countdowns-card" class="stack" aria-labelledby="countdowns-heading" hidden>
+            <h2 id="countdowns-heading" class="unseen">Countdowns</h2>
+            <ul id="countdowns-list" class="rows"></ul>
+            <div id="countdowns-empty" class="card" hidden>
+              <p>Nothing counting down. Name a day, or ask Jarvis to count down to it.</p>
+              <button id="countdowns-first" class="plain" type="button" aria-haspopup="dialog">New countdown</button>
+            </div>
+            <p id="countdowns-status" class="small" aria-live="polite"></p>
+            <dialog id="countdowns-sheet" class="sheet" aria-labelledby="countdowns-sheet-title">
+              <div class="sheet-top">
+                <h2 id="countdowns-sheet-title">New countdown</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <form id="countdowns-form">
+                <label for="countdowns-name">Count down to</label>
+                <input id="countdowns-name" maxlength="40" autocomplete="off" placeholder="Christmas">
+                <label for="countdowns-date">On</label>
+                <input id="countdowns-date" type="date">
+                <p id="countdowns-form-status" class="small" aria-live="polite"></p>
+                <button id="countdowns-add" class="primary" type="submit">Start counting down</button>
+              </form>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-lists-lists" class="stack view" hidden>
+          <section id="lists-section" class="card lists-section" aria-labelledby="lists-heading" hidden>
+            <h2 id="lists-heading" class="card-label">Shopping and other lists</h2>
+            <p id="lists-guest" class="small" hidden>Your lists are hidden while the hub's in guest mode.</p>
+            <div id="lists-all"></div>
+            <form id="lists-form" class="lists-form">
+              <label for="lists-text">Add to a list</label>
+              <div class="lists-add-row">
+                <input id="lists-text" maxlength="80" autocomplete="off" placeholder="Milk">
+                <button id="lists-add" type="submit">Add</button>
+              </div>
+              <label id="lists-which-label" for="lists-which" hidden>Which list</label>
+              <select id="lists-which" hidden></select>
+            </form>
+            <p id="lists-status" class="small" aria-live="polite"></p>
+          </section>
+        </div>
+        <div id="view-lists-watching" class="stack view" hidden>
+          <section id="watchers" class="card" aria-labelledby="watchers-heading" hidden>
+            <h2 id="watchers-heading">Watching for</h2>
+            <ul id="watchers-list"></ul>
+          </section>
+        </div>
+      </div>
+
+      <div id="page-calendar" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Calendar &amp; mail</h1>
+        </header>
+        <div id="segments-calendar" class="segments" role="group" aria-label="Calendar and mail" hidden></div>
+        <div id="view-calendar-calendar" class="stack view" hidden>
+          <section id="calendar-card" class="stack" aria-labelledby="calendar-heading" hidden>
+            <h2 id="calendar-heading" class="unseen">Calendar</h2>
+            <div id="calendar-days" class="calendar-days" aria-live="polite"></div>
+            <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a></p>
+          </section>
+        </div>
+        <div id="view-calendar-email" class="stack view" hidden>
+          <section id="mail-card" class="stack" aria-labelledby="mail-heading" hidden>
+            <h2 id="mail-heading" class="unseen">Email</h2>
+            <button id="mail-account" class="pick" type="button" aria-haspopup="dialog" aria-label="Which Google account" hidden></button>
+            <div id="mail-list" class="mail-list" aria-live="polite"></div>
+            <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a> &middot; unread in the inbox, read-only</p>
+          </section>
+        </div>
+      </div>
+
+      <div id="page-weather" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Weather</h1>
+        </header>
+        <section id="here-card" class="card" aria-labelledby="here-heading" hidden>
+          <h2 id="here-heading" class="card-label">Weather where you are</h2>
+          <div id="here-body" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <div id="page-bins" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Bins</h1>
+        </header>
+        <section id="bins-card" class="card" aria-labelledby="bins-heading" hidden>
+          <h2 id="bins-heading" class="card-label">Bin days</h2>
+          <p id="bins-tonight" class="football-standing" hidden></p>
+          <ul id="bins-list" class="football-list"></ul>
+          <p id="bins-note" class="small" hidden></p>
+          <p id="bins-status" class="small" aria-live="polite"></p>
+          <p id="bins-credit" class="small"></p>
+        </section>
+      </div>
+
+      <div id="page-deliveries" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Deliveries</h1>
+        </header>
+        <section id="deliveries-card" class="card" aria-labelledby="deliveries-heading" hidden>
+          <h2 id="deliveries-heading" class="card-label">Deliveries</h2>
+          <p id="deliveries-summary" class="small" aria-live="polite">Loading...</p>
+          <ul id="deliveries-list" class="deliveries-list"></ul>
+          <p id="deliveries-note" class="small"></p>
+        </section>
+      </div>
+
       <div id="page-deals" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
@@ -809,10 +859,6 @@
           </details>
           <p id="deals-worth-wide" class="worth-wide"></p>
         </section>
-        <div id="watchers" class="card" hidden>
-          <h2>Watching for</h2>
-          <ul id="watchers-list"></ul>
-        </div>
       </div>
 
       <div id="page-projects" class="tab" hidden>

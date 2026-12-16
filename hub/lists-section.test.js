@@ -39,23 +39,20 @@ test("a long list shows its first 8 with a button for the rest, so the card stay
   assert.deepEqual(rowsShown(8, true), { rows: 8, more: null });
 });
 
-test("words go in only as text, clearing asks first, and the section sits in the Reminders card on the Home tab, not a card of its own", () => {
+test("words go in only as text, clearing asks first, and the lists are a view of their own on the Lists page, behind their switch", () => {
   const code = readFileSync(new URL("./lists-section.js", import.meta.url), "utf8");
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(code));
-  assert.match(code, /if \(!isListsReply\(reply\)\) \{\n\s+sayLoad\(status, "Couldn't read the API's reply\."\);\n\s+return;/);
+  assert.match(code, /if \(!isListsReply\(reply\)\) \{\n\s+sayLoad\(status, "Couldn't read the API's reply\."\);\n\s+return false;/);
   assert.match(code, /if \(!window\.confirm\(`Clear the \$\{list\.name\} list\? \$\{countWords\(list\.items\.length\)\} will go\.`\)\) return;/);
   assert.match(code, /encodeURIComponent\(name\)/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["lists-section", "lists-guest", "lists-all", "lists-form", "lists-text", "lists-add", "lists-which", "lists-which-label", "lists-status"]) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /id="lists-text" maxlength="80"/);
-  assert.match(html, /<div id="lists-section" class="lists-section" hidden>/);
-  const card = html.slice(html.indexOf('<section id="reminders-card"'), html.indexOf("</section>", html.indexOf('<section id="reminders-card"')));
-  assert.ok(card.includes('id="lists-section"') && card.includes('id="lists-status"'), "inside the Reminders card");
-  assert.ok(!html.includes('id="lists-card"'));
+  assert.match(html, /<div id="view-lists-lists" class="stack view" hidden>\n\s+<section id="lists-section" class="card lists-section" aria-labelledby="lists-heading" hidden>/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /remindersCard\.hidden = features\.reminders !== true && features\.lists !== true;/);
-  assert.match(app, /showListsSection\(features\.lists === true, features\.reminders === true\);/);
-  assert.deepEqual(wiringProblems("reminders-card", "lists", "loadLists", "lists"), []);
+  assert.match(app, /showListsSection\(features\.lists === true\);/);
+  assert.deepEqual(wiringProblems("lists-section", "lists", "loadLists"), []);
+  assert.deepEqual(wiringProblems("reminders-card", "reminders", "loadReminders"), []);
 });
 
 test("everything you tap is at least 44 pixels: the tick, the clear button, the box and its button", () => {

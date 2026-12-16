@@ -9,7 +9,7 @@ import { isTvsView, openedLine, otherTvs, tvThing, tvTitle } from "./tvs-card.js
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
-import { isMailReply, mailCard } from "./mail-card.js";
+import { isMailReply, mailCard, mailTabNote, mailTabWords, mailUnread } from "./mail-card.js";
 import { isDealPageReply, worthCard } from "./deals-worth.js";
 import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
@@ -18,7 +18,6 @@ import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
 import { healthFace, newRing, ringColour, ringPicture, worstFirst } from "./ring.js";
 import { nfcCard } from "./nfc-card.js";
-import { loadDogs, showDogs } from "./dogs-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
@@ -40,7 +39,7 @@ import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js
 import { showTrainShare } from "./train-share-card.js";
 import { showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
-import { laterReminders, reminderTime, waitingReminders } from "./reminder-tags.js";
+import { reminderGroups } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
@@ -161,7 +160,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [events]
  * @property {boolean} [morning]
  * @property {boolean} [loginSessions]
- * @property {boolean} [dogLog]
  * @property {boolean} [deckbuilder]
  * @property {boolean} [parts]
  * @property {boolean} [tvs]
@@ -646,6 +644,7 @@ const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
 const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
 const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
+const remindersStatus = byId("reminders-status");
 const todayCard = byId("today-card");
 const playTimeCard = byId("playtime-card");
 const commuteCard = byId("commute-card");
@@ -655,7 +654,7 @@ const castEveryMs = 300_000;
 const calendarEveryMs = 120_000;
 const dayMapCard = createDayMapCard();
 const mailBox = byId("mail-card");
-const mailTabs = byId("mail-tabs");
+const mailAccount = byId("mail-account");
 const mailList = byId("mail-list");
 const mailEveryMs = 120_000;
 const wrappedCard = byId("wrapped-card");
@@ -2669,18 +2668,17 @@ function showHome(features) {
   knownFeatures = features;
   findPhoneButton.hidden = !features.findPhone;
   trainCard.hidden = !features.trains;
-  remindersCard.hidden = features.reminders !== true && features.lists !== true;
-  showListsSection(features.lists === true, features.reminders === true);
+  remindersCard.hidden = features.reminders !== true;
+  showListsSection(features.lists === true);
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
   if (features.tvs !== true) projectorOpenHub.hidden = true;
   castCard.hidden = features.cast !== true;
   if (features.cast === true) showCastWays();
-  showDogs(features.dogLog === true);
   showPhrases(features.phrases === true);
   showRoutines(features.routines === true);
-  showCountdowns(features.countdowns === true);
+  showCountdowns(features.countdowns === true, sheets);
   showInbox(features.phoneInbox === true);
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
@@ -2721,6 +2719,7 @@ async function loadImageUpdates() {
 
 /** @type {Record<string, string[]>} */
 const alsoNeeds = {
+  calendar: ["mail-card"],
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
 };
 
@@ -2732,7 +2731,8 @@ const cardLoads = {
   "mode": { every: 0, load: () => loadMode() },
   "train-card": { every: trainEveryMs, load: () => loadTrain() },
   "board-card": { every: slowEveryMs, load: () => loadBoardNames() },
-  "reminders-card": { every: 0, load: () => Promise.all([knownFeatures?.reminders === true ? loadReminders() : null, knownFeatures?.lists === true ? loadLists() : null]) },
+  "reminders-card": { every: 0, load: () => loadReminders() },
+  "lists-section": { every: 0, load: () => loadLists() },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
   "mail-card": { every: mailEveryMs, load: () => loadMail() },
@@ -2747,7 +2747,6 @@ const cardLoads = {
   "cast-card": { every: castEveryMs, load: () => loadCastFound() },
   "phrases-card": { every: 0, load: () => loadPhrases() },
   "routines-card": { every: 0, load: () => loadRoutines() },
-  "dogs-card": { every: 0, load: () => loadDogs() },
   "bins-card": { every: 0, load: () => loadBins() },
   "countdowns-card": { every: 0, load: () => loadCountdowns() },
   "inbox-card": { every: 0, load: () => loadPhoneInbox() },
@@ -3041,31 +3040,31 @@ async function loadCalendar() {
     ...view.days.map((day) => {
       const block = document.createElement("section");
       block.className = "calendar-day";
-      const head = document.createElement("h3");
-      head.className = "calendar-day-name";
-      head.textContent = `${day.name} `;
-      const sub = document.createElement("span");
-      sub.className = "calendar-day-sub";
-      sub.textContent = day.sub;
-      head.append(sub);
+      const head = wordsIn("h3", "quiet-label", [day.name, day.sub].filter((part) => part !== "").join(" \u00b7 "));
       const list = document.createElement("ul");
-      list.className = "reminders";
-      list.append(...(day.events.length === 0 ? [listItem("Nothing planned.")] : day.events.map((event) => {
-        const item = document.createElement("li");
-        if (event.past) item.className = "calendar-past";
-        const what = document.createElement("span");
-        what.textContent = [event.title, event.where, event.account].filter((part) => part !== "").join(" \u00b7 ") + (event.tentative ? " (maybe)" : "");
-        const when = document.createElement("span");
-        when.className = "when";
-        when.textContent = event.when;
-        item.append(what, when);
-        return item;
-      })));
-      if (day.more !== "") list.append(listItem(day.more));
+      list.className = "rows";
+      list.append(...(day.events.length === 0 ? [wordsIn("li", "row", "Nothing planned.")] : day.events.map(calendarRow)));
+      if (day.more !== "") list.append(wordsIn("li", "row small", day.more));
       block.append(head, list);
       return block;
     }),
   );
+}
+
+/**
+ * @param {import("./calendar-card.js").CardEvent} event
+ * @returns {HTMLElement}
+ */
+function calendarRow(event) {
+  const [from, until] = event.when.split(" \u2013 ");
+  const item = wordsIn("li", event.past ? "row calendar-past" : "row", "");
+  const words = wordsIn("span", "row-words", "");
+  words.append(wordsIn("span", "door-name", event.title));
+  const sub = [until === undefined ? "" : `until ${until}`, event.where, event.tentative ? "maybe" : ""].filter((part) => part !== "").join(" \u00b7 ");
+  if (sub !== "") words.append(wordsIn("span", "row-sub", sub));
+  item.append(wordsIn("span", "row-time", from), words);
+  if (event.account !== "") item.append(wordsIn("span", "pill plain-pill", event.account));
+  return item;
 }
 
 /**
@@ -3146,7 +3145,8 @@ async function loadMail() {
   }
   mailBox.hidden = false;
   if (!response.ok || !isMailReply(reply)) {
-    mailTabs.replaceChildren();
+    mailAccount.hidden = true;
+    levels.label("calendar/email", null);
     mailList.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the email: ${reply.error}.` : "Couldn't read the API's reply."));
     return false;
   }
@@ -3157,33 +3157,18 @@ async function loadMail() {
 function drawMail() {
   if (mailReply === null) return;
   const view = mailCard(mailReply, mailChosen, Date.now());
-  mailTabs.hidden = view.tabs.length < 2;
-  mailTabs.replaceChildren(
-    ...view.tabs.map((tab) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = tab.chosen ? "mail-tab mail-tab-on" : "mail-tab";
-      button.setAttribute("aria-pressed", String(tab.chosen));
-      const name = document.createElement("span");
-      name.textContent = tab.name;
-      const badge = document.createElement("span");
-      badge.className = "mail-badge";
-      badge.textContent = tab.badge;
-      button.append(name, badge);
-      button.addEventListener("click", () => {
-        mailChosen = tab.id;
-        drawMail();
-      });
-      return button;
-    }),
-  );
+  const chosen = view.tabs.find((tab) => tab.chosen);
+  mailAccount.hidden = view.tabs.length < 2;
+  mailAccount.textContent = chosen === undefined ? "" : mailTabWords(chosen);
+  const unread = mailUnread(mailReply);
+  levels.label("calendar/email", unread === null || unread === 0 ? null : `Email ${unread}`);
   const list = document.createElement("ul");
-  list.className = "reminders";
+  list.className = "rows";
   list.append(
     ...view.lines.map((one) => {
-      const item = document.createElement("li");
+      const item = wordsIn("li", "row", "");
       const what = document.createElement("span");
-      what.className = "mail-what";
+      what.className = "row-words";
       const from = document.createElement("span");
       from.className = "mail-from";
       from.textContent = one.from;
@@ -3192,13 +3177,13 @@ function drawMail() {
       subject.textContent = one.subject;
       what.append(from, subject);
       const when = document.createElement("span");
-      when.className = "when";
+      when.className = "row-sub";
       when.textContent = one.when;
       item.append(what, when);
       return item;
     }),
   );
-  if (view.more !== "") list.append(listItem(view.more));
+  if (view.more !== "") list.append(wordsIn("li", "row small", view.more));
   mailList.replaceChildren(
     ...(view.problem === "" ? [] : [calendarLine(view.addGmail ? "This account was signed in before Gmail was added: sign out, then sign in again and tick every box." : view.problem, "calendar-problem")]),
     ...(view.empty === "" ? [] : [calendarLine(view.empty)]),
@@ -3548,70 +3533,65 @@ async function morningSay(action) {
   }
 }
 
+/**
+ * @param {string} tag
+ * @param {string} name
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+function wordsIn(tag, name, text) {
+  const element = document.createElement(tag);
+  element.className = name;
+  element.textContent = text;
+  return element;
+}
+
 async function loadReminders() {
   const got = await fetchReply("/api/reminders", "Couldn't load the reminders");
-  if ("text" in got) {
-    remindersList.replaceChildren(listItem(got.text));
-    return;
+  const reply = "text" in got ? null : got.reply;
+  const known = isObject(reply) && Array.isArray(reply.reminders) && reply.reminders.every(isReminderItem);
+  if ("text" in got || !known) {
+    remindersStatus.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
+    remindersList.replaceChildren();
+    return false;
   }
-  if (!isObject(got.reply) || !Array.isArray(got.reply.reminders) || !got.reply.reminders.every(isReminderItem)) {
-    remindersList.replaceChildren(listItem("Couldn't read the API's reply."));
-    return;
-  }
-  /** @type {ReminderItem[]} */
-  const reminders = got.reply.reminders;
-  const coming = reminders
-    .filter((reminder) => reminder.kind !== "ask")
-    .map((reminder) => ({ text: reminder.text, at: reminder.snoozedTo ?? reminder.at }))
-    .filter((reminder) => reminder.at !== null)
-    .map((reminder) => ({ text: reminder.text, when: new Date(/** @type {string} */ (reminder.at)) }))
-    .sort((a, b) => a.when.getTime() - b.when.getTime())
-    .slice(0, 3);
-  const waiting = waitingReminders(reminders);
-  const later = laterReminders(reminders);
-  if (coming.length === 0 && waiting.length === 0 && later.length === 0) {
-    remindersList.replaceChildren(listItem("Nothing coming up."));
-    return;
-  }
+  const groups = reminderGroups(/** @type {{ reminders: ReminderItem[] }} */ (reply).reminders, new Date());
+  remindersStatus.textContent = groups.length === 0 ? "Nothing coming up." : "";
   remindersList.replaceChildren(
-    ...coming.map((reminder) => {
-      const item = document.createElement("li");
-      const text = document.createElement("span");
-      text.textContent = reminder.text;
-      const when = document.createElement("span");
-      when.className = reminder.when.getTime() - Date.now() < 60 * 60 * 1000 ? "when soon" : "when";
-      when.textContent = reminderTime(reminder.when, new Date());
-      item.append(text, when);
-      return item;
-    }),
-    ...waiting.map((reminder) => {
-      const item = document.createElement("li");
-      item.className = "reminder-waiting";
-      const text = document.createElement("span");
-      text.textContent = reminder.text;
-      const tag = document.createElement("span");
-      tag.className = `reminder-tag reminder-tag-${reminder.kind}`;
-      tag.textContent = reminder.tag;
-      item.append(text, tag);
-      return item;
-    }),
-    ...later.map((reminder) => {
-      const item = document.createElement("li");
-      item.className = "reminder-waiting reminder-later";
-      const text = document.createElement("span");
-      text.textContent = reminder.text;
-      const tag = document.createElement("span");
-      tag.className = "reminder-tag reminder-tag-later";
-      tag.textContent = reminder.at === null ? reminder.tag : `${reminder.tag} at ${reminderTime(new Date(reminder.at), new Date())}`;
-      const cancel = document.createElement("button");
-      cancel.type = "button";
-      cancel.className = "reminder-cancel";
-      cancel.textContent = "Cancel";
-      cancel.addEventListener("click", () => void cancelLater(reminder.id, cancel));
-      item.append(text, tag, cancel);
-      return item;
+    ...groups.map((group) => {
+      const box = document.createElement("div");
+      const list = document.createElement("ul");
+      list.className = "rows";
+      list.append(...group.rows.map(reminderRow));
+      box.append(wordsIn("h3", "quiet-label", group.title), list);
+      return box;
     }),
   );
+}
+
+/**
+ * @param {import("./reminder-tags.js").ReminderRow} one
+ * @returns {HTMLLIElement}
+ */
+function reminderRow(one) {
+  const item = document.createElement("li");
+  item.className = "row";
+  if (one.time !== "") item.append(wordsIn("span", one.soon ? "row-time row-when soon" : "row-time row-when", one.time));
+  const words = wordsIn("span", "row-words", "");
+  words.append(wordsIn("span", "door-name", one.text));
+  if (one.sub !== "") words.append(wordsIn("span", "row-sub", one.sub));
+  if (one.tag !== "") words.append(wordsIn("span", `reminder-tag reminder-tag-${one.tone}`, one.tag));
+  item.append(words);
+  const id = one.cancel;
+  if (id !== null) {
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.setAttribute("aria-label", `Cancel: ${one.text}`);
+    cancel.addEventListener("click", () => void cancelLater(id, cancel));
+    item.append(cancel);
+  }
+  return item;
 }
 
 /**
@@ -3628,9 +3608,9 @@ async function cancelLater(id, button) {
     }
     /** @type {ApiError | null} */
     const body = await response.json().catch(() => null);
-    remindersList.prepend(listItem(`Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`));
+    remindersStatus.textContent = `Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`;
   } catch {
-    remindersList.prepend(listItem("Couldn't reach the API."));
+    remindersStatus.textContent = "Couldn't reach the API.";
   }
   button.disabled = false;
 }
@@ -4259,6 +4239,19 @@ talkClose.addEventListener("click", () => {
   talkSheet.hidden = true;
 });
 
+mailAccount.addEventListener("click", () => {
+  if (mailReply === null) return;
+  const tabs = mailCard(mailReply, mailChosen, Date.now()).tabs;
+  sheets.pick(mailAccount, {
+    title: "Which account",
+    options: tabs.map((tab) => ({ id: tab.id, name: tab.name, note: mailTabNote(tab) })),
+    chosen: tabs.find((tab) => tab.chosen)?.id ?? null,
+    picked: (id) => {
+      mailChosen = id === "b" ? "b" : "a";
+      drawMail();
+    },
+  });
+});
 ringButton.addEventListener("click", () => levels.down({ page: "health", view: null }));
 byId("health-card").addEventListener("click", () => levels.down({ page: "health", view: null }));
 findPhoneButton.addEventListener("click", findPhone);

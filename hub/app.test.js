@@ -250,12 +250,13 @@ test("Worth it? reads the 12 normal prices the hub keeps for a search", () => {
 test("a features list that fails as the page opens is asked for again, and the cards come when it answers", async () => {
   for (const failing of [offline, () => replied(500, { error: "starting" })]) {
     const page = await openPage({ features: /** @type {any} */ (failing), replies: pageReplies() });
-    assert.equal(page.shown("bins-card"), false);
+    const tile = () => page.page.querySelector('[data-page="bins"]') !== null;
+    assert.equal(tile(), false);
     assert.match(page.text("switches"), /Trying again\.$/);
     await page.pass(featuresRetryMs[0] + 100);
     page.replies["/api/system/features"] = { bins: true };
     await page.pass(featuresRetryMs[1] + 100);
-    assert.equal(page.shown("bins-card"), true);
+    assert.equal(tile(), true);
     page.forget();
     await page.pass(120_000);
     assert.equal(page.asked("/api/system/features"), 0, "once it has answered it isn't asked again");

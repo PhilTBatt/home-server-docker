@@ -182,7 +182,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_dog_log",
-    description: "When the dogs were last fed and walked, from the hub's dog log: day (today's London date), fed and walked (each with last, the time it was last logged or null, by, how it was logged: phone for the button on Phil's phone page or voice for Jarvis's code words, and today, how many times it was logged today in London time) and recent (up to 20 entries from the last 8 days, newest first, each what, at and by). It only knows what someone logged: no entry doesn't mean the dogs weren't fed or walked, and it never says who did it. It holds no names. It only reads. Use it when Phil asks whether anyone has fed or walked the dogs, or when they last were. Its switch on the hub is DOG_LOG, off by default; it fails with a 404 while it's off.",
+    description: "When the dogs were last fed and walked, from the hub's dog log: day (today's London date), fed and walked (each with last, the time it was last logged or null, by, how it was logged: phone for the button Phil's phone page had until 15 Dec 2026 or voice for Jarvis's code words, and today, how many times it was logged today in London time) and recent (up to 20 entries from the last 8 days, newest first, each what, at and by). It only knows what someone logged: no entry doesn't mean the dogs weren't fed or walked, and it never says who did it. It holds no names. It only reads. Use it when Phil asks whether anyone has fed or walked the dogs, or when they last were. Its switch on the hub is DOG_LOG, off by default; it fails with a 404 while it's off.",
     path: "/dogs",
   },
   {

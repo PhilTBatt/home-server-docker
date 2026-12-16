@@ -18,9 +18,10 @@ function isWaitKind(value) {
 
 /**
  * @param {readonly unknown[]} reminders
+ * @param {number} [most]
  * @returns {WaitingReminder[]}
  */
-export function waitingReminders(reminders) {
+export function waitingReminders(reminders, most = 4) {
   /** @type {WaitingReminder[]} */
   const waiting = [];
   for (const reminder of reminders) {
@@ -29,7 +30,7 @@ export function waitingReminders(reminders) {
     if (!isWaitKind(fields.kind) || typeof fields.text !== "string" || fields.firedAt !== null || fields.snoozedTo !== null) continue;
     waiting.push({ text: fields.text, kind: fields.kind, tag: waitTags[fields.kind] });
   }
-  return waiting.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "office" ? -1 : 1)).slice(0, 4);
+  return waiting.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "office" ? -1 : 1)).slice(0, most);
 }
 
 /**
@@ -71,4 +72,44 @@ export function reminderTime(when, now) {
   if (ahead === 0) return when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   if (Math.abs(ahead) < dateFromDays) return when.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return when.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * @typedef {{ text: string, at: string | null, snoozedTo: string | null, kind?: string }} TimedReminder
+ * @typedef {{ text: string, time: string, sub: string, soon: boolean, tag: string, tone: string, cancel: string | null }} ReminderRow
+ * @typedef {{ title: string, rows: ReminderRow[] }} ReminderGroup
+ */
+
+const waitingMost = 20;
+const soonMs = 60 * 60_000;
+
+/**
+ * @param {readonly TimedReminder[]} reminders
+ * @param {Date} now
+ * @returns {ReminderGroup[]}
+ */
+export function reminderGroups(reminders, now) {
+  const day = (/** @type {Date} */ one) => Date.UTC(one.getFullYear(), one.getMonth(), one.getDate()) / 86_400_000;
+  const clock = (/** @type {Date} */ one) => one.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const weekday = (/** @type {Date} */ one) => one.toLocaleDateString(undefined, { weekday: "short" });
+  const date = (/** @type {Date} */ one) => one.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  /** @type {Record<"Earlier" | "Today" | "This week" | "Later" | "Set for later", ReminderRow[]>} */
+  const groups = { Earlier: [], Today: [], "This week": [], Later: [], "Set for later": [] };
+  const timed = reminders
+    .flatMap((one) => {
+      const at = one.snoozedTo ?? one.at;
+      return one.kind === "ask" || at === null ? [] : [{ text: one.text, when: new Date(at) }];
+    })
+    .sort((a, b) => a.when.getTime() - b.when.getTime());
+  for (const { text, when } of timed) {
+    const ahead = day(when) - day(now);
+    const soon = when.getTime() - now.getTime() < soonMs;
+    const row = { text, sub: "", soon, tag: "", tone: "", cancel: null };
+    if (ahead === 0) groups.Today.push({ ...row, time: clock(when) });
+    else if (ahead > 0 && ahead < dateFromDays) groups["This week"].push({ ...row, time: weekday(when), sub: clock(when) });
+    else groups[ahead < 0 ? "Earlier" : "Later"].push({ ...row, time: date(when), sub: `${weekday(when)} ${clock(when)}` });
+  }
+  for (const one of waitingReminders(reminders, waitingMost)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.tag, tone: one.kind, cancel: null });
+  for (const one of laterReminders(reminders)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.at === null ? one.tag : `${one.tag} at ${reminderTime(new Date(one.at), now)}`, tone: "later", cancel: one.id });
+  return Object.entries(groups).filter(([, rows]) => rows.length > 0).map(([title, rows]) => ({ title, rows }));
 }

@@ -4,6 +4,7 @@ import { clearLoad, sayLoad } from "./load-line.js";
 export const countdownNameMost = 40;
 
 /**
+ * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
  * @typedef {object} CountdownItem
  * @property {string} id
  * @property {string} name
@@ -126,14 +127,14 @@ function showList(list) {
   const items = list.countdowns.map((item) => {
     const line = countdownLine(item);
     const row = document.createElement("li");
-    row.className = "countdown-row";
+    row.className = "row";
     const words = document.createElement("span");
-    words.className = "countdown-words";
+    words.className = "row-words";
     const name = document.createElement("span");
-    name.className = "countdown-name";
+    name.className = "door-name";
     name.textContent = line.name;
     const when = document.createElement("span");
-    when.className = "when";
+    when.className = "row-sub";
     when.textContent = line.when;
     words.append(name, when);
     const left = document.createElement("span");
@@ -141,7 +142,6 @@ function showList(list) {
     left.textContent = line.left;
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.className = "countdown-cancel";
     cancel.textContent = "Cancel";
     cancel.setAttribute("aria-label", `Cancel the countdown to ${line.name}`);
     cancel.addEventListener("click", () => void cancelCountdown(item));
@@ -161,16 +161,18 @@ export async function loadCountdowns() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the countdowns: ${errorText(reply, response.status)}.`);
-      return;
+      return false;
     }
     if (!isCountdownList(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
     showList(reply);
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 
@@ -196,7 +198,7 @@ async function cancelCountdown(item) {
  */
 async function addCountdown(event) {
   event.preventDefault();
-  const status = part("countdowns-status");
+  const status = part("countdowns-form-status");
   const nameBox = /** @type {HTMLInputElement} */ (part("countdowns-name"));
   const dateBox = /** @type {HTMLInputElement} */ (part("countdowns-date"));
   const asked = countdownAsk(nameBox.value, dateBox.value);
@@ -214,7 +216,9 @@ async function addCountdown(event) {
       status.textContent = `Couldn't set it: ${errorText(reply, response.status)}.`;
       return;
     }
-    status.textContent = response.status === 201 ? "Counting down." : "That one was already set.";
+    status.textContent = "";
+    part("countdowns-status").textContent = response.status === 201 ? "Counting down." : "That one was already set.";
+    /** @type {HTMLDialogElement} */ (part("countdowns-sheet")).close();
     nameBox.value = "";
     dateBox.value = "";
   } catch {
@@ -229,10 +233,17 @@ let wired = false;
 
 /**
  * @param {boolean} on
+ * @param {Sheets} sheets
  */
-export function showCountdowns(on) {
+export function showCountdowns(on, sheets) {
   part("countdowns-card").hidden = !on;
   if (!on || wired) return;
   wired = true;
+  for (const id of ["countdowns-new", "countdowns-first"]) {
+    part(id).addEventListener("click", () => {
+      part("countdowns-form-status").textContent = "";
+      sheets.open(/** @type {HTMLDialogElement} */ (part("countdowns-sheet")), part(id));
+    });
+  }
   part("countdowns-form").addEventListener("submit", (event) => void addCountdown(/** @type {SubmitEvent} */ (event)));
 }

@@ -221,16 +221,18 @@ export async function loadLists() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the lists: ${errorText(reply, response.status)}.`);
-      return;
+      return false;
     }
     if (!isListsReply(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
     showLists(reply);
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 
@@ -308,12 +310,9 @@ let wired = false;
 
 /**
  * @param {boolean} on
- * @param {boolean} reminders
  */
-export function showListsSection(on, reminders) {
+export function showListsSection(on) {
   part("lists-section").hidden = !on;
-  part("reminders-list").hidden = on && !reminders;
-  part("reminders-heading").textContent = on && !reminders ? "Lists" : on ? "Reminders and lists" : "Reminders";
   if (!on || wired) return;
   wired = true;
   part("lists-form").addEventListener("submit", (event) => void addToList(/** @type {SubmitEvent} */ (event)));
