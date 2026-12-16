@@ -37,9 +37,11 @@ async function reasonOf(response) {
 }
 
 /**
- * @param {{ ideas: () => boolean, r9?: () => boolean, wall?: () => boolean }} options
+ * @param {{ ideas: () => boolean, over: (close: () => void) => () => void, r9?: () => boolean, wall?: () => boolean }} options
  */
 export function createProjectsTab(options) {
+  /** @type {(() => void) | null} */
+  let leave = null;
   const status = byId("projects-status");
   const list = byId("projects-list");
   const page = byId("project-page");
@@ -251,6 +253,10 @@ export function createProjectsTab(options) {
    * @param {import("./projects.js").Project} project
    */
   function openProject(project) {
+    leave ??= options.over(() => {
+      leave = null;
+      closeProject();
+    });
     nextStatus.textContent = "";
     ideaStatus.textContent = "";
     nextText.value = project.next?.text ?? "";
@@ -318,7 +324,11 @@ export function createProjectsTab(options) {
     saveNext(text);
   });
   nextClear.addEventListener("click", () => saveNext(null));
-  back.addEventListener("click", closeProject);
+  back.addEventListener("click", () => {
+    leave?.();
+    leave = null;
+    closeProject();
+  });
   listWall.addEventListener("click", () => showOnWall(null, listWall, listWallStatus));
   pageWall.addEventListener("click", () => {
     if (state.open !== null) showOnWall(state.open, pageWall, pageWallStatus);

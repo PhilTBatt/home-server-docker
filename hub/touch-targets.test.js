@@ -132,6 +132,15 @@ test("the shared parts are big enough to tap: a view's segment even with four at
   assert.equal(html.match(/<dialog [^>]*class="sheet"/g)?.length, html.match(/class="sheet-close /g)?.length);
 });
 
+test("no text on the phone's pages is under 12px, and your things' small buttons are at least 44px tall", () => {
+  for (const name of ["style.css", "board-card.css"]) {
+    const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?([\d.]+)(px|rem)\b/g)].map((one) => Number(one[1]) * (one[2] === "rem" ? 16 : 1));
+    assert.ok(sizes.every((size) => size >= 12), `${name}: ${Math.min(...sizes)}px`);
+  }
+  for (const name of [".projects-wall", ".deckbuilder-edit-button", ".nb-send,\n.nb-remove"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
+});
+
 test("nothing on the page moves for someone who's asked their phone for less motion", () => {
   const moving = /(?:^|[;{\s])(?:animation|transition)(?:-[a-z]+)?\s*:/;
   for (const name of ["style.css", "board-card.css"]) {

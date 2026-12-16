@@ -58,7 +58,13 @@ async function shrunk(file) {
   }
 }
 
-export function createNotebookTab() {
+/**
+ * @param {{ open: (sheet: HTMLDialogElement, from: HTMLElement | null) => void }} sheets
+ */
+export function createNotebookTab(sheets) {
+  const sheet = /** @type {HTMLDialogElement} */ (byId("notebook-sheet"));
+  const log = byId("notebook-new");
+  const formStatus = byId("notebook-form-status");
   const status = byId("notebook-status");
   const form = /** @type {HTMLFormElement} */ (byId("notebook-form"));
   const title = /** @type {HTMLInputElement} */ (byId("notebook-title"));
@@ -174,7 +180,7 @@ export function createNotebookTab() {
       state.brain = answer.brain;
       brainRow.hidden = !answer.brain;
       status.textContent = `${countsLine(answer)}${answer.more > 0 ? " The newest 100 are shown." : ""}`;
-      showTimeline(answer.entries, state.kind === null ? "Log your first board, print, simulation or experiment above." : "None of those yet.");
+      showTimeline(answer.entries, state.kind === null ? "Nothing logged yet: tap + to log a board, print, simulation or experiment." : "None of those yet.");
     } catch {
       if (asked === state.asked) status.textContent = "Couldn't reach the API.";
     }
@@ -226,16 +232,16 @@ export function createNotebookTab() {
     const kind = /** @type {HTMLInputElement | null} */ (form.querySelector('input[name="notebook-kind"]:checked'))?.value;
     const draft = draftFrom(kind, title.value, notes.value);
     if ("problem" in draft) {
-      saveStatus.textContent = draft.problem;
+      formStatus.textContent = draft.problem;
       return;
     }
     save.disabled = true;
-    saveStatus.textContent = "Saving...";
+    formStatus.textContent = "Saving...";
     const files = [...(photos.files ?? [])].slice(0, mostPhotos);
     try {
       const response = await fetch("/api/notebook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft.body) });
       if (!response.ok) {
-        saveStatus.textContent = `Couldn't save it: ${await reasonOf(response)}.`;
+        formStatus.textContent = `Couldn't save it: ${await reasonOf(response)}.`;
         return;
       }
       /** @type {{ entry?: { id?: unknown } }} */
@@ -244,7 +250,7 @@ export function createNotebookTab() {
       let kept = 0;
       const problems = [];
       for (const [index, file] of files.entries()) {
-        saveStatus.textContent = `Saved. Sending photo ${index + 1} of ${files.length}...`;
+        formStatus.textContent = `Saved. Sending photo ${index + 1} of ${files.length}...`;
         try {
           const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: await shrunk(file) });
           if (sent.ok) kept++;
@@ -260,16 +266,23 @@ export function createNotebookTab() {
       }
       const photoWords = files.length === 0 ? "" : ` ${kept} of ${files.length} ${files.length === 1 ? "photo" : "photos"} kept.`;
       saveStatus.textContent = `Saved.${photoWords}${problems.length > 0 ? ` (${problems[0]})` : ""}${brainWords}`;
+      formStatus.textContent = "";
+      sheet.close();
       form.reset();
       chosen.textContent = "";
       state.words = "";
       query.value = "";
       load();
     } catch {
-      saveStatus.textContent = "Couldn't reach the API.";
+      formStatus.textContent = "Couldn't reach the API. What you've typed is still here.";
     } finally {
       save.disabled = false;
     }
+  });
+
+  log.addEventListener("click", () => {
+    formStatus.textContent = "";
+    sheets.open(sheet, log);
   });
 
   search.addEventListener("submit", (event) => {

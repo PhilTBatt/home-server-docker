@@ -1,5 +1,10 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
+
+/**
+ * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
+ */
 
 /**
  * @typedef {object} Rate
@@ -316,37 +321,27 @@ function errorText(reply, status) {
   return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
 }
 
-/** @type {{ element: string | null, allElements: ElementRate[], editing: CardRate | null, busy: boolean, confirm: (text: string) => boolean }} */
-const deck = { element: null, allElements: [], editing: null, busy: false, confirm: (text) => window.confirm(text) };
+export const cardsFirst = 5;
+const cardsMost = 40;
+
+/** @type {{ element: string | null, allElements: ElementRate[], editing: CardRate | null, busy: boolean, confirm: (text: string) => boolean, view: DeckbuilderView | null, sheets: Sheets | null, seeAll: ReturnType<typeof createSeeAll> | null }} */
+const deck = { element: null, allElements: [], editing: null, busy: false, confirm: (text) => window.confirm(text), view: null, sheets: null, seeAll: null };
 
 /**
  * @param {DeckbuilderView} view
  */
 function showView(view) {
+  deck.view = view;
   if (view.element === null || deck.allElements.length === 0) deck.allElements = view.elements;
   part("deckbuilder-summary").textContent = headline(view);
   const note = tableNote(view);
   const noteLine = part("deckbuilder-table");
   noteLine.hidden = note === null;
   noteLine.textContent = note ?? "";
-  const chips = part("deckbuilder-elements");
-  const all = /** @type {HTMLButtonElement} */ (make("button", "deckbuilder-chip", "All"));
-  all.type = "button";
-  all.setAttribute("aria-pressed", String(deck.element === null));
-  all.addEventListener("click", () => void loadDeckbuilder(null));
-  chips.replaceChildren(
-    all,
-    ...deck.allElements.map((one) => {
-      const chip = /** @type {HTMLButtonElement} */ (make("button", "deckbuilder-chip", `${one.element} ${percent(one.rate)}`));
-      chip.type = "button";
-      chip.setAttribute("aria-pressed", String(deck.element !== null && deck.element.toLowerCase() === one.element.toLowerCase()));
-      chip.addEventListener("click", () => void loadDeckbuilder(one.element));
-      return chip;
-    }),
-  );
+  part("deckbuilder-element").textContent = deck.element === null ? "All elements" : `Element: ${deck.element}`;
   const list = part("deckbuilder-cards");
   list.replaceChildren(
-    ...view.cards.slice(0, 40).map((card) => {
+    ...(deck.seeAll?.shown(view.cards.slice(0, cardsMost)) ?? []).map((card) => {
       const line = cardLine(card);
       const item = make("li", "deckbuilder-card");
       const top = make("div", "deckbuilder-card-top");
@@ -413,7 +408,7 @@ function field(label, id, value, bounds = {}) {
  */
 function openEdit(card) {
   deck.editing = card;
-  const form = part("deckbuilder-edit");
+  const sheet = /** @type {HTMLDialogElement} */ (part("deckbuilder-edit"));
   part("deckbuilder-edit-title").textContent = `Change ${card.name ?? card.id}`;
   const fields = part("deckbuilder-edit-fields");
   fields.replaceChildren(
@@ -426,13 +421,13 @@ function openEdit(card) {
     }),
   );
   part("deckbuilder-edit-status").textContent = "";
-  form.hidden = false;
+  deck.sheets?.open(sheet);
   /** @type {HTMLInputElement} */ (part("deckbuilder-edit-name")).focus();
 }
 
 function closeEdit() {
   deck.editing = null;
-  part("deckbuilder-edit").hidden = true;
+  /** @type {HTMLDialogElement} */ (part("deckbuilder-edit")).close();
 }
 
 async function saveEdit() {
@@ -485,7 +480,7 @@ async function saveEdit() {
  * @param {string | null} [element]
  */
 export async function loadDeckbuilder(element = deck.element) {
-  if (deck.editing !== null && element === deck.element) return;
+  if (deck.editing !== null && element === deck.element) return true;
   const status = part("deckbuilder-status");
   try {
     const response = await fetch(element === null ? "/api/deckbuilder" : `/api/deckbuilder?element=${encodeURIComponent(element)}`);
@@ -493,30 +488,49 @@ export async function loadDeckbuilder(element = deck.element) {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the deckbuilder: ${errorText(reply, response.status)}.`);
-      return;
+      return false;
     }
     if (!isDeckbuilderView(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
-    if (element !== deck.element) closeEdit();
+    if (element !== deck.element) {
+      closeEdit();
+      deck.seeAll?.fewer();
+    }
     deck.element = element;
     clearLoad(status);
     showView(reply);
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 
-let wired = false;
-
 /**
  * @param {boolean} on
+ * @param {Sheets} sheets
  */
-export function showDeckbuilder(on) {
+export function showDeckbuilder(on, sheets) {
   part("deckbuilder-card").hidden = !on;
-  if (!on || wired) return;
-  wired = true;
+  if (!on || deck.sheets !== null) return;
+  deck.sheets = sheets;
+  deck.seeAll = createSeeAll(part("deckbuilder-all"), {
+    most: cardsFirst,
+    all: (total) => `See all ${total} cards`,
+    redraw: () => {
+      if (deck.view !== null) showView(deck.view);
+    },
+  });
+  part("deckbuilder-element").addEventListener("click", () => sheets.pick(part("deckbuilder-element"), {
+    title: "Which element",
+    options: [{ id: "", name: "All elements" }, ...deck.allElements.map((one) => ({ id: one.element, name: one.element, note: percent(one.rate) }))],
+    chosen: deck.allElements.find((one) => one.element.toLowerCase() === deck.element?.toLowerCase())?.element ?? "",
+    picked: (id) => void loadDeckbuilder(id === "" ? null : id),
+  }));
+  part("deckbuilder-edit").addEventListener("close", () => {
+    deck.editing = null;
+  });
   part("deckbuilder-edit-save").addEventListener("click", () => void saveEdit());
-  part("deckbuilder-edit-cancel").addEventListener("click", closeEdit);
 }

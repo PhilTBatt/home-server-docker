@@ -2,6 +2,10 @@
 import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
+ * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
+ */
+
+/**
  * @typedef {object} PartDeal
  * @property {string} words
  * @property {number | null} most
@@ -229,7 +233,14 @@ let scanTimer = null;
  * @param {string} text
  */
 function say(text) {
-  part("parts-status").textContent = text;
+  part(editSheet().open ? "parts-form-status" : "parts-status").textContent = text;
+}
+
+/**
+ * @returns {HTMLDialogElement}
+ */
+function editSheet() {
+  return /** @type {HTMLDialogElement} */ (part("parts-sheet"));
 }
 
 /**
@@ -298,12 +309,17 @@ export async function loadParts() {
   const line = part("parts-status");
   try {
     const { status, reply } = await ask("", "GET");
-    if (status !== 200) return sayLoad(line, `Couldn't load the parts drawer: ${errorText(reply, status)}.`);
-    if (!isPartsView(reply)) return sayLoad(line, "Couldn't read the API's reply.");
+    const problem = status !== 200 ? `Couldn't load the parts drawer: ${errorText(reply, status)}.` : isPartsView(reply) ? null : "Couldn't read the API's reply.";
+    if (problem !== null) {
+      sayLoad(line, problem);
+      return false;
+    }
     clearLoad(line);
     takeView(reply);
+    return true;
   } catch {
     sayLoad(line, "Couldn't reach the API.");
+    return false;
   }
 }
 
@@ -328,7 +344,6 @@ async function countPart(id, by) {
  */
 function openForm(existing, code) {
   editing = existing === null ? null : existing.id;
-  part("parts-form").hidden = false;
   part("parts-form-title").textContent = existing === null ? "New part" : `Edit ${existing.name}`;
   part("parts-remove").hidden = existing === null;
   part("parts-save").textContent = existing === null ? "Add to the drawer" : "Save";
@@ -339,12 +354,14 @@ function openForm(existing, code) {
   input("parts-place").value = existing?.place ?? "";
   input("parts-words").value = existing?.deal?.words ?? "";
   input("parts-most").value = existing?.deal?.most === null || existing?.deal === undefined || existing.deal === null ? "" : String(existing.deal.most);
+  part("parts-form-status").textContent = "";
+  sheets?.open(editSheet());
   input("parts-name").focus();
 }
 
 function closeForm() {
   editing = null;
-  part("parts-form").hidden = true;
+  editSheet().close();
 }
 
 /**
@@ -363,8 +380,8 @@ async function lookUp(code) {
       draw();
       return;
     }
-    say("Not in the drawer yet: give it a name to add it.");
     openForm(null, tidy);
+    say("Not in the drawer yet: give it a name to add it.");
   } catch {
     say("Couldn't reach the API.");
   }
@@ -378,8 +395,8 @@ async function save() {
     const { status, reply } = editing === null ? await ask("", "POST", made.body) : await ask(`/${editing}`, "PATCH", made.body);
     if (status !== 200 && status !== 201) return say(`Couldn't save it: ${errorText(reply, status)}.`);
     if (isObject(reply)) takeView(reply.view);
-    say(status === 201 ? "Added to the drawer." : "Saved.");
     closeForm();
+    say(status === 201 ? "Added to the drawer." : "Saved.");
   } catch {
     say("Couldn't reach the API.");
   }
@@ -391,8 +408,8 @@ async function removePart() {
     const { status, reply } = await ask(`/${editing}`, "DELETE");
     if (status !== 200) return say(`Couldn't remove it: ${errorText(reply, status)}.`);
     if (isObject(reply)) takeView(reply.view);
-    say("Removed.");
     closeForm();
+    say("Removed.");
   } catch {
     say("Couldn't reach the API.");
   }
@@ -458,20 +475,22 @@ async function startScan() {
   }
 }
 
-let wired = false;
+/** @type {Sheets | null} */
+let sheets = null;
 
 /**
  * @param {boolean} on
+ * @param {Sheets} sheetsOnPage
  */
-export function showParts(on) {
+export function showParts(on, sheetsOnPage) {
   part("parts-card").hidden = !on;
   if (!on) {
     if (stream !== null) stopScan();
     return;
   }
   part("parts-scan").hidden = detectorMaker() === null || stream !== null;
-  if (wired) return;
-  wired = true;
+  if (sheets !== null) return;
+  sheets = sheetsOnPage;
   part("parts-scan").addEventListener("click", () => void startScan());
   part("parts-stop").addEventListener("click", () => stopScan());
   part("parts-find").addEventListener("submit", (event) => {
@@ -483,7 +502,6 @@ export function showParts(on) {
     event.preventDefault();
     void save();
   });
-  part("parts-cancel").addEventListener("click", () => closeForm());
   part("parts-remove").addEventListener("click", () => void removePart());
   input("parts-filter").addEventListener("input", () => draw());
   document.addEventListener("visibilitychange", () => {

@@ -108,7 +108,7 @@ test("the tab only draws the new parts with the hub's projectsR9 switch, and the
   assert.match(tab, /listWall\.hidden = !wallOn\(\);/);
   assert.match(tab, /pageWall\.hidden = !wallOn\(\);/);
   const app = readFileSync(`${folder}/app.js`, "utf8");
-  assert.match(app, /createProjectsTab\(\{ ideas: \(\) => knownFeatures\?\.memoryUpload === true, r9: \(\) => knownFeatures\?\.projectsR9 === true, wall: \(\) => knownFeatures\?\.wall === true \}\)/);
+  assert.match(app, /createProjectsTab\(\{ over: levels\.over, ideas: \(\) => knownFeatures\?\.memoryUpload === true, r9: \(\) => knownFeatures\?\.projectsR9 === true, wall: \(\) => knownFeatures\?\.wall === true \}\)/);
   const html = readFileSync(`${folder}/index.html`, "utf8");
   assert.match(html, /<div id="projects-r9-head" class="projects-r9-head" hidden>/);
   assert.match(html, /<button id="project-wall" class="projects-wall" type="button" hidden>/);

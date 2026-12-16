@@ -193,7 +193,7 @@ export async function openPage(options = {}) {
     location: view.location,
     history: view.history,
     fetch: ask,
-    confirm: (/** @type {string} */ question) => view.confirm(question),
+    confirm: view.confirm.bind(view),
     navigator: { vibrate: () => true },
     HTMLElement: PageElement,
     Element: PageElement,

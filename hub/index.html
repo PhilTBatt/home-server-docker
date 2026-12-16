@@ -178,26 +178,6 @@
           <p id="football-credit" class="small"></p>
         </section>
 
-        <section id="deckbuilder-card" class="card" aria-labelledby="deckbuilder-heading" hidden>
-          <h2 id="deckbuilder-heading" class="card-label">Deckbuilder</h2>
-          <p id="deckbuilder-summary" aria-live="polite">Loading...</p>
-          <p id="deckbuilder-table" class="small" hidden></p>
-          <div id="deckbuilder-elements" class="deckbuilder-elements" role="group" aria-label="Elements"></div>
-          <ul id="deckbuilder-cards" class="deckbuilder-cards"></ul>
-          <div id="deckbuilder-edit" class="deckbuilder-edit" hidden>
-            <h3 id="deckbuilder-edit-title" class="deckbuilder-edit-title"></h3>
-            <div id="deckbuilder-edit-fields" class="deckbuilder-edit-fields"></div>
-            <div class="projector-buttons">
-              <button id="deckbuilder-edit-save" type="button">Save</button>
-              <button id="deckbuilder-edit-cancel" class="plain" type="button">Cancel</button>
-            </div>
-            <p id="deckbuilder-edit-status" class="small" aria-live="polite"></p>
-          </div>
-          <h3 id="deckbuilder-runs-heading" class="card-label" hidden>Recent runs</h3>
-          <ul id="deckbuilder-runs" class="reminders"></ul>
-          <p id="deckbuilder-status" class="small" aria-live="polite"></p>
-        </section>
-
         <section id="party-card" class="card" aria-labelledby="party-heading" hidden>
           <h2 id="party-heading" class="card-label">Party mode</h2>
           <p id="party-summary" class="small">Loading...</p>
@@ -415,12 +395,6 @@
           <div class="rows" data-doors="server"></div>
         </div>
         <div class="rows" data-doors="settings"></div>
-
-        <div id="catch-up" class="card" hidden>
-          <h2>Where was I?</h2>
-          <p id="catch-up-summary">Loading...</p>
-          <ul id="catch-up-repos"></ul>
-        </div>
 
         <section id="pair-screen" class="card" hidden>
           <h2>Pair a screen</h2>
@@ -935,60 +909,92 @@
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Projects</h1>
         </header>
-        <div id="projects-card" class="stack">
-          <p id="projects-status" class="small" aria-live="polite">Loading...</p>
-          <div id="projects-r9-head" class="projects-r9-head" hidden>
-            <p id="projects-summary" class="projects-summary"></p>
-            <button id="projects-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
-            <p id="projects-wall-status" class="small" aria-live="polite"></p>
+        <div id="segments-projects" class="segments" role="group" aria-label="Projects" hidden></div>
+        <div id="view-projects-list" class="stack view" hidden>
+          <div id="projects-card" class="stack">
+            <p id="projects-status" class="small" aria-live="polite">Loading...</p>
+            <div id="projects-r9-head" class="projects-r9-head" hidden>
+              <p id="projects-summary" class="projects-summary"></p>
+              <button id="projects-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
+              <p id="projects-wall-status" class="small" aria-live="polite"></p>
+            </div>
+            <div id="projects-list" class="projects-list"></div>
+            <div id="project-page" class="project-page" hidden>
+              <button id="project-back" class="project-back" type="button">All projects</button>
+              <section class="card project-head">
+                <h2 id="project-name"></h2>
+                <p id="project-facts" class="small"></p>
+                <p id="project-stale" class="small project-stale" hidden></p>
+                <button id="project-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
+                <p id="project-wall-status" class="small" aria-live="polite"></p>
+              </section>
+              <section class="card" aria-labelledby="project-next-heading">
+                <h2 id="project-next-heading">Next step</h2>
+                <form id="project-next-form">
+                  <label for="project-next-text">Your next step, up to 200 characters</label>
+                  <textarea id="project-next-text" maxlength="200" rows="2"></textarea>
+                  <div class="project-buttons">
+                    <button id="project-next-save" type="submit">Save</button>
+                    <button id="project-next-clear" type="button">Clear</button>
+                  </div>
+                </form>
+                <p id="project-next-status" class="small" aria-live="polite"></p>
+              </section>
+              <section id="project-todos-card" class="card" aria-labelledby="project-todos-heading">
+                <h2 id="project-todos-heading">To-dos</h2>
+                <p id="project-todos-from" class="small"></p>
+                <ul id="project-todos"></ul>
+              </section>
+              <section id="project-commits-card" class="card" aria-labelledby="project-commits-heading">
+                <h2 id="project-commits-heading">Recent commits</h2>
+                <ol id="project-timeline" class="project-timeline"></ol>
+              </section>
+              <section id="project-brain-card" class="card" aria-labelledby="project-brain-heading" hidden>
+                <h2 id="project-brain-heading">In the brain</h2>
+                <p id="project-brain-status" class="small"></p>
+                <ul id="project-brain" class="project-brain"></ul>
+              </section>
+              <section id="project-idea-card" class="card" aria-labelledby="project-idea-heading" hidden>
+                <h2 id="project-idea-heading">Add an idea</h2>
+                <form id="project-idea-form">
+                  <label for="project-idea-title">Title (optional)</label>
+                  <input id="project-idea-title" maxlength="80">
+                  <label for="project-idea-text">The idea, sent to the brain's inbox</label>
+                  <textarea id="project-idea-text" maxlength="4000" rows="4" required></textarea>
+                  <button id="project-idea-send" type="submit">Send to the inbox</button>
+                </form>
+                <p id="project-idea-status" class="small" aria-live="polite"></p>
+              </section>
+            </div>
           </div>
-          <div id="projects-list" class="projects-list"></div>
-          <div id="project-page" class="project-page" hidden>
-            <button id="project-back" class="project-back" type="button">All projects</button>
-            <section class="card project-head">
-              <h2 id="project-name"></h2>
-              <p id="project-facts" class="small"></p>
-              <p id="project-stale" class="small project-stale" hidden></p>
-              <button id="project-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
-              <p id="project-wall-status" class="small" aria-live="polite"></p>
-            </section>
-            <section class="card" aria-labelledby="project-next-heading">
-              <h2 id="project-next-heading">Next step</h2>
-              <form id="project-next-form">
-                <label for="project-next-text">Your next step, up to 200 characters</label>
-                <textarea id="project-next-text" maxlength="200" rows="2"></textarea>
-                <div class="project-buttons">
-                  <button id="project-next-save" type="submit">Save</button>
-                  <button id="project-next-clear" type="button">Clear</button>
-                </div>
-              </form>
-              <p id="project-next-status" class="small" aria-live="polite"></p>
-            </section>
-            <section id="project-todos-card" class="card" aria-labelledby="project-todos-heading">
-              <h2 id="project-todos-heading">To-dos</h2>
-              <p id="project-todos-from" class="small"></p>
-              <ul id="project-todos"></ul>
-            </section>
-            <section id="project-commits-card" class="card" aria-labelledby="project-commits-heading">
-              <h2 id="project-commits-heading">Recent commits</h2>
-              <ol id="project-timeline" class="project-timeline"></ol>
-            </section>
-            <section id="project-brain-card" class="card" aria-labelledby="project-brain-heading" hidden>
-              <h2 id="project-brain-heading">In the brain</h2>
-              <p id="project-brain-status" class="small"></p>
-              <ul id="project-brain" class="project-brain"></ul>
-            </section>
-            <section id="project-idea-card" class="card" aria-labelledby="project-idea-heading" hidden>
-              <h2 id="project-idea-heading">Add an idea</h2>
-              <form id="project-idea-form">
-                <label for="project-idea-title">Title (optional)</label>
-                <input id="project-idea-title" maxlength="80">
-                <label for="project-idea-text">The idea, sent to the brain's inbox</label>
-                <textarea id="project-idea-text" maxlength="4000" rows="4" required></textarea>
-                <button id="project-idea-send" type="submit">Send to the inbox</button>
-              </form>
-              <p id="project-idea-status" class="small" aria-live="polite"></p>
-            </section>
+        </div>
+        <div id="view-projects-cards" class="stack view" hidden>
+          <section id="deckbuilder-card" class="card" aria-labelledby="deckbuilder-heading" hidden>
+            <h2 id="deckbuilder-heading" class="card-label">Card game data</h2>
+            <p id="deckbuilder-summary" aria-live="polite">Loading...</p>
+            <p id="deckbuilder-table" class="small" hidden></p>
+            <button id="deckbuilder-element" class="pick" type="button" aria-haspopup="dialog">All elements</button>
+            <ul id="deckbuilder-cards" class="deckbuilder-cards"></ul>
+            <button id="deckbuilder-all" class="see-all" type="button" hidden></button>
+            <dialog id="deckbuilder-edit" class="sheet" aria-labelledby="deckbuilder-edit-title">
+              <div class="sheet-top">
+                <h2 id="deckbuilder-edit-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <div id="deckbuilder-edit-fields" class="deckbuilder-edit-fields"></div>
+              <p id="deckbuilder-edit-status" class="small" aria-live="polite"></p>
+              <button id="deckbuilder-edit-save" class="primary" type="button">Save</button>
+            </dialog>
+            <h3 id="deckbuilder-runs-heading" class="card-label" hidden>Recent runs</h3>
+            <ul id="deckbuilder-runs" class="reminders"></ul>
+            <p id="deckbuilder-status" class="small" aria-live="polite"></p>
+          </section>
+        </div>
+        <div id="view-projects-catch-up" class="stack view" hidden>
+          <div id="catch-up" class="card" hidden>
+            <h2>Where was I?</h2>
+            <p id="catch-up-summary">Loading...</p>
+            <ul id="catch-up-repos"></ul>
           </div>
         </div>
       </div>
@@ -997,11 +1003,16 @@
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Lab notebook</h1>
+          <button id="notebook-new" class="round page-action" type="button" aria-label="Log something" aria-haspopup="dialog" data-card="notebook-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
         <div id="notebook-card" class="stack">
           <p id="notebook-status" class="small" aria-live="polite">Loading...</p>
-          <section class="card" aria-labelledby="notebook-new-heading">
-            <h2 id="notebook-new-heading">Log something</h2>
+          <p id="notebook-save-status" class="small" aria-live="polite"></p>
+          <dialog id="notebook-sheet" class="sheet" aria-labelledby="notebook-new-heading">
+            <div class="sheet-top">
+              <h2 id="notebook-new-heading">Log something</h2>
+              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            </div>
             <form id="notebook-form">
               <fieldset class="nb-kinds">
                 <legend>What is it?</legend>
@@ -1019,10 +1030,10 @@
               <p id="notebook-chosen" class="small" aria-live="polite"></p>
               <p class="small">Photos are made smaller on this phone and kept on the hub without their location or camera details.</p>
               <label id="notebook-brain-row" class="nb-check" hidden><input id="notebook-brain" type="checkbox" checked> Send to the brain's inbox too</label>
-              <button id="notebook-save" type="submit">Save</button>
+              <p id="notebook-form-status" class="small" aria-live="polite"></p>
+              <button id="notebook-save" class="primary" type="submit">Save</button>
             </form>
-            <p id="notebook-save-status" class="small" aria-live="polite"></p>
-          </section>
+          </dialog>
           <section class="card" aria-labelledby="notebook-find-heading">
             <h2 id="notebook-find-heading">Find</h2>
             <form id="notebook-search" class="nb-search" role="search">
@@ -1039,14 +1050,14 @@
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Parts drawer</h1>
+          <button id="parts-new" class="round page-action" type="button" aria-label="Add a part by hand" aria-haspopup="dialog" data-card="parts-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
         <section id="parts-card" class="card" aria-labelledby="parts-heading" hidden>
           <h2 id="parts-heading" class="card-label">Parts drawer</h2>
           <p id="parts-summary" class="small">Loading...</p>
-          <div class="pair parts-actions">
+          <div class="parts-actions">
             <button id="parts-scan" type="button" hidden>Scan a barcode</button>
             <button id="parts-stop" type="button" hidden>Stop scanning</button>
-            <button id="parts-new" type="button">Add by hand</button>
           </div>
           <video id="parts-camera" class="parts-camera" muted playsinline hidden></video>
           <form id="parts-find" class="parts-find">
@@ -1054,34 +1065,37 @@
             <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
             <button type="submit">Look up</button>
           </form>
-          <form id="parts-form" class="parts-form" hidden>
-            <h3 id="parts-form-title" class="parts-form-title">New part</h3>
-            <label for="parts-name">Name</label>
-            <input id="parts-name" maxlength="40" autocomplete="off" required>
-            <label for="parts-form-code">Code (empty for none)</label>
-            <input id="parts-form-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <div class="parts-pair">
-              <div>
-                <label for="parts-count">How many</label>
-                <input id="parts-count" type="number" min="0" max="99999" step="1" inputmode="numeric">
-              </div>
-              <div>
-                <label for="parts-want">Keep at least</label>
-                <input id="parts-want" type="number" min="1" max="99999" step="1" inputmode="numeric">
-              </div>
+          <dialog id="parts-sheet" class="sheet" aria-labelledby="parts-form-title">
+            <div class="sheet-top">
+              <h2 id="parts-form-title">New part</h2>
+              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
             </div>
-            <label for="parts-place">Where it's kept</label>
-            <input id="parts-place" maxlength="20" autocomplete="off">
-            <label for="parts-words">Deal words while it's missing (empty for none)</label>
-            <input id="parts-words" maxlength="100" autocomplete="off" autocapitalize="off">
-            <label for="parts-most">Top price in pounds</label>
-            <input id="parts-most" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal">
-            <div class="projector-buttons">
-              <button id="parts-save" type="submit">Add to the drawer</button>
-              <button id="parts-cancel" type="button">Cancel</button>
-            </div>
-            <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
-          </form>
+            <form id="parts-form" class="parts-form">
+              <label for="parts-name">Name</label>
+              <input id="parts-name" maxlength="40" autocomplete="off" required>
+              <label for="parts-form-code">Code (empty for none)</label>
+              <input id="parts-form-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <div class="parts-pair">
+                <div>
+                  <label for="parts-count">How many</label>
+                  <input id="parts-count" type="number" min="0" max="99999" step="1" inputmode="numeric">
+                </div>
+                <div>
+                  <label for="parts-want">Keep at least</label>
+                  <input id="parts-want" type="number" min="1" max="99999" step="1" inputmode="numeric">
+                </div>
+              </div>
+              <label for="parts-place">Where it's kept</label>
+              <input id="parts-place" maxlength="20" autocomplete="off">
+              <label for="parts-words">Deal words while it's missing (empty for none)</label>
+              <input id="parts-words" maxlength="100" autocomplete="off" autocapitalize="off">
+              <label for="parts-most">Top price in pounds</label>
+              <input id="parts-most" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal">
+              <p id="parts-form-status" class="small" aria-live="polite"></p>
+              <button id="parts-save" class="primary" type="submit">Add to the drawer</button>
+              <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
+            </form>
+          </dialog>
           <label for="parts-filter">Find in the list</label>
           <input id="parts-filter" type="search" autocomplete="off">
           <ul id="parts-list" class="parts-list"></ul>

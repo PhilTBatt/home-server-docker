@@ -946,7 +946,7 @@ details details {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -1882,7 +1882,7 @@ dialog::backdrop {
 }
 
 .wand-private {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -2009,7 +2009,7 @@ dialog::backdrop {
 }
 
 .projects-tag {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--blue);
   border: 1px solid currentColor;
@@ -2018,7 +2018,7 @@ dialog::backdrop {
 }
 
 .projects-tests {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   border-radius: 999px;
   padding: 2px 9px;
@@ -2620,7 +2620,7 @@ dialog::backdrop {
 
 .projects-wall {
   width: auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 14px;
   font-size: 0.9rem;
 }
@@ -3102,25 +3102,6 @@ dialog::backdrop {
   margin-top: 8px;
 }
 
-.deckbuilder-elements {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0;
-}
-
-.deckbuilder-chip {
-  min-height: 36px;
-  padding: 0 0.75rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
-}
-
-.deckbuilder-chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 .deckbuilder-cards {
   list-style: none;
   padding: 0;
@@ -3165,24 +3146,8 @@ dialog::backdrop {
 }
 
 .deckbuilder-edit-button {
-  min-height: 36px;
+  min-height: 44px;
   margin-top: 4px;
-}
-
-.deckbuilder-edit {
-  padding: 10px;
-  border-radius: 14px;
-  border: 1px solid var(--accent);
-  margin-bottom: 8px;
-}
-
-.deckbuilder-edit[hidden] {
-  display: none;
-}
-
-.deckbuilder-edit-title {
-  margin: 0 0 6px;
-  font-size: 0.95rem;
 }
 
 .deckbuilder-edit-fields {
@@ -3387,7 +3352,7 @@ dialog::backdrop {
   padding: 0 4px;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.75);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3867,7 +3832,7 @@ dialog::backdrop {
 }
 
 .nb-kind {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   border-radius: 999px;
   padding: 2px 9px;
@@ -3937,7 +3902,7 @@ dialog::backdrop {
 
 .nb-send,
 .nb-remove {
-  min-height: 0;
+  min-height: 44px;
   padding: 4px 12px;
   font-size: 0.8rem;
 }
@@ -3975,12 +3940,6 @@ dialog::backdrop {
 .parts-find > button,
 .parts-form > .plain {
   align-self: flex-start;
-}
-
-.parts-form {
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
 }
 
 .parts-form-title {
