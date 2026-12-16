@@ -82,7 +82,7 @@ export const cardRules = {
 
 /** @type {Page[]} */
 export const pages = [
-  { id: "home", tab: "home", place: "tab", name: "Home", about: "", icon: "", tone: "", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "nfc-card", "mode", "daymap-card", "today-card", "playtime-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "inbox-card", "shared-card", "trackpad-card", "football-card", "deckbuilder-card", "party-card", "canvas-card"] }] },
+  { id: "home", tab: "home", place: "tab", name: "Home", about: "", icon: "", tone: "", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "mode", "daymap-card", "today-card", "playtime-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "trackpad-card", "football-card", "deckbuilder-card", "party-card"] }] },
   { id: "media", tab: "media", place: "tab", name: "Media", about: "", icon: "", tone: "", views: [{ id: "all", name: "Media", cards: ["spotify-card", "downloads-card", "lib-card", "library-card"] }] },
   { id: "wall", tab: "wall", place: "tab", name: "Wall", about: "", icon: "", tone: "", views: [{ id: "wand", name: "Wand", cards: ["wand-card"] }] },
   { id: "more", tab: "more", place: "tab", name: "More", about: "", icon: "", tone: "", views: [{ id: "all", name: "More", cards: ["health-card", "catch-up", "pair-screen"] }] },
@@ -92,6 +92,7 @@ export const pages = [
   { id: "weather", tab: "home", place: "home", name: "Weather", about: "Where you are", icon: "cloud", tone: "blue", views: [{ id: "all", name: "Weather", cards: ["here-card"] }] },
   { id: "bins", tab: "home", place: "home", name: "Bins", about: "Which bins, and when", icon: "bin", tone: "mint", views: [{ id: "all", name: "Bins", cards: ["bins-card"] }] },
   { id: "deliveries", tab: "home", place: "home", name: "Deliveries", about: "What's on its way", icon: "parcel", tone: "mint", views: [{ id: "all", name: "Deliveries", cards: ["deliveries-card"] }] },
+  { id: "jarvis", tab: "home", place: "home", name: "Jarvis", about: "What he's sent, and what to say", icon: "mic", tone: "purple", views: [{ id: "inbox", name: "Inbox", cards: ["inbox-card", "shared-card"] }, { id: "say", name: "Say", cards: ["phrases-card"] }, { id: "routines", name: "Routines", cards: ["routines-card", "nfc-card"] }, { id: "claude", name: "Claude", cards: ["canvas-card"] }] },
   { id: "deals", tab: "more", place: "things", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "all", name: "Deals", cards: ["deals", "deals-worth"] }] },
   { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "all", name: "Projects", cards: ["projects-card"] }] },
   { id: "notebook", tab: "more", place: "things", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },

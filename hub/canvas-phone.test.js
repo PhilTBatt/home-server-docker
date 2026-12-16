@@ -139,7 +139,7 @@ test("the app shows From Claude and asks for the cards only while the features l
   assert.match(app, /showCanvasCard\(features\.canvas === true\);/);
   assert.deepEqual(wiringProblems("canvas-card", "canvas", "loadCanvasCards"), []);
   assert.equal([...app.matchAll(/loadCanvasCards\(\)/g)].length, 1);
-  assert.match(index, /<section id="canvas-card" class="card" aria-labelledby="canvas-heading" hidden>\n {10}<h2 id="canvas-heading" class="card-label">From Claude<\/h2>/);
+  assert.match(index, /<section id="canvas-card" class="card" aria-labelledby="canvas-heading" hidden>\n\s+<h2 id="canvas-heading" class="card-label">From Claude<\/h2>/);
 });
 
 test("the phone draws a picture as an img of the hub's address, and keeps the same img across redraws so a timer's tick never fetches it again", () => {

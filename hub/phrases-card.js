@@ -1,5 +1,10 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
+
+/**
+ * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
+ */
 
 /**
  * @typedef {object} PhraseView
@@ -11,6 +16,7 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @property {"asks first" | "says why" | "as a question" | "to Claude" | null} phone
  * @property {"his code" | "to Claude"} typed
  * @property {string | null} when
+ * @property {string[]} [switches]
  */
 
 /**
@@ -54,7 +60,8 @@ function isPhrase(value) {
     typeof value.room === "boolean" &&
     (value.phone === null || phoneWays.includes(/** @type {string} */ (value.phone))) &&
     (value.typed === "his code" || value.typed === "to Claude") &&
-    isTextOrNull(value.when)
+    isTextOrNull(value.when) &&
+    (value.switches === undefined || (Array.isArray(value.switches) && value.switches.every((one) => typeof one === "string")))
   );
 }
 
@@ -66,25 +73,55 @@ export function isPhrasesView(reply) {
   return isObject(reply) && Array.isArray(reply.phrases) && reply.phrases.every(isPhrase) && isTextOrNull(reply.toldAt) && typeof reply.stale === "boolean";
 }
 
+export const works = [
+  { id: "anywhere", name: "Anywhere" },
+  { id: "room", name: "In the room" },
+  { id: "phone", name: "From the phone" },
+  { id: "typed", name: "Typed" },
+];
+
 /**
  * @param {PhraseView} phrase
- * @returns {string}
+ * @param {string} where
+ * @returns {boolean}
  */
-export function waysText(phrase) {
-  const phone = phrase.phone === "asks first" ? "phone: asks you first" : phrase.phone === "says why" ? "phone: says to use the room or the app" : phrase.phone === "as a question" ? "phone: works" : null;
-  return [phrase.room ? "say it in the room" : null, phone, phrase.typed === "his code" ? "typed: works" : null, phrase.when].filter((part) => part !== null).join(" · ");
+function worksAt(phrase, where) {
+  if (where === "room") return phrase.room;
+  if (where === "phone") return phrase.phone === "asks first" || phrase.phone === "as a question";
+  return where !== "typed" || phrase.typed === "his code";
+}
+
+/**
+ * @template {PhraseView} T
+ * @param {T[]} phrases
+ * @param {string} find
+ * @param {string} where
+ * @returns {T[]}
+ */
+export function phrasesFound(phrases, find, where) {
+  const wanted = find.trim().toLowerCase();
+  return phrases.filter((phrase) => worksAt(phrase, where) && [...phrase.says, phrase.does].some((words) => words.toLowerCase().includes(wanted)));
 }
 
 /**
  * @param {PhraseView} phrase
- * @returns {{ head: string, also: string, ways: string }}
+ * @returns {{ title: string, does: string, also: string, ways: { text: string, tone: string }[], needs: string }}
  */
-export function phraseLines(phrase) {
-  const head = `"${phrase.says[0]}": ${phrase.does}`;
-  const rest = phrase.says.slice(1, 4).map((said) => `"${said}"`);
-  const more = phrase.says.length - 1 - rest.length;
-  const also = [phrase.parts === null ? null : `Any: ${phrase.parts}`, rest.length === 0 ? null : `Also ${rest.join(", ")}${more > 0 ? ` and ${more} more` : ""}`].filter((part) => part !== null).join(". ");
-  return { head, also, ways: waysText(phrase) };
+export function phraseSheet(phrase) {
+  const phone = { "asks first": { text: "Phone: asks you first", tone: "ask" }, "as a question": { text: "Phone: works", tone: "" }, "says why": { text: "Phone: says to use the room or the app", tone: "quiet" }, "to Claude": { text: "Phone: goes to Claude", tone: "quiet" } };
+  const also = [phrase.parts === null ? "" : `Any: ${phrase.parts}`, phrase.says.slice(1).map((said) => `"${said}"`).join(", ")].filter((part) => part !== "").join(". ");
+  return {
+    title: `"${phrase.says[0]}"`,
+    does: `${phrase.does.slice(0, 1).toUpperCase()}${phrase.does.slice(1)}.`,
+    also,
+    ways: [
+      phrase.room ? { text: "In the room", tone: "" } : { text: "Not in the room", tone: "quiet" },
+      ...(phrase.phone === null ? [] : [phone[phrase.phone]]),
+      phrase.typed === "his code" ? { text: "Typed: works", tone: "" } : { text: "Typed: goes to Claude", tone: "quiet" },
+      ...(phrase.when === null ? [] : [{ text: phrase.when, tone: "quiet" }]),
+    ],
+    needs: phrase.switches === undefined || phrase.switches.length === 0 ? "" : `Needs ${phrase.switches.join(", ")}`,
+  };
 }
 
 /**
@@ -106,27 +143,72 @@ function part(id) {
   return found;
 }
 
+export const phrasesFirst = 10;
+/** @type {PhrasesView | null} */
+let latest = null;
+let drawn = "";
+let where = "anywhere";
+/** @type {Sheets | null} */
+let sheets = null;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+
 /**
- * @param {PhrasesView} view
+ * @param {string} tag
+ * @param {string} name
+ * @param {string} text
+ * @returns {HTMLElement}
  */
-function showView(view) {
-  part("phrases-status").textContent = phrasesNote(view);
+function made(tag, name, text) {
+  const element = document.createElement(tag);
+  element.className = name;
+  element.textContent = text;
+  return element;
+}
+
+/**
+ * @param {HTMLElement} button
+ * @param {PhraseView} phrase
+ */
+function openPhrase(button, phrase) {
+  const view = phraseSheet(phrase);
+  part("phrase-title").textContent = view.title;
+  part("phrase-does").textContent = view.does;
+  part("phrase-more").textContent = view.also;
+  part("phrase-also").hidden = view.also === "";
+  part("phrase-ways").replaceChildren(...view.ways.map((way) => made("span", way.tone === "" ? "pill" : `pill ${way.tone}-pill`, way.text)));
+  part("phrase-needs").textContent = view.needs;
+  sheets?.open(/** @type {HTMLDialogElement} */ (part("phrase-sheet")), button);
+}
+
+function draw() {
+  if (latest === null || seeAll === null) return;
+  const find = /** @type {HTMLInputElement} */ (part("phrases-find")).value;
+  const found = phrasesFound(latest.phrases, find, where);
+  const shown = seeAll.shown(found);
+  part("phrases-works").textContent = `Works: ${(works.find((one) => one.id === where)?.name ?? "").toLowerCase()}`;
+  part("phrases-status").textContent = found.length === 0 && latest.phrases.length > 0 ? "None of his phrases match that. He'd pass it to Claude." : phrasesNote(latest);
+  const key = JSON.stringify(shown);
+  if (key === drawn) return;
+  drawn = key;
   part("phrases-list").replaceChildren(
-    ...view.phrases.map((phrase) => {
-      const lines = phraseLines(phrase);
+    ...shown.map((phrase) => {
       const item = document.createElement("li");
-      item.textContent = lines.head;
-      for (const text of [lines.also, lines.ways].filter((line) => line !== "")) {
-        const small = document.createElement("div");
-        small.className = "small";
-        small.textContent = text;
-        item.append(small);
-      }
+      const button = /** @type {HTMLButtonElement} */ (made("button", "row door", ""));
+      button.type = "button";
+      const words = made("span", "row-words", "");
+      words.append(made("span", "door-name", `"${phrase.says[0]}"`), made("span", "row-sub", phrase.does));
+      button.append(words);
+      button.addEventListener("click", () => openPhrase(button, phrase));
+      item.append(button);
       return item;
     }),
   );
 }
 
+/**
+ * @returns {Promise<boolean>}
+ */
 export async function loadPhrases() {
   const status = part("phrases-status");
   try {
@@ -135,22 +217,39 @@ export async function loadPhrases() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the list: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
-      return;
+      return false;
     }
     if (!isPhrasesView(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
-    showView(reply);
+    latest = reply;
+    draw();
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 
 /**
  * @param {boolean} on
+ * @param {Sheets} sheetsOnPage
  */
-export function showPhrases(on) {
+export function showPhrases(on, sheetsOnPage) {
   part("phrases-card").hidden = !on;
+  if (!on || sheets !== null) return;
+  sheets = sheetsOnPage;
+  seeAll = createSeeAll(part("phrases-all"), { most: phrasesFirst, all: (total) => `See all ${total}`, redraw: draw });
+  part("phrases-find").addEventListener("input", draw);
+  part("phrases-works").addEventListener("click", () => sheetsOnPage.pick(part("phrases-works"), {
+    title: "Where it works",
+    options: works,
+    chosen: where,
+    picked: (id) => {
+      where = id;
+      draw();
+    },
+  }));
 }

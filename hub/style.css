@@ -614,6 +614,49 @@ details details {
   color: var(--accent);
 }
 
+.two-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.rows li {
+  margin: 0;
+}
+
+.rows-in > li + li,
+.rows > li:not(.row) + li:not(.row) {
+  border-top: 1px solid var(--line);
+}
+
+.bare {
+  margin: 0;
+  min-height: 48px;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ask-pill {
+  background: rgba(245, 213, 71, 0.16);
+  color: var(--yellow);
+}
+
+.quiet-pill {
+  background: rgba(169, 184, 202, 0.14);
+  color: var(--muted);
+}
+
+.read-words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .unseen {
   position: absolute;
   width: 1px;
@@ -4672,34 +4715,6 @@ dialog::backdrop {
 .lists-add-row > button,
 .lists-form > select {
   min-height: 44px;
-}
-
-.inbox-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.inbox-row {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.inbox-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.inbox-heading {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.inbox-text {
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .shared-list {

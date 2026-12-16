@@ -64,7 +64,7 @@ test("the gallery is in the From Claude card, shown only while the features list
   const html = read("index.html");
   const app = read("app.js");
   const phone = read("claude-pages-phone.js");
-  assert.match(html, /<div id="canvas-list" class="cv-list-phone"><\/div>\n {10}<div id="cpg" class="cpg" hidden>/);
+  assert.match(html, /<div id="canvas-list" class="cv-list-phone"><\/div>\n\s+<div id="cpg" class="cpg" hidden>/);
   for (const id of ["cpg-summary", "cpg-open", "cpg-open-title", "cpg-close", "cpg-frame", "cpg-list"]) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(app, /showClaudePages\(features\.canvasPages === true\);/);
   assert.deepEqual(wiringProblems("canvas-card", "canvas", "loadClaudePages", "canvasPages"), []);
@@ -75,7 +75,7 @@ test("the gallery is in the From Claude card, shown only while the features list
   assert.match(phone, /\n {4}focusBack: false,\n/, "but it leaves the keyboard to the page: a phone has no remote whose Back it could take");
   assert.match(phone, /\.\.\.\(row\.show \? \[button\("Show on the wall", \(\) => void act\("show", page\)\)\] : \[\]\)/);
   assert.match(phone, /if \(what === "forget" && status === 200 && phoneFrame\?\.page\(\)\?\.src === page\.src\) \{\n {4}phoneFrame\.close\(\);\n {4}part\("cpg-open"\)\.hidden = true;\n {2}\}/, "forgetting the open page closes its box too, not just the frame");
-  assert.match(html, /<h3 class="card-label">Pages<\/h3>\n {12}<p class="small">Open runs a page here on your phone too, in the same locked box as the wall, even one sent for the wall only\./, "the phone says it runs pages too");
+  assert.match(html, /<h3 class="card-label">Pages<\/h3>\n\s+<p class="small">Open runs a page here on your phone too, in the same locked box as the wall, even one sent for the wall only\./, "the phone says it runs pages too");
   assert.match(phone, /confirm\(`Forget/, "forgetting asks first");
   assert.doesNotMatch(phone, /innerHTML|insertAdjacentHTML|outerHTML|postMessage/);
   assert.match(read("style.css"), /\.cpg-frame \.cp-frame \{[^}]*transform: scale\(var\(--cpg-scale\)\);/);

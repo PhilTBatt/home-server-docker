@@ -25,7 +25,7 @@ test("each item says who sent it and when, and keeps its words and line breaks a
   assert.equal(emptyWords(/** @type {any} */ ({ ...fromTheApi, guest: true })), "Hidden while the hub's in guest mode.");
 });
 
-test("the words go in only as text, clearing asks first, and the card is wired into the Home tab", () => {
+test("the words go in only as text, clearing asks first, and the card is wired into the Jarvis page", () => {
   const code = readFileSync(new URL("./phone-inbox-card.js", import.meta.url), "utf8");
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|\.html\(/.test(code));
   assert.match(code, /text\.textContent = line\.text;/);
@@ -34,9 +34,9 @@ test("the words go in only as text, clearing asks first, and the card is wired i
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["inbox-card", "inbox-list", "inbox-empty", "inbox-clear", "inbox-status"]) assert.match(html, new RegExp(`id="${id}"`), id);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /showInbox\(features\.phoneInbox === true\);/);
+  assert.match(app, /showInbox\(features\.phoneInbox === true, sheets, /);
   assert.match(app, /import \{ loadInbox as loadPhoneInbox, showInbox \} from "\.\/phone-inbox-card\.js";/);
   assert.deepEqual(wiringProblems("inbox-card", "phoneInbox", "loadPhoneInbox"), []);
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-  assert.match(style, /\.inbox-text \{[^}]*white-space: pre-wrap;/);
+  assert.match(style, /\.read-words \{[^}]*white-space: pre-wrap;/);
 });

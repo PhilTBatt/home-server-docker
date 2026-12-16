@@ -5,6 +5,10 @@ export const inboxTextMost = 4000;
 export const inboxTitleMost = 60;
 
 /**
+ * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
+ */
+
+/**
  * @typedef {object} InboxItem
  * @property {string} id
  * @property {"jarvis" | "claude"} from
@@ -107,22 +111,27 @@ function showList(list) {
   const items = list.items.map((item) => {
     const line = inboxLine(item);
     const row = document.createElement("li");
-    row.className = "inbox-row";
-    const top = document.createElement("div");
-    top.className = "inbox-top";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "row door";
+    const words = document.createElement("span");
+    words.className = "row-words";
     const heading = document.createElement("span");
-    heading.className = "inbox-heading";
+    heading.className = "door-name";
     heading.textContent = line.heading;
-    const when = document.createElement("span");
-    when.className = "when";
-    when.textContent = line.when;
-    top.append(heading, when);
-    const text = document.createElement("p");
-    text.className = "inbox-text";
+    const text = document.createElement("span");
+    text.className = "row-sub two-lines";
     text.textContent = line.text;
-    row.append(top, text);
+    const when = document.createElement("span");
+    when.className = "row-sub";
+    when.textContent = line.when;
+    words.append(heading, text);
+    button.append(words, when);
+    button.addEventListener("click", () => sheets?.read(button, { title: line.heading, note: line.when, words: line.text }));
+    row.append(button);
     return row;
   });
+  counted(list.items.length);
   part("inbox-list").replaceChildren(...items);
   const empty = part("inbox-empty");
   empty.textContent = emptyWords(list);
@@ -130,6 +139,9 @@ function showList(list) {
   /** @type {HTMLButtonElement} */ (part("inbox-clear")).hidden = items.length === 0;
 }
 
+/**
+ * @returns {Promise<boolean>}
+ */
 export async function loadInbox() {
   const status = part("inbox-status");
   try {
@@ -138,16 +150,18 @@ export async function loadInbox() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the inbox: ${errorText(reply, response.status)}.`);
-      return;
+      return false;
     }
     if (!isInboxList(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
     showList(reply);
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 
@@ -165,14 +179,20 @@ async function clearInbox() {
   await loadInbox();
 }
 
-let wired = false;
+/** @type {Sheets | null} */
+let sheets = null;
+/** @type {(count: number) => void} */
+let counted = () => {};
 
 /**
  * @param {boolean} on
+ * @param {Sheets} sheetsOnPage
+ * @param {(count: number) => void} count
  */
-export function showInbox(on) {
+export function showInbox(on, sheetsOnPage, count) {
   part("inbox-card").hidden = !on;
-  if (!on || wired) return;
-  wired = true;
+  if (!on || sheets !== null) return;
+  sheets = sheetsOnPage;
+  counted = count;
   part("inbox-clear").addEventListener("click", () => void clearInbox());
 }

@@ -297,16 +297,18 @@ export async function loadShared() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the shared things: ${sharedError(reply, response.status)}.`);
-      return;
+      return false;
     }
     if (!isSharedList(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
     showList(reply);
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 

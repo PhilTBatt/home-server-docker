@@ -3,6 +3,7 @@
 /**
  * @typedef {{ id: string, name: string, note?: string }} Option
  * @typedef {{ title: string, options: Option[], chosen: string | null, picked: (id: string) => void }} Choice
+ * @typedef {{ title: string, note: string, words: string }} Reading
  */
 
 const swipeToCloseBy = 60;
@@ -53,6 +54,14 @@ export function createSheets(levels) {
 
   return {
     open,
+    /**
+     * @param {HTMLElement} button
+     * @param {Reading} what
+     */
+    read(button, what) {
+      for (const [id, text] of Object.entries({ "read-title": what.title, "read-note": what.note, "read-words": what.words })) /** @type {HTMLElement} */ (document.getElementById(id)).textContent = text;
+      open(/** @type {HTMLDialogElement} */ (document.getElementById("read-sheet")), button);
+    },
     closeAll() {
       for (const sheet of sheets) sheet.close();
     },

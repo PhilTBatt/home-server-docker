@@ -2656,6 +2656,28 @@ function showHealthCard() {
   }));
 }
 
+const inboxBoxes = [{ id: "inbox-jarvis", name: "Jarvis and Claude" }, { id: "inbox-shared", name: "Shared things" }];
+const inboxPick = byId("inbox-from");
+let inboxFrom = "everyone";
+
+function showInboxFrom() {
+  const both = knownFeatures?.phoneInbox === true && knownFeatures.shared === true;
+  const from = both ? inboxFrom : "everyone";
+  inboxPick.hidden = !both;
+  inboxPick.textContent = `From: ${inboxBoxes.find((box) => box.id === from)?.name ?? "everyone"}`;
+  for (const { id } of inboxBoxes) byId(id).hidden = from !== "everyone" && from !== id;
+}
+
+inboxPick.addEventListener("click", () => sheets.pick(inboxPick, {
+  title: "Who it's from",
+  options: [{ id: "everyone", name: "Everyone" }, ...inboxBoxes],
+  chosen: inboxFrom,
+  picked: (id) => {
+    inboxFrom = id;
+    showInboxFrom();
+  },
+}));
+
 function showSecurity() {
   const line = securityLine(securitySeen);
   levels.says("security", line?.text ?? null, line?.look ?? false);
@@ -2676,10 +2698,11 @@ function showHome(features) {
   if (features.tvs !== true) projectorOpenHub.hidden = true;
   castCard.hidden = features.cast !== true;
   if (features.cast === true) showCastWays();
-  showPhrases(features.phrases === true);
+  showPhrases(features.phrases === true, sheets);
   showRoutines(features.routines === true);
   showCountdowns(features.countdowns === true, sheets);
-  showInbox(features.phoneInbox === true);
+  showInbox(features.phoneInbox === true, sheets, (count) => levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`));
+  showInboxFrom();
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
   showFootball(features.football === true);

@@ -76,11 +76,17 @@ function showView(view) {
     ...view.routines.map((routine) => {
       const lines = routineLines(routine);
       const item = document.createElement("li");
-      item.textContent = lines.head;
-      const small = document.createElement("div");
-      small.className = "small";
-      small.textContent = lines.steps;
-      item.append(small);
+      item.className = "row";
+      const words = document.createElement("span");
+      words.className = "row-words";
+      const name = document.createElement("span");
+      name.className = "door-name";
+      name.textContent = lines.head;
+      const steps = document.createElement("span");
+      steps.className = "row-sub";
+      steps.textContent = lines.steps;
+      words.append(name, steps);
+      item.append(words);
       return item;
     }),
   );
@@ -94,16 +100,18 @@ export async function loadRoutines() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the routines: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
-      return;
+      return false;
     }
     if (!isRoutinesView(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
     showView(reply);
+    return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 

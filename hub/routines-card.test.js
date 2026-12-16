@@ -23,7 +23,7 @@ test("the note says how many of the most, how to run one, and how to make the fi
   assert.match(routinesNote({ most: 20, mostSteps: 5, routines: [] }), /^No routines yet\. Ask Jarvis to make one/);
 });
 
-test("the routines go in only as text, and the card is wired into the Home tab behind its flag", () => {
+test("the routines go in only as text, and the card is wired into the Jarvis page behind its flag", () => {
   const code = readFileSync(new URL("./routines-card.js", import.meta.url), "utf8");
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|\.html\(/.test(code));
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
