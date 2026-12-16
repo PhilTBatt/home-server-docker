@@ -1,6 +1,7 @@
 import { unseenCharacters } from "../../unseen.js";
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import type { EventSink } from "../events/feed.js";
 import { londonAt, modeNames, nextDay, type Mode, type Modes } from "../modes/modes.js";
@@ -204,11 +205,11 @@ export function reminderTitle(kind: Kind): string {
 
 export function reminderNotification(reminder: Reminder, dueAt: Date, late: boolean): Notification {
   const when = late ? ` (due at ${clockText(londonNow(dueAt).minutes)}, sent late because the hub was down)` : "";
-  return { title: reminderTitle(reminder.kind), message: `${reminder.text}${when}`, tags: "alarm_clock", sequence: reminderSequence(reminder.id), ...(reminder.urgent ? { priority: 4 as const, urgent: true } : {}) };
+  return { title: reminderTitle(reminder.kind), message: `${reminder.text}${when}`, tags: "alarm_clock", click: appLinks.reminders, sequence: reminderSequence(reminder.id), ...(reminder.urgent ? { priority: 4 as const, urgent: true } : {}) };
 }
 
 export function snoozedNotification(reminder: Reminder, until: Date): Notification {
-  return { title: "Reminder snoozed", message: `${reminder.text} (snoozed until ${clockText(londonNow(until).minutes)})`, tags: "zzz", priority: 2, sequence: reminderSequence(reminder.id), ...(reminder.urgent ? { urgent: true } : {}) };
+  return { title: "Reminder snoozed", message: `${reminder.text} (snoozed until ${clockText(londonNow(until).minutes)})`, tags: "zzz", priority: 2, click: appLinks.reminders, sequence: reminderSequence(reminder.id), ...(reminder.urgent ? { urgent: true } : {}) };
 }
 
 function nextFire(reminder: Reminder): number | null {

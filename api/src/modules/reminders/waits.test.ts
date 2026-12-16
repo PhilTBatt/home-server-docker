@@ -37,7 +37,7 @@ test("a next-office-day reminder waits, then goes off once with the leave nudge,
   state.moment = "now";
   await reminders.tick(at("2026-12-01T07:02:00.000Z"));
   await reminders.tick(at("2026-12-01T07:02:05.000Z"));
-  assert.deepEqual(sent, [{ title: "Office day reminder", message: "Bring the charger", tags: "alarm_clock", sequence: "reminder-0000000a" }]);
+  assert.deepEqual(sent, [{ title: "Office day reminder", message: "Bring the charger", tags: "alarm_clock", click: "https://hub.home/#lists/reminders", sequence: "reminder-0000000a" }]);
   assert.deepEqual(reminders.due(0).due, [{ id: "0000000a", text: "Bring the charger", at: "2026-12-01T07:02:00.000Z", late: false, urgent: false }]);
   assert.equal(reminders.list()[0].firedAt, "2026-12-01T07:02:00.000Z");
 });
@@ -66,7 +66,7 @@ test("a when-I'm-home reminder goes to the phone once on the next arrival, never
   assert.equal(sent.length, 0, "no arrival yet");
   state.arrivals = 4;
   await reminders.tick(at("2026-12-01T18:00:00.000Z"));
-  assert.deepEqual(sent, [{ title: "Now you're home", message: "Put the bins out", tags: "alarm_clock", sequence: "reminder-0000000a" }]);
+  assert.deepEqual(sent, [{ title: "Now you're home", message: "Put the bins out", tags: "alarm_clock", click: "https://hub.home/#lists/reminders", sequence: "reminder-0000000a" }]);
   assert.deepEqual(reminders.due(0), { seq: 0, due: [] }, "the phone only, as Phil chose");
   state.arrivals = 5;
   await reminders.tick(at("2026-12-01T18:30:00.000Z"));

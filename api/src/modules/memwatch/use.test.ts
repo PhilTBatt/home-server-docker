@@ -62,7 +62,7 @@ test("the phone warning names the swap's use and the biggest container, only whe
   assert.deepEqual(high, {
     title: "Home Hub: swap is 85% full",
     message: "The server is using 3.4 GB of 4.0 GB of swap, so it's short of memory and may slow down. Using the most memory: jellyfin, 1.2 GB.",
-    tags: "warning",
+    tags: "warning", click: "https://hub.home/#health",
   });
   const lone = swapNotification(memoryUse(beszelRead({ containers: [], host: host({ swap: { totalMB: 1024, usedMB: 1024 } }) })));
   assert.equal(lone?.message, "The server is using 1.0 GB of 1.0 GB of swap, so it's short of memory and may slow down.");

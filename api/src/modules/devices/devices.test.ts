@@ -63,7 +63,7 @@ test("a new device buzzes the phone once, with no name or address in the words, 
 test("several new devices at once are one message; past 20 it says 20+", () => {
   assert.equal(newDeviceAlert(3).title, "3 new devices on the home network");
   assert.equal(newDeviceAlert(25).title, "20+ new devices on the home network");
-  assert.match(newDeviceAlert(1).message, /Devices list/);
+  assert.match(newDeviceAlert(1).message, /in the app, under Around the house/);
 });
 
 test("the page lists what was seen, online now from the latest look, named by Phil, then by the network page's names, then as unnamed", async () => {
@@ -364,7 +364,7 @@ test("the possible-flood alert says what's happening and what the hub does about
   assert.deepEqual(floodAlert(), {
     title: "Many new devices on the home network: possible flood",
     message: "More than 16 devices the hub hasn't seen before joined today. It could be a party, or someone on the Wi-Fi faking devices. Named devices are always kept, at most 16 new ones are added each look, and there are no more new-device alerts today.",
-    tags: "warning",
+    tags: "warning", click: "https://hub.home/#house/devices",
     priority: 4,
   });
 });

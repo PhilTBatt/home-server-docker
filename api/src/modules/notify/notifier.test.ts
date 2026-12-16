@@ -28,7 +28,7 @@ test("a new problem produces a warning with its message", () => {
   assert.deepEqual(notificationFor([], [diskLow]), {
     title: "Home Hub: 1 problem",
     message: "Disk is low: 22 of 230 GB free.",
-    tags: "warning",
+    tags: "warning", click: "https://hub.home/#health",
     unbatched: true,
   });
 });
@@ -37,7 +37,7 @@ test("several new problems are listed one per line, in the order given", () => {
   assert.deepEqual(notificationFor([], [diskLow, memoryLow, wifi]), {
     title: "Home Hub: 3 problems",
     message: [diskLow.message, memoryLow.message, wifi.message].join("\n"),
-    tags: "warning",
+    tags: "warning", click: "https://hub.home/#health",
     unbatched: true,
   });
 });
@@ -59,7 +59,7 @@ test("problems going away produce an all-clear", () => {
   assert.deepEqual(notificationFor(["disk-low", "wifi-reconnects"], []), {
     title: "Home Hub: all clear",
     message: "No problems on the server.",
-    tags: "white_check_mark",
+    tags: "white_check_mark", click: "https://hub.home/#health",
     unbatched: true,
   });
 });
@@ -72,7 +72,7 @@ test("an extra problem produces a message listing everything current", () => {
 
 test("one of two problems clearing produces a message with what's left", () => {
   const result = notificationFor(["disk-low", "memory-low"], [memoryLow]);
-  assert.deepEqual(result, { title: "Home Hub: 1 problem", message: memoryLow.message, tags: "warning", unbatched: true });
+  assert.deepEqual(result, { title: "Home Hub: 1 problem", message: memoryLow.message, tags: "warning", click: "https://hub.home/#health", unbatched: true });
 });
 
 test("one problem swapping for another produces a message", () => {
@@ -264,17 +264,18 @@ test("a link that isn't plain https is left off, and the message still goes", as
 test("safeLink keeps an ordinary https link exactly, with its path and query", () => {
   assert.equal(safeLink("https://www.ebay.co.uk/itm/123?hash=item1"), "https://www.ebay.co.uk/itm/123?hash=item1");
   assert.equal(safeLink("https://hub.home/"), "https://hub.home/");
+  assert.equal(safeLink("https://hub.home/#travel/now"), "https://hub.home/#travel/now");
 });
 
 test("safeLink gives nothing for a missing link", () => {
   assert.equal(safeLink(undefined), null);
 });
 
-test("the problem notifier's own messages carry no link", async () => {
+test("the problem notifier's own messages open the app's Health page", async () => {
   const fetchMock = fakeNtfy();
   const check = createNotifier("my-topic", async () => [diskLow]);
   await check();
-  assert.equal(new Headers(fetchMock.mock.calls[0].arguments[1]?.headers).get("Click"), null);
+  assert.equal(new Headers(fetchMock.mock.calls[0].arguments[1]?.headers).get("Click"), "https://hub.home/#health");
 });
 
 test("a deal watcher problem is announced like any other, and its going gets an all-clear", async () => {

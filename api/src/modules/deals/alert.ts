@@ -1,3 +1,4 @@
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { cautions, guidePercent, isAuctionOnly, priceKnown, priorityFor, totalPrice, underGuide, unitPrice, type Standing } from "./match.js";
 import type { Search } from "./searches.js";
@@ -141,6 +142,7 @@ export function moreNotification(search: Search, rest: Listing[], sandbox: boole
     title: `${sandbox ? "Sandbox deals" : "Deals"}: ${rest.length} more for ${search.name}`,
     message: shown.join("\n"),
     tags: "moneybag",
+    click: appLinks.dealsByType,
   };
 }
 
@@ -150,7 +152,7 @@ export function watchingNotification(started: Started[], sandbox: boolean): Noti
     return `${search.name}: ${search.count} match${search.count === 1 ? "" : "es"} now, from ${money(search.cheapest)}.`;
   });
   lines.push("You'll hear about new ones as they appear.");
-  return { title: sandbox ? "Deal watcher: now watching (sandbox)" : "Deal watcher: now watching", message: lines.join("\n"), tags: "eyes" };
+  return { title: sandbox ? "Deal watcher: now watching (sandbox)" : "Deal watcher: now watching", message: lines.join("\n"), tags: "eyes", click: appLinks.dealSearches };
 }
 
 export function capNotification(alertsPerDay: number): Notification {
@@ -158,6 +160,7 @@ export function capNotification(alertsPerDay: number): Notification {
     title: "Deal watcher: alerts paused",
     message: `Today's limit of ${alertsPerDay} deal alerts is used up. Alerts start again tomorrow, with anything still unseen.`,
     tags: "zzz",
+    click: appLinks.deals,
   };
 }
 
@@ -217,6 +220,6 @@ export function digestNotification(entries: DigestEntry[], sandbox: boolean, hea
     lines.push(`${label}: ${found.length} match${found.length === 1 ? "" : "es"}, none under guide. Cheapest: ${shortTitle(cheapest.listing.title)}, ${money(totalPrice(cheapest.listing))} (${cheapest.search.name}).`);
   }
   const look = healthLine(health);
-  if (lines.length === 0) return { title, message: [entries.length === 0 ? "Nothing to report: every search is snoozed, switched off or not checked in the last six hours." : "Nothing matches right now.", ...look].join("\n"), tags: "newspaper" };
-  return { title, message: [`${total} match${total === 1 ? "" : "es"} across ${lines.length} part type${lines.length === 1 ? "" : "s"}. The best of each:`, ...lines, ...look].join("\n"), tags: "newspaper" };
+  if (lines.length === 0) return { title, message: [entries.length === 0 ? "Nothing to report: every search is snoozed, switched off or not checked in the last six hours." : "Nothing matches right now.", ...look].join("\n"), tags: "newspaper", click: appLinks.deals };
+  return { title, message: [`${total} match${total === 1 ? "" : "es"} across ${lines.length} part type${lines.length === 1 ? "" : "s"}. The best of each:`, ...lines, ...look].join("\n"), tags: "newspaper", click: appLinks.deals };
 }

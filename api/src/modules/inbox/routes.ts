@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { inboxText, inboxTextMost, inboxTitle, inboxTitleMost, type Inbox, type InboxAsk, type InboxFrom } from "./inbox.js";
 
@@ -8,7 +9,7 @@ export const inboxSenders = { error: "Things go in the phone inbox from Jarvis o
 export const inboxReaders = { error: "The phone inbox is read and cleared from the phone, never with Jarvis's token or the wall's" };
 export const inboxGuest = { error: "The hub's in guest mode, so nothing goes in the phone inbox until it's off" };
 export const inboxNotSaved = { error: "The phone inbox couldn't be saved" };
-export const inboxBuzz: Notification = { title: "Jarvis", message: "Something from Jarvis is waiting", tags: "inbox_tray" };
+export const inboxBuzz: Notification = { title: "Jarvis", message: "Something from Jarvis is waiting", tags: "inbox_tray", click: appLinks.inbox };
 export const buzzGapMs = 60_000;
 
 export type InboxOptions = { inbox?: Inbox; guest: () => boolean; buzz?: (notification: Notification) => Promise<void>; now?: () => Date };

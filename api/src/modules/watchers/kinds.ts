@@ -1,6 +1,7 @@
 import { unseenCharacters } from "../../unseen.js";
 import { couldBeSecret, isPlain } from "../expiry/list.js";
 import type { Finished } from "../media/routes.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { describeTrain, sameTrain, trainExpiredMessage, trainKey, trainNotification, type TrainReading, type TrainWatch } from "./train.js";
 
@@ -122,20 +123,20 @@ export function happened(watch: WatchFor, createdAt: number, readings: Readings)
 }
 
 export function firedNotification(watch: WatchFor, readings: Readings): Notification {
-  if (watch.kind === "download-finished") return { title: "Home Hub: download finished", message: `A download matching "${watch.name}" has finished.`, tags: "bell" };
+  if (watch.kind === "download-finished") return { title: "Home Hub: download finished", message: `A download matching "${watch.name}" has finished.`, tags: "bell", click: appLinks.downloads };
   if (watch.kind === "disk-free-below") {
     const disk = readings.disk ?? { freeGB: 0, totalGB: 0 };
     const free = Math.floor(freePercent(disk) ?? 0);
-    return { title: `Home Hub: free disk space below ${watch.percent}%`, message: `Free disk space is down to ${disk.freeGB} of ${disk.totalGB} GB (${free}%), below the ${watch.percent}% you asked about.`, tags: "bell" };
+    return { title: `Home Hub: free disk space below ${watch.percent}%`, message: `Free disk space is down to ${disk.freeGB} of ${disk.totalGB} GB (${free}%), below the ${watch.percent}% you asked about.`, tags: "bell", click: appLinks.health };
   }
   if (watch.kind === "train-due") return trainNotification(watch, readings.trains?.get(trainKey(watch)), readings.at ?? Date.now());
   const name = serviceNames[watch.service];
-  return { title: `Home Hub: ${name} is answering`, message: `${name} answered the hub's check.`, tags: "bell" };
+  return { title: `Home Hub: ${name} is answering`, message: `${name} answered the hub's check.`, tags: "bell", click: appLinks.health };
 }
 
 export function expiredNotification(watch: WatchFor, hours: number, unread: boolean): Notification {
   const span = hours % 24 === 0 ? `${hours / 24} day${hours === 24 ? "" : "s"}` : `${hours} hour${hours === 1 ? "" : "s"}`;
-  if (watch.kind === "train-due") return { title: "Home Hub: stopped watching", message: trainExpiredMessage(watch, unread), tags: "hourglass", priority: 2 };
+  if (watch.kind === "train-due") return { title: "Home Hub: stopped watching", message: trainExpiredMessage(watch, unread), tags: "hourglass", priority: 2, click: appLinks.watching };
   const lastCheck = unread ? ` The last check couldn't read ${sourceOf(watch)}.` : "";
-  return { title: "Home Hub: stopped watching", message: `Stopped watching for ${describe(watch)}: it didn't happen within ${span}.${lastCheck}`, tags: "hourglass", priority: 2 };
+  return { title: "Home Hub: stopped watching", message: `Stopped watching for ${describe(watch)}: it didn't happen within ${span}.${lastCheck}`, tags: "hourglass", priority: 2, click: appLinks.watching };
 }

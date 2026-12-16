@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import type { JourneySearch, JourneysView } from "../journeys/search.js";
 import { dataDir } from "../modes/setup.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { londonDayOf, londonLocalMs } from "../rtt/clock.js";
 import { pageReserve } from "../rtt/limits.js";
@@ -138,6 +139,7 @@ export function notificationOf(view: DisruptionView, slot: Slot): Notification {
     message: [...lines, ...(more > 0 ? [`And ${more} more: ask the hub for the rest.`] : []), ...way].join("\n"),
     tags: "warning",
     priority: 3,
+    click: appLinks.travel,
     sequence: `disruption-${view.day.replaceAll("-", "")}-${slot}`,
   };
 }

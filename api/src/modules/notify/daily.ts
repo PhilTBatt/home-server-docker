@@ -1,6 +1,7 @@
 import { switchedOff, type Features } from "../../config.js";
 import type { Problem, Status } from "../system/alerts.js";
 import { backupMissing, type BackupState } from "../system/backup.js";
+import { appLinks } from "./app-links.js";
 import { sendToNtfy, type Notification } from "./notifier.js";
 
 export function londonTime(now: Date): { day: string; hour: number } {
@@ -87,7 +88,7 @@ export function summaryFor(status: Status, problems: Problem[], features: Featur
   if (deals !== undefined) lines.push(dealsLine(deals));
   if (expiring !== undefined && expiring !== null) lines.push(expiring);
   if (off.length > 0) lines.push(`Switched off: ${off.join(", ")}.`);
-  return { title: "Home Hub: daily summary", message: lines.join("\n"), tags: "memo" };
+  return { title: "Home Hub: daily summary", message: lines.join("\n"), tags: "memo", click: appLinks.health };
 }
 
 export function createDailySummary(

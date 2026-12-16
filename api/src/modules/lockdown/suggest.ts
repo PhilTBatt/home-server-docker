@@ -1,7 +1,8 @@
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { londonNow } from "../trains/alerts.js";
 import type { TallyView } from "../wall/security.js";
-import { appLink, type Lockdown, type LockdownLog } from "./lockdown.js";
+import type { Lockdown, LockdownLog } from "./lockdown.js";
 
 export type Signs = { tally: TallyView; newDeviceAway: boolean };
 export type Reason = "wrong logins" | "wrong tokens" | "wrong pairings" | "new device away";
@@ -31,7 +32,8 @@ export function suggestion(found: { reason: Reason; count: number }): Notificati
     tags: "warning",
     priority: 4,
     unbatched: true,
-    view: { label: "Open the hub", url: appLink },
+    click: appLinks.security,
+    view: { label: "Open the hub", url: appLinks.security },
   };
 }
 

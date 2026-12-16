@@ -97,7 +97,7 @@ test("with PRIVACY off (a 404) or not in the features list the card stays hidden
   assert.deepEqual([section.hidden, parts[".privacy-summary"].textContent, parts[".privacy-list"].children], [false, "Hidden in guest mode.", []]);
 });
 
-test("the card is on the More tab, hidden until the features list says privacy, and its class names are its own", () => {
+test("the card has a page inside Security, hidden until the features list says privacy, and its class names are its own", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(html, /<section id="privacy" class="card" aria-labelledby="privacy-heading" hidden>/);

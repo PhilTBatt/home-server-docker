@@ -97,7 +97,7 @@ test("reading the saved file drops odd lines and counts them, sorts by time, tid
 
 test("the batch lists each title with its London time, at most 50, says how many more, and stays well under ntfy's 4,096 bytes", () => {
   const one = batchNotification([{ at: "2026-07-01T11:05:00.000Z", title: "Deal: GPU" }, { at: "2026-07-01T11:20:00.000Z", title: "Home Hub: 1 problem" }], 0);
-  assert.deepEqual(one, { title: "Phone alerts: 2 held", message: "12:05 Deal: GPU\n12:20 Home Hub: 1 problem", tags: "inbox_tray", unbatched: true });
+  assert.deepEqual(one, { title: "Phone alerts: 2 held", message: "12:05 Deal: GPU\n12:20 Home Hub: 1 problem", tags: "inbox_tray", click: "https://hub.home/", unbatched: true });
   const winter = batchNotification([{ at: "2026-11-29T12:00:00.000Z", title: "a" }], 2);
   assert.deepEqual([winter.title, winter.message], ["Phone alerts: 3 held", "12:00 a\nAnd 2 more."]);
   const lots = batchNotification(Array.from({ length: 120 }, (_, i) => ({ at: at(i).toISOString(), title: `t${i}` })), 0);
@@ -135,7 +135,7 @@ test("nothing is sent until the oldest has waited the full minutes, then everyth
   assert.equal(sent.length, 0);
   await batcher.tick(at(30));
   assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0], { topic, notification: { title: "Phone alerts: 2 held", message: "12:00 first\n12:20 second", tags: "inbox_tray", unbatched: true } });
+  assert.deepEqual(sent[0], { topic, notification: { title: "Phone alerts: 2 held", message: "12:00 first\n12:20 second", tags: "inbox_tray", click: "https://hub.home/", unbatched: true } });
   assert.deepEqual(saves.at(-1), { titles: [], more: 0 });
   assert.deepEqual(batcher.view(at(31)), { minutes: 30, count: 0, titles: [], nextAt: null });
   await batcher.tick(at(90));

@@ -23,7 +23,7 @@ test("many wrong logins, wrong tokens or wrong pairing codes today, or a new dev
 
 test("the suggestion says why in fixed words and numbers, opens the app, isn't urgent and says the hub never locks itself", () => {
   const note = suggestion({ reason: "wrong logins", count: 12 });
-  assert.deepEqual(note, { title: "Home Hub: lock down?", message: "12 wrong logins to the hub today, so the login guard has been busy. If that wasn't you, lock the hub down from the phone. The hub never locks down by itself.", tags: "warning", priority: 4, unbatched: true, view: { label: "Open the hub", url: "https://hub.home/#server" } });
+  assert.deepEqual(note, { title: "Home Hub: lock down?", message: "12 wrong logins to the hub today, so the login guard has been busy. If that wasn't you, lock the hub down from the phone. The hub never locks down by itself.", tags: "warning", click: "https://hub.home/#security", priority: 4, unbatched: true, view: { label: "Open the hub", url: "https://hub.home/#security" } });
   assert.equal(note.urgent, undefined);
   assert.match(suggestion({ reason: "new device away", count: 1 }).message, /^A new device joined the home network while the hub is in away mode\./);
 });

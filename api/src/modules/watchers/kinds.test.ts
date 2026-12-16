@@ -112,15 +112,15 @@ test("a service has answered when its check came back, hasn't when it failed, an
 });
 
 test("a fired watch sends one notification in plain words, naming only what you asked about", () => {
-  assert.deepEqual(firedNotification({ kind: "download-finished", name: "Alpha" }, { finished: [{ name: "Alpha.Secret.Release.Name", completedAt: created }] }), { title: "Home Hub: download finished", message: 'A download matching "Alpha" has finished.', tags: "bell" });
-  assert.deepEqual(firedNotification({ kind: "disk-free-below", percent: 15 }, { disk: { freeGB: 149, totalGB: 1000 } }), { title: "Home Hub: free disk space below 15%", message: "Free disk space is down to 149 of 1000 GB (14%), below the 15% you asked about.", tags: "bell" });
-  assert.deepEqual(firedNotification({ kind: "disk-free-below", percent: 15 }, {}), { title: "Home Hub: free disk space below 15%", message: "Free disk space is down to 0 of 0 GB (0%), below the 15% you asked about.", tags: "bell" });
-  assert.deepEqual(firedNotification({ kind: "service-answering", service: "qbittorrent" }, {}), { title: "Home Hub: qBittorrent is answering", message: "qBittorrent answered the hub's check.", tags: "bell" });
+  assert.deepEqual(firedNotification({ kind: "download-finished", name: "Alpha" }, { finished: [{ name: "Alpha.Secret.Release.Name", completedAt: created }] }), { title: "Home Hub: download finished", message: 'A download matching "Alpha" has finished.', tags: "bell", click: "https://hub.home/#media/downloads" });
+  assert.deepEqual(firedNotification({ kind: "disk-free-below", percent: 15 }, { disk: { freeGB: 149, totalGB: 1000 } }), { title: "Home Hub: free disk space below 15%", message: "Free disk space is down to 149 of 1000 GB (14%), below the 15% you asked about.", tags: "bell", click: "https://hub.home/#health" });
+  assert.deepEqual(firedNotification({ kind: "disk-free-below", percent: 15 }, {}), { title: "Home Hub: free disk space below 15%", message: "Free disk space is down to 0 of 0 GB (0%), below the 15% you asked about.", tags: "bell", click: "https://hub.home/#health" });
+  assert.deepEqual(firedNotification({ kind: "service-answering", service: "qbittorrent" }, {}), { title: "Home Hub: qBittorrent is answering", message: "qBittorrent answered the hub's check.", tags: "bell", click: "https://hub.home/#health" });
 });
 
 test("an expired watch says it didn't happen in days or hours, low priority, and whether the last check couldn't read its source", () => {
   const disk: WatchFor = { kind: "disk-free-below", percent: 15 };
-  assert.deepEqual(expiredNotification(disk, 24, false), { title: "Home Hub: stopped watching", message: "Stopped watching for free disk space to fall below 15%: it didn't happen within 1 day.", tags: "hourglass", priority: 2 });
+  assert.deepEqual(expiredNotification(disk, 24, false), { title: "Home Hub: stopped watching", message: "Stopped watching for free disk space to fall below 15%: it didn't happen within 1 day.", tags: "hourglass", click: "https://hub.home/#lists/watching", priority: 2 });
   const message = (hours: number) => expiredNotification(disk, hours, false).message.split("within ")[1];
   assert.deepEqual([1, 5, 36, 48, 168].map(message), ["1 hour.", "5 hours.", "36 hours.", "2 days.", "7 days."]);
   assert.equal(expiredNotification({ kind: "download-finished", name: "Alpha" }, 2, true).message, 'Stopped watching for a download matching "Alpha" to finish: it didn\'t happen within 2 hours. The last check couldn\'t read qBittorrent.');

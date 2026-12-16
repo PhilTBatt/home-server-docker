@@ -1,5 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { londonTime } from "../notify/daily.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import type { Problem } from "../system/alerts.js";
 import { isRealDate, ListProblems, maxItems, type ExpiryItem } from "./list.js";
@@ -81,7 +82,7 @@ export function warningFor(due: ExpiryStatus[]): Notification {
     lines.push(line);
   }
   if (lines.length < due.length) lines.push(`And ${due.length - lines.length} more: the hub page lists them all.`);
-  return { title, message: lines.join("\n"), tags: "hourglass", ...(urgent ? { priority: 4 as const } : {}) };
+  return { title, message: lines.join("\n"), tags: "hourglass", click: appLinks.security, ...(urgent ? { priority: 4 as const } : {}) };
 }
 
 export function expiringLine(items: ExpiryStatus[]): string | null {

@@ -1,10 +1,11 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { clockMinutes, clockText, londonNow } from "./alerts.js";
 import type { Board } from "./board.js";
 import type { OnBoard } from "./change-watch.js";
 import type { JourneyBoards } from "./journeys.js";
-import type { LeaveSettings } from "./leave-settings.js";
+import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
 
 export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean };
@@ -78,7 +79,7 @@ export function leaveNotification(kind: "leave" | "last", train: LeaveTrain, usu
   const instead = usual.cancelled && usual.due !== train.due ? ` The ${usual.due} is cancelled.` : "";
   const timetable = live ? "" : " The board couldn't be read, so that's its timetabled time.";
   const message = kind === "leave" ? `Leave now for ${trainWords(train)}.${instead}${timetable}` : `Leave now to make ${trainWords(train)}.${instead}${timetable}`;
-  return { title: kind === "leave" ? "Time to go" : "Last call", message, tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: `leave-${day}`, ...(link === null ? {} : { view: { label: "On my way", url: `${link}#on-my-way` } }) };
+  return { title: kind === "leave" ? "Time to go" : "Last call", message, tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: `leave-${day}`, ...(link === null ? {} : { click: link === defaultLeaveLink ? appLinks.travel : link, view: { label: "On my way", url: `${link}#on-my-way` } }) };
 }
 
 export function readLeaveKept(value: unknown): LeaveKept | null {

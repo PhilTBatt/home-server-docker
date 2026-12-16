@@ -90,15 +90,15 @@ test("a warning line names the item, when and the date, then its note", () => {
 });
 
 test("one warning is titled by its item, several are counted, and only those a day away or less are high priority", () => {
-  assert.deepEqual(warningFor([status("Alpha", "2026-12-03", 7)]), { title: "Home Hub: Alpha expires in 7 days", message: "Alpha expires in 7 days, on 3 Dec 2026.", tags: "hourglass" });
+  assert.deepEqual(warningFor([status("Alpha", "2026-12-03", 7)]), { title: "Home Hub: Alpha expires in 7 days", message: "Alpha expires in 7 days, on 3 Dec 2026.", tags: "hourglass", click: "https://hub.home/#security" });
   assert.equal(warningFor([status("Alpha", "2026-11-28", 2)]).priority, undefined);
-  assert.deepEqual(warningFor([status("Alpha", "2026-11-27", 1)]), { title: "Home Hub: Alpha expires tomorrow", message: "Alpha expires tomorrow, on 27 Nov 2026.", tags: "hourglass", priority: 4 });
+  assert.deepEqual(warningFor([status("Alpha", "2026-11-27", 1)]), { title: "Home Hub: Alpha expires tomorrow", message: "Alpha expires tomorrow, on 27 Nov 2026.", tags: "hourglass", click: "https://hub.home/#security", priority: 4 });
   assert.equal(warningFor([status("Alpha", "2026-11-26", 0)]).title, "Home Hub: Alpha expires today");
-  assert.deepEqual(warningFor([status("Alpha", "2026-11-20", -6)]), { title: "Home Hub: Alpha has expired", message: "Alpha expired 6 days ago, on 20 Nov 2026.", tags: "hourglass", priority: 4 });
+  assert.deepEqual(warningFor([status("Alpha", "2026-11-20", -6)]), { title: "Home Hub: Alpha has expired", message: "Alpha expired 6 days ago, on 20 Nov 2026.", tags: "hourglass", click: "https://hub.home/#security", priority: 4 });
   assert.deepEqual(warningFor([status("Alpha", "2026-11-25", -1), status("Beta", "2026-12-26", 30)]), {
     title: "Home Hub: 2 expiry reminders",
     message: "Alpha expired yesterday, on 25 Nov 2026.\nBeta expires in 30 days, on 26 Dec 2026.",
-    tags: "hourglass",
+    tags: "hourglass", click: "https://hub.home/#security",
     priority: 4,
   });
 });
@@ -170,7 +170,7 @@ test("from 08:00 it sends one notification for everything due, then nothing more
     { name: "Gamma", date: "2027-06-01", note: null },
   ]);
   assert.equal(await check.run(new Date("2026-11-26T08:00:00Z")), "sent");
-  assert.deepEqual(sent, [{ title: "Home Hub: 2 expiry reminders", message: "Beta expires today. Note: Renew it\nAlpha expires in 7 days, on 3 Dec 2026.", tags: "hourglass", priority: 4 }]);
+  assert.deepEqual(sent, [{ title: "Home Hub: 2 expiry reminders", message: "Beta expires today. Note: Renew it\nAlpha expires in 7 days, on 3 Dec 2026.", tags: "hourglass", click: "https://hub.home/#security", priority: 4 }]);
   assert.equal(await check.run(new Date("2026-11-26T08:05:00Z")), "nothing due");
   assert.equal(await check.run(new Date("2026-11-26T22:00:00Z")), "nothing due");
   assert.equal(sent.length, 1);

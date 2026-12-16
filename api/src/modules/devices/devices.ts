@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import type { NetworkPage } from "../network/network.js";
 import { londonTime } from "../notify/daily.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { randomMac, readScout, seenNow, type ScoutRead } from "./scout.js";
 import { defaultDevicesFile, defaultNamesFile, defaultScoutPath, isDeviceKind, mostAlertsCounted, mostNewPerLook, mostShown, scoutFreshMs, shownDays, type DeviceKind } from "./settings.js";
@@ -60,9 +61,10 @@ export function newDeviceAlert(count: number): Notification {
   const shown = Math.min(count, mostAlertsCounted);
   return {
     title: count === 1 ? "A new device on the home network" : `${shown}${count > mostAlertsCounted ? "+" : ""} new devices on the home network`,
-    message: count === 1 ? "A device the hub hasn't seen before joined the home network. Name it in the hub app's Devices list." : "Devices the hub hasn't seen before joined the home network. Name them in the hub app's Devices list.",
+    message: count === 1 ? "A device the hub hasn't seen before joined the home network. Name it in the app, under Around the house." : "Devices the hub hasn't seen before joined the home network. Name them in the app, under Around the house.",
     tags: "satellite",
     priority: 3,
+    click: appLinks.everyDevice,
   };
 }
 
@@ -72,6 +74,7 @@ export function floodAlert(): Notification {
     message: `More than ${mostNewPerLook} devices the hub hasn't seen before joined today. It could be a party, or someone on the Wi-Fi faking devices. Named devices are always kept, at most ${mostNewPerLook} new ones are added each look, and there are no more new-device alerts today.`,
     tags: "warning",
     priority: 4,
+    click: appLinks.everyDevice,
   };
 }
 

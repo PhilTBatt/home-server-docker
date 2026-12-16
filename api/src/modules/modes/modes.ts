@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import type { EventSink } from "../events/feed.js";
 import { clockText, londonNow } from "../trains/alerts.js";
@@ -133,7 +134,7 @@ export function heldNotification(held: Held[], more: number, lost: number): Noti
   if (lost > 0) lines.push(`${lost} more ${lost === 1 ? "was" : "were"} held before the API restarted, and ${lost === 1 ? "is" : "are"} lost.`);
   const count = held.length + more;
   const title = count === 0 ? "Held during bedtime: lost in a restart" : `Held during bedtime: ${count} alert${count === 1 ? "" : "s"}`;
-  return { title, message: lines.join("\n\n"), tags: "zzz" };
+  return { title, message: lines.join("\n\n"), tags: "zzz", click: appLinks.home };
 }
 
 export function createModes(options: { store: ModeStore; settings: ModeSettings; send: (topic: string, notification: Notification) => Promise<void>; topic: string; log?: ModeLog; events?: EventSink }): Modes {

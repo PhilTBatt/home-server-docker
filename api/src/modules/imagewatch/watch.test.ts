@@ -176,7 +176,7 @@ test("a pinned service still shows a newer build, but the phone hears it must be
   setup.latest.jellyfin = fresh;
   await setup.watch.check(at);
   assert.deepEqual(setup.sent, [updatesNotification(["jellyfin"], watchedServices)]);
-  assert.equal(setup.sent[0].message, "A newer image for jellyfin. jellyfin is pinned by digest, so the hub can't update it: move its pin by hand, as README's \"Pinned images\" says. The release notes are on the hub's More tab.");
+  assert.equal(setup.sent[0].message, "A newer image for jellyfin. jellyfin is pinned by digest, so the hub can't update it: move its pin by hand, as README's \"Pinned images\" says. The release notes are on the app's Updates page.");
   assert.ok(!setup.sent[0].message.includes(updateNote));
   const view = await setup.watch.view(at);
   const jellyfin = view.images.find((row) => row.service === "jellyfin");

@@ -1,3 +1,4 @@
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { reserved, RttError, type RttClient } from "../rtt/client.js";
 import { londonClockOf } from "../rtt/clock.js";
@@ -156,17 +157,17 @@ export function trainNotification(watch: TrainWatch, reading: TrainReading | und
   const upper = `The ${watch.at}`;
   if (reading?.cancelled === true) {
     const message = watch.side === "leave" ? `${upper} is cancelled.` : `${upper} is cancelled, so it won't get in.`;
-    return { title, message, tags: "warning" };
+    return { title, message, tags: "warning", click: appLinks.travel };
   }
   const expectedMs = reading?.expectedMs ?? null;
   const late = reading?.late ?? null;
   const expected = clock(expectedMs) ?? watch.booked;
-  if (reading?.gone === true) return { title, message: watch.side === "leave" ? `${upper} left at ${expected}${lateWords(late)}.` : `${upper} got in at ${expected}${lateWords(late)}.`, tags: "train2" };
+  if (reading?.gone === true) return { title, message: watch.side === "leave" ? `${upper} left at ${expected}${lateWords(late)}.` : `${upper} got in at ${expected}${lateWords(late)}.`, tags: "train2", click: appLinks.travel };
   const platform = reading?.platform === null || reading?.platform === undefined ? "" : `, platform ${reading.platform}`;
   const left = expectedMs === null ? watch.minutes : Math.max(0, Math.round((expectedMs - now) / minuteMs));
   const when = left === 0 ? "now" : `in ${left} minute${left === 1 ? "" : "s"}`;
   const message = watch.side === "leave" ? `${upper} leaves ${when}, at ${expected}${lateWords(late)}${platform}.` : `${upper} gets in ${when}, at ${expected}${lateWords(late)}${platform}.`;
-  return { title, message, tags: "train2" };
+  return { title, message, tags: "train2", click: appLinks.travel };
 }
 
 export function trainExpiredMessage(watch: TrainWatch, unread: boolean): string {

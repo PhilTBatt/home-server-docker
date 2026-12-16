@@ -110,7 +110,7 @@ test("the phone's buzz is always the same fixed words: no word of what was sent 
   assert.equal(config.ntfyTopic, "test-topic");
   const posted = await app.inject({ method: "POST", url: "/inbox", payload: { text: secret, title: "Platform four" } });
   assert.deepEqual([posted.statusCode, posted.json().buzzed], [201, true]);
-  assert.deepEqual(sent, [{ title: "Jarvis", message: "Something from Jarvis is waiting", tags: "inbox_tray" }]);
+  assert.deepEqual(sent, [{ title: "Jarvis", message: "Something from Jarvis is waiting", tags: "inbox_tray", click: "https://hub.home/#jarvis/inbox" }]);
   assert.deepEqual(sent[0], inboxBuzz);
   for (const words of ["Exampleton", "7731", "platform", "Platform four", "08:12"]) assert.ok(!JSON.stringify(sent).includes(words), words);
   now = new Date(now.getTime() + 30_000);

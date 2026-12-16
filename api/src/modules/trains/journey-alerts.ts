@@ -1,3 +1,4 @@
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { alertRows, boardReach, changesFor, clockText, createAlerts, inWindow, lateBy, toldFrom, trainKeys, withReason, type AlertHooks, type AlertSettings, type Told, type Watch } from "./alerts.js";
 import { boardMs, type Departure, type TrainSettings } from "./board.js";
@@ -47,7 +48,7 @@ export function journeyReminder(seen: Journeys, settings: Pick<AlertSettings, "s
   const reach = boardReach(seen.journeys.map(firstOf), now);
   if (reach !== null && reach < settings.end) lines.push(`The board only reaches ${clockText(reach)} so far, so later trains in the window will only be sent if something's wrong with them.`);
   lines.push(...seen.messages);
-  return { title: settings.title ?? "Morning trains", message: lines.join("\n"), tags: "train2" };
+  return { title: settings.title ?? "Morning trains", message: lines.join("\n"), tags: "train2", click: appLinks.travel };
 }
 
 function linkOf(journey: Journey, tights: string[] = []): Link {

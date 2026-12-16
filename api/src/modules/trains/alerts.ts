@@ -1,3 +1,4 @@
+import { appLinks } from "../notify/app-links.js";
 import { sendToNtfy, type Notification } from "../notify/notifier.js";
 import { boardMs, fetchBoard, type Board, type Departure, type TrainSettings } from "./board.js";
 
@@ -132,7 +133,7 @@ export function reminderFor(board: Board, settings: Pick<AlertSettings, "start" 
   if (reach !== null && reach < settings.end) lines.push(`The board only reaches ${clockText(reach)} so far, so later trains in the window will only be sent if something's wrong with them.`);
   if (board.buses > 0) lines.push(`The board also lists ${board.buses} bus${board.buses === 1 ? "" : "es"}.`);
   lines.push(...board.messages);
-  return { title: settings.title ?? "Morning trains", message: lines.join("\n"), tags: "train2" };
+  return { title: settings.title ?? "Morning trains", message: lines.join("\n"), tags: "train2", click: appLinks.travel };
 }
 
 export function toldFrom(trains: Departure[]): Map<string, Told> {
@@ -200,7 +201,7 @@ export function changesFor(trains: Departure[], told: Map<string, Told>, board?:
 }
 
 export function changeNotification(lines: string[], cancelled: boolean): Notification {
-  return { title: lines.length === 1 ? "Train change" : "Train changes", message: lines.join("\n"), tags: "warning", ...(cancelled ? { priority: 4 as const, urgent: true } : {}) };
+  return { title: lines.length === 1 ? "Train change" : "Train changes", message: lines.join("\n"), tags: "warning", click: appLinks.travel, ...(cancelled ? { priority: 4 as const, urgent: true } : {}) };
 }
 
 export type AlertHooks = { settings: AlertSettings; send: (notification: Notification) => Promise<void>; officeDay?: (now: Date) => boolean; changed?: (lines: string[], at: Date) => void; warn?: (message: string) => void; info?: (message: string) => void; more?: (seen: unknown, now: number) => Promise<string[]> };
@@ -257,7 +258,7 @@ export function createAlerts<Seen, Kept>(options: AlertHooks & { watch: Watch<Se
     if (time.minutes < settings.reminder) return "too early";
     if (finished) return "finished";
     if (time.minutes > settings.end + afterWindowMinutes) {
-      if (failureSent) await options.send({ title: settings.title ?? "Morning trains", message: "Stopped checking your trains for today, as the departure board still isn't answering.", tags: "warning" });
+      if (failureSent) await options.send({ title: settings.title ?? "Morning trains", message: "Stopped checking your trains for today, as the departure board still isn't answering.", tags: "warning", click: appLinks.travel });
       finished = true;
       return "finished";
     }
@@ -273,13 +274,13 @@ export function createAlerts<Seen, Kept>(options: AlertHooks & { watch: Watch<Se
       if (!failureSent && now.getTime() - failingSince >= failingForMs) {
         const since = clockText(londonNow(new Date(failingSince)).minutes);
         const until = clockText(settings.end + afterWindowMinutes);
-        await options.send({ title: settings.title ?? "Morning trains", message: `${reminded ? "Couldn't check your trains" : `Couldn't get your ${(settings.title ?? "Morning trains").toLowerCase()}`} since ${since}: ${why}. Still trying, until ${until} at the latest.`, tags: "warning" });
+        await options.send({ title: settings.title ?? "Morning trains", message: `${reminded ? "Couldn't check your trains" : `Couldn't get your ${(settings.title ?? "Morning trains").toLowerCase()}`} since ${since}: ${why}. Still trying, until ${until} at the latest.`, tags: "warning", click: appLinks.travel });
         failureSent = true;
       }
       return "failed";
     }
     if (failingSince !== null) {
-      if (failureSent && (reminded || time.minutes > settings.end)) await options.send({ title: settings.title ?? "Morning trains", message: "The departure board is answering again, so your trains are being checked again.", tags: "white_check_mark" });
+      if (failureSent && (reminded || time.minutes > settings.end)) await options.send({ title: settings.title ?? "Morning trains", message: "The departure board is answering again, so your trains are being checked again.", tags: "white_check_mark", click: appLinks.travel });
       options.info?.("the train check can reach the departure board again");
       failureSent = false;
       failingSince = null;

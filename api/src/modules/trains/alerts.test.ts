@@ -77,7 +77,7 @@ test("each train is described with its time, how late, platform and any reason",
 
 test("the reminder lists only the window's trains, then any buses and the board's messages, and adds no station names of its own", () => {
   const reminder = reminderFor(board([train("06:50"), train("07:14", "On time", { platform: "16" }), train("08:14", "Cancelled"), train("08:44")], { buses: 2, messages: ["Disruption further along."] }), settings, 405);
-  assert.deepEqual(reminder, { title: "Morning trains", message: "07:14 on time, platform 16.\n08:14 cancelled.\nThe board also lists 2 buses.\nDisruption further along.", tags: "train2" });
+  assert.deepEqual(reminder, { title: "Morning trains", message: "07:14 on time, platform 16.\n08:14 cancelled.\nThe board also lists 2 buses.\nDisruption further along.", tags: "train2", click: "https://hub.home/#travel/now" });
   assert.ok(!reminder.message.includes("Alpha") && !reminder.message.includes("Beta"));
   assert.equal(reminderFor(board([train("06:50"), train("08:40")], { buses: 1 }), settings, 405).message, "No trains due between 07:00 and 08:30 on the board.\nThe board also lists 1 bus.");
 });
@@ -233,8 +233,8 @@ test("trains with the same time but different destinations are kept apart", () =
 });
 
 test("changes are one notification, at high priority only when a train is cancelled", () => {
-  assert.deepEqual(changeNotification(["The 07:14 is now expected 07:24, 10 minutes late."], false), { title: "Train change", message: "The 07:14 is now expected 07:24, 10 minutes late.", tags: "warning" });
-  assert.deepEqual(changeNotification(["a", "b"], true), { title: "Train changes", message: "a\nb", tags: "warning", priority: 4, urgent: true });
+  assert.deepEqual(changeNotification(["The 07:14 is now expected 07:24, 10 minutes late."], false), { title: "Train change", message: "The 07:14 is now expected 07:24, 10 minutes late.", tags: "warning", click: "https://hub.home/#travel/now" });
+  assert.deepEqual(changeNotification(["a", "b"], true), { title: "Train changes", message: "a\nb", tags: "warning", click: "https://hub.home/#travel/now", priority: 4, urgent: true });
 });
 
 function harness(boards: Array<Board | Error>, sendFails = 0) {
@@ -279,12 +279,12 @@ test("the check does nothing on other days, or before the reminder's time", asyn
 test("on a set day the reminder goes at its time, then the board is asked every 2 minutes and changes are sent", async () => {
   const run = harness([board([train("07:14", "On time", { platform: "16" }), train("08:44")]), board([train("07:14", "On time", { platform: "16" }), train("08:44")]), board([train("07:14", "07:24", { platform: "16" }), train("08:44")])]);
   assert.equal(await run.check(monday("06:45")), "reminded");
-  assert.deepEqual(run.sent, [{ title: "Morning trains", message: "07:14 on time, platform 16.", tags: "train2" }]);
+  assert.deepEqual(run.sent, [{ title: "Morning trains", message: "07:14 on time, platform 16.", tags: "train2", click: "https://hub.home/#travel/now" }]);
   assert.equal(await run.check(monday("06:46")), "waiting");
   assert.equal(run.asked(), 1);
   assert.equal(await run.check(monday("06:47")), "checked");
   assert.equal(await run.check(monday("06:49")), "changed");
-  assert.deepEqual(run.sent.at(-1), { title: "Train change", message: "The 07:14 is now expected 07:24, 10 minutes late.", tags: "warning" });
+  assert.deepEqual(run.sent.at(-1), { title: "Train change", message: "The 07:14 is now expected 07:24, 10 minutes late.", tags: "warning", click: "https://hub.home/#travel/now" });
   assert.equal(await run.check(monday("06:51")), "checked");
   assert.equal(run.sent.length, 2);
 });
@@ -323,7 +323,7 @@ test("a change that couldn't be sent is sent with the next check", async () => {
   await assert.rejects(check(monday("06:47")));
   fail = false;
   assert.equal(await check(monday("06:49")), "changed");
-  assert.deepEqual(sent.at(-1), { title: "Train change", message: "The 07:14 is cancelled.", tags: "warning", priority: 4, urgent: true });
+  assert.deepEqual(sent.at(-1), { title: "Train change", message: "The 07:14 is cancelled.", tags: "warning", click: "https://hub.home/#travel/now", priority: 4, urgent: true });
 });
 
 test("each check's new change lines are passed on once, as they're found, whether or not ntfy takes them, and never the reminder or outage notices", async () => {
@@ -379,7 +379,7 @@ test("a hub that starts after the window ends sends no reminder, but still sends
   assert.equal(await quiet.check(monday("08:33")), "finished");
   const late = harness([board([train("08:25", "08:50")]), board([train("08:25", "08:52")]), board([train("08:25", "09:05")])]);
   assert.equal(await late.check(monday("08:35")), "changed");
-  assert.deepEqual(late.sent, [{ title: "Train change", message: "The 08:25 is now expected 08:50, 25 minutes late.", tags: "warning" }]);
+  assert.deepEqual(late.sent, [{ title: "Train change", message: "The 08:25 is now expected 08:50, 25 minutes late.", tags: "warning", click: "https://hub.home/#travel/now" }]);
   assert.equal(await late.check(monday("08:37")), "checked");
   assert.equal(await late.check(monday("08:39")), "changed");
   const over = harness([board([train("08:14")])]);
@@ -412,7 +412,7 @@ test("a board that can't be reached is logged once, asked every 2 minutes, sent 
   assert.equal(await run.check(monday("06:49")), "failed");
   assert.equal(run.sent.length, 0);
   assert.equal(await run.check(monday("06:51")), "failed");
-  assert.deepEqual(run.sent, [{ title: "Morning trains", message: "Couldn't get your morning trains since 06:45: the board couldn't be reached (no connection). Still trying, until 09:30 at the latest.", tags: "warning" }]);
+  assert.deepEqual(run.sent, [{ title: "Morning trains", message: "Couldn't get your morning trains since 06:45: the board couldn't be reached (no connection). Still trying, until 09:30 at the latest.", tags: "warning", click: "https://hub.home/#travel/now" }]);
   assert.equal(await run.check(monday("06:53")), "failed");
   assert.equal(run.sent.length, 1);
   assert.equal(await run.check(monday("06:55")), "reminded");
@@ -433,7 +433,7 @@ test("after the reminder, each outage is sent once it's lasted 5 minutes, and it
   assert.equal(await run.check(monday("06:53")), "failed");
   assert.equal(run.sent.at(-1)?.message, "Couldn't check your trains since 06:47: the board replied 503. Still trying, until 09:30 at the latest.");
   assert.equal(await run.check(monday("06:55")), "checked");
-  assert.deepEqual(run.sent.at(-1), { title: "Morning trains", message: "The departure board is answering again, so your trains are being checked again.", tags: "white_check_mark" });
+  assert.deepEqual(run.sent.at(-1), { title: "Morning trains", message: "The departure board is answering again, so your trains are being checked again.", tags: "white_check_mark", click: "https://hub.home/#travel/now" });
   for (const minute of ["06:57", "06:59", "07:01"]) assert.equal(await run.check(monday(minute)), "failed");
   assert.equal(run.sent.length, 3);
   assert.equal(await run.check(monday("07:03")), "failed");

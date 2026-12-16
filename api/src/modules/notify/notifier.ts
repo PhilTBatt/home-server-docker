@@ -1,4 +1,5 @@
 import type { Problem } from "../system/alerts.js";
+import { appLinks } from "./app-links.js";
 
 export type Notification = {
   title: string;
@@ -45,12 +46,13 @@ export function notificationFor(previousCodes: string[], problems: Problem[]): N
     return null;
   }
   if (problems.length === 0) {
-    return { title: "Home Hub: all clear", message: "No problems on the server.", tags: "white_check_mark", unbatched: true };
+    return { title: "Home Hub: all clear", message: "No problems on the server.", tags: "white_check_mark", click: appLinks.health, unbatched: true };
   }
   return {
     title: problems.length === 1 ? "Home Hub: 1 problem" : `Home Hub: ${problems.length} problems`,
     message: problems.map((p) => p.message).join("\n"),
     tags: "warning",
+    click: appLinks.health,
     unbatched: true,
   };
 }

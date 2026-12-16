@@ -4,6 +4,7 @@ import { saveAtomically } from "../auth/sessions.js";
 import { drillProblems } from "../drill/read.js";
 import type { DrillRead } from "../drill/types.js";
 import { formatLondonTime, londonTime } from "../notify/daily.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { backupMissing, type BackupState } from "./backup.js";
 
@@ -49,7 +50,7 @@ export function backupNotification(backup: BackupState | null, drill: string | n
   if (drill !== null) lines.push(drill);
   if (lines.length === 0) return null;
   const title = missing === null ? "Home Hub: the restore drill failed" : drill === null ? "Home Hub: backups are missing" : "Home Hub: backups are missing, and the restore drill failed";
-  return { title, message: lines.join("\n"), tags: "floppy_disk" };
+  return { title, message: lines.join("\n"), tags: "floppy_disk", click: appLinks.health };
 }
 
 export function createBackupWatch(options: { staleDays: number; send: (notification: Notification) => Promise<void>; file?: string; log?: BackupWatchLog; save?: (file: string, text: string) => Promise<void> }): BackupWatch {

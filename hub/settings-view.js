@@ -1,7 +1,7 @@
 // @ts-check
 
 export const settingsQueryMost = 40;
-export const settingsLinks = ["switches.html", "/#server", "/"];
+export const settingsLinks = ["switches.html", "/#privacy", "/"];
 
 /**
  * @typedef {object} GeneralRow
@@ -130,7 +130,7 @@ export function titled(name) {
  * @returns {string}
  */
 export function linkWords(link) {
-  return link === "switches.html" ? "Open the Switches page" : link === "/#server" ? "Open the More tab" : "Open the hub page";
+  return link === "switches.html" ? "Open the Switches page" : link === "/#privacy" ? "Open its page" : "Open the hub page";
 }
 
 /**

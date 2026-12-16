@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { saveAtomically } from "../auth/sessions.js";
 import type { Chores, ChoreResult, Requested } from "../chores/chores.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { defaultDigestsPath, DigestsFailed, readDigestsFile, type Running } from "./digests.js";
 import { digestPattern, digestsJob, shortDigest, updateJobOf, watchedImage, watchedImages } from "./images.js";
@@ -40,8 +41,8 @@ export const watchWhys = {
   nothingNewer: "Nothing newer is known for that container: the daily check says when there is",
 } as const;
 
-export const updateNote = "Open the hub's More tab to read the release notes and update one at a time, or ask Jarvis. Nothing updates without your yes.";
-export const pinnedNote = "The release notes are on the hub's More tab.";
+export const updateNote = "Open the app's Updates page to read the release notes and update one at a time, or ask Jarvis. Nothing updates without your yes.";
+export const pinnedNote = "The release notes are on the app's Updates page.";
 
 export function pinnedWhy(service: string): string {
   return `${service} is pinned by digest: move its pin by hand to update it (README, "Pinned images")`;
@@ -93,7 +94,7 @@ export function updatesNotification(services: string[], pinned: readonly string[
   const what = services.length === 1 ? `A newer image for ${services[0]}.` : `Newer images for ${services.length} containers: ${services.join(", ")}.`;
   const held = services.filter((service) => pinned.includes(service));
   const how = held.length === 0 ? updateNote : held.length === services.length ? `${pinnedText(held)} ${pinnedNote}` : `${updateNote} ${pinnedText(held)}`;
-  return { title: "Container updates", message: `${what} ${how}`, tags: "package" };
+  return { title: "Container updates", message: `${what} ${how}`, tags: "package", click: appLinks.updates };
 }
 
 function rowsOf(saved: Saved, running: Running | null): ImageRow[] {

@@ -69,7 +69,7 @@ test("a reminder is sent to the phone as Reminder at its time, and goes in the f
   assert.equal(sent.length, 0);
   assert.deepEqual(reminders.due(0), { seq: 0, due: [] });
   await reminders.tick(at("2026-11-27T19:00:03.000Z"));
-  assert.deepEqual(sent, [{ title: "Reminder", message: "Take the bins out", tags: "alarm_clock", sequence: "reminder-0000000a" }]);
+  assert.deepEqual(sent, [{ title: "Reminder", message: "Take the bins out", tags: "alarm_clock", click: "https://hub.home/#lists/reminders", sequence: "reminder-0000000a" }]);
   assert.deepEqual(reminders.due(0), { seq: 1, due: [{ id: "0000000a", text: "Take the bins out", at: "2026-11-27T19:00:00.000Z", late: false, urgent: false }] });
   assert.deepEqual(reminders.due(1), { seq: 1, due: [] });
   await reminders.tick(at("2026-11-27T19:00:08.000Z"));
@@ -95,7 +95,7 @@ test("an urgent reminder is high priority and marked urgent, so bedtime doesn't 
   await reminders.load(at("2026-11-27T12:00:00.000Z"));
   await reminders.add(ask({ urgent: true }), at("2026-11-27T12:00:00.000Z"));
   await reminders.tick(at("2026-11-27T19:00:00.000Z"));
-  assert.deepEqual(sent, [{ title: "Reminder", message: "Take the bins out", tags: "alarm_clock", sequence: "reminder-0000000a", priority: 4, urgent: true }]);
+  assert.deepEqual(sent, [{ title: "Reminder", message: "Take the bins out", tags: "alarm_clock", click: "https://hub.home/#lists/reminders", sequence: "reminder-0000000a", priority: 4, urgent: true }]);
   assert.equal(reminders.due(0).due[0].urgent, true);
 });
 
@@ -118,7 +118,7 @@ test("a reminder missed while the API was down fires when it comes back, marked 
   const saved: Reminder = { id: "0000000a", text: "Call back", kind: "reminder", mode: null, first: "2026-11-27T19:00:00.000Z", at: "2026-11-27T19:00:00.000Z", repeat: null, urgent: false, snoozedTo: null, firedAt: null, createdAt: "2026-11-27T12:00:00.000Z" };
   const { reminders, sent, logs } = setUp({ start: { seq: 4, reminders: [saved], due: [] } });
   await reminders.load(at("2026-11-27T19:45:00.000Z"));
-  assert.deepEqual(sent, [{ title: "Reminder", message: "Call back (due at 19:00, sent late because the hub was down)", tags: "alarm_clock", sequence: "reminder-0000000a" }]);
+  assert.deepEqual(sent, [{ title: "Reminder", message: "Call back (due at 19:00, sent late because the hub was down)", tags: "alarm_clock", click: "https://hub.home/#lists/reminders", sequence: "reminder-0000000a" }]);
   assert.deepEqual(reminders.due(4), { seq: 5, due: [{ id: "0000000a", text: "Call back", at: "2026-11-27T19:00:00.000Z", late: true, urgent: false }] });
   assert.ok(logs.some((line) => line.message === "reminders at start" && line.fields.missed === 1));
 });
@@ -170,12 +170,12 @@ test("snoozing a fired reminder sends it again that many minutes later, as a new
   await reminders.tick(at("2026-11-27T19:00:00.000Z"));
   const snoozed = await reminders.snooze("0000000a", 10, at("2026-11-27T19:00:30.000Z"));
   assert.equal(snoozed !== null && "snoozed" in snoozed && snoozed.snoozed.snoozedTo, "2026-11-27T19:10:30.000Z");
-  assert.deepEqual(sent[1], { title: "Reminder snoozed", message: "Take the bins out (snoozed until 19:10)", tags: "zzz", priority: 2, sequence: "reminder-0000000a" }, "the phone's message is replaced at once");
+  assert.deepEqual(sent[1], { title: "Reminder snoozed", message: "Take the bins out (snoozed until 19:10)", tags: "zzz", click: "https://hub.home/#lists/reminders", priority: 2, sequence: "reminder-0000000a" }, "the phone's message is replaced at once");
   await reminders.tick(at("2026-11-27T19:10:29.000Z"));
   assert.equal(sent.length, 2);
   await reminders.tick(at("2026-11-27T19:10:31.000Z"));
   assert.equal(sent.length, 3);
-  assert.deepEqual(sent[2], { title: "Reminder", message: "Take the bins out", tags: "alarm_clock", sequence: "reminder-0000000a" }, "and replaced again when it's due");
+  assert.deepEqual(sent[2], { title: "Reminder", message: "Take the bins out", tags: "alarm_clock", click: "https://hub.home/#lists/reminders", sequence: "reminder-0000000a" }, "and replaced again when it's due");
   assert.deepEqual(reminders.due(1).due, [{ id: "0000000a", text: "Take the bins out", at: "2026-11-27T19:10:30.000Z", late: false, urgent: false }]);
   assert.ok(logs.some((line) => line.message === "reminder snoozed" && line.fields.minutes === 10));
 });

@@ -2,6 +2,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { tidyText } from "../network/network.js";
 import { clockText, londonNow } from "../trains/alerts.js";
+import { appLinks } from "./app-links.js";
 import type { Notification } from "./notifier.js";
 
 export type BatchSettings = { on: boolean; minutes: number };
@@ -131,7 +132,7 @@ export function batchNotification(titles: HeldTitle[], more: number): Notificati
   const count = titles.length + more;
   const left = count - lines.length;
   if (left > 0) lines.push(`And ${left} more.`);
-  return { title: `Phone alerts: ${count} held`, message: lines.join("\n"), tags: "inbox_tray", unbatched: true };
+  return { title: `Phone alerts: ${count} held`, message: lines.join("\n"), tags: "inbox_tray", click: appLinks.home, unbatched: true };
 }
 
 export function createBatcher(options: { store: BatchStore; settings: BatchSettings; topic: string; send: (topic: string, notification: Notification) => Promise<void>; holding?: () => boolean; log?: BatchLog }): Batcher {

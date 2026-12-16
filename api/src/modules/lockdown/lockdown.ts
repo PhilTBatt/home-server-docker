@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { saveAtomically, type Save } from "../auth/sessions.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 
 export const lockedBys = ["voice", "phone"] as const;
@@ -22,16 +23,16 @@ export const mostWrongPins = 5;
 export const pinLockoutMs = 15 * 60_000;
 export const pinPattern = /^\d{6,12}$/;
 const scryptAsync = promisify(scrypt) as (pin: string, salt: Buffer, length: number) => Promise<Buffer>;
-export const appLink = "https://hub.home/#server";
 
 export const lockedNote: Notification = {
   title: "Home Hub locked down",
-  message: "Outside reads, the wall, look-ups, the room mic, the scout, chores and Claude Code's hub tools are paused. Only your phone can undo it, from the More tab.",
+  message: "Outside reads, the wall, look-ups, the room mic, the scout, chores and Claude Code's hub tools are paused. Only your phone can undo it, from the app's Security page.",
   tags: "lock",
   priority: 4,
   urgent: true,
   unbatched: true,
-  view: { label: "Open the hub", url: appLink },
+  click: appLinks.security,
+  view: { label: "Open the hub", url: appLinks.security },
 };
 
 export const pinSetNote: Notification = {
@@ -41,6 +42,7 @@ export const pinSetNote: Notification = {
   priority: 4,
   urgent: true,
   unbatched: true,
+  click: appLinks.security,
 };
 
 export const unsavedNote = " It couldn't be saved, so a restart of the API would undo it.";
@@ -52,6 +54,7 @@ export const undoneNote: Notification = {
   priority: 4,
   urgent: true,
   unbatched: true,
+  click: appLinks.security,
 };
 
 export type Lockdown = {

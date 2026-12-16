@@ -6,7 +6,7 @@ import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
-import type { LeaveSettings } from "./leave-settings.js";
+import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
 
 const settings: LeaveSettings = { nudge: true, train: "07:14", walk: 12, spare: 4, link: "https://hub.test/" };
@@ -37,10 +37,12 @@ test("leaving is the train's expected time less the walk and the spare minutes; 
 
 test("the nudge says only the one train, at high priority, past bedtime and batching, replacing itself, with the On my way button", () => {
   const leave = leaveNotification("leave", train("07:14"), { due: "07:14", cancelled: false }, true, "2026-12-01", "https://hub.test/");
-  assert.deepEqual(leave, { title: "Time to go", message: "Leave now for the 07:14, platform 2.", tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: "leave-2026-12-01", view: { label: "On my way", url: "https://hub.test/#on-my-way" } });
+  assert.deepEqual(leave, { title: "Time to go", message: "Leave now for the 07:14, platform 2.", tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: "leave-2026-12-01", click: "https://hub.test/", view: { label: "On my way", url: "https://hub.test/#on-my-way" } });
+  const usual = leaveNotification("leave", train("07:14"), { due: "07:14", cancelled: false }, true, "2026-12-01", defaultLeaveLink);
+  assert.deepEqual([usual.click, usual.view], ["https://hub.home/#travel/now", { label: "On my way", url: "https://hub.home/#on-my-way" }], "a tap opens the next train, the button says he's on his way");
   assert.equal(leaveNotification("leave", train("07:29", { expected: "07:33", platform: null }), { due: "07:14", cancelled: true }, true, "2026-12-01", null).message, "Leave now for the 07:29, expected 07:33. The 07:14 is cancelled.");
   const last = leaveNotification("last", train("07:14", { expected: "Delayed" }), { due: "07:14", cancelled: false }, false, "2026-12-01", null);
-  assert.deepEqual([last.title, last.message, "view" in last], ["Last call", "Leave now to make the 07:14, platform 2, delayed. The board couldn't be read, so that's its timetabled time.", false]);
+  assert.deepEqual([last.title, last.message, "view" in last, "click" in last], ["Last call", "Leave now to make the 07:14, platform 2, delayed. The board couldn't be read, so that's its timetabled time.", false, false]);
 });
 
 test("on an office day it buzzes at the leave time and again at the last call, once each, and a late train moves both back", async () => {

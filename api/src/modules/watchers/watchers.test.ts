@@ -131,7 +131,7 @@ test("a download finishing after you asked fires one notification and the watche
   assert.deepEqual(watchers.list()[0].lastCheck, { at: "2026-11-26T12:01:00.000Z", ok: true });
   state.finished = [...state.finished, { name: "The ALPHA one", completedAt: later(2).getTime() }];
   assert.deepEqual(await watchers.run(later(3)), { fired: 1, expired: 0, unsent: 0, dropped: 0 });
-  assert.deepEqual(sent, [{ title: "Home Hub: download finished", message: 'A download matching "alpha" has finished.', tags: "bell", sequence: "watcher-00000000" }]);
+  assert.deepEqual(sent, [{ title: "Home Hub: download finished", message: 'A download matching "alpha" has finished.', tags: "bell", click: "https://hub.home/#media/downloads", sequence: "watcher-00000000" }]);
   assert.deepEqual(watchers.list(), []);
   assert.equal(await watchers.run(later(4)), "nothing watched");
   assert.equal(sent.length, 1);
@@ -207,7 +207,7 @@ test("a watcher that never happens goes at its time with one low-priority note s
   assert.deepEqual(await watchers.run(later(59)), { fired: 0, expired: 0, unsent: 0, dropped: 0 });
   assert.equal(watchers.list().length, 1);
   assert.deepEqual(await watchers.run(later(60)), { fired: 0, expired: 1, unsent: 0, dropped: 0 });
-  assert.deepEqual(sent, [{ title: "Home Hub: stopped watching", message: "Stopped watching for free disk space to fall below 15%: it didn't happen within 1 hour.", tags: "hourglass", priority: 2 }]);
+  assert.deepEqual(sent, [{ title: "Home Hub: stopped watching", message: "Stopped watching for free disk space to fall below 15%: it didn't happen within 1 hour.", tags: "hourglass", click: "https://hub.home/#lists/watching", priority: 2 }]);
   assert.deepEqual(watchers.list(), []);
 });
 

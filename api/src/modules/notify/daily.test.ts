@@ -82,7 +82,7 @@ test("a healthy summary lists the numbers and says no problems", () => {
       "Brain: no notes waiting.",
       "Backups: never run, off on purpose (BACKUP_EXPECTED is off).",
     ].join("\n"),
-    tags: "memo",
+    tags: "memo", click: "https://hub.home/#health",
   });
 });
 

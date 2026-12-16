@@ -203,7 +203,7 @@ test("leaving bedtime sends what was held as one message, with when each came, a
   assert.equal(saves.at(-1)?.held, 2);
   assert.equal(sent.length, 0);
   await modes.set({ mode: "normal", until: null, by: "voice" }, at("2026-11-28T07:05:00.000Z"));
-  assert.deepEqual(sent, [{ topic: "test-topic", notification: { title: "Held during bedtime: 2 alerts", message: "02:14 Home Hub: 1 problem\nDisk is low.\n\n06:50 Train change\nThe 07:14 is 6 minutes late.", tags: "zzz" } }]);
+  assert.deepEqual(sent, [{ topic: "test-topic", notification: { title: "Held during bedtime: 2 alerts", message: "02:14 Home Hub: 1 problem\nDisk is low.\n\n06:50 Train change\nThe 07:14 is 6 minutes late.", tags: "zzz", click: "https://hub.home/" } }]);
   assert.equal(modes.view().held, 0);
   assert.equal(saves.at(-1)?.held, 0);
   assert.ok(logs.some((line) => line.message.includes("sent the phone alerts held") && line.fields.sent === 2));
@@ -304,7 +304,7 @@ test("lost alerts with nothing else held still get one message once bedtime is o
   const start: Saved = { mode: "bedtime", since: "2026-11-27T23:00:00.000Z", until: "2026-11-28T07:00:00.000Z", by: "voice", held: 1, bedtimeDay: null };
   const { modes, sent } = setUp({ start });
   await modes.load(at("2026-11-28T08:00:00.000Z"));
-  assert.deepEqual(sent, [{ topic: "test-topic", notification: { title: "Held during bedtime: lost in a restart", message: "1 more was held before the API restarted, and is lost.", tags: "zzz" } }]);
+  assert.deepEqual(sent, [{ topic: "test-topic", notification: { title: "Held during bedtime: lost in a restart", message: "1 more was held before the API restarted, and is lost.", tags: "zzz", click: "https://hub.home/" } }]);
 });
 
 test("BEDTIME_FROM starts bedtime by the schedule, ending at BEDTIME_UNTIL, once a night", async () => {

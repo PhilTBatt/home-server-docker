@@ -177,7 +177,7 @@ test("the roll-up lists the first five by total price and counts the rest", () =
   assert.deepEqual(moreNotification(search(), rest, false), {
     title: "Deals: 8 more for OptiPlex 7070 SFF",
     message: ["£90.00: Listing 1", "£91.00: Listing 2", "£92.00: Listing 3", "£93.00: Listing 4", "£94.00: Listing 5", "And 3 more."].join("\n"),
-    tags: "moneybag",
+    tags: "moneybag", click: "https://hub.home/#deals/type",
   });
 });
 
@@ -185,7 +185,7 @@ test("a short roll-up lists everything and carries no link", () => {
   const notification = moreNotification(search(), [listing({ title: "Only one", postage: 500 })], false);
   assert.equal(notification.title, "Deals: 1 more for OptiPlex 7070 SFF");
   assert.equal(notification.message, "£100.00: Only one");
-  assert.equal(notification.click, undefined);
+  assert.equal(notification.click, "https://hub.home/#deals/type");
 });
 
 test("a roll-up stays inside ntfy's size limit", () => {
@@ -205,7 +205,7 @@ test("the watching message has one line per search and says what happens next", 
   assert.deepEqual(notification, {
     title: "Deal watcher: now watching",
     message: ["OptiPlex 7070 SFF: 37 matches now, from £89.00.", "EliteDesk 800 G4: 1 match now, from £120.00.", "DDR4 RAM: nothing matches yet.", "You'll hear about new ones as they appear."].join("\n"),
-    tags: "eyes",
+    tags: "eyes", click: "https://hub.home/#deals/searches",
   });
 });
 
@@ -218,7 +218,7 @@ test("the paused message names the limit and says nothing is lost", () => {
   assert.deepEqual(capNotification(60), {
     title: "Deal watcher: alerts paused",
     message: "Today's limit of 60 deal alerts is used up. Alerts start again tomorrow, with anything still unseen.",
-    tags: "zzz",
+    tags: "zzz", click: "https://hub.home/#deals/best",
   });
 });
 
@@ -341,7 +341,7 @@ test("the digest gives the best match for each part type, in part type order: th
   );
   assert.deepEqual(message, {
     title: "Deal digest",
-    tags: "newspaper",
+    tags: "newspaper", click: "https://hub.home/#deals/best",
     message: [
       "6 matches across 4 part types. The best of each:",
       "CPUs: 2 matches, none under guide. Cheapest: AMD Ryzen 5 5600 tray, £80.00 (Ryzen 5 5600).",
@@ -370,7 +370,7 @@ test("the digest ends with the searches that need a look, by name, in plain word
 test("the digest leaves out auctions and listings whose option isn't known, and says when there's nothing", () => {
   const ram = search({ id: "ram", name: "DDR4 RAM", group: "ram", query: "ddr4 32gb", guidePrice: 100, buying: ["buy it now", "auction"] });
   const message = digestNotification([{ search: ram, listings: [listing({ title: "Bid", price: 100, buying: ["AUCTION"] }), listing({ title: "Options", price: 200, variations: true }), listing({ title: "Fitted", price: 5000, postage: 0, variations: true, option: "Capacity: 32GB" })] }], true);
-  assert.deepEqual(message, { title: "Deal digest (sandbox)", tags: "newspaper", message: "1 match across 1 part type. The best of each:\nRAM: Fitted, £50.00, 50% under guide (DDR4 RAM)." });
+  assert.deepEqual(message, { title: "Deal digest (sandbox)", tags: "newspaper", click: "https://hub.home/#deals/best", message: "1 match across 1 part type. The best of each:\nRAM: Fitted, £50.00, 50% under guide (DDR4 RAM)." });
   assert.equal(digestNotification([{ search: ram, listings: [listing({ title: "Bid", buying: ["AUCTION"] })] }], false).message, "Nothing matches right now.");
   assert.equal(digestNotification([], false).message, "Nothing to report: every search is snoozed, switched off or not checked in the last six hours.");
 });

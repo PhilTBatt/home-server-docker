@@ -1,4 +1,5 @@
 import type { BeszelRead } from "../beszel/types.js";
+import { appLinks } from "../notify/app-links.js";
 
 export const swapWarnPct = 75;
 export const mostTop = 8;
@@ -51,7 +52,7 @@ export function sizeWords(mb: number): string {
   return mb >= 1024 ? gigabytes(mb) : `${Math.round(mb)} MB`;
 }
 
-export function swapNotification(use: MemoryUse): { title: string; message: string; tags: string } | null {
+export function swapNotification(use: MemoryUse): { title: string; message: string; tags: string; click: string } | null {
   if (use.swap === null || use.swapState !== "high") return null;
   const biggest = use.top[0];
   const most = biggest === undefined ? "" : ` Using the most memory: ${biggest.name}, ${sizeWords(biggest.memoryMB)}.`;
@@ -59,5 +60,6 @@ export function swapNotification(use: MemoryUse): { title: string; message: stri
     title: `Home Hub: swap is ${Math.round(use.swap.pct)}% full`,
     message: `The server is using ${gigabytes(use.swap.usedMB)} of ${gigabytes(use.swap.totalMB)} of swap, so it's short of memory and may slow down.${most}`,
     tags: "warning",
+    click: appLinks.health,
   };
 }

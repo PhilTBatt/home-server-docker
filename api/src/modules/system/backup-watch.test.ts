@@ -50,9 +50,10 @@ test("no backup ever sends one phone alert a London day, not urgent, kept in a s
   assert.equal(await one.watch.check(never, null, morning), "sent");
   assert.equal(await one.watch.check(never, null, evening), "already sent");
   assert.equal(one.sent.length, 1);
-  assert.deepEqual(one.sent[0], { title: "Home Hub: backups are missing", message: `No backup has worked yet, and backups are expected.\n${timerLine}`, tags: "floppy_disk" });
-  assert.equal(one.sent[0].urgent, undefined, "not urgent: bedtime holds it");
-  assert.equal(one.sent[0].unbatched, undefined);
+  const [note] = one.sent;
+  assert.deepEqual(one.sent, [{ title: "Home Hub: backups are missing", message: `No backup has worked yet, and backups are expected.\n${timerLine}`, tags: "floppy_disk", click: "https://hub.home/#health" }]);
+  assert.equal(note.urgent, undefined, "not urgent: bedtime holds it");
+  assert.equal(note.unbatched, undefined);
   assert.equal(await readFile(file, "utf8"), '{"day":"2026-11-30"}\n');
   assert.equal((await stat(file)).mode & 0o777, 0o600);
   const again = watchIn(file);
@@ -79,7 +80,7 @@ test("failed runs with an old last good backup are missing too, but one failed n
 });
 
 test("the words of each alert: the drill alone, both together, and an unreadable backup status alone sends nothing", () => {
-  assert.deepEqual(backupNotification(fresh, drillMessage, 2, morning), { title: "Home Hub: the restore drill failed", message: drillMessage, tags: "floppy_disk" });
+  assert.deepEqual(backupNotification(fresh, drillMessage, 2, morning), { title: "Home Hub: the restore drill failed", message: drillMessage, tags: "floppy_disk", click: "https://hub.home/#health" });
   const both = backupNotification(never, drillMessage, 2, morning);
   assert.equal(both?.title, "Home Hub: backups are missing, and the restore drill failed");
   assert.deepEqual(both?.message.split("\n"), ["No backup has worked yet, and backups are expected.", timerLine, drillMessage]);

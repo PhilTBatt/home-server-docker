@@ -135,7 +135,7 @@ test("a new search's first check alerts nothing and sends one now-watching messa
   const summary = await watcher.run(at(0));
   assert.deepEqual(summary, { ran: true, checked: 1, alerts: 0, failed: 0, unsent: false });
   assert.deepEqual(world.sent, [
-    { title: "Deal watcher: now watching", message: "OptiPlex: 3 matches now, from £91.00.\nYou'll hear about new ones as they appear.", tags: "eyes" },
+    { title: "Deal watcher: now watching", message: "OptiPlex: 3 matches now, from £91.00.\nYou'll hear about new ones as they appear.", tags: "eyes", click: "https://hub.home/#deals/searches" },
   ]);
 });
 
@@ -457,7 +457,7 @@ test("changing what a search matches starts it fresh, with a now-watching messag
   world.sent.length = 0;
   world.list = listOf([{ ...optiplex, maxPrice: 150 }]);
   await watcher.run(at(30));
-  assert.deepEqual(world.sent, [{ title: "Deal watcher: now watching", message: "OptiPlex: 8 matches now, from £91.00.\nYou'll hear about new ones as they appear.", tags: "eyes" }]);
+  assert.deepEqual(world.sent, [{ title: "Deal watcher: now watching", message: "OptiPlex: 8 matches now, from £91.00.\nYou'll hear about new ones as they appear.", tags: "eyes", click: "https://hub.home/#deals/searches" }]);
   world.found.set("optiplex", listings(1, 2, 3, 4, 5, 6, 7, 8, 9));
   await watcher.run(at(60));
   assert.deepEqual(world.sent.slice(1).map((notification) => notification.click?.slice(-1)), ["9"]);
@@ -1120,18 +1120,17 @@ test("a search that names a source the watcher doesn't have is reported, not run
   assert.equal(watcher.searches()[0].problem, "it names a source the watcher doesn't have");
 });
 
-test("no message the watcher sends ever carries a link that isn't the listing's own", async () => {
+test("no message the watcher sends carries a link but the listing's own, or the app's Deals page where it's about several", async () => {
   const { world, watcher } = setup([optiplex, ram], { limits: { alertsPerDay: 9 } });
   await watcher.run(at(0));
   world.found.set("optiplex", listings(1, 2, 3, 4, 5, 6, 7, 8));
   world.found.set("ram", listings(11, 12, 13, 14, 15, 16));
   await watcher.run(at(30));
   for (const notification of world.sent) {
-    if (notification.click === undefined) continue;
-    assert.match(notification.click, /^https:\/\/www\.ebay\.co\.uk\/itm\/[0-9]+$/);
-    assert.equal(notification.title.startsWith("Deal: "), true);
+    assert.match(notification.click ?? "", /^https:\/\/(www\.ebay\.co\.uk\/itm\/[0-9]+|hub\.home\/#deals\/(best|type|searches))$/);
+    assert.equal(notification.title.startsWith("Deal: "), notification.click?.startsWith("https://www.ebay.co.uk/"));
   }
-  assert.ok(world.sent.some((notification) => notification.click !== undefined));
+  assert.ok(world.sent.some((notification) => notification.click?.startsWith("https://www.ebay.co.uk/") === true));
 });
 
 test("a search whose first check couldn't see every result doesn't alert the old ones when a later check sees them all", async () => {
@@ -1165,7 +1164,7 @@ test("a listing that only drifted out of view in a too-wide search doesn't alert
   const late = listing(2, { listedAt: at(60).toISOString() });
   world.found.set("optiplex", wide([listing(1), late]));
   await watcher.run(at(1440));
-  assert.deepEqual(world.sent.map((notification) => notification.click?.slice(-1)), [undefined, "2"]);
+  assert.deepEqual(world.sent.map((notification) => notification.click?.slice(-1)), ["s", "2"]);
   world.found.set("optiplex", wide(listings(1)));
   for (const day of [2, 3, 4, 5]) await watcher.run(at(day * 1440));
   world.found.set("optiplex", wide([listing(1), late]));
