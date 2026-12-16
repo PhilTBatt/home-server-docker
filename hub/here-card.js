@@ -1,4 +1,5 @@
 // @ts-check
+import { skies, skyWords } from "./wall-weather.js";
 
 export const hereHoursShown = 6;
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
@@ -6,7 +7,7 @@ const wheres = ["home", "away", "unknown", "guest"];
 
 /**
  * @typedef {{ at: string, temp: number | null, rainChance: number | null }} HereHour
- * @typedef {{ source: string, state: string, why: string | null, fetchedAt: string | null, stale: boolean, hours: HereHour[] }} HereForecast
+ * @typedef {{ source: string, state: string, why: string | null, fetchedAt: string | null, stale: boolean, now?: unknown, hours: HereHour[] }} HereForecast
  * @typedef {{ on: true, where: "home" | "away" | "unknown" | "guest", forecastFor: "here" | "home", why: string | null, lastSeen: string | null, forecast: HereForecast | null, summary: string | null, home: string | null, credit: string }} HereReply
  * @typedef {{ time: string, temp: string, rain: string }} HereHourLine
  * @typedef {{ where: string, summary: string, hours: HereHourLine[], why: string, home: string, credit: string, away: boolean }} HereCardView
@@ -123,4 +124,23 @@ export function hereCard(reply, now) {
     credit: reply.credit,
     away,
   };
+}
+
+/**
+ * @param {HereReply} reply
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function weatherTile(reply, now) {
+  const from = Math.floor(now / 3_600_000) * 3_600_000;
+  const hours = (reply.forecast?.hours ?? []).filter((hour) => Date.parse(hour.at) >= from).slice(0, 8);
+  const seen = reply.forecast?.now;
+  const sky = isObject(seen) && typeof seen.sky === "string" && skies.includes(seen.sky) && seen.sky !== "unknown" ? /** @type {Record<string, string>} */ (skyWords)[seen.sky].toLowerCase() : "";
+  const temp = isObject(seen) && isNumberOrNull(seen.temp, -90, 60) && typeof seen.temp === "number" ? seen.temp : (hours[0]?.temp ?? null);
+  if (hours.length === 0 && temp === null) return [{ is: "line", text: "No forecast just now" }];
+  return [
+    { is: "big", text: degrees(temp), unit: sky },
+    ...(hours.some((hour) => hour.rainChance !== null) ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "picture", picture: { draw: "rain", chances: hours.map((hour) => hour.rainChance) } }), /** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: `Rain, next ${hours.length} ${hours.length === 1 ? "hour" : "hours"}` })] : []),
+    ...(reply.forecastFor === "here" ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: "Where you are" })] : []),
+  ];
 }

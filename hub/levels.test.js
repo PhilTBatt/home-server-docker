@@ -20,7 +20,7 @@ function where(page) {
  * @returns {string[]}
  */
 function tiles(page) {
-  return page.page.querySelectorAll("[data-page]").map((/** @type {any} */ one) => one.dataset.page);
+  return [...new Set(page.page.querySelectorAll("[data-page]").map((/** @type {any} */ one) => one.dataset.page))];
 }
 
 test("the bar is the same four tabs and the talk button whatever is switched on, and a tab shows its page and marks its button", async () => {
@@ -221,7 +221,7 @@ test("the ring's four answers are asked for once for Home and More together, aga
   await page.click("tab-button-home");
   page.replies["/api/system/doctor"] = { state: "ok", summary: "All fine.", checkedAt: "2026-12-14T08:06:00.000Z", checks: [{ name: "Caddy", state: "ok", detail: "fine", next: null }] };
   page.replies["/api/system/alerts"] = { ok: true, problems: [] };
-  assert.equal(page.text("ring-title"), "Needs a look");
+  assert.equal(page.text("ring-title"), "Needs a look: Jellyfin");
   await page.pass(61_000);
   for (const route of routes) assert.equal(page.asked(route), 2, route);
   assert.equal(page.text("ring-title"), "All good");

@@ -171,12 +171,12 @@ function drawChosen(chosen) {
   );
 }
 
-async function loadPlaces() {
+export async function loadLeavePlan() {
   try {
     const { status, reply } = await call("/api/leave-plan");
     if (status !== 200 || !isPlacesReply(reply)) {
       say(errorText(reply, status));
-      return;
+      return false;
     }
     const select = /** @type {HTMLSelectElement} */ (part("lpl-place"));
     const kept = select.value;
@@ -189,6 +189,7 @@ async function loadPlaces() {
     drawChosen(reply.chosen);
   } catch {
     say("The hub didn't answer.");
+    return false;
   }
 }
 
@@ -244,7 +245,7 @@ async function setNudge() {
     const body = isObject(reply) ? reply : {};
     if (isPlanReply(body.plan)) drawPlan(body.plan);
     say(status === 200 ? "Set: your phone will buzz when it's time to go." : errorText(reply, status));
-    await loadPlaces();
+    await loadLeavePlan();
   } catch {
     say("The hub didn't answer.");
   }
@@ -257,7 +258,7 @@ async function clearNudge(day) {
   try {
     const { status, reply } = await call("/api/leave-plan/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day, by: "phone" }) });
     say(status === 200 ? `Back to your usual train ${day}.` : errorText(reply, status));
-    await loadPlaces();
+    await loadLeavePlan();
   } catch {
     say("The hub didn't answer.");
   }
@@ -270,9 +271,7 @@ let wired = false;
  */
 export function showLeavePlan(on) {
   part("lpl-card").hidden = !on;
-  if (!on) return;
-  void loadPlaces();
-  if (wired) return;
+  if (!on || wired) return;
   wired = true;
   part("lpl-form").addEventListener("submit", (event) => {
     event.preventDefault();

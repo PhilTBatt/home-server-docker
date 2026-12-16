@@ -1,4 +1,5 @@
 // @ts-check
+import { clockMinutes, londonMinutes } from "./london.js";
 
 /**
  * @typedef {{ leaves: string, expected: string, cancelled: boolean, platform: string | null }} Leg
@@ -65,4 +66,38 @@ export function laterTrains(via, legs) {
     const state = trainStateText(leg);
     return { time: leg.leaves, where: leg.platform === null ? "No platform yet" : `Platform ${leg.platform}`, change: changeLine(via, leg), state: state.text, late: state.late };
   });
+}
+
+/**
+ * @param {import("./leave-card.js").LeaveView | null} leave
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+function leaveParts(leave, now) {
+  if (leave === null) return [];
+  if (leave.state === "stopped") return [{ is: "bright", text: "On your way" }];
+  if ((leave.state !== "waiting" && leave.state !== "sent") || leave.leaveAt === null) return [];
+  const left = clockMinutes(leave.leaveAt) - londonMinutes(now);
+  if (leave.state === "sent" || left <= 0) return [{ is: "bright", text: "Time to go" }];
+  if (left > 60) return [{ is: "line", text: `Leave at ${leave.leaveAt}` }];
+  return [{ is: "picture", picture: { draw: "ring", share: 1 - left / 60, words: String(left), under: "min" }, beside: "leave in" }];
+}
+
+/**
+ * @param {{ to: string, via: unknown, legs: Leg[], leave: import("./leave-card.js").LeaveView | null }} read
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function trainTile(read, now) {
+  const leg = read.legs[0];
+  if (leg === undefined) return [{ is: "line", text: `No trains to ${read.to} listed right now.` }];
+  const state = trainStateText(leg);
+  const change = changeLine(read.via, leg);
+  return [
+    { is: "big", text: leg.leaves, unit: "" },
+    { is: "bright", text: `to ${read.to}` },
+    { is: "pill", text: leg.platform === null ? state.text : `Platform ${leg.platform} \u00b7 ${state.text.toLowerCase()}`, late: state.late },
+    ...leaveParts(read.leave, now),
+    ...(change === null ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: change })]),
+  ];
 }

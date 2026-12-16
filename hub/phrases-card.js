@@ -1,6 +1,7 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
+import { tileRead } from "./tile-reads.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -134,6 +135,20 @@ export function phrasesNote(view) {
 }
 
 /**
+ * @param {PhrasesView} view
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function sayTile(view, now) {
+  const aloud = view.phrases.filter((phrase) => phrase.room);
+  if (view.toldAt === null || aloud.length === 0) return [{ is: "line", text: "Jarvis hasn't told the hub his list yet." }];
+  return [
+    { is: "title", text: `"${aloud[Math.floor(now / 86_400_000) % aloud.length].says[0]}"` },
+    { is: "line", text: view.phrases.length === 1 ? "The one thing he does himself" : `One of ${view.phrases.length} things he does himself` },
+  ];
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -226,6 +241,7 @@ export async function loadPhrases() {
     clearLoad(status);
     latest = reply;
     draw();
+    tileRead("phrases-card", reply);
     return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");

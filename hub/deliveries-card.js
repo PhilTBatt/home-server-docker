@@ -1,4 +1,5 @@
 // @ts-check
+import { tileRead } from "./tile-reads.js";
 
 /**
  * @typedef {"dispatched" | "dated" | "out" | "delivered"} DeliveryStatus
@@ -95,6 +96,28 @@ export function deliveriesView(reply) {
   return { summary, lines, note };
 }
 
+const deliverySteps = { dispatched: 1, dated: 1, out: 2, delivered: 3 };
+
+/**
+ * @param {DeliveriesReply} reply
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function deliveriesTile(reply) {
+  if (reply.guest) return [{ is: "line", text: "Hidden while guests are here." }];
+  const coming = reply.deliveries.filter((one) => one.status !== "delivered");
+  const out = coming.filter((one) => one.status === "out");
+  const due = coming.filter((one) => one.today);
+  const first = out[0] ?? due[0] ?? coming[0] ?? reply.deliveries[0];
+  if (first === undefined) return [{ is: "line", text: "Nothing on its way." }];
+  const title = out.length > 0 ? `${out.length} out today` : due.length > 0 ? `${due.length} due today` : coming.length > 0 ? `${coming.length} on the way` : `${reply.deliveries.length} delivered`;
+  const more = (coming.length === 0 ? reply.deliveries : coming).length - 1;
+  return [
+    { is: "title", text: title },
+    { is: "picture", picture: { draw: "steps", step: deliverySteps[first.status] } },
+    { is: "line", text: `${first.item ?? first.shop ?? "A parcel"}${more === 0 ? "" : ` \u00b7 ${more} more${coming.length === 0 ? "" : " coming"}`}` },
+  ];
+}
+
 /**
  * @param {string} id
  * @returns {HTMLElement}
@@ -128,14 +151,7 @@ function draw(reply) {
   );
 }
 
-let lastAt = 0;
-
-/**
- * @param {boolean} [now]
- */
-export async function loadDeliveries(now = false) {
-  if (!now && Date.now() - lastAt < deliveriesEveryMs) return;
-  lastAt = Date.now();
+export async function loadDeliveries() {
   const summary = part("deliveries-summary");
   try {
     const response = await fetch("/api/deliveries", { cache: "no-store" });
@@ -143,18 +159,17 @@ export async function loadDeliveries(now = false) {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       summary.textContent = `Couldn't load the deliveries: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
-      lastAt = 0;
-      return;
+      return false;
     }
     if (!isDeliveriesReply(reply)) {
       summary.textContent = "Couldn't read the API's reply.";
-      lastAt = 0;
-      return;
+      return false;
     }
     draw(reply);
+    tileRead("deliveries-card", reply);
   } catch {
     summary.textContent = "Couldn't reach the API.";
-    lastAt = 0;
+    return false;
   }
 }
 
@@ -163,5 +178,4 @@ export async function loadDeliveries(now = false) {
  */
 export function showDeliveries(on) {
   part("deliveries-card").hidden = !on;
-  if (!on) lastAt = 0;
 }

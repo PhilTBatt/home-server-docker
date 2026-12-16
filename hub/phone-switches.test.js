@@ -19,10 +19,12 @@ test("the Spotify page asks for GET /spotify/status only when the features list 
   assert.equal(spotify.match(/fetch\("\/api\/spotify\/status"\)/g)?.length, 1);
 });
 
-test("the mode buttons are at least 44px tall", () => {
-  const rule = /\n\.mode-chips button \{([^}]*)\}/.exec(style)?.[1] ?? "";
-  const height = Number(/min-height: (\d+)px;/.exec(rule)?.[1]);
-  assert.ok(height >= 44, `mode buttons are ${height}px`);
+test("the mode pill, its six choices and Home's tiles are at least 44px tall", () => {
+  for (const name of ["mode-pill", "option", "tile", "tile-wide", "status-tile"]) {
+    const rule = new RegExp(`\\n\\.${name} \\{([^}]*)\\}`).exec(style)?.[1] ?? "";
+    const height = Number(/min-height: (\d+)px;/.exec(rule)?.[1]);
+    assert.ok(height >= 44, `.${name} is ${height}px`);
+  }
 });
 
 test("the Spotify page's Back to the hub link is a 44px target on a padded page", () => {

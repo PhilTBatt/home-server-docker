@@ -16,7 +16,8 @@ import { createDayMapCard } from "./daymap-card.js";
 import { todayFirst, todayRows, todayWords } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
-import { healthFace, newRing, ringColour, ringPicture, worstFirst } from "./ring.js";
+import { createHomeTiles } from "./home-tiles.js";
+import { healthFace, newRing, ringPicture, servicesWords, worstFirst } from "./ring.js";
 import { nfcCard } from "./nfc-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
@@ -31,11 +32,11 @@ import { loadParts, showParts } from "./parts-card.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
 import { loadBoardNames, showBoardCard } from "./board-card.js";
-import { loadDeliveries, showDeliveries } from "./deliveries-card.js";
+import { deliveriesEveryMs, loadDeliveries, showDeliveries } from "./deliveries-card.js";
 import { showTrainExplorer } from "./train-explorer-card.js";
 import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js";
 import { showTrainShare } from "./train-share-card.js";
-import { showLeavePlan } from "./leave-plan-card.js";
+import { loadLeavePlan, showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
 import { reminderGroups } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
@@ -62,7 +63,8 @@ import { createLevels } from "./levels.js";
 import { createSeeAll } from "./see-all.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
-import { cardOn, cardRules, pageOf } from "./sections.js";
+import { cardOn, cardRules, pageOf, tiles } from "./sections.js";
+import { onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -581,6 +583,8 @@ const catchUpSection = byId("catch-up");
 const catchUpSummary = byId("catch-up-summary");
 const catchUpRepos = byId("catch-up-repos");
 const modeSection = byId("mode");
+const modePill = byId("mode-pill");
+const modeSheet = /** @type {HTMLDialogElement} */ (byId("mode-sheet"));
 const modeNow = byId("mode-now");
 const modeButtons = byId("mode-buttons");
 const modeRefused = byId("mode-refused");
@@ -589,21 +593,15 @@ const homeStatus = byId("home-status");
 const findPhoneButton = /** @type {HTMLButtonElement} */ (byId("find-phone"));
 const openNoteButton = /** @type {HTMLButtonElement} */ (byId("open-note"));
 const noteDialog = /** @type {HTMLDialogElement} */ (byId("note-dialog"));
-const closeNoteButton = byId("close-note");
 const ringButton = byId("ring");
 const healthRing = byId("health-ring");
 const healthTitle = byId("health-title");
 const healthLine = byId("health-line");
 const healthServices = byId("health-services");
 const ringTitle = byId("ring-title");
-const ringSub = byId("ring-sub");
-const ringServices = byId("ring-services");
-const ringBackup = byId("ring-backup");
-const ringAlerts = byId("ring-alerts");
-const ringServicesText = byId("ring-services-text");
-const ringBackupText = byId("ring-backup-text");
-const ringAlertsText = byId("ring-alerts-text");
-const ringDiskText = byId("ring-disk-text");
+const ringArt = byId("ring-art");
+const ringDots = byId("ring-dots");
+const ringWords = byId("ring-words");
 const trainCard = byId("train-card");
 const trainTime = byId("train-time");
 const trainTo = byId("train-to");
@@ -684,8 +682,6 @@ const modeIcons = {
   coding: { colour: "#F5D547", paths: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"></path>' },
   away: { colour: "#C9D4E0", paths: '<path d="M3 12h13M12 7l5 5-5 5"></path><path d="M20 4v16"></path>' },
 };
-const ringLength = 502.65;
-const ringParts = { services: [0, 200], backup: [218, 130], alerts: [366, 118.65] };
 const ringState = newRing();
 /** @type {import("./ring.js").Check[]} */ let doctorsChecks = [];
 /** @type {{ locked: boolean | null, logins: number | null }} */ const securitySeen = { locked: null, logins: null };
@@ -700,7 +696,9 @@ const leastEveryMs = 5_000;
 const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
-const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived });
+const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => levels.down({ page: tile.page, view: tile.view }));
+onTileRead(homeTiles.draw);
+const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, tiles: homeTiles.show });
 const sheets = createSheets(levels);
 const dayMapCard = createDayMapCard(sheets);
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
@@ -760,7 +758,6 @@ function readFeatures() {
 
 function loginGone() {
   if (dashboard.hidden) return;
-  if (noteDialog.open) noteDialog.close();
   sheets.closeAll();
   showView(false);
   message.textContent = loginGoneText;
@@ -869,7 +866,6 @@ async function loadServer() {
   const memoryTotal = (status.memoryTotalMB / 1024).toFixed(1);
   serverText.textContent = `Up ${formatUptime(status.uptimeSeconds)}. Memory: ${memoryFree} of ${memoryTotal} GB available. Disk: ${status.diskAvailableGB} of ${status.diskTotalGB} GB free.`;
   ringState.diskFree = status.diskTotalGB > 0 ? Math.round((status.diskAvailableGB / status.diskTotalGB) * 100) : null;
-  ringDiskText.textContent = ringState.diskFree === null ? "-" : `${ringState.diskFree}%`;
   showRing();
 }
 
@@ -898,7 +894,6 @@ async function loadBackup() {
   backupText.textContent = backupSummary(backup);
   ringState.backup = backup.lastRun === null ? "unknown" : backup.lastRun.problem === null ? "ok" : "problem";
   ringState.backupAt = backup.lastRun === null ? null : new Date(backup.lastRun.time).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
-  ringBackupText.textContent = ringState.backupAt ?? "never";
   showRing();
 }
 
@@ -914,7 +909,6 @@ async function loadAlerts() {
   const alerts = /** @type {Alerts} */ (got.reply);
   ringState.alerts = alerts.ok ? "ok" : "problem";
   ringState.alertsUp = alerts.ok ? 0 : alerts.problems.length;
-  ringAlertsText.textContent = String(ringState.alertsUp);
   showRing();
   if (alerts.ok) {
     alertsList.replaceChildren(listItem("All good."));
@@ -1003,7 +997,6 @@ async function loadDoctor() {
   ringState.worst = bad.length === 0 ? null : (bad.find((check) => check.state === "problem") ?? bad[0]).name;
   ringState.fine = counted.length - bad.length;
   ringState.counted = counted.length;
-  ringServicesText.textContent = `${ringState.fine}/${ringState.counted}`;
   showRing();
 }
 
@@ -1873,6 +1866,7 @@ function modeText(now) {
 function modeButton(mode, label, current) {
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "option";
   button.setAttribute("aria-pressed", String(current));
   const icon = modeIcons[mode];
   if (icon !== undefined) {
@@ -1881,7 +1875,7 @@ function modeButton(mode, label, current) {
     holder.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${icon.colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon.paths}</svg>`;
     button.append(holder.firstElementChild ?? holder);
   }
-  button.append(label);
+  button.append(wordsIn("span", "option-name", label));
   button.disabled = current;
   button.addEventListener("click", () => setMode(mode));
   return button;
@@ -1893,7 +1887,18 @@ function modeButton(mode, label, current) {
 function showModeNow(now) {
   canvasMode(now.mode);
   modeNow.textContent = modeText(now);
+  modePill.textContent = modeChoices.find(([mode]) => mode === now.mode)?.[1] ?? now.mode;
+  modePill.classList.toggle("look", now.mode === "guest");
   modeButtons.replaceChildren(...modeChoices.map(([mode, label]) => modeButton(mode, label, now.mode === mode)));
+}
+
+/**
+ * @param {string} text
+ */
+function noMode(text) {
+  modeNow.textContent = text;
+  modePill.textContent = "Mode";
+  modePill.classList.remove("look");
 }
 
 async function loadMode() {
@@ -1901,13 +1906,13 @@ async function loadMode() {
   const got = await fetchReply("/api/mode", "Couldn't load the mode");
   if (run !== modeRun) return;
   if ("text" in got) {
-    modeNow.textContent = got.text;
+    noMode(got.text);
     modeButtons.replaceChildren();
-    return;
+    return false;
   }
   if (!isModeNow(got.reply)) {
-    modeNow.textContent = "Couldn't read the API's reply.";
-    return;
+    noMode("Couldn't read the API's reply.");
+    return false;
   }
   showModeNow(got.reply);
 }
@@ -1925,6 +1930,7 @@ async function setMode(mode) {
     const reply = await response.json().catch(() => null);
     if (response.ok && isModeNow(reply)) {
       showModeNow(reply);
+      modeSheet.close();
       return;
     }
     const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
@@ -2563,23 +2569,13 @@ function linkArrived(hash) {
 
 
 function showRing() {
-  /** @type {["services" | "backup" | "alerts", HTMLElement, HTMLElement][]} */
-  const parts = [["services", ringServices, ringServicesText], ["backup", ringBackup, ringBackupText], ["alerts", ringAlerts, ringAlertsText]];
-  for (const [part, segment, text] of parts) {
-    segment.setAttribute("stroke", ringColour(ringState, part));
-    text.parentElement?.querySelector(".dot")?.classList.toggle("problem", ringState[part] === "problem");
-  }
-  const states = [ringState.services, ringState.backup, ringState.alerts];
-  if (states.includes("problem")) {
-    ringTitle.textContent = "Needs a look";
-    ringSub.textContent = ringState.worst ?? (ringState.backup === "problem" ? "Backup failed" : ringState.alerts === "problem" ? "Alerts are up" : "Tap for details");
-  } else if (states.includes("unknown")) {
-    ringTitle.textContent = "Checking";
-    ringSub.textContent = "Tap for details";
-  } else {
-    ringTitle.textContent = "All good";
-    ringSub.textContent = "Tap for details";
-  }
+  const face = healthFace(ringState);
+  ringArt.replaceChildren(ringPicture(ringState, { size: 46, thick: 23, words: null }));
+  ringTitle.textContent = face.title;
+  const services = worstFirst(doctorsChecks);
+  ringDots.hidden = services.length === 0;
+  ringDots.replaceChildren(...services.map((check) => wordsIn("span", `status-dot service-${check.state}`, "")));
+  ringWords.textContent = services.length === 0 ? "Tap for details" : servicesWords(services);
   showHealthCard();
 }
 
@@ -2682,6 +2678,7 @@ async function loadImageUpdates() {
 
 /** @type {Record<string, string[]>} */
 const alsoNeeds = {
+  home: tiles.flatMap((tile) => tile.cards),
   media: ["downloads-card"],
   calendar: ["mail-card"],
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
@@ -2695,12 +2692,13 @@ const cardLoads = {
   "mode": { every: 0, load: () => loadMode() },
   "train-card": { every: trainEveryMs, load: () => loadTrain() },
   "board-card": { every: slowEveryMs, load: () => loadBoardNames() },
+  "lpl-card": { every: slowEveryMs, load: () => loadLeavePlan() },
   "reminders-card": { every: 0, load: () => loadReminders() },
   "lists-section": { every: 0, load: () => loadLists() },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
   "mail-card": { every: mailEveryMs, load: () => loadMail() },
-  "deliveries-card": { every: 0, load: () => loadDeliveries() },
+  "deliveries-card": { every: deliveriesEveryMs, load: () => loadDeliveries() },
   "daymap-card": { every: 0, load: () => loadDayMap() },
   "today-card": { every: 0, load: () => loadToday() },
   "playtime-card": { every: 0, load: () => loadPlayTime() },
@@ -2746,6 +2744,19 @@ const cardLoads = {
   "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
 };
 
+/** @type {Set<string>} */
+const cardsRead = new Set();
+
+/**
+ * @param {HTMLElement} card
+ * @param {boolean} on
+ */
+function waiting(card, on) {
+  card.classList.toggle("waiting", on);
+  if (on) card.setAttribute("aria-busy", "true");
+  else card.removeAttribute("aria-busy");
+}
+
 /**
  * @param {string} id
  * @returns {Promise<unknown>}
@@ -2755,11 +2766,15 @@ async function loadCard(id) {
   if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true || one.busy?.() === true) return;
   if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < Math.max(one.every, leastEveryMs)) return;
   loadedAt.set(id, Date.now());
-  const read = await one.load();
   const card = byId(id);
+  if (!cardsRead.has(id)) waiting(card, true);
+  const read = await one.load();
+  cardsRead.add(id);
+  waiting(card, false);
   if (read === false) {
     loadedAt.delete(id);
     if (!levels.isGone(id)) card.hidden = false;
+    tileFailed(id);
     return false;
   }
   levels.gone(id, card.hidden === true);
@@ -2777,6 +2792,7 @@ function refreshHome() {
   if (knownFeatures.spotify === true) loadPlaying();
   if (knownFeatures.talk === true) loadTalkStatus();
   const { page, view } = levels.now();
+  homeTiles.draw();
   void loadCards([...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 
@@ -2800,11 +2816,14 @@ function trainLegs(reply) {
   return legs.every(isTrainLeg) ? { to: reply.to, via: null, legs } : null;
 }
 
+/** @type {{ to: string, via: unknown, legs: TrainLeg[] } | null} */ let lastTrains = null;
+/** @type {import("./leave-card.js").LeaveView | null} */ let lastLeave = null;
+
 async function loadTrain() {
   const office = await fetch("/api/office-days", { cache: "no-store" }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
   trainCard.hidden = !trainCardShown(office.status, office.reply);
   if (trainCard.hidden) return;
-  loadLeave();
+  const leaving = loadLeave();
   const got = await fetchReply("/api/trains", "Couldn't load the trains");
   const read = "text" in got ? null : trainLegs(got.reply);
   const leg = read?.legs[0];
@@ -2815,7 +2834,9 @@ async function loadTrain() {
     trainTime.textContent = "-";
     trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;
     trainState.textContent = "";
-    return "text" in got ? false : undefined;
+    if (read === null) return false;
+    showTrainTile(read);
+    return;
   }
   const state = trainStateText(leg);
   trainTime.textContent = leg.leaves;
@@ -2831,6 +2852,16 @@ async function loadTrain() {
   const later = laterTrains(read.via, read.legs);
   trainLater.hidden = later.length === 0;
   trainLaterList.replaceChildren(...later.map(trainRow));
+  await leaving;
+  showTrainTile(read);
+}
+
+/**
+ * @param {{ to: string, via: unknown, legs: TrainLeg[] }} read
+ */
+function showTrainTile(read) {
+  lastTrains = read;
+  tileRead("train-card", { ...read, leave: lastLeave });
 }
 
 /**
@@ -2861,10 +2892,11 @@ function trainRow(one) {
 
 async function loadLeave() {
   const got = await fetch("/api/trains/leave", { cache: "no-store" }).then(async (response) => (response.ok ? /** @type {unknown} */ (await response.json().catch(() => null)) : null)).catch(() => null);
-  const line = isLeaveView(got) ? leaveWithTram(leaveLine(got), got) : null;
+  lastLeave = isLeaveView(got) ? got : null;
+  const line = lastLeave === null ? null : leaveWithTram(leaveLine(lastLeave), got);
   leaveText.textContent = line ?? "";
   leaveText.hidden = line === null;
-  leaveGo.hidden = !isLeaveView(got) || !onMyWayShown(got);
+  leaveGo.hidden = lastLeave === null || !onMyWayShown(lastLeave);
 }
 
 async function sayOnMyWay() {
@@ -2877,6 +2909,7 @@ async function sayOnMyWay() {
     return;
   }
   await loadLeave();
+  if (lastTrains !== null) showTrainTile(lastTrains);
 }
 
 /**
@@ -2954,6 +2987,7 @@ async function loadPlayTime() {
   }
   playTimeCard.hidden = false;
   const view = playTimeShown(page);
+  tileRead("playtime-card", view.empty ? null : view.total);
   byId("playtime-total").textContent = view.total;
   byId("playtime-last").textContent = [view.lastTotal, view.playing].filter((part) => part !== "").join(" \u00b7 ");
   byId("playtime-list").replaceChildren(
@@ -3005,6 +3039,7 @@ async function loadCalendar() {
     calendarDays.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the calendar: ${reply.error}.` : "Couldn't read the API's reply."));
     return false;
   }
+  tileRead("calendar-card", reply);
   const view = calendarCard(reply, Date.now());
   calendarDays.replaceChildren(
     ...view.problems.map((problem) => calendarLine(problem, "calendar-problem")),
@@ -3124,6 +3159,7 @@ async function loadMail() {
   }
   mailReply = reply;
   drawMail();
+  tileRead("mail-card", reply);
 }
 
 function drawMail() {
@@ -3185,6 +3221,7 @@ async function loadHere() {
     hereBody.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the forecast: ${reply.error}.` : "Couldn't read the API's reply."));
     return false;
   }
+  tileRead("here-card", reply);
   const view = hereCard(reply, Date.now());
   const list = document.createElement("ul");
   list.className = "here-hours";
@@ -3241,6 +3278,7 @@ async function loadToday() {
   todayStatus.textContent = todayWords(view);
   todayView = view;
   drawToday();
+  tileRead("today-card", "text" in got ? null : got.reply);
 }
 
 /**
@@ -3545,7 +3583,8 @@ async function loadReminders() {
     remindersList.replaceChildren();
     return false;
   }
-  const groups = reminderGroups(/** @type {{ reminders: ReminderItem[] }} */ (reply).reminders, new Date());
+  const { reminders } = /** @type {{ reminders: ReminderItem[] }} */ (reply);
+  const groups = reminderGroups(reminders, new Date());
   remindersStatus.textContent = groups.length === 0 ? "Nothing coming up." : "";
   remindersList.replaceChildren(
     ...groups.map((group) => {
@@ -3557,6 +3596,7 @@ async function loadReminders() {
       return box;
     }),
   );
+  tileRead("reminders-card", reminders);
 }
 
 /**
@@ -4248,9 +4288,12 @@ findPhoneButton.addEventListener("click", findPhone);
 openNoteButton.addEventListener("click", () => {
   noteStatus.textContent = "";
   if (knownFeatures?.memoryInbox === true) loadInbox();
-  noteDialog.showModal();
+  sheets.open(noteDialog, openNoteButton);
 });
-closeNoteButton.addEventListener("click", () => noteDialog.close());
+modePill.addEventListener("click", () => {
+  modeRefused.hidden = true;
+  sheets.open(modeSheet, modePill);
+});
 playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", refreshHome);

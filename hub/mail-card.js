@@ -119,3 +119,21 @@ export function mailUnread(reply) {
   const known = reply.accounts.flatMap((one) => (one.state === "ok" && one.unread !== null ? [one.unread] : []));
   return known.length === 0 ? null : known.reduce((sum, one) => sum + one, 0);
 }
+
+/**
+ * @param {MailReply} reply
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function mailTile(reply, now) {
+  const { tabs, problem } = mailCard(reply, null, now);
+  if (tabs.length === 0) return [{ is: "look", text: problem }];
+  const unread = mailUnread(reply);
+  const broken = tabs.filter((tab) => tab.badge === "!" || tab.badge === "?").map((tab) => `${tab.name} ${mailTabNote(tab)}`);
+  const each = tabs.filter((tab) => tab.badge !== "!" && tab.badge !== "?").map((tab) => `${tab.name} ${tab.badge}`);
+  return [
+    ...(unread === null ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "big", text: String(unread), unit: "unread" })]),
+    ...(tabs.length < 2 || each.length === 0 ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: each.join(" \u00b7 ") })]),
+    ...broken.map((text) => /** @type {import("./home-tiles.js").Part} */ ({ is: "look", text })),
+  ];
+}

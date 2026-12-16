@@ -13,7 +13,7 @@ test("Your day has a view for each of its cards that's on, and with only the eve
     [{ dayMap: true, events: true, playTime: true, wrapped: true }, ["Map", "Timeline", "Play time", "Year"], "daymap-card"],
   ])) {
     const page = await openPage({ features, replies: pageReplies() });
-    await page.open("day");
+    await page.open(names.length === 0 ? "day" : "day/map");
     assert.deepEqual(page.shown("segments-day") ? page.byId("segments-day").children.map((/** @type {any} */ one) => one.textContent) : [], names);
     assert.equal(page.shown(card), true);
   }

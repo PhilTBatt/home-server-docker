@@ -208,13 +208,14 @@ test("only the hub's own routes say a login has gone: the login itself and the f
 test("a refused mode change keeps its reason on a line of its own, and the next change clears it", async () => {
   const page = await openPage({ features: { modes: true }, replies: { "GET /api/mode": pageReplies()["/api/mode"], "POST /api/mode": () => replied(409, { error: "the hub is locked down" }) } });
   const gaming = () => page.byId("mode-buttons").children.find((/** @type {any} */ one) => one.textContent === "Gaming");
+  await page.click("mode-pill");
   await page.click(gaming());
   assert.equal(page.shown("mode-refused"), true);
   assert.equal(page.text("mode-refused"), "Couldn't switch the mode: the hub is locked down.");
   assert.match(page.text("mode-now"), /^Normal since/);
   page.replies["POST /api/mode"] = { ...pageReplies()["/api/mode"], mode: "gaming" };
   await page.click(gaming());
-  assert.equal(page.shown("mode-refused"), false);
+  assert.deepEqual([page.byId("mode-sheet").open, page.byId("mode-refused").hidden, page.text("mode-pill")], [false, true, "Gaming"]);
   assert.match(page.text("mode-now"), /^Gaming since/);
 });
 

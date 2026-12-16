@@ -284,7 +284,7 @@ export async function openPage(options = {}) {
           await visit(`${id}/${view}`);
         }
         await open(id);
-        for (const door of page.querySelectorAll(`#page-${id} [data-page]`).filter(shown).map((one) => one.dataset.page ?? "")) await look(door);
+        for (const door of new Set(page.querySelectorAll(`#page-${id} [data-page]`).filter(shown).map((one) => one.dataset.page ?? ""))) await look(door);
       };
       for (const tab of page.querySelectorAll(".tabs [data-tab]").map((one) => one.dataset.tab ?? "")) await look(tab);
     },

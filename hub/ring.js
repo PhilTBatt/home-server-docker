@@ -63,6 +63,15 @@ export function worstFirst(checks) {
 }
 
 /**
+ * @param {Check[]} services
+ * @returns {string}
+ */
+export function servicesWords(services) {
+  const look = services.filter((check) => check.state !== "ok").length;
+  return `${services.length} ${services.length === 1 ? "service" : "services"}, ${look === 0 ? "all fine" : look === 1 ? "1 needs a look" : `${look} need a look`}`;
+}
+
+/**
  * @param {RingState} ring
  * @param {{ size: number, thick: number, words: string | null }} how
  * @returns {SVGSVGElement}

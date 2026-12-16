@@ -1,6 +1,6 @@
 // @ts-check
 import { drawDoors } from "./doors.js";
-import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
+import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, tilesOn, viewsOn } from "./sections.js";
 
 /**
  * @typedef {import("./sections.js").Route} Route
@@ -12,7 +12,7 @@ import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, t
 const slowBackMs = 600;
 
 /**
- * @param {{ flags: () => Flags | null, shown: (route: Route, move: Move) => void, linked: (hash: string) => void }} deps
+ * @param {{ flags: () => Flags | null, shown: (route: Route, move: Move) => void, linked: (hash: string) => void, tiles: (tiles: import("./sections.js").Tile[]) => void }} deps
  */
 export function createLevels(deps) {
   /** @type {Set<string>} */
@@ -167,6 +167,7 @@ export function createLevels(deps) {
     const on = deps.flags();
     const open = on === null ? [] : sectionsOn(on, gone);
     for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors), { open: (page) => down({ page, view: null }), line: lineOf });
+    deps.tiles(on === null ? [] : tilesOn(on, gone));
   };
 
   /**

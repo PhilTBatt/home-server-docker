@@ -7,6 +7,8 @@
  * @typedef {"tab" | "home" | "things" | "server" | "settings" | "security"} Place
  * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], inside?: string[] }} Page
  * @typedef {{ page: string, view: string | null }} Route
+ * @typedef {"" | "tall" | "wide"} Shape
+ * @typedef {{ id: string, name: string, cards: string[], page: string, view: string | null, tone: string, shape: Shape }} Tile
  */
 
 const always = () => true;
@@ -106,6 +108,21 @@ export const pages = [
   { id: "settings", tab: "more", place: "settings", name: "Switches and settings", about: "What's switched on, and logging out", icon: "toggle", tone: "muted", views: [{ id: "all", name: "Switches and settings", cards: ["switches-card"] }] },
 ];
 
+/** @type {Tile[]} */
+export const tiles = [
+  { id: "train", name: "Next train", cards: ["train-card"], page: "travel", view: "now", tone: "blue", shape: "tall" },
+  { id: "reminders", name: "Reminders", cards: ["reminders-card"], page: "lists", view: "reminders", tone: "yellow", shape: "" },
+  { id: "calendar", name: "Calendar", cards: ["calendar-card"], page: "calendar", view: "calendar", tone: "accent", shape: "" },
+  { id: "weather", name: "Weather", cards: ["here-card"], page: "weather", view: "all", tone: "blue", shape: "" },
+  { id: "bins", name: "Bins", cards: ["bins-card"], page: "bins", view: "all", tone: "mint", shape: "" },
+  { id: "inbox", name: "From Jarvis", cards: ["inbox-card"], page: "jarvis", view: "inbox", tone: "purple", shape: "wide" },
+  { id: "deliveries", name: "Deliveries", cards: ["deliveries-card"], page: "deliveries", view: "all", tone: "mint", shape: "" },
+  { id: "countdowns", name: "Countdowns", cards: ["countdowns-card"], page: "lists", view: "countdowns", tone: "yellow", shape: "" },
+  { id: "email", name: "Email", cards: ["mail-card"], page: "calendar", view: "email", tone: "accent", shape: "" },
+  { id: "say", name: "Say to Jarvis", cards: ["phrases-card"], page: "jarvis", view: "say", tone: "purple", shape: "" },
+  { id: "today", name: "Your day", cards: ["today-card", "playtime-card"], page: "day", view: "timeline", tone: "accent", shape: "wide" },
+];
+
 /** @type {TabId[]} */
 export const tabIds = ["home", "media", "wall", "more"];
 
@@ -168,6 +185,55 @@ export function pageOn(page, on, gone) {
     const inner = pageOf(id);
     return inner !== null && pageOn(inner, on, gone);
   });
+}
+
+/**
+ * @param {Tile[]} given
+ * @returns {Tile[]}
+ */
+export function laidOut(given) {
+  const waiting = [...given];
+  /** @type {Tile[]} */
+  const placed = [];
+  let half = false;
+  /** @param {number} many */
+  const small = (many) => {
+    for (let count = 0; count < many; count++) placed.push(...waiting.splice(waiting.findIndex((one) => one.shape === ""), 1));
+  };
+  const stretch = () => {
+    const last = placed.pop();
+    if (last !== undefined) placed.push({ ...last, shape: "wide" });
+  };
+  const fill = () => {
+    if (!half) return;
+    if (waiting.some((one) => one.shape === "")) small(1);
+    else stretch();
+    half = false;
+  };
+  for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+    if (next.shape === "") {
+      placed.push(next);
+      half = !half;
+      continue;
+    }
+    fill();
+    const beside = waiting.filter((one) => one.shape === "").length >= 2;
+    placed.push(next.shape === "tall" && !beside ? { ...next, shape: "wide" } : next);
+    if (next.shape === "tall" && beside) small(2);
+  }
+  fill();
+  return placed;
+}
+
+/**
+ * @param {Flags} on
+ * @param {ReadonlySet<string>} [gone]
+ * @returns {Tile[]}
+ */
+export function tilesOn(on, gone) {
+  const live = tiles.filter((tile) => cardOn(tile.cards[0], on, gone));
+  const plain = sectionsOn(on, gone).filter((page) => page.place === "home" && !live.some((tile) => tile.page === page.id));
+  return laidOut([...live, ...plain.map((page) => ({ id: page.id, name: page.name, cards: [], page: page.id, view: null, tone: page.tone, shape: /** @type {Shape} */ ("") }))]);
 }
 
 /**

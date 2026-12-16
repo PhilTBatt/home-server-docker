@@ -1,5 +1,7 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { londonClock, londonDay } from "./london.js";
+import { tileRead } from "./tile-reads.js";
 
 export const inboxTextMost = 4000;
 export const inboxTitleMost = 60;
@@ -86,6 +88,22 @@ export function emptyWords(list) {
 }
 
 /**
+ * @param {InboxList} list
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function inboxTile(list, now) {
+  if (list.guest === true) return [{ is: "line", text: "Hidden while the hub's in guest mode." }];
+  const last = list.items[0];
+  if (last === undefined) return [{ is: "line", text: "Nothing waiting." }];
+  const at = Date.parse(last.at);
+  return [
+    { is: "time", text: londonDay(at) === londonDay(now) ? londonClock(at) : whenWords(last.at) },
+    { is: "words", text: `${last.from === "claude" ? "Claude Code: " : ""}${last.title === null ? "" : `${last.title}: `}${last.text.replace(/\s+/g, " ").trim()}` },
+  ];
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -158,6 +176,7 @@ export async function loadInbox() {
     }
     clearLoad(status);
     showList(reply);
+    tileRead("inbox-card", reply);
     return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");

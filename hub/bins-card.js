@@ -1,5 +1,7 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { tileRead } from "./tile-reads.js";
+import { binColour } from "./wall-bins.js";
 
 /**
  * @typedef {{ date: string, weekday: string, inDays: number, bins: string[] }} BinDay
@@ -34,12 +36,35 @@ export function isBinsView(value) {
 }
 
 /**
+ * @param {string} name
+ * @returns {string}
+ */
+function capital(name) {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * @param {string[]} names
+ * @returns {string}
+ */
+function joined(names) {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/**
  * @param {string[]} bins
  * @returns {string}
  */
 function binsText(bins) {
-  const names = bins.map((name) => name.charAt(0).toUpperCase() + name.slice(1));
-  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return joined(bins.map(capital));
+}
+
+/**
+ * @param {string} date
+ * @returns {string}
+ */
+function weekdayOf(date) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long" }).format(new Date(`${date}T12:00:00Z`));
 }
 
 /**
@@ -69,6 +94,22 @@ export function binsCardLines(view) {
     status,
     credit: view.credit,
   };
+}
+
+/**
+ * @param {BinsView | BinsGuest} view
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function binsTile(view) {
+  if ("guest" in view) return [{ is: "line", text: "Hidden in guest mode." }];
+  const next = view.next[0];
+  if (next === undefined) return [{ is: "line", text: "No collections in the council's file yet." }];
+  const when = next.inDays === 0 ? "today" : next.inDays === 1 ? (view.tomorrow === null ? "tomorrow" : "out tonight") : `in ${next.inDays} days`;
+  return [
+    { is: "picture", picture: { draw: "bins", colours: next.bins.map(binColour) } },
+    { is: "title", text: next.inDays === 0 ? "Today" : next.inDays === 1 ? "Tomorrow" : weekdayOf(next.date) },
+    { is: "line", text: `${capital(joined(next.bins.map((name) => name.replace(/ bin$/i, "").toLowerCase())))} \u00b7 ${when}` },
+  ];
 }
 
 /**
@@ -118,16 +159,18 @@ export async function loadBins() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the bin days: ${errorText(reply, response.status)}.`);
-      return;
+      return false;
     }
     if (!isBinsView(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");
-      return;
+      return false;
     }
     clearLoad(status);
     showView(reply);
+    tileRead("bins-card", reply);
   } catch {
     sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
 }
 

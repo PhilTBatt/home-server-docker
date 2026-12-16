@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { tileRead } from "./tile-reads.js";
 
 export const countdownNameMost = 40;
 
@@ -10,6 +11,7 @@ export const countdownNameMost = 40;
  * @property {string} name
  * @property {string} date
  * @property {number} days
+ * @property {string} [createdAt]
  */
 
 /**
@@ -102,6 +104,22 @@ export function countdownAsk(name, date) {
 }
 
 /**
+ * @param {CountdownList} list
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function countdownsTile(list) {
+  const next = [...list.countdowns].sort((a, b) => a.days - b.days)[0];
+  if (next === undefined) return [{ is: "line", text: "Nothing counting down." }];
+  const from = Date.parse((next.createdAt ?? "").slice(0, 10));
+  const whole = Date.parse(next.date) - from;
+  return [
+    next.days <= 1 ? { is: "title", text: next.days === 0 ? "Today" : "Tomorrow" } : { is: "big", text: String(next.days), unit: "days" },
+    { is: "line", text: next.days <= 1 ? next.name : `to ${next.name}` },
+    ...(Number.isFinite(whole) && whole > 0 ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "picture", picture: { draw: "bar", share: (Date.parse(list.today) - from) / whole } })] : []),
+  ];
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -169,6 +187,7 @@ export async function loadCountdowns() {
     }
     clearLoad(status);
     showList(reply);
+    tileRead("countdowns-card", reply);
     return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");

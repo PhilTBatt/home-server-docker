@@ -1,12 +1,11 @@
 // @ts-check
+import { londonClock, londonDay, londonMinutes } from "./london.js";
 import { dayName, eventKinds } from "./wall-calendar.js";
 
 export const cardDaysMost = 7;
 export const cardEventsMost = 30;
 const hidden = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/u;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
-const londonClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const londonDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /**
  * @typedef {{ account: "a" | "b", title: string | null, start: string, end: string, allDay: boolean, kind: string, tentative: boolean, location: string | null }} CalendarItem
@@ -69,10 +68,10 @@ export function isCalendarReply(value) {
  */
 export function cardWhen(event, date) {
   if (event.allDay) return "All day";
-  const startDay = londonDate.format(new Date(event.start));
-  const endDay = londonDate.format(new Date(event.end));
-  const from = startDay < date ? null : londonClock.format(new Date(event.start));
-  const until = endDay > date ? null : londonClock.format(new Date(event.end));
+  const startDay = londonDay(Date.parse(event.start));
+  const endDay = londonDay(Date.parse(event.end));
+  const from = startDay < date ? null : londonClock(Date.parse(event.start));
+  const until = endDay > date ? null : londonClock(Date.parse(event.end));
   if (from === null && until === null) return "All day";
   if (from === null) return `Until ${until}`;
   if (until === null) return `From ${from}`;
@@ -106,4 +105,39 @@ export function calendarCard(reply, now, days = 3) {
   ];
   const empty = reply.source.state === "ok" && shown.every((day) => day.events.length === 0) ? "Nothing planned." : "";
   return { days: shown.filter((day) => day.events.length > 0 || day.name === "Today"), problems, empty };
+}
+
+const lineFrom = 7 * 60;
+const lineLong = 15 * 60;
+
+/**
+ * @param {CalendarReply} reply
+ * @param {number} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function calendarTile(reply, now) {
+  const today = reply.days.find((day) => day.date === reply.today);
+  const events = today?.events ?? [];
+  const count = events.length + (today?.more ?? 0);
+  const left = events.filter((event) => !event.allDay && Date.parse(event.end) > now);
+  const ahead = reply.days.filter((day) => day.date > reply.today && day.events.length > 0)[0];
+  const next = left.find((event) => Date.parse(event.start) > now) ?? left[0] ?? events.find((event) => event.allDay) ?? ahead?.events[0];
+  const problem = calendarCard(reply, now).problems[0];
+  /** @type {import("./home-tiles.js").Part[]} */
+  const trouble = problem === undefined ? [] : [{ is: "look", text: problem }];
+  if (next === undefined) return trouble.length > 0 ? trouble : [{ is: "line", text: "Nothing planned." }];
+  const named = next.title ?? (next.kind === "event" ? "(No title)" : next.kind.replace(/-/g, " "));
+  const going = Date.parse(next.start) <= now;
+  const later = ahead !== undefined && ahead.events[0] === next;
+  const when = next.allDay ? "" : going ? ` until ${londonClock(Date.parse(next.end))}` : ` ${londonClock(Date.parse(next.start))}`;
+  const spans = events.filter((event) => !event.allDay).map((event) => {
+    const from = (/** @type {string} */ at, /** @type {number} */ other) => (londonDay(Date.parse(at)) === reply.today ? (londonMinutes(Date.parse(at)) - lineFrom) / lineLong : other);
+    return { from: from(event.start, 0), to: from(event.end, 1), ink: /** @type {"accent" | "blue"} */ (event.account === "a" ? "accent" : "blue") };
+  });
+  return [
+    { is: "title", text: `${named}${when}` },
+    ...(spans.length === 0 ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "picture", picture: { draw: "day", spans, now: (londonMinutes(now) - lineFrom) / lineLong } })]),
+    { is: "line", text: later ? `${dayName(ahead.date, reply.today).name}${count === 0 ? ", nothing today" : ""}` : `${count} today` },
+    ...trouble,
+  ];
 }

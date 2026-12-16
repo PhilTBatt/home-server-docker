@@ -113,3 +113,21 @@ export function reminderGroups(reminders, now) {
   for (const one of laterReminders(reminders)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.at === null ? one.tag : `${one.tag} at ${reminderTime(new Date(one.at), now)}`, tone: "later", cancel: one.id });
   return Object.entries(groups).filter(([, rows]) => rows.length > 0).map(([title, rows]) => ({ title, rows }));
 }
+
+/**
+ * @param {readonly TimedReminder[]} reminders
+ * @param {Date} now
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+export function remindersTile(reminders, now) {
+  const groups = reminderGroups(reminders, now);
+  const rows = (/** @type {string} */ title) => groups.find((group) => group.title === title)?.rows ?? [];
+  const today = rows("Today");
+  const timed = [...rows("Earlier"), ...today];
+  if (timed.length > 0) return [{ is: "big", text: String(timed.length), unit: today.length === 0 ? "from earlier" : "today" }, { is: "line", text: `${timed[0].text}, ${timed[0].time}` }];
+  const next = [...rows("This week"), ...rows("Later")][0];
+  if (next !== undefined) return [{ is: "title", text: next.text }, { is: "line", text: `${next.time}${next.sub === "" ? "" : `, ${next.sub}`}` }];
+  const waiting = rows("Set for later");
+  if (waiting.length > 0) return [{ is: "title", text: waiting[0].text }, { is: "line", text: waiting[0].tag }];
+  return [{ is: "line", text: "Nothing coming up." }];
+}

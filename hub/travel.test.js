@@ -79,7 +79,7 @@ test("on a day at home the next train's card and its view go, and Travel goes wi
   await page.settle();
   assert.deepEqual([page.shown("train-card"), page.shown("commute-card")], [false, true]);
   const alone = await openPage({ features: { trains: true }, replies });
-  await alone.open("travel");
+  assert.equal(alone.page.querySelector('[data-page="travel"]'), null);
   await alone.pass(5);
   assert.equal(alone.shown("page-home"), true);
 });
@@ -234,4 +234,12 @@ test("forward never opens a closed sheet's empty step, a reload with one open la
   assert.deepEqual([again.view.history.at, again.shown("board-card")], [1, true]);
   await again.back();
   assert.equal(again.shown("page-home"), true);
+});
+
+test("the places for leaving early are asked for when Plan opens, not as the app does", async () => {
+  const page = await openPage({ features: { trains: true, leavePlan: true }, replies: { ...pageReplies(), "/api/leave-plan": { places: [{ name: "the office", stop: "Alpha", walk: 5 }], chosen: [] } } });
+  assert.equal(page.asked("/api/leave-plan"), 0);
+  await page.open("travel/plan");
+  assert.equal(page.asked("/api/leave-plan"), 1);
+  assert.deepEqual(page.byId("lpl-place").children.map((/** @type {any} */ one) => one.value), ["the office"]);
 });

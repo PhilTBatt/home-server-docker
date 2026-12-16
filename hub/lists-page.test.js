@@ -46,7 +46,7 @@ test("Lists has a view for each of its cards that's on, and no control with only
   }
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.open("lists");
-  assert.deepEqual(["/api/reminders", "/api/countdowns", "/api/lists", "/api/watchers"].map((path) => page.asked(path)), [1, 0, 0, 0]);
+  assert.deepEqual(["/api/reminders", "/api/countdowns", "/api/lists", "/api/watchers"].map((path) => page.asked(path)), [1, 1, 0, 0], "Home's tiles read the first two");
   await page.open("lists/watching");
   assert.equal(page.shown("watchers"), true);
   assert.equal(page.asked("/api/watchers"), 1);
