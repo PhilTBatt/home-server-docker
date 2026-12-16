@@ -11,7 +11,7 @@ export const explainSpokenMost = 1_300;
 export const explainFailedSay = "I couldn't work out what's wrong with the server.";
 export const explainStartedReply: CodeWordReply = { say: "I'll ask Claude to look at the server's numbers. It takes a minute or two.", note: "claude -p on your plan reads only states and counts from the server, with no tools, and changes nothing" };
 export const explainDoneNote = "Claude's reading of the server's states and counts, which can be wrong; it's on the app's Health page too";
-export const explainSlowReply: CodeWordReply = { say: "It's taking longer than usual, so the answer will be on your phone page when it's ready.", note: "the phone page's More tab shows the latest explanation" };
+export const explainSlowReply: CodeWordReply = { say: "It's taking longer than usual, so the answer will be on your phone page when it's ready.", note: "the app's Health page shows the latest explanation" };
 export const explainOffNote = "explaining is off in the hub, so set EXPLAIN=on (with CHORES=on and the runner installed) in api/.env and restart the hub";
 
 const ended = ["done", "failed", "refused", "dropped"];

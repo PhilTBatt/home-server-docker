@@ -122,6 +122,9 @@ export function createProjectsTab(options) {
     }));
   }
 
+  /** @type {{ key: string, text: string } | null} */
+  let halfTyped = null;
+
   async function loadList() {
     const asked = ++state.asked;
     try {
@@ -141,14 +144,14 @@ export function createProjectsTab(options) {
       const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub ${new Date(answer.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.`;
       const steps = answer.nextState === "ok" ? "" : " The next steps file can't be read just now.";
       status.textContent = answer.projects.length > 0 ? `${read}${steps}` : answer.source.state === "reading" ? "Reading the projects from GitHub for the first time." : answer.source.state === "failed" ? `No projects yet: ${answer.source.why ?? "GitHub couldn't be read"}.` : "No projects listed.";
-      r9Head.hidden = !r9() || answer.projects.length === 0;
+      r9Head.hidden = state.open !== null || !r9() || answer.projects.length === 0;
       summary.textContent = projectsSummary(answer.projects, Date.now());
       listWall.hidden = !wallOn();
       showList(answer.projects);
       if (state.open !== null) {
         const key = projectKey(state.open);
         const fresh = answer.projects.find((one) => projectKey(one) === key);
-        if (fresh !== undefined) showProject(fresh);
+        if (fresh !== undefined && nextText.value === (state.open.next?.text ?? "")) showProject(fresh);
       }
     } catch {
       if (asked !== state.asked) return;
@@ -264,6 +267,8 @@ export function createProjectsTab(options) {
     nextText.value = project.next?.text ?? "";
     pageWallStatus.textContent = "";
     showProject(project);
+    if (halfTyped?.key === projectKey(project)) nextText.value = halfTyped.text;
+    halfTyped = null;
     list.hidden = true;
     status.hidden = true;
     r9Head.hidden = true;
@@ -273,6 +278,7 @@ export function createProjectsTab(options) {
   }
 
   function closeProject() {
+    if (state.open !== null && nextText.value !== (state.open.next?.text ?? "")) halfTyped = { key: projectKey(state.open), text: nextText.value };
     state.open = null;
     page.hidden = true;
     list.hidden = false;
@@ -370,6 +376,7 @@ export function createProjectsTab(options) {
         return false;
       }
     },
+    busy: () => state.open !== null,
     shown() {
       if (state.open === null) closeProject();
       return loadList();

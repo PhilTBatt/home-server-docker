@@ -165,6 +165,44 @@ test("a count stops at the most the hub takes, an id that isn't on the list is n
   assert.deepEqual(batches[2], { wall: 1 }, "signed out for now, so they wait for the next sign-in");
 });
 
+test("forgetting drops what's waiting and a batch that failed on its way, and counting starts again with the next thing opened", async () => {
+  /** @type {Record<string, number>[]} */
+  const batches = [];
+  /** @type {((status: number) => void)[]} */
+  const answer = [];
+  const opens = createOpens({ guest: () => false, send: (batch) => new Promise((done) => (batches.push(batch), answer.push(done))) });
+  opens.count("home");
+  const first = opens.flush();
+  opens.count("travel");
+  opens.forget();
+  assert.equal(opens.waiting(), false);
+  answer[0](500);
+  await first;
+  assert.equal(opens.waiting(), false);
+  opens.count("wall");
+  void opens.flush();
+  assert.deepEqual(batches[1], { wall: 1 });
+});
+
+test("pressing Forget on What the hub knows about me drops what was opened before it; a refused one, or another store's, drops nothing", async () => {
+  const good = pageReplies()["/api/privacy"];
+  const stores = typeof good === "function" ? good().stores : good.stores;
+  const mine = { ...stores[0], id: "app-opens", title: "What you open in the app" };
+  for (const [which, answer, kept] of /** @type {[number, unknown, boolean][]} */ ([[0, { done: "forgot" }, false], [0, () => replied(500, { error: "no" }), true], [1, { done: "forgot" }, true]])) {
+    const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: { ...pageReplies(), "/api/privacy": { forget: true, stores: [mine, stores[0]] }, "/api/privacy/app-opens/forget": answer, "/api/privacy/dogs/forget": answer } });
+    await page.open("travel");
+    await page.open("privacy");
+    page.forget();
+    await page.click(page.byId("privacy").querySelectorAll(".privacy-forget")[which]);
+    assert.equal(page.asks.filter((one) => one.method === "POST" && one.path.endsWith("/forget")).length, 1);
+    await page.click("tab-button-wall");
+    await page.hide(true);
+    const counts = sent(page);
+    assert.equal(counts.wall, 1);
+    assert.equal(counts.travel, kept ? 1 : undefined);
+  }
+});
+
 test("what's opened with guests here is never sent once they've gone", async () => {
   /** @type {Record<string, number>[]} */
   const batches = [];

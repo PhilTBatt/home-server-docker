@@ -130,7 +130,7 @@ export function forgetAnswer(status, body) {
 /**
  * @param {HTMLElement} section
  * @param {boolean} on
- * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string }} [given]
+ * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string, forgotten?: (id: string) => void }} [given]
  * @returns {Promise<void | false>}
  */
 export async function showPrivacy(section, on, given = {}) {
@@ -201,6 +201,7 @@ export async function showPrivacy(section, on, given = {}) {
           status.textContent = "";
           try {
             const reply = await ask(`/api/privacy/${encodeURIComponent(row.id)}/forget`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ yes: row.id }) });
+            if (reply.ok) given.forgotten?.(row.id);
             status.textContent = forgetAnswer(reply.status, await reply.json().catch(() => null));
           } catch {
             status.textContent = "Couldn't reach the API.";

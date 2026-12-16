@@ -23,7 +23,7 @@ export function createSheets(levels, opened = () => {}) {
    * @param {HTMLElement | null} [from]
    */
   const open = (sheet, from = null) => {
-    if (sheet.open) return;
+    if (sheet.open || sheet.closest("[hidden]") !== null) return;
     sheet.showModal();
     opened(sheet.id);
     const closed = levels.over(() => sheet.close());

@@ -292,12 +292,17 @@ export function createLevels(deps) {
     if (at > level && state?.over === true) return goBack(1);
     const was = level;
     level = at;
+    if (state?.over === true && !overs.some((one) => one.level === at)) {
+      closeOvers(at);
+      return next(() => history.back());
+    }
     if (closeOvers(at) && route.page === now.page && route.view === now.view) return;
     show(route, at < was ? "up" : "down");
   });
 
   return {
     down,
+    leaveOvers,
     tab: toTab,
     view: toView,
     up,

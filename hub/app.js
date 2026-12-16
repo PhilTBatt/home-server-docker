@@ -28,7 +28,7 @@ import { loadShared, showSharedCard } from "./shared-card.js";
 import { showTrackpad } from "./trackpad.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
-import { loadParts, showParts } from "./parts-card.js";
+import { loadParts, showParts, stopScan } from "./parts-card.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
 import { loadBoardNames, showBoardCard } from "./board-card.js";
@@ -479,6 +479,7 @@ const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdow
     securitySeen.locked = locked;
     showSecurity();
   },
+  showing: () => levels.now().page === "security",
 });
 byId("lockdown-lock").addEventListener("click", () => void lockdown.askLock());
 byId("lockdown-lock-yes").addEventListener("click", () => void lockdown.lock());
@@ -500,6 +501,8 @@ const devicesList = byId("devices-list");
 const devicesOthers = /** @type {HTMLButtonElement} */ (byId("devices-others"));
 const devicesStatus = byId("devices-status");
 const homeDevicesCard = byId("home-devices");
+const namingDevice = () => levels.now().page === "house" && homeDevicesCard.querySelector("form") !== null;
+const namingOverExplorer = () => knownFeatures?.devicesR9 === true && namingDevice();
 const homeDevicesSummary = byId("home-devices-summary");
 const homeDevicesList = byId("home-devices-list");
 const homeDevicesStatus = byId("home-devices-status");
@@ -593,6 +596,8 @@ const modeButtons = byId("mode-buttons");
 const modeRefused = byId("mode-refused");
 const loginView = byId("login-view");
 const homeStatus = byId("home-status");
+const switchesLate = byId("switches-late");
+const onMyWayLate = byId("on-my-way-late");
 const findPhoneButton = /** @type {HTMLButtonElement} */ (byId("find-phone"));
 const openNoteButton = /** @type {HTMLButtonElement} */ (byId("open-note"));
 const noteDialog = /** @type {HTMLDialogElement} */ (byId("note-dialog"));
@@ -737,6 +742,8 @@ function showView(loggedIn) {
   clearTimeout(readingFeatures.timer);
   readingFeatures.run += 1;
   if (!loggedIn) stopTaps();
+  if (!loggedIn) levels.leaveOvers();
+  if (!loggedIn) stopScan();
   if (!loggedIn) wandTab(false);
 
   if (loggedIn) {
@@ -750,7 +757,7 @@ function showView(loggedIn) {
     levels.start();
     if (leaveAsked.onMyWay) {
       leaveAsked.onMyWay = false;
-      sayOnMyWay();
+      sayOnMyWay(onMyWayLate);
     }
   }
 }
@@ -1016,12 +1023,15 @@ async function loadDoctor() {
 async function loadSwitches() {
   const response = await fetch("/api/system/features").catch(() => null);
   if (response === null || !response.ok) {
-    switchesText.textContent = response === null ? "Couldn't reach the API. Trying again." : `Couldn't load the switches: the API replied ${response.status}. Trying again.`;
+    const why = response === null ? "Couldn't reach the API. Trying again." : `Couldn't load the switches: the API replied ${response.status}. Trying again.`;
+    switchesText.textContent = why;
+    switchesLate.textContent = why;
     return;
   }
   /** @type {Features} */
   const features = await response.json();
   readingFeatures.read = true;
+  switchesLate.textContent = "";
   const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
   switchesLink.hidden = features.settings !== true;
@@ -1088,7 +1098,10 @@ function devicesNotLoaded(text) {
   sayLoad(devicesStatus, text);
 }
 
-async function loadHomeDevices() {
+/**
+ * @param {boolean} [timed]
+ */
+async function loadHomeDevices(timed = false) {
   if (knownFeatures?.devices !== true) return;
   /** @type {Response} */
   let response;
@@ -1102,6 +1115,7 @@ async function loadHomeDevices() {
     levels.says("house", null);
     return false;
   }
+  if (timed && namingDevice()) return null;
   if (response.status === 404) {
     homeDevicesCard.hidden = true;
     return;
@@ -1563,6 +1577,7 @@ async function loadHomeExplorer() {
     homeExplorerSummary.textContent = "Couldn't reach the API.";
     return false;
   }
+  if (namingOverExplorer()) return null;
   if (response.status === 404) {
     homeExplorerCard.hidden = true;
     return;
@@ -2605,6 +2620,8 @@ async function sendOpens(counts) {
  */
 function pageShown(route, move) {
   if (counting && move !== "up" && move !== "still") countShown(route, move);
+  if (route.page !== "parts") stopScan();
+  if (route.page === "media" && route.view === "watch" && libraryCard.arrived()) loadedAt.delete("lib-card");
   wandTab(route.page === "wall" && route.view === "wand");
   refreshHome();
 }
@@ -2614,7 +2631,7 @@ function pageShown(route, move) {
  */
 function linkArrived(hash) {
   const step = onMyWayStep(hash, !dashboard.hidden);
-  if (step === "send") sayOnMyWay();
+  if (step === "send") sayOnMyWay(onMyWayLate);
   if (step === "later") leaveAsked.onMyWay = true;
 }
 
@@ -2710,7 +2727,8 @@ function showHome(features) {
   todayCard.hidden = features.events !== true;
   commuteCard.hidden = features.commute !== true;
   if (features.morning !== true) morningCard.hidden = true;
-  if (features.nfc !== true) nfcTags.show(false);
+  if (features.nfc === true) void loadCard("nfc-card");
+  else nfcTags.show(false);
   talkButton.hidden = features.talk !== true;
   wandAsk.hidden = features.talk !== true;
   byId("touch-wall").hidden = features.touch !== true;
@@ -2731,13 +2749,15 @@ async function loadImageUpdates() {
 
 /** @type {Record<string, string[]>} */
 const alsoNeeds = {
-  home: tiles.flatMap((tile) => tile.cards),
+  home: [...tiles.flatMap((tile) => tile.cards), "nfc-card"],
   media: ["downloads-card"],
   calendar: ["mail-card"],
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
 };
 
-/** @type {Record<string, { every: number, load: () => unknown, busy?: () => boolean, host?: string }>} */
+/** @typedef {{ every: number, load: (tapped: boolean) => unknown, busy?: () => boolean, host?: string }} CardLoad */
+
+/** @type {Record<string, CardLoad>} */
 const cardLoads = {
   "ring": { every: 0, load: () => loadCards(["doctor-card", "alerts-card", "backup-card", "status-card"]) },
   "morning-card": { every: 0, load: () => loadMorning() },
@@ -2778,23 +2798,23 @@ const cardLoads = {
   "backup-card": { every: statusEveryMs, load: () => loadBackup() },
   "status-card": { every: statusEveryMs, load: () => loadServer() },
   "wifi-card": { every: statusEveryMs, load: () => loadWifi() },
-  "explain-card": { every: statusEveryMs, load: () => explainer.load(), busy: () => explainer.busy() },
+  "explain-card": { every: statusEveryMs, load: (tapped) => explainer.load(tapped), busy: () => explainer.busy() },
   "lockdown-card": { every: 0, load: () => lockdown.load(), busy: () => lockdown.busy() },
   "devices": { every: statusEveryMs, load: () => loadDevices() },
-  "home-devices": { every: statusEveryMs, load: () => loadHomeDevices(), busy: () => homeDevicesCard.querySelector("form") !== null },
-  "home-explorer": { every: slowEveryMs, load: () => loadHomeExplorer(), busy: () => homeDevicesCard.querySelector("form") !== null },
+  "home-devices": { every: statusEveryMs, load: () => loadHomeDevices(true), busy: namingDevice },
+  "home-explorer": { every: slowEveryMs, load: () => loadHomeExplorer(), busy: namingOverExplorer },
   "house-map": { every: statusEveryMs, load: () => loadHouseMap(), busy: () => houseCard !== null && houseCard.busy() },
   "expiry": { every: slowEveryMs, load: () => loadExpiry() },
   "catch-up": { every: slowEveryMs, load: () => loadCatchUp() },
-  "pair-screen": { every: 0, load: () => (pairOpenBox.hidden ? null : loadPairOpen()) },
+  "pair-screen": { every: 0, load: () => (pairOpenBox.hidden ? undefined : loadPairOpen()) },
   "image-updates": { every: slowEveryMs, load: () => loadImageUpdates() },
-  "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true) },
+  "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true, { forgotten: (id) => (id === "app-opens" ? opens.forget() : undefined) }) },
   "deals": { every: slowEveryMs, load: () => loadDeals() },
   "deals-types": { every: 0, load: () => loadCard("deals") },
   "deals-watching": { every: 0, load: () => loadCard("deals") },
   "deals-worth": { every: slowEveryMs, load: () => loadWorth() },
   "watchers": { every: 0, load: () => loadWatchers() },
-  "projects-card": { every: slowEveryMs, load: () => projectsTab.shown() },
+  "projects-card": { every: slowEveryMs, load: () => projectsTab.shown(), busy: () => projectsTab.busy() },
   "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
 };
 
@@ -2824,27 +2844,52 @@ function cardRead(id, read) {
   loadedAt.delete(id);
   offerAgain(host, () => {
     opens.count(`again:${id}`);
-    return loadCard(id);
+    return loadCard(id, true);
   });
+}
+
+/** @type {Map<string, Promise<unknown>>} */
+const loading = new Map();
+
+/**
+ * @param {string} id
+ * @param {boolean} [tapped]
+ * @returns {Promise<unknown>}
+ */
+async function loadCard(id, tapped = false) {
+  const one = cardLoads[id];
+  if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true) return;
+  if (!tapped && one.busy?.() === true) return;
+  if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < Math.max(one.every, leastEveryMs)) return loading.get(id);
+  loadedAt.set(id, Date.now());
+  const read = readCard(id, one, tapped);
+  loading.set(id, read);
+  try {
+    return await read;
+  } finally {
+    if (loading.get(id) === read) loading.delete(id);
+  }
 }
 
 /**
  * @param {string} id
+ * @param {CardLoad} one
+ * @param {boolean} tapped
  * @returns {Promise<unknown>}
  */
-async function loadCard(id) {
-  const one = cardLoads[id];
-  if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true || one.busy?.() === true) return;
-  if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < Math.max(one.every, leastEveryMs)) return;
-  loadedAt.set(id, Date.now());
+async function readCard(id, one, tapped) {
   const card = byId(id);
   if (!cardsRead.has(id)) waiting(card, true);
   const host = byId(one.host ?? id);
   askingAgain(host, true);
-  const read = await one.load();
+  const read = await one.load(tapped);
   askingAgain(host, false);
   cardsRead.add(id);
   waiting(card, false);
+  if (read === null) {
+    loadedAt.delete(id);
+    return;
+  }
   cardRead(id, read !== false);
   if (read === false) {
     if (!levels.isGone(id)) card.hidden = false;
@@ -2858,7 +2903,7 @@ async function loadCard(id) {
  * @param {string[]} ids
  */
 async function loadCards(ids) {
-  await Promise.all(ids.map(loadCard));
+  await Promise.all(ids.map((id) => loadCard(id)));
 }
 
 function refreshHome() {
@@ -2896,7 +2941,10 @@ function trainLegs(reply) {
 async function loadTrain() {
   const office = await fetch("/api/office-days", { cache: "no-store" }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
   trainCard.hidden = !trainCardShown(office.status, office.reply);
-  if (trainCard.hidden) return;
+  if (trainCard.hidden) {
+    onMyWayLate.textContent = "";
+    return;
+  }
   const leaving = loadLeave();
   const got = await fetchReply("/api/trains", "Couldn't load the trains");
   const read = "text" in got ? null : trainLegs(got.reply);
@@ -2967,21 +3015,26 @@ function trainRow(one) {
 async function loadLeave() {
   const got = await fetch("/api/trains/leave", { cache: "no-store" }).then(async (response) => (response.ok ? /** @type {unknown} */ (await response.json().catch(() => null)) : null)).catch(() => null);
   lastLeave = isLeaveView(got) ? got : null;
+  if (lastLeave?.state === "stopped" || lastLeave?.state === "done") onMyWayLate.textContent = "";
   const line = lastLeave === null ? null : leaveWithTram(leaveLine(lastLeave), got);
   leaveText.textContent = line ?? "";
   leaveText.hidden = line === null;
   leaveGo.hidden = lastLeave === null || !onMyWayShown(lastLeave);
 }
 
-async function sayOnMyWay() {
+/**
+ * @param {HTMLElement} [line]
+ */
+async function sayOnMyWay(line = leaveText) {
   leaveGo.disabled = true;
   const response = await fetch("/api/trains/on-board", { method: "POST" }).catch(() => null);
   leaveGo.disabled = false;
   if (response === null || !response.ok) {
-    leaveText.textContent = response === null ? "Couldn't reach the API." : `Couldn't say you're on your way: the API replied ${response.status}.`;
-    leaveText.hidden = false;
+    line.textContent = `Couldn't say you're on your way: ${response === null ? "couldn't reach the API" : `the API replied ${response.status}`}.`;
+    line.hidden = false;
     return;
   }
+  onMyWayLate.textContent = "";
   await loadLeave();
   if (lastTrains !== null) showTrainTile(lastTrains);
 }
@@ -4275,6 +4328,7 @@ talkButton.addEventListener("keyup", (event) => {
   event.preventDefault();
   finishTalking();
 });
+const tagSaidMs = 2 * 60_000;
 const nfcTags = nfcCard({
   modeOf: (reply) => (isModeNow(reply) ? reply.mode : null),
   trainLine: (reply) => {
@@ -4292,6 +4346,12 @@ const nfcTags = nfcCard({
   },
   morningOn: () => knownFeatures?.morning === true,
   trainsOn: () => knownFeatures?.trains === true,
+  said: (text) => {
+    homeStatus.textContent = text;
+    setTimeout(() => {
+      if (homeStatus.textContent === text) homeStatus.textContent = "";
+    }, tagSaidMs);
+  },
 });
 morningUp.addEventListener("click", () => morningSay("up"));
 leaveGo.addEventListener("click", () => sayOnMyWay());

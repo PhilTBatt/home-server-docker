@@ -290,7 +290,7 @@ test("Home asks for what its tiles and the top of the page need, and for nothing
   assert.deepEqual(asked(none), [...top].sort());
   const wanted = ["/api/mode", "/api/morning", "/api/office-days", "/api/trains", "/api/trains/leave", "/api/reminders", "/api/calendar", "/api/mail", "/api/forecast/here", "/api/bins", "/api/inbox", "/api/deliveries", "/api/countdowns", "/api/phrases", "/api/events/today", "/api/playtime"];
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  assert.deepEqual(asked(all), [...top, ...wanted].sort());
+  assert.deepEqual(asked(all), [...top, ...wanted, "/api/nfc"].sort(), "the tags are listened for from the start");
   all.forget();
   await all.pass(6 * minute, 30_000);
   assert.deepEqual(asked(all), [...top, ...wanted].sort());
@@ -428,5 +428,5 @@ test("the Good morning banner is on Home only while the morning's running", asyn
   await page.pass(31_000);
   assert.equal(page.shown("morning-card"), true);
   const order = page.byId("page-home").children.map((/** @type {any} */ one) => one.id).filter((/** @type {string} */ id) => id !== "");
-  assert.deepEqual(order, ["home-status", "ring", "morning-card", "home-tiles"]);
+  assert.deepEqual(order, ["home-status", "on-my-way-late", "ring", "morning-card", "home-tiles"]);
 });

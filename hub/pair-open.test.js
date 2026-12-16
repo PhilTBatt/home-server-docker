@@ -36,5 +36,5 @@ test("the button lives in the Pair a screen card, hidden until the hub says the 
   assert.equal(html.match(/id="pair-open/g)?.length, 4);
   assert.match(app, /pairOpenBox\.hidden = features\.wall !== true \|\| features\.pairWindow !== true;\n/);
   assert.equal(app.match(/\/api\/wall\/pair\/open/g)?.length, 1, "one place asks, inside loadPairOpen");
-  assert.deepEqual(app.match(/.*loadPairOpen\(.*/g)?.map((line) => line.trim()), ["async function loadPairOpen(method = \"GET\") {", "await loadPairOpen(\"POST\");", "if (!pairOpenBox.hidden) void loadPairOpen();", "\"pair-screen\": { every: 0, load: () => (pairOpenBox.hidden ? null : loadPairOpen()) },"], "asked only when the box is shown, or by its own button");
+  assert.deepEqual(app.match(/.*loadPairOpen\(.*/g)?.map((line) => line.trim()), ["async function loadPairOpen(method = \"GET\") {", "await loadPairOpen(\"POST\");", "if (!pairOpenBox.hidden) void loadPairOpen();", "\"pair-screen\": { every: 0, load: () => (pairOpenBox.hidden ? undefined : loadPairOpen()) },"], "asked only when the box is shown, or by its own button");
 });

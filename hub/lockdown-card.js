@@ -43,19 +43,22 @@ export function securityLine(seen) {
 }
 
 export const lockAskLine = "Lock everything down?";
+export const answerStaysMs = 2 * 60_000;
 
 /**
  * @param {{ card: HTMLElement; text: HTMLElement; lock: HTMLButtonElement; ask: HTMLElement; askText: HTMLElement; undo: HTMLButtonElement; sure: HTMLElement; pin: HTMLInputElement; yes: HTMLButtonElement; keep: HTMLButtonElement; pinForm: HTMLElement; oldBox: HTMLElement; oldPin: HTMLInputElement; newPin: HTMLInputElement; savePin: HTMLButtonElement }} parts
- * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string; seen?: (locked: boolean | null) => void }} [deps]
- * @returns {{ busy(): boolean; load(): Promise<void | false>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
+ * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string; seen?: (locked: boolean | null) => void; showing?: () => boolean }} [deps]
+ * @returns {{ busy(): boolean; load(): Promise<void | false | null>; askLock(): Promise<void>; cancelLock(): void; lock(): Promise<void>; askUndo(): void; keep(): void; undo(): Promise<void>; savePin(): Promise<void> }}
  */
 export function lockdownCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
   const clock = deps.clock ?? ((/** @type {Date} */ at) => at.toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }));
+  const showing = deps.showing ?? (() => true);
   let busy = false;
   let confirm = false;
   let locked = false;
-  /** @type {{ line: string, locked: boolean } | null} */
+  let runs = 0;
+  /** @type {{ line: string, locked: boolean, at: number } | null} */
   let answered = null;
   /** @param {LockdownView} view */
   const show = (view) => {
@@ -89,6 +92,7 @@ export function lockdownCard(parts, deps = {}) {
    * @returns {Promise<{ ok: boolean; reply: unknown; why: string }>}
    */
   const post = async (path, body) => {
+    runs += 1;
     const response = await get(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
@@ -98,7 +102,7 @@ export function lockdownCard(parts, deps = {}) {
   /** @param {string} line */
   const answer = (line) => {
     parts.text.textContent = line;
-    answered = { line, locked };
+    answered = { line, locked, at: Date.now() };
   };
   /** @param {string} line */
   const sayStillLocked = (line) => {
@@ -107,16 +111,19 @@ export function lockdownCard(parts, deps = {}) {
     parts.undo.hidden = false;
   };
   const card = {
-    busy: () => busy || !parts.ask.hidden || !parts.sure.hidden || [parts.pin, parts.oldPin, parts.newPin].some((one) => one.value !== ""),
+    busy: () => busy || (showing() && (!parts.ask.hidden || !parts.sure.hidden || [parts.pin, parts.oldPin, parts.newPin].some((one) => one.value !== ""))),
     async load() {
+      const run = ++runs;
+      const overtaken = () => run !== runs || card.busy();
       try {
         const response = await get("/api/lockdown");
+        const view = await response.json().catch(() => null);
+        if (overtaken()) return null;
         if (response.status === 404) {
           parts.card.hidden = true;
           return;
         }
         parts.card.hidden = false;
-        const view = await response.json().catch(() => null);
         if (!response.ok || !isLockdown(view)) {
           deps.seen?.(null);
           say("Couldn't read the lockdown.");
@@ -124,9 +131,13 @@ export function lockdownCard(parts, deps = {}) {
         } else {
           const kept = answered;
           show(view);
-          if (kept !== null && kept.locked === view.locked) answer(kept.line);
+          if (kept !== null && kept.locked === view.locked && Date.now() - kept.at < answerStaysMs) {
+            parts.text.textContent = kept.line;
+            answered = kept;
+          }
         }
       } catch {
+        if (overtaken()) return null;
         parts.card.hidden = false;
         deps.seen?.(null);
         say("Couldn't reach the API.");

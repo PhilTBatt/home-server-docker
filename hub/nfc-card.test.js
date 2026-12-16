@@ -41,6 +41,7 @@ function helpers(given = {}) {
     modeChanged: () => seen.push("mode changed"),
     morningOn: () => true,
     trainsOn: () => true,
+    said: (text) => seen.push(text),
     ...given,
   };
   return { all, seen };
@@ -113,4 +114,8 @@ test("with nfc not in the features list the card asks nothing, and with it liste
   assert.deepEqual(asked, []);
   assert.equal(await readNfcView(true), null);
   assert.deepEqual(asked.map((one) => one.path), ["/api/nfc"]);
+  for (const answer of [{ status: 500, body: { error: "no" } }, { status: 200, body: { tags: "odd" } }, "down"]) {
+    fakeFetch({ "GET /api/nfc": answer });
+    assert.equal(await readNfcView(true), undefined, "not read isn't the same as off");
+  }
 });

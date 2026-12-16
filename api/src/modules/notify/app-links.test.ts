@@ -16,6 +16,7 @@ import { spendNotification } from "../spend/spend.js";
 import { changeNotification } from "../trains/alerts.js";
 import { journeyReminder } from "../trains/journey-alerts.js";
 import { expiredNotification, firedNotification } from "../watchers/kinds.js";
+import { trainNotification, type TrainReading } from "../watchers/train.js";
 import { appLinks } from "./app-links.js";
 import { batchNotification } from "./batch.js";
 import { notificationFor, safeLink, viewAction, type Notification } from "./notifier.js";
@@ -23,7 +24,7 @@ import { notificationFor, safeLink, viewAction, type Notification } from "./noti
 const source = join(import.meta.dirname, "..", "..", "..", "src");
 
 const opens: Record<string, string> = {
-  "chores/nightly.ts": "nothing: last night's tests have no page in the app",
+  "chores/nightly.ts": "nothing: last night's tests are only on Home's Good morning card, while the morning runs",
   "deals/alert.ts": "the listing, or Deals",
   "devices/devices.ts": "Every device",
   "disruptions/disruptions.ts": "Travel, at Now",
@@ -86,6 +87,9 @@ test("each notification opens its page", () => {
   assert.deepEqual(clicks([inboxBuzz]), [appLinks.inbox]);
   assert.deepEqual(clicks([digestNotification([], false), capNotification(20), watchingNotification([], false)]), [appLinks.deals, appLinks.deals, appLinks.dealSearches]);
   assert.deepEqual(clicks([firedNotification({ kind: "download-finished", name: "alpha" }, {}), firedNotification({ kind: "disk-free-below", percent: 15 }, readings), expiredNotification({ kind: "disk-free-below", percent: 15 }, 24, false)]), [appLinks.downloads, appLinks.health, appLinks.watching]);
+  const train = { kind: "train-due", at: "08:31", booked: "08:31", side: "leave", minutes: 10 } as unknown as Parameters<typeof trainNotification>[0];
+  const read = (more: Partial<TrainReading>) => trainNotification(train, { cancelled: false, gone: false, expectedMs: day.getTime(), late: null, platform: "2", ...more } as TrainReading, day.getTime());
+  assert.deepEqual(clicks([read({}), read({ cancelled: true }), read({ gone: true }), expiredNotification(train, 24, false)]), [appLinks.travel, appLinks.travel, appLinks.travel, appLinks.watching]);
   const spent = spendNotification({ day: { date: "2026-12-14", usd: 1 }, month: { month: "2026-12", usd: 1 }, limits: { day: 1, month: 20 } } as unknown as Parameters<typeof spendNotification>[0], { period: "day", percent: 100 });
   const nightly = nightlyNotification({ state: "failed", failed: ["api"], timedOut: false } as unknown as Parameters<typeof nightlyNotification>[0]);
   assert.deepEqual(clicks([findNotification, spent, nightly]), [undefined, undefined, undefined]);

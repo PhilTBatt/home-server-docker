@@ -1687,7 +1687,7 @@ test("show_library_title is offered only with MCP_WALL_PAGES on and posts the id
 });
 
 test("get_football asks GET /football and says scores stay hidden until he's watched, never to guess or look one up, untrusted names, the credit, how often, its switch and its 404", async () => {
-  const page = { source: { state: "ok", why: null }, at: "2026-11-29T09:45:00.000Z", credit: "Football data provided by the Football-Data.org API", competition: "PL", competitionName: "Premier League", team: { id: 1001, name: "Example United FC", short: "Example Utd", tla: "EXU" }, watchedAt: null, rule: "Scores and the table stay hidden until you tap I've watched it", next: [], recent: [], round: { matchday: 14, matches: [] }, table: { locked: true, why: "unwatched", waiting: 1, unlocksAt: "2026-11-29T00:00:00.000Z", unlocks: "Sun 00:00" }, standing: null };
+  const page = { source: { state: "ok", why: null }, at: "2026-11-29T09:45:00.000Z", credit: "Football data provided by the Football-Data.org API", competition: "PL", competitionName: "Premier League", team: { id: 1001, name: "Example United FC", short: "Example Utd", tla: "EXU" }, watchedAt: null, rule: "Scores and the table stay hidden until 90 minutes after Match of the Day starts (Sat 22:30)", next: [], recent: [], round: { matchday: 14, matches: [] }, table: { locked: true, why: "unwatched", waiting: 1, unlocksAt: "2026-11-29T00:00:00.000Z", unlocks: "Sun 00:00" }, standing: null };
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_football");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { goesStraight } from "../notify/batch.js";
 import { boardForAlerts, boardReach, changeNotification, changesFor, clockMinutes, clockText, createTrainAlerts, describe, inWindow, lateBy, londonNow, readDays, readWindow, reminderFor, toldFrom, trainAlertSender, trainKeys, type AlertSettings, type Told } from "./alerts.js";
@@ -477,6 +478,7 @@ test("a board that never comes back is given up on an hour after the window, say
     "Couldn't get your morning trains since 06:45: the board replied 503. Still trying, until 09:30 at the latest.",
     "Stopped checking your trains for today, as the departure board still isn't answering.",
   ]);
+  assert.deepEqual(run.sent.map((notification) => notification.click), [appLinks.travel, appLinks.travel]);
 });
 
 test("a train missing from a full board isn't called gone, since it may just have been pushed off the end", async () => {

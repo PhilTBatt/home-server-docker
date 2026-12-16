@@ -7,7 +7,7 @@ import { wiringProblems } from "./card-wiring.js";
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
 test("the phone asks for GET /devices only when the features list says devices", () => {
-  assert.match(app, /async function loadHomeDevices\(\) \{\n  if \(knownFeatures\?\.devices !== true\) return;\n/);
+  assert.match(app, /async function loadHomeDevices\(timed = false\) \{\n  if \(knownFeatures\?\.devices !== true\) return;\n/);
   assert.match(app, /@property \{boolean\} \[devices\]/);
 });
 

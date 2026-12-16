@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 import { flowLabels, hasWebNfc, isNfcView, listenForTags, nfcFlows, runFlow, scanTrouble, writeTag } from "./nfc.js";
 
 /**
@@ -9,6 +10,7 @@ import { flowLabels, hasWebNfc, isNfcView, listenForTags, nfcFlows, runFlow, sca
  * @property {() => void} modeChanged
  * @property {() => boolean} morningOn
  * @property {() => boolean} trainsOn
+ * @property {(text: string) => void} said
  */
 
 /**
@@ -83,23 +85,24 @@ export function flowHub(helpers) {
 
 /**
  * @param {boolean} on
- * @returns {Promise<import("./nfc.js").NfcView | null>}
+ * @returns {Promise<import("./nfc.js").NfcView | null | undefined>}
  */
 export async function readNfcView(on) {
   if (!on) return null;
   try {
     const response = await fetch("/api/nfc");
+    if (response.status === 404) return null;
     /** @type {unknown} */
     const reply = response.ok ? await response.json() : null;
-    return isNfcView(reply) ? reply : null;
+    return isNfcView(reply) ? reply : undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
 /**
  * @param {CardHelpers} helpers
- * @returns {{ show: (on: boolean) => Promise<void> }}
+ * @returns {{ show: (on: boolean) => Promise<void | false> }}
  */
 export function nfcCard(helpers) {
   const byId = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -118,6 +121,11 @@ export function nfcCard(helpers) {
   let busy = false;
   let writing = false;
 
+  const answer = (/** @type {string} */ text) => {
+    line.textContent = text;
+    helpers.said(text);
+  };
+
   const stopListening = () => {
     listening?.abort();
     listening = null;
@@ -130,7 +138,7 @@ export function nfcCard(helpers) {
     for (const button of buttons) button.disabled = true;
     line.textContent = `${flowLabels[flow]}...`;
     try {
-      line.textContent = await runFlow(flow, hub);
+      answer(await runFlow(flow, hub));
     } finally {
       busy = false;
       for (const button of buttons) button.disabled = false;
@@ -143,7 +151,7 @@ export function nfcCard(helpers) {
     listening = stop;
     listen.textContent = "Stop listening";
     try {
-      await listenForTags(new scope.NDEFReader(), view, { signal: stop.signal, onFlow: (flow) => run(flow), onUnknown: () => (line.textContent = "That tag isn't one of the hub's."), onError: () => (line.textContent = "Couldn't read that tag. Hold it still and try again."), writing: () => writing });
+      await listenForTags(new scope.NDEFReader(), view, { signal: stop.signal, onFlow: (flow) => run(flow), onUnknown: () => answer("That tag isn't one of the hub's."), onError: () => answer("Couldn't read that tag. Hold it still and try again."), writing: () => writing });
       line.textContent = "Listening. Touch a tag to the back of the phone while this page is open.";
     } catch (error) {
       if (listening === stop) stopListening();
@@ -173,6 +181,11 @@ export function nfcCard(helpers) {
   return {
     show: async (/** @type {boolean} */ on) => {
       const reply = await readNfcView(on);
+      if (reply === undefined) {
+        sayLoad(line, "Couldn't read the tags.");
+        return false;
+      }
+      clearLoad(line);
       if (reply === null) {
         view = null;
         stopListening();

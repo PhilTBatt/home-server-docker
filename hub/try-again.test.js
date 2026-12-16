@@ -64,12 +64,12 @@ const routes = {
   "projector-card": ["/api/projector"],
   "cast-card": ["/api/explorer"],
   "pair-screen": ["/api/wall/pair/open"],
+  "nfc-card": ["/api/nfc"],
 };
 const without = {
   "ring": "each of its four has its own card on Health",
   "morning-card": "it isn't there unless the morning's running",
   "mode": "its button is in the mode's sheet",
-  "nfc-card": "it goes when it can't be read",
   "trackpad-card": "it reads nothing",
   "txc-card": "it asks only what he types",
   "jny-card": "it asks only what he types",

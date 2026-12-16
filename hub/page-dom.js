@@ -2,7 +2,7 @@
 
 const voids = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 /** @type {Record<string, string>} */
-const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", middot: "·", times: "×", rsaquo: "›", lsaquo: "‹", hellip: "…" };
+const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", middot: "·", times: "×", rsaquo: "›", lsaquo: "‹", hellip: "…" };
 
 /**
  * @param {string} text

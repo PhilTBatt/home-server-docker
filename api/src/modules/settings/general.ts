@@ -37,7 +37,7 @@ export type GeneralRow = { id: string; name: string; value: string; set: boolean
 export type GeneralGroup = { id: string; name: string; about: string; rows: GeneralRow[] };
 export type GeneralPage = { groups: GeneralGroup[] };
 
-export const generalLinks = { switches: "switches.html", privacy: "/#privacy", hub: "/" } as const;
+export const generalLinks = { switches: "switches.html", privacy: "/#privacy", routines: "/#jarvis/routines" } as const;
 
 export const soundIds = ["voice", "alarm", "reminders"] as const;
 export type SoundId = (typeof soundIds)[number];
@@ -182,7 +182,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
       name: "Things Jarvis does for you",
       about: "What's saved for him to do",
       rows: [
-        facts.routines === null ? row("routines", "routines", "Routines are switched off", false, "ROUTINES=on in api/.env on the server.") : row("routines", "routines", `${facts.routines.saved} saved, of ${facts.routines.most} at most`, facts.routines.saved > 0, "The Routines card on the hub page, or ask Jarvis to make one.", generalLinks.hub),
+        facts.routines === null ? row("routines", "routines", "Routines are switched off", false, "ROUTINES=on in api/.env on the server.") : row("routines", "routines", `${facts.routines.saved} saved, of ${facts.routines.most} at most`, facts.routines.saved > 0, "On Jarvis's page in the app, at Routines, or ask him to make one.", generalLinks.routines),
         facts.later === null ? row("later", "set for later", "Doing things later is switched off", false, "REMINDERS_LATER=on in api/.env, with REMINDERS on.") : row("later", "set for later", `${facts.later.waiting} waiting, of ${facts.later.most} at most`, facts.later.waiting > 0, laterSay),
       ],
     },

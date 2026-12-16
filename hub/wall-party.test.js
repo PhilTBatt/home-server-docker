@@ -78,10 +78,10 @@ test("with no party on, the page still shows the music and the games list, and s
   const view = partyView({ ...page, on: false, since: null, playing: null, tonight: [], bracket: null, food: null }, now);
   assert.equal(view.pill, "Saturday · 20:22");
   assert.deepEqual(view.game, { title: "Games", detail: "3 games on the list" });
-  assert.equal(view.start, "No party on yet: start one on the phone's Party card.");
+  assert.equal(view.start, "No party on yet");
   assert.equal(view.bracketEmpty, "");
   assert.equal(view.moving, 1);
-  assert.equal(partyView({ ...page, on: false, playing: null, games: 0 }, now).game.detail, "None on the list yet: add them on the phone");
+  assert.equal(partyView({ ...page, on: false, playing: null, games: 0 }, now).game.detail, "None on the list yet");
 });
 
 test("the page is a full page, off targets(), and its CSS is prefixed pz- with text at 14px or more and its moves stopped for reduced motion", () => {

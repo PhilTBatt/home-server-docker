@@ -47,8 +47,8 @@ export function unlocksWords(at: number | null, now: number): string {
 export function ruleWords(settings: Pick<FootballSettings, "motd" | "unlockMinutes">): string {
   const slots = settings.motd.map((slot) => `${slot.day[0].toUpperCase()}${slot.day.slice(1)} ${clockText(slot.minutes)}`);
   const list = slots.length === 1 ? slots[0] : `${slots.slice(0, -1).join(", ")} and ${slots.at(-1)}`;
-  const after = settings.unlockMinutes === 0 ? "when Match of the Day starts" : `${settings.unlockMinutes} minutes after Match of the Day starts`;
-  return `Scores and the table stay hidden until you tap I've watched it, or ${after} (${list}), whichever comes first`;
+  const after = settings.unlockMinutes === 0 ? "Match of the Day starts" : `${settings.unlockMinutes} minutes after Match of the Day starts`;
+  return `Scores and the table stay hidden until ${after} (${list})`;
 }
 
 export function started(match: FootballMatch, now: number): boolean {

@@ -1288,6 +1288,15 @@ details details {
   color: var(--muted);
 }
 
+.above-pages {
+  padding: 18px 16px 0;
+}
+
+.above-pages:empty {
+  margin: 0;
+  padding: 0;
+}
+
 .dot {
   display: inline-block;
   width: 8px;

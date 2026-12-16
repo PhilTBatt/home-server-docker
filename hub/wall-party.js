@@ -183,14 +183,14 @@ export function partyView(page, now) {
   const here = london(now);
   const pill = page.on ? `${here.weekday} · ${here.time} · ${counted(page.guests, "in", "in")}` : `${here.weekday} · ${here.time}`;
   const music = musicView(page.music, page.votes, page.on, now - Date.parse(page.at));
-  const game = page.playing === null ? { title: page.on ? "No game on" : "Games", detail: page.on ? "Pick one on the phone, or tell Jarvis what you're playing" : page.games === 0 ? "None on the list yet: add them on the phone" : `${counted(page.games, "game", "games")} on the list` } : { title: page.playing.name, detail: `since ${london(Date.parse(page.playing.since)).time} · ${counted(Math.max(0, Math.floor((now - Date.parse(page.playing.since)) / 60_000)), "min", "min")}` };
+  const game = page.playing === null ? { title: page.on ? "No game on" : "Games", detail: page.on ? "Tell Jarvis what you're playing" : page.games === 0 ? "None on the list yet" : `${counted(page.games, "game", "games")} on the list` } : { title: page.playing.name, detail: `since ${london(Date.parse(page.playing.since)).time} · ${counted(Math.max(0, Math.floor((now - Date.parse(page.playing.since)) / 60_000)), "min", "min")}` };
   const tonight = page.tonight.slice(0, tonightShown).map((one) => ({ name: one.name, detail: `${counted(one.plays, "time", "times")} · ${one.minutes} min` }));
   const most = page.mostPlayed.slice(0, mostShown).map((one) => ({ name: one.name, detail: counted(one.plays, "time", "times") }));
   const foodLeft = page.food === null ? 0 : Math.max(0, Math.ceil((Date.parse(page.food.at) - now) / 60_000));
   const food = page.food === null ? null : { title: `Food arrives ${london(Date.parse(page.food.at)).time}`, minutes: foodLeft === 0 ? "Now" : String(foodLeft), unit: foodLeft === 0 ? "it should be here" : "min to go" };
   const bracket = page.bracket === null ? null : { title: page.bracket.name, matches: matchViews(page.bracket), champion: page.bracket.champion === null ? "" : `Champion: ${page.bracket.champion}` };
-  const start = page.on ? "" : "No party on yet: start one on the phone's Party card.";
-  const bracketEmpty = page.on ? "No bracket yet: draw one on the phone's Party card." : "";
+  const start = page.on ? "" : "No party on yet";
+  const bracketEmpty = page.on ? "No bracket yet" : "";
   const moving = (music.state === "playing" ? 1 : 0) + (bracket !== null && bracket.matches.some((match) => match.next) ? 1 : 0);
   return { pill, on: page.on, start, music, game, tonight, most, food, bracket, bracketEmpty, moving };
 }

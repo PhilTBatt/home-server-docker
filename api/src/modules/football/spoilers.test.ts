@@ -41,8 +41,8 @@ test("a match unlocks the set minutes after the first Match of the Day that star
 });
 
 test("the rule is said in words, with the days and times as set", () => {
-  assert.equal(ruleWords(settings), "Scores and the table stay hidden until you tap I've watched it, or 90 minutes after Match of the Day starts (Sat 22:30 and Sun 22:30), whichever comes first");
-  assert.equal(ruleWords({ motd: [{ day: "sat", minutes: 1350 }], unlockMinutes: 0 }), "Scores and the table stay hidden until you tap I've watched it, or when Match of the Day starts (Sat 22:30), whichever comes first");
+  assert.equal(ruleWords(settings), "Scores and the table stay hidden until 90 minutes after Match of the Day starts (Sat 22:30 and Sun 22:30)");
+  assert.equal(ruleWords({ motd: [{ day: "sat", minutes: 1350 }], unlockMinutes: 0 }), "Scores and the table stay hidden until Match of the Day starts (Sat 22:30)");
   assert.equal(unlocksWords(Date.parse("2026-11-29T00:00:00.000Z"), Date.parse("2026-11-28T18:00:00.000Z")), "Sun 00:00");
   assert.equal(unlocksWords(Date.parse("2026-11-28T23:00:00.000Z"), Date.parse("2026-11-28T18:00:00.000Z")), "today 23:00");
 });

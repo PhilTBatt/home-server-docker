@@ -8,7 +8,7 @@ import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, re
  * @typedef {import("./wall-house.js").HouseMapPage} HouseMapPage
  * @typedef {import("./house-edit.js").Room} Room
  * @typedef {{ kind: "draw", pointer: number, start: import("./house-edit.js").Cell | null, index: number | null, moved: boolean } | { kind: "move", pointer: number, id: string, moved: boolean } | { kind: "tray", pointer: number, id: string, moved: boolean, x: number, y: number } | { kind: "drop", pointer: number }} Drag
- * @typedef {{ load: () => Promise<void | false>, busy: () => boolean }} HouseCard
+ * @typedef {{ load: () => Promise<void | false | null>, busy: () => boolean }} HouseCard
  */
 
 export const phoneLabelEdge = 8;
@@ -77,6 +77,7 @@ export function createHouseCard() {
   /** @type {Drag | null} */
   let drag = null;
   let busy = false;
+  const editing = () => busy || drag !== null || draft !== null || picked !== null;
 
   /** @returns {Room[]} */
   const rooms = () => (page?.rooms ?? []).map((room) => ({ name: room.name, x: room.x, y: room.y, width: room.width, height: room.height }));
@@ -203,6 +204,7 @@ export function createHouseCard() {
       summary.textContent = "Couldn't reach the API.";
       return false;
     }
+    if (editing()) return null;
     if (response.status === 404) {
       card.hidden = true;
       return;
@@ -378,5 +380,5 @@ export function createHouseCard() {
     ghost.hidden = true;
   });
 
-  return { load, busy: () => busy || drag !== null || draft !== null || picked !== null };
+  return { load, busy: editing };
 }

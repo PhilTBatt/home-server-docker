@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import type { JourneySearch, JourneysView } from "../journeys/search.js";
+import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import type { Timetable } from "../trams/gtfs.js";
 import { alertWay, checkKeptMs, createDisruptions, lowReadsText, wayKeptMs, createSentStore, defaultOffice, headsUpSentences, notificationOf, slotNow, type DisruptionDeps, type DisruptionView } from "./disruptions.js";
@@ -437,6 +438,7 @@ test("the heads-up sentences and phone message use fixed words and name the way 
   const view: DisruptionView = { at: "x", day: "2026-12-08", when: "tomorrow", office: true, items: [{ id: "f1", mode: "train", source: "feed", kind: "planned", summary: "Line closed", stations: [], startsAt: null, endsAt: null, bus: false }, { id: "t1", mode: "tram", source: "timetable", kind: "closure", summary: "No trams", stations: [], startsAt: null, endsAt: null, bus: false }, { id: "f2", mode: "train", source: "feed", kind: "unplanned", summary: "Third", stations: [], startsAt: null, endsAt: null, bus: false }], way: { state: "found", text: "Way round: the 08:04, direct, in at 08:51.", departs: "08:04", arrives: "08:51", via: null, avoided: [] }, sources: { board: "off", feed: "ok", timetable: "ok", trams: "off" }, warned: [], credit: [], unverified: [] };
   assert.deepEqual(headsUpSentences(view, "evening"), ["Heads up: there's planned engineering work and disruption and a change to your trams on your journey tomorrow.", "Way round: the 08:04, direct, in at 08:51.", "The details are on your phone."]);
   const note = notificationOf(view, "morning");
+  assert.equal(note.click, appLinks.travel);
   assert.equal(note.title, "Disruption this morning");
   assert.equal(note.message, "Engineering works: Line closed\nNo trams timetabled: No trams\nAnd 1 more: ask the hub for the rest.\nWay round: the 08:04, direct, in at 08:51. Details on the hub.");
 });

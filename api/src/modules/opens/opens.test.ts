@@ -66,6 +66,16 @@ test("only the phone's login on the hub's own page can count: not the wall, a to
   await assert.rejects(stat(file), "nothing was written");
 });
 
+test("counting, refusing and reading write nothing to the API's log", async () => {
+  const lines: string[] = [];
+  const app = await buildApp({ logger: { level: "info", stream: { write: (line: string) => lines.push(line) } } as never, config: readConfig({ ...fewest, MODES: "off" }), opens: createOpens({ file: join(await mkdtemp(join(tmpdir(), "opens-")), "app-opens.json") }) });
+  for (const opens of [{ home: 1 }, { "a search someone typed": 1 }]) await app.inject({ method: "POST", url: "/opens", headers: own, cookies: phone, payload: { opens } });
+  await app.inject({ url: "/opens", headers: hub });
+  assert.deepEqual(lines.filter((line) => line.includes("opens") || line.includes("searched") || line.includes("typed")), []);
+  await app.inject({ url: "/nothing-here", headers: hub });
+  assert.ok(lines.some((line) => line.includes("/nothing-here")), "other requests are logged here, so the check means something");
+});
+
 test("the route itself reads only to the phone, Claude Code and Jarvis, whatever the login let through", async () => {
   for (const [caller, status] of [["login", 200], ["hub", 200], ["jarvis", 200], ["wall", 403], ["deckbuilder", 403], ["location", 403], ["none", 403]] as const) {
     const app = Fastify();

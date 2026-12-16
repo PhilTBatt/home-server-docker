@@ -14,6 +14,7 @@
 export const explainStates = ["waiting", "running", "done", "failed", "refused", "dropped"];
 export const explainPollMs = 5_000;
 export const explainMostMs = 6 * 60_000;
+export const tellStaysMs = 60_000;
 export const mostExplanation = 1_400;
 
 const isTime = (/** @type {unknown} */ value) => value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
@@ -56,7 +57,7 @@ export function explainShows(explanation, clock) {
 /**
  * @param {{ text: HTMLElement; when: HTMLElement; ask: HTMLButtonElement; card: HTMLElement }} parts
  * @param {{ fetch?: typeof fetch; clock?: (at: Date) => string; wait?: (ms: number) => Promise<void>; now?: () => number }} [deps]
- * @returns {{ busy(): boolean; load(): Promise<void | false>; show(on: boolean): Promise<void | false>; ask(): Promise<void> }}
+ * @returns {{ busy(): boolean; load(tapped?: boolean): Promise<void | false | null>; show(on: boolean): Promise<void | false | null>; ask(): Promise<void> }}
  */
 export function explainCard(parts, deps = {}) {
   const get = deps.fetch ?? globalThis.fetch.bind(globalThis);
@@ -64,6 +65,7 @@ export function explainCard(parts, deps = {}) {
   const wait = deps.wait ?? ((/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const now = deps.now ?? Date.now;
   let asking = false;
+  let told = Number.NEGATIVE_INFINITY;
   /** @param {Explanation | null} explanation */
   const show = (explanation) => {
     const shown = explainShows(explanation, clock);
@@ -77,13 +79,20 @@ export function explainCard(parts, deps = {}) {
     parts.text.textContent = line;
     parts.when.textContent = "";
   };
+  /** @param {string} line */
+  const tell = (line) => {
+    say(line);
+    told = now();
+  };
+  const busy = () => asking || now() - told < tellStaysMs;
   return {
-    busy: () => asking,
+    busy,
     async show(on) {
       if (on) return this.load();
       parts.card.hidden = true;
     },
-    async load() {
+    async load(tapped = false) {
+      if (tapped) told = Number.NEGATIVE_INFINITY;
       try {
         const response = await get("/api/explain/latest");
         if (response.status === 404) {
@@ -91,6 +100,7 @@ export function explainCard(parts, deps = {}) {
           return;
         }
         const latest = latestFrom(await response.json().catch(() => null));
+        if (busy()) return null;
         parts.card.hidden = false;
         if (latest === undefined) {
           say("Couldn't read the API's reply.");
@@ -98,6 +108,7 @@ export function explainCard(parts, deps = {}) {
         }
         show(latest);
       } catch {
+        if (busy()) return null;
         parts.card.hidden = false;
         say("Couldn't reach the API.");
         return false;
@@ -113,7 +124,7 @@ export function explainCard(parts, deps = {}) {
         const reply = await response.json().catch(() => null);
         const fields = typeof reply === "object" && reply !== null ? /** @type {Record<string, unknown>} */ (reply) : {};
         if (!response.ok || typeof fields.id !== "string" || !/^[0-9a-f]{16}$/.test(fields.id)) {
-          say(`Couldn't ask: ${typeof fields.error === "string" ? fields.error.slice(0, 200) : `the API replied ${response.status}`}.`);
+          tell(`Couldn't ask: ${typeof fields.error === "string" ? fields.error.slice(0, 200) : `the API replied ${response.status}`}.`);
           return;
         }
         const until = now() + explainMostMs;
@@ -124,9 +135,9 @@ export function explainCard(parts, deps = {}) {
           const got = read !== null && read.ok ? await read.json().catch(() => null) : null;
           if (isExplanation(got) && !show(got)) return;
         }
-        say("It's taking longer than usual. Look again in a minute.");
+        tell("It's taking longer than usual. Look again in a minute.");
       } catch {
-        say("Couldn't reach the API.");
+        tell("Couldn't reach the API.");
       } finally {
         asking = false;
         parts.ask.disabled = false;

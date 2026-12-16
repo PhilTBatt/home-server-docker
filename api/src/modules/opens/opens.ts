@@ -128,8 +128,8 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
     forget: () =>
       inTurn(async () => {
         await save(file, textOf(new Map()));
-        await rm(`${file}.bad`, { force: true });
         days = new Map();
+        await rm(`${file}.bad`, { force: true });
       }),
   };
 }

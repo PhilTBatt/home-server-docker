@@ -210,9 +210,10 @@ function reasonOf(body, status) {
 
 /**
  * @param {string | null} url
+ * @param {() => void} [failed]
  * @returns {HTMLElement}
  */
-function poster(url) {
+function poster(url, failed = () => {}) {
   const box = make("span", "lib-poster");
   box.setAttribute("aria-hidden", "true");
   if (url !== null) {
@@ -222,7 +223,10 @@ function poster(url) {
     image.decoding = "async";
     image.referrerPolicy = "no-referrer";
     image.src = url;
-    image.addEventListener("error", () => image.remove(), { once: true });
+    image.addEventListener("error", () => {
+      image.remove();
+      failed();
+    }, { once: true });
     box.append(image);
   }
   return box;
@@ -258,8 +262,8 @@ export function createLibraryCard(options) {
   const youtubeText = /** @type {HTMLInputElement} */ (byId("lib-youtube-text"));
   const youtubeList = byId("lib-youtube-list");
   const youtubeStatus = byId("lib-youtube-status");
-  /** @type {{ at: number, title: Title | null, chosen: string | null, asked: number, searching: boolean }} */
-  const state = { at: 0, title: null, chosen: null, asked: 0, searching: false };
+  /** @type {{ at: number, title: Title | null, chosen: string | null, asked: number, searching: boolean, found: boolean, videosFound: boolean, searchedAt: number, shelves: string, videos: string }} */
+  const state = { at: 0, title: null, chosen: null, asked: 0, searching: false, found: false, videosFound: false, searchedAt: 0, shelves: "", videos: "" };
 
   const features = () => options.features() ?? {};
 
@@ -267,6 +271,11 @@ export function createLibraryCard(options) {
    * @param {CardShelf[]} shelves
    */
   function drawShelves(shelves) {
+    const failed = () => (state.shelves = "");
+    const print = JSON.stringify(shelves);
+    if (print === state.shelves) return;
+    state.shelves = print;
+    const across = new Map([...shelvesBox.children].map((box) => [box.getAttribute("aria-label"), box.querySelector(".lib-row")?.scrollLeft ?? 0]));
     shelvesBox.replaceChildren(
       ...shelves.map((shelf) => {
         const box = make("section", "lib-shelf");
@@ -280,13 +289,13 @@ export function createLibraryCard(options) {
               link.href = `https://www.youtube.com/watch?v=${tile.id}`;
               link.target = "_blank";
               link.rel = "noopener noreferrer";
-              link.append(poster(tile.url), make("span", "lib-tile-title", tile.title), make("span", "lib-tile-sub", tile.sub));
+              link.append(poster(tile.url, failed), make("span", "lib-tile-title", tile.title), make("span", "lib-tile-sub", tile.sub));
               return link;
             }
             const button = /** @type {HTMLButtonElement} */ (make("button", "lib-tile"));
             button.type = "button";
             button.setAttribute("aria-label", tile.title);
-            button.append(poster(tile.url), make("span", "lib-tile-title", tile.title), make("span", "lib-tile-sub", tile.sub));
+            button.append(poster(tile.url, failed), make("span", "lib-tile-title", tile.title), make("span", "lib-tile-sub", tile.sub));
             button.addEventListener("click", () => void openTitle(tile.id));
             return button;
           }),
@@ -295,6 +304,10 @@ export function createLibraryCard(options) {
         return box;
       }),
     );
+    for (const box of shelvesBox.children) {
+      const row = box.querySelector(".lib-row");
+      if (row !== null) row.scrollLeft = across.get(box.getAttribute("aria-label")) ?? 0;
+    }
   }
 
   async function loadShelves() {
@@ -307,6 +320,7 @@ export function createLibraryCard(options) {
     try {
       const response = await fetch("/api/library", { cache: "no-store" });
       const body = await bodyOf(response);
+      if (state.found || state.searching) return;
       const shelves = response.ok ? readShelves(body) : null;
       if (shelves === null) {
         status.textContent = `Couldn't load the library: ${reasonOf(body, response.status)}.`;
@@ -505,6 +519,8 @@ export function createLibraryCard(options) {
       status.textContent = items.length === 0 ? "Nothing in the library matches that." : `${items.length} found`;
       drawShelves(cardShelves({ kind: "library", source: { state: "ok", why: null }, counts: { films: null, shows: null }, shelves: [{ id: "found", name: `Found for “${query}”`, kind: "genre", total: null, items }], sessions: [], youtube: { state: "off", why: null } }));
       state.at = Date.now();
+      state.searchedAt = state.at;
+      state.found = true;
     } catch {
       status.textContent = "Couldn't reach the API.";
     } finally {
@@ -516,6 +532,10 @@ export function createLibraryCard(options) {
    * @param {CardVideo[]} videos
    */
   function drawVideos(videos) {
+    const failed = () => (state.videos = "");
+    const print = JSON.stringify(videos);
+    if (print === state.videos) return;
+    state.videos = print;
     youtubeList.replaceChildren(
       ...videos.map((one) => {
         const item = make("li", "lib-video-line");
@@ -523,7 +543,7 @@ export function createLibraryCard(options) {
         link.href = one.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.append(poster(one.poster), make("span", "lib-video-title", one.title), make("span", "lib-video-channel", one.channel));
+        link.append(poster(one.poster, failed), make("span", "lib-video-title", one.title), make("span", "lib-video-channel", one.channel));
         item.append(link);
         return item;
       }),
@@ -536,6 +556,7 @@ export function createLibraryCard(options) {
     try {
       const response = await fetch("/api/library/youtube", { cache: "no-store" });
       const body = await bodyOf(response);
+      if (state.videosFound) return;
       if (!response.ok) {
         youtubeStatus.textContent = `Couldn't load YouTube: ${reasonOf(body, response.status)}.`;
         state.at = 0;
@@ -564,6 +585,8 @@ export function createLibraryCard(options) {
       }
       const left = isObject(body) && typeof body.searchesLeft === "number" ? body.searchesLeft : null;
       youtubeStatus.textContent = left === null ? "From YouTube." : `From YouTube · ${left} searches left today.`;
+      state.searchedAt = Date.now();
+      state.videosFound = true;
       drawVideos(readVideos(body));
     } catch {
       youtubeStatus.textContent = "Couldn't reach the API.";
@@ -577,8 +600,16 @@ export function createLibraryCard(options) {
         return;
       }
       if (!sheet.hidden || Date.now() - state.at < libraryEveryMs) return;
-      const read = await Promise.all([loadShelves(), loadYoutube()]);
+      state.at = Date.now();
+      const read = await Promise.all([state.found ? null : loadShelves(), state.videosFound ? null : loadYoutube()]);
       return !read.includes(false);
+    },
+    arrived() {
+      if ((!state.found && !state.videosFound) || Date.now() - state.searchedAt < libraryEveryMs) return false;
+      state.found = false;
+      state.videosFound = false;
+      state.at = 0;
+      return true;
     },
   };
 }

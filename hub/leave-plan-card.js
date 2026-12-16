@@ -1,4 +1,5 @@
 // @ts-check
+import { clearLoad, sayLoad } from "./load-line.js";
 import { errorText } from "./train-explorer-card.js";
 
 export const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -175,9 +176,10 @@ export async function loadLeavePlan() {
   try {
     const { status, reply } = await call("/api/leave-plan");
     if (status !== 200 || !isPlacesReply(reply)) {
-      say(errorText(reply, status));
+      sayLoad(part("lpl-status"), errorText(reply, status));
       return false;
     }
+    clearLoad(part("lpl-status"));
     const select = /** @type {HTMLSelectElement} */ (part("lpl-place"));
     const kept = select.value;
     select.replaceChildren(...reply.places.map((place) => {
@@ -188,7 +190,7 @@ export async function loadLeavePlan() {
     if (reply.places.some((place) => place.name === kept)) select.value = kept;
     drawChosen(reply.chosen);
   } catch {
-    say("The hub didn't answer.");
+    sayLoad(part("lpl-status"), "The hub didn't answer.");
     return false;
   }
 }

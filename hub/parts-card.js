@@ -359,6 +359,8 @@ function openForm(existing, code) {
   input("parts-name").focus();
 }
 
+const away = () => part("parts-card").closest("[hidden]") !== null;
+
 function closeForm() {
   editing = null;
   editSheet().close();
@@ -380,6 +382,7 @@ async function lookUp(code) {
       draw();
       return;
     }
+    if (away()) return say("Not in the drawer yet. Look it up again to add it.");
     openForm(null, tidy);
     say("Not in the drawer yet: give it a name to add it.");
   } catch {
@@ -423,10 +426,14 @@ function detectorMaker() {
   return typeof maker === "function" ? /** @type {DetectorMaker} */ (maker) : null;
 }
 
+const pointing = "Point the camera at the barcode.";
+
 export function stopScan() {
+  if (stream === null) return;
+  if (part("parts-status").textContent === pointing) say("");
   if (scanTimer !== null) clearInterval(scanTimer);
   scanTimer = null;
-  for (const track of stream?.getTracks() ?? []) track.stop();
+  for (const track of stream.getTracks()) track.stop();
   stream = null;
   const video = /** @type {HTMLVideoElement} */ (part("parts-camera"));
   video.srcObject = null;
@@ -445,12 +452,13 @@ async function startScan() {
     if (formats.length === 0) return say("This phone's browser can't read barcodes: type the code instead.");
     const detector = new Maker({ formats });
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    if (away()) return stopScan();
     video.srcObject = stream;
     video.hidden = false;
     part("parts-scan").hidden = true;
     part("parts-stop").hidden = false;
     await video.play();
-    say("Point the camera at the barcode.");
+    say(pointing);
     let busy = false;
     scanTimer = window.setInterval(() => {
       if (busy) return;

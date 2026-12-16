@@ -25,11 +25,11 @@ Who may add to it:
 - **The wall too**: not chosen. The question is about the app.
 
 A switch:
-- **None**: chosen, as Phil asked. Guest mode stops it, and Forget empties it.
+- **None**: chosen, as Phil asked. Guest mode stops it, and Forget (with `PRIVACY` and `PRIVACY_FORGET` on) empties it.
 - **Off by default, like the rest**: not chosen, for that reason.
 
 ## Decision
-The phone counts in memory and sends at most once a minute, and as the app is put away. `POST /opens` adds them to `api/data/app-opens.json` (mode 600), `GET /opens` gives each name's total, last 30 days and last day, and what's never been opened, to the phone's login, the hub's token and Jarvis's. `get_app_opens` reads it for Claude Code and Jarvis and can't change it, so Claude Code is allowed it without asking. It's on What the hub knows about me, with Forget.
+The phone counts in memory and sends at most once a minute, and as the app is put away. `POST /opens` adds them to `api/data/app-opens.json` (mode 600), `GET /opens` gives each name's total, last 30 days and last day, and what's never been opened, to the phone's login, the hub's token and Jarvis's. `get_app_opens` reads it for Claude Code and Jarvis and can't change it, so Claude Code is allowed it without asking. It's on What the hub knows about me while `PRIVACY` is on, and Forget empties it there while `PRIVACY_FORGET` is on too; with those off, deleting the file and restarting the API does the same.
 
 ## Confidence and the case against
 High that it holds only what it says: the file's shape, the list of names and who may write are each held by a test, and the API logs no line per batch. Less sure it will answer the question: a tile tapped by mistake counts the same as one that helped, a tile that tells you enough on Home is never opened and looks unused, and a few weeks of counts say little.
