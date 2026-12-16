@@ -51,7 +51,7 @@ export const cardRules = {
   "downloads-card": always,
   "lib-card": (on) => on.library === true,
   "library-card": always,
-  "wand-card": always,
+  "wand-card": (on) => on.wand === true || ![on.trackpad, on.tvs, on.projector, on.cast, on.wall].includes(true),
   "health-card": always,
   "lockdown-card": always,
   "doctor-card": always,
@@ -82,10 +82,10 @@ export const cardRules = {
 
 /** @type {Page[]} */
 export const pages = [
-  { id: "home", tab: "home", place: "tab", name: "Home", about: "", icon: "", tone: "", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "mode", "projector-card", "tvs-card", "cast-card", "trackpad-card"] }] },
-  { id: "media", tab: "media", place: "tab", name: "Media", about: "", icon: "", tone: "", views: [{ id: "all", name: "Media", cards: ["spotify-card", "downloads-card", "lib-card", "library-card"] }] },
-  { id: "wall", tab: "wall", place: "tab", name: "Wall", about: "", icon: "", tone: "", views: [{ id: "wand", name: "Wand", cards: ["wand-card"] }] },
-  { id: "more", tab: "more", place: "tab", name: "More", about: "", icon: "", tone: "", views: [{ id: "all", name: "More", cards: ["health-card", "pair-screen"] }] },
+  { id: "home", tab: "home", place: "tab", name: "Home", about: "", icon: "", tone: "", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "mode"] }] },
+  { id: "media", tab: "media", place: "tab", name: "Media", about: "", icon: "", tone: "", views: [{ id: "watch", name: "Watch", cards: ["lib-card", "library-card"] }, { id: "listen", name: "Listen", cards: ["spotify-card"] }, { id: "downloads", name: "Downloads", cards: ["downloads-card"] }] },
+  { id: "wall", tab: "wall", place: "tab", name: "Wall", about: "", icon: "", tone: "", views: [{ id: "wand", name: "Wand", cards: ["wand-card"] }, { id: "trackpad", name: "Trackpad", cards: ["trackpad-card"] }, { id: "screens", name: "Screens", cards: ["tvs-card", "projector-card", "cast-card", "pair-screen"] }] },
+  { id: "more", tab: "more", place: "tab", name: "More", about: "", icon: "", tone: "", views: [{ id: "all", name: "More", cards: ["health-card"] }] },
   { id: "travel", tab: "home", place: "home", name: "Travel", about: "The next train, boards and plans", icon: "train", tone: "blue", views: [{ id: "now", name: "Now", cards: ["train-card", "tsh-card"] }, { id: "boards", name: "Boards", cards: ["board-card"] }, { id: "plan", name: "Plan", cards: ["txc-card", "jny-card", "lpl-card"] }, { id: "stats", name: "Stats", cards: ["commute-card"] }] },
   { id: "lists", tab: "home", place: "home", name: "Lists", about: "Reminders and more", icon: "bell", tone: "yellow", views: [{ id: "reminders", name: "Reminders", cards: ["reminders-card"] }, { id: "countdowns", name: "Countdowns", cards: ["countdowns-card"] }, { id: "lists", name: "Lists", cards: ["lists-section"] }, { id: "watching", name: "Watching", cards: ["watchers"] }] },
   { id: "calendar", tab: "home", place: "home", name: "Calendar & mail", about: "Your day, from Google", icon: "calendar", tone: "accent", views: [{ id: "calendar", name: "Calendar", cards: ["calendar-card"] }, { id: "email", name: "Email", cards: ["mail-card"] }] },

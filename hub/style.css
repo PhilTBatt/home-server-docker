@@ -1595,16 +1595,11 @@ dialog::backdrop {
   display: none;
 }
 
-.cast-ways,
 .cast-found {
   display: grid;
   gap: 10px;
   margin: 8px 0;
   padding-left: 20px;
-}
-
-.cast-ways p {
-  margin: 4px 0 0;
 }
 
 .cast-found[hidden] {
@@ -1743,6 +1738,29 @@ dialog::backdrop {
 
 .wand-centre button {
   flex-shrink: 0;
+}
+
+.wand-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cast-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.library-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.library-foot > button {
+  flex: 0 0 auto;
 }
 
 .wand-pointing {
@@ -2841,6 +2859,7 @@ dialog::backdrop {
 }
 
 .lib-check {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;

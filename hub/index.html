@@ -70,158 +70,186 @@
           <p id="mode-refused" class="small" aria-live="polite" hidden></p>
         </div>
 
-        <section id="projector-card" class="card" aria-labelledby="projector-heading" hidden>
-          <h2 id="projector-heading" class="card-label">Projector</h2>
-          <p id="projector-state" class="small" aria-live="polite">Loading...</p>
-          <div id="projector-power" class="projector-buttons" hidden>
-            <button id="projector-on" type="button">On</button>
-            <button id="projector-off" type="button">Off</button>
-          </div>
-          <button id="projector-open-hub" type="button" hidden>Open the hub</button>
-          <button id="projector-pair" type="button" hidden>Pair</button>
-          <form id="projector-code-form" hidden>
-            <label for="projector-code">Code on the projector</label>
-            <input id="projector-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-            <button type="submit">Send</button>
-          </form>
-          <button id="projector-forget" class="plain" type="button" hidden>Forget the pairing</button>
-        </section>
-
-        <section id="tvs-card" class="card" aria-labelledby="tvs-heading" hidden>
-          <h2 id="tvs-heading" class="card-label">TVs</h2>
-          <p id="tvs-state" class="small" aria-live="polite">Loading...</p>
-          <div id="tvs-list" class="tvs-list"></div>
-        </section>
-
-        <section id="cast-card" class="card" aria-labelledby="cast-heading" hidden>
-          <h2 id="cast-heading" class="card-label">Cast the wall</h2>
-          <ol id="cast-ways" class="cast-ways"></ol>
-          <p id="cast-found" class="small" hidden></p>
-          <ul id="cast-found-list" class="cast-found" hidden></ul>
-          <p id="cast-note" class="small"></p>
-        </section>
-
-        <section id="trackpad-card" class="card" aria-labelledby="trackpad-heading" hidden>
-          <h2 id="trackpad-heading" class="card-label">Trackpad</h2>
-          <p class="small">Swipe left or right for the next or previous page in the same folder as the one on the wall, up to go up a level, down to close the page.</p>
-          <div id="trackpad-pad" class="trackpad-pad" aria-label="Swipe here to move the pages on the wall"></div>
-          <p id="trackpad-status" class="small" aria-live="polite"></p>
-        </section>
-
         <div class="section-tiles" data-doors="home"></div>
       </div>
 
       <div id="page-media" class="tab" hidden>
         <h1>Media</h1>
-        <section id="spotify-card" class="card" hidden>
-          <h2>Spotify</h2>
-          <p id="spotify-now" class="small">Loading...</p>
-          <a class="button-link" href="spotify.html">Open Spotify controls</a>
-        </section>
-        <section id="downloads-card" class="card">
-          <h2>Downloads</h2>
-          <ul id="downloads">
-            <li>Loading...</li>
-          </ul>
-        </section>
-        <section id="lib-card" class="card lib-card" aria-labelledby="lib-heading" hidden>
-          <h2 id="lib-heading">Your library</h2>
-          <p id="lib-status" class="small" aria-live="polite">Loading...</p>
-          <form id="lib-search-form" class="lib-search" role="search">
-            <label for="lib-search-text" class="lib-hidden-label">Search the library</label>
-            <input id="lib-search-text" type="search" maxlength="100" placeholder="Search films and shows" autocomplete="off">
-            <button type="submit">Search</button>
-          </form>
-          <div id="lib-shelves" class="lib-shelves"></div>
-          <div id="lib-sheet" class="lib-sheet" hidden>
-            <button id="lib-back" type="button" class="lib-back">Back to the library</button>
-            <div class="lib-sheet-top">
-              <div id="lib-sheet-poster" class="lib-sheet-poster"></div>
-              <div class="lib-sheet-words">
-                <h3 id="lib-sheet-title" class="lib-sheet-title"></h3>
-                <p id="lib-sheet-meta" class="small"></p>
-              </div>
-            </div>
-            <p id="lib-sheet-overview" class="lib-overview"></p>
-            <p id="lib-sheet-next" class="lib-next"></p>
-            <label class="lib-check"><input id="lib-from-start" type="checkbox"> Start from the beginning</label>
-            <ul id="lib-apps" class="lib-apps"></ul>
-            <div class="lib-more-buttons">
-              <button id="lib-show-wall" type="button" hidden>Show on the wall</button>
-              <button id="lib-play-phone" type="button" hidden>Play on this phone</button>
-            </div>
-            <video id="lib-video" class="lib-video" controls playsinline preload="metadata" hidden></video>
-            <p id="lib-answer" class="small" aria-live="polite"></p>
-            <div id="lib-episodes" class="lib-episodes"></div>
-          </div>
-          <div id="lib-youtube" class="lib-youtube" hidden>
-            <h3>YouTube</h3>
-            <form id="lib-youtube-form" class="lib-search" role="search">
-              <label for="lib-youtube-text" class="lib-hidden-label">Search YouTube</label>
-              <input id="lib-youtube-text" type="search" maxlength="100" placeholder="Search YouTube" autocomplete="off">
+        <div id="segments-media" class="segments" role="group" aria-label="Media" hidden></div>
+        <div id="view-media-watch" class="stack view" hidden>
+          <section id="lib-card" class="card lib-card" aria-labelledby="lib-heading" hidden>
+            <h2 id="lib-heading">Your library</h2>
+            <p id="lib-status" class="small" aria-live="polite">Loading...</p>
+            <form id="lib-search-form" class="lib-search" role="search">
+              <label for="lib-search-text" class="lib-hidden-label">Search the library</label>
+              <input id="lib-search-text" type="search" maxlength="100" placeholder="Search films and shows" autocomplete="off">
               <button type="submit">Search</button>
             </form>
-            <p id="lib-youtube-status" class="small" aria-live="polite"></p>
-            <ul id="lib-youtube-list" class="lib-youtube-list"></ul>
-          </div>
-        </section>
-        <section id="library-card" class="card">
-          <h2>Library</h2>
-          <p id="library">Loading...</p>
-          <button id="scan-library" type="button">Scan library</button>
-        </section>
+            <div id="lib-shelves" class="lib-shelves"></div>
+            <div id="lib-sheet" class="lib-sheet" hidden>
+              <button id="lib-back" type="button" class="lib-back">Back to the library</button>
+              <div class="lib-sheet-top">
+                <div id="lib-sheet-poster" class="lib-sheet-poster"></div>
+                <div class="lib-sheet-words">
+                  <h3 id="lib-sheet-title" class="lib-sheet-title"></h3>
+                  <p id="lib-sheet-meta" class="small"></p>
+                </div>
+              </div>
+              <p id="lib-sheet-overview" class="lib-overview"></p>
+              <p id="lib-sheet-next" class="lib-next"></p>
+              <label class="lib-check"><input id="lib-from-start" type="checkbox"> Start from the beginning</label>
+              <ul id="lib-apps" class="lib-apps"></ul>
+              <div class="lib-more-buttons">
+                <button id="lib-show-wall" type="button" hidden>Show on the wall</button>
+                <button id="lib-play-phone" type="button" hidden>Play on this phone</button>
+              </div>
+              <video id="lib-video" class="lib-video" controls playsinline preload="metadata" hidden></video>
+              <p id="lib-answer" class="small" aria-live="polite"></p>
+              <div id="lib-episodes" class="lib-episodes"></div>
+            </div>
+            <details id="lib-youtube" class="fold lib-youtube" hidden>
+              <summary><span class="fold-words"><span class="fold-name">YouTube</span><span class="fold-sub">Your channels and a search</span></span></summary>
+              <form id="lib-youtube-form" class="lib-search" role="search">
+                <label for="lib-youtube-text" class="lib-hidden-label">Search YouTube</label>
+                <input id="lib-youtube-text" type="search" maxlength="100" placeholder="Search YouTube" autocomplete="off">
+                <button type="submit">Search</button>
+              </form>
+              <p id="lib-youtube-status" class="small" aria-live="polite"></p>
+              <ul id="lib-youtube-list" class="lib-youtube-list"></ul>
+            </details>
+          </section>
+
+          <section id="library-card" class="library-foot" aria-labelledby="library-heading">
+            <h2 id="library-heading" class="unseen">The whole library</h2>
+            <p id="library" class="small">Loading...</p>
+            <button id="scan-library" type="button">Scan library</button>
+          </section>
+        </div>
+        <div id="view-media-listen" class="stack view" hidden>
+          <section id="spotify-card" class="card" hidden>
+            <h2>Spotify</h2>
+            <p id="spotify-now" class="small">Loading...</p>
+            <a class="button-link" href="spotify.html">Open Spotify controls</a>
+          </section>
+        </div>
+        <div id="view-media-downloads" class="stack view" hidden>
+          <section id="downloads-card" class="card">
+            <h2>Downloads</h2>
+            <ul id="downloads">
+              <li>Loading...</li>
+            </ul>
+          </section>
+        </div>
       </div>
 
       <div id="page-wall" class="tab" hidden>
         <h1>Wall</h1>
-        <div id="wand-card" class="stack">
-          <p class="wand-joined"><span id="wand-dot" class="wand-dot" aria-hidden="true"></span><span id="wand-joined">Checking the wand...</span></p>
-          <section id="wand-off" class="card" hidden>
-            <h2>The wand is switched off</h2>
-            <p>The hub's WAND switch is off, so this phone can't aim at the wall. Turn on WAND in the hub's settings to use it.</p>
-          </section>
-          <div id="wand-on" class="wand" hidden>
-            <section id="touch-wall" class="card" aria-labelledby="touch-wall-heading" hidden>
-              <h2 id="touch-wall-heading">Touch the wall</h2>
-              <p class="small">Hold the phone sideways: it shows the wall, and your taps, drags, swipes and pinches go to it.</p>
-              <a id="touch-wall-open" class="touch-wall-open" href="/wall.html?touch=1">Touch the wall</a>
+        <div id="segments-wall" class="segments" role="group" aria-label="Wall" hidden></div>
+        <div id="view-wall-wand" class="stack view" hidden>
+          <div id="wand-card" class="stack">
+            <p class="wand-joined"><span id="wand-dot" class="wand-dot" aria-hidden="true"></span><span id="wand-joined">Checking the wand...</span></p>
+            <section id="wand-off" class="card" hidden>
+              <h2>The wand is switched off</h2>
+              <p>The hub's WAND switch is off, so this phone can't aim at the wall. Turn on WAND in the hub's settings to use it.</p>
             </section>
-            <section id="wand-motion" class="card" hidden>
-              <p id="wand-motion-text">To aim, the wand reads this phone's tilt, only while this tab is open.</p>
-              <button id="wand-allow" type="button">Let the wand read the tilt</button>
-            </section>
-            <button id="wand-aim" class="wand-aim" type="button" aria-describedby="wand-centre-hint"><span class="wand-inner" aria-hidden="true"></span><span id="wand-spot" class="wand-spot" aria-hidden="true"></span><span class="wand-aim-words">Hold to aim</span></button>
-            <div class="wand-centre">
-              <p id="wand-centre-hint" class="small">Point at the middle of the wall and tap Centre.</p>
-              <button id="wand-centre" type="button">Centre</button>
+            <div id="wand-on" class="wand" hidden>
+              <section id="wand-motion" class="card" hidden>
+                <p id="wand-motion-text">To aim, the wand reads this phone's tilt, only while this tab is open.</p>
+                <button id="wand-allow" type="button">Let the wand read the tilt</button>
+              </section>
+              <button id="wand-aim" class="wand-aim" type="button" aria-describedby="wand-centre-hint"><span class="wand-inner" aria-hidden="true"></span><span id="wand-spot" class="wand-spot" aria-hidden="true"></span><span class="wand-aim-words">Hold to aim</span></button>
+              <p class="wand-pointing"><span class="wand-label">Pointing at</span><span id="wand-pointing" class="wand-target" aria-live="polite">Nothing yet</span></p>
+              <button id="wand-open" class="wand-open" type="button">Open</button>
+              <div class="wand-three">
+                <button id="wand-back" class="wand-outline" type="button">Back</button>
+                <button id="wand-take" class="wand-outline" type="button">Take it</button>
+                <button id="wand-centre" class="wand-outline" type="button">Centre</button>
+              </div>
+              <p id="wand-centre-hint" class="small wand-status">Point at the middle of the wall and tap Centre.</p>
+              <button id="wand-ask" class="wand-ask" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg><span>Hold to ask about it</span></button>
+              <p id="wand-status" class="small wand-status" aria-live="polite">Flick up to send to the wall. Flick down to pull it to your phone.</p>
+              <section id="wand-taken" class="card wand-taken" aria-labelledby="wand-taken-title" hidden>
+                <span class="card-label">On your phone</span>
+                <h2 id="wand-taken-title"></h2>
+                <ul id="wand-taken-lines"></ul>
+                <button id="wand-taken-close" class="plain" type="button">Close</button>
+              </section>
+              <details class="fold">
+                <summary><span class="fold-words"><span class="fold-name">Send to the wall</span><span class="fold-sub">Pick a page, then flick up or tap Send</span></span></summary>
+                <div class="stack">
+                  <div id="wand-pages" class="wand-pages" role="group" aria-label="The wall's pages"></div>
+                  <button id="wand-send" type="button" disabled>Send to the wall</button>
+                  <p id="wand-send-status" class="small wand-status wand-send-status" aria-live="polite"></p>
+                </div>
+              </details>
+              <details class="fold">
+                <summary><span class="fold-words"><span class="fold-name">Spin the orbit</span><span class="fold-sub">Twist the phone like a dial, or turn this one and let go</span></span></summary>
+                <div id="wand-dial" class="wand-dial" role="slider" tabindex="0" aria-label="Spin the orbit, in turns" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="no turn"><span id="wand-dial-mark" class="wand-dial-mark" aria-hidden="true"></span></div>
+              </details>
+              <div class="rows">
+                <p id="touch-wall" hidden><a id="touch-wall-open" class="row door" href="/wall.html?touch=1"><span class="row-words"><span class="door-name">Touch the wall</span><span class="row-sub">Hold the phone sideways: it shows the wall, and your taps, drags, swipes and pinches go to it</span></span></a></p>
+              </div>
             </div>
-            <p class="wand-pointing"><span class="wand-label">Pointing at</span><span id="wand-pointing" class="wand-target" aria-live="polite">Nothing yet</span></p>
-            <button id="wand-open" class="wand-open" type="button">Open</button>
-            <div class="pair">
-              <button id="wand-back" class="wand-outline" type="button">Back</button>
-              <button id="wand-take" class="wand-outline" type="button">Take it</button>
-            </div>
-            <button id="wand-ask" class="wand-ask" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg><span>Hold to ask about it</span></button>
-            <p id="wand-status" class="small wand-status" aria-live="polite">Flick up to send to the wall. Flick down to pull it to your phone.</p>
-            <section id="wand-taken" class="card wand-taken" aria-labelledby="wand-taken-title" hidden>
-              <span class="card-label">On your phone</span>
-              <h2 id="wand-taken-title"></h2>
-              <ul id="wand-taken-lines"></ul>
-              <button id="wand-taken-close" class="plain" type="button">Close</button>
-            </section>
-            <section class="card" aria-labelledby="wand-dial-heading">
-              <h2 id="wand-dial-heading">Spin the orbit</h2>
-              <p class="small">Twist the phone like a dial, or turn this one and let go.</p>
-              <div id="wand-dial" class="wand-dial" role="slider" tabindex="0" aria-label="Spin the orbit, in turns" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="no turn"><span id="wand-dial-mark" class="wand-dial-mark" aria-hidden="true"></span></div>
-            </section>
-            <section class="card" aria-labelledby="wand-pages-heading">
-              <h2 id="wand-pages-heading">Send to the wall</h2>
-              <p class="small">Pick a page, then flick up, or tap Send.</p>
-              <div id="wand-pages" class="wand-pages" role="group" aria-label="The wall's pages"></div>
-              <button id="wand-send" type="button" disabled>Send to the wall</button>
-              <p id="wand-send-status" class="small wand-status wand-send-status" aria-live="polite"></p>
-            </section>
           </div>
+        </div>
+        <div id="view-wall-trackpad" class="stack view" hidden>
+          <section id="trackpad-card" class="card" aria-labelledby="trackpad-heading" hidden>
+            <h2 id="trackpad-heading" class="card-label">Trackpad</h2>
+            <p class="small">Swipe left or right for the next or previous page in the same folder as the one on the wall, up to go up a level, down to close the page.</p>
+            <div id="trackpad-pad" class="trackpad-pad" aria-label="Swipe here to move the pages on the wall"></div>
+            <p id="trackpad-status" class="small" aria-live="polite"></p>
+          </section>
+        </div>
+        <div id="view-wall-screens" class="stack view" hidden>
+          <section id="tvs-card" class="card" aria-labelledby="tvs-heading" hidden>
+            <h2 id="tvs-heading" class="card-label">TVs</h2>
+            <p id="tvs-state" class="small" aria-live="polite">Loading...</p>
+            <div id="tvs-list" class="tvs-list"></div>
+          </section>
+
+          <section id="projector-card" class="card" aria-labelledby="projector-heading" hidden>
+            <h2 id="projector-heading" class="card-label">Projector</h2>
+            <p id="projector-state" class="small" aria-live="polite">Loading...</p>
+            <div id="projector-power" class="projector-buttons" hidden>
+              <button id="projector-on" type="button">On</button>
+              <button id="projector-off" type="button">Off</button>
+            </div>
+            <button id="projector-open-hub" type="button" hidden>Open the hub</button>
+            <button id="projector-pair" type="button" hidden>Pair</button>
+            <form id="projector-code-form" hidden>
+              <label for="projector-code">Code on the projector</label>
+              <input id="projector-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+              <button type="submit">Send</button>
+            </form>
+            <button id="projector-forget" class="plain" type="button" hidden>Forget the pairing</button>
+          </section>
+
+          <section id="cast-card" class="card" aria-labelledby="cast-heading" hidden>
+            <h2 id="cast-heading" class="card-label">Cast the wall</h2>
+            <div id="cast-ways" class="cast-ways"></div>
+            <p id="cast-found" class="small" hidden></p>
+            <ul id="cast-found-list" class="cast-found" hidden></ul>
+            <p id="cast-note" class="small"></p>
+          </section>
+
+          <section id="pair-screen" class="card" hidden>
+            <h2>Pair a screen</h2>
+            <p>Type the code the wall shows, to let that screen show the wall. It can only show the wall.</p>
+            <div id="pair-open" hidden>
+              <button id="pair-open-button" type="button">Pair a screen</button>
+              <p id="pair-open-status" aria-live="polite"></p>
+              <p id="pair-open-refused" hidden></p>
+            </div>
+            <form id="pair-form">
+              <label for="pair-code">Code on the screen</label>
+              <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+              <button id="pair-button" type="submit">Pair</button>
+            </form>
+            <p id="pair-status" aria-live="polite"></p>
+          </section>
+        </div>
+        <div class="rows">
+          <p id="page-review-link" hidden><a class="row door" href="page-review.html"><span class="row-words"><span class="door-name">Review the wall's pages</span><span class="row-sub">Keep it, bin it, or needs work</span></span></a></p>
         </div>
       </div>
 
@@ -244,21 +272,6 @@
         </div>
         <div class="rows" data-doors="settings"></div>
 
-        <section id="pair-screen" class="card" hidden>
-          <h2>Pair a screen</h2>
-          <p>Type the code the wall shows, to let that screen show the wall. It can only show the wall.</p>
-          <div id="pair-open" hidden>
-            <button id="pair-open-button" type="button">Pair a screen</button>
-            <p id="pair-open-status" aria-live="polite"></p>
-            <p id="pair-open-refused" hidden></p>
-          </div>
-          <form id="pair-form">
-            <label for="pair-code">Code on the screen</label>
-            <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
-            <button id="pair-button" type="submit">Pair</button>
-          </form>
-          <p id="pair-status" aria-live="polite"></p>
-        </section>
       </div>
 
       <div id="page-travel" class="tab" hidden>
@@ -1209,7 +1222,6 @@
         <div class="rows">
           <p id="switches-link" hidden><a class="row door" href="switches.html"><span class="row-words"><span class="door-name">Switches</span><span class="row-sub">Every switch, in categories</span></span></a></p>
           <p id="settings-link" hidden><a class="row door" href="settings.html"><span class="row-words"><span class="door-name">Settings</span><span class="row-sub">Sound, your day and keys</span></span></a></p>
-          <p id="page-review-link" hidden><a class="row door" href="page-review.html"><span class="row-words"><span class="door-name">Page review</span><span class="row-sub">Sort the wall's pages</span></span></a></p>
         </div>
         <button id="logout" class="plain" type="button">Log out</button>
         <p id="logout-status" class="small" aria-live="polite"></p>

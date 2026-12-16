@@ -168,7 +168,7 @@ test("the pairing lines say how long the code lasts, and why a screen couldn't g
   assert.match(pairRefusedLine(429), /Other screens are pairing/);
   assert.match(pairRefusedLine(502), /The hub answered 502/);
   assert.equal(pairRetryMs, 30_000);
-  assert.equal(pairRefusedLine(409), "Pairing is closed. On your phone, open the hub app, go to Server, and tap Pair a screen. A code shows here a few seconds after.");
+  assert.equal(pairRefusedLine(409), "Pairing is closed. On your phone, open the hub app, go to Wall, then Screens, and tap Pair a screen. A code shows here a few seconds after.");
   assert.equal(pairClosedRetryMs, 5_000);
   assert.match(readFileSync(new URL("./wall.js", import.meta.url), "utf8"), /response\.status === 409 \? pairClosedRetryMs : retryMs \* 3/);
 });

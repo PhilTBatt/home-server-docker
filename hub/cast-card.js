@@ -2,7 +2,7 @@
 
 /**
  * @typedef {import("./wall-explorer.js").HeardDevice} HeardDevice
- * @typedef {{ title: string, how: string, open: string | null }} CastWay
+ * @typedef {{ title: string, short: string, how: string, open: string | null }} CastWay
  * @typedef {{ name: string, how: string }} CastTarget
  * @typedef {{ targets: CastTarget[], more: number }} CastFound
  */
@@ -19,9 +19,9 @@ const hostPattern = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::\d{1,5})?$/i;
 export function castWays(host) {
   const wall = hostPattern.test(host) ? `https://${host}/wall.html` : "the wall's address";
   return [
-    { title: "This phone, to the projector or a Google TV", how: "Open the wall for casting and tap Start, then swipe down twice from the top, tap Cast and pick the TV. Google Cast shows the whole phone, so keep other apps closed.", open: "/wall.html?cast=1" },
-    { title: "The Xbox", how: `Open Microsoft Edge on the Xbox and go to ${wall}, click past the certificate warning, pair it under Server with the code it shows, then press the menu button for full screen.`, open: null },
-    { title: "A laptop's Chrome, to the projector or a Google TV", how: `Open ${wall} on the laptop, then Chrome's menu, Cast, and Cast tab.`, open: null },
+    { title: "From this phone", short: "Open the wall for casting, then Cast", how: "To the projector or a Google TV: open the wall for casting and tap Start, then swipe down twice from the top, tap Cast and pick the TV. Google Cast shows the whole phone, so keep other apps closed.", open: "/wall.html?cast=1" },
+    { title: "From the Xbox", short: "Edge, pair, full screen", how: `Open Microsoft Edge on the Xbox and go to ${wall}, click past the certificate warning, pair it with the code it shows (Pair a screen, below), then press the menu button for full screen.`, open: null },
+    { title: "From a laptop", short: "Chrome, Cast tab", how: `To the projector or a Google TV: open ${wall} on the laptop, then Chrome's menu, Cast, and Cast tab.`, open: null },
   ];
 }
 

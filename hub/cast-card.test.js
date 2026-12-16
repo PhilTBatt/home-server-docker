@@ -20,9 +20,9 @@ function device(name, uses, whats) {
 
 test("the three ways need nothing new on the hub, and only the phone's opens the wall in cast mode", () => {
   const ways = castWays("hub.example");
-  assert.deepEqual(ways.map((way) => way.title), ["This phone, to the projector or a Google TV", "The Xbox", "A laptop's Chrome, to the projector or a Google TV"]);
+  assert.deepEqual(ways.map((way) => way.title), ["From this phone", "From the Xbox", "From a laptop"]);
   assert.deepEqual(ways.map((way) => way.open), ["/wall.html?cast=1", null, null]);
-  assert.match(ways[1].how, /Microsoft Edge on the Xbox and go to https:\/\/hub\.example\/wall\.html, click past the certificate warning, pair it under Server/);
+  assert.match(ways[1].how, /Microsoft Edge on the Xbox and go to https:\/\/hub\.example\/wall\.html, click past the certificate warning, pair it with the code it shows/);
   assert.match(ways[2].how, /https:\/\/hub\.example\/wall\.html on the laptop, then Chrome's menu, Cast, and Cast tab\./);
   assert.match(castCardNote, /never load/);
 });

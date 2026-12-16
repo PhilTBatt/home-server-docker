@@ -229,9 +229,11 @@ function poster(url) {
 }
 
 /**
- * @param {{ features: () => { library?: boolean, libraryPlay?: boolean, libraryPhone?: boolean, libraryYoutube?: boolean, libraryWall?: boolean } | null }} options
+ * @param {{ features: () => { library?: boolean, libraryPlay?: boolean, libraryPhone?: boolean, libraryYoutube?: boolean, libraryWall?: boolean } | null, over: (close: () => void) => () => void }} options
  */
 export function createLibraryCard(options) {
+  /** @type {(() => void) | null} */
+  let leave = null;
   const card = byId("lib-card");
   const status = byId("lib-status");
   const shelvesBox = byId("lib-shelves");
@@ -324,6 +326,10 @@ export function createLibraryCard(options) {
    */
   async function openTitle(id) {
     const asked = ++state.asked;
+    leave ??= options.over(() => {
+      leave = null;
+      closeSheet();
+    });
     sheet.hidden = false;
     shelvesBox.hidden = true;
     searchForm.hidden = true;
@@ -444,7 +450,11 @@ export function createLibraryCard(options) {
     searchForm.hidden = false;
   }
 
-  back.addEventListener("click", closeSheet);
+  back.addEventListener("click", () => {
+    leave?.();
+    leave = null;
+    closeSheet();
+  });
   fromStart.addEventListener("change", drawSheet);
 
   wallButton.addEventListener("click", async () => {

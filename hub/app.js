@@ -704,7 +704,7 @@ const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, link
 const sheets = createSheets(levels);
 const dayMapCard = createDayMapCard(sheets);
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
-const libraryCard = createLibraryCard({ features: () => knownFeatures });
+const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 const notebookTab = createNotebookTab(sheets);
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
@@ -767,7 +767,7 @@ function loginGone() {
 }
 
 function refreshDownloads() {
-  if (document.hidden || levels.now().page !== "media") return;
+  if (document.hidden || levels.now().page !== "media" || levels.now().view !== "downloads") return;
   void loadCard("downloads-card");
 }
 
@@ -818,9 +818,11 @@ async function loadDownloads() {
   const got = await fetchReply("/api/media/downloads", "Couldn't load downloads");
   if ("text" in got) {
     downloadsList.replaceChildren(listItem(got.text));
+    levels.label("media/downloads", null);
     return false;
   }
   const downloads = /** @type {Download[]} */ (got.reply);
+  levels.label("media/downloads", downloads.length === 0 ? null : `Downloads ${downloads.length}`);
   if (downloads.length === 0) {
     downloadsList.replaceChildren(listItem("Nothing downloading."));
     return;
@@ -1487,21 +1489,21 @@ async function loadHouseMap() {
 
 function showCastWays() {
   byId("cast-ways").replaceChildren(...castWays(location.host).map((way) => {
-    const item = document.createElement("li");
-    const title = document.createElement("strong");
-    title.textContent = way.title;
-    const how = document.createElement("p");
-    how.className = "small";
-    how.textContent = way.how;
-    item.append(title, how);
+    const fold = document.createElement("details");
+    fold.className = "fold";
+    const summary = document.createElement("summary");
+    const words = wordsIn("span", "fold-words", "");
+    words.append(wordsIn("span", "fold-name", way.title), wordsIn("span", "fold-sub", way.short));
+    summary.append(words);
+    fold.append(summary, wordsIn("p", "small", way.how));
     if (way.open !== null) {
       const open = document.createElement("a");
       open.className = "cast-open";
       open.href = way.open;
       open.textContent = "Open the wall for casting";
-      item.append(open);
+      fold.append(open);
     }
-    return item;
+    return fold;
   }));
   byId("cast-note").textContent = castCardNote;
 }
@@ -2680,6 +2682,7 @@ async function loadImageUpdates() {
 
 /** @type {Record<string, string[]>} */
 const alsoNeeds = {
+  media: ["downloads-card"],
   calendar: ["mail-card"],
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
 };

@@ -90,7 +90,7 @@ test("with the setting on, pairing is closed until it's opened: no ask takes a s
     const refused = await ask();
     assert.equal(refused.statusCode, 409);
     assert.deepEqual(refused.json(), pairingClosed);
-    assert.match(refused.json().error, /On your phone, open the hub app, go to Server, and tap Pair a screen\./);
+    assert.match(refused.json().error, /On your phone, open the hub app, go to Wall, then Screens, and tap Pair a screen\./);
     assert.equal(refused.headers["cache-control"], "no-store");
     assert.equal(refused.cookies.some((one) => one.name === pairCookie), false);
   }

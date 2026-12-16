@@ -56,6 +56,7 @@ export function featuresOf(how) {
 export function pageReplies() {
   const check = (/** @type {string} */ name, /** @type {string} */ state = "ok", /** @type {string} */ detail = "fine", /** @type {string | null} */ next = null) => ({ name, state, detail, next });
   const event = (/** @type {string} */ account, /** @type {string} */ title, /** @type {string} */ on, /** @type {string} */ from, /** @type {string} */ to, /** @type {string | null} */ location = null, tentative = false) => ({ account, title, start: `${on}T${from}:00.000Z`, end: `${on}T${to}:00.000Z`, allDay: false, kind: "event", tentative, location });
+  const film = (/** @type {string} */ title, /** @type {number} */ at, more = {}) => ({ id: `${at}`.padStart(32, "a"), title, kind: "film", series: null, season: null, episode: null, year: 2024, poster: null, progress: null, minutesLeft: null, played: false, ...more });
   const phrase = (/** @type {string} */ id, /** @type {string} */ does, /** @type {string[]} */ says, more = {}) => ({ id, does, says, parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_CLOCK"], hub: [], ...more });
   const listing = (/** @type {string} */ title, /** @type {number} */ price, /** @type {number} */ underGuide, more = {}) => ({ title, price, postage: 320, total: price + 320, condition: "Used", buying: ["FIXED_PRICE"], url: "https://www.ebay.co.uk/itm/1000000001", endsAt: null, sellerType: "private", underGuide, perUnit: null, detailsMatch: true, great: underGuide > 20, cautions: [], ...more });
   const search = (/** @type {string} */ id, /** @type {string} */ name, /** @type {string} */ group, more = {}) => ({ id, name, group, on: true, matches: 6, lastChecked: away(-4 * minute), problem: null, snoozed: false, snoozedUntil: null, hidden: { price: 3 }, options: null, notes: [], source: "ebay", callsToday: 2, health: [], ...more });
@@ -135,7 +136,7 @@ export function pageReplies() {
     "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 },
     "/api/projector": fixture("projector-card", "paired"),
     "/api/projector/tvs": fixture("tvs-card", "view"),
-    "/api/library": { kind: "library", source: { state: "ok", why: null }, counts: { films: 412, shows: 63 }, shelves: [] },
+    "/api/library": { kind: "library", source: { state: "ok", why: null }, counts: { films: 412, shows: 63 }, shelves: [{ id: "continue", name: "Continue watching", kind: "continue", total: null, items: ["Ocean Documentary", "A Space Film", "Quiz Night"].map((title, at) => film(title, at, { minutesLeft: 18 + at })) }, { id: "new", name: "New in the library", kind: "newest", total: null, items: ["Northern Lights", "Kitchen Show", "Mountain Week"].map((title, at) => film(title, at + 4)) }], sessions: [], youtube: { state: "ok", why: null } },
     "/api/library/youtube": { source: { state: "ok", why: null }, videos: [] },
     "/api/nfc": fixture("nfc", "fixture"),
     "/api/leave-plan": { places: [], chosen: [] },
