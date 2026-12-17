@@ -1,0 +1,85 @@
+import { gpioCount } from "./pico-protocol.js";
+import type { ImuSetting, Motion, PicoCommand, PicoError, PicoEvent, PicoFault, PicoFrame, PicoState, PinReport } from "./pico-protocol.js";
+
+export type PicoHandlers = {
+  onState?: (state: PicoState) => void;
+  onFrame?: (frame: PicoFrame, pins: readonly PinReport[]) => void;
+  onEnded?: (error: PicoError | null, stopped: boolean) => void;
+  onFault?: (reason: PicoFault, message: string) => void;
+};
+
+export type PicoPlace = { worker?: string; files?: string; reportEvery?: number };
+
+export type PicoClient = {
+  run(code: string): void;
+  stop(): void;
+  softReset(): void;
+  restart(): void;
+  pause(paused: boolean): void;
+  send(text: string): void;
+  advance(seconds: number): void;
+  setInput(gpio: number, level: 0 | 1 | null): void;
+  setAdc(channel: number, volts: number): void;
+  setImu(imu: ImuSetting | null): void;
+  setMotion(motion: Motion): void;
+  setStrips(gpios: readonly number[]): void;
+  pins(): readonly PinReport[];
+  state(): PicoState;
+  close(): void;
+};
+
+export const picoFiles = { bootrom: "bootrom-b1.bin", firmware: "micropython-rp2-pico-v1.29.0.bin" };
+
+export function restingPins(): PinReport[] {
+  return Array.from({ length: gpioCount }, (_, gpio) => ({ gpio, mode: "in" as const, pull: "none" as const, level: 0 as const, duty: 0, edges: 0, use: "none" as const }));
+}
+
+export function mergePins(pins: PinReport[], changed: readonly PinReport[]): void {
+  for (const one of changed) if (one.gpio >= 0 && one.gpio < pins.length) pins[one.gpio] = one;
+}
+
+async function load(address: string): Promise<ArrayBuffer> {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error(`The Pico's file ${address} did not load (${answer.status}).`);
+  return answer.arrayBuffer();
+}
+
+export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): Promise<PicoClient> {
+  const files = place.files ?? "circuits/pico/";
+  const [bootrom, firmware] = await Promise.all([load(files + picoFiles.bootrom), load(files + picoFiles.firmware)]);
+  const worker = new Worker(place.worker ?? "dist/circuits-pico-worker.js", { type: "module" });
+  const pins = restingPins();
+  let state: PicoState = "off";
+  const send = (command: PicoCommand, transfer: Transferable[] = []): void => worker.postMessage(command, transfer);
+  worker.onmessage = (message: MessageEvent<PicoEvent>) => {
+    const event = message.data;
+    if (event.type === "frame") {
+      mergePins(pins, event.pins);
+      handlers.onFrame?.(event, pins);
+    } else if (event.type === "state") {
+      state = event.state;
+      if (state === "booting") mergePins(pins, restingPins());
+      handlers.onState?.(state);
+    } else if (event.type === "ended") handlers.onEnded?.(event.error, event.stopped);
+    else handlers.onFault?.(event.reason, event.message);
+  };
+  worker.onerror = () => handlers.onFault?.("crash", "The Pico's worker stopped.");
+  send({ type: "start", bootrom, firmware, ...(place.reportEvery === undefined ? {} : { reportEvery: place.reportEvery }) }, [bootrom, firmware]);
+  return {
+    run: (code) => send({ type: "run", code }),
+    stop: () => send({ type: "stop" }),
+    softReset: () => send({ type: "softReset" }),
+    restart: () => send({ type: "restart" }),
+    pause: (paused) => send({ type: "pause", paused }),
+    send: (text) => send({ type: "send", text }),
+    advance: (seconds) => send({ type: "advance", seconds }),
+    setInput: (gpio, level) => send({ type: "input", gpio, level }),
+    setAdc: (channel, volts) => send({ type: "adc", channel, volts }),
+    setImu: (imu) => send({ type: "imu", imu }),
+    setMotion: (motion) => send({ type: "motion", motion }),
+    setStrips: (gpios) => send({ type: "strips", gpios: [...gpios] }),
+    pins: () => pins,
+    state: () => state,
+    close: () => worker.terminate(),
+  };
+}

@@ -1,0 +1,590 @@
+.cs-code {
+  display: grid;
+  grid-template-areas: "bar" "edit" "fault" "keys" "under";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(66px, 1fr) auto auto auto;
+}
+
+.cs-code-bar {
+  grid-area: bar;
+  min-height: 52px;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.cs-code-play {
+  min-width: 104px;
+  padding: 0 12px 0 10px;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.cs-code-says {
+  font-size: 0.84rem;
+}
+
+.cs-code-restart {
+  padding: 0 12px;
+  font-size: 0.88rem;
+}
+
+.cs-code-scroll {
+  grid-area: edit;
+  min-height: 0;
+  max-height: none;
+}
+
+.cs-code-fault {
+  grid-area: fault;
+  min-height: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 34vh;
+  max-height: 34dvh;
+  padding: 6px 8px 8px 10px;
+  overflow-y: auto;
+  border-top: 2px solid var(--warm);
+  background: #2a180c;
+  overscroll-behavior: contain;
+}
+
+.cs-code-fault-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cs-code-line {
+  min-height: 44px;
+  padding: 0 10px;
+  border-color: var(--warm);
+  background: rgba(255, 159, 90, 0.16);
+  color: #ffd2b3;
+  font-family: var(--mono);
+  font-size: 0.84rem;
+}
+
+.cs-code-plain {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-top: 4px;
+  color: #ffe7d6;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cs-code-plain code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff3ea;
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.cs-code-raw {
+  margin: 0;
+  color: #d9a988;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cs-code-raw-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.cs-code-look {
+  background: rgba(95, 212, 244, 0.18);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.cs-gutter .cs-gutter-look {
+  background: var(--accent);
+  color: #06121a;
+  font-weight: 700;
+}
+
+.cs-keys {
+  grid-area: keys;
+}
+
+.cs-key-tab {
+  font-family: var(--body);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.cs-code-under {
+  grid-area: under;
+  flex: none;
+  max-height: 36vh;
+  max-height: 36dvh;
+  padding: 2px 8px 6px;
+  gap: 4px;
+}
+
+.cs-serial-top {
+  min-height: 44px;
+}
+
+.cs-serial-fold {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.cs-serial-fold h3 {
+  flex: 0 1 auto;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cs-serial-count {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  text-align: center;
+}
+
+.cs-serial {
+  flex: none;
+  height: 42px;
+  min-height: 42px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.cs-code:not(.cs-prints-open) .cs-code-under {
+  min-height: min-content;
+}
+
+.cs-prints-open .cs-serial {
+  height: auto;
+  min-height: 76px;
+  max-height: 20vh;
+  max-height: 20dvh;
+}
+
+.cs-serial-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: #8394aa;
+  font-family: var(--body);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.cs-serial-mark::before,
+.cs-serial-mark::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line);
+}
+
+.cs-code-typing .cs-code-scroll {
+  max-height: none;
+}
+
+.cs-code-typing .cs-code-fault {
+  max-height: 25vh;
+  max-height: 25dvh;
+}
+
+@media (orientation: portrait) {
+  .cs-studio:has(.cs-code) .cs-lesson-say {
+    max-height: 5.9em;
+    overflow-y: auto;
+    background:
+      linear-gradient(rgba(15, 24, 40, 0), #0f1828 70%) center bottom / 100% 28px no-repeat local,
+      radial-gradient(farthest-side at 50% 100%, rgba(95, 212, 244, 0.55), rgba(95, 212, 244, 0)) center bottom / 100% 12px no-repeat scroll;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 780px) {
+  .cs-studio:has(.cs-code) .cs-lesson-say {
+    max-height: 4.4em;
+  }
+}
+
+.cs-run-bad {
+  box-shadow: inset 0 2px 0 var(--warm);
+  background: rgba(255, 159, 90, 0.07);
+}
+
+.cs-run-stopped {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px 10px;
+  border: 1px solid var(--warm);
+  border-radius: 13px;
+  background: #2a180c;
+  color: #ffd2b3;
+  line-height: 1.15;
+  text-align: right;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.cs-run-stopped strong {
+  font-size: 0.84rem;
+}
+
+.cs-run-bad .cs-run-step,
+.cs-run-bad .cs-run-size {
+  display: none;
+}
+
+.cs-run-size {
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.05;
+}
+
+.cs-run-size-word {
+  color: var(--muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.cs-run-ready {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.cs-lesson-head > .cs-pill {
+  min-height: 44px;
+  margin: 2px 0;
+  padding: 0 12px;
+  font-size: 0.88rem;
+}
+
+.cs-lesson-head > .cs-pill:last-child {
+  margin-right: 8px;
+}
+
+.cs-lesson-show {
+  border-color: var(--chosen-line);
+  color: var(--accent);
+}
+
+.cs-lesson-n-done {
+  border-color: var(--mint);
+  background: rgba(94, 227, 176, 0.14);
+  color: var(--mint);
+}
+
+.cs-lesson-done {
+  background: #0e1c1d;
+}
+
+.cs-lesson-done .cs-lesson-title {
+  color: var(--mint);
+}
+
+.cs-lesson-end {
+  gap: 8px;
+}
+
+.cs-lesson-after {
+  max-height: 7.4em;
+  margin: 0;
+  padding-left: 10px;
+  overflow-y: auto;
+  border-left: 2px solid var(--mint);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.cs-lessons-go {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-height: 72px;
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: var(--chosen);
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.cs-lessons-go-word {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cs-lessons-go strong {
+  font-family: var(--heading);
+  font-size: 1.05rem;
+}
+
+.cs-lessons-go-about {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.cs-lessons-progress {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+}
+
+.cs-lessons .cs-lesson-row {
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 13px;
+}
+
+.cs-lessons .cs-lesson-words strong {
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.cs-lesson-row-done .cs-lesson-n {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.cs-guide-tick-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.cs-guide-tick-top .cs-guide-head {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.cs-guide-count {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cs-tick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-tick-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  font-size: 0.93rem;
+  line-height: 1.45;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.cs-tick-box {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+
+.cs-tick-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cs-tick-words strong {
+  font-weight: 500;
+}
+
+.cs-tick-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cs-tick-n {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+
+.cs-tick-on .cs-tick-label {
+  border-color: rgba(94, 227, 176, 0.5);
+  background: rgba(94, 227, 176, 0.07);
+}
+
+.cs-tick-on .cs-tick-words {
+  color: var(--muted);
+}
+
+.cs-guide-untick {
+  margin-top: 10px;
+  font-size: 0.88rem;
+}
+
+.cs-guide-jump {
+  position: sticky;
+  top: -4px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0 -18px 14px;
+  padding: 8px 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: #0f1828;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.cs-guide-jump::-webkit-scrollbar {
+  display: none;
+}
+
+.cs-guide-jump-pill {
+  padding: 0 12px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.cs-guide-part[data-jump] {
+  scroll-margin-top: 72px;
+}
+
+.cs-guide-trouble strong {
+  font-weight: 600;
+}
+
+@media (max-width: 380px) {
+  .cs-code-play {
+    min-width: 92px;
+    padding: 0 10px 0 8px;
+  }
+
+  .cs-code-says {
+    font-size: 0.8rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .cs-code {
+    grid-template-areas: "bar bar" "edit under" "fault under" "keys keys";
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(66px, 1fr) auto auto;
+  }
+
+  .cs-code-bar {
+    min-height: 48px;
+  }
+
+  .cs-code-scroll,
+  .cs-code-under,
+  .cs-code-typing .cs-code-scroll {
+    height: auto;
+    max-height: none;
+  }
+
+  .cs-code-under,
+  .cs-code:not(.cs-prints-open) .cs-code-under {
+    min-height: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .cs-serial,
+  .cs-prints-open .cs-serial {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 42px;
+    max-height: none;
+  }
+
+  .cs-keys {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+
+  .cs-code-typing {
+    grid-template-areas: "bar" "edit" "fault" "keys";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cs-lesson-head > .cs-pill:last-child {
+    margin-right: 4px;
+  }
+}
+
+.cs-code-fault[hidden],
+.cs-code-fault-top[hidden],
+.cs-serial-fold[hidden],
+.cs-serial-mark[hidden],
+.cs-run-stopped[hidden],
+.cs-lessons-go[hidden],
+.cs-guide-tick-top[hidden],
+.cs-guide-jump[hidden],
+.cs-tick-list[hidden],
+.cs-tick-label[hidden],
+.cs-tick-note[hidden],
+.cs-code[hidden] {
+  display: none;
+}

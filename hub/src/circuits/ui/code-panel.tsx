@@ -1,0 +1,491 @@
+import type { ComponentChildren, JSX } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { clockTime, codeBits, errorLine, friendlyError, keyEdit, keyRow, lineCount, placeOf, type Edit, type Serial } from "../code-edit.js";
+import { limits } from "../model.js";
+import { cleanCode } from "../store.js";
+import { CloseIcon, DownIcon, PauseIcon, PlayIcon, RedoIcon, UndoIcon, UpIcon } from "./icons.js";
+import type { RunController, RunSnapshot } from "./run-controller.js";
+
+const lineTall = 22;
+const padTop = 10;
+const pushAfterMs = 450;
+const historyMost = 30;
+const sendMostChars = 512;
+export const firmwareWords = "Loading the Pico's firmware (341 KB)…";
+export const starterCode = 'from machine import Pin\nimport time\n\nled = Pin(25, Pin.OUT)\nwhile True:\n    led.toggle()\n    time.sleep(0.5)\n';
+
+const about: readonly string[] = [
+  "This is a real RP2040 chip simulated on your phone, running real MicroPython v1.29.0. Pins, PWM, the ADC, I2C and light strips behave as the chip's own code makes them.",
+  "No Wi-Fi: it is a plain Pico, not a Pico W. Anything that would talk to the hub from here is pretend.",
+  "One core only: _thread can't start the second core. If the code tries, the Pico restarts.",
+  "Play runs the circuit and this code together; Pause holds both, and Reset starts both again. If the code stops with an error, the circuit pauses where it was.",
+  "The box under what it prints types to the running program over USB serial, one line at a time, as a terminal would: input(), sys.stdin and select.poll all see it.",
+  "Time is the simulator's: on a slow phone a second of the Pico's time can take longer than a second, and the run bar says by how much.",
+  "SPI, UART and the clock chip aren't wired to anything. Files written to its flash last until the page is reloaded.",
+];
+
+const printsKey = "cs-prints-open";
+
+function printsOpenAtFirst(): boolean {
+  try {
+    return sessionStorage.getItem(printsKey) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function keepPrintsOpen(open: boolean): void {
+  try {
+    sessionStorage.setItem(printsKey, open ? "1" : "0");
+  } catch {
+    return;
+  }
+}
+
+function Words({ text }: { text: string }) {
+  return (
+    <>
+      {codeBits(text).map((bit) => (bit.code ? <code>{bit.text}</code> : bit.text))}
+    </>
+  );
+}
+
+function Printed({ serial }: { serial: Serial }) {
+  if (serial.lines.length === 0 && serial.marks.length === 0) return <span class="cs-serial-none">Nothing yet. print() shows up here.</span>;
+  const rows: JSX.Element[] = [];
+  const markAt = (index: number) => {
+    for (const mark of serial.marks) if (mark.at === index) rows.push(<span class="cs-serial-mark">Run at {clockTime(mark.when)}</span>);
+  };
+  serial.lines.forEach((line, index) => {
+    markAt(index);
+    rows.push(<span>{line === "" ? " " : line}</span>);
+  });
+  markAt(serial.lines.length);
+  return <>{rows}</>;
+}
+
+export function CodePanel(props: { code: string; onCode: (text: string) => void; controller: RunController; snap: RunSnapshot; canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; typing: boolean; extra?: ComponentChildren }) {
+  const { controller, snap } = props;
+  const [text, setText] = useState(props.code);
+  const [hushed, setHushed] = useState<string | null>(null);
+  const [printsOpen, setPrintsOpen] = useState(printsOpenAtFirst);
+  const [flash, setFlash] = useState<number | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const serial = useRef<HTMLDivElement>(null);
+  const pushed = useRef(props.code);
+  const pending = useRef<number | null>(null);
+  const latest = useRef(text);
+  latest.current = text;
+  const caret = useRef<{ start: number; end: number } | null>(null);
+  const stuck = useRef(true);
+  const [typed, setTyped] = useState("");
+  const [sentLines, setSentLines] = useState<readonly string[]>([]);
+  const [browsing, setBrowsing] = useState<number | null>(null);
+  const [sendNote, setSendNote] = useState<string | null>(null);
+  const [sendFocus, setSendFocus] = useState(false);
+
+  const push = () => {
+    if (pending.current !== null) clearTimeout(pending.current);
+    pending.current = null;
+    const clean = cleanCode(latest.current);
+    if (clean === pushed.current) return;
+    pushed.current = clean;
+    props.onCode(clean);
+  };
+  const change = (next: string, place: { start: number; end: number } | null = null) => {
+    const held = next.length > limits.codeChars ? next.slice(0, limits.codeChars) : next;
+    caret.current = place;
+    setText(held);
+    latest.current = held;
+    if (pending.current !== null) clearTimeout(pending.current);
+    pending.current = window.setTimeout(push, pushAfterMs);
+  };
+  const showLineAt = (line: number, room: number) => {
+    const box = scroller.current;
+    if (box === null) return;
+    const y = padTop + (line - 1) * lineTall;
+    if (y - room < box.scrollTop) box.scrollTop = Math.max(0, y - room);
+    else if (y + lineTall + room > box.scrollTop + box.clientHeight) box.scrollTop = y + lineTall + room - box.clientHeight;
+  };
+  const keepCaret = () => {
+    const element = area.current;
+    if (element === null || document.activeElement !== element) return;
+    showLineAt(placeOf(element.value, element.selectionEnd).line, lineTall);
+  };
+  const goToLine = (line: number) => {
+    const element = area.current;
+    const box = scroller.current;
+    if (element === null || box === null) return;
+    const lines = element.value.split("\n");
+    const at = Math.min(lines.length, Math.max(1, line));
+    let offset = 0;
+    for (let index = 0; index < at - 1; index += 1) offset += (lines[index] ?? "").length + 1;
+    const lead = /^[ \t]*/.exec(lines[at - 1] ?? "")?.[0].length ?? 0;
+    element.setSelectionRange(offset + lead, offset + lead);
+    box.scrollTop = Math.max(0, padTop + (at - 1) * lineTall - box.clientHeight / 3);
+    setFlash(at);
+  };
+  useEffect(() => {
+    if (props.code !== pushed.current) {
+      pushed.current = props.code;
+      setText(props.code);
+    }
+  }, [props.code]);
+  useEffect(
+    () => () => {
+      push();
+    },
+    [],
+  );
+  useEffect(() => {
+    const port = window.visualViewport;
+    if (port === null || port === undefined) return;
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(keepCaret);
+      });
+    };
+    port.addEventListener("resize", later);
+    port.addEventListener("scroll", later);
+    return () => {
+      cancelAnimationFrame(frame);
+      port.removeEventListener("resize", later);
+      port.removeEventListener("scroll", later);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    keepCaret();
+  }, [props.typing]);
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (element === null) return;
+    element.style.height = `${lineCount(text) * lineTall + padTop * 2}px`;
+    const place = caret.current;
+    if (place !== null) {
+      element.setSelectionRange(place.start, place.end);
+      caret.current = null;
+      showLineAt(placeOf(text, place.end).line, lineTall);
+    }
+  }, [text]);
+  useLayoutEffect(() => {
+    const box = serial.current;
+    if (box !== null && stuck.current) box.scrollTop = box.scrollHeight;
+  }, [snap.pico.serial, printsOpen]);
+  const look = snap.look;
+  useLayoutEffect(() => {
+    if (look === null) return;
+    goToLine(look.line);
+    setHushed(null);
+    controller.looked();
+  }, [look?.at]);
+  const errorAt = snap.pico.error === null ? null : snap.pico.error.line;
+  useLayoutEffect(() => {
+    if (errorAt !== null && snap.look === null) showLineAt(errorAt, lineTall * 2);
+  }, [errorAt, snap.pico.error]);
+  useEffect(() => {
+    if (flash === null) return;
+    const done = window.setTimeout(() => setFlash(null), 1600);
+    return () => clearTimeout(done);
+  }, [flash]);
+
+  const sendLine = () => {
+    if (snap.pico.status !== "running") return;
+    if (!controller.sendSerial(`${typed}\n`)) {
+      setSendNote("Not sent: the program is still starting. Try again in a moment.");
+      return;
+    }
+    setSentLines((before) => (before[before.length - 1] === typed || typed === "" ? before : [...before, typed].slice(-historyMost)));
+    setSendNote(typed === "" ? "Sent an empty line." : `Sent: ${typed}`);
+    setTyped("");
+    setBrowsing(null);
+  };
+  const browse = (older: boolean) => {
+    if (sentLines.length === 0) return;
+    const at = older ? (browsing === null ? sentLines.length - 1 : Math.max(0, browsing - 1)) : browsing === null ? null : browsing + 1;
+    if (at === null || at >= sentLines.length) {
+      setBrowsing(null);
+      setTyped("");
+      return;
+    }
+    setBrowsing(at);
+    setTyped(sentLines[at] ?? "");
+  };
+
+  const edit = (key: string) => {
+    const element = area.current;
+    if (element === null) return;
+    const before: Edit = { text: element.value, start: element.selectionStart, end: element.selectionEnd };
+    const after = keyEdit(before, key);
+    change(after.text, { start: after.start, end: after.end });
+  };
+  const history = (undo: boolean) => {
+    push();
+    if (undo) props.onUndo();
+    else props.onRedo();
+  };
+  const foldPrints = (open: boolean) => {
+    setPrintsOpen(open);
+    keepPrintsOpen(open);
+    stuck.current = true;
+  };
+
+  const error = snap.pico.error;
+  const errorKey = error === null ? null : `${error.line}:${error.message}`;
+  const status = snap.pico.status;
+  const failed = status === "failed";
+  const same = snap.pico.ranCode !== null && cleanCode(text) === snap.pico.ranCode;
+  const badLine = same ? errorLine(error, text) : null;
+  const programOn = status === "running";
+  const changed = (programOn || status === "ready") && snap.pico.ranCode !== null && !same;
+  const canRestart = snap.mode === "run" && (programOn || status === "ready") && text.trim() !== "";
+  const lines = lineCount(text);
+  const typingHere = props.typing && sendFocus;
+  const canSend = programOn;
+  const reads = /\binput\s*\(|\bstdin\b/.test(snap.pico.ranCode ?? text);
+  const sendWhy = status === "loading" ? "Wait for the program to start." : snap.running && snap.pico.ranCode !== null ? "The program has finished. Tap Restart to run it again, then type to it here." : "Press Play to run the program, then type to it here.";
+  const talk = error === null ? null : friendlyError(error, snap.pico.ranCode ?? text);
+  const hideWhileSending = (element: HTMLElement | null) => {
+    if (element !== null) element.style.display = typingHere ? "none" : "";
+  };
+  const put = (line: number) => (element: HTMLElement | null) => {
+    if (element !== null) element.style.top = `${padTop + line * lineTall}px`;
+  };
+  const playWords = snap.running ? "Pause" : error !== null || failed ? "Try again" : snap.mode === "run" ? "Play from here" : "Play";
+  const playName = snap.running ? "Pause the circuit and the code" : error !== null || failed ? "Play again: the code starts from the top" : snap.mode === "run" ? "Play from here: the circuit and the code carry on" : "Play the circuit and the code";
+  const says =
+    status === "loading"
+      ? firmwareWords
+      : failed
+        ? (snap.pico.note ?? "The Pico stopped.")
+        : error !== null
+          ? error.line === null
+            ? "Your code stopped."
+            : `Your code stopped at line ${error.line}.`
+          : changed
+            ? "Your edits aren't running yet."
+            : programOn
+              ? snap.running
+                ? "Running."
+                : "Paused."
+              : snap.pico.ranCode !== null
+                ? snap.running
+                  ? "The program finished. The circuit runs on."
+                  : "The program finished."
+                : text.trim() === ""
+                  ? "No code yet. Play runs just the circuit."
+                  : "Play runs the circuit and this code.";
+  const printed = snap.pico.serial.lines.length;
+  return (
+    <div class={`cs-code${props.typing && !sendFocus ? " cs-code-typing" : ""}${printsOpen ? " cs-prints-open" : ""}`}>
+      <div class="cs-code-bar" data-speed={snap.pico.speed === null ? "" : snap.pico.speed.toFixed(2)}>
+        <button
+          type="button"
+          class={`cs-run-main cs-code-play${snap.running ? " cs-run-on" : ""}`}
+          aria-label={playName}
+          onClick={() => {
+            push();
+            setHushed(null);
+            if (snap.running) controller.pause();
+            else controller.play();
+          }}
+        >
+          {snap.running ? <PauseIcon /> : <PlayIcon />}
+          <span>{playWords}</span>
+        </button>
+        <p class={`cs-code-says${error !== null || failed ? " cs-code-bad" : ""}`} role="status">
+          {says}
+        </p>
+        {canRestart ? (
+          <button
+            type="button"
+            class={`cs-pill cs-code-restart${changed ? " cs-main" : ""}`}
+            aria-label={changed ? "Restart the code with your edits" : "Restart the code from the top"}
+            onClick={() => {
+              push();
+              setHushed(null);
+              controller.runCode();
+            }}
+          >
+            Restart
+          </button>
+        ) : null}
+      </div>
+      <div
+        ref={(element) => {
+          scroller.current = element;
+          hideWhileSending(element);
+        }}
+        class="cs-code-scroll"
+      >
+        <div class="cs-code-sheet">
+          <div class="cs-gutter" aria-hidden="true">
+            {Array.from({ length: lines }, (_, index) => (
+              <span class={index + 1 === badLine ? "cs-gutter-bad" : index + 1 === flash ? "cs-gutter-look" : ""}>{index + 1}</span>
+            ))}
+          </div>
+          <div class="cs-code-field">
+            {badLine !== null ? <div ref={put(badLine - 1)} class="cs-code-band"></div> : null}
+            {flash !== null && flash !== badLine ? <div ref={put(flash - 1)} class="cs-code-band cs-code-look"></div> : null}
+            <textarea
+              ref={area}
+              class="cs-code-text"
+              aria-label="The Pico's MicroPython code"
+              autocapitalize="off"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck={false}
+              wrap="off"
+              value={text}
+              placeholder="Type MicroPython here, or tap Start with a blink."
+              onInput={(event) => change((event.target as HTMLTextAreaElement).value)}
+              onBlur={push}
+              onFocus={() => requestAnimationFrame(keepCaret)}
+              onBeforeInput={(event) => {
+                if ((event as InputEvent).inputType === "insertLineBreak") {
+                  event.preventDefault();
+                  edit("enter");
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+                  event.preventDefault();
+                  edit(event.shiftKey ? "dedent" : "indent");
+                } else if (event.key === "Enter" && !event.isComposing && !event.shiftKey && !event.ctrlKey) {
+                  event.preventDefault();
+                  edit("enter");
+                }
+              }}
+            />
+          </div>
+        </div>
+        {text.trim() === "" ? (
+          <button type="button" class="cs-pill cs-code-start" onClick={() => change(starterCode, { start: starterCode.length, end: starterCode.length })}>
+            Start with a blink
+          </button>
+        ) : null}
+      </div>
+      {error !== null && talk !== null && hushed !== errorKey && !typingHere ? (
+        <div class="cs-code-fault" role="alert">
+          <div class="cs-code-fault-top">
+            {error.line !== null ? (
+              <button type="button" class="cs-pill cs-code-line" aria-label={`Go to line ${error.line}`} onClick={() => goToLine(error.line ?? 1)}>
+                Line {error.line}
+              </button>
+            ) : null}
+            <p class="cs-code-plain">{talk.plain === null ? "Your code stopped with an error." : <Words text={talk.plain} />}</p>
+            <button type="button" class="cs-round cs-small" aria-label="Hide the error" onClick={() => setHushed(errorKey)}>
+              <CloseIcon />
+            </button>
+          </div>
+          {talk.raw !== "" ? <p class="cs-code-raw">{talk.raw}</p> : null}
+          {!same && snap.pico.ranCode !== null ? <p class="cs-code-raw-note">That was before your latest edits.</p> : null}
+        </div>
+      ) : null}
+      <div ref={hideWhileSending} class="cs-keys" role="toolbar" aria-label="Keys for code">
+        {keyRow.map((one) => (
+          <button type="button" class={`cs-key${one.key === "indent" || one.key === "dedent" ? " cs-key-tab" : ""}`} aria-label={one.name} onPointerDown={(event) => event.preventDefault()} onClick={() => edit(one.key)}>
+            {one.label}
+          </button>
+        ))}
+        <button type="button" class="cs-key" aria-label="Undo" disabled={!props.canUndo && cleanCode(text) === props.code} onPointerDown={(event) => event.preventDefault()} onClick={() => history(true)}>
+          <UndoIcon />
+        </button>
+        <button type="button" class="cs-key" aria-label="Redo" disabled={!props.canRedo} onPointerDown={(event) => event.preventDefault()} onClick={() => history(false)}>
+          <RedoIcon />
+        </button>
+      </div>
+      <div class="cs-code-under">
+        <div class="cs-serial-top">
+          <button type="button" class="cs-serial-fold" aria-expanded={printsOpen ? "true" : "false"} aria-label={printsOpen ? "What it prints: fold it to two lines" : "What it prints: open it out"} onClick={() => foldPrints(!printsOpen)}>
+            {printsOpen ? <DownIcon /> : <UpIcon />}
+            <h3>What it prints</h3>
+            {printed > 0 ? <span class="cs-serial-count">{printed}</span> : null}
+          </button>
+          {snap.pico.serial.dropped > 0 ? <span class="cs-note">…dropped {snap.pico.serial.dropped}</span> : null}
+          <button type="button" class="cs-pill cs-serial-clear" disabled={printed === 0 && snap.pico.serial.marks.length === 0} onClick={() => controller.clearSerial()}>
+            Clear
+          </button>
+        </div>
+        <div
+          ref={serial}
+          class="cs-serial"
+          role="log"
+          aria-label="What the program prints"
+          tabIndex={0}
+          onScroll={(event) => {
+            const box = event.currentTarget as HTMLElement;
+            stuck.current = box.scrollTop + box.clientHeight >= box.scrollHeight - 12;
+          }}
+        >
+          <Printed serial={snap.pico.serial} />
+        </div>
+        {printsOpen || reads ? (
+          <>
+            <div class="cs-value-box">
+              <input
+                type="text"
+                class="cs-number"
+                aria-label="A line to send to the running program"
+                aria-describedby={canSend ? undefined : "cs-send-why"}
+                placeholder={canSend ? "Type a line, then Enter" : "Not running"}
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck={false}
+                enterkeyhint="send"
+                maxLength={sendMostChars}
+                disabled={!canSend}
+                value={typed}
+                onFocus={() => setSendFocus(true)}
+                onBlur={() => setSendFocus(false)}
+                onInput={(event) => {
+                  setTyped((event.target as HTMLInputElement).value.slice(0, sendMostChars));
+                  setBrowsing(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.isComposing) {
+                    event.preventDefault();
+                    sendLine();
+                  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    browse(event.key === "ArrowUp");
+                  }
+                }}
+              />
+              <button type="button" class="cs-pill" disabled={!canSend} onPointerDown={(event) => event.preventDefault()} onClick={sendLine}>
+                Send
+              </button>
+            </div>
+            {canSend ? (
+              sendNote === null ? null : (
+                <p class="cs-muted" role="status">
+                  {sendNote}
+                </p>
+              )
+            ) : (
+              <p id="cs-send-why" class="cs-muted">
+                {sendWhy}
+              </p>
+            )}
+          </>
+        ) : null}
+        {printsOpen ? (
+          <>
+            {props.extra}
+            <details class="cs-about">
+              <summary>About this Pico</summary>
+              <ul>
+                {about.map((line) => (
+                  <li>{line}</li>
+                ))}
+              </ul>
+            </details>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
