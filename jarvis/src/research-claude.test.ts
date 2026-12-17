@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { guardFile, guardSeconds, noGuard, planToken } from "./look-up-claude.js";
-import { claudeResearchHelper, noteIn, notePrefix, researchAllowed, researchArgs, researchDenied, researchModel, researchPrompt, researchReader, researchSettings, researchSystem, researchTools, researchTurns } from "./research-claude.js";
+import { claudeResearchHelper, noteIn, notePrefix, openedLeastChars, researchAllowed, researchArgs, researchDenied, researchModel, researchPrompt, researchReader, researchSettings, researchSystem, researchTools, researchTurns } from "./research-claude.js";
 import { formLimits } from "./research-form.js";
 
 const path = `${dirname(process.execPath)}:/usr/bin:/bin`;
@@ -14,7 +14,8 @@ const stream = (...lines: unknown[]) => `${lines.map((line) => JSON.stringify(li
 const say = (text: string) => ({ type: "assistant", message: { content: [{ type: "text", text }] } });
 const fetching = (id: string, url: string) => ({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "WebFetch", input: { url, prompt: "the figures" } }] } });
 const searching = (id: string, query: string) => ({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "WebSearch", input: { query } }] } });
-const fetched = (id: string, error = false) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: error ? "That address leads to a private network" : "Page text", is_error: error }] } });
+const pageText = "The Lumora Q50 measured 620 nits in its brightest mode and 410 nits in its most accurate one, with a colour error under 2 after calibration, on the 2026 firmware, in a room lit to 200 lux, over a week of testing.";
+const fetched = (id: string, error = false) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: error ? "That address leads to a private network" : pageText, is_error: error }] } });
 
 async function fake(body: string): Promise<{ program: string; seen: string }> {
   const dir = await mkdtemp(join(tmpdir(), "fake-research-claude-"));
@@ -71,8 +72,17 @@ test("the reader keeps the last plain so-far line, and counts as opened only pag
 test("a fetch that only reports a redirect to somewhere else isn't an opened page, as text or as parts", () => {
   const reader = researchReader(() => "2026-12-16");
   const said = (id: string, content: unknown) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } });
-  for (const line of [init(), fetching("r1", "https://short.example/x"), said("r1", "REDIRECT DETECTED: The URL redirects to a different host.\n\nRedirect URL: https://elsewhere.example/"), fetching("r2", "https://short.example/y"), said("r2", [{ type: "text", text: "Redirected to https://elsewhere.example/y" }]), fetching("p1", "https://panelbench.example/q50"), said("p1", [{ type: "text", text: "Panelbench measured the Q50. It was redirected to a quieter mode." }]), result("{}")]) reader.line(JSON.stringify(line));
+  for (const line of [init(), fetching("r1", "https://short.example/x"), said("r1", "REDIRECT DETECTED: The URL redirects to a different host.\n\nRedirect URL: https://elsewhere.example/"), fetching("r2", "https://short.example/y"), said("r2", [{ type: "text", text: "Redirected to https://elsewhere.example/y" }]), fetching("p1", "https://panelbench.example/q50"), said("p1", [{ type: "text", text: `Panelbench measured the Q50. It was redirected to a quieter mode. ${pageText}` }]), result("{}")]) reader.line(JSON.stringify(line));
   assert.deepEqual(reader.finish(0).opened, [{ url: "https://panelbench.example/q50", read: "2026-12-16" }]);
+});
+
+test("a fetch that came back empty or with almost nothing isn't an opened page, as text or as parts", () => {
+  assert.equal(openedLeastChars, 200);
+  const reader = researchReader(() => "2026-12-16");
+  const said = (id: string, content: unknown) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } });
+  const short = "x".repeat(openedLeastChars - 1);
+  for (const line of [init(), fetching("e1", "https://empty.example/a"), said("e1", ""), fetching("e2", "https://empty.example/b"), said("e2", []), fetching("e3", "https://tiny.example/a"), said("e3", "No content."), fetching("e4", "https://tiny.example/b"), said("e4", [{ type: "text", text: short }]), fetching("e5", "https://tiny.example/c"), said("e5", `   ${"word ".repeat(30)}\n\n\n${" ".repeat(300)}`), fetching("p1", "https://panelbench.example/q50"), said("p1", [{ type: "text", text: pageText.slice(0, 100) }, { type: "text", text: pageText.slice(100) }]), fetching("p2", "https://lumora.example/q50"), said("p2", "y".repeat(openedLeastChars)), result("{}")]) reader.line(JSON.stringify(line));
+  assert.deepEqual(reader.finish(0).opened, [{ url: "https://panelbench.example/q50", read: "2026-12-16" }, { url: "https://lumora.example/q50", read: "2026-12-16" }]);
 });
 
 test("a run that starts with other tools, MCP servers or another permission mode is stopped; one that uses all its steps keeps its note", () => {

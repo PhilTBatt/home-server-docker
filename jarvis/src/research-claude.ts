@@ -8,11 +8,12 @@ import { answerMostBytes, formLimits, plainLine } from "./research-form.js";
 import { londonDate } from "./spend.js";
 
 export const researchTools = ["WebSearch", "WebFetch"];
+export const openedLeastChars = 200;
 const redirectedPattern = /^\s*(?:REDIRECT DETECTED|Redirect(?:ed|s)? (?:to|detected))/i;
 
-function onlyRedirected(content: unknown): boolean {
+function notOpened(content: unknown): boolean {
   const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((part) => (typeof (part as { text?: unknown } | null)?.text === "string" ? (part as { text: string }).text : "")).join("") : "";
-  return redirectedPattern.test(text);
+  return [...text.replace(/\s+/g, " ").trim()].length < openedLeastChars || redirectedPattern.test(text);
 }
 
 export const researchAllowed = ["WebSearch"];
@@ -129,7 +130,7 @@ export function researchReader(today: () => string = () => londonDate(new Date()
         for (const block of blocksOf(line)) {
           if (block.type !== "tool_result" || typeof block.tool_use_id !== "string") continue;
           const url = fetches.get(block.tool_use_id);
-          if (url === undefined || block.is_error === true || denied.has(block.tool_use_id) || onlyRedirected(block.content)) continue;
+          if (url === undefined || block.is_error === true || denied.has(block.tool_use_id) || notOpened(block.content)) continue;
           if (!opened.some((one) => one.url === url)) opened.push({ url, read: today() });
         }
         return "go";

@@ -151,7 +151,7 @@ export function unfinished(question: string, why: string, note: string | null, o
   };
 }
 
-export const notSpokenAnswer = "The research is done, but its answer has a web address, a number to ring or my name in it, so I won't read it out. It's in the report on your phone.";
+export const notSpokenAnswer = "The research is done, but its answer has something in it I won't read out, like an address, a number or a name. It's in the report on your phone.";
 
 const unspeakable = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b|\b[a-z0-9-]+ dot [a-z]{2,}\b|\bj\.?\s?a\.?\s?r\.?\s?v\.?\s?i\.?\s?s\b/i;
 
@@ -161,15 +161,28 @@ const plainCharacters = /^[\x20-\x7e\u00a3\u20ac\u00b0\u00d7\u2013\u2014\u2018\u
 
 const phoneLike = (text: string): boolean => (text.match(/\+?\d[\d\s()./\\\-\u2010-\u2015,:|_]*\d/g) ?? []).some((run) => run.replace(/\D/g, "").length >= 10 && !/^\d{4}-\d{2}-\d{2}$/.test(run));
 
+export const spokenDigits: Record<string, string> = { zero: "0", oh: "0", o: "0", nought: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
+export const spokenRepeats: Record<string, number> = { double: 2, triple: 3, treble: 3 };
+export const spokenAfterZero = 5;
+const digitWord = Object.keys(spokenDigits).join("|");
+const zeroWord = Object.keys(spokenDigits).filter((word) => spokenDigits[word] === "0").join("|");
+const repeatWord = Object.keys(spokenRepeats).join("|");
+const spokenZeroRun = new RegExp(`\\b(?:${zeroWord})(?:[\\s,.\\-\\u2010-\\u2015]+(?:(?:${repeatWord})[\\s-]+)?(?:${digitWord})\\b){${spokenAfterZero},}`, "i");
+
+const inDigits = (text: string): string =>
+  text
+    .replace(new RegExp(`\\b(${repeatWord})[\\s-]+(${digitWord})\\b`, "gi"), (_all, times: string, word: string) => spokenDigits[word.toLowerCase()].repeat(spokenRepeats[times.toLowerCase()]))
+    .replace(new RegExp(`\\b(${digitWord})\\b`, "gi"), (word: string) => spokenDigits[word.toLowerCase()]);
+
 function unsayable(answer: string): boolean {
   return [answer, speakable(answer)].some((form) => {
     const folded = form.normalize("NFKC");
-    return !plainCharacters.test(folded) || unspeakable.test(folded) || spacedAddress.test(folded) || phoneLike(folded) || /j+[ae]+r+v+[iy]+[sz]/i.test(folded.replace(/[^a-z]/gi, ""));
+    return !plainCharacters.test(folded) || unspeakable.test(folded) || spacedAddress.test(folded) || phoneLike(folded) || phoneLike(inDigits(folded)) || spokenZeroRun.test(folded) || /j+[ae]+r+v+[iy]+[sz]/i.test(folded.replace(/[^a-z]/gi, ""));
   });
 }
 
 export function spokenAnswer(report: Report): string {
-  const answer = report.answer.replace(/\s*\[(?:\d{1,3}|not opened)\]/g, "").replace(/\s+([.,;:!?])/g, "$1").trim();
+  const answer = report.answer.replace(/\s*\[(?:\d{1,3}|not opened|\?)\]/g, "").replace(/\s+([.,;:!?])/g, "$1").trim();
   if (unsayable(report.answer) || unsayable(answer)) return notSpokenAnswer;
   if (!report.finished) return `It didn't finish, so this is unchecked. From what it read on the web: ${answer} The rest is on your phone.`;
   return `From what it read on the web, ${sureWords[report.sure].toLowerCase()}: ${answer} The full report's on your phone.`;

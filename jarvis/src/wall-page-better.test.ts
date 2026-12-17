@@ -464,7 +464,7 @@ test("outside text asking for a better page in the middle of his answer can't st
   };
   await runChat({ lines: typed(), session, write: () => {}, prompt: () => {}, questionTimeoutMs: 1000, philSaid: made.said });
   assert.deepEqual([outcomes, used, made.running()], [[betterUnasked], [], false]);
-  assert.match(jarvisSource, /philSaid: guest\n\s+\? undefined\n\s+: \(text: string \| null\) => \{\n\s+pageMaker\?\.said\(text\);\n\s+lookUpTool\?\.said\(text\);\n\s+\},/, "Jarvis gives his chats the maker's and the look-up tool's own-words hook, never a guest chat");
+  assert.match(jarvisSource, /philSaid: guest\n\s+\? undefined\n\s+: \(text: string \| null, ended\?: true\) => \{\n\s+pageMaker\?\.said\(text\);\n\s+lookUpTool\?\.said\(text\);\n\s+researcher\?\.said\(text, ended\);\n\s+\},/, "Jarvis gives his chats the maker's and the look-up tool's own-words hook, never a guest chat");
 });
 
 test("the yes question for a page after outside text says when it's a better page; a quick one's question is as before", async () => {

@@ -106,8 +106,8 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "lookups",
     name: "Looking things up",
-    says: "A guarded web helper, when you ask or by himself, found pages only, quick or better, never steered by outside text",
-    switches: ["JARVIS_WEB", "JARVIS_WEB_FOUND_ONLY", "JARVIS_BETTER", "JARVIS_WEB_AFTER_OUTSIDE"],
+    says: "A guarded web helper, asked or by himself, found pages only, quick, better or research, never steered by outside text",
+    switches: ["JARVIS_WEB", "JARVIS_WEB_FOUND_ONLY", "JARVIS_BETTER", "JARVIS_WEB_AFTER_OUTSIDE", "JARVIS_RESEARCH"],
     tools: [],
   },
   {

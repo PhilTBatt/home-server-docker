@@ -239,7 +239,7 @@ test("Jarvis makes one gate when the hub's actions are on, gives it to the hub's
   assert.match(jarvisSource, /\.\.\.\(circuitGate === undefined \? \{\} : \{ circuitGate \}\)/);
   assert.match(jarvisSource, /\n    circuits: circuitGate,\n/);
   assert.match(chatSource, /deps\.circuits\?\.spoke\(own !== null && !madeUp && !outsideComing && !state\.guest && state\.mode !== "guest"\);/);
-  assert.match(chatSource, /deps\.philSaid\?\.\(null\);\n    deps\.circuits\?\.spoke\(false\);/);
+  assert.match(chatSource, /deps\.philSaid\?\.\(null, true\);\n    deps\.circuits\?\.spoke\(false\);/);
   assert.match(chatSource, /if \(aloud !== null && aloudOutside\(state\.aloud\)\) deps\.circuits\?\.saw\(\);/);
   assert.match(chatSource, /if \(outsideComing\) deps\.circuits\?\.saw\(\);/);
   assert.match(jarvisSource, /const open = \(setup: ChatSetup, guest = false\) => \{\n    circuitGate\?\.fresh\(setup\.chats === "resume" && \(setup\.history\.length > 0 \|\| setup\.earlierQuestions !== 0\)\);\n/);

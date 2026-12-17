@@ -383,6 +383,7 @@ test("the refusals tell him what's true now: no retry is invited, and a new chat
 
 test("making a wall page isn't outside text: its result and its next-question line are Jarvis's own fixed words; the hub's card tools are", () => {
   for (const name of ["make_wall_page", "mcp__pages__make_wall_page"]) assert.equal(bringsOutsideText(name), false, name);
+  for (const name of ["start_research", "mcp__research__start_research"]) assert.equal(bringsOutsideText(name), false, name);
   for (const name of ["show_on_wall", "get_wall_answers", "get_mail", "make_wall_page_now", "mcp__hub__make_wall_page"]) assert.equal(bringsOutsideText(name), true, name);
 });
 

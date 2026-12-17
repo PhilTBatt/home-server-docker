@@ -1,7 +1,7 @@
 export type ResearchNeeds = { webToken: string | null; hubTools: boolean; lockdown: boolean };
 
-export function researchSetting(env: Record<string, string | undefined>, needs: ResearchNeeds): boolean {
-  const research = env.JARVIS_RESEARCH?.trim() || "off";
+export function researchSetting(given: string | undefined, needs: ResearchNeeds): boolean {
+  const research = given?.trim() || "off";
   if (research !== "on" && research !== "off") throw new Error(`JARVIS_RESEARCH must be on or off, not "${research}"`);
   if (research === "off") return false;
   if (needs.webToken === null) throw new Error("Missing setting: JARVIS_WEB_TOKEN (the token claude setup-token prints), which research by Claude Code needs");

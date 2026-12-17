@@ -321,6 +321,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_PLACES: "where you have been",
   JARVIS_PRIVACY: "his logs in what the hub knows",
   JARVIS_PROJECTOR: "the projector by voice",
+  JARVIS_RESEARCH: "research in the background",
   JARVIS_RECAP_SUNDAY: "the Sunday recap",
   JARVIS_REMINDERS: "reminders said aloud",
   JARVIS_REMINDER_YES: "ask before a suspicious reminder",

@@ -390,3 +390,14 @@ test("the log holds counts and fixed words, never the question, the answer or th
   for (const never of ["Lumora", "bedroom wall", "panelbench", "£600", "Bad <b>"]) assert.ok(!text.includes(never), never);
   await app.close();
 });
+
+test("the hub itself wires the ping in: a report from Jarvis rings the phone through the hub's notifier, and one from Claude Code doesn't", async () => {
+  const config = readConfig({ ...env, ...on });
+  const pinged: Notification[] = [];
+  const app = await buildApp({ logger: false, config, jarvisDesk: createJarvisDesk(), claudePagesFolder: await mkdtemp(join(tmpdir(), "report-")), reportPing: async (one) => void pinged.push(one) });
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/report", headers: hub, payload: { id: "bedroom-tv", report: report() } })).statusCode, 200);
+  assert.equal(pinged.length, 0);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas/report", headers: jarvis, payload: { id: "research-bedroom-tv", report: report() } })).statusCode, 200);
+  assert.deepEqual(pinged, [reportReadyPing]);
+  await app.close();
+});

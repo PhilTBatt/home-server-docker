@@ -7,7 +7,7 @@ import { errorOf, hubAsk, type CodeWordReply } from "./code-words.js";
 import type { ToolDefinition } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { noResearchNumbers, researchModel, researchPrompt, type ResearchFailure, type ResearchHelper, type ResearchNumbers, type ResearchRun } from "./research-claude.js";
-import { onlyOpened, readAnswer, readDays, spokenAnswer, titleOf, unfinished, type Report } from "./research-form.js";
+import { formProblem, onlyOpened, readAnswer, readDays, spokenAnswer, titleOf, unfinished, type Report } from "./research-form.js";
 import { londonDate } from "./spend.js";
 import { hiddenCharacters, holdsSecret } from "./wall-page.js";
 
@@ -36,8 +36,15 @@ export const notAsked = `Research is started only when Phil's own words ask for 
 export const lockedWords = "The hub is locked down, so no research was started. Tell Phil in a line.";
 export const guestWords = "Research doesn't run in a guest chat. Tell Phil in a line.";
 export const busyWords = "The last research is still going and only one runs at a time, so nothing new was started. Tell Phil in one short line: I'm still on the last one.";
+export const countUnreadableWords = "The file that counts today's research (jarvis/data/research-count.json) is there but can't be read, so nothing was started, to keep to the day's limit. Tell Phil in a line: deleting that file fixes it.";
+
 export const capWords = `${researchPerDay} pieces of research have been started today, the most in a day, so nothing was started. Tell Phil in a line.`;
 export const outsideWords = "Text from outside the house has come into this chat, and research reads the web unattended, so none starts in it. Tell Phil in one short line, and say a new chat will let you start one.";
+export const noFindings = "I haven't finished any research since I started.";
+export const stoppedFindings = "That one was stopped before it found anything.";
+export const lockedFindings = "That one was stopped by the lockdown before it found anything.";
+export const withheldFindings = "That one's report had something in it that looked like one of my keys, so I didn't keep it.";
+export const olderFindings = "The last report I have is from an earlier one.";
 export const startedWords = "Started: the research is running in the background, which takes up to 20 minutes. Tell Phil in one short line: I'm on it, and I'll ping your phone when it's done.";
 
 export function questionTooLong(length: number): string {
@@ -115,7 +122,7 @@ export function researchLine(ended: ResearchEnded): string | null {
 }
 
 export type ResearchCount = { day: string; asked: number };
-export type ResearchCounts = { read(): Promise<ResearchCount | null>; save(count: ResearchCount): Promise<void> };
+export type ResearchCounts = { read(): Promise<ResearchCount | "unreadable" | null>; save(count: ResearchCount): Promise<void> };
 export type ResearchDeps = { helper: ResearchHelper; send: ReportSend; now: () => number; today?: () => Date; counts?: ResearchCounts; secrets: readonly string[]; shut?: () => boolean; guest?: () => boolean; outside?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; lockCheckMs?: number; afterStopMs?: number };
 
 export type Researcher = { said(text: string | null, ended?: true): void; run(input: unknown): Promise<ToolOutcome>; line(): string | null; findings(): CodeWordReply; running(): boolean; settled(): Promise<ResearchEnded | null>; close(): void };
@@ -126,9 +133,10 @@ export function createResearcher(deps: ResearchDeps): Researcher {
   let startedAt = 0;
   let day = "";
   let asked = 0;
-  let countsRead: Promise<void> | null = null;
+  let countsRead: Promise<boolean> | undefined;
   let waiting: string | null = null;
   let last: Findings | null = null;
+  let left: string | null = null;
   const own: { text: string | null; at: number }[] = [];
   const today = () => londonDate((deps.today ?? (() => new Date()))());
 
@@ -164,24 +172,33 @@ export function createResearcher(deps: ResearchDeps): Researcher {
     }
     const numbers = run?.numbers ?? noResearchNumbers;
     const ended = (outcome: ResearchOutcome, more: Partial<ResearchEnded> = {}): ResearchEnded => ({ outcome, why: null, ms: Math.max(0, Math.round(deps.now() - started)), questionChars: [...question].length, numbers, sources: 0, dropped: 0, status: null, ...more });
-    if (closing.signal.aborted) return ended("stopped");
-    if (locked || deps.shut?.() === true) return ended("locked");
+    if (closing.signal.aborted) {
+      left = stoppedFindings;
+      return ended("stopped");
+    }
+    if (locked || deps.shut?.() === true) {
+      left = lockedFindings;
+      return ended("locked");
+    }
     const read = run?.answer === null || run?.answer === undefined ? null : readAnswer(run.answer);
     const why = late ? failureWords["timed out"] : run === null ? failureWords["no result"] : run.failed !== null ? failureWords[run.failed] : read !== null && "problem" in read ? failureWords.unreadable : null;
-    const checked = read !== null && "report" in read && !late ? onlyOpened(readDays(read.report, run?.opened ?? []), (run?.opened ?? []).map((one) => one.url)) : null;
-    const report = checked !== null ? checked.report : unfinished(question, why ?? failureWords["no result"], run?.note ?? null, run?.opened ?? []);
+    const opened = read !== null && "report" in read && !late ? onlyOpened(readDays(read.report, run?.opened ?? []), (run?.opened ?? []).map((one) => one.url)) : null;
+    const checked = opened !== null && formProblem(opened.report) === null ? opened : null;
+    const report = checked !== null ? checked.report : unfinished(question, why ?? (opened !== null ? failureWords.unreadable : failureWords["no result"]), run?.note ?? null, run?.opened ?? []);
     const finished = checked !== null && report.finished;
-    last = { report: finished ? report : { ...report, finished: false }, at: deps.now(), saved: false };
+    const kept: Findings = { report: finished ? report : { ...report, finished: false }, at: deps.now(), saved: false };
     const counts = { sources: report.sources.length, dropped: checked?.dropped ?? 0 };
-    if (holdsSecret(JSON.stringify(last.report), deps.secrets)) {
-      last = null;
+    if (holdsSecret(JSON.stringify(kept.report), deps.secrets)) {
+      left = withheldFindings;
       return ended("not saved", { why: "it held something that looked like a key", ...counts });
     }
+    last = kept;
+    left = null;
     if (deps.guest?.() === true) return ended("guest", counts);
     try {
-      const { status, fields } = await deps.send({ id: idOf(last.report), report: last.report }, closing.signal);
+      const { status, fields } = await deps.send({ id: idOf(kept.report), report: kept.report }, closing.signal);
       if (status === 200) {
-        last.saved = true;
+        kept.saved = true;
         return ended(finished ? "saved" : "unfinished", { why: finished ? null : why, status, ...counts });
       }
       if (status === 423) return ended("locked", { status, ...counts });
@@ -211,14 +228,20 @@ export function createResearcher(deps: ResearchDeps): Researcher {
       if (job !== null) return { content: busyWords, isError: true };
       countsRead ??= (deps.counts?.read() ?? Promise.resolve(null)).then(
         (count) => {
+          if (count === "unreadable") return false;
           if (count !== null && day === "") {
-            day = count.day;
+            day = count.day > today() ? today() : count.day;
             asked = count.asked;
           }
+          return true;
         },
-        () => {},
+        () => false,
       );
-      await countsRead;
+      if (!(await countsRead)) {
+        countsRead = undefined;
+        deps.note?.("research: not started, the day's count file couldn't be read");
+        return { content: countUnreadableWords, isError: true };
+      }
       if (job !== null) return { content: busyWords, isError: true };
       const now = today();
       if (now !== day) {
@@ -247,8 +270,9 @@ export function createResearcher(deps: ResearchDeps): Researcher {
     },
     findings() {
       if (job !== null) return { say: `I'm still on it: ${Math.max(1, Math.round((deps.now() - startedAt) / 60_000))} minute${Math.round((deps.now() - startedAt) / 60_000) <= 1 ? "" : "s"} in so far. I'll ping your phone when it's done.` };
-      if (last === null) return { say: "I haven't finished any research since I started." };
-      return { say: spokenAnswer(last.report), ...(last.saved ? {} : { note: "the report isn't on the phone: it couldn't be saved at the hub" }) };
+      if (last === null) return { say: left ?? noFindings };
+      const answer = spokenAnswer(last.report);
+      return { say: left === null ? answer : `${left} ${olderFindings} ${answer}`, ...(last.saved ? {} : { note: "the report isn't on the phone: it couldn't be saved at the hub" }) };
     },
     running: () => job !== null,
     settled: () => job ?? Promise.resolve(null),
@@ -284,13 +308,19 @@ export const researchCountFile = fileURLToPath(new URL("../data/research-count.j
 export function researchCountsIn(file = researchCountFile): ResearchCounts {
   return {
     async read() {
+      let text: string;
       try {
-        const count: unknown = JSON.parse(await readFile(file, "utf8"));
-        if (count === null || typeof count !== "object") return null;
+        text = await readFile(file, "utf8");
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : "unreadable";
+      }
+      try {
+        const count: unknown = JSON.parse(text);
+        if (count === null || typeof count !== "object") return "unreadable";
         const { day, asked } = count as Record<string, unknown>;
-        return typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof asked === "number" && Number.isInteger(asked) && asked >= 0 && asked <= 1000 ? { day, asked } : null;
+        return typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof asked === "number" && Number.isSafeInteger(asked) && asked >= 0 ? { day, asked } : "unreadable";
       } catch {
-        return null;
+        return "unreadable";
       }
     },
     async save(count) {

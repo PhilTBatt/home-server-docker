@@ -52,6 +52,7 @@ import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
+import type { ResearchWord } from "./research-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
@@ -362,6 +363,7 @@ export type ChatDeps = {
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pins?: PinWords;
+  research?: { wordIn(text: string): ResearchWord | null; act(word: ResearchWord, signal: AbortSignal): Promise<CodeWordReply> };
   dayOff?: DayOffAct;
   looking?: Looking;
   routines?: RoutineList;
@@ -372,7 +374,7 @@ export type ChatDeps = {
   wallWords?: WallWords;
   voiceMore?: { options(): MoreOptions; actions: VoiceMoreActions };
   web?: WebDeps;
-  philSaid?: (text: string | null) => void;
+  philSaid?: (text: string | null, ended?: true) => void;
   trains?: TrainNews;
   questions?: BrainQuestions;
   teach?: Teach;
@@ -1076,7 +1078,7 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
   else if (own !== null) state.lastHeard = "none";
   const outcome = await reply(deps, message, state, heard, covered, madeUp).finally(() => {
     deps.web?.tool?.block();
-    deps.philSaid?.(null);
+    deps.philSaid?.(null, true);
     deps.circuits?.spoke(false);
   });
   sounds(state, state.speech);
@@ -1725,6 +1727,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.tvs(tvWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const researchWord = state.questions === null && deps.research !== undefined ? deps.research.wordIn(sent.heard.text) : null;
+  if (researchWord !== null && deps.research !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.research.act(researchWord, deps.closing ?? new AbortController().signal), "skip");
     return "go";
   }
   const pinWord = state.questions === null && deps.pins !== undefined ? deps.pins.wordIn(sent.heard.text) : null;
@@ -2824,6 +2834,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (cantWord === "clear") return { does: "clear the can't-do list" };
   const tv = deps.tvs === undefined ? null : tvWordIn(text);
   if (tv !== null) return { does: tvDoes(tv) };
+  if (deps.research !== undefined && deps.research.wordIn(text) !== null) return { does: "tell you what the research found" };
   const pin = deps.pins === undefined ? null : deps.pins.wordIn(text);
   if (pin !== null) return { does: pinDoes(pin) };
   const that = deps.that === undefined ? null : deps.that.wordIn(text);
@@ -3157,7 +3168,7 @@ async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord
       state.journal = state.journal.slice(0, -1);
       deps.write(`  (${undoClaudeNote})\n`);
       state.madeUp = true;
-      const going = await ask(deps, state, undoQuestion(last), heard);
+      const going = await ask(deps, state, undoQuestion(last), heard, null);
       return going === "stop" ? "stop" : "go";
     }
     state.undoing = true;
@@ -3417,6 +3428,7 @@ async function startQuestions(deps: ChatDeps, state: ChatState, voice: boolean):
   }
   deps.write(`  (${lookingNote})\n`);
   (deps.web?.tool ?? deps.outside)?.block();
+  deps.philSaid?.(null);
   const timer = withPausableTimeout(
     deps.session.ask(findInstruction(londonStamp(deps.questions.now?.() ?? new Date()).slice(0, 10)), {
       tool: (name, input) => {
@@ -3490,6 +3502,7 @@ async function startLesson(deps: ChatDeps, state: ChatState, voice: boolean): Pr
     return "go";
   }
   (deps.web?.tool ?? deps.outside)?.block();
+  deps.philSaid?.(null);
   const timer = withPausableTimeout(
     deps.session.ask(lessonInstruction(patch), {
       tool: (name, input) => {
@@ -3790,7 +3803,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         current.write(`  (${current.questions !== undefined ? questionsCommandNote(talking !== null) : talking === null ? commandNote : talkCommandNote})\n`);
       } else if (rating !== undefined) {
         current.write(`  (${await rateLast(current, rating)})\n`);
-      } else if ((await ask(current, state, await improveOr(current, state, correctedOr(current, state, missedOr(current, state, message))))) === "stop") {
+      } else if ((await ask(current, state, await improveOr(current, state, correctedOr(current, state, missedOr(current, state, message))), undefined, message)) === "stop") {
         break;
       } else {
         spoke(current, state);

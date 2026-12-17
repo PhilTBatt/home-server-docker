@@ -79,6 +79,10 @@ import { createPageMode, draftFromHub, pageListenMs, replaceOnHub, type PageMode
 import { glowState } from "./glow-state.js";
 import { betterPages, claudePageHelper, pagesLine, pagesProblem } from "./wall-page-claude.js";
 import { pageServer } from "./wall-page-sdk.js";
+import { createResearcher, researchCountsIn, reportToHub, researchStartLine, withResearchLine, withResearchTool, type Researcher } from "./research.js";
+import { claudeResearchHelper, researchProblem } from "./research-claude.js";
+import { researchServer } from "./research-sdk.js";
+import { researchWordIn } from "./research-words.js";
 import { pricesPerMTok } from "./prices.js";
 import { notesFound, notesLine, readSessionNotes } from "./session-notes.js";
 import { startTalk } from "./talk.js";
@@ -126,6 +130,8 @@ let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
 let soundsRelay: SoundsRelay | undefined;
 let pageMaker: PageMaker | undefined;
+let researcher: Researcher | undefined;
+let researchOutsideNow: () => boolean = () => true;
 let pageMode: PageMode | undefined;
 lines.on("close", () => closing.abort());
 lines.on("SIGINT", () => {
@@ -201,6 +207,8 @@ try {
   const pagesOn = config.pages === true && pagesWhy === null;
   const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn, pagesOn && better) : null;
   pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
+  const researchWhy = config.research === true ? await researchProblem() : null;
+  researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
@@ -246,6 +254,9 @@ try {
     const afterOutside = config.webAfterOutside === undefined ? undefined : { afterOutside: config.webAfterOutside, startOutside: setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0) };
     const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal, ...afterOutside, ...(guest || betterLookUps === undefined ? {} : { better: betterLookUps }) }) : undefined;
     const pagesOutside = lookUpTool === undefined && afterOutside !== undefined && !guest && pageMaker?.web === true ? createOutsideWatch(afterOutside) : undefined;
+    const resumedWithHistory = setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0);
+    const researchOutside = researcher !== undefined && !guest && lookUpTool === undefined && pagesOutside === undefined ? createOutsideWatch({ afterOutside: "block", startOutside: resumedWithHistory }) : undefined;
+    researchOutsideNow = () => resumedWithHistory || ((lookUpTool ?? pagesOutside ?? researchOutside)?.seen() ?? true);
     const outsideText = lookUpTool ?? pagesOutside;
     const pageGate = afterOutside === undefined ? undefined : outsideText?.page;
     const chat =
@@ -257,7 +268,7 @@ try {
             maxTokens: apiMaxTokens,
             timeoutMs: questionTimeoutMs,
             now,
-            tools: withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate),
+            tools: withResearchTool(withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate), guest ? undefined : researcher),
             thinkingHistory: config.thinkingHistory,
             ...(config.effort === undefined ? {} : { effort: config.effort }),
             ...(config.skipThinking === true ? { skipThinking: true } : {}),
@@ -265,7 +276,7 @@ try {
             history: setup.history,
             save: setup.save,
           })
-        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
+        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
     session = chat;
     const log = config.log
       ? startAnswerLog(
@@ -291,7 +302,7 @@ try {
       rate: log?.rate,
       recordNewChat: log?.newChat,
       recordSpeech: log?.speech,
-      outside: pagesOutside,
+      outside: pagesOutside ?? researchOutside,
       web:
         webHelper === undefined
           ? undefined
@@ -306,12 +317,13 @@ try {
       lengthNote: hints.newLengthNote(),
       knownSize: setup.knownSize,
       rememberSize: setup.rememberSize,
-      factsChange: withPageLine(withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch), guest ? undefined : pageMaker),
+      factsChange: withResearchLine(withPageLine(withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch), guest ? undefined : pageMaker), guest ? undefined : researcher),
       philSaid: guest
         ? undefined
-        : (text: string | null) => {
+        : (text: string | null, ended?: true) => {
             pageMaker?.said(text);
             lookUpTool?.said(text);
+            researcher?.said(text, ended);
           },
     };
   };
@@ -326,6 +338,7 @@ try {
   if (config.intro) process.stdout.write(`${introLine(intro)}\n`);
   if (config.canvas === true) process.stdout.write(`${wallRulesLine(wallRules)}\n`);
   if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb, config.foundOnly === true, better)}\n`);
+  if (config.research === true) process.stdout.write(`${researchStartLine(researchWhy, config.foundOnly === true)}\n`);
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);
@@ -468,6 +481,7 @@ try {
     ...(config.wakeWhy === true ? { wakeWhy: wakeDoor(config.ears, config.earsToken) } : {}),
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
+    research: researcher === undefined ? undefined : { wordIn: researchWordIn, act: async () => (researcher as Researcher).findings() },
     pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
     that: config.that === true ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,
     lists: config.lists === true ? listsWords({ token: config.hubToken }) : undefined,
@@ -504,6 +518,7 @@ try {
   soundsRelay?.close();
   pageMode?.close();
   pageMaker?.close();
+  researcher?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

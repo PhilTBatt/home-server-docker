@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { ResearchHelper, ResearchRun } from "./research-claude.js";
 import { noResearchNumbers } from "./research-claude.js";
 import type { Report } from "./research-form.js";
-import { busyWords, capWords, createResearcher, endedNote, researchCountsIn, guestWords, hiddenInQuestion, idOf, lockedWords, markupInQuestion, noQuestion, notAsked, outsideWords, questionTooLong, researchAsked, researchLine, researchPerDay, researchToolDefinition, researchToolName, researchWithinMs, secretInQuestion, startedWords, withResearchLine, withResearchTool, type ReportSend } from "./research.js";
+import { busyWords, capWords, countUnreadableWords, createResearcher, endedNote, researchCountsIn, guestWords, hiddenInQuestion, idOf, lockedFindings, lockedWords, markupInQuestion, noFindings, noQuestion, notAsked, olderFindings, outsideWords, withheldFindings, questionTooLong, researchAsked, researchLine, researchPerDay, researchToolDefinition, researchToolName, researchWithinMs, secretInQuestion, startedWords, withResearchLine, withResearchTool, type ReportSend } from "./research.js";
 
 const secret = "sk-ant-oat01-FAKE-0000000000000000000000";
 
@@ -224,13 +224,51 @@ test("a lockdown while it runs stops it and saves nothing; guest mode by the end
   assert.deepEqual(late.sent, []);
 });
 
+test("after a run that was stopped or kept back, what did you find says so, and that any report it reads is from an earlier one", { timeout: 10_000 }, async () => {
+  const state = { shut: false, stop: false };
+  const helper: ResearchHelper = (_prompt, signal) => (state.stop ? new Promise((resolve) => signal.addEventListener("abort", () => resolve(ran(null, { failed: "stopped", note: "So far the K50" })))) : Promise.resolve(ran(JSON.stringify(report()))));
+  const fresh = rig(helper, { shut: () => state.shut });
+  assert.equal(fresh.researcher.findings().say, noFindings);
+  state.stop = true;
+  fresh.researcher.said(asking);
+  await fresh.researcher.run({ question: "Best TV" });
+  state.shut = true;
+  assert.equal((await fresh.researcher.settled())?.outcome, "locked");
+  assert.equal(fresh.researcher.findings().say, lockedFindings, "with nothing before it, it only says it was stopped");
+  state.shut = false;
+  state.stop = false;
+  fresh.researcher.said(asking);
+  await fresh.researcher.run({ question: "Best TV" });
+  assert.equal((await fresh.researcher.settled())?.outcome, "saved");
+  const answer = "From what it read on the web, sure: The Lumora Q50. The full report's on your phone.";
+  assert.equal(fresh.researcher.findings().say, answer);
+  state.stop = true;
+  fresh.researcher.said(asking);
+  await fresh.researcher.run({ question: "Best soundbar" });
+  state.shut = true;
+  assert.equal((await fresh.researcher.settled())?.outcome, "locked");
+  assert.equal(fresh.researcher.findings().say, `${lockedFindings} ${olderFindings} ${answer}`);
+  assert.match(fresh.researcher.findings().say, /^That one was stopped by the lockdown before it found anything\. The last report I have is from an earlier one\. From what it read/);
+  assert.ok(!fresh.researcher.findings().say.includes("K50"), "nothing of the stopped run is read out");
+  const leaky = { key: false };
+  const both = rig(async () => ran(JSON.stringify(report(leaky.key ? { why: `Key ${secret}` } : {}))));
+  both.researcher.said(asking);
+  await both.researcher.run({ question: "Best TV" });
+  await both.researcher.settled();
+  leaky.key = true;
+  both.researcher.said(asking);
+  await both.researcher.run({ question: "Best soundbar" });
+  assert.equal((await both.researcher.settled())?.outcome, "not saved");
+  assert.equal(both.researcher.findings().say, `${withheldFindings} ${olderFindings} ${answer}`);
+});
+
 test("a report holding one of his keys is never sent, and with pages off at the hub what did you find still answers", { timeout: 10_000 }, async () => {
   const leaky = rig(answering(JSON.stringify(report({ why: `Key ${secret}` }))));
   leaky.researcher.said(asking);
   await leaky.researcher.run({ question: "Best TV" });
   assert.equal((await leaky.researcher.settled())?.outcome, "not saved");
   assert.deepEqual(leaky.sent, []);
-  assert.equal(leaky.researcher.findings().say, "I haven't finished any research since I started.");
+  assert.equal(leaky.researcher.findings().say, withheldFindings, "it says the latest report was kept back, not that there's never been one");
   const off = rig(answering(JSON.stringify(report())), { status: 404 });
   off.researcher.said(asking);
   await off.researcher.run({ question: "Best TV" });
@@ -290,4 +328,42 @@ test("the day's count is kept in a file, so a restart doesn't give five more", {
   tomorrow.said(asking);
   assert.equal((await tomorrow.run({ question: "Best TV" })).content, startedWords, "a new day starts again");
   await tomorrow.settled();
+});
+
+test("a count file that's there but can't be read (damaged, cut short, a bad number) starts nothing, says so in its own words, and is read again next time; a future day counts as today", { timeout: 10_000 }, async () => {
+  const { mkdtemp, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const folder = await mkdtemp(join(tmpdir(), "research-count-"));
+  const helper: ResearchHelper = async () => ran(JSON.stringify(report()));
+  const file = join(folder, "research-count.json");
+  for (const text of ['{"day":"2026-12-16","asked":-1}', '{"day":"2026-12-16","asked":5.5}', '{"day":"2026-12-16","as', '[]', '{"day":"16/12/2026","asked":0}', '{"day":"2026-12-16","asked":"0"}']) {
+    await writeFile(file, text);
+    const researcher = rig(helper, { counts: researchCountsIn(file), perDay: 2, today: () => new Date("2026-12-16T12:00:00Z") }).researcher;
+    researcher.said(asking);
+    assert.equal((await researcher.run({ question: "Best TV" })).content, countUnreadableWords, text);
+  }
+  const mended = rig(helper, { counts: researchCountsIn(file), perDay: 2, today: () => new Date("2026-12-16T12:00:00Z") }).researcher;
+  mended.said(asking);
+  assert.equal((await mended.run({ question: "Best TV" })).content, countUnreadableWords);
+  await writeFile(file, '{"day":"2026-12-16","asked":1}');
+  mended.said(asking);
+  assert.equal((await mended.run({ question: "Best TV" })).content, startedWords, "mended without a restart");
+  await mended.settled();
+  mended.said(asking);
+  assert.equal((await mended.run({ question: "Best TV" })).content, capWords, "and it counted the one already started");
+  await writeFile(file, '{"day":"2027-01-09","asked":2}');
+  const ahead = rig(helper, { counts: researchCountsIn(file), perDay: 2, today: () => new Date("2026-12-16T12:00:00Z") }).researcher;
+  ahead.said(asking);
+  assert.equal((await ahead.run({ question: "Best TV" })).content, capWords, "a future day's count stands for today, not a fresh five");
+  const big = join(folder, "big.json");
+  await writeFile(big, '{"day":"2026-12-16","asked":1001}');
+  assert.deepEqual(await researchCountsIn(big).read(), { day: "2026-12-16", asked: 1001 });
+  assert.equal(await researchCountsIn(join(folder, "none.json")).read(), null, "no file yet is a fresh start");
+  const yesterday = join(folder, "yesterday.json");
+  await writeFile(yesterday, '{"day":"2026-12-15","asked":5}');
+  const next = rig(helper, { counts: researchCountsIn(yesterday), perDay: 2, today: () => new Date("2026-12-16T12:00:00Z") }).researcher;
+  next.said(asking);
+  assert.equal((await next.run({ question: "Best TV" })).content, startedWords, "yesterday's count doesn't carry over");
+  await next.settled();
 });

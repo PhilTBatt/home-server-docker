@@ -4,6 +4,7 @@ import { backWords, upLevelWords, codeWordIn, dateWords, explainWords, foundWord
 import { goOnWords, nextWords, pauseWords, previousWords, stayWords, stopWords as showStopWords, type ShowControl } from "./show-words.js";
 import { fasterWords, letGoWords, loopWords, pinWordIn, slowerWords, type PinWord } from "./pin-words.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
+import { findingsWords, researchWordIn, type ResearchWord } from "./research-words.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
@@ -98,6 +99,7 @@ export const matchers = {
   journalWordIn: { run: (said) => journalWordIn(said), kinds: { what: true, undo: true } satisfies Record<JournalWord["kind"], boolean> },
   cantDoWordIn: { run: (said) => named(cantDoWordIn(said)), kinds: { list: true, clear: true, improve: false } satisfies Record<CantDoWord, boolean> },
   tvWordIn: { run: (said) => tvWordIn(said), kinds: { power: true, open: true } satisfies Record<TvWord["kind"], boolean> },
+  "research.wordIn": { run: (said) => researchWordIn(said), kinds: { findings: true } satisfies Record<ResearchWord["kind"], boolean> },
   "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
   snoozeWordOf: { run: (said) => { const word = snoozeWordIn(said); return word === null ? null : { kind: word.minutes === null ? "not now" : "again in" }; }, kinds: { "not now": true, "again in": true } },
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
@@ -178,6 +180,7 @@ export const phrases: readonly Phrase[] = [
   { id: "cant-do-clear", matcher: "cantDoWordIn", kind: "clear", does: "empty the can't-do list (only your voice)", says: clearWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_CANT_DO"] },
   { id: "tv-power", matcher: "tvWordIn", kind: "power", does: "switch a TV on or off", says: ["turn on the bedroom tv", "switch the spare room tv off", "put the bedroom tv to sleep"], parts: "turn the [TV's name] TV on or off", phone: "asks first", typed: "to Claude", switches: ["JARVIS_TVS"], hub: ["PROJECTOR", "PROJECTOR_TVS"] },
   { id: "tv-open", matcher: "tvWordIn", kind: "open", does: "open the hub's wall on a TV", says: ["open the hub on the bedroom tv", "put the wall on the projector"], parts: "open the hub on [the projector or a TV's name]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_TVS"], hub: ["PROJECTOR", "PROJECTOR_OPEN_HUB"] },
+  { id: "research-findings", matcher: "research.wordIn", kind: "findings", does: "tell you what the research he's doing found, or that it's still going", says: findingsWords.slice(0, 3), phone: "asks first", typed: "to Claude", switches: ["JARVIS_RESEARCH"] },
   { id: "keep-up", matcher: "pins.wordIn", kind: "keep", does: "keep the page up instead of going back after two minutes", says: ["keep this up", "pin it", "don't go back", "keep the weather up"], parts: "keep [this, or a page's name] up", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
   { id: "keep-up-for", matcher: "pins.wordIn", kind: "for", does: "keep a page up for a while", says: ["keep this up for an hour", "keep the weather up for 20 minutes"], parts: "keep [this, or a page's name] up for [a minute to 12 hours]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
   { id: "keep-trains-up", matcher: "pins.wordIn", kind: "leave", does: "keep the trains up until it's time to leave", says: ["keep the trains up until i leave", "show me the trains till i have to go"], parts: "keep the trains up until I leave", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },

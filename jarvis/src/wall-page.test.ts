@@ -106,9 +106,9 @@ test("make_wall_page is his only with the switch on: one in-process server and o
 });
 
 test("a guest chat never gets the tool, its server or its line, and he reads the rules with it only while pages can work", () => {
-  assert.match(jarvisSource, /tools: withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage, pageGate\),/);
+  assert.match(jarvisSource, /tools: withResearchTool\(withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage, pageGate\), guest \? undefined : researcher\),/);
   assert.match(jarvisSource, /pages: guest \|\| pageMaker === undefined \? undefined : pageServer\(pageMaker, recordPage, pageGate\)/);
-  assert.match(jarvisSource, /factsChange: withPageLine\(.*, guest \? undefined : pageMaker\),/);
+  assert.match(jarvisSource, /factsChange: withResearchLine\(withPageLine\(.*, guest \? undefined : pageMaker\), guest \? undefined : researcher\),/);
   assert.match(jarvisSource, /const pagesOn = config\.pages === true && pagesWhy === null;/);
   assert.match(jarvisSource, /const wallRules = config\.canvas === true \? rulesFor\(await readWallRules\(\), pagesOn, pagesOn && better\) : null;/);
   assert.match(jarvisSource, /pageMaker = pagesOn && config\.hubToken !== null && config\.webToken !== null \? createPageMaker\(/);

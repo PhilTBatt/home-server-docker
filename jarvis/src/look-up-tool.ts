@@ -3,6 +3,7 @@ import type { ToolDefinition } from "./direct.js";
 import { answerMarginMs, betterLookUpWithinMs, hiddenCharacters, lookUp, lookUpWithinMs, questionCap, type Helper, type LookedUp, type Watching } from "./look-up.js";
 import { askedForBetter, betterAsked, pageToolName, qualities, qualityOf, sdkPageTool, type Quality } from "./wall-page.js";
 import { briefShown, shownStart } from "./hub-tools.js";
+import { researchToolName, sdkResearchTool } from "./research.js";
 
 export const lookUpToolName = "look_up";
 export const webServerName = "web";
@@ -41,7 +42,7 @@ export function pageAfterOutsideTooLong(length: number): string {
 export const brainToolNames = ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files"];
 
 export function bringsOutsideText(name: string): boolean {
-  return !isLookUpTool(name) && name !== pageToolName && name !== sdkPageTool && !brainToolNames.includes(name);
+  return !isLookUpTool(name) && name !== pageToolName && name !== sdkPageTool && name !== researchToolName && name !== sdkResearchTool && !brainToolNames.includes(name);
 }
 
 export function tooLong(length: number): string {
@@ -50,7 +51,7 @@ export function tooLong(length: number): string {
 
 export type OutsideCounts = { asked: number; yes: number; refused: number };
 
-export type LookUpTool = { better: boolean; said(text: string | null): void; startsBetter(input: unknown): boolean; timeLeftWith(left: () => number): void; run(input: unknown): Promise<ToolOutcome>; allow(watch?: () => Watching): void; block(): void; stop(): void; saw(): void; askWith(yes: (question: string, better?: boolean) => Promise<boolean>): void; askPageWith(yes: (brief: string, better?: boolean) => Promise<boolean>): void; page(brief: string, better?: boolean): Promise<string | null>; outsideCounts(): OutsideCounts };
+export type LookUpTool = { seen(): boolean; better: boolean; said(text: string | null): void; startsBetter(input: unknown): boolean; timeLeftWith(left: () => number): void; run(input: unknown): Promise<ToolOutcome>; allow(watch?: () => Watching): void; block(): void; stop(): void; saw(): void; askWith(yes: (question: string, better?: boolean) => Promise<boolean>): void; askPageWith(yes: (brief: string, better?: boolean) => Promise<boolean>): void; page(brief: string, better?: boolean): Promise<string | null>; outsideCounts(): OutsideCounts };
 
 export type BetterLookUps = { helper: Helper; models: Record<Quality, string>; withinMs?: number };
 
@@ -65,7 +66,7 @@ export function questionIn(input: unknown): string | null {
   return typeof question === "string" ? question.replace(/\s+/g, " ").trim() : null;
 }
 
-export type OutsideWatch = { allow(): void; block(): void; saw(): void; askWith(yes: (question: string, better?: boolean) => Promise<boolean>): void; askPageWith(yes: (brief: string, better?: boolean) => Promise<boolean>): void; page(brief: string, better?: boolean): Promise<string | null>; checks(): boolean; lookUp(question: string, better?: boolean): Promise<string | null>; outsideCounts(): OutsideCounts };
+export type OutsideWatch = { seen(): boolean; allow(): void; block(): void; saw(): void; askWith(yes: (question: string, better?: boolean) => Promise<boolean>): void; askPageWith(yes: (brief: string, better?: boolean) => Promise<boolean>): void; page(brief: string, better?: boolean): Promise<string | null>; checks(): boolean; lookUp(question: string, better?: boolean): Promise<string | null>; outsideCounts(): OutsideCounts };
 
 export type OutsideWatchDeps = Pick<LookUpToolDeps, "afterOutside" | "startOutside">;
 
@@ -77,6 +78,7 @@ export function createOutsideWatch(deps: OutsideWatchDeps): OutsideWatch {
   let counts: OutsideCounts = { asked: 0, yes: 0, refused: 0 };
   const after = deps.afterOutside ?? "off";
   return {
+    seen: () => outside,
     allow() {
       asker = undefined;
       pageAsker = undefined;
@@ -162,6 +164,7 @@ export function createLookUpTool(deps: LookUpToolDeps): LookUpTool {
   const chosen = (input: unknown) => qualityOf(input, deps.better !== undefined, wrongLookUpQuality);
   const betterMs = () => betterLookUpMs(answerLeft?.() ?? null, deps.better?.withinMs);
   return {
+    seen: () => outsideText.seen(),
     better: deps.better !== undefined,
     said(text) {
       own = text;

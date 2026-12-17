@@ -112,6 +112,7 @@ export function switchesOf(config: Config): Switches {
     JARVIS_LISTS: onOff(config.lists === true),
     JARVIS_PAGE_REVIEW: onOff(config.pageReview === true),
     JARVIS_LOCKDOWN: onOff(config.lockdown === true),
+    JARVIS_RESEARCH: onOff(config.research === true),
     JARVIS_DECKBUILDER: onOff(config.deckbuilder === true),
     JARVIS_LOG: onOff(config.log),
     JARVIS_ENGINE: config.engine,
