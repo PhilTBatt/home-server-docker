@@ -97,7 +97,7 @@ test("ids are short and unique, every switch is one Jarvis reads, and every hub 
 
 test("with everything on, the list fits what the hub takes", () => {
   const most = (name: string) => Number(new RegExp(`export const ${name} = (\\d+);`).exec(hubPhrases)?.[1]);
-  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], "on"]));
+  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"]));
   const shown = phrasesNow(all);
   assert.equal(shown.length, phrases.length);
   assert.ok(shown.length <= most("mostPhrases"));
@@ -109,28 +109,32 @@ test("with everything on, the list fits what the hub takes", () => {
   assert.ok(JSON.stringify({ phrases: shown }).length < 128 * 1024);
 });
 
-test("only entries whose switches are on are listed, with the room only with ears on and the phone only with its switches on", () => {
-  assert.deepEqual(phrasesNow({}), []);
-  const room = phrasesNow({ JARVIS_EARS: "wake", JARVIS_CLOCK: "on" });
-  assert.deepEqual(room.map((view) => view.id).sort(), ["date", "never-mind", "stop-listening", "time"]);
+test("only entries whose switches are on are listed, with the room only with ears on and the phone only with the phone on", () => {
+  const ids = (switches: Record<string, string>) => phrasesNow(switches).map((view) => view.id);
+  const always = ["whats-new", "quieter", "misheard", "say-again", "why", "what-changed", "undo", "cant-do-list", "not-now", "time", "date", "never-mind", "stop-listening"];
+  const room = phrasesNow({ JARVIS_EARS: "wake" });
+  assert.deepEqual(always.filter((id) => !room.some((view) => view.id === id)), [], "what needs nothing else is always there");
   assert.ok(room.every((view) => view.room && view.phone === null));
-  const typedOnly = phrasesNow({ JARVIS_MISSED: "on", JARVIS_CLOCK: "on" });
-  assert.deepEqual(typedOnly.map((view) => [view.id, view.room, view.typed]), [["what-did-i-miss", false, "his code"]], "without ears, only what his code takes typed");
-  const phone = phrasesNow({ JARVIS_EARS: "push", JARVIS_PHONE: "on", JARVIS_PHONE_WORDS: "on", JARVIS_HUB_TOOLS: "on", JARVIS_WEB: "ask" });
+  assert.ok(room.every((view) => view.switches.length === 0 || view.switches.join() === "JARVIS_EARS"), "and nothing that needs the hub");
+  for (const id of ["wake-what", "wake-heard", "not-me"]) assert.deepEqual([ids({ JARVIS_EARS: "wake" }).includes(id), ids({ JARVIS_EARS: "push" }).includes(id)], [true, false], `${id} is about the wake word`);
+  for (const id of ["trains", "that-phone", "two-at-once", "what-can-i-say", "looking-at"]) assert.deepEqual([ids({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }).includes(id), ids({ JARVIS_EARS: "wake" }).includes(id)], [true, false], `${id} needs the hub`);
+  const typedOnly = phrasesNow({});
+  assert.ok(typedOnly.some((view) => view.id === "what-did-i-miss") && !typedOnly.some((view) => view.id === "time"), "without ears or the phone, only what his code takes typed");
+  assert.ok(typedOnly.every((view) => !view.room && view.phone === null && view.typed === "his code"));
+  const phone = phrasesNow({ JARVIS_EARS: "push", JARVIS_PHONE: "on", JARVIS_HUB_TOOLS: "on", JARVIS_WEB: "ask" });
   assert.equal(phone.find((view) => view.id === "trains")?.phone, "asks first");
   assert.equal(phone.find((view) => view.id === "find-phone")?.phone, "says why");
   assert.equal(phone.find((view) => view.id === "look-up")?.phone, "to Claude");
-  const noWords = phrasesNow({ JARVIS_EARS: "push", JARVIS_PHONE: "on", JARVIS_HUB_TOOLS: "on" });
-  assert.equal(noWords.find((view) => view.id === "trains")?.phone, null, "code words from the phone need JARVIS_PHONE_WORDS");
+  assert.equal(phrasesNow({ JARVIS_EARS: "push", JARVIS_HUB_TOOLS: "on" }).find((view) => view.id === "trains")?.phone, null, "code words from the phone need JARVIS_PHONE");
   assert.equal(phrasesNow({ JARVIS_EARS: "wake", JARVIS_WEB: "off" }).some((view) => view.id === "look-up"), false, "a setting of off is off");
 });
 
 test("the spoken answer gives three of the shown ones, the samples first, and says where the full list is", () => {
-  const all = phrasesNow(Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], "on"])));
+  const all = phrasesNow(Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"])));
   const said = phrasesSay(all, true);
   const first = (id: string) => phrases.find((phrase) => phrase.id === id)?.says[0];
   assert.equal(said, `You can say things like "${first(spokenSamples[0])}", "${first(spokenSamples[1])}" or "${first(spokenSamples[2])}". The full list of ${all.length} is on your phone.`);
-  const few = phrasesNow({ JARVIS_EARS: "wake", JARVIS_PHRASES: "on" });
+  const few = phrasesNow({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }).filter((view) => ["never-mind", "stop-listening", "what-can-i-say"].includes(view.id));
   assert.equal(phrasesSay(few, false), `You can say things like "never mind" or "stop listening". ${phrasesFailedSay}`, "never itself");
   assert.equal(phrasesSay([], true), "None of my code words are on right now.");
 });
@@ -168,7 +172,7 @@ test("each move the phone's trackpad and the hub can make is tied to a phrase in
 });
 
 test("with JARVIS_PAGE_MOVES on the list stops saying next and previous only work during a slideshow, and with it off the list is as it was", () => {
-  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], "on"]));
+  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"]));
   const when = (switches: Record<string, string>, id: string) => phrasesNow(switches).find((one) => one.id === id)?.when;
   assert.deepEqual([when(all, "show-next"), when(all, "show-back"), when(all, "show-pause")], [null, null, "while a slideshow is on the wall"]);
   const off = { ...all, JARVIS_PAGE_MOVES: "off" };

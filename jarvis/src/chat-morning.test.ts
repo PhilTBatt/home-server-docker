@@ -387,7 +387,7 @@ test("the morning's notes are shown in the terminal", { timeout: 5_000 }, async 
   await chat.end();
 });
 
-test("with JARVIS_SAID_ALOUD on, what he said out loud goes with Phil's next question, once, with the time, so Claude knows the morning was him", { timeout: 5_000 }, async () => {
+test("what he said out loud goes with Phil's next question, once, with the time, so Claude knows the morning was him", { timeout: 5_000 }, async () => {
   const chat = morningChat({ aloud: true });
   await settled();
   await chat.morning("speaking", 0);
@@ -421,7 +421,7 @@ test("a code word goes with what Phil said, so Claude sees both sides", { timeou
   await chat.end();
 });
 
-test("with JARVIS_SAID_ALOUD off, nothing is added", { timeout: 5_000 }, async () => {
+test("in a chat that doesn't keep what he said out loud, nothing is added", { timeout: 5_000 }, async () => {
   const chat = morningChat();
   await settled();
   await chat.morning("speaking", 0);
@@ -502,7 +502,7 @@ test("with JARVIS_MORNING_LISTEN set, he listens that long after a morning line,
   await plain.end();
 });
 
-test("with JARVIS_VOLUMES on, his saved level is set at start, his volume words change and save it, and the morning uses its own", { timeout: 5_000 }, async () => {
+test("his saved level is set at start, his volume words change and save it, and the morning uses its own", { timeout: 5_000 }, async () => {
   const volumes = { saved: { ...noVolumes, answers: 60, morning: 40 }, levels: [] as string[] };
   const chat = morningChat({ volumes });
   await settled();
@@ -546,7 +546,7 @@ test("a guest can't change his volumes, in a guest chat or while it's held, and 
   }
 });
 
-test("with JARVIS_SAID_ALOUD on, a reminder's words go to Claude marked as words from outside, since its text may have come from anywhere", { timeout: 5_000 }, async () => {
+test("a reminder's words go to Claude marked as words from outside, since its text may have come from anywhere", { timeout: 5_000 }, async () => {
   const chat = morningChat({ aloud: true, due: [{ id: "a1", text: "Bins out", at: "2026-11-30T06:45:00Z", late: false, urgent: false }] });
   await settled();
   await chat.remind();
@@ -556,7 +556,7 @@ test("with JARVIS_SAID_ALOUD on, a reminder's words go to Claude marked as words
   await chat.end();
 });
 
-test("with JARVIS_MISSED on, \"what did I miss?\" asks Claude with when he last spoke and what was said out loud since", { timeout: 5_000 }, async () => {
+test("\"what did I miss?\" asks Claude with when he last spoke and what was said out loud since", { timeout: 5_000 }, async () => {
   const chat = morningChat({ missed: true, aloud: true });
   await settled();
   await chat.morning("speaking", 0);
@@ -643,7 +643,7 @@ test("the offer of the rest goes once he asks something else, or after two minut
   await late.end();
 });
 
-test("with JARVIS_PHRASES on, \"what can I say?\" said out loud is answered by his code, never Claude, and refused in guest mode", { timeout: 5_000 }, async () => {
+test("\"what can I say?\" said out loud is answered by his code, never Claude, and refused in guest mode", { timeout: 5_000 }, async () => {
   const chat = morningChat({ phrases: "You can say things like \"what time is it\". The full list of 3 is on your phone.", modes: true });
   await settled();
   await chat.say("Hey Jarvis, what can I say?");
@@ -661,7 +661,7 @@ test("with JARVIS_PHRASES on, \"what can I say?\" said out loud is answered by h
   await off.end();
 });
 
-test("with JARVIS_CANT_DO on, an answer that says he can't is kept with what was asked, read back by his code, and cleared by Phil", { timeout: 5_000 }, async () => {
+test("an answer that says he can't is kept with what was asked, read back by his code, and cleared by Phil", { timeout: 5_000 }, async () => {
   const kept: CantDo[] = [];
   const chat = morningChat({ cantDo: kept, reply: "I can't stop it from here. That may be the hub's morning." });
   await settled();
@@ -696,7 +696,7 @@ test("nothing goes on the can't-do list in guest mode", { timeout: 5_000 }, asyn
   await chat.end();
 });
 
-test("with JARVIS_SAY_AGAIN on, \"say that again\" repeats the last thing he said, his own line or Claude's answer, without asking Claude", { timeout: 5_000 }, async () => {
+test("\"say that again\" repeats the last thing he said, his own line or Claude's answer, without asking Claude", { timeout: 5_000 }, async () => {
   const chat = morningChat({ sayAgain: true, reply: "The bins go out tonight." });
   await settled();
   await chat.say("Hey Jarvis, say that again");
@@ -717,7 +717,7 @@ test("with JARVIS_SAY_AGAIN on, \"say that again\" repeats the last thing he sai
   await chat.end();
 });
 
-test("with JARVIS_JOURNAL on, he says what he last changed, and \"undo that\" puts his volumes back", { timeout: 5_000 }, async () => {
+test("he says what he last changed, and \"undo that\" puts his volumes back", { timeout: 5_000 }, async () => {
   const volumes = { saved: { ...noVolumes }, levels: [] as string[] };
   const chat = morningChat({ journal: true, volumes });
   await settled();
@@ -889,7 +889,7 @@ test("a correction after a change that can't be put back is asked as it is", { t
   await chat.end();
 });
 
-test("with JARVIS_WHY on, \"why did you say that?\" after something he said by himself gives his code's reason; after a question, it goes to Claude", { timeout: 5_000 }, async () => {
+test("\"why did you say that?\" after something he said by himself gives his code's reason; after a question, it goes to Claude", { timeout: 5_000 }, async () => {
   const chat = morningChat({ why: true });
   await settled();
   await chat.morning("speaking", 0);

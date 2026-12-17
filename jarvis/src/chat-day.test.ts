@@ -229,7 +229,7 @@ test("gathering that throws still asks, with every part saying it couldn't be re
   await chat.end();
 });
 
-test("with JARVIS_MISSED on, only what his code said since Phil last spoke comes too, so his own question's answer isn't", { timeout: 5_000 }, async () => {
+test("only what his code said since Phil last spoke comes too, so his own question's answer isn't", { timeout: 5_000 }, async () => {
   const chat = dayChat({ missed: true });
   await chat.say("what time is it");
   assert.ok(chat.output().includes("Jarvis: It's 12:00."), chat.output());
@@ -392,7 +392,7 @@ for (const way of ways) {
       await again.chat.end();
     });
 
-    test(`${way}, ${mode}: with JARVIS_SAID_ALOUD on, a reminder he read out counts once its words go to Claude with the next question; his own answer to a code word doesn't`, { timeout: 5_000 }, async () => {
+    test(`${way}, ${mode}: a reminder he read out counts once its words go to Claude with the next question; his own answer to a code word doesn't`, { timeout: 5_000 }, async () => {
       const { watch, chat } = started({ day: "off", aloud: true, due: binsDue() });
       await chat.remind();
       await chat.type("What was that?");
@@ -408,7 +408,7 @@ for (const way of ways) {
       await own.chat.end();
     });
 
-    test(`${way}, ${mode}: with JARVIS_MISSED on, a reminder he read out counts when "what did I miss" or the day summary lists it for Claude, and not when nothing listed came from outside`, { timeout: 5_000 }, async () => {
+    test(`${way}, ${mode}: a reminder he read out counts when "what did I miss" or the day summary lists it for Claude, and not when nothing listed came from outside`, { timeout: 5_000 }, async () => {
       const { watch, chat } = started({ day: "off", missed: true, due: binsDue() });
       await chat.remind();
       await chat.type("What did I miss?");

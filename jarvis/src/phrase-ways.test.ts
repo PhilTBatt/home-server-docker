@@ -7,7 +7,7 @@ import { ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.
 import { phrases } from "./phrases.js";
 
 const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
-const everything = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], "on"]));
+const everything = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"]));
 
 test("every set phrase is in exactly one group, so a new one has to be given a group before it can be used through the tool", () => {
   const listed = Object.values(phraseWays).flat() as string[];

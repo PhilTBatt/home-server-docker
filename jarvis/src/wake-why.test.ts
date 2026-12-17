@@ -2,22 +2,9 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { readConfig } from "./config.js";
 import { wakeDoor, wakeNumbersOf } from "./ears-client.js";
 import { hubDesk, markHeader } from "./phone.js";
-import { switchesOf } from "./switches.js";
 import { heardNothingSay, mostHeardChars, notMeOnlyOnWakeWords, notMeWords, ownWake, sawWake, wakeBefore, wakeHeardSay, wakeHeardWords, wakesKept, wakeWhatSay, wakeWhatWords, wakeWordBefore, wakeWordIn, type Woke } from "./wake-why.js";
-
-const env = { ANTHROPIC_API_KEY: "sk-ant-made-up", JARVIS_LOG: "off", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
-
-test("JARVIS_WAKE_WHY is off unless it's set to on, which needs JARVIS_EARS=wake, and it's one of the switches Jarvis tells the hub", () => {
-  for (const value of [undefined, "", "  ", "off", " off "]) assert.equal(readConfig({ ...env, JARVIS_WAKE_WHY: value }).wakeWhy, undefined, String(value));
-  assert.equal(readConfig({ ...env, JARVIS_WAKE_WHY: " on " }).wakeWhy, true);
-  for (const value of ["yes", "ON", "1"]) assert.throws(() => readConfig({ ...env, JARVIS_WAKE_WHY: value }), { message: `JARVIS_WAKE_WHY must be on or off, not "${value}"` });
-  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: "sk-ant-made-up", JARVIS_LOG: "off", JARVIS_WAKE_WHY: "on" }), /JARVIS_WAKE_WHY is on, but .* needs JARVIS_EARS=wake/);
-  assert.throws(() => readConfig({ ...env, JARVIS_EARS: "push", JARVIS_WAKE_WHY: "on" }), /needs JARVIS_EARS=wake/);
-  assert.deepEqual([switchesOf(readConfig(env)).JARVIS_WAKE_WHY, switchesOf(readConfig({ ...env, JARVIS_WAKE_WHY: "on" })).JARVIS_WAKE_WHY], ["off", "on"]);
-});
 
 test("the three code words are caught whole, with or without Hey Jarvis, and that wasn't me never as a question", () => {
   for (const words of wakeWhatWords) assert.equal(wakeWordIn(`Hey Jarvis, ${words}?`), "what", words);

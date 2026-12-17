@@ -195,8 +195,8 @@ export function withInstantLines(engine: SpeechEngine, options: InstantOptions):
   };
 }
 
-export function instantEngine(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice" | "instantLines">, engine: SpeechEngine, store: () => LineStore = () => lineStore()): SpeechEngine {
-  if (config.instantLines !== true || config.voice === "off") return engine;
+export function instantEngine(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice">, engine: SpeechEngine, store: () => LineStore = () => lineStore()): SpeechEngine {
+  if (config.voice === "off") return engine;
   const piper = config.voice === "piper";
   return withInstantLines(engine, { voice: piper ? config.piperVoice : config.kokoroVoice, speed: piper ? 1 : config.kokoroSpeed, store: store() });
 }

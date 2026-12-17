@@ -9,19 +9,18 @@ import { noVolumes, tellVolumes, type Volumes } from "./volumes.js";
 import { tellHubVolumes, toldOf, volumesNotTakenWhy, volumesOwnTokenWhy, volumesToHub, watchedVolumes, type ToldVolumes } from "./volumes-told.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const withWall = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token-secret", JARVIS_WALL: "on", JARVIS_VOLUMES: "on" };
+const withWall = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token-secret", JARVIS_WALL: "on" };
 
 async function until(done: () => boolean, most = 2_000): Promise<void> {
   for (let waited = 0; !done() && waited < most; waited += 5) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
-test("JARVIS_VOLUMES_SHOWN is off unless on, needs his volumes and the wall's news, and is one of the switches he tells the hub", () => {
+test("JARVIS_VOLUMES_SHOWN is off unless on, needs the wall's news, and is one of the switches he tells the hub", () => {
   assert.equal("volumesShown" in readConfig(withWall), false);
   assert.equal("volumesShown" in readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "off" }), false);
   assert.equal(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" }).volumesShown, true);
   assert.throws(() => readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "yes" }), /JARVIS_VOLUMES_SHOWN must be on or off/);
-  assert.throws(() => readConfig({ ...withWall, JARVIS_VOLUMES: "off", JARVIS_VOLUMES_SHOWN: "on" }), /JARVIS_VOLUMES_SHOWN is on, but it sends his volumes to the hub/);
-  assert.throws(() => readConfig({ ...withWall, JARVIS_WALL: "off", JARVIS_VOLUMES_SHOWN: "on" }), /needs JARVIS_VOLUMES=on and JARVIS_WALL=on too/);
+  assert.throws(() => readConfig({ ...withWall, JARVIS_WALL: "off", JARVIS_VOLUMES_SHOWN: "on" }), /it sends his volumes to the hub .* so it needs JARVIS_WALL=on too/);
   assert.deepEqual([switchesOf(readConfig(withWall)).JARVIS_VOLUMES_SHOWN, switchesOf(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" })).JARVIS_VOLUMES_SHOWN], ["off", "on"]);
   const off = { ...switchesOf(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" })), JARVIS_VOLUMES_SHOWN: "off" };
   assert.deepEqual(switchesOf(readConfig(withWall)), off, "the switch changes nothing else he tells the hub");
@@ -184,7 +183,7 @@ test("the store he's given is watched only with the switch on: every load and ev
   assert.deepEqual(seen.map((one) => one.answers), [70, 60, 50], "what he's playing at now is what's sent, even if it couldn't be written down");
   assert.deepEqual(saved.map((one) => one.answers), [60]);
   const wiring = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.match(wiring, /volumesTeller = config\.volumesShown === true && config\.volumes === true && config\.wall && config\.hubToken !== null \? tellHubVolumes\(\{ send: volumesToHub\(config\.hubToken\), usual: config\.volume, note: noteLine \}\) : undefined;/, "nothing is made, so nothing is sent, unless the switch, his volumes and the wall's news are all on");
+  assert.match(wiring, /volumesTeller = config\.volumesShown === true && config\.wall && config\.hubToken !== null \? tellHubVolumes\(\{ send: volumesToHub\(config\.hubToken\), usual: config\.volume, note: noteLine \}\) : undefined;/, "nothing is made, so nothing is sent, unless the switch, his volumes and the wall's news are all on");
   assert.match(wiring, /store: volumesSeen === undefined \? fileVolumes\(\) : watchedVolumes\(fileVolumes\(\), \(volumes\) => volumesSeen\.now\(volumes\)\),/, "off, his volumes are kept exactly as they were");
   assert.match(wiring, /volumesTeller\?\.close\(\);/);
   assert.equal(wiring.split("volumesToHub(").length - 1, 1);

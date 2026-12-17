@@ -82,9 +82,9 @@ test("a task file is read with its checks in lower case, and anything outside it
 
 test("a side is as-is, or one of the lab's switches with the value Jarvis really has for this run", () => {
   assert.equal(sideFrom(asIs, {}), asIs);
-  assert.equal(sideFrom("JARVIS_LIVE_FACTS=on", { JARVIS_LIVE_FACTS: "on" }), "JARVIS_LIVE_FACTS=on");
-  assert.throws(() => sideFrom("JARVIS_LIVE_FACTS=on", { JARVIS_LIVE_FACTS: "off" }), /isn't on in Jarvis's settings/);
-  assert.throws(() => sideFrom("JARVIS_LIVE_FACTS=On!", { JARVIS_LIVE_FACTS: "On!" }), /lowercase letters/);
+  assert.equal(sideFrom("JARVIS_SESSION_NOTES=on", { JARVIS_SESSION_NOTES: "on" }), "JARVIS_SESSION_NOTES=on");
+  assert.throws(() => sideFrom("JARVIS_SESSION_NOTES=on", { JARVIS_SESSION_NOTES: "off" }), /isn't on in Jarvis's settings/);
+  assert.throws(() => sideFrom("JARVIS_SESSION_NOTES=On!", { JARVIS_SESSION_NOTES: "On!" }), /lowercase letters/);
   for (const risky of ["JARVIS_WEB", "JARVIS_WEB_BY", "JARVIS_HUB_ACTIONS", "JARVIS_EARS", "JARVIS_VOICE", "JARVIS_PHONE", "JARVIS_LOG", "ANTHROPIC_API_KEY", "API_TOKEN"]) {
     assert.equal((labSwitches as readonly string[]).includes(risky), false, risky);
     assert.throws(() => sideFrom(`${risky}=on`, { [risky]: "on" }), /isn't a switch the lab's experiments may change/);
@@ -100,9 +100,9 @@ test("the lab's network is known by the stand-in's name resolving, which it does
 
 test("a run asks each task in turn once the last is logged, counts the checks on what was said, adds up the numbers and ends Jarvis", async () => {
   const run = fake([{ say: "The 07:15 to Example City." }, { say: "You're on Lab Game One, password hunter." }, { say: "You've got this." }]);
-  const summary = await runTrial(readTasks(tasksText), "JARVIS_CLOCK=on", 2, run.deps);
+  const summary = await runTrial(readTasks(tasksText), "JARVIS_DIGEST=on", 2, run.deps);
   assert.deepEqual(run.asked, ["When's the next train?\n", "What am I playing?\n", "Give me a pep talk.\n"]);
-  assert.deepEqual(summary, { v: 1, side: "JARVIS_CLOCK=on", run: 2, asked: 3, answered: 3, failed: 0, timedOut: 0, checksPassed: 3, checks: 4, firstWordsMs: [800, 800, 800], totalMs: [2000, 2000, 2000], inputTokens: 300, outputTokens: 60, toolUses: 3, costUsd: 0.003 });
+  assert.deepEqual(summary, { v: 1, side: "JARVIS_DIGEST=on", run: 2, asked: 3, answered: 3, failed: 0, timedOut: 0, checksPassed: 3, checks: 4, firstWordsMs: [800, 800, 800], totalMs: [2000, 2000, 2000], inputTokens: 300, outputTokens: 60, toolUses: 3, costUsd: 0.003 });
   assert.equal(run.ended(), true);
   assert.equal(run.killed(), false);
   assert.equal(isRunSummary(summary), true);
@@ -135,14 +135,14 @@ function summary(side: string, run: number, totalMs: number[]): RunSummary {
 }
 
 test("runs are compared side by side, with each side's spread, and lines that aren't run results are skipped", () => {
-  const lines = [summary("JARVIS_LIVE_FACTS=off", 1, [2000, 3000, 4000]), summary("JARVIS_LIVE_FACTS=on", 1, [1000, 1000, 1000]), summary("JARVIS_LIVE_FACTS=off", 2, [5000, 5000, 5000]), summary("JARVIS_LIVE_FACTS=on", 2, [1500, 1500, 1500])];
+  const lines = [summary("JARVIS_SESSION_NOTES=off", 1, [2000, 3000, 4000]), summary("JARVIS_SESSION_NOTES=on", 1, [1000, 1000, 1000]), summary("JARVIS_SESSION_NOTES=off", 2, [5000, 5000, 5000]), summary("JARVIS_SESSION_NOTES=on", 2, [1500, 1500, 1500])];
   const text = [...lines.map((line) => JSON.stringify(line)), "Jarvis said hello", JSON.stringify({ ...lines[0], side: "JARVIS_WEB=on; rm" }), JSON.stringify({ ...lines[0], costUsd: -1 })].join("\n");
   const read = readSummaries(text);
   assert.equal(read.runs.length, 4);
   assert.equal(read.skipped, 3);
-  const report = compareRuns("Experiment: JARVIS_LIVE_FACTS <b>", read.runs, read.skipped);
-  assert.match(report, /^# Experiment JARVIS_LIVE_FACTS b\n/);
-  assert.match(report, /\| \| JARVIS_LIVE_FACTS=off \| JARVIS_LIVE_FACTS=on \|/);
+  const report = compareRuns("Experiment: JARVIS_SESSION_NOTES <b>", read.runs, read.skipped);
+  assert.match(report, /^# Experiment JARVIS_SESSION_NOTES b\n/);
+  assert.match(report, /\| \| JARVIS_SESSION_NOTES=off \| JARVIS_SESSION_NOTES=on \|/);
   assert.match(report, /\| Runs \| 2 \| 2 \|/);
   assert.match(report, /\| Questions answered \| 6 of 6 \| 6 of 6 \|/);
   assert.match(report, /\| Checks passed \| 4 of 4 \| 4 of 4 \|/);

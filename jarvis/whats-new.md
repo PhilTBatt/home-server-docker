@@ -13,8 +13,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-16 JARVIS_RESEARCH: Ask me to research something, like the best TV for your room, and I look into it in the background. Your phone pings when the report's ready, and you can ask me, what did you find.
 - 2026-12-17: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.
 - 2026-12-17 JARVIS_HUB_ACTIONS: You don't need my exact words any more. Ask for a mode, your phone, the TV or the trains however you like and I'll work out which one you mean.
-- 2026-12-17 JARVIS_WHATS_NEW: I only tell you what's new when you ask, three things at a time.
-- 2026-12-17 JARVIS_LIVE_FACTS: Ask me what I can do and I'll answer from what's switched on, not from an old list.
+- 2026-12-17: I only tell you what's new when you ask, three things at a time.
+- 2026-12-17: Ask me what I can do and I'll answer from what's switched on, not from an old list.
 
 ## Already told
 
@@ -24,19 +24,19 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-03 JARVIS_WALL_PINS: You can ask me to keep a page up on the wall, for a while or until you leave.
 - 2026-12-03 JARVIS_BINS: I tell you the evening before the bins go out.
 - 2026-12-03 JARVIS_DISRUPTIONS: I give you a heads-up when there's disruption on your commute, with a way round.
-- 2026-12-03 JARVIS_SAID_ALOUD: I know what I've said out loud, the morning and train changes included, so you can ask me about it.
+- 2026-12-03: I know what I've said out loud, the morning and train changes included, so you can ask me about it.
 - 2026-12-03 JARVIS_MORNING: If you say stop during the morning, I go quiet for five minutes, and you can end or snooze the morning in your own words.
 - 2026-12-03 JARVIS_FOLLOW_UP: If you pause after Hey Jarvis while I'm listening for a follow-up, I keep listening for the rest.
-- 2026-12-03 JARVIS_PHONE_WORDS: My code words work from your phone, once you tap Yes.
-- 2026-12-03 JARVIS_VOLUMES: You can change my volumes by voice, the alarm's too, and turn on quiet mode.
-- 2026-12-03 JARVIS_MISSED: You can ask me what you missed.
-- 2026-12-03 JARVIS_CLOSE_LOOP: When I change something, I say what changed and how to undo it.
-- 2026-12-03 JARVIS_WHATS_NEW: You can ask me what's new, and I'll tell you after each update.
-- 2026-12-03 JARVIS_CANT_DO: I keep a list of what I couldn't do. Ask me what I couldn't do, or how I could improve.
-- 2026-12-03 JARVIS_SAY_AGAIN: If you miss what I said, say "say that again".
-- 2026-12-03 JARVIS_JOURNAL: Ask me what I just did, and say undo that to put it back.
-- 2026-12-03 JARVIS_JOURNAL: If I get it wrong, say "no, I meant" and I'll put back what I changed first.
-- 2026-12-03 JARVIS_WHY: When I say something by myself, ask me why and I'll tell you.
+- 2026-12-03 JARVIS_PHONE: My code words work from your phone, once you tap Yes.
+- 2026-12-03: You can change my volumes by voice, the alarm's too, and turn on quiet mode.
+- 2026-12-03: You can ask me what you missed.
+- 2026-12-03: When I change something, I say what changed and how to undo it.
+- 2026-12-03: You can ask me what's new, and I'll tell you after each update.
+- 2026-12-03: I keep a list of what I couldn't do. Ask me what I couldn't do, or how I could improve.
+- 2026-12-03: If you miss what I said, say "say that again".
+- 2026-12-03: Ask me what I just did, and say undo that to put it back.
+- 2026-12-03: If I get it wrong, say "no, I meant" and I'll put back what I changed first.
+- 2026-12-03: When I say something by myself, ask me why and I'll tell you.
 - 2026-12-05: You can give Whisper a hint sentence with your own words, like my name and your stations, so I mishear them less.
 - 2026-12-05: You can set how many threads Whisper uses, to hear you faster, and see the difference in my timings.
 - 2026-12-05: You can measure the server for a couple of minutes with the measuring kit, and it prints the numbers in the terminal when it's done.
@@ -44,20 +44,20 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-05 JARVIS_PAGES: Circuit pages I make now draw the same proper symbols every time: resistors, LEDs, batteries, switches, capacitors, transistors and ground.
 - 2026-12-05 JARVIS_WALL: With the wall's glow states on, the wall's edge glows while I'm listening, thinking and speaking, so you know I heard you.
 - 2026-12-05: You can have Claude keep my instructions for an hour instead of five minutes, so my first answer after a quiet spell comes quicker, for a bit more each time they are written.
-- 2026-12-05 JARVIS_ASK_FIRST: When I can't tell what you mean, I ask you one short question instead of guessing.
+- 2026-12-05: When I can't tell what you mean, I ask you one short question instead of guessing.
 - 2026-12-05 JARVIS_DONE_SOUNDS: When I change something you hear a soft sound the moment it works, and a different one if it fails.
-- 2026-12-05 JARVIS_INSTANT_LINES: My short everyday lines, like Done and Looking that up, play straight away now, with no wait.
-- 2026-12-05 JARVIS_PHRASES: Ask me what you can say, and I'll give you a few, with the full list on your phone.
-- 2026-12-05 JARVIS_THAT: After I answer, say "send that to my phone", "put that on the wall" or "save that to the brain", and that is my last answer.
+- 2026-12-05: My short everyday lines, like Done and Looking that up, play straight away now, with no wait.
+- 2026-12-05 JARVIS_HUB_TOOLS: Ask me what you can say, and I'll give you a few, with the full list on your phone.
+- 2026-12-05 JARVIS_HUB_TOOLS: After I answer, say "send that to my phone", "put that on the wall" or "save that to the brain", and that is my last answer.
 - 2026-12-05 JARVIS_WALL_PAGES: With the hub's folders on, the wall's pages are in five folders: say show me the train pages or open the server folder, and keeping a page asks which folder it goes in.
-- 2026-12-05 JARVIS_TAP_ANSWERS: When I ask you something, your phone shows the likely answers as buttons to tap, and the wall shows what you can say.
+- 2026-12-05 JARVIS_PHONE: When I ask you something, your phone shows the likely answers as buttons to tap, and the wall shows what you can say.
 - 2026-12-05 JARVIS_HUB_TOOLS: Ask me what's next on the build list, or say show me the build list to see it on the wall.
 - 2026-12-05 JARVIS_PAGE_LIKE: Say make another like this one, about something new, and I'll make a page in the look of the one on the wall, or of a page you name.
 - 2026-12-05 JARVIS_MAKE_IDEAS: Ask me what you can make, from your parts drawer or parts you name, and we'll come up with ideas from simple to wild; pick one and I can make it a page with the circuit and the parts.
 - 2026-12-05 JARVIS_WALL_PAGES: Say show me how you work, and every other half minute the page shows everything I can do, in plain words.
 - 2026-12-05 JARVIS_INTERRUPT: Say Hey Jarvis, stop while I'm talking and I stop at once, without answering.
 - 2026-12-05 JARVIS_LATER: Ask me to do something later, like "stop the music in 30 minutes" or "when I'm home, put the music on". I check with you first.
-- 2026-12-05 JARVIS_SNOOZE: When I say something by myself, say "not now" or "again in an hour" and I'll say it again later.
+- 2026-12-05: When I say something by myself, say "not now" or "again in an hour" and I'll say it again later.
 - 2026-12-05: You can have Claude Code offered only the hub tools for features that are switched on, so its questions are shorter.
 - 2026-12-05 JARVIS_DAY_SUMMARY: Ask me "how's my day?" and I tell you what's happened today and what's left.
 - 2026-12-05 JARVIS_CONVERSATION: Say "let's chat" and I keep listening while you keep talking, no Hey Jarvis needed, until you say "that's all". Only your voice counts.
@@ -66,10 +66,10 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-08 JARVIS_DAY_OFF: Say "I'm off tomorrow" and I turn off the morning alarm, train alerts and office nudges for that day. "Cancel my day off" puts them back.
 - 2026-12-08: You can check how well Whisper hears you: bash host/ears.sh hear-test records some sentences once, then shows what you said beside what it heard, with a score, for each Whisper setting you try.
 - 2026-12-08: When the hub watches for something for you, it can also have me do something when it happens, like put it on the wall, if WATCHERS_ACT is on.
-- 2026-12-08 JARVIS_LOOKING_AT: Ask me "what am I looking at?" and I explain the page on the wall.
+- 2026-12-08 JARVIS_HUB_TOOLS: Ask me "what am I looking at?" and I explain the page on the wall.
 - 2026-12-08: Ask me to find something and I can search everything the hub keeps at once, reminders, the phone inbox, deliveries and more, as well as the brain, if SEARCH is on.
 - 2026-12-08 JARVIS_ROUTINES: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.
-- 2026-12-08 JARVIS_CAREFUL_HEARING: I no longer answer a lone "oh" or a cough, I stay quiet when it's plainly the TV, and if I get you wrong, say "you misheard me" and I'll drop it.
+- 2026-12-08: I no longer answer a lone "oh" or a cough, I stay quiet when it's plainly the TV, and if I get you wrong, say "you misheard me" and I'll drop it.
 - 2026-12-08 JARVIS_FRESH_CHAT: When you next speak to me after a long quiet spell, I start a fresh chat first, so last night doesn't follow you into the morning. I only count the quiet since I was last started.
 - 2026-12-08 JARVIS_WALL_PAGES: Share a link or some words to the hub from any app on your phone, then say show me what I shared, or show me the things to print.
 - 2026-12-08: Your phone has a Switches page with every switch in categories you can search, if SETTINGS is on, and with SETTINGS_FLIP on a button there flips one after you say yes.
@@ -86,7 +86,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-13: Two new commands on the server, the deal report and the deal audit, print what the deal watcher has found and what its title checks hid, for you to read or paste into a chat. Only you run them.
 - 2026-12-14 JARVIS_HUB_TOOLS: While your phone's ringing, stop on its own, got it, or stop pinging my phone in nearly any words stops it, and if you ask me another way I can stop it myself.
 - 2026-12-14: Ears can take one channel of a microphone that sends several, like the speech channel of a microphone array, with EARS_MIC_CHANNEL in ears/.env, and bash host/ears.sh mic-test channels shows every channel's figures for the same words so you can pick.
-- 2026-12-14 JARVIS_NO_FOLLOW_AFTER_FULL: After a recording that ran the full 30 seconds, which is nearly always the TV, I answer but don't keep listening for a follow-up.
+- 2026-12-14 JARVIS_FOLLOW_UP: After a recording that ran the full 30 seconds, which is nearly always the TV, I answer but don't keep listening for a follow-up.
 - 2026-12-14: The wake report lays out every voice score in steps, so you can see your voice and other voices as two groups and choose EARS_VOICE_ID_THRESHOLD from the gap between them.
 - 2026-12-14 JARVIS_LISTS: Say add milk to the shopping list, what's on the shopping list, or take milk off the shopping list, and I keep the list on the hub, where your phone shows it under Reminders. Say clear the shopping list twice to empty it. Needs LISTS on in the hub.
 - 2026-12-14: At night, Hey Jarvis can count only in your voice: with EARS_NIGHT_VOICE set to the night's hours in ears/.env, and voice ID on, a wake word in another voice gets no answer, and the wake report shows how many were ignored and their scores.
@@ -98,7 +98,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-14: Page review has a Bin: a binned page isn't opened on the wall, offered by me or shown in slideshows until you bring it back from the same page on your phone.
 - 2026-12-14 JARVIS_PAGE_REVIEW: Say review the pages and I put the next unsorted page on the wall; then this one's finished, this one needs work, bin this page, or next page to review. Bring that page back un-bins it. Needs PAGE_REVIEW on in the hub.
 - 2026-12-14: Your house map is on the privacy card on your phone's Server tab when PRIVACY is on in api/.env, and with PRIVACY_FORGET on its Forget there empties the plan.
-- 2026-12-14 JARVIS_WAKE_WHY: Ask what set you off and I say when I last woke, how, and the noise check's figure and voice score if I have them; ask what did you hear for the words. Say that wasn't me, or that was the TV, within 3 minutes of a wake and I drop it and mark it as a false wake for the wake report. The phone's talk sheet has a That wasn't me button too.
+- 2026-12-14 JARVIS_EARS: Ask what set you off and I say when I last woke, how, and the noise check's figure and voice score if I have them; ask what did you hear for the words. Say that wasn't me, or that was the TV, within 3 minutes of a wake and I drop it and mark it as a false wake for the wake report. The phone's talk sheet has a That wasn't me button too.
 - 2026-12-14: bash host/jarvis-logs.sh gathers my hearing settings, the wake report, ears's log and a summary of my answers log into one file for a chat with Claude, without your words unless you add --words, and prints how to download it. With MCP_HEARING=on in api/.env, Claude Code can read the numbers-only part itself.
-- 2026-12-15 JARVIS_SPOKEN_YES: When I ask before doing something, you can say yes, go ahead, out loud instead of typing it. It only counts in your voice, so I need voice ID on in ears.
+- 2026-12-15 JARVIS_EARS: When I ask before doing something, you can say yes, go ahead, out loud instead of typing it. It only counts in your voice, so I need voice ID on in ears.
 - 2026-12-15: The phone app's rebuilt. The bar is Home, Media, Wall and More, with me in the middle, and Home is live tiles: your next train, reminders, the weather, the bins and more. Tap one for its page. The old Server tab is More, the wand and trackpad are under Wall, and tapping a notification opens the page it's about. It counts which parts you open, never what's on them, so you can ask me what you actually use. The Deck, Dogs, Football and Party cards are gone.

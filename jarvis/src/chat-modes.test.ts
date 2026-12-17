@@ -538,7 +538,7 @@ test("a due reminder is said aloud with a follow-up window, and snooze, done or 
   await chat.end();
 });
 
-test("with JARVIS_NO_FOLLOW_AFTER_FULL on, a full-length recording stops only its own follow-up: a reminder he says by himself afterwards still opens its window", { timeout: 5_000 }, async () => {
+test("a full-length recording stops only its own follow-up: a reminder he says by himself afterwards still opens its window", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, noFollowAfterFull: true });
   await chat.sayFull("What's the weather?");
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -552,7 +552,7 @@ test("with JARVIS_NO_FOLLOW_AFTER_FULL on, a full-length recording stops only it
   await chat.end();
 });
 
-test("with JARVIS_NO_FOLLOW_AFTER_FULL and JARVIS_CAREFUL_HEARING both on, a full-length recording that says he misheard opens no follow-up either, whichever of the three answers it gets, and a short one still does", { timeout: 5_000 }, async () => {
+test("a full-length recording that says he misheard opens no follow-up either, whichever of the three answers it gets, and a short one still does", { timeout: 5_000 }, async () => {
   for (const before of ["nothing", "mine", "claude"] as const) {
     for (const full of [true, false]) {
       const chat = modeChat({ modes: true, hearing: true, noFollowAfterFull: true });
@@ -1549,7 +1549,7 @@ test("with page sets on, a set by name starts a slideshow, the controls steer it
   await off.end();
 });
 
-test("with JARVIS_VOICE_MORE off, a page for a while, a chain, a timed mode and the music words all go to Claude as before", { timeout: 5_000 }, async () => {
+test("without the extra voice words, which need the hub's tools, a page for a while, a chain, a timed mode and the music words all go to Claude as before", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, pages: true, projector: true });
   for (const said of ["Show me the server for a minute.", "Projector on and show me the server.", "Gaming mode for 2 hours.", "Pause the music."]) await chat.say(said);
   assert.deepEqual(chat.phone, []);
@@ -1788,7 +1788,7 @@ test("with JARVIS_WALL_PINS on, keep this up, the trains till I leave, let it go
   await off.end();
 });
 
-test("with JARVIS_THAT on, put that on the wall, send that to my phone and save that to the brain act on his last whole answer before any other words, typed or asked go to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+test("put that on the wall, send that to my phone and save that to the brain act on his last whole answer before any other words, typed or asked go to Claude, and a guest can't", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, that: true, pins: true, pages: true });
   await chat.say("Send that to my phone.");
   assert.deepEqual(chat.phone, ["that phone nothing"]);
@@ -1848,7 +1848,7 @@ test("with JARVIS_LISTS on, the list words run in his own code before Claude is 
   await off.end();
 });
 
-test("with JARVIS_CAREFUL_HEARING on, a lone noise or exclamation is dropped with a note and nothing is asked or said; off, it goes to Claude as before", { timeout: 5_000 }, async () => {
+test("a lone noise or exclamation is dropped with a note and nothing is asked or said; without careful hearing, it goes to Claude as before", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, hearing: true });
   await chat.say("Oh.");
   await chat.say("Yuck! Yuck!");
@@ -2210,7 +2210,7 @@ function movingClock(start = "2026-12-14T21:14:00Z") {
   return { clock: () => new Date(at), forward: (ms: number) => void (at += ms) };
 }
 
-test("with JARVIS_WAKE_WHY off, what set you off, what did you hear and that wasn't me are words for Claude like any others", { timeout: 5_000 }, async () => {
+test("without the wake word, what set you off, what did you hear and that wasn't me are words for Claude like any others", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, hearing: true });
   await chat.say("What's on tonight?");
   await chat.say("What set you off?");

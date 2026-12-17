@@ -533,7 +533,7 @@ test("in guest mode a pointed phone question is refused like any other, before a
   await atHub.end();
 });
 
-test("with JARVIS_PHONE_WORDS on, a code word from the phone is asked about on the phone first, then run, answered on the phone, never said in the room or sent to Claude", { timeout: 5_000 }, async () => {
+test("a code word from the phone is asked about on the phone first, then run, answered on the phone, never said in the room or sent to Claude", { timeout: 5_000 }, async () => {
   const chat = phoneChat({ words: true, clock: true, heard: "What time is it?", answers: ["yes"] });
   await chat.record();
   assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "What time is it?": tell you the time?']]);
@@ -544,7 +544,7 @@ test("with JARVIS_PHONE_WORDS on, a code word from the phone is asked about on t
   await chat.end();
 });
 
-test("with JARVIS_PHRASES on, \"what can I say?\" from the phone is a code word there too, asked about first, then answered on the phone", { timeout: 5_000 }, async () => {
+test("\"what can I say?\" from the phone is a code word there too, asked about first, then answered on the phone", { timeout: 5_000 }, async () => {
   const chat = phoneChat({ words: true, phrases: "You can say things like \"never mind\". The full list of 1 is on your phone.", heard: "What can I say?", answers: ["yes"] });
   await chat.record();
   assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "What can I say?": tell you some of the things you can say?']]);
@@ -663,7 +663,7 @@ test("with JARVIS_INTERRUPT on, stop from the phone says it works in the room, a
   await off.end();
 });
 
-test("with JARVIS_PHONE_WORDS off, a code word from the phone goes to Claude as before", { timeout: 5_000 }, async () => {
+test("in a chat without the phone's code words, a code word from the phone goes to Claude as before", { timeout: 5_000 }, async () => {
   const chat = phoneChat({ clock: true, heard: "What time is it?" });
   await chat.record();
   assert.equal(chat.asked.length, 1);
@@ -672,7 +672,7 @@ test("with JARVIS_PHONE_WORDS off, a code word from the phone goes to Claude as 
   await chat.end();
 });
 
-test("with JARVIS_SAID_ALOUD on too, Claude is told the code word was answered on the phone, not in the room", { timeout: 5_000 }, async () => {
+test("Claude is told too that the code word was answered on the phone, not in the room", { timeout: 5_000 }, async () => {
   const chat = phoneChat({ words: true, clock: true, aloud: true, heard: "What time is it?", answers: ["yes"] });
   await chat.record();
   await chat.type("Thanks");
@@ -768,7 +768,7 @@ test("the phone's that-wasn't-me button marks the last wake word false and drops
   await chat.end();
 });
 
-test("a mark from the hub while JARVIS_WAKE_WHY is off marks nothing, and in guest mode it's refused like any phone request", { timeout: 5_000 }, async () => {
+test("a mark from the hub without the wake word marks nothing, and in guest mode it's refused like any phone request", { timeout: 5_000 }, async () => {
   const off = phoneChat();
   await off.record(markRequest);
   assert.deepEqual(off.calls, [["reply", markRequest.id, notMeNothingSay, false]]);

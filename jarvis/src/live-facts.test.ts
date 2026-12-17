@@ -199,7 +199,7 @@ test("the hub actions' exceptions follow the hub's own switches: no reminders ex
   assert.equal(liveFacts({ ...all, musicYes: "changes", remindersAtHub: true, spotifyAtHub: true }), liveFacts({ ...all, musicYes: "changes" }), "unknown counts as on, as before");
 });
 
-const wiringConfig = { ears: "wake", followUp: 6, hubActions: true, hubToken: "a-token", trainAlerts: true, web: "off", brainQuestions: true, clock: true, modes: true, guest: true, reminders: true, morning: false, voices: true, otherVoices: "answer", musicYes: "changes", phone: true, wall: true, wallBrain: false, projector: false, wallPages: "off" } as const;
+const wiringConfig = { ears: "wake", followUp: 6, hubActions: true, hubToken: "a-token", trainAlerts: true, web: "off", brainQuestions: true, modes: true, guest: true, reminders: true, morning: false, voices: true, otherVoices: "answer", musicYes: "changes", phone: true, wall: true, wallBrain: false, projector: false, wallPages: "off" } as const;
 const allAtHub = { reminders: true, spotify: true, talk: true, wall: true, modes: true, trainAlerts: true, projector: true };
 
 test("in a guest chat the facts give him nothing of Phil's hub, and only the wall's switch counts as a change", () => {
@@ -271,8 +271,8 @@ test("with the hub's built page listed, he's told about show_cards, that only Ph
   assert.ok(!facts(["server", "built"], "wake", "on", false).includes(tool), "not when his MCP server wasn't given the tool, because the page wasn't listed as he started");
 });
 
-test("with voice more on he's told what his own code catches and about open_wall_page_for and wall_back, each only with what it needs, and nothing in a guest chat", () => {
-  const facts = (more: boolean, extra: Partial<FactsConfig> = {}, guest = false, ears: "wake" | "off" = "wake") => liveFacts(factsWiring({ ...wiringConfig, wallPages: "on", ears, ...extra, ...(more ? { voiceMore: true as const } : {}) }, { voice: "kokoro", guest, hubOn: !guest, atHub: allAtHub }).input);
+test("he's told what his own code catches and about open_wall_page_for and wall_back, each only with what it needs, and nothing in a guest chat", () => {
+  const facts = (hub: boolean, extra: Partial<FactsConfig> = {}, guest = false, ears: "wake" | "off" = "wake") => liveFacts(factsWiring({ ...wiringConfig, wallPages: "on", ears, hubToken: hub ? "a-token" : null, ...extra }, { voice: "kokoro", guest, hubOn: hub && !guest, atHub: allAtHub }).input);
   const words = "Your own code also catches a few more things said out loud";
   const tool = "With open_wall_page_for you can put a page up";
   assert.ok(facts(true).includes(words) && facts(true).includes(tool));
@@ -281,7 +281,7 @@ test("with voice more on he's told what his own code catches and about open_wall
   assert.ok(!facts(true, { modes: false }).includes("gaming mode for two hours"));
   assert.ok(!facts(true, { wallPages: "words" }).includes(tool) && facts(true, { wallPages: "words" }).includes("show me the weather for a minute"), "the tools only with JARVIS_WALL_PAGES=on");
   assert.ok(!facts(true, {}, false, "off").includes(words) && facts(true, {}, false, "off").includes(tool), "words need ears; the tools don't");
-  assert.ok(!facts(false).includes(words) && !facts(false).includes(tool));
+  assert.ok(!facts(false).includes(words) && !facts(false).includes(tool), "nothing without the hub");
   assert.ok(!facts(true, {}, true).includes(words) && !facts(true, {}, true).includes(tool));
 });
 

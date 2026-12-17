@@ -824,7 +824,7 @@ function fullChat(on: boolean, extra: Partial<ChatDeps> = {}) {
   return chat;
 }
 
-test("with JARVIS_NO_FOLLOW_AFTER_FULL on, an answer to a recording that ran to ears's length limit opens no follow-up and says why, and one a second shorter that ended on quiet still does", { timeout: 5_000 }, async () => {
+test("an answer to a recording that ran to ears's length limit opens no follow-up and says why, and one a second shorter that ended on quiet still does", { timeout: 5_000 }, async () => {
   const chat = fullChat(true);
   chat.wake.push({ kind: "wake", id: 4 });
   await settled();
@@ -867,7 +867,7 @@ test("with it on, a follow-up recording that itself ran full length is answered 
   await chat.running;
 });
 
-test("with JARVIS_NO_FOLLOW_AFTER_FULL off, a full-length recording opens its follow-up as before, with no note, and only ears's own limit reason counts as full length", { timeout: 5_000 }, async () => {
+test("with following on after a full recording, a full-length recording opens its follow-up as before, with no note, and only ears's own limit reason counts as full length", { timeout: 5_000 }, async () => {
   const chat = fullChat(false);
   chat.wake.push({ kind: "wake", id: 4 });
   await settled();

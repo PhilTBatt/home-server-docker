@@ -8,7 +8,6 @@ import { readConfig } from "./config.js";
 import { instantEngine, instantLineList, instantLinesDir, isInstantLine, lineKey, lineStore, sentencesOf, withInstantLines, type LineStore } from "./line-cache.js";
 import type { Player } from "./player.js";
 import { neverSayingWakePhrase, say, soundFor, type SpeechEngine } from "./speech.js";
-import { switchesOf } from "./switches.js";
 import { speakingOnWall } from "./wall-voice.js";
 
 const modeOf = async (path: string) => (await stat(path)).mode & 0o777;
@@ -194,17 +193,10 @@ test("a line stopped part-way is not kept", async () => {
   });
 });
 
-test("with the switch off his voice is untouched and nothing is written; on, it keeps lines per voice", async () => {
+test("with his voice off nothing is kept; with a voice on, it keeps lines per voice", async () => {
   const voice = fakeEngine(1);
-  const off = readConfig({ ...base, JARVIS_VOICE: "kokoro" });
-  assert.equal(off.instantLines, undefined);
-  assert.equal(instantEngine(off, voice, () => assert.fail("no store with the switch off")), voice);
-  assert.equal(instantEngine(readConfig({ ...base, JARVIS_INSTANT_LINES: "on" }), voice, () => assert.fail("no store with his voice off")), voice);
-  assert.equal(switchesOf(off).JARVIS_INSTANT_LINES, "off");
-  const on = readConfig({ ...base, JARVIS_VOICE: "piper", JARVIS_INSTANT_LINES: " on " });
-  assert.equal(on.instantLines, true);
-  assert.equal(switchesOf(on).JARVIS_INSTANT_LINES, "on");
-  assert.throws(() => readConfig({ ...base, JARVIS_INSTANT_LINES: "yes" }), /JARVIS_INSTANT_LINES must be on or off/);
+  assert.equal(instantEngine(readConfig(base), voice, () => assert.fail("no store with his voice off")), voice);
+  const on = readConfig({ ...base, JARVIS_VOICE: "piper" });
   await inTemp(async (dir) => {
     const engine = instantEngine(on, voice, () => lineStore(dir));
     assert.notEqual(engine, voice);

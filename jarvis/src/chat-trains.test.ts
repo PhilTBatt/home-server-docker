@@ -331,7 +331,7 @@ test("a train note is shown as a note, never said, and a nudge with nothing wait
   await chat.running;
 });
 
-test("with JARVIS_SAID_ALOUD on, a train change goes to Claude marked as words from a feed, and comes again if that question fails", { timeout: 5_000 }, async () => {
+test("a train change goes to Claude marked as words from a feed, and comes again if that question fails", { timeout: 5_000 }, async () => {
   const chat = trainChat({}, { aloud: true });
   await settled();
   chat.trains.add("The 07:14 is cancelled.");

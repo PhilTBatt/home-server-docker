@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPhrasesView, phraseSheet, phrasesFound, phrasesNote, works } from "./phrases-card.js";
 
-const time = { id: "time", does: "say the time", says: ["what time is it", "what's the time", "tell me the time", "do you know the time", "what time's it"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_CLOCK"], hub: [] };
+const time = { id: "time", does: "say the time", says: ["what time is it", "what's the time", "tell me the time", "do you know the time", "what time's it"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_HUB_TOOLS"], hub: [] };
 const snooze = { id: "reminder-snooze", does: "snooze the reminder he just said", says: ["snooze"], parts: "snooze it, or remind me again in [any time up to a day]", room: true, phone: null, typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_REMINDERS"], hub: ["REMINDERS"] };
 const fixture = { phrases: [time, snooze], toldAt: "2026-12-05T12:00:00.000Z", stale: false };
 
@@ -16,8 +16,8 @@ test("the API's answer to GET /phrases is taken, and anything else is refused", 
 test("a phrase's sheet has every other way to say it, what the hub knows about where it works, and the switch it needs", () => {
   if (!isPhrasesView(fixture)) throw new Error("fixture");
   const [clock, snooze] = fixture.phrases;
-  const sheet = phraseSheet({ ...clock, switches: ["JARVIS_CLOCK"] });
-  assert.deepEqual([sheet.title, sheet.does, sheet.needs], ['"what time is it"', "Say the time.", "Needs JARVIS_CLOCK"]);
+  const sheet = phraseSheet({ ...clock, switches: ["JARVIS_HUB_TOOLS"] });
+  assert.deepEqual([sheet.title, sheet.does, sheet.needs], ['"what time is it"', "Say the time.", "Needs JARVIS_HUB_TOOLS"]);
   assert.equal(sheet.also, clock.says.slice(1).map((one) => `"${one}"`).join(", "));
   assert.deepEqual(sheet.ways.map((one) => one.text), ["In the room", "Phone: asks you first", "Typed: goes to Claude"]);
   const other = phraseSheet(snooze);
@@ -46,5 +46,5 @@ test("the note says how many, that the rest goes to Claude, when it's stale, and
   if (!isPhrasesView(fixture)) throw new Error("fixture");
   assert.equal(phrasesNote(fixture), "2 things his own code handles, from his switches that are on. Anything else goes to Claude.");
   assert.match(phrasesNote({ ...fixture, stale: true }), /over 15 minutes ago/);
-  assert.match(phrasesNote({ phrases: [], toldAt: null, stale: false }), /JARVIS_PHRASES/);
+  assert.match(phrasesNote({ phrases: [], toldAt: null, stale: false }), /JARVIS_HUB_TOOLS/);
 });

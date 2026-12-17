@@ -130,7 +130,7 @@ export function phraseSheet(phrase) {
  * @returns {string}
  */
 export function phrasesNote(view) {
-  if (view.toldAt === null) return "Jarvis hasn't told the hub his list yet: it comes when he starts with JARVIS_PHRASES on.";
+  if (view.toldAt === null) return "Jarvis hasn't told the hub his list yet: it comes when he starts with JARVIS_HUB_TOOLS on.";
   return `${view.phrases.length} things his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Anything else goes to Claude.`;
 }
 

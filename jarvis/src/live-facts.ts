@@ -143,7 +143,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
   return facts === null ? system : `${system}\n\n${facts}`;
 }
 
-export type FactsConfig = Pick<Config, "carefulHearing" | "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
+export type FactsConfig = Pick<Config, "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
 export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[] }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
@@ -162,12 +162,12 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     ...(!guest && chat.betterLookUps === true ? { betterLookUps: true } : {}),
     brainQuestions: !guest && config.brainQuestions,
     ...(!guest && config.teach === true ? { teach: true } : {}),
-    clock: config.clock,
+    clock: true,
     modes: !guest && config.modes && atHub?.modes !== false,
     guest: config.guest,
     reminders: !guest && config.reminders && atHub?.reminders !== false,
     ...(!guest && hubOn && config.hubActions && config.later === true && atHub?.reminders !== false ? { later: true } : {}),
-    ...(config.carefulHearing === true ? { hearing: true } : {}),
+    hearing: true,
     morning: !guest && config.morning,
     otherVoices: config.voices ? config.otherVoices : undefined,
     musicYes: config.musicYes,
@@ -185,7 +185,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     ...(!guest && config.tvs === true && atHub?.projector !== false ? { tvs: true } : {}),
     ...(!guest && config.wallPins === true && hubOn ? { wallPins: true } : {}),
     ...(config.pageSets === undefined || atHub?.wall === false ? {} : { pageSets: config.pageSets }),
-    ...(!guest && config.voiceMore === true ? { voiceMore: true } : {}),
+    ...(!guest && config.hubToken !== null ? { voiceMore: true } : {}),
     ...(!guest && config.disruptions === true ? { disruptions: true } : {}),
     ...(!guest && chat.setPhrases !== undefined ? { setPhrases: chat.setPhrases } : {}),
     ...(!guest && hubOn && chat.abilities !== undefined ? { abilities: chat.abilities } : {}),

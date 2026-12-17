@@ -91,7 +91,7 @@ test("after it's said, the hub still saying it's due (a said the hub didn't take
 });
 
 test("the live fact is there only with JARVIS_DISRUPTIONS on and the hub's tools, never in a guest chat", () => {
-  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_LIVE_FACTS: "on" };
+  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
   const facts = (env: Record<string, string>, guest: boolean) => liveFacts(factsWiring(readConfig(env), { voice: "off", guest, hubOn: true, atHub: null }).input);
   assert.ok(facts({ ...withTools, JARVIS_DISRUPTIONS: "on" }, false).includes(disruptionFact));
   assert.ok(!facts(withTools, false).includes(disruptionFact));

@@ -108,7 +108,7 @@ for i in "${!args[@]}"; do
         side=${args[$((i + 2))]}
         run=${args[$((i + 3))]}
         echo "noise from npm"
-        [ "$side" = "JARVIS_CLOCK=on" ] && [ "$run" = 3 ] && exit 1
+        [ "$side" = "JARVIS_DIGEST=on" ] && [ "$run" = 3 ] && exit 1
         printf '{"v":1,"side":"%s","run":%s}\n' "$side" "$run"
         ;;
       compare) echo "# compared $(grep -c '^{' || true) runs, titled ${args[$((i + 2))]}" ;;
@@ -203,7 +203,7 @@ for _ in $(seq 50); do [ -s "$work/listener.port" ] && break; sleep 0.1; done
 open_port=$(cat "$work/listener.port")
 check_has "a lab whose firewall unit isn't running never runs" "the lab's firewall unit, lab-guard, isn't running (the lab plan's step 3). Nothing was run." "$(EXTRA_ENV=FAKE_GUARD=off run yes kits)"
 check_has "nor one with no Tailscale tag" "Tailscale shows no tag on the lab" "$(EXTRA_ENV=FAKE_TAGS=off run yes jarvis)"
-check_has "nor one whose router answers" "the router answers on port $open_port" "$(ROUTER_PORTS=$open_port run yes experiment JARVIS_CLOCK off on)"
+check_has "nor one whose router answers" "the router answers on port $open_port" "$(ROUTER_PORTS=$open_port run yes experiment JARVIS_DIGEST off on)"
 kill "$listener" 2> /dev/null
 check_has "nor one with an SSH agent the kits could use" "SSH_AUTH_SOCK is set" "$(EXTRA_ENV=SSH_AUTH_SOCK=/tmp/agent.fake run yes kits)"
 check_has "nor one with a git login helper, like VS Code's terminal sets" "GIT_ASKPASS is set" "$(EXTRA_ENV=GIT_ASKPASS=/bin/fake-askpass run yes jarvis)"
@@ -332,11 +332,11 @@ check_has "with no kits it says where the layout is" "lab/kits/README.md" "$(run
 fresh
 check_has "an experiment only changes the lab's switches" "JARVIS_WEB isn't a switch the lab's experiments may change" "$(run yes experiment JARVIS_WEB off auto)"
 check_has "hub actions, which wait for a typed yes, aren't one" "isn't a switch" "$(run yes experiment JARVIS_HUB_ACTIONS off on)"
-check_has "the two values must differ" "Give two different values" "$(run yes experiment JARVIS_CLOCK on on)"
-check_has "and be plain words" "Give two different values" "$(run yes experiment JARVIS_CLOCK off 'on;x')"
-check "an experiment needs both values" "Usage: bash host/lab-ai.sh kits [kit ...] | jarvis | experiment <switch> <value> <value>" "$(run yes experiment JARVIS_CLOCK off)"
+check_has "the two values must differ" "Give two different values" "$(run yes experiment JARVIS_DIGEST on on)"
+check_has "and be plain words" "Give two different values" "$(run yes experiment JARVIS_DIGEST off 'on;x')"
+check "an experiment needs both values" "Usage: bash host/lab-ai.sh kits [kit ...] | jarvis | experiment <switch> <value> <value>" "$(run yes experiment JARVIS_DIGEST off)"
 rm "$repo/lab/anthropic.env"
-check_has "Jarvis needs the lab's own Anthropic key" "lab/anthropic.env needs one ANTHROPIC_API_KEY line" "$(run yes experiment JARVIS_CLOCK off on)"
+check_has "Jarvis needs the lab's own Anthropic key" "lab/anthropic.env needs one ANTHROPIC_API_KEY line" "$(run yes experiment JARVIS_DIGEST off on)"
 printf 'ANTHROPIC_API_KEY=\n' > "$repo/lab/anthropic.env"
 check_has "not an empty one" "lab/anthropic.env needs one ANTHROPIC_API_KEY line" "$(run yes jarvis)"
 printf 'ANTHROPIC_API_KEY=%s\n' "$fake_key" > "$repo/lab/anthropic.env"
@@ -345,7 +345,7 @@ check_has "the MCP server must be built" "The MCP server isn't built" "$(run yes
 check "and nothing went to Docker" "0" "$(grep -c . "$work/docker.log")"
 
 fresh
-out=$(run no experiment JARVIS_CLOCK off on)
+out=$(run no experiment JARVIS_DIGEST off on)
 check_has "an experiment shows Jarvis's own plan first" "2 side(s) x 5 run(s) x 5 question(s) = 50 questions to Jarvis." "$out"
 check_has "and asks" "Stopped: nothing was run." "$out"
 check "the plan is all that ran, with two sides of five runs" "1|run --rm -T jarvis npm run --silent lab-trial -- plan /lab/jarvis-tasks.json 5 2" "$(grep -c . "$work/docker.log")|$(sed -n 1p "$work/docker.log" | sed 's/^compose -p home-hub-lab -f compose\/docker-compose.lab.yaml -f compose\/docker-compose.lab-ai.yaml //')"
@@ -353,13 +353,13 @@ check "every Docker command names the lab's project and both its files" "1" "$(g
 check "and Jarvis's folders for the build and the log exist for the memory-only mounts" "yes" "$([ -d "$repo/jarvis/dist" ] && [ -d "$repo/jarvis/data" ] && echo yes)"
 
 fresh
-out=$(run yes experiment JARVIS_CLOCK off on)
+out=$(run yes experiment JARVIS_DIGEST off on)
 runs=$(grep -- '-- run ' "$work/docker.log" | sed 's/^.* run --rm -T //')
-check "with yes, five runs each way, taking turns, each with the switch set" "-e JARVIS_CLOCK=off jarvis npm run --silent lab-trial -- run JARVIS_CLOCK=off 1 /lab/jarvis-tasks.json|-e JARVIS_CLOCK=on jarvis npm run --silent lab-trial -- run JARVIS_CLOCK=on 1 /lab/jarvis-tasks.json|-e JARVIS_CLOCK=off jarvis npm run --silent lab-trial -- run JARVIS_CLOCK=off 2 /lab/jarvis-tasks.json" "$(printf '%s\n' "$runs" | head -n 3 | paste -sd '|')"
+check "with yes, five runs each way, taking turns, each with the switch set" "-e JARVIS_DIGEST=off jarvis npm run --silent lab-trial -- run JARVIS_DIGEST=off 1 /lab/jarvis-tasks.json|-e JARVIS_DIGEST=on jarvis npm run --silent lab-trial -- run JARVIS_DIGEST=on 1 /lab/jarvis-tasks.json|-e JARVIS_DIGEST=off jarvis npm run --silent lab-trial -- run JARVIS_DIGEST=off 2 /lab/jarvis-tasks.json" "$(printf '%s\n' "$runs" | head -n 3 | paste -sd '|')"
 check "ten runs in all" "10" "$(printf '%s\n' "$runs" | grep -c .)"
-dir=$(ls -d "$repo"/lab/reports/*-experiment-JARVIS_CLOCK)
+dir=$(ls -d "$repo"/lab/reports/*-experiment-JARVIS_DIGEST)
 check "only each run's numbers line is kept, and a run that didn't finish is left out" "9|0" "$(grep -c '^{"v":1,' "$dir/runs.jsonl")|$(grep -vc '^{"v":1,' "$dir/runs.jsonl")"
-check_has "the runs are compared in the report" "# compared 9 runs, titled experiment-JARVIS_CLOCK" "$(cat "$dir/report.md")"
+check_has "the runs are compared in the report" "# compared 9 runs, titled experiment-JARVIS_DIGEST" "$(cat "$dir/report.md")"
 check_has "which says what was left out" "1 run(s) didn't finish and are left out." "$(cat "$dir/report.md")"
 check_has "and is printed" "Report: lab/reports/" "$out"
 check_lacks "the lab's key is never printed" "$fake_key" "$out"

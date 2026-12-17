@@ -158,7 +158,7 @@ printf '%s\n' '# EARS_HIDDEN=on' >> "$work/repo/ears/.env"
 cat > "$work/repo/jarvis/.env" << 'ENV'
 ANTHROPIC_API_KEY=sk-ant-made-up
 JARVIS_EARS=wake
-JARVIS_WAKE_WHY=on
+JARVIS_CONVERSATION=on
 JARVIS_FOLLOW_UP=8
 JARVIS_PERSONA=butler
 JARVIS_HUB_TOKEN=off
@@ -187,7 +187,7 @@ EARS_MIC_CONTROL is set, to something not shown
 EARS_NOTE is set, to something not shown
 EARS_WORDY is set, to something not shown
 JARVIS_EARS=wake
-JARVIS_WAKE_WHY=on
+JARVIS_CONVERSATION=on
 JARVIS_FOLLOW_UP=8
 JARVIS_VOICES is set, to something not shown" "$(sed -n '/^== Hearing settings/,/^$/p' "$out" | sed '1d;$d')"
 check "no token, key, name, address, path or other value from either file is anywhere in either file" "0|0" "$(grep -c -e 0123456789abcdef -e sk-ant -e 'sam' -e '10\.1\.2\.3' -e '/home/' -e Capture -e butler -e 'rm -rf' -e 'two words' -e example.invalid "$out")|$(grep -c -e 0123456789abcdef -e sk-ant -e 'sam' -e '10\.1\.2\.3' -e '/home/' -e Capture -e butler -e 'rm -rf' -e example.invalid "$numbers")"
@@ -203,7 +203,7 @@ setting EARS_NIGHT_VOICE 23:00-07:00
 setting EARS_VOICE_ID_THRESHOLD 0.45
 setting EARS_INTERRUPT speech
 setting JARVIS_EARS wake
-setting JARVIS_WAKE_WHY on
+setting JARVIS_CONVERSATION on
 setting JARVIS_FOLLOW_UP 8
 $(sed 's/^/counts /' "$work/repo/ears/report/counts")
 $summary" "$(cat "$numbers")"
@@ -332,9 +332,9 @@ output=$(FAKE_ENV_HOOK="$swap_env_to_zero" FAKE_SUMMARY="$summary" run)
 check "nor a link to /dev/zero swapped in then, since it's read only to 64 KB" "0|0|link|no reading ran out of memory" "$?|$(grep -c '^JARVIS_' "$out")|$([ -L "$work/repo/jarvis/.env" ] && echo link || echo plain)|$(grep -s '^sed 4: ' "$DOCKER_LOG.sed-failed" || echo no reading ran out of memory)"
 
 fresh
-{ printf 'JARVIS_WAKE_WHY=on\n'; printf '%070000d\n' 0; printf '%s\n' 'JARVIS_EARS=wake' 'JARVIS_FOLLOW_UP=8'; } > "$work/repo/jarvis/.env"
+{ printf 'JARVIS_CONVERSATION=on\n'; printf '%070000d\n' 0; printf '%s\n' 'JARVIS_EARS=wake' 'JARVIS_FOLLOW_UP=8'; } > "$work/repo/jarvis/.env"
 output=$(FAKE_SUMMARY="$summary" run)
-check "both read only the first 64 KB of jarvis/.env, so a setting further down isn't seen" "0|JARVIS_WAKE_WHY=on|1" "$?|$(grep '^JARVIS_' "$out")|$(grep -c 'JARVIS_EARS=off (not set)' "$out")"
+check "both read only the first 64 KB of jarvis/.env, so a setting further down isn't seen" "0|JARVIS_CONVERSATION=on|1" "$?|$(grep '^JARVIS_' "$out")|$(grep -c 'JARVIS_EARS=off (not set)' "$out")"
 
 fresh
 truncate -s 100M "$work/repo/jarvis/data/answers.jsonl"

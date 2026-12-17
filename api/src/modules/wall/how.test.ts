@@ -14,9 +14,7 @@ const everything = {
   JARVIS_HUB_ACTIONS: "off",
   JARVIS_SESSION_NOTES: "on",
   JARVIS_VOICE: "kokoro",
-  JARVIS_SPEECH_BUNDLE: "on",
   JARVIS_EARS: "wake",
-  JARVIS_TURN_CHECK: "on",
   JARVIS_TRAIN_ALERTS: "on",
   JARVIS_GUEST: "on",
   JARVIS_MODES: "on",
@@ -28,7 +26,6 @@ const everything = {
   JARVIS_WALL_PAGES: "on",
   JARVIS_WEB: "auto",
   JARVIS_SESSIONS: "on",
-  JARVIS_CLOCK: "on",
   JARVIS_ENGINE: "api",
 };
 
@@ -47,7 +44,7 @@ test("with everything on in Jarvis and the hub, every part is on, with the choic
   for (const part of [...page.steps, ...page.reach, ...page.words]) assert.deepEqual([part.id, part.state, part.blockedBy], [part.id, "on", []]);
   const steps = byId(page.steps);
   const reach = byId(page.reach);
-  assert.deepEqual([steps.mic.value, steps.stop.value, steps.claude.value, steps.sentences.value, steps.voice.value], ["wake", "on", "api", "on", "kokoro"]);
+  assert.deepEqual([steps.mic.value, steps.claude.value, steps.voice.value], ["wake", "api", "kokoro"]);
   assert.deepEqual([reach.tools.value, reach.lookups.value, reach.brain.value], ["off", "auto", null]);
 });
 
@@ -66,12 +63,12 @@ test("with ears off he's typed to: the mic, the wake word, hearing you stop, Whi
   for (const id of ["mic", "wake", "stop", "whisper", "words"]) assert.equal(steps[id].state, "off", id);
   assert.equal(steps.mic.value, null);
   assert.deepEqual(byId(page.reach).phone, { id: "phone", state: "blocked", value: null, blockedBy: ["JARVIS_EARS"] });
-  for (const part of page.words) assert.deepEqual([part.id, part.state, part.blockedBy], [part.id, "blocked", ["JARVIS_EARS"]]);
+  for (const part of page.words) assert.deepEqual([part.id, part.state, part.blockedBy], part.id === "clock" ? ["clock", "off", []] : [part.id, "blocked", ["JARVIS_EARS"]]);
 });
 
-test("the talk button alone listens but has no wake word, and a turn check is only a choice word on hearing you stop", () => {
-  const steps = byId(howPage(allOn, told({ ...everything, JARVIS_EARS: "push", JARVIS_TURN_CHECK: "off" })).steps);
-  assert.deepEqual([steps.mic.state, steps.mic.value, steps.wake.state, steps.stop.state, steps.stop.value, steps.whisper.state], ["on", "push", "off", "on", "off", "on"]);
+test("the talk button alone listens but has no wake word", () => {
+  const steps = byId(howPage(allOn, told({ ...everything, JARVIS_EARS: "push" })).steps);
+  assert.deepEqual([steps.mic.state, steps.mic.value, steps.wake.state, steps.stop.state, steps.whisper.state], ["on", "push", "off", "on", "on"]);
 });
 
 test("with his voice off there are no sentences, voice or speakers, whichever voice was named", () => {

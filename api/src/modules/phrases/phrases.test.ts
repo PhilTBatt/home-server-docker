@@ -6,7 +6,7 @@ import { readConfig } from "../../config.js";
 import { phrasesOff, phrasesRoutes } from "./routes.js";
 import { createPhrases, mostChars, mostPhrases, mostSays, phrasesShape, readPhrases, staleMs, type Phrase } from "./phrases.js";
 
-const phrase = (more: Partial<Phrase> = {}): Phrase => ({ id: "time", does: "say the time", says: ["what time is it", "what's the time"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_CLOCK"], hub: [], ...more });
+const phrase = (more: Partial<Phrase> = {}): Phrase => ({ id: "time", does: "say the time", says: ["what time is it", "what's the time"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_HUB_TOOLS"], hub: [], ...more });
 const at = new Date("2026-12-05T12:05:00.000Z");
 const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", LOGIN_GUARD: "off", NTFY_TOPIC: "test-topic", WALL_SPEAKING: "wobble" };
 for (const key of ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"]) env[key] = "off";

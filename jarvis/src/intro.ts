@@ -12,12 +12,12 @@ export async function readIntro(path = introFile, read: (path: string) => Promis
     text = await read(path);
   } catch (error) {
     const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-    if (code === "ENOENT") throw new Error("JARVIS_INTRO is on, but there's no jarvis/intro.md to read. Write one, or set JARVIS_INTRO=off");
-    throw new Error(`JARVIS_INTRO is on, but jarvis/intro.md couldn't be read: ${error instanceof Error ? error.message : String(error)}`);
+    if (code === "ENOENT") throw new Error("There's no jarvis/intro.md to read, and it's what Jarvis knows about himself. Put the file back, or write a few sentences about him in it");
+    throw new Error(`jarvis/intro.md, what Jarvis knows about himself, couldn't be read: ${error instanceof Error ? error.message : String(error)}`);
   }
   const kept = tidy(text);
-  if (kept === "") throw new Error("JARVIS_INTRO is on, but jarvis/intro.md is empty. Write a few sentences about him in it, or set JARVIS_INTRO=off");
-  if (kept.length > introCharLimit) throw new Error(`JARVIS_INTRO is on, but jarvis/intro.md is ${kept.length} characters long; keep it to ${introCharLimit}, since it goes with every question`);
+  if (kept === "") throw new Error("jarvis/intro.md is empty, and it's what Jarvis knows about himself. Write a few sentences about him in it");
+  if (kept.length > introCharLimit) throw new Error(`jarvis/intro.md is ${kept.length} characters long; keep it to ${introCharLimit}, since it goes with every question`);
   return kept;
 }
 

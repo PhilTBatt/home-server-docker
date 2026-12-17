@@ -72,7 +72,7 @@ test("until Jarvis tells the hub his switches, the page draws how he's built, da
     ["whisper", "Whisper", "speech into words"],
     ["words", "Code words", "notes, find my phone, train times: his own code"],
     ["claude", "Claude", "thinks: Agent SDK or the plain API"],
-    ["sentences", "Sentences", "spoken as they arrive"],
+    ["sentences", "Sentences", "spoken as they arrive, bundled"],
     ["voice", "His voice", "Kokoro or Piper"],
     ["speakers", "Speakers", "aplay, through the laptop"],
   ]);
@@ -93,7 +93,7 @@ test("until Jarvis tells the hub his switches, the page draws how he's built, da
 });
 
 test("with everything on, each part says what it is and how it's set, and the code words list what his code answers", () => {
-  const view = howView(page({ mic: { value: "wake" }, stop: { value: "on" }, claude: { value: "api" }, sentences: { value: "on" }, voice: { value: "kokoro" }, tools: { value: "off" }, lookups: { value: "auto" } }), "waiting", null);
+  const view = howView(page({ mic: { value: "wake" }, claude: { value: "api" }, voice: { value: "kokoro" }, tools: { value: "off" }, lookups: { value: "auto" } }), "waiting", null);
   assert.deepEqual(
     ["stop", "words", "claude", "sentences", "voice", "tools", "lookups", "notes", "phone"].map((id) => [id, spot(view, id).name, spot(view, id).note]),
     [

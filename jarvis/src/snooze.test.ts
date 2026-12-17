@@ -3,16 +3,12 @@ import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { ChatDeps } from "./chat.js";
 import { runChat } from "./chat.js";
-import { readConfig } from "./config.js";
 import type { EarsAnswer } from "./ears-client.js";
 import type { ReminderAnswer, ReminderEvent, DueReminder } from "./reminders.js";
 import { createSnoozes, notNowMinutes, snoozeMostWaiting, snoozeWindowMs, snoozeWordIn, whySnoozed, type Snoozes } from "./snooze.js";
-import { switchesOf } from "./switches.js";
 import type { Talk, Sent } from "./talk.js";
 import type { TrainEvent } from "./train-news.js";
 import type { WakeEvent } from "./wake.js";
-
-const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 
 test("not now and again in some minutes are snooze words; anything else isn't", () => {
   assert.deepEqual(snoozeWordIn("Not now."), { minutes: null });
@@ -23,14 +19,6 @@ test("not now and again in some minutes are snooze words; anything else isn't", 
   assert.deepEqual(snoozeWordIn("ok, remind me again in ten minutes"), { minutes: 10 });
   for (const said of ["again", "in 20 minutes", "not now, I said the bins", "say that again", "again in five years", "again in 300 minutes", "what's on again in 5 minutes"]) assert.equal(snoozeWordIn(said), null, said);
   assert.equal(notNowMinutes, 30);
-});
-
-test("JARVIS_SNOOZE is off unless on, and is in his switches right after JARVIS_LATER", () => {
-  assert.equal("snooze" in readConfig(base), false);
-  assert.equal(readConfig({ ...base, JARVIS_SNOOZE: "on" }).snooze, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_SNOOZE: "yes" }), /JARVIS_SNOOZE must be on or off/);
-  const keys = Object.keys(switchesOf(readConfig({ ...base, JARVIS_SNOOZE: "on" })));
-  assert.equal(keys[keys.indexOf("JARVIS_LATER") + 1], "JARVIS_SNOOZE");
 });
 
 test("the snoozes are held in memory only: the last line for five minutes, at most ten waiting, each given back once when due", () => {
@@ -182,7 +170,7 @@ test("again in an hour after a hub reminder snoozes it at the hub, so it survive
   await chat.end();
 });
 
-test("typed, after five minutes, or with JARVIS_SNOOZE off, the words go to Claude as usual", async () => {
+test("typed, after five minutes, or in a chat without snoozes, the words go to Claude as usual", async () => {
   const typed = snoozeChat();
   await typed.train("The 17:42 is cancelled.");
   await typed.type("not now");

@@ -125,17 +125,14 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
   const row = (id: string, name: string, value: string, set: boolean, where: string, link: string | null = null): GeneralRow => ({ id, name, value, set, where, link });
   const heard = "Kept by Jarvis, who doesn't tell the hub";
   const his = (key: string): "on" | "off" | "unknown" => (facts.his === null ? "unknown" : facts.his[key] === "on" ? "on" : "off");
-  const volumes = his("JARVIS_VOLUMES");
   const told = his("JARVIS_VOLUMES_SHOWN") === "on" ? facts.volumes : null;
   const loud = (id: SoundId): { value: string; set: boolean } => (told === null ? { value: heard, set: true } : told.state === "known" ? { value: volumeWords(told, id), set: !told.defaults.includes(id) } : { value: told.state === "old" ? volumesOld : facts.soon === true ? volumesSoon : volumesNever, set: false });
   const sound = (id: SoundId, name: string, say: string): GeneralRow =>
-    volumes === "on"
+    facts.his !== null
       ? row(id, `${name}: volume`, loud(id).value, loud(id).set, `Say "${say}", or ask "what's your volume" to hear it.`)
-      : volumes === "off"
-        ? row(id, `${name}: volume`, "One volume for everything he says", false, "The JARVIS_VOLUME line in jarvis/.env. A volume for each kind needs JARVIS_VOLUMES on there.")
-        : facts.soon === true
-          ? row(id, `${name}: volume`, "Waiting for Jarvis to send his switches", false, switchesSoonWhere)
-          : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.");
+      : facts.soon === true
+        ? row(id, `${name}: volume`, "Waiting for Jarvis to send his switches", false, switchesSoonWhere)
+        : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_WALL on.");
   const officeSay = his("JARVIS_OFFICE_DAYS") === "on" ? ' For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".' : his("JARVIS_OFFICE_DAYS") === "off" ? " Telling Jarvis about one day needs JARVIS_OFFICE_DAYS on in jarvis/.env." : "";
   const laterSay = his("JARVIS_LATER") === "on" ? 'Ask Jarvis, like "stop the music in 30 minutes".' : his("JARVIS_LATER") === "off" ? "Asking Jarvis for one needs JARVIS_LATER on in jarvis/.env." : "Jarvis sets these when you ask him, with JARVIS_LATER on in jarvis/.env.";
   const groups: GeneralGroup[] = [

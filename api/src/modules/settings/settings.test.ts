@@ -138,12 +138,12 @@ test("the page groups the hub's settings by category with counts, names a flip o
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.say === null, one.flip === null, one.key);
   const noFlips = settingsPage(readConfig({ ...fewest, SETTINGS: "on" }).settings?.seen ?? {}, readConfig(fewest).features, null);
   assert.ok(noFlips.hub.groups.flatMap((group) => group.rows).every((one) => one.flip === null && one.say === null), "with SWITCHES off nothing names a flip");
-  const told = settingsPage(config.settings.seen, config.features, { switches: [["JARVIS_EARS", "wake"], ["JARVIS_CAREFUL_HEARING", "off"], ["JARVIS_NEW_ONE", "on"]], ageMs: 2000 });
+  const told = settingsPage(config.settings.seen, config.features, { switches: [["JARVIS_EARS", "wake"], ["JARVIS_CONVERSATION", "off"], ["JARVIS_NEW_ONE", "on"]], ageMs: 2000 });
   assert.ok(told.jarvis !== null);
   assert.deepEqual([told.jarvis.on, told.jarvis.off, told.jarvis.ageMs], [2, 1, 2000]);
   const talking = howGroups.find((group) => group.switches.includes("JARVIS_EARS"));
   assert.deepEqual(told.jarvis.groups.map((group) => group.id), [talking?.id, jarvisOtherGroup.id], "only groups with something in them, and a switch no group names yet still shows");
-  assert.deepEqual(told.jarvis.groups[0].rows.map((one) => [one.key, one.name, one.value, one.given, one.on, one.flip]), [["JARVIS_EARS", jarvisNames.JARVIS_EARS, "wake", true, true, null], ["JARVIS_CAREFUL_HEARING", jarvisNames.JARVIS_CAREFUL_HEARING, "off", true, false, null]]);
+  assert.deepEqual(told.jarvis.groups[0].rows.map((one) => [one.key, one.name, one.value, one.given, one.on, one.flip]), [["JARVIS_EARS", jarvisNames.JARVIS_EARS, "wake", true, true, null], ["JARVIS_CONVERSATION", jarvisNames.JARVIS_CONVERSATION, "off", true, false, null]]);
   assert.deepEqual(told.jarvis.groups[1].rows.map((one) => one.name), ["new one"], "one with no plain name yet goes by its name in the file");
 });
 

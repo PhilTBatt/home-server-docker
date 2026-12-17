@@ -73,7 +73,7 @@ I'm building this to learn, and I want to be able to say truthfully that I built
 - No comments in code files, ever. Keep only `#!/bin/bash`, `// @ts-check` and JSDoc type tags.
 - You write the tests for any code change, thoroughly, and run them before you hand over.
 - When I say "next", the previous step is done and committed.
-- Build new things in place but switched off, with an easy way to turn them on and off.
+- Build new things into how it all normally works. Give one a switch, off to begin with, only if it costs money, opens a door (an account, my location, the microphone, letting Jarvis change things), needs something I might not have, or is something I'd really turn off and on myself (record 0260). Two switches that only work together are one switch.
 
 ## Accuracy
 - Don't state an inference as fact; say when you're guessing. "I don't know" beats a confident wrong answer.

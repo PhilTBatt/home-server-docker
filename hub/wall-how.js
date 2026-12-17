@@ -191,7 +191,7 @@ function stepWords(part, steps, words, guest) {
     case "wake":
       return { name: "Wake word", note: off ? (steps.mic.value === "push" ? "the talk button instead" : "off") : "“Hey Jarvis”" };
     case "stop":
-      return { name: "You stop", note: off ? "off" : steps.stop.value === "on" ? "ears hears you finish; Claude checks" : "it hears you finish" };
+      return { name: "You stop", note: off ? "off" : steps.mic.value === "wake" ? "ears hears you finish; Claude checks" : "it hears you finish" };
     case "whisper":
       return { name: "Whisper", note: off ? "off" : "speech into words" };
     case "words": {
@@ -203,7 +203,7 @@ function stepWords(part, steps, words, guest) {
     case "claude":
       return { name: "Claude", note: part.value === "sdk" ? "thinks: the Agent SDK" : part.value === "api" ? "thinks: the plain API" : "thinks: Agent SDK or the plain API" };
     case "sentences":
-      return { name: "Sentences", note: off ? "his voice is off: text only" : part.value === "on" ? "spoken as they arrive, bundled" : "spoken as they arrive" };
+      return { name: "Sentences", note: off ? "his voice is off: text only" : "spoken as they arrive, bundled" };
     case "voice":
       return { name: part.value === "kokoro" ? "Kokoro" : part.value === "piper" ? "Piper" : "His voice", note: off ? "off" : untold ? "Kokoro or Piper" : "his voice" };
     default:

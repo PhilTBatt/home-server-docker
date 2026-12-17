@@ -52,7 +52,7 @@ test("with nothing set every row says so and where to set it, and nothing links 
 });
 
 test("with things set the rows give the values in plain words, counts and never names, and say where each is changed", () => {
-  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_VOLUMES: "on", JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
+  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
   const rows = page.groups.flatMap((group) => group.rows);
   const row = (id: string) => rows.find((one) => one.id === id);
   assert.deepEqual([row("hub-switches")?.value, row("hub-switches")?.link, row("jarvis-switches")?.value], ["62 on, 140 off", generalLinks.switches, "30 on, 66 off"]);
@@ -62,7 +62,7 @@ test("with things set the rows give the values in plain words, counts and never 
   assert.deepEqual([row("routines")?.value, row("routines")?.set, row("later")?.value, row("later")?.set], ["3 saved, of 20 at most", true, "0 waiting, of 10 at most", false]);
   assert.deepEqual([row("hidden-pages")?.value, row("knows")?.link], ["4 pages", generalLinks.privacy]);
   assert.deepEqual([row("key-rail")?.value, row("key-rail")?.set, row("key-ebay")?.value, row("key-ebay")?.where, row("key-xbox")?.value], ["Set", true, "Half set", "It needs both: EBAY_CLIENT_ID and EBAY_CLIENT_SECRET in api/.env on the server.", "Not set"]);
-  assert.equal(generalPage({ ...nothing, his: {} }).groups[1].rows[0].value, "One volume for everything he says");
+  assert.equal(generalPage({ ...nothing, his: {} }).groups[1].rows[0].value, "Kept by Jarvis, who doesn't tell the hub");
   const where = (facts: GeneralFacts, id: string) => generalPage(facts).groups.flatMap((group) => group.rows).find((one) => one.id === id)?.where;
   const days = { ...nothing, officeDays: ["tue"], later: { waiting: 1, most: 10 } };
   assert.equal(where({ ...days, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" } }, "office-days"), 'The OFFICE_DAYS line in api/.env on the server. For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".');
@@ -91,7 +91,7 @@ test("the walk only counts while the leave nudge is on, and set for later counts
 });
 
 test("the rows quote what to say for each volume and for an office day; Jarvis's own tests check he takes every one", () => {
-  const said = JSON.stringify(generalPage({ ...nothing, his: { JARVIS_VOLUMES: "on", JARVIS_OFFICE_DAYS: "on" }, officeDays: ["tue"] }));
+  const said = JSON.stringify(generalPage({ ...nothing, his: { JARVIS_OFFICE_DAYS: "on" }, officeDays: ["tue"] }));
   for (const words of ["set your volume to 60", "alarm volume 40", "set the reminders volume to 30", "what's your volume", "I'm going in tomorrow", "I'm working from home today"]) assert.ok(said.includes(words), words);
 });
 
@@ -125,7 +125,7 @@ test("SETTINGS_GENERAL is off unless on; off, the route is a 404; on, only the p
   assert.deepEqual([his.statusCode, his.json()], [403, generalReaders], "it holds nothing Jarvis needs, so his token isn't given it");
   assert.equal((await app.inject({ url: "/settings/general", headers: { authorization: `Bearer ${fewest.WALL_TOKEN}` } })).statusCode, 401);
   assert.equal((await app.inject({ url: "/settings/general" })).statusCode, 401);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_WALL: "on", JARVIS_VOLUMES: "on" } } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_WALL: "on" } } })).statusCode, 200);
   const told = (await app.inject({ url: "/settings/general", cookies: phone })).json();
   assert.equal(told.groups[1].rows[0].value, "Kept by Jarvis, who doesn't tell the hub");
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
@@ -183,7 +183,7 @@ test("the Settings route checks who's asking for itself: the phone's login and t
 });
 
 test("with JARVIS_VOLUMES_SHOWN on and his numbers fresh the three rows show them with how long ago he sent them; a default and quiet mode are said, and old or never-sent ones are never shown as current", () => {
-  const on = { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" };
+  const on = { JARVIS_VOLUMES_SHOWN: "on" };
   const known: GeneralVolumes = { state: "known", ageMs: 3 * 60_000 + 59_000, voice: 60, alarm: 37, reminders: 41, quiet: false, defaults: ["alarm"] };
   const sound = (facts: Partial<GeneralFacts>) => generalPage({ ...nothing, ...facts }).groups[1].rows.map((row) => [row.id, row.value, row.set]);
   assert.deepEqual(sound({ his: on, volumes: known }), [["voice", "60, sent 3 minutes ago", true], ["alarm", "37 (his default), sent 3 minutes ago", false], ["reminders", "41, sent 3 minutes ago", true]]);
@@ -191,15 +191,14 @@ test("with JARVIS_VOLUMES_SHOWN on and his numbers fresh the three rows show the
   assert.deepEqual([sentAgo(0), sentAgo(59_999), sentAgo(60_000), sentAgo(119_999), sentAgo(15 * 60_000), sentAgo(-5)], ["sent just now", "sent just now", "sent 1 minute ago", "sent 1 minute ago", "sent 15 minutes ago", "sent just now"]);
   assert.deepEqual(sound({ his: on, volumes: { state: "old" } }), [["voice", volumesOld, false], ["alarm", volumesOld, false], ["reminders", volumesOld, false]]);
   assert.deepEqual(sound({ his: on, volumes: { state: "never" } }), [["voice", volumesNever, false], ["alarm", volumesNever, false], ["reminders", volumesNever, false]]);
-  const before = generalPage({ ...nothing, his: { JARVIS_VOLUMES: "on" } }).groups[1];
-  const notOn: Record<string, string>[] = [{ JARVIS_VOLUMES: "on" }, { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "off" }, { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "kokoro" }];
+  const before = generalPage({ ...nothing, his: { JARVIS_WALL: "on" } }).groups[1];
+  const notOn: Record<string, string>[] = [{ JARVIS_WALL: "on" }, { JARVIS_VOLUMES_SHOWN: "off" }, { JARVIS_VOLUMES_SHOWN: "kokoro" }];
   for (const his of notOn) assert.deepEqual(generalPage({ ...nothing, his, volumes: known }).groups[1], before, "with his switch for it off the rows are word for word what they were, even if the hub still holds numbers");
   assert.deepEqual(before.rows.map((row) => [row.value, row.set]), [["Kept by Jarvis, who doesn't tell the hub", true], ["Kept by Jarvis, who doesn't tell the hub", true], ["Kept by Jarvis, who doesn't tell the hub", true]]);
   assert.deepEqual(sound({ his: on, volumes: null }), before.rows.map((row) => [row.id, row.value, row.set]), "a hub that isn't keeping them says what it always said");
-  assert.deepEqual(sound({ his: { JARVIS_VOLUMES: "off", JARVIS_VOLUMES_SHOWN: "on" }, volumes: known }).map((row) => row[1]), ["One volume for everything he says", "One volume for everything he says", "One volume for everything he says"]);
   assert.deepEqual(sound({ his: null, volumes: known }).map((row) => row[1]), ["Jarvis hasn't told the hub his switches yet", "Jarvis hasn't told the hub his switches yet", "Jarvis hasn't told the hub his switches yet"], "once his switches have aged out the hub can't know he still means them shown, so numbers it still holds aren't");
   const said = (facts: Partial<GeneralFacts>) => generalPage({ ...nothing, ...facts }).groups[1].rows.map((row) => row.where);
-  for (const volumes of [known, { state: "old" } as const, { state: "never" } as const, null]) assert.deepEqual(said({ his: on, volumes }), said({ his: { JARVIS_VOLUMES: "on" } }), "what to say stays as it was in every state");
+  for (const volumes of [known, { state: "old" } as const, { state: "never" } as const, null]) assert.deepEqual(said({ his: on, volumes }), said({ his: { JARVIS_WALL: "on" } }), "what to say stays as it was in every state");
   for (const ageMs of [0, 60_000, 15 * 60_000]) for (const level of [0, 100]) for (const quiet of [true, false]) for (const defaults of [[], [...soundIds]]) for (const row of generalPage({ ...nothing, his: on, volumes: { state: "known", ageMs, voice: level, alarm: level, reminders: level, quiet, defaults } }).groups[1].rows) assert.ok(row.value.length <= 80 && row.name.length <= 60 && row.where.length <= 200 && /^[a-z][a-z0-9-]{1,39}$/.test(row.id), row.value);
   assert.ok(volumesOld.length <= 80 && volumesNever.length <= 80);
   assert.equal(volumeWords({ ...known, defaults: ["voice", "alarm", "reminders"] }, "voice"), "60 (his default), sent 3 minutes ago");
@@ -215,7 +214,7 @@ test("at the route: his numbers reach the Settings page only from his own token,
   const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", SETTINGS: "on" }) });
   const sound = async () => (await app.inject({ url: "/settings/general", cookies: phone })).json().groups[1].rows.map((row: { value: string }) => row.value);
   const tell = (switches: Record<string, string>) => app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches } });
-  assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" })).statusCode, 200);
+  assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES_SHOWN: "on" })).statusCode, 200);
   assert.deepEqual(await sound(), [volumesSoon, volumesSoon, volumesSoon]);
   assert.deepEqual([(await post(app, hub)).statusCode, (await post(app, undefined, phone)).statusCode, (await post(app, { authorization: `Bearer ${fewest.WALL_TOKEN}` })).statusCode, (await post(app, undefined)).statusCode, (await post(app, undefined, { wall_token: fewest.WALL_TOKEN })).statusCode], [403, 403, 401, 401, 401], "the hub's token, the phone and the wall can't plant numbers");
   assert.deepEqual(await sound(), [volumesSoon, volumesSoon, volumesSoon]);
@@ -246,9 +245,9 @@ test("at the route: his numbers reach the Settings page only from his own token,
   assert.ok(JSON.stringify(earlier[0]).includes("JARVIS_VOLUMES_SHOWN"), "those reads do hold his switches, so the comparison is of real pages");
   for (const [url, who] of [["/settings/general", { headers: jarvis }], ["/settings/general", { headers: { authorization: `Bearer ${fewest.WALL_TOKEN}` } }], ["/settings/general", { cookies: { wall_token: fewest.WALL_TOKEN } }]] as const) assert.ok([401, 403].includes((await app.inject({ url, ...who })).statusCode), "neither Jarvis's token nor the wall's reads the page that shows them");
   assert.equal((await app.inject({ url: "/wall/jarvis/volumes", headers: jarvis })).statusCode, 404, "and there's no GET to read them back");
-  assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "off" })).statusCode, 200);
+  assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES_SHOWN: "off" })).statusCode, 200);
   assert.deepEqual(await sound(), ["Kept by Jarvis, who doesn't tell the hub", "Kept by Jarvis, who doesn't tell the hub", "Kept by Jarvis, who doesn't tell the hub"], "his switch off: the numbers the hub still holds stop being shown at once");
-  assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES: "on" })).statusCode, 200);
+  assert.equal((await tell({ JARVIS_WALL: "on" })).statusCode, 200);
   assert.deepEqual(await sound(), ["Kept by Jarvis, who doesn't tell the hub", "Kept by Jarvis, who doesn't tell the hub", "Kept by Jarvis, who doesn't tell the hub"], "a Jarvis from before the switch existed: as it was");
   await app.close();
 });
@@ -261,7 +260,7 @@ test("the Settings route hands the page his volumes with their age from its own 
   app.decorateRequest("caller", "login");
   await app.register(settingsRoutes, { prefix: "/settings", general: async () => ({ officeDays: null, walk: null, trainChange: null, tramChange: null, routines: null, later: null, hiddenPages: null, privacy: false, keys: {} }), features: readConfig(fewest).features, jarvisSwitches: switches, jarvisVolumes: volumes, guest: () => false, now: () => clock.at });
   const sound = async () => (await app.inject({ url: "/settings/general" })).json().groups[1].rows.map((row: { value: string }) => row.value);
-  const tellSwitches = () => switches.tell({ switches: { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" } }, clock.at);
+  const tellSwitches = () => switches.tell({ switches: { JARVIS_VOLUMES_SHOWN: "on" } }, clock.at);
   tellSwitches();
   volumes.tell({ volumes: { voice: 70, alarm: 40, reminders: 70, quiet: false, defaults: [] } }, clock.at);
   clock.at += 7 * 60_000;
@@ -370,7 +369,7 @@ test("for the first 6 minutes after the hub starts, what Jarvis hasn't sent yet 
   assert.deepEqual([(await row(plain, "jarvis-switches"))?.value, (await row(plain, "voice"))?.value, "jarvisSoon" in (await page(plain))], [before, before, false], "a hub that isn't told when it started says what it always said");
   clock.at = started + jarvisFirstWaitMs;
   assert.equal((await row(app, "jarvis-switches"))?.value, switchesSoon, "still inside the wait at its last millisecond");
-  switches.tell({ switches: { JARVIS_VOLUMES: "on", JARVIS_VOLUMES_SHOWN: "on" } }, clock.at);
+  switches.tell({ switches: { JARVIS_VOLUMES_SHOWN: "on" } }, clock.at);
   assert.deepEqual([(await row(app, "voice"))?.value, (await row(app, "voice"))?.set, (await row(plain, "voice"))?.value], [volumesSoon, false, volumesNever], "his switches are in but his volumes aren't yet");
   assert.equal("jarvisSoon" in (await page(app)), false, "once his switches are in, the Switches page isn't told to wait");
   clock.at = started + jarvisFirstWaitMs + 1;

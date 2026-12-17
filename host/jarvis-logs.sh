@@ -23,7 +23,7 @@ out=$folder/logs-for-claude.txt
 numbers_dir=$folder/hearing
 numbers=$numbers_dir/numbers.txt
 node_image=node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
-hearing_names="JARVIS_EARS JARVIS_FOLLOW_UP JARVIS_NO_FOLLOW_AFTER_FULL JARVIS_CONVERSATION JARVIS_TURN_CHECK JARVIS_INTERRUPT JARVIS_VOICES JARVIS_CAREFUL_HEARING JARVIS_WAKE_WHY"
+hearing_names="JARVIS_EARS JARVIS_FOLLOW_UP JARVIS_CONVERSATION JARVIS_INTERRUPT JARVIS_VOICES"
 shown_values='on|off|wake|push|speech|silero|loudness|observe|require|card|pretend|beeps|answer|ignore|[0-9]{1,6}(\.[0-9]{1,4})?|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]'
 answer_keys="questions wake follow button talk phone typed failed full owner known unknown shortReplies recordedCount recordedMedianMs recordedMaxMs textCount textMedianMs textMaxMs textSlow"
 answers_shape="^answers [0-9]{4}-[0-9]{2}-[0-9]{2}$(printf ' %s=[0-9]{1,9}' $answer_keys)\$"

@@ -13,11 +13,11 @@ test("the intro is read from jarvis/intro.md in the container, tidied, and refus
   assert.equal(await readIntro("/x/intro.md", async (path) => (asked.push(path), "\n# Jarvis\n\nI'm Jarvis.\n\nPhil built me.\n\n")), "# Jarvis\n\nI'm Jarvis.\n\nPhil built me.");
   assert.deepEqual(asked, ["/x/intro.md"]);
   const missing = Object.assign(new Error("no such file"), { code: "ENOENT" });
-  await assert.rejects(readIntro("/x", async () => Promise.reject(missing)), { message: "JARVIS_INTRO is on, but there's no jarvis/intro.md to read. Write one, or set JARVIS_INTRO=off" });
-  await assert.rejects(readIntro("/x", async () => Promise.reject(new Error("permission denied"))), { message: "JARVIS_INTRO is on, but jarvis/intro.md couldn't be read: permission denied" });
-  await assert.rejects(readIntro("/x", async () => " \n \n"), { message: "JARVIS_INTRO is on, but jarvis/intro.md is empty. Write a few sentences about him in it, or set JARVIS_INTRO=off" });
+  await assert.rejects(readIntro("/x", async () => Promise.reject(missing)), { message: "There's no jarvis/intro.md to read, and it's what Jarvis knows about himself. Put the file back, or write a few sentences about him in it" });
+  await assert.rejects(readIntro("/x", async () => Promise.reject(new Error("permission denied"))), { message: "jarvis/intro.md, what Jarvis knows about himself, couldn't be read: permission denied" });
+  await assert.rejects(readIntro("/x", async () => " \n \n"), { message: "jarvis/intro.md is empty, and it's what Jarvis knows about himself. Write a few sentences about him in it" });
   assert.equal((await readIntro("/x", async () => "a".repeat(introCharLimit))).length, introCharLimit);
-  await assert.rejects(readIntro("/x", async () => "a".repeat(introCharLimit + 1)), { message: `JARVIS_INTRO is on, but jarvis/intro.md is ${introCharLimit + 1} characters long; keep it to ${introCharLimit}, since it goes with every question` });
+  await assert.rejects(readIntro("/x", async () => "a".repeat(introCharLimit + 1)), { message: `jarvis/intro.md is ${introCharLimit + 1} characters long; keep it to ${introCharLimit}, since it goes with every question` });
 });
 
 test("the intro goes after the persona and before the live facts, under a line saying when to use it, and nothing is added without one", () => {

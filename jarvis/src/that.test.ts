@@ -3,11 +3,9 @@ import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { readConfig } from "./config.js";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubServerFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { thatDoes } from "./phone-words.js";
 import { phoneInboxActionTools, sendToPhoneText } from "./phone-inbox-tools.js";
-import { switchesOf } from "./switches.js";
 import { brainNote, cardText, plainAnswer, nothingYetSay, thatBrainSay, thatCanvasOffNote, thatCanvasOffSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
 
 const signal = new AbortController().signal;
@@ -130,15 +128,7 @@ test("with no hub token or no hub, he says so instead of throwing", async () => 
   assert.match((await gone.act("brain", signal)).note ?? "", /couldn't reach the hub/);
 });
 
-test("JARVIS_THAT is off unless on, needs the hub's tools, and is one of his switches", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-  assert.equal("that" in readConfig(base), false);
-  assert.equal("that" in readConfig({ ...base, JARVIS_THAT: "off" }), false);
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", JARVIS_THAT: "on", API_TOKEN: "t0k" }).that, true);
-  assert.equal(switchesOf(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", JARVIS_THAT: "on", API_TOKEN: "t0k" })).JARVIS_THAT, "on");
-  assert.throws(() => readConfig({ ...base, JARVIS_THAT: "on" }), /JARVIS_THAT is on, but .* needs JARVIS_HUB_TOOLS=on/);
-  assert.throws(() => readConfig({ ...base, JARVIS_THAT: "yes" }), /JARVIS_THAT must be on or off/);
-  assert.equal(switchesOf(readConfig(base)).JARVIS_THAT, "off");
+test("what each place does is said in plain words", () => {
   assert.deepEqual([thatDoes("wall"), thatDoes("phone"), thatDoes("brain")], ["put my last answer on the wall", "send my last answer to your phone's inbox", "save my last answer to the brain"]);
 });
 

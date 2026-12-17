@@ -102,7 +102,7 @@ export function tidyText(text: string, most: number): string {
     .slice(0, most);
 }
 
-export const notMeOff = "Jarvis isn't taking that just now: it needs JARVIS_WAKE_WHY=on in jarvis/.env, and Jarvis running";
+export const notMeOff = "Jarvis isn't taking that just now: it's for the wake word, so it needs JARVIS_EARS=wake in jarvis/.env, and Jarvis running";
 export const notMeWaiting = "That's already waiting for Jarvis";
 
 export function isWav(sound: Buffer): boolean {
