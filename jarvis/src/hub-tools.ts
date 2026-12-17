@@ -336,6 +336,7 @@ export function actionQuestion(name: string, input: unknown): string {
     party_skip_vote: "vote to skip the song playing at the party (once enough votes are in, it skips)",
     make_wall_page: pageAfterOutsideText(input),
     look_up: lookUpAfterOutsideText(input),
+    use_phrase: phraseDoesText(input),
     set_reminder: reminderText(input),
     set_later: laterText(input),
     cancel_countdown: countdownCancelText(input),
@@ -352,6 +353,11 @@ export function actionQuestion(name: string, input: unknown): string {
   }
   const music = name.startsWith("spotify_") ? (musicText(name, input) ?? "change Spotify with details the hub won't accept") : undefined;
   return `Jarvis wants to ${what[name] ?? music ?? `use ${name}`}. ${typeYes}`;
+}
+
+export function phraseDoesText(input: unknown): string {
+  const does = fieldsOf(input).does;
+  return typeof does === "string" ? [...does.replace(/\s+/g, " ").trim()].slice(0, 240).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd") : "do something it won't say";
 }
 
 export function reminderText(input: unknown): string {

@@ -35,7 +35,7 @@ import { brainDir, readConfig, type VoiceMode } from "./config.js";
 import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
-import { checkHubServer, describeWithHub, hubServerFile, hubServerFor } from "./hub-tools.js";
+import { allowedHubTools, checkHubServer, describeWithHub, hubServerFile, hubServerFor } from "./hub-tools.js";
 import { createCircuitGate } from "./circuit-tools.js";
 import { factsWiring, liveFacts } from "./live-facts.js";
 import { introLine, readIntro } from "./intro.js";
@@ -100,6 +100,9 @@ import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.
 import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
 import { phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
+import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phrase-tool.js";
+import { phraseServer } from "./phrase-tool-sdk.js";
+import { phraseList, wayOf } from "./phrase-ways.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
@@ -235,7 +238,9 @@ try {
     const spoken = voice !== "off" && config.spokenStyle;
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
-    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined });
+    const setPhrases = guest || hub === undefined || !config.hubActions ? undefined : phraseList(switchesOf(config), allowedHubTools(hub));
+    const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf);
+    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }) });
     const facts = config.liveFacts ? liveFacts(wired.input) : null;
     const relevant = wired.relevant;
     const told = factsTold(atHub);
@@ -268,7 +273,7 @@ try {
             maxTokens: apiMaxTokens,
             timeoutMs: questionTimeoutMs,
             now,
-            tools: withResearchTool(withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate), guest ? undefined : researcher),
+            tools: withPhraseTool(withResearchTool(withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate), guest ? undefined : researcher), phraseTool),
             thinkingHistory: config.thinkingHistory,
             ...(config.effort === undefined ? {} : { effort: config.effort }),
             ...(config.skipThinking === true ? { skipThinking: true } : {}),
@@ -276,7 +281,7 @@ try {
             history: setup.history,
             save: setup.save,
           })
-        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
+        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(chatSystem), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), words: phraseTool === undefined ? undefined : phraseServer(phraseTool), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
     session = chat;
     const log = config.log
       ? startAnswerLog(
@@ -303,6 +308,7 @@ try {
       recordNewChat: log?.newChat,
       recordSpeech: log?.speech,
       outside: pagesOutside ?? researchOutside,
+      phraseTool,
       web:
         webHelper === undefined
           ? undefined

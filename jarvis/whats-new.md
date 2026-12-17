@@ -94,3 +94,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-16: With CANVAS_PAGES on in api/.env, a research write-up goes to your phone as a report under Pages from Claude, and when pages are off it comes back in the terminal.
 - 2026-12-16 JARVIS_RESEARCH: Ask me to research something, like the best TV for your room, and I look into it properly in the background. Your phone pings when the report is ready, and you can ask me what did you find.
 - 2026-12-15: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.
+- 2026-12-15 JARVIS_HUB_ACTIONS: You don't need my exact words any more. Ask for a mode, your phone, the TV or the trains however you like and I'll work out which one you mean.

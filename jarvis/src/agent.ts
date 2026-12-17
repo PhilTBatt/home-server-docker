@@ -6,6 +6,7 @@ import type { Answer } from "./timing.js";
 import { sdkLookUpTool, webServerName } from "./look-up-tool.js";
 import { pageServerName, sdkPageTool } from "./wall-page.js";
 import { researchServerName, sdkResearchTool } from "./research.js";
+import { phraseServerName, sdkPhraseTool } from "./phrase-tool.js";
 import type { Effort } from "./config.js";
 
 export const closedMessage = "The agent was closed";
@@ -26,6 +27,7 @@ export type AgentSettings = {
   web?: McpSdkServerConfigWithInstance;
   pages?: McpSdkServerConfigWithInstance;
   research?: McpSdkServerConfigWithInstance;
+  words?: McpSdkServerConfigWithInstance;
   brain?: boolean;
   effort?: Effort;
   skipThinking?: boolean;
@@ -111,7 +113,7 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
     ...(settings.effort === undefined ? {} : { effort: settings.effort }),
     ...(settings.skipThinking === true ? { thinking: { type: "disabled" as const } } : {}),
     env: withHubToken({ ...(settings.env ?? process.env), ...privacyEnv, ...cacheEnv(settings.cache), ...(settings.savedChats === undefined ? {} : { CLAUDE_CONFIG_DIR: settings.savedChats }) }, settings.hub),
-    ...(settings.hub === undefined && settings.web === undefined && settings.pages === undefined && settings.research === undefined
+    ...(settings.hub === undefined && settings.web === undefined && settings.pages === undefined && settings.research === undefined && settings.words === undefined
       ? {}
       : {
           mcpServers: {
@@ -119,8 +121,9 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
             ...(settings.web === undefined ? {} : { [webServerName]: settings.web }),
             ...(settings.pages === undefined ? {} : { [pageServerName]: settings.pages }),
             ...(settings.research === undefined ? {} : { [researchServerName]: settings.research }),
+            ...(settings.words === undefined ? {} : { [phraseServerName]: settings.words }),
           },
-          allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.morning === true ? hubMorningTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool]), ...(settings.research === undefined ? [] : [sdkResearchTool])],
+          allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.morning === true ? hubMorningTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool]), ...(settings.research === undefined ? [] : [sdkResearchTool]), ...(settings.words === undefined ? [] : [sdkPhraseTool])],
         }),
     ...(settings.hub?.actions === true ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub)], timeout: actionHookSeconds, onFailure: "block" as const }] } } : {}),
   };

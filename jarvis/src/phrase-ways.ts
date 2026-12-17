@@ -1,0 +1,34 @@
+import { matchers, phrases, phrasesNow, type Phrase } from "./phrases.js";
+
+export const phraseWays = {
+  does: ["morning-up", "morning-snooze", "morning-stop", "reminder-snooze", "reminder-done", "reminder-cancel", "found-phone", "bedtime", "gaming", "coding", "normal", "im-back", "awake", "bedtime-at", "mode-for", "mode-until", "office-in", "office-home", "day-off-undo", "see-screen", "cant-see-screen", "quieter", "louder", "quiet-mode-on", "quiet-mode-off", "volume-tell", "volume-set", "whats-new", "what-can-i-say", "say-again", "why", "what-changed", "undo", "undo-some", "cant-do-list", "tv-power", "tv-open", "keep-up", "keep-up-for", "keep-up-until", "keep-trains-up", "let-go", "loop", "faster", "slower", "show-every", "note", "find-phone", "projector-on", "projector-off", "page", "back", "up-a-level", "open-that", "not-now", "again-in", "that-wall", "that-phone", "that-brain", "list-add", "list-read", "list-remove", "review-start", "review-next", "review-finished", "review-needs-work", "review-unbin", "trains", "server-check", "dogs-fed", "dogs-walked", "dogs-fed-asked", "dogs-walked-asked", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "page-for", "music-pause", "music-play", "music-next", "music-previous", "music-volume"],
+  asks: ["day-off", "away", "away-until"],
+  after: ["teach", "brain-questions", "server-explain", "research-findings"],
+  never: ["lockdown", "lockdown-undo", "routine", "guest-on", "guest-off", "stop-listening", "forget-page", "cant-do-clear", "list-clear", "review-bin", "keep-page", "conversation", "page-mode"],
+  none: ["lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
+} as const satisfies Record<string, readonly string[]>;
+export type PhraseWay = keyof typeof phraseWays;
+
+export const ownTools: Readonly<Record<string, string>> = { page: "open_wall_page", back: "wall_back", "list-add": "add_to_list", "list-read": "get_lists" };
+const shortParts: Readonly<Record<string, string>> = { "found-phone": "stop ringing my phone", trains: "train times", "see-screen": "I can see the screen for [any time], or until [a time]", "reminder-snooze": "remind me again in [any time up to a day]", "list-remove": "take [a thing] off the [shopping] list", loop: "loop it", "day-off-undo": "cancel my day off [today or tomorrow]" };
+
+export function wayOfId(id: string): PhraseWay | null {
+  return (Object.keys(phraseWays) as PhraseWay[]).find((way) => (phraseWays[way] as readonly string[]).includes(id)) ?? null;
+}
+
+function caught(phrase: Phrase, said: string): boolean {
+  const found = (matchers[phrase.matcher] as { run(said: string): ({ kind: string } & Record<string, unknown>) | null }).run(said);
+  return found !== null && found.kind === phrase.kind && Object.entries(phrase.is ?? {}).every(([key, value]) => found[key] === value);
+}
+
+export function wayOf(said: string): PhraseWay | null {
+  const ways = new Set(phrases.filter((phrase) => phrase.matcher !== "routineOf" && caught(phrase, said)).map((phrase) => wayOfId(phrase.id)));
+  return (["never", "asks", "after", "does", "none"] as const).find((way) => ways.has(way)) ?? null;
+}
+
+export function phraseList(switches: Readonly<Record<string, string>>, tools: readonly string[] = []): string[] {
+  return phrasesNow(switches)
+    .filter((view) => ["does", "asks", "after"].includes(wayOfId(view.id) ?? "never"))
+    .filter((view) => !Object.hasOwn(ownTools, view.id) || !tools.includes(ownTools[view.id]))
+    .map((view) => `${shortParts[view.id] ?? view.parts ?? view.says[0]}: ${view.does}${view.when === null ? "" : `, ${view.when}`}`);
+}

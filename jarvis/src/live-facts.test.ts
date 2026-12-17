@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { codeWordIn } from "./code-words.js";
-import { factsWiring, factsLead, liveFacts, withLiveFacts, type FactsConfig, type FactsInput } from "./live-facts.js";
+import { factsWiring, factsLead, liveFacts, withLiveFacts, type FactsConfig, type FactsInput, phrasesFact } from "./live-facts.js";
 import { hubReadTools } from "./hub-tools.js";
 
 const typed: FactsInput = { voice: "off", ears: "off", followUp: null, hubTools: false, hubActions: false, codeWordsReachHub: false, trainAlerts: false, brainQuestions: false, clock: false, web: "off" };
@@ -546,4 +547,26 @@ test("how far in an hour adds nothing to his live facts, so nothing asks Realtim
 test("the train diagram and the train map add nothing to his live facts, so nothing asks in the background; he reads them through get_train_lines and shows them with show_train_lines only when asked", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("get_train_lines"));
   assert.ok(!liveFacts(all).includes("get_train_lines") && !liveFacts(all).includes("show_train_lines"));
+});
+
+test("with the shared phrase tool, the facts say to do it with the tool and never which words to say, list the phrases last, and keep what isn't in the list", () => {
+  const everything = { ...all, ears: "wake" as const, voice: "kokoro" as const, clock: true, modes: true, projector: true, wall: true, wallPages: "on" as const, wallPageIds: ["weather", "built", "projecta"], showCards: true, pageSets: "on" as const, voiceMore: true, tvs: true, wallPins: true, officeDays: true, phone: true, reminders: true, trainAlerts: true };
+  const before = liveFacts(everything);
+  const after = liveFacts({ ...everything, setPhrases: ["train times: read out your next three trains", "louder: turn him up"] });
+  assert.ok(after.endsWith("\n\nHis set phrases, for use_phrase, each followed by what it does:\n- train times: read out your next three trains\n- louder: turn him up"), after.slice(-300));
+  assert.ok(after.includes(phrasesFact), after);
+  for (const gone of ["Tell him to say the words out loud", "tell him to say just its name", "so don't tell him to say them", "you can't change them yourself", "you can't keep a page yourself", "you can't do them yourself", "you can't switch it yourself", "tell him to say train times"]) {
+    assert.ok(before.includes(gone), `before: ${gone}`);
+    assert.ok(!after.includes(gone), `after: ${gone}`);
+  }
+  for (const kept of ["keeps you quiet unless he asks you something", "get_tvs lists the TVs", "get_wall_pin says which page is kept", "get_office_days reads them", "You can start a slideshow yourself with start_slideshow", "When all he says out loud is a question about the time or the date"]) assert.ok(after.includes(kept), kept);
+  assert.ok(after.length < before.length - 2_000, `${before.length} to ${after.length}`);
+});
+
+test("a guest's chat never hears of the phrase tool, and Jarvis only makes one with the hub's actions on", () => {
+  const config = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.match(config, /const setPhrases = guest \|\| hub === undefined \|\| !config\.hubActions \? undefined : phraseList\(/);
+  assert.match(config, /const phraseTool = setPhrases === undefined \? undefined : createPhraseTool\(/);
+  assert.match(config, /words: phraseTool === undefined \? undefined : phraseServer\(phraseTool\),/);
+  assert.match(config, /\.\.\.\(setPhrases === undefined \? \{\} : \{ setPhrases \}\) \}\)/);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { lookUpServer } from "./look-up-sdk.js";
 import { createLookUpTool } from "./look-up-tool.js";
 import { test } from "node:test";
-import type { Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { Options, SDKMessage, SDKUserMessage, McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
 import { actionHook, actionHookSeconds, agentOptions, closedMessage, createInputQueue, noYesNeeded, startAgentSession, userMessage, type AgentSettings, type StartAgent } from "./agent.js";
 import { allowedHubTools, deskOnly, switchesOnByHand, hubBuiltTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, hubSlideshowTools, hubVoiceMoreTools, hubWallTools, isHubAction, notDoneNote } from "./hub-tools.js";
 
@@ -1040,6 +1040,14 @@ test("with the look-up tool, the engine gets one more MCP server and may use its
   assert.deepEqual(options.tools, ["Read", "Grep", "Glob"]);
   assert.equal("hooks" in options, false);
   assert.deepEqual([options.strictMcpConfig, options.permissionMode], [true, "dontAsk"]);
+});
+
+test("the shared phrase tool runs in his own process beside the rest, and is allowed without asking, since it asks for itself", () => {
+  const words = { type: "sdk", name: "words", instance: {} } as unknown as McpSdkServerConfigWithInstance;
+  const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, words });
+  assert.deepEqual(options.mcpServers, { words });
+  assert.deepEqual(options.allowedTools, ["mcp__words__use_phrase"]);
+  assert.equal(agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0 }).mcpServers, undefined);
 });
 
 test("with the hub's tools and the look-up tool, both servers are there, the hub's tools come first, and only the hub's actions bring the yes hook", () => {

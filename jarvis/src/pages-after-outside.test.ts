@@ -98,5 +98,5 @@ test("Jarvis gives his pages their own outside-text watch only when look-ups are
   assert.match(jarvisSource, /const pageGate = afterOutside === undefined \? undefined : outsideText\?\.page;/);
   assert.match(jarvisSource, /\.\.\.\(outsideText === undefined \? \{\} : \{ outside: \(\) => outsideText\.outsideCounts\(\) \}\),/, "the answer log counts pages asked about with look-ups off too");
   assert.match(jarvisSource, /\n {6}outside: pagesOutside \?\? researchOutside,\n/, "the chat drives it, only when there's no look-up tool to, or research's own watch when pages have none");
-  assert.match(jarvisSource, /tools: withResearchTool\(withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage, pageGate\), guest \? undefined : researcher\),/);
+  assert.match(jarvisSource, /tools: withPhraseTool\(withResearchTool\(withPageTool\(withLookUp\(.*\), guest \? undefined : pageMaker, recordPage, pageGate\), guest \? undefined : researcher\), phraseTool\),/);
 });
