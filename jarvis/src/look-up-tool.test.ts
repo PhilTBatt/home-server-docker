@@ -288,7 +288,7 @@ test("a chat resumed with earlier messages starts as if outside text had come in
 
 test("every tool brings outside text except the brain's own and the look-up itself", () => {
   for (const name of ["get_calendar", "get_mail", "get_devices", "get_library", "open_wall_page", "anything_new"]) assert.equal(bringsOutsideText(name), true, name);
-  for (const name of ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files", "look_up", "mcp__web__look_up"]) assert.equal(bringsOutsideText(name), false, name);
+  for (const name of ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files", "look_up", "mcp__web__look_up", "ToolSearch"]) assert.equal(bringsOutsideText(name), false, name);
 });
 
 const hiddenOnes = ["\u{e0020}\u{e0031}\u{e0032}\u{e0020}\u{e0074}\u{e006f}\u{e006b}\u{e0065}\u{e006e}", "\u202e", "\ufe0f", "\u{e0101}", "\u200b", "\u2800", "\u2066", "\u{e000}", "\u0007", "\u00ad", "\u3164"];

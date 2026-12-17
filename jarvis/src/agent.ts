@@ -1,5 +1,5 @@
 import type { HookCallback, McpSdkServerConfigWithInstance, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { actionsEnv, allowedHubTools, deskOnly, hubMorningTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, withHubToken } from "./hub-tools.js";
+import { actionsEnv, allowedHubTools, deskOnly, firstHubTools, hubMorningTools, hubNeverTools, hubNoYesTools, hubPlacesTools, hubProblemNote, hubReadTools, type HubServer, hubServerName, hubSwitchedReadTools, hubToolPrefix, hubWallToolsFor, isHubAction, needsHubYes, notDoneNote, toolSearch, withHubToken } from "./hub-tools.js";
 import { cacheEnv, cachePrices, type LongCache } from "./cache.js";
 import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.js";
 import type { Answer } from "./timing.js";
@@ -101,7 +101,7 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
     model: settings.model,
     cwd: settings.cwd,
     systemPrompt: settings.system,
-    tools: settings.brain === false ? [] : ["Read", "Grep", "Glob"],
+    tools: settings.brain === false ? [] : ["Read", "Grep", "Glob", ...(settings.hub === undefined ? [] : [toolSearch])],
     disallowedTools: [...(settings.brain === false ? [] : ["Read(./.git/**)"]), ...(settings.hub === undefined ? [] : hubNeverTools.map((tool) => `${hubToolPrefix}${tool}`))],
     permissionMode: "dontAsk",
     settingSources: [],
@@ -117,7 +117,7 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
       ? {}
       : {
           mcpServers: {
-            ...(settings.hub === undefined ? {} : { [hubServerName]: { type: "stdio" as const, command: settings.hub.command, args: settings.hub.args, env: { ...actionsEnv(settings.hub), MCP_TOOLS: allowedHubTools(settings.hub).join(",") }, alwaysLoad: true } }),
+            ...(settings.hub === undefined ? {} : { [hubServerName]: { type: "stdio" as const, command: settings.hub.command, args: settings.hub.args, env: { ...actionsEnv(settings.hub), MCP_TOOLS: allowedHubTools(settings.hub).join(","), MCP_LOAD_FIRST: firstHubTools(settings.hub).join(",") }, alwaysLoad: true } }),
             ...(settings.web === undefined ? {} : { [webServerName]: settings.web }),
             ...(settings.pages === undefined ? {} : { [pageServerName]: settings.pages }),
             ...(settings.research === undefined ? {} : { [researchServerName]: settings.research }),

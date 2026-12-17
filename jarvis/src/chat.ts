@@ -17,7 +17,7 @@ import { bringsOutsideText, isLookUpTool, lookUpToolName, questionIn, type Outsi
 import type { CircuitGate } from "./circuit-tools.js";
 import { pageToolName } from "./wall-page.js";
 import { brainDir, type ChatMode, type Config, type OtherVoices, type Engine, type LengthHints, type SpeechStop, type ThinkingHistory } from "./config.js";
-import { actionQuestion, hubToolPrefix, isHubAction } from "./hub-tools.js";
+import { actionQuestion, hubToolPrefix, isHubAction, toolSearch } from "./hub-tools.js";
 import type { Prices } from "./prices.js";
 import { withPausableTimeout } from "./run.js";
 import { lessonIn, lessonInstruction, lessonNoteText, lessonQuestionNote, teachIn, teachOffNote, teachWord, type Teach } from "./teach.js";
@@ -103,6 +103,12 @@ export const chatSystem = [
   style,
   ...reading,
 ].join(" ");
+export const toolSearchRule = `Most of your tools are listed by name only, and ${toolSearch} loads the ones you need, several at once. Do that without mentioning it, and look there before you tell Phil there's something you can't do or don't know about his home, his server or his day.`;
+
+export function withToolSearch(system: string, on: boolean): string {
+  return on ? `${system} ${toolSearchRule}` : system;
+}
+
 export const apiChatSystem = [
   intro,
   "His notes, which he calls his brain, can be read with your read_file and list_folder tools, and searched with search_files and find_files. Start with index.md to find your way around, and search when you don't know where something is.",
@@ -693,6 +699,7 @@ function shortPath(path: string): string {
 
 export function toolNote(name: string, input: unknown): string {
   if (isLookUpTool(name)) return lookingUpNote(questionIn(input) ?? "");
+  if (name === toolSearch) return `finding the right tool: ${field(input, "query") ?? "no words given"}`;
   if (isPhraseTool(name)) return `doing: ${phraseIn(input) ?? "nothing given"}`;
   const path = field(input, name === "Read" ? "file_path" : "path");
   if ((name === "Read" || name === "read_file") && path !== null) return `reading ${shortPath(path)}`;

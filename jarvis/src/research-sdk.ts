@@ -5,6 +5,7 @@ import { questionField, researchServerName, researchToolDescription, researchToo
 export function researchServer(researcher: Researcher): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: researchServerName,
+    alwaysLoad: true,
     tools: [
       tool(researchToolName, researchToolDescription, { question: z.string().describe(questionField) }, async (input) => {
         const outcome = await researcher.run(input);

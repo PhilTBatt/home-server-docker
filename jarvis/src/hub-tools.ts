@@ -72,6 +72,14 @@ export function allowedHubTools(server: HubServer): string[] {
   return server.actions === true ? [...reads, ...hubNoYesTools, ...hubActionTools, ...(server.later === true ? hubLaterTools : [])] : reads;
 }
 
+export const toolSearch = "ToolSearch";
+export const hubFirstTools = ["get_status", "get_alerts", "get_downloads", "get_calendar", "get_forecast", "get_office_days", "get_reminders", "set_reminder", "cancel_reminder", "get_lists", "add_to_list", "open_wall_page", "wall_back", "spotify_play", "get_spotify_search", "run_chore"];
+
+export function firstHubTools(server: HubServer): string[] {
+  const allowed = allowedHubTools(server);
+  return hubFirstTools.filter((tool) => allowed.includes(tool));
+}
+
 export function isHubAction(name: string): boolean {
   return hubActionTools.includes(name);
 }

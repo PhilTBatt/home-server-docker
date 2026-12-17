@@ -1024,11 +1024,20 @@ function hiddenOff(server: McpServer, hidden: ReadonlySet<string>): void {
   server.registerTool = shown as unknown as typeof server.registerTool;
 }
 
-export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; hearingFolder?: string };
+export const loadLater = { "anthropic/alwaysLoad": false } as const;
+
+function firstTools(server: McpServer, first: ReadonlySet<string>): void {
+  const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => unknown;
+  const marked = (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => register(name, first.has(name) ? config : { ...(config as object), _meta: loadLater }, handler);
+  server.registerTool = marked as unknown as typeof server.registerTool;
+}
+
+export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; first?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; hearingFolder?: string };
 
 export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, options: ServerOptions = {}): McpServer {
-  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, hidden, mapMarks = false, morning = false, hearingFolder } = options;
+  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, first, hidden, mapMarks = false, morning = false, hearingFolder } = options;
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
+  if (first !== undefined) firstTools(server, first);
   if (only !== undefined) onlyTools(server, only);
   if (hidden !== undefined) hiddenOff(server, hidden);
   if (lockdown !== undefined) gatedTools(server, lockdown);

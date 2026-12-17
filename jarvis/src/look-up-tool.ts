@@ -3,7 +3,7 @@ import type { ToolDefinition } from "./direct.js";
 import { answerMarginMs, betterLookUpWithinMs, hiddenCharacters, lookUp, lookUpWithinMs, questionCap, type Helper, type LookedUp, type Watching } from "./look-up.js";
 import { isPhraseTool } from "./phrase-tool.js";
 import { askedForBetter, betterAsked, pageToolName, qualities, qualityOf, sdkPageTool, type Quality } from "./wall-page.js";
-import { briefShown, shownStart } from "./hub-tools.js";
+import { briefShown, shownStart, toolSearch } from "./hub-tools.js";
 import { researchToolName, sdkResearchTool } from "./research.js";
 
 export const lookUpToolName = "look_up";
@@ -43,7 +43,7 @@ export function pageAfterOutsideTooLong(length: number): string {
 export const brainToolNames = ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files"];
 
 export function bringsOutsideText(name: string): boolean {
-  return !isLookUpTool(name) && !isPhraseTool(name) && name !== pageToolName && name !== sdkPageTool && name !== researchToolName && name !== sdkResearchTool && !brainToolNames.includes(name);
+  return name !== toolSearch && !isLookUpTool(name) && !isPhraseTool(name) && name !== pageToolName && name !== sdkPageTool && name !== researchToolName && name !== sdkResearchTool && !brainToolNames.includes(name);
 }
 
 export function tooLong(length: number): string {

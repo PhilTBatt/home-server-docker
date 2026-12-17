@@ -50,7 +50,7 @@ test("off, look_up is offered and run exactly as before: no quality in its defin
   assert.equal(sdkTool(lookUpServer(tool)).description, lookUpToolDescription);
   assert.deepEqual(Object.keys((sdkTool(lookUpServer(tool)).inputSchema as { shape?: Record<string, unknown> }).shape ?? {}), ["question"]);
   const sdk = readFileSync(new URL("../src/look-up-sdk.ts", import.meta.url), "utf8");
-  assert.match(sdk, /^ {2}return createSdkMcpServer\(\{\n {4}name: webServerName,\n {4}tools: \[\n {6}tool\(lookUpToolName, lookUpToolDescription, \{ question: z\.string\(\) \}, async \(input\) => \{/m, "the Agent SDK's copy off is 176's");
+  assert.match(sdk, /^ {2}return createSdkMcpServer\(\{\n {4}name: webServerName,\n {4}alwaysLoad: true,\n {4}tools: \[\n {6}tool\(lookUpToolName, lookUpToolDescription, \{ question: z\.string\(\) \}, async \(input\) => \{/m, "the copy with no quality is the plain one");
   assert.equal(tool.startsBetter({ question: "tides", quality: "better" }), false);
   assert.equal((await tool.run({ question: "tides", quality: "better" })).isError, false);
   assert.deepEqual(used, ["quick: tides"]);

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
@@ -5,7 +6,7 @@ import { test } from "node:test";
 import { pricesPerMTok } from "./prices.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { Outcome, Rating, RateResult } from "./answer-log.js";
-import { closeLoopRule, askFirstRule, askFirstIn, apiChatSystem, clockNote, spokenStyle, systemFor, withSpokenStyle, askOnce, questionPrompt, chatModel, chatsLine, chatSystem, confirmMs, commandNote, costLine, heardLines, lengthLineFor, noNewChatNote, refusedNote, retryNote, settingsLine, startLengthNotes, engineLine, exitWords, greeting, notLoggingNote, printable, promptWhileOpen, questionTimeoutMs, restartNote, runChat, stoppedMessage, timingLine, toolNote, looksLikeCommand, lengthHintsFor, startSizeLines, withSizeLine, capNote, capReachedNote, type ChatDeps, type NewChat, type PromptLine } from "./chat.js";
+import { apiChatSystem, askFirstIn, askFirstRule, askOnce, capNote, capReachedNote, type ChatDeps, chatModel, chatsLine, chatSystem, clockNote, closeLoopRule, commandNote, confirmMs, costLine, engineLine, exitWords, greeting, heardLines, lengthHintsFor, lengthLineFor, looksLikeCommand, type NewChat, noNewChatNote, notLoggingNote, printable, type PromptLine, promptWhileOpen, questionPrompt, questionTimeoutMs, refusedNote, restartNote, retryNote, runChat, settingsLine, spokenStyle, startLengthNotes, startSizeLines, stoppedMessage, systemFor, timingLine, toolNote, toolSearchRule, withSizeLine, withSpokenStyle, withToolSearch } from "./chat.js";
 import type { Answer, AnswerStats } from "./timing.js";
 import { personaFraming } from "./persona.js";
 import { timeLine } from "./code-words.js";
@@ -1697,4 +1698,20 @@ test("with JARVIS_ASK_FIRST on, the rule to ask one short question instead of gu
   assert.equal(askFirstIn({ askFirst: true }, false), true);
   assert.equal(askFirstIn({ askFirst: true }, true), false, "not in a guest chat");
   assert.equal(askFirstIn({}, false), false, "off by default");
+});
+
+test("with the hub's tools, he's told to look a tool up before saying he can't, and what he shows for it names no setting", () => {
+  assert.equal(withToolSearch(chatSystem, false), chatSystem);
+  assert.equal(withToolSearch(chatSystem, true), `${chatSystem} ${toolSearchRule}`);
+  for (const part of ["ToolSearch", "without mentioning it", "before you tell Phil there's something you can't do"]) assert.ok(toolSearchRule.includes(part), part);
+  assert.equal(toolNote("ToolSearch", { query: "select:mcp__hub__get_bins" }), "finding the right tool: select:mcp__hub__get_bins");
+  assert.equal(toolNote("ToolSearch", {}), "finding the right tool: no words given");
+});
+
+test("his own tools are there from the start, never looked up", async () => {
+  for (const file of ["look-up-sdk", "phrase-tool-sdk", "research-sdk"]) {
+    const source = readFileSync(new URL(`../src/${file}.ts`, import.meta.url), "utf8");
+    assert.equal(source.split("alwaysLoad: true,").length, source.split("createSdkMcpServer({").length, file);
+  }
+  assert.match(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"), /instructions\(withToolSearch\(chatSystem, hub !== undefined\)\)/);
 });

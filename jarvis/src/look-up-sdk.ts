@@ -6,6 +6,7 @@ export function lookUpServer(lookUpTool: LookUpTool): McpSdkServerConfigWithInst
   if (lookUpTool.better) {
     return createSdkMcpServer({
       name: webServerName,
+      alwaysLoad: true,
       tools: [
         tool(lookUpToolName, `${lookUpToolDescription} ${betterLookUpChoice}`, { question: z.string(), quality: z.string().optional().describe(lookUpQualityField) }, async (input) => {
           const outcome = await lookUpTool.run(input);
@@ -16,6 +17,7 @@ export function lookUpServer(lookUpTool: LookUpTool): McpSdkServerConfigWithInst
   }
   return createSdkMcpServer({
     name: webServerName,
+    alwaysLoad: true,
     tools: [
       tool(lookUpToolName, lookUpToolDescription, { question: z.string() }, async (input) => {
         const outcome = await lookUpTool.run(input);

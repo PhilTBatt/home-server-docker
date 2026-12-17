@@ -5,6 +5,7 @@ import { phraseField, phraseServerName, phraseToolName, type PhraseTool } from "
 export function phraseServer(phraseTool: PhraseTool): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: phraseServerName,
+    alwaysLoad: true,
     tools: [
       tool(phraseToolName, phraseTool.description, { phrase: z.string().describe(phraseField) }, async (input) => {
         const outcome = await phraseTool.run(input);
