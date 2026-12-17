@@ -32,3 +32,15 @@ It doesn't fire for a quick fact, for the deal watcher's listings (`deal-check`)
 
 ## Web pages it opens
 Claude Code searches without asking (`WebSearch` is allowed in `.claude/settings.json`), but opening a page on a site that isn't on the allowed list asks you first, once per site. A research run usually opens a handful of sites, so expect a few questions in the terminal. eBay stays refused.
+
+## From Jarvis
+`JARVIS_RESEARCH=on` in `jarvis/.env` (record 0291), off unless set, needing `JARVIS_WEB_TOKEN`, `JARVIS_HUB_TOOLS=on` and `JARVIS_LOCKDOWN=on`, with the hub's `CANVAS_PAGES=on` for the report to reach your phone. **Security-sensitive: it reads the open web unattended for up to 20 minutes, on your Claude plan.**
+
+Say "Jarvis, research the best TV for my room" (or look into, dig into, find out which, investigate). If something missing would change the answer, he asks one short question first. Then he says he's on it and carries on as normal. When it's done your phone pings ("Your research is ready"), the report is in Pages, and "what did you find?" gets the short answer out loud: how sure, then the answer, then that the rest is on your phone. Ask while it's running and he says he's still on it.
+
+How it works:
+- A separate Claude Code on your plan, on Opus, does it: web search and page opening only, every page through the look-ups' address guard (and with `JARVIS_WEB_FOUND_ONLY=on`, only on sites its own searches found), nothing from the brain, no shell, no other tools, in an empty folder removed afterwards. So he does stages 1 to 5 and 7 of the skill: nothing can be tried, and the report says what the cheapest real test would be.
+- Only your own words start one: what you said or typed, in the message he's answering or the one before (so he can ask his one question first), within ten minutes. Never in a guest chat, and never once something from outside the house has come into the chat (start a new chat for that). One at a time, at most 5 a day, at most 20 minutes; a lockdown stops it.
+- What comes back is checked against the report's strict form before it's shown or spoken. Every source must be a page it really opened: any other is left out, marked "not opened", and it's marked a level less sure. A report with one of his keys in it is never sent. His model never sees what it found: "what did you find?" is answered by his code.
+- If it fails or runs out of time, what it had goes to your phone marked unfinished (its last "so far" line, not sure, with the pages it had opened), and he tells you plainly at your next question.
+- His output gets a line like `research: saved in 612.3 s (14 searches, 9 pages opened, 6 sources, 31 steps)`: counts and fixed words only, never the question or the report.

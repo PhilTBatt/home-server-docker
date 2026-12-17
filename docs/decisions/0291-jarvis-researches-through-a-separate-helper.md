@@ -1,0 +1,41 @@
+# 0291. Jarvis researches through a separate helper, behind JARVIS_RESEARCH
+
+- Date: 2026-12-16
+- Status: proposed
+
+## Context
+Phil wants to say "Jarvis, research the best TV for my room", have Jarvis carry on as normal, get a ping on his phone when it's done, and hear the short answer when he asks "what did you find?". Look-ups (records 0063, 0065, 0190, 0195) are the closest thing built: a separate Claude Code run on his plan with web search and page opening only, behind the address guard, for 45 or 90 seconds. Research needs minutes, not seconds, and reads the open web unattended for all of them. Pages from Jarvis (record 0186) are the pattern for a long job in the background.
+
+His limits for it: Opus, one at a time, 20 minutes, 5 a day, stopped by a lockdown, never in a guest chat, and only his own words can start one.
+
+## Options considered
+- **Jarvis researches himself, with web tools**: not chosen. The Jarvis who reads the brain never gets a web tool (record 0063): what a page says could steer a model that can read his notes and act on the hub.
+- **A longer look-up**: not chosen. A look-up's answer comes back into Jarvis's chat as text from strangers; a 20-minute run would hold the turn and fill the chat with it.
+- **Claude Code with the research skill and a shell, unattended**: not chosen. Stage 6 (trying things) needs a shell, and an unattended shell steered by the web is the thing to avoid. Jarvis does stages 1 to 5 and 7; the report says what could be tested and the cheapest real test.
+- **Chosen: a background job in Jarvis's own code, like pages, running a separate Claude Code with `WebSearch` and `WebFetch` only.** Jarvis gets one tool, `start_research`, which takes a question in plain words. His code checks it, starts the helper, and answers at once; he says he's on it and carries on. The helper's answer is checked against the report's strict form (record 0290) and posted to the hub, which puts it in Pages from Claude and pings the phone. Jarvis's model never sees what it found: "what did you find?" is answered by his code, out loud, from the checked form.
+
+## Decision
+Behind `JARVIS_RESEARCH` in `jarvis/.env`, off by default, needing `JARVIS_WEB_TOKEN` (his plan), `JARVIS_HUB_TOOLS=on` (his token to the hub) and `JARVIS_LOCKDOWN=on` (so a lockdown stops it). With it off, nothing changes.
+
+- **Who can start one.** The tool is offered only outside guest chats. His code starts research only when Phil's own words (what he said or typed, never a tool result) ask for it, in the message being answered or the one before, within ten minutes, and never in a turn his own code started (brain questions, a lesson): research, look into, dig into, find out which, what, whether or if, or investigate. The one before counts so Jarvis can ask one short question first ("what's your budget?") and start on the answer. It refuses once any text from outside the house has come into the chat (a look-up, a tool, a page), as pages after outside text do, a question with markup, links, hidden characters or one of his keys in it, and more than 600 characters. This copies how better look-ups check Phil's own words (record 0195), widened by one message.
+- **The helper.** The Claude Code program from the Agent SDK, signed in with `JARVIS_WEB_TOKEN`, model `opus`, in an empty folder of its own that's removed after, with `WebSearch` allowed, `WebFetch` only through the look-ups' address guard (and with `JARVIS_WEB_FOUND_ONLY=on` only on sites its own searches found), every other tool denied, no settings, no MCP servers, no session saved, at most 80 steps. It's stopped if it starts with any other tool, MCP server or permission mode, or writes more than 64 KB. Its whole process group is killed when it's stopped. The question goes on its input, marked as data. Its instructions are the research skill's stages without asking, trying or acting, and the form.
+- **Limits.** One at a time, 5 a London day (kept in `jarvis/data/research-count.json`, so a restart doesn't give five more; a count file that's there but can't be read starts nothing, saying so, until it's mended or deleted), 20 minutes. A lockdown from the voice stops it at once; one set from the phone or the hub is noticed within about 11 seconds (his code looks every 10). Guest mode by the end means nothing is saved.
+- **What comes back.** Untrusted text, so it's read only as the strict form; anything else isn't used. Every source must be a page the helper really opened in this run (a fetch that came back with the page, not refused by the guard or the permissions and not only a redirect to somewhere else): any other is dropped, its numbers become "not opened", a line says so, and how sure drops a level, trimmed if need be so the report still fits the form. A report holding one of his keys is never sent. Nothing in it starts anything: Jarvis's model only gets a fixed line saying it's done and on the phone.
+- **When it fails or runs out of time**, what it had goes up marked unfinished: its last "So far:" line (a plain line it writes after each step) as the answer, not sure, with the pages it had opened as sources, and Jarvis's next answer says plainly that it didn't finish and why.
+- **What did you find?** Matched by his code, answered by his code: how sure, then the answer without source numbers, then that the full report's on the phone; "It didn't finish, so this is unchecked" for an unfinished one; "I'm still on it" while it runs. Never in a guest chat.
+- **Logs** hold counts, times and fixed words (searches, pages opened, refused, sources, steps, the outcome), never the question or the report. Research isn't written to the look-up log.
+
+## Confidence and the case against
+High that the helper can only search and open public pages, and that nothing from the brain reaches it: it's the look-ups' and pages' setup, with fewer tools. High that its words can't start anything: they're checked as plain lines, never given to Jarvis's model, and spoken only by his code. **No real run has happened**: everything was tested with stand-in programs, as the look-ups' tests are. How often a real Opus run gets to a finished report inside 20 minutes and 80 steps, and what it costs of his plan, is unknown. Its memory wasn't measured either: a guess, from the look-ups, is a few hundred MB for the Claude Code program while it runs, and nothing between.
+
+The case against:
+- **It reads the open web unattended for 20 minutes on his plan.** A page can still lie in plain words; the form stops markup, not falsehoods. The skill's cross-checking is the defence, and it isn't perfect.
+- **Prompt injection into the helper.** A page can try to steer it: to search for something, open an address, or write something into the report. The guard keeps it off private addresses; the found-only switch keeps it to sites its searches found; its searches can only carry what's in its context, which is the question and what it read. What it writes is still a report Phil reads, and a page can try to make it persuasive.
+- **The previous message counts.** If Phil said "research" and then Jarvis read something that told him to start research on another question, he could start it within ten minutes, once: his words are used up by the first research they start, and a message that isn't his (a guest's voice) in between means they don't count. It would still be refused after any outside text came into the chat, including a resumed chat with anything in it, and it's limited to 5 a day.
+- **Requiring `JARVIS_LOCKDOWN`.** It's a switch he may not have on. Without it Jarvis doesn't hear of a lockdown, and only the hub's 423 on the report would stop it, after 20 minutes of reading.
+
+## Consequences
+- One more tool for Jarvis while it's on, `start_research`, and one more thing he understands, "what did you find?".
+- A finished report waits in Pages for 7 days, like any draft.
+- The answer to "what did you find?" is kept in memory only, so a restart forgets it; the report on the phone stays.
+- A report's id is `research-`, the start of its title and a short hash of the whole title, so two questions that start alike never replace each other's report; the same title again replaces it.
