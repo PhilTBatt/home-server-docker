@@ -1,25 +1,25 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { requestIn } from "./code-words.js";
-import { pause } from "./wake.js";
 
 export type NewThing = { day: string; needs: string | null; text: string };
-export type WhatsNewEvent = { kind: "whats new" };
-export type WhatsNew = { things: NewThing[]; unseen(): NewThing[]; markSeen(said: readonly NewThing[]): Promise<void>; events: AsyncIterable<WhatsNewEvent> };
+export type WhatsNew = { things: NewThing[]; unseen(): NewThing[]; markSeen(said: readonly NewThing[]): Promise<void> };
 
 export const whatsNewFile = fileURLToPath(new URL("../whats-new.md", import.meta.url));
 export const whatsNewSeenFile = fileURLToPath(new URL("../data/whats-new.json", import.meta.url));
-export const whatsNewEveryMs = 60_000;
-export const whatsNewFirstMs = 15_000;
-export const mostSaid = 5;
-export const lastFew = 3;
+export const mostSaid = 3;
+export const moreWithinMs = 2 * 60_000;
+export const toldLine = "## Already told";
 export const mostKept = 500;
 export const nothingNewSay = "Nothing new since you last asked.";
 
 const linePattern = /^- (\d{4}-\d\d-\d\d)(?: (JARVIS_[A-Z_]+))?: (.+)$/;
 export const words = ["what's new", "what is new", "what's new with you", "what's new in you", "what can you do that's new", "what's changed in you", "what have you learned", "anything new"];
+export const moreWords = ["tell me the rest", "the rest", "yes", "yeah", "yep", "go on", "go ahead", "carry on", "keep going", "more", "tell me more", "what else", "and the rest"];
 
-export function readNewThings(text: string, switches: Record<string, string>): NewThing[] {
+export function readNewThings(whole: string, switches: Record<string, string>): NewThing[] {
+  const told = whole.indexOf(toldLine);
+  const text = told === -1 ? whole : whole.slice(0, told);
   return text
     .split("\n")
     .map((line) => linePattern.exec(line.trim()))
@@ -32,18 +32,22 @@ export function whatsNewIn(said: string): boolean {
   return words.includes(requestIn(said));
 }
 
+export function moreNewsIn(said: string): boolean {
+  return moreWords.includes(requestIn(said));
+}
+
 export function toSay(things: readonly NewThing[]): NewThing[] {
   return things.slice(0, mostSaid);
 }
 
 function listed(things: readonly NewThing[]): string {
-  const said = toSay(things).map((thing) => thing.text.replace(/[.!]+$/, ""));
-  const more = things.length - said.length;
-  return `${said.join(". ")}.${more > 0 ? ` And ${more} more: ask me what's new.` : ""}`;
+  return `${things.map((thing) => thing.text.replace(/[.!]+$/, "")).join(". ")}.`;
 }
 
-export function newsSay(unseen: readonly NewThing[]): string {
-  return `Since my last update: ${listed(unseen)}`;
+export function newsSay(unseen: readonly NewThing[], carryingOn = false): string {
+  const left = unseen.length - toSay(unseen).length;
+  const lead = carryingOn ? "" : left > 0 ? `${unseen.length} new things since you last asked. The first ${mostSaid}: ` : "Since you last asked: ";
+  return `${lead}${listed(toSay(unseen))}${left > 0 ? ` There ${left === 1 ? "is one" : `are ${left}`} more. Want ${left === 1 ? "it" : "the rest"}?` : ""}`;
 }
 
 export function keyOf(thing: NewThing): string {
@@ -53,7 +57,7 @@ export function keyOf(thing: NewThing): string {
 export function whatsNewReply(things: readonly NewThing[], unseen: readonly NewThing[]): string {
   if (unseen.length > 0) return newsSay(unseen);
   if (things.length === 0) return nothingNewSay;
-  return `Nothing new since you last asked. The latest: ${listed(things.slice(-lastFew))}`;
+  return `Nothing new since you last asked. The latest: ${listed(things.slice(-mostSaid))}`;
 }
 
 export function readSeen(fields: unknown): string[] {
@@ -62,19 +66,7 @@ export function readSeen(fields: unknown): string[] {
   return Array.isArray(seen) ? seen.filter((key): key is string => typeof key === "string").slice(-mostKept) : [];
 }
 
-export function watchWhatsNew(options: { unseen: () => number; signal: AbortSignal; firstMs?: number; everyMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void> }): AsyncIterable<WhatsNewEvent> {
-  const wait = options.wait ?? pause;
-  async function* events(): AsyncGenerator<WhatsNewEvent> {
-    await wait(options.firstMs ?? whatsNewFirstMs, options.signal).catch(() => {});
-    while (!options.signal.aborted && options.unseen() > 0) {
-      yield { kind: "whats new" };
-      await wait(options.everyMs ?? whatsNewEveryMs, options.signal).catch(() => {});
-    }
-  }
-  return events();
-}
-
-export async function loadWhatsNew(options: { switches: Record<string, string>; signal: AbortSignal; file?: string; seenFile?: string }): Promise<WhatsNew> {
+export async function loadWhatsNew(options: { switches: Record<string, string>; file?: string; seenFile?: string }): Promise<WhatsNew> {
   const text = await readFile(options.file ?? whatsNewFile, "utf8").catch(() => "");
   const things = readNewThings(text, options.switches);
   const seenFile = options.seenFile ?? whatsNewSeenFile;
@@ -89,6 +81,5 @@ export async function loadWhatsNew(options: { switches: Record<string, string>; 
       await writeFile(next, `${JSON.stringify({ seen: [...seen].slice(-mostKept) })}\n`, { mode: 0o600 });
       await rename(next, seenFile);
     },
-    events: watchWhatsNew({ unseen: () => unseen().length, signal: options.signal }),
   };
 }

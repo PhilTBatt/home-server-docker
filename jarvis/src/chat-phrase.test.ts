@@ -69,6 +69,8 @@ function phraseChat(options: Options) {
   const follows: string[] = [];
   const stops: string[] = [];
   let output = "";
+  const told = new Set<string>();
+  const news = Array.from({ length: 4 }, (_, n) => ({ day: "2026-12-16", needs: null, text: `I can do ${n + 1}.` }));
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const phoneEvents = channel<PhoneEvent>();
@@ -130,6 +132,7 @@ function phraseChat(options: Options) {
     guest: { open: async () => assert.fail("guest mode started") },
     ...(options.modesOff === true ? {} : { modes: { hub, events: channel<never>().items }, when: async () => new Date("2026-12-16T18:00:00Z") }),
     voiceMore: { options: () => ({ pages: deps.pageWords?.() ?? null, music: true }), actions: { page: async (id, seconds) => (did.push(`page ${id} for ${seconds}`), { say: "It's up." }), music: async (what) => (did.push(`music ${what}`), { say: "Paused." }) } },
+    whatsNew: { things: news, unseen: () => news.filter((one) => !told.has(one.text)), markSeen: async (said) => said.forEach((one) => told.add(one.text)) },
     journal: true,
     why: true,
     sayAgain: true,
@@ -399,5 +402,26 @@ test("a note for the window is shown there and kept from Claude, and the tool's 
   assert.ok(!chat.content()[0].includes("a note for the window"));
   assert.ok(!chat.output().includes(phraseToolName), chat.output());
   assert.ok(!chat.output().includes(notInGuestSay));
+  await chat.end();
+});
+
+test("what's new asked in other words goes through it, and the rest is still there for a go on", limit, async () => {
+  const chat = phraseChat({ phrases: ["what's new"] });
+  await chat.say("Have they taught you any tricks lately?");
+  assert.deepEqual(chat.content(), [phraseDone(["4 new things since you last asked. The first 3: I can do 1. I can do 2. I can do 3. There is one more. Want it?"])]);
+  await chat.say("Go on then.");
+  assert.equal(chat.asked.length, 1);
+  assert.equal(chat.spoken.at(-1), "I can do 4.");
+  await chat.end();
+});
+
+test("offered the rest, he listens for the answer without Hey Jarvis", limit, async () => {
+  const chat = phraseChat({ phrases: [] });
+  await chat.say("What's new?");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(chat.follows, ["follow"]);
+  await chat.say("Go on.");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(chat.follows, ["follow"], "not once there's nothing left");
   await chat.end();
 });

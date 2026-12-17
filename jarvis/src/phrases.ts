@@ -14,7 +14,7 @@ import { lookingIn, lookingWords } from "./looking.js";
 import { routineExamples, routineIn } from "./routines.js";
 import { morningAnswerIn, snoozeWords, stopWords as morningStopWords, upWords, type MorningWord } from "./morning.js";
 import { reminderAnswerIn, type ReminderAnswer } from "./reminders.js";
-import { words as whatsNewWords, whatsNewIn } from "./whats-new.js";
+import { moreNewsIn, moreWords, words as whatsNewWords, whatsNewIn } from "./whats-new.js";
 import { phrasesIn, phrasesWords } from "./phrase-words.js";
 import { sayAgainIn, sayAgainWords, whyIn, whyWords } from "./chat.js";
 import { correctionIn, journalWordIn, undoThatWords, whatWords, type JournalWord } from "./journal.js";
@@ -92,6 +92,7 @@ export const matchers = {
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
   screenWordIn: { run: (said) => screenWordIn(said), kinds: { see: true, not: true } satisfies Record<ScreenWord["kind"], boolean> },
+  moreNewsIn: { run: (said) => yes("yes", moreNewsIn(said)), kinds: { yes: true } },
   whatsNewIn: { run: (said) => yes("yes", whatsNewIn(said)), kinds: { yes: true } },
   phrasesIn: { run: (said) => yes("yes", phrasesIn(said)), kinds: { yes: true } },
   sayAgainIn: { run: (said) => yes("yes", sayAgainIn(said)), kinds: { yes: true } },
@@ -170,7 +171,8 @@ export const phrases: readonly Phrase[] = [
   { id: "quiet-mode-off", matcher: "volumeWordIn", kind: "quiet", is: { on: false }, does: "put his volumes back", says: quietOffWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "volume-tell", matcher: "volumeWordIn", kind: "tell", does: "say his volumes", says: tellWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "volume-set", matcher: "volumeWordIn", kind: "set", does: "set one of his volumes", says: ["set your volume to 60", "alarm volume 40", "set the reminders volume to 30"], parts: "set [your, the alarm's or the reminders'] volume to [a number]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
-  { id: "whats-new", matcher: "whatsNewIn", kind: "yes", does: "say what's new in him", says: whatsNewWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WHATS_NEW"] },
+  { id: "whats-new", matcher: "whatsNewIn", kind: "yes", does: "say what's new in him since you last asked, three things at a time", says: whatsNewWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WHATS_NEW"] },
+  { id: "whats-new-more", matcher: "moreNewsIn", kind: "yes", does: "say the rest of what's new in him", says: moreWords, phone: "asks first", typed: "to Claude", when: "straight after he offers the rest of what's new", switches: ["JARVIS_WHATS_NEW"] },
   { id: "what-can-i-say", matcher: "phrasesIn", kind: "yes", does: "say a few things you can say, with this list on your phone", says: phrasesWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PHRASES"], hub: ["PHRASES"] },
   { id: "misheard", matcher: "misheardIn", kind: "yes", does: "drop the last thing he heard, and his answer to it, when he misheard you", says: misheardWords, phone: "to Claude", typed: "to Claude", switches: ["JARVIS_CAREFUL_HEARING"] },
   { id: "wake-what", matcher: "wakeWordIn", kind: "what", does: "say when he last woke, how, and the noise check's figure and the voice score if he has them", says: wakeWhatWords, phone: "to Claude", typed: "to Claude", switches: ["JARVIS_WAKE_WHY"] },

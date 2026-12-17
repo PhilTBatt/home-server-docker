@@ -1,6 +1,23 @@
 # What's new in Jarvis
 
-One line for each thing a patch lets Phil do, newest last, in Jarvis's own words: `- date SWITCH: words`, where the switch is the `jarvis/.env` setting it needs (left out when it needs none). With `JARVIS_WHATS_NEW=on` he tells Phil the ones he hasn't told yet, and only those whose switch is on.
+One line for each thing a patch lets Phil do, newest last, in Jarvis's own words: `- date SWITCH: words`, where the switch is the `jarvis/.env` setting it needs (left out when it needs none). He says them only when Phil asks what's new, three at a time, and only those whose switch is on. Say what Phil can do or will notice, in a sentence or two he'd follow out loud, with no setting, file or command names: a test checks.
+
+- 2026-12-16: There's a circuit studio on your phone, under More. Build a circuit, run it, watch the current move, or put a Pico on the board. It has thirteen lessons, ending in a button pad, room lights and a motion glove.
+- 2026-12-16 JARVIS_HUB_ACTIONS: With a circuit open on your phone, ask me to add an LED and a resistor to pin 3, or why it isn't lighting. I change it in steps and say what I did, and Undo on the phone takes it back.
+- 2026-12-16: Say show me my circuit, and the wall shows the one that's open on your phone, running, a few seconds behind.
+- 2026-12-16: Photograph your real breadboard in the circuit studio and Claude marks what looks different from the circuit. It's off until you switch it on, because the photo goes to Claude and costs a little.
+- 2026-12-16: Once hand control is switched on, you can move the wall with your bare hands in front of a camera. On your phone, open Wall, then Wand, then Use your hands. The pictures never leave the device that's watching.
+- 2026-12-16: With your hands on the wall, open the server page and pull two hands apart. The server comes apart into its containers, and drifts back together when you let go.
+- 2026-12-16: Ask Claude Code to research something and it reads makers' pages and measured reviews, argues against its own answer, and writes up how sure it is and which pages it opened.
+- 2026-12-16: A research write-up can go to your phone as a report, under Pages from Claude, once those pages are switched on. When they're off, it comes back in the terminal.
+- 2026-12-16 JARVIS_RESEARCH: Ask me to research something, like the best TV for your room, and I look into it in the background. Your phone pings when the report's ready, and you can ask me, what did you find.
+- 2026-12-17: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.
+- 2026-12-17 JARVIS_HUB_ACTIONS: You don't need my exact words any more. Ask for a mode, your phone, the TV or the trains however you like and I'll work out which one you mean.
+- 2026-12-17 JARVIS_WHATS_NEW: I only tell you what's new when you ask, three things at a time.
+
+## Already told
+
+Everything up to 15 December 2026, kept as a record and never said.
 
 - 2026-12-03 JARVIS_BETTER: Ask me for a better page or look-up and I take longer over it.
 - 2026-12-03 JARVIS_WALL_PINS: You can ask me to keep a page up on the wall, for a while or until you leave.
@@ -84,14 +101,3 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-14: bash host/jarvis-logs.sh gathers my hearing settings, the wake report, ears's log and a summary of my answers log into one file for a chat with Claude, without your words unless you add --words, and prints how to download it. With MCP_HEARING=on in api/.env, Claude Code can read the numbers-only part itself.
 - 2026-12-15 JARVIS_SPOKEN_YES: When I ask before doing something, you can say yes, go ahead, out loud instead of typing it. It only counts in your voice, so I need voice ID on in ears.
 - 2026-12-15: The phone app's rebuilt. The bar is Home, Media, Wall and More, with me in the middle, and Home is live tiles: your next train, reminders, the weather, the bins and more. Tap one for its page. The old Server tab is More, the wand and trackpad are under Wall, and tapping a notification opens the page it's about. It counts which parts you open, never what's on them, so you can ask me what you actually use. The Deck, Dogs, Football and Party cards are gone.
-- 2026-12-16 JARVIS_HUB_ACTIONS: With a circuit open in the studio on your phone, ask me to add an LED and a resistor to pin 3, make that resistor 330, or why it isn't lighting. I change it in checked steps, say what I changed, and Undo on the phone takes it back. I answer from the simulator's numbers, and I never touch the Pico's code.
-- 2026-12-16: There's a circuit studio on your phone, under More. Build a circuit on a breadboard with your thumb, run it, watch the current move, burn out an LED on purpose, and put a Pico on the board running real MicroPython. It has thirteen lessons that end in a button pad, room lights and a motion glove, with a diagram view and the board in 3D.
-- 2026-12-16: Say show me my circuit and the wall shows the circuit that's open on your phone, running, a few seconds behind it.
-- 2026-12-16: In the circuit studio you can photograph your real breadboard and Claude marks what looks different from the circuit. It's off until you set CIRCUITS_PHOTO_CHECK=on (with LOGIN_SESSIONS=on), because the photo goes to Claude and uses a little API credit.
-- 2026-12-16: With HANDS=on in the server's top-level .env you can move the wall with your bare hands, in front of a camera. Open the hub app, then Wall, Wand, Use your hands. Raise an open palm to wake it, point to aim, pinch to open, grab something and pull it out to open it, throw the open page at an edge to close it, and flick sideways to spin the orbit. The camera's pictures never leave the device that's watching.
-- 2026-12-16: With your hands on the wall, open the server page and pull two hands apart: the server comes apart into its containers in 3D. Grab one to turn it and see its numbers, and let go to let it all drift back together.
-- 2026-12-16: Ask Claude Code to research something, or look into it properly, and it digs through makers' pages and measured reviews, argues against its own answer and writes up how sure it is, what it assumed and the pages it opened.
-- 2026-12-16: With CANVAS_PAGES on in api/.env, a research write-up goes to your phone as a report under Pages from Claude, and when pages are off it comes back in the terminal.
-- 2026-12-16 JARVIS_RESEARCH: Ask me to research something, like the best TV for your room, and I look into it properly in the background. Your phone pings when the report is ready, and you can ask me what did you find.
-- 2026-12-15: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.
-- 2026-12-15 JARVIS_HUB_ACTIONS: You don't need my exact words any more. Ask for a mode, your phone, the TV or the trains however you like and I'll work out which one you mean.

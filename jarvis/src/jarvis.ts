@@ -463,7 +463,7 @@ try {
     ...(config.sayAgain === true ? { sayAgain: true as const } : {}),
     ...(config.journal === true ? { journal: true as const } : {}),
     ...(config.why === true ? { why: true as const } : {}),
-    ...(config.whatsNew === true ? { whatsNew: await loadWhatsNew({ switches: switchesOf(config), signal: closing.signal }) } : {}),
+    ...(config.whatsNew === true ? { whatsNew: await loadWhatsNew({ switches: switchesOf(config) }) } : {}),
     ...(phrasesTeller === undefined ? {} : { phrases: () => phrasesSay(phrasesShown, phrasesTeller?.told() === true) }),
     ...(config.volumes === true
       ? {

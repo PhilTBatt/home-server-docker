@@ -360,7 +360,7 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_WEB_AFTER_OUTSIDE: "careful look-ups after outside text",
   JARVIS_WEB_FOUND_ONLY: "only sites his search found",
   JARVIS_WEB_LOG: "a log of his look-ups",
-  JARVIS_WHATS_NEW: "tells you what is new",
+  JARVIS_WHATS_NEW: "what's new, when you ask",
   JARVIS_WHY: "why did you say that",
 };
 
