@@ -1517,7 +1517,7 @@ test("with the spoken style on, his instructions gain a paragraph on writing for
     "Don't use headings, tables or bold.",
     "Use a list only when the order matters, with each item a short, whole sentence.",
     "Put file paths, commands, settings, web addresses and code in inline code, between backticks, or in a code block if they're longer.",
-    "When he asks for detail, a description or the long version, give all of it: every word is said out loud, however long it is.",
+    "When he asks for detail, a description or the long version, give all of it: every word of it is said out loud.",
     "When the answer is a long list, say the few that matter most and how many are left, and offer the rest.",
     "They're written down but never read aloud, so never build a sentence that only makes sense if they're heard",
     "When you say what you're about to check, or suggest he types new, use plain words without backticks.",

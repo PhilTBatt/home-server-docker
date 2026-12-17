@@ -1,7 +1,7 @@
 import { unlessCalledOff } from "./speech.js";
 
 export const speechAhead = 2;
-export const speechSentenceLimit = 40;
+export const speechSentenceLimit = 120;
 export const speechFailureLimit = 2;
 export const speechBundleLimit = 250;
 

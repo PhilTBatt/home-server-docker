@@ -45,7 +45,8 @@ export function clockTimeIn(words: string): ClockTime | null {
   const time = plainClock((said?.[1] ?? words).trim());
   if (time === null || time.hour > 23 || time.minute > 59) return null;
   const hour = time.hour === 12 && day !== null && /night|evening/.test(day) ? 0 : time.hour;
-  const half = day === null ? null : /^a ?m$|morning$/.test(day) ? "am" : "pm";
+  const small = day !== null && /night$/.test(day) && time.hour >= 1 && time.hour <= 4;
+  const half = day === null ? null : small || /^a ?m$|morning$/.test(day) ? "am" : "pm";
   return { hour, minute: time.minute, half: hour === 0 || hour > 12 ? null : half };
 }
 

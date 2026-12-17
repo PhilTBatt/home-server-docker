@@ -363,9 +363,11 @@ export function actionQuestion(name: string, input: unknown): string {
   return `Jarvis wants to ${what[name] ?? music ?? `use ${name}`}. ${typeYes}`;
 }
 
+export const phraseDoesMost = 400;
+
 export function phraseDoesText(input: unknown): string {
   const does = fieldsOf(input).does;
-  return typeof does === "string" ? [...does.replace(/\s+/g, " ").trim()].slice(0, 240).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd") : "do something it won't say";
+  return typeof does === "string" ? [...does.replace(/\s+/g, " ").trim()].slice(0, phraseDoesMost).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd") : "do something it won't say";
 }
 
 export function reminderText(input: unknown): string {

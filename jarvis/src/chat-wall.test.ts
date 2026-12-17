@@ -379,6 +379,16 @@ test("what he typed is short too while he can see the screen", async () => {
   assert.ok(!said.join("|").includes(detail), said.join("|"));
 });
 
+test("a guest gets whole answers whatever Phil said about the screen, and his setting is there when he's back", async () => {
+  const said: string[] = [];
+  const asked: string[] = [];
+  const open = async () => ({ session: fakeSession(asked, longAnswer), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] });
+  const { run } = chat(["/talk", "", "/guest", "is the usual one late?", "/guest off", "is the usual one late?"], { session: fakeSession(asked, longAnswer), talk: talkSaying(["I can see the screen"]), speak: sayingSpeech(said), newChat: open, guest: { open } }, longAnswer);
+  await run();
+  assert.deepEqual(asked.map((one) => one.includes(shortSpokenLine)), [false, true], asked.join("\n---\n"));
+  assert.equal(said.join("|").split(detail).length - 1, 1, said.join("|"));
+});
+
 test("with a time it goes back to whole answers by itself, and 4 in the morning ends it whatever he said", async () => {
   for (const [words, start, before, after] of [
     ["I can see the screen for the next hour", "2026-12-15T20:00:00Z", "2026-12-15T20:59:59Z", "2026-12-15T21:00:00Z"],

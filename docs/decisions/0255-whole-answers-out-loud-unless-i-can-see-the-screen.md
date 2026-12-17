@@ -1,7 +1,7 @@
 # 0255. Whole answers out loud, unless I've said I can see the screen
 
 - Date: 2026-12-15
-- Status: accepted
+- Status: accepted; how long he can speak for, and what a guest hears, in 0261
 
 ## Context
 With `JARVIS_SHORT_SPOKEN=on` and the wall switched on, Jarvis said only the part of an answer before its first blank line and left the rest to the wall. He can't tell whether the projector is on or whether Phil can see it, and usually neither was true: asked for a detailed description, he said one sentence of it. His instructions also told him Phil was "seeing them on screen".

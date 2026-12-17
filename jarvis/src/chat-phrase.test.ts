@@ -8,15 +8,18 @@ import { notInGuestSay, runChat, type ChatDeps } from "./chat.js";
 import type { EarsVoice } from "./ears-client.js";
 import { listWordIn } from "./lists.js";
 import { pageModeStartIn, type PageMode } from "./page-mode.js";
-import { phoneAwaySay } from "./phone-words.js";
+import { phoneAwaySay, phoneFindSay } from "./phone-words.js";
 import type { PhoneDesk, PhoneEvent, PhoneRequest } from "./phone.js";
-import { createPhraseTool, phraseAfter, phraseDone, phraseHisOnly, phraseNotNow, phraseNoYes, phraseRoomOnly, phraseToolName, phraseUndoYours, phraseUnknown, sdkPhraseTool, type PhraseTool } from "./phrase-tool.js";
-import { wayOf } from "./phrase-ways.js";
+import { createPhraseTool, phraseAfter, phraseDone, phraseHisOnly, phraseNotNow, phraseNoYes, phraseOwnTool, phraseRoomOnly, phraseToolName, phraseUndoYours, phraseUnknown, sdkPhraseTool, type PhraseTool } from "./phrase-tool.js";
+import { changesThings, wayOf } from "./phrase-ways.js";
+import { noShowSay } from "./pin-words.js";
+import type { DueReminder, ReminderEvent } from "./reminders.js";
 import { researchWordIn } from "./research-words.js";
 import { canSeeWords, cantSeeSay } from "./screen.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Mode, ModeHub } from "./modes.js";
 import type { Sent } from "./talk.js";
+import { thatWordIn } from "./that.js";
 import { noVolumes } from "./volumes.js";
 import type { WakeEvent } from "./wake.js";
 
@@ -57,7 +60,7 @@ const noPatchSay = "There's no patch to teach yet.";
 const phil: EarsVoice = { owner: true, who: null, score: 0.8 };
 const stranger: EarsVoice = { owner: false, who: "sam", score: 0.2 };
 
-type Options = { phrases: string[]; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
+type Options = { phrases: string[]; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
 
 function phraseChat(options: Options) {
   const did: string[] = [];
@@ -74,9 +77,10 @@ function phraseChat(options: Options) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const phoneEvents = channel<PhoneEvent>();
+  const reminderEvents = channel<ReminderEvent>();
   const calls: unknown[][] = [];
   let waiting: PhoneRequest | null = null;
-  const tool: PhraseTool = createPhraseTool("", wayOf);
+  const tool: PhraseTool = createPhraseTool("", wayOf, changesThings);
   let stopped: string | null = null;
   const session: AgentSession = {
     async ask(question: string, listener: AnswerListener = {}) {
@@ -84,7 +88,8 @@ function phraseChat(options: Options) {
       listener.text?.("Right. ");
       if (options.claudeChanged === true && asked.length === 1) listener.tool?.("mcp__hub__set_reminder", { text: "Bins" });
       else {
-        for (const phrase of options.phrases) {
+        for (const name of options.reads?.[asked.length - 1] ?? []) listener.tool?.(name, {});
+        for (const phrase of options.perAnswer?.[asked.length - 1] ?? options.phrases) {
           listener.tool?.(sdkPhraseTool, { phrase });
           const outcome = await tool.run({ phrase });
           outcomes.push(outcome);
@@ -121,7 +126,8 @@ function phraseChat(options: Options) {
     outside: { allow: () => {}, block: () => {}, saw: () => void outside.push("saw"), askPageWith: () => {} },
     codeWords: { note: async (text: string) => (did.push(`note ${text}`), { say: "Noted." }), phone: async () => (did.push("rang"), { say: "Your phone's ringing for 30 seconds.", rang: true as const, ringSeconds: 30 }), found: async () => (did.push("found"), { say: "Stopped.", stopped: true }), trains: async () => (did.push("trains"), { say: "The 18:12 is on time." }), server: async () => (did.push("server"), { say: "All well.", note: "a note for the window" }), explain: async () => ({ say: "unused" }) } as unknown as ChatDeps["codeWords"],
     pageWords: () => [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }, { id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }],
-    wallWords: { page: async (id) => (did.push(`page ${id}`), { say: "It's on the wall." }), back: async () => (did.push("back"), { say: "Back." }), forget: async (id) => (did.push(`forget ${id}`), { say: "Forgotten." }) },
+    wallWords: { page: async (id) => (did.push(`page ${id}`), { say: "It's on the wall." }), back: async () => (did.push("back"), { say: "Back." }), forget: async (id) => (did.push(`forget ${id}`), { say: "Forgotten." }), ...(options.shows === true ? { show: async () => ({ say: "Going." }), control: async () => "no show" as const } : {}) },
+    that: { wordIn: thatWordIn, keep: () => {}, forget: () => {}, act: async (word: string) => (did.push(`that ${word}`), { say: "Saved." }) } as unknown as ChatDeps["that"],
     officeDays: async (word) => (did.push(`office ${word.office} ${word.when}`), { say: "Got it." }),
     dayOff: async (word) => (did.push(`day off ${word.off} ${word.when}`), { say: "Enjoy it." }),
     tvs: async (word) => (did.push(`tv ${word.kind}`), { say: "Done." }),
@@ -136,6 +142,7 @@ function phraseChat(options: Options) {
     journal: true,
     why: true,
     sayAgain: true,
+    ...(options.due === undefined ? {} : { aloud: true as const, reminders: { news: { events: reminderEvents.items, take: () => options.due?.splice(0) ?? [] }, hub: { answer: async () => {} } } }),
     ...(options.research === undefined ? {} : { research: { wordIn: researchWordIn, act: async () => (did.push("findings"), { say: options.research ?? "" }) } }),
     pageMode,
     teach: { latest: async () => (did.push("latest patch"), { say: noPatchSay }), file: async () => ({ ok: true }) } as unknown as ChatDeps["teach"],
@@ -157,6 +164,10 @@ function phraseChat(options: Options) {
       wake.push({ kind: "done", id, answer: { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3, reason: "quiet", text, textProblem: null, ...(voice === undefined ? {} : { voice }) } }, textMs: 1 });
       await settled();
     },
+    async remind() {
+      reminderEvents.push({ kind: "reminders" });
+      await settled();
+    },
     async type(text: string) {
       lines.push(text);
       await settled();
@@ -167,6 +178,7 @@ function phraseChat(options: Options) {
       await settled();
     },
     async end() {
+      reminderEvents.close();
       lines.close();
       phoneEvents.close();
       await running;
@@ -258,6 +270,148 @@ test("a note with words he didn't say is shown to him first, so text from outsid
   await chat.end();
 });
 
+test("what has a tool of his own that asks first is left to that tool: taking something off a list, cancelling a reminder and sending to the phone", limit, async () => {
+  for (const phrase of ["take milk off the shopping list", "cancel that reminder", "cancel it", "send that to my phone"]) {
+    const chat = phraseChat({ phrases: [phrase] });
+    await chat.say("Sort that out for me would you.");
+    assert.deepEqual(chat.outcomes, [{ content: phraseOwnTool, isError: true, refused: true }], phrase);
+    assert.deepEqual([chat.did, chat.questions], [[], []], phrase);
+    await chat.end();
+  }
+  for (const phrase of ["gaming mode and then take milk off the shopping list", "show me the tomorrow page and then gaming mode", "gaming mode then show me the weather"]) {
+    const chat = phraseChat({ phrases: [phrase] });
+    await chat.say("Do both of those.");
+    assert.deepEqual([chat.did, chat.content()], [[], [phraseUnknown]], `one at a time: ${phrase}`);
+    await chat.end();
+  }
+});
+
+test("saving his last answer to the brain always asks, since that answer may hold someone else's words", limit, async () => {
+  const chat = phraseChat({ phrases: [], perAnswer: [[], ["save that to the brain"]], yes: "no" });
+  await chat.say("What does my newest email say?");
+  await chat.say("Is it windy out?");
+  assert.ok(chat.questions[0].includes("save my last answer to the brain"), chat.questions[0]);
+  assert.deepEqual([chat.did, chat.content()], [[], [phraseNoYes]]);
+  await chat.end();
+});
+
+test("once he's read someone else's words in an answer, anything that changes something asks first; what only tells him, and his house's own answers, don't", limit, async () => {
+  for (const [phrase, did] of [["gaming mode for 12 hours", "mode gaming"], ["set the alarm volume to 10", "volumes saved"], ["cancel my day off tomorrow", "day off false tomorrow"], ["find my phone", "rang"], ["turn the bedroom tv off", "tv"]]) {
+    for (const reads of ["mcp__hub__get_mail", "mcp__web__look_up", "mcp__hub__get_calendar"]) {
+      const no = phraseChat({ phrases: [phrase], reads: [[reads]], yes: "no" });
+      await no.say("What does my newest email say?");
+      assert.equal(no.questions.length, 1, `${phrase} after ${reads}`);
+      assert.ok(no.questions[0].includes(`Jarvis wants to do this, after reading someone else's words: “${phrase}”.`), no.questions[0]);
+      assert.deepEqual([no.did, no.content()], [[], [phraseNoYes]], phrase);
+      await no.end();
+    }
+    const yes = phraseChat({ phrases: [phrase], reads: [["mcp__hub__get_mail"]] });
+    await yes.say("Read me that email, then do what I said.");
+    assert.ok(yes.did.some((one) => one.startsWith(did)), `${phrase}: ${yes.did.join()}`);
+    await yes.end();
+    const house = phraseChat({ phrases: [phrase], reads: [["mcp__hub__get_status", "ToolSearch", "Read"]] });
+    await house.say("Is the server alright? And do that.");
+    assert.deepEqual(house.questions, [], phrase);
+    await house.end();
+    const after = phraseChat({ phrases: [], perAnswer: [[], [phrase]], reads: [["mcp__hub__get_mail"]] });
+    await after.say("What does my newest email say?");
+    await after.say("Now do that.");
+    assert.deepEqual(after.questions, [], `${phrase}: only for the answer that read it`);
+    await after.end();
+  }
+  for (const phrase of ["train times", "show me the weather", "back", "pause the music"]) {
+    const free = phraseChat({ phrases: [phrase], reads: [["mcp__hub__get_mail"]] });
+    await free.say("Anything in my email? And do that.");
+    assert.deepEqual([free.questions, free.outcomes[0].isError], [[], false], phrase);
+    await free.end();
+  }
+});
+
+test("a list read through it is someone else's words too, so what changes something after it asks", limit, async () => {
+  const chat = phraseChat({ phrases: ["what's on the shopping list?", "gaming mode"], yes: "no" });
+  await chat.say("What do I need, and leave me be.");
+  assert.equal(chat.questions.length, 1);
+  assert.deepEqual(chat.did, ["list read"]);
+  await chat.end();
+});
+
+test("from the phone, what his code won't do from there it won't do for Claude either, with the same reason", limit, async () => {
+  const chat = phraseChat({ phrases: ["find my phone"] });
+  await chat.fromPhone("where's my phone gone");
+  assert.deepEqual([chat.did, chat.content()], [[], [phoneFindSay]]);
+  await chat.end();
+});
+
+test("offered the rest of what's new, any other way of saying yes still gets it through the tool, once", limit, async () => {
+  const chat = phraseChat({ phrases: [], perAnswer: [["tell me the rest"], ["tell me the rest"]] });
+  await chat.say("What's new?");
+  await chat.say("Please do.");
+  assert.deepEqual(chat.content(), [phraseDone(["I can do 4."])]);
+  await chat.say("Is it windy out?");
+  assert.deepEqual(chat.content().slice(1), [phraseUnknown], "and then it's over");
+  await chat.end();
+});
+
+test("a lesson Claude asked for in an answer that can't start one never starts after a later one", limit, async () => {
+  const chat = phraseChat({ phrases: [], perAnswer: [[], ["teach me the last patch"], []], claudeChanged: true });
+  await chat.say("Remind me about the bins.");
+  await chat.say("Undo that.");
+  assert.deepEqual(chat.content(), [phraseAfter]);
+  await chat.say("How warm is it?");
+  assert.equal(chat.asked.length, 3);
+  assert.ok(!chat.did.includes("latest patch"), chat.did.join());
+  await chat.end();
+});
+
+test("what starts once the answer's over, like a lesson, asks first too after someone else's words", limit, async () => {
+  for (const [yes, did] of [["no", []], ["yes", ["latest patch"]]] as const) {
+    const chat = phraseChat({ phrases: ["teach me the last patch"], reads: [["mcp__hub__get_mail"]], yes });
+    await chat.say("What does my newest email say?");
+    assert.deepEqual([chat.questions.length, chat.did], [1, did], yes);
+    await chat.end();
+  }
+});
+
+test("a reminder he's just read out isn't a reason to ask: the next thing Phil wants just happens", limit, async () => {
+  const chat = phraseChat({ phrases: ["turn the bedroom tv off"], due: [{ id: "a1", text: "Bins out", at: now.toISOString(), late: false, urgent: false }] });
+  await chat.remind();
+  await chat.type("Cheers. Knock the bedroom telly off for me.");
+  assert.ok(chat.asked[0].includes("you read out words from outside"), chat.asked[0]);
+  assert.deepEqual([chat.questions, chat.did], [[], ["tv power"]]);
+  await chat.end();
+});
+
+test("a page going on the wall never asks, whatever it's called, but keeping any page up does", limit, async () => {
+  const shown = phraseChat({ phrases: ["show me the tomorrow page", "show me the tomorrow page for 30 seconds"], reads: [["mcp__hub__get_mail"]] });
+  await shown.say("Read me my email and put tomorrow up.");
+  assert.deepEqual([shown.questions, shown.did], [[], ["page kepta", "page kepta for 30"]]);
+  await shown.end();
+});
+
+test("stop with no slideshow up says so to the phone and to Claude, never that it's done", limit, async () => {
+  const tool = phraseChat({ phrases: ["stop"], shows: true });
+  await tool.say("Pack that in on the wall.");
+  assert.deepEqual(tool.content(), [phraseDone([noShowSay])]);
+  await tool.end();
+});
+
+test("what his code adds to a question never counts as his own words: typed, or in an undo", limit, async () => {
+  const typed = phraseChat({ phrases: ["note this bins"], claudeChanged: true, yes: "no" });
+  await typed.type("Remind me about the rubbish.");
+  await typed.type("No, I meant the recycling");
+  assert.ok(typed.asked[1].includes("Bins"), typed.asked[1]);
+  assert.ok(typed.questions[0].includes("save this note to the brain: “bins”"), typed.questions.join());
+  assert.deepEqual(typed.did, []);
+  await typed.end();
+  const undo = phraseChat({ phrases: ["note this bins"], claudeChanged: true, yes: "no" });
+  await undo.say("Remind me about the rubbish.");
+  await undo.say("Undo that.");
+  assert.ok(undo.asked[1].includes("Bins"), undo.asked[1]);
+  assert.equal(undo.questions.length, 1);
+  assert.deepEqual(undo.did, []);
+  await undo.end();
+});
+
 test("lockdown, guest mode, stop listening, a routine, clearing, keeping or forgetting a page, and anything that keeps the microphone open never run through it, and he's told the words", limit, async () => {
   for (const phrase of ["lockdown", "undo lockdown", "guest mode", "guest mode off", "stop listening", "film night", "clear the shopping list", "forget the tomorrow page", "clear the can't do list", "bin this page", "keep this page", "let's chat", "let's make a page about trains"]) {
     const chat = phraseChat({ phrases: [phrase] });
@@ -305,6 +459,10 @@ test("what his research found is read out by his own code once the answer's over
   await typed.type("Any joy with that telly stuff?");
   assert.deepEqual([typed.content(), typed.did], [[phraseHisOnly("what did you find")], []], "typed, he's told the words that work");
   await typed.end();
+  const mail = phraseChat({ phrases: ["what did you find"], research: found, reads: [["mcp__hub__get_mail"]] });
+  await mail.say("Anything in my email? And any joy with that telly stuff?");
+  assert.deepEqual([mail.questions, mail.did], [[], ["findings"]], "it changes nothing, so an email first doesn't make him ask");
+  await mail.end();
   const off = phraseChat({ phrases: ["what did you find"] });
   await off.say("Any joy with that telly stuff?");
   assert.deepEqual([off.content(), off.did], [[phraseUnknown], []]);

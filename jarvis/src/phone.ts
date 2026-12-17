@@ -18,7 +18,7 @@ export const nudgeMs = 2_000;
 export const shortestLoopMs = 1_000;
 export const askPollMs = 1_000;
 export const withdrawMs = 5_000;
-export const mostVoiceSeconds = 120;
+export const mostVoiceSeconds = 300;
 export const idPattern = /^[0-9a-f]{16}$/;
 
 export const phoneOffNote = "phone: the hub's TALK switch is off, so set TALK=on in api/.env and rebuild the hub, then start Jarvis again";

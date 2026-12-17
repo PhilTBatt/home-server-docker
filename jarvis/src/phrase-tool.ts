@@ -26,11 +26,16 @@ export const phraseNotNow = "Set phrases only work while you're answering someth
 export const phraseHidden = "That has characters in it that can't be seen, so nothing was done.";
 export const phraseTooLong = `A phrase can be at most ${phraseMost} characters, so nothing was done.`;
 export const phraseUnknown = "That isn't one of the phrases as it stands, or it doesn't apply right now, so nothing was done. Use a line from the list with its square brackets filled in, or another tool, or tell Phil plainly that you can't.";
+export const phraseOwnTool = "That has a tool of its own, which asks Phil before it does it (remove_from_list, cancel_reminder or send_to_phone), so nothing was done here. Use that one.";
 export const phraseNoYes = "Phil didn't say yes, so nothing was done.";
 export const phraseRoomOnly = "That one only starts when Phil asks out loud in the room, so nothing was done. Tell him so.";
 export const phraseUndoYours = "Your last change was made with one of your own tools, so his code can't put it back. Undo it yourself with the tool that can, then tell him.";
 export const phraseAfter = "It starts as soon as your answer ends, so answer in two or three words and ask nothing.";
 export const phraseDoneQuietly = "Done.";
+
+export function afterOthersWordsDoes(phrase: string): string {
+  return `do this, after reading someone else's words: \u201c${phrase}\u201d`;
+}
 
 export function phraseHisOnly(phrase: string): string {
   return `Only Phil can do that, by saying the words himself, so nothing was done. Tell him to say: ${phrase}.`;
@@ -42,7 +47,8 @@ export function phraseDone(said: readonly string[]): string {
 
 export type PhraseRunner = (phrase: string) => Promise<ToolOutcome>;
 export type WayOf = (said: string) => PhraseWay | null;
-export type PhraseTool = { description: string; way: WayOf; useWith(run: PhraseRunner | null): void; run(input: unknown): Promise<ToolOutcome> };
+export type ChangesThings = (said: string) => boolean;
+export type PhraseTool = { description: string; way: WayOf; changes: ChangesThings; useWith(run: PhraseRunner | null): void; run(input: unknown): Promise<ToolOutcome> };
 
 export function phraseIn(input: unknown): string | null {
   const phrase = typeof input === "object" && input !== null ? (input as { phrase?: unknown }).phrase : null;
@@ -53,12 +59,13 @@ export function isPhraseTool(name: string): boolean {
   return name === phraseToolName || name === sdkPhraseTool;
 }
 
-export function createPhraseTool(description: string, way: WayOf): PhraseTool {
+export function createPhraseTool(description: string, way: WayOf, changes: ChangesThings): PhraseTool {
   let runner: PhraseRunner | null = null;
   let last: Promise<unknown> = Promise.resolve();
   return {
     description,
     way,
+    changes,
     useWith(run) {
       runner = run;
     },
@@ -94,5 +101,7 @@ function wordsOf(text: string): string[] {
 export function inHisWords(note: string, own: string): boolean {
   const said = new Set(wordsOf(own));
   const words = wordsOf(note);
-  return words.length > 0 && words.filter((word) => said.has(word)).length / words.length >= 0.8;
+  const numbers = (text: string): string[] => text.match(/\d+(?:[.,:]\d+)*/g) ?? [];
+  const hisNumbers: string[] = numbers(own);
+  return words.length > 0 && words.filter((word) => said.has(word)).length / words.length >= 0.8 && numbers(note).every((number) => hisNumbers.includes(number));
 }

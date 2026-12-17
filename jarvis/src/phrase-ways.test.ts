@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { phrasesListed } from "./live-facts.js";
 import { phraseToolDescription } from "./phrase-tool.js";
-import { ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
+import { changesThings, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
 
 const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
@@ -21,13 +21,20 @@ test("the ones only Phil can say, and the ones that need his yes, are the ones h
   assert.deepEqual([...phraseWays.asks].sort(), ["away", "away-until", "day-off"]);
 });
 
+test("what has a tool of his own that asks first is in a group of its own, off the list, and every phrase that's free after someone else's words is a real one Claude can use", () => {
+  assert.deepEqual([...phraseWays.tools].sort(), ["list-remove", "reminder-cancel", "that-phone"]);
+  for (const id of phraseWays.tools) assert.ok(!phraseList(everything).some((line) => line.endsWith(`: ${phrases.find((one) => one.id === id)?.does}`)), id);
+  for (const id of freeAfterOutside) assert.ok(([...phraseWays.does, "research-findings"] as string[]).includes(id), id);
+  for (const [said, changes] of [["gaming mode", true], ["set the alarm volume to 10", true], ["undo that", true], ["note this buy milk", true], ["what's your volume", false], ["train times", false], ["what did you find", false], ["faster", false], ["stop ringing my phone", false], ["go on", false], ["stop", false], ["keep the calendar up for 12 hours", true], ["words that fit nothing", true]] as const) assert.equal(changesThings(said), changes, said);
+});
+
 test("whatever wording catches a phrase, the tool sees its group, and the strictest one when two fit", () => {
   for (const phrase of phrases) {
     const way = wayOfId(phrase.id);
     for (const said of phrase.says) {
       const seen = wayOf(said);
       if (phrase.id === "routine") continue;
-      if (way === "never" || way === "asks") assert.equal(seen, way, `${phrase.id}: ${said}`);
+      if (way === "never" || way === "asks" || way === "tools") assert.equal(seen, way, `${phrase.id}: ${said}`);
       else assert.ok(seen !== null && seen !== "asks", `${phrase.id}: ${said}: ${seen}`);
     }
   }

@@ -1,5 +1,5 @@
 import { requestIn } from "./code-words.js";
-import { fromLondon, londonClock, nextAt } from "./modes.js";
+import { daysFrom, fromLondon, londonClock, nextAt } from "./modes.js";
 import { untilIn, type ClockTime } from "./time-words.js";
 import { spanIn, wholeNumbersIn } from "./voice-more.js";
 
@@ -40,8 +40,8 @@ export function screenWordIn(said: string): ScreenWord | null {
 }
 
 export function clearsAt(now: Date): Date {
-  for (const ahead of [0, 1, 2]) {
-    const at = fromLondon(londonClock(new Date(now.getTime() + ahead * 86_400_000)).day, screenClearsAt);
+  for (const day of daysFrom(now, 3)) {
+    const at = fromLondon(day, screenClearsAt);
     if (at !== null && at.getTime() > now.getTime()) return at;
   }
   return new Date(now.getTime() + 86_400_000);

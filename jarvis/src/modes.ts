@@ -178,8 +178,13 @@ export function fromLondon(day: string, time: string): Date | null {
   return null;
 }
 
+export function daysFrom(now: Date, count: number): string[] {
+  const [year, month, day] = londonClock(now).day.split("-").map(Number);
+  return Array.from({ length: count }, (_, ahead) => new Date(Date.UTC(year, month - 1, day + ahead)).toISOString().slice(0, 10));
+}
+
 export function nextAt(time: ClockTime, now: Date): Date {
-  const days = [0, 1, 2].map((ahead) => londonClock(new Date(now.getTime() + ahead * 86_400_000)).day);
+  const days = daysFrom(now, 3);
   const minute = String(time.minute).padStart(2, "0");
   const times = days.flatMap((day) => hoursOf(time).map((hour) => fromLondon(day, `${String(hour).padStart(2, "0")}:${minute}`)));
   const ahead = times.filter((at) => at !== null && at.getTime() > now.getTime()).map((at) => (at as Date).getTime());

@@ -3,9 +3,9 @@ import { test } from "node:test";
 import type { BrainTools } from "./brain-tools.js";
 import { noNumbers, questionCap, type Helped, type Helper, type LookedUp } from "./look-up.js";
 import { briefOf } from "./wall-page.js";
-import { actionQuestion, briefShown, typeYes } from "./hub-tools.js";
+import { actionQuestion, allowedHubTools, briefShown, typeYes } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
-import { afterOutsideHidden, afterOutsideModes, afterOutsideNo, afterOutsideRefused, bringsOutsideText, createLookUpTool, isLookUpTool, lookUpEndings, lookUpToolDefinition, lookUpToolDescription, lookUpToolName, noQuestionGiven, oneLookUp, pageAfterOutsideHidden, pageAfterOutsideNo, pageAfterOutsideOnce, pageAfterOutsideRefused, pageAfterOutsideTooLong, questionIn, sdkLookUpTool, tooLong, webLabel, withLookUp } from "./look-up-tool.js";
+import { afterOutsideHidden, afterOutsideModes, afterOutsideNo, afterOutsideRefused, bringsOthersWords, bringsOutsideText, createLookUpTool, isLookUpTool, ownWordsTools, lookUpEndings, lookUpToolDefinition, lookUpToolDescription, lookUpToolName, noQuestionGiven, oneLookUp, pageAfterOutsideHidden, pageAfterOutsideNo, pageAfterOutsideOnce, pageAfterOutsideRefused, pageAfterOutsideTooLong, questionIn, sdkLookUpTool, tooLong, webLabel, withLookUp } from "./look-up-tool.js";
 
 const helped = (answer: string | null, error: string | null = null, sites: Partial<Helped> = {}): Helped => ({ answer, error, numbers: { ...noNumbers, searches: 1 }, found: ["example.org", "example.com"], opened: [], refused: [], ...sites });
 
@@ -288,6 +288,10 @@ test("a chat resumed with earlier messages starts as if outside text had come in
 
 test("every tool brings outside text except the brain's own and the look-up itself", () => {
   for (const name of ["get_calendar", "get_mail", "get_devices", "get_library", "open_wall_page", "anything_new"]) assert.equal(bringsOutsideText(name), true, name);
+  for (const name of ["get_calendar", "get_mail", "get_downloads", "get_alerts", "get_events", "get_reminders", "get_lists", "look_up", "mcp__web__look_up", "anything_new"]) assert.equal(bringsOthersWords(name), true, name);
+  for (const name of [...ownWordsTools, "Read", "Grep", "ToolSearch", "use_phrase", "make_wall_page"]) assert.equal(bringsOthersWords(name), false, name);
+  const hubTools = allowedHubTools({ command: "node", args: [], token: "t", actions: true, wallPages: true, pageSets: true, voiceMore: true } as Parameters<typeof allowedHubTools>[0]);
+  for (const name of ownWordsTools) assert.ok(hubTools.includes(name), `${name} isn't one of his hub tools`);
   for (const name of ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files", "look_up", "mcp__web__look_up", "ToolSearch"]) assert.equal(bringsOutsideText(name), false, name);
 });
 

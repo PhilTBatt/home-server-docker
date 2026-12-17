@@ -544,9 +544,9 @@ test("speech that was given up on says so, and whether any of the answer was hea
 });
 
 test("an answer too long to speak in full says how much is spoken, as well as anything that failed", () => {
-  assert.deepEqual(speechNotes({ ...quiet, spoken: 40, left: 5, tooLong: true }), ["only the first 40 sentences of the last answer were spoken"]);
+  assert.deepEqual(speechNotes({ ...quiet, spoken: 120, left: 5, tooLong: true }), ["only the first 120 sentences of the last answer were spoken"]);
   assert.deepEqual(speechNotes({ ...quiet, spoken: 2, left: 5, tooLong: true }, 2), ["only the first 2 sentences of the last answer were spoken"]);
-  assert.deepEqual(speechNotes({ ...quiet, spoken: 39, failed: 1, left: 5, problem: "Kokoro replied 500", tooLong: true }), ["1 sentence of the last answer wasn't spoken: Kokoro replied 500", "only the first 40 sentences of the last answer were spoken"]);
+  assert.deepEqual(speechNotes({ ...quiet, spoken: 119, failed: 1, left: 5, problem: "Kokoro replied 500", tooLong: true }), ["1 sentence of the last answer wasn't spoken: Kokoro replied 500", "only the first 120 sentences of the last answer were spoken"]);
 });
 
 test("a reason is tidied and cut short before it goes in a note", () => {

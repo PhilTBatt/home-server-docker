@@ -391,11 +391,11 @@ test("a voice piece's place must be a small whole number, and done needs at leas
   assert.deepEqual((await app.inject({ method: "POST", url: `/talk/${id}/no-voice` })).json(), { done: true });
 });
 
-test(`an answer's voice is at most ${mostVoicePieces} pieces and 6 MiB in all, so pieces can't grow the hub's memory`, async () => {
+test(`an answer's voice is at most ${mostVoicePieces} pieces and 16 MiB in all, so pieces can't grow the hub's memory`, async () => {
   const { app } = buildApp();
   const id = await answeredWithVoice(app);
   const post = (part: number, bytes: number) => app.inject({ method: "POST", url: `/talk/${id}/voice?part=${part}`, headers: { "content-type": "audio/wav" }, payload: wav(bytes) });
-  assert.equal((await post(0, 4 * 1024 * 1024)).statusCode, 200);
+  assert.equal((await post(0, 14 * 1024 * 1024)).statusCode, 200);
   const over = await post(1, 3 * 1024 * 1024);
   assert.equal(over.statusCode, 413);
   const many = buildApp();

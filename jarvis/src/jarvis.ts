@@ -102,7 +102,7 @@ import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./
 import { phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
 import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phrase-tool.js";
 import { phraseServer } from "./phrase-tool-sdk.js";
-import { phraseList, wayOf } from "./phrase-ways.js";
+import { changesThings, phraseList, wayOf } from "./phrase-ways.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { hubSwitchedOn, whatHeCanDo } from "./abilities.js";
@@ -242,7 +242,7 @@ try {
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
     const setPhrases = guest || hub === undefined || !config.hubActions ? undefined : phraseList(switchesOf(config), allowedHubTools(hub));
-    const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf);
+    const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf, changesThings);
     const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(config, atTheHub) });
     const facts = liveFacts(wired.input);
     const relevant = wired.relevant;

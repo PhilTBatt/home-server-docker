@@ -34,4 +34,6 @@ test("it lasts as long as he said, and never past 4 in the morning", () => {
   assert.equal(clearsAt(new Date("2026-12-16T03:59:00Z")).toISOString(), "2026-12-16T04:00:00.000Z");
   assert.equal(clearsAt(new Date("2026-12-16T04:00:00Z")).toISOString(), "2026-12-17T04:00:00.000Z");
   assert.equal(clearsAt(new Date("2026-07-01T12:00:00Z")).toISOString(), "2026-07-02T03:00:00.000Z", "4 in London, in summer too");
+  assert.equal(clearsAt(new Date("2026-03-28T23:30:00Z")).toISOString(), "2026-03-29T03:00:00.000Z", "the night the clocks go forward is the next morning like any other");
+  assert.equal(clearsAt(new Date("2026-10-24T22:30:00Z")).toISOString(), "2026-10-25T04:00:00.000Z", "and the night they go back");
 });

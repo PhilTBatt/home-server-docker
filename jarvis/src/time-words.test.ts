@@ -30,6 +30,10 @@ test("a time of day is read the ways people say one, as the speech-to-text write
     ["7 in the morning", at(7, 0, "am")],
     ["nine tonight", at(9, 0, "pm")],
     ["12 tonight", at(0)],
+    ["1 tonight", at(1, 0, "am")],
+    ["half 3 at night", at(3, 30, "am")],
+    ["5 tonight", at(5, 0, "pm")],
+    ["2 this evening", at(2, 0, "pm")],
     ["half twelve at night", at(0, 30)],
     ["midnight", at(0)],
     ["noon", at(12, 0, "pm")],
@@ -55,6 +59,8 @@ test("a time with no morning or evening is the next one that comes round, in Lon
   assert.equal(next(at(9, 0, "pm"), "2026-12-15T22:00:00Z"), "2026-12-16T21:00:00.000Z");
   assert.equal(next(at(0), "2026-12-15T18:00:00Z"), "2026-12-16T00:00:00.000Z");
   assert.equal(next(at(9), "2026-07-01T18:00:00Z"), "2026-07-01T20:00:00.000Z", "summer time");
+  assert.equal(next(at(1, 0, "am"), "2026-12-15T20:10:00Z"), "2026-12-16T01:00:00.000Z");
+  assert.equal(next(at(9, 0, "am"), "2026-03-28T23:30:00Z"), "2026-03-29T08:00:00.000Z", "no day is skipped the night before the clocks go forward");
   assert.equal(next(at(18), "2026-12-15T18:00:00Z"), "2026-12-16T18:00:00.000Z", "the same minute is tomorrow's");
 });
 

@@ -36,7 +36,7 @@ const nothing = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: n
 
 test("speech is made two sentences ahead at most, an answer is spoken up to 40 sentences, and two failures in a row end it", () => {
   assert.equal(speechAhead, 2);
-  assert.equal(speechSentenceLimit, 40);
+  assert.equal(speechSentenceLimit, 120);
   assert.equal(speechFailureLimit, 2);
 });
 
@@ -658,11 +658,11 @@ test("an answer longer than the limit is spoken up to the limit, and the rest is
   assert.deepEqual(queue.report(), { ...nothing, requests: 2, requestedSentences: 2, firstSentenceMs: 0, firstSoundMadeMs: 0, firstSoundMs: 0, longestSilenceMs: 0, spoken: 2, left: 2, tooLong: true });
 });
 
-test("left to its defaults, the forty-first sentence is the first one left out", async () => {
+test("left to its defaults, the first sentence past the limit is the first one left out", async () => {
   const { queue } = setUp();
-  for (let sentence = 1; sentence <= 40; sentence++) queue.add(`Sentence ${sentence}.`);
+  for (let sentence = 1; sentence <= speechSentenceLimit; sentence++) queue.add(`Sentence ${sentence}.`);
   assert.equal(queue.report().tooLong, false);
-  queue.add("Sentence 41.");
+  queue.add("One more.");
   assert.deepEqual([queue.report().tooLong, queue.report().left], [true, 1]);
   queue.stop();
   await queue.done;

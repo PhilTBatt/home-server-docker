@@ -1,7 +1,7 @@
 # 0256. Claude can use my set phrases for me
 
 - Date: 2026-12-15
-- Status: accepted
+- Status: accepted; words from outside mean a yes first, and three phrases are left to his own tools (0261)
 
 ## Context
 Jarvis's own code catches about 120 set phrases before Claude sees them (records 0046, 0049 and 0052), which makes them instant and free. Said any other way, they reached Claude, whose instructions told it to have Phil repeat the exact words. Phil, 15 Dec: "having to get the exact word and phrase right" is one of "the sorts of things that really ruin the sci-fi immersion".
