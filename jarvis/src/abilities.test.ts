@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { abilitiesFact, hubAbilityNames, hubSwitchedOn, whatHeCanDo, type AbilityConfig } from "./abilities.js";
+
+const off: AbilityConfig = { hubActions: false, web: "off", wallPages: "off", brainQuestions: false };
+const on: AbilityConfig = { hubActions: true, web: "auto", wallPages: "on", brainQuestions: true, pages: true, officeDays: true, dayOff: true, later: true, teach: true, research: true };
+const everything = new Set(hubAbilityNames);
+
+test("he only says he can do what's switched on, here and at the hub", () => {
+  assert.deepEqual(whatHeCanDo(off, new Set()), ["how the server's doing: its health, alerts, backups, updates and what's running", "the weather"]);
+  assert.deepEqual(whatHeCanDo(off, null), whatHeCanDo(off, new Set()), "with the hub unread, nothing is guessed");
+  const all = whatHeCanDo(on, everything);
+  assert.ok(all.length > 35, String(all.length));
+  for (const [name, says] of [["spotify", "music on Spotify"], ["lists", "shopping and other lists"], ["findPhone", "ringing his phone when he's lost it"]]) {
+    assert.ok(all.includes(says), says);
+    assert.ok(!whatHeCanDo(on, new Set(hubAbilityNames.filter((one) => one !== name))).includes(says), `without ${name}`);
+  }
+  assert.ok(!whatHeCanDo({ ...on, hubActions: false }, everything).some((one) => one.startsWith("downloads") || one.startsWith("running")), "nothing that changes things without his actions");
+  assert.ok(!whatHeCanDo({ ...on, web: "ask" }, everything).includes("looking something up on the web"));
+  const { research: _, ...withoutResearch } = on;
+  assert.ok(all.includes("researching something properly in the background") && !whatHeCanDo(withoutResearch, everything).some((one) => one.startsWith("researching")));
+  assert.ok(all.includes("explaining or changing the circuit open on his phone") && !whatHeCanDo({ ...on, hubActions: false }, everything).some((one) => one.includes("circuit")));
+});
+
+test("they're words he can say out loud, with no setting, tool or file in them", () => {
+  for (const one of whatHeCanDo(on, everything)) assert.ok(!/[A-Z]{2,}_|_|`|"|\.(?:md|ts|env)\b/.test(one), one);
+  const fact = abilitiesFact(whatHeCanDo(on, everything));
+  assert.ok(fact.length < 2_600, String(fact.length));
+  assert.ok(fact.includes("never read the whole list out") && fact.includes("Never say the name of a tool, a setting or a file out loud"));
+});
+
+test("every hub feature they depend on is one the hub can say is on", () => {
+  const shown = readFileSync(new URL("../../api/src/modules/system/shown.ts", import.meta.url), "utf8");
+  const config = readFileSync(new URL("../../api/src/config.ts", import.meta.url), "utf8");
+  const features = config.slice(config.indexOf("export type Features = {"), config.indexOf("};", config.indexOf("export type Features = {")));
+  for (const name of hubAbilityNames) assert.ok(features.includes(`  ${name}: boolean;`) || shown.includes(`  ${name}: (config: Config)`), name);
+});
+
+test("what's on at the hub is read once with his token, only the names he needs, and a hub that doesn't answer gives nothing", async () => {
+  const seen: (string | undefined)[] = [];
+  let status = 200;
+  const server = createServer((request, response) => {
+    seen.push(`${request.url} ${request.headers.authorization}`);
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ spotify: true, lists: false, trains: true, somethingElse: true, deals: "yes" }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const signal = new AbortController().signal;
+  assert.deepEqual([...((await hubSwitchedOn("t", signal, url)) ?? [])].sort(), ["spotify", "trains"]);
+  assert.deepEqual(seen, ["/system/features Bearer t"]);
+  status = 500;
+  assert.equal(await hubSwitchedOn("t", signal, url), null);
+  await new Promise((resolve) => server.close(resolve));
+  assert.equal(await hubSwitchedOn("t", signal, url), null);
+});

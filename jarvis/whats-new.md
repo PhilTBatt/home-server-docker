@@ -14,6 +14,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-17: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.
 - 2026-12-17 JARVIS_HUB_ACTIONS: You don't need my exact words any more. Ask for a mode, your phone, the TV or the trains however you like and I'll work out which one you mean.
 - 2026-12-17 JARVIS_WHATS_NEW: I only tell you what's new when you ask, three things at a time.
+- 2026-12-17 JARVIS_LIVE_FACTS: Ask me what I can do and I'll answer from what's switched on, not from an old list.
 
 ## Already told
 

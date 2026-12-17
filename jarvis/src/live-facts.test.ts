@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { abilitiesFact } from "./abilities.js";
 import { codeWordIn } from "./code-words.js";
 import { factsWiring, factsLead, liveFacts, withLiveFacts, type FactsConfig, type FactsInput, phrasesFact } from "./live-facts.js";
 import { hubReadTools } from "./hub-tools.js";
@@ -568,5 +569,14 @@ test("a guest's chat never hears of the phrase tool, and Jarvis only makes one w
   assert.match(config, /const setPhrases = guest \|\| hub === undefined \|\| !config\.hubActions \? undefined : phraseList\(/);
   assert.match(config, /const phraseTool = setPhrases === undefined \? undefined : createPhraseTool\(/);
   assert.match(config, /words: phraseTool === undefined \? undefined : phraseServer\(phraseTool\),/);
-  assert.match(config, /\.\.\.\(setPhrases === undefined \? \{\} : \{ setPhrases \}\) \}\)/);
+  assert.match(config, /\.\.\.\(setPhrases === undefined \? \{\} : \{ setPhrases \}\), abilities: whatHeCanDo\(config, atTheHub\) \}\)/);
+});
+
+test("what he can do is in the facts when it's known, in plain words, and never for a guest", () => {
+  const fact = abilitiesFact(["the weather", "his trains"]);
+  assert.ok(liveFacts({ ...all, abilities: ["the weather", "his trains"] }).endsWith(fact));
+  assert.ok(!liveFacts({ ...all, abilities: [] }).includes("What you can do for him"));
+  assert.ok(!liveFacts(all).includes("What you can do for him"));
+  const source = readFileSync(new URL("../src/live-facts.ts", import.meta.url), "utf8");
+  assert.ok(source.includes("...(!guest && hubOn && chat.abilities !== undefined ? { abilities: chat.abilities } : {})"));
 });

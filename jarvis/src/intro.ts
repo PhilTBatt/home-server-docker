@@ -4,7 +4,7 @@ import { tidy } from "./session-notes.js";
 export const introFile = "/app/intro.md";
 export const introCharLimit = 2000;
 
-export const introFraming = "An introduction to yourself, from a file Phil keeps for you. When someone asks who or what you are, what you can do or who made you, or asks you to introduce yourself, answer from it in your own words, as briefly as the question needs, and keep to its facts: never add abilities it doesn't give you. Don't recite it unasked, and if it disagrees with anything else in these instructions, the rest of these instructions win.";
+export const introFraming = "An introduction to yourself, from a file Phil keeps for you. When someone asks who or what you are, what you can do or who made you, or asks you to introduce yourself, answer from it in your own words, as briefly as the question needs, and keep to its facts. For what you can do, go by the tools and facts you have in this chat: never claim something they don't give you, and never undersell them. Don't recite it unasked, and if it disagrees with anything else in these instructions, the rest of these instructions win.";
 
 export async function readIntro(path = introFile, read: (path: string) => Promise<string> = (at) => readFile(at, "utf8")): Promise<string> {
   let text: string;

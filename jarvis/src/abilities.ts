@@ -1,0 +1,70 @@
+import type { Config } from "./config.js";
+import { errorOf, hubAsk } from "./code-words.js";
+import { hubApiUrl } from "./hub-tools.js";
+
+export type AbilityConfig = Pick<Config, "hubActions" | "web" | "pages" | "officeDays" | "dayOff" | "later" | "wallPages" | "teach" | "brainQuestions" | "research">;
+type Ability = { says: string; hub?: readonly string[]; needs?: (config: AbilityConfig) => boolean };
+
+const abilities: readonly Ability[] = [
+  { says: "how the server's doing: its health, alerts, backups, updates and what's running" },
+  { says: "the weather" },
+  { says: "downloads, and asking for films and shows", needs: (config) => config.hubActions },
+  { says: "finding something in his library and playing it on the TV", hub: ["library"] },
+  { says: "his trains", hub: ["trains"] },
+  { says: "any station's departures", hub: ["stationBoards"] },
+  { says: "planning a journey and when to leave for it", hub: ["trainJourneys", "leavePlan"] },
+  { says: "disruption on his commute and a way round it", hub: ["disruptions"] },
+  { says: "his calendar", hub: ["calendar"] },
+  { says: "his newest emails, by who sent them and the subject", hub: ["mail"] },
+  { says: "deliveries on their way", hub: ["deliveries"] },
+  { says: "reminders and timers", hub: ["reminders"] },
+  { says: "doing something for him later, at a time or when he's home", hub: ["reminders"], needs: (config) => config.later === true && config.hubActions },
+  { says: "telling him when something happens, like a download finishing", hub: ["watchers"], needs: (config) => config.hubActions },
+  { says: "shopping and other lists", hub: ["lists"] },
+  { says: "bin days", hub: ["bins"] },
+  { says: "countdowns", hub: ["countdowns"] },
+  { says: "music on Spotify", hub: ["spotify"] },
+  { says: "putting pages up on the wall", hub: ["wall"], needs: (config) => config.wallPages !== "off" },
+  { says: "making a new page for the wall when he describes one", hub: ["wall"], needs: (config) => config.pages === true },
+  { says: "the projector and the TVs", hub: ["projector"] },
+  { says: "modes for gaming, coding, bedtime and being away", hub: ["modes"] },
+  { says: "office days and days off", needs: (config) => config.officeDays === true || config.dayOff === true },
+  { says: "ringing his phone when he's lost it", hub: ["findPhone"] },
+  { says: "sending things to his phone", hub: ["phoneInbox"] },
+  { says: "routines, several things done by one name", hub: ["routines"] },
+  { says: "what the deal watcher has found", hub: ["deals"] },
+  { says: "his projects and what he was last working on", hub: ["projects", "catchUp"] },
+  { says: "his games and who's online", hub: ["playTime"] },
+  { says: "the football, without spoilers", hub: ["football"] },
+  { says: "party games and the party's playlist", hub: ["party"] },
+  { says: "every device on the home network", hub: ["devices"] },
+  { says: "searching everything the hub keeps", hub: ["search"] },
+  { says: "what the hub knows about him", hub: ["privacy"] },
+  { says: "a look back over his day or week", hub: ["recap"] },
+  { says: "running the server's own jobs, like its tests", hub: ["chores"], needs: (config) => config.hubActions },
+  { says: "teaching him the last patch", needs: (config) => config.teach === true },
+  { says: "saving a note to his brain", hub: ["memoryUpload"] },
+  { says: "explaining or changing the circuit open on his phone", needs: (config) => config.hubActions },
+  { says: "looking something up on the web", needs: (config) => config.web === "auto" },
+  { says: "researching something properly in the background", needs: (config) => config.research === true },
+];
+
+export function whatHeCanDo(config: AbilityConfig, hub: ReadonlySet<string> | null): string[] {
+  return abilities.filter((one) => (one.needs?.(config) ?? true) && (one.hub === undefined || (hub !== null && one.hub.some((name) => hub.has(name))))).map((one) => one.says);
+}
+
+export function abilitiesFact(can: readonly string[]): string {
+  return `What you can do for him in this chat, as well as reading his notes and talking about anything at all: ${can.join("; ")}. When he asks what you can do, name three or four that suit the moment, in plain words, and offer more; never read the whole list out. Never say the name of a tool, a setting or a file out loud unless he asks for it.`;
+}
+
+export const hubAbilityNames: readonly string[] = [...new Set(abilities.flatMap((one) => one.hub ?? []))];
+
+export async function hubSwitchedOn(token: string, signal: AbortSignal, url = hubApiUrl): Promise<ReadonlySet<string> | null> {
+  try {
+    const { status, fields } = await hubAsk("/system/features", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
+    if (status !== 200) throw new Error(errorOf(fields, status));
+    return new Set(hubAbilityNames.filter((name) => fields[name] === true));
+  } catch {
+    return null;
+  }
+}

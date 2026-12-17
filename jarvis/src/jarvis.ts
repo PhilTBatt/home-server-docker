@@ -104,7 +104,8 @@ import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phras
 import { phraseServer } from "./phrase-tool-sdk.js";
 import { phraseList, wayOf } from "./phrase-ways.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
-import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
+import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
+import { hubSwitchedOn, whatHeCanDo } from "./abilities.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
 import { watchWiring, wiringDesk, wiringLook, wiringModel } from "./wiring-check.js";
@@ -233,6 +234,8 @@ try {
   const modes = config.modes && config.hubToken !== null ? modeHub(config.hubToken) : undefined;
   const hubSwitches = config.hubToken === null || !config.liveFacts ? undefined : watchHubFeatures({ read: hubFeaturesReader(config.hubToken), signal: closing.signal });
   await hubSwitches?.first(starting.signal);
+  const readHub = async (signal: AbortSignal) => (config.hubToken === null || !config.liveFacts ? null : await hubSwitchedOn(config.hubToken, AbortSignal.any([signal, AbortSignal.timeout(featuresFirstMs)])));
+  let atTheHub = await readHub(starting.signal);
   const open = (setup: ChatSetup, guest = false) => {
     circuitGate?.fresh(setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0));
     const spoken = voice !== "off" && config.spokenStyle;
@@ -240,7 +243,7 @@ try {
     const atHub = hubSwitches?.latest() ?? null;
     const setPhrases = guest || hub === undefined || !config.hubActions ? undefined : phraseList(switchesOf(config), allowedHubTools(hub));
     const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf);
-    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }) });
+    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(config, atTheHub) });
     const facts = config.liveFacts ? liveFacts(wired.input) : null;
     const relevant = wired.relevant;
     const told = factsTold(atHub);
@@ -498,6 +501,7 @@ try {
     phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.wakeWhy === true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, config.spokenStyle, piece) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
+      atTheHub = (await readHub(closing.signal)) ?? atTheHub;
       const notes = [setup.problem, setup.movedTo === undefined ? null : `The old chat is in jarvis/data/chats/${setup.movedTo}, if you want it back`].flatMap((note) => (note === null ? [] : [`  (${printable(note)})`]));
       return { ...open(setup), notes: [...notes, chatsLine(setup.chats, setup.earlierQuestions)] };
     },

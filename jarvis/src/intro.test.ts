@@ -33,7 +33,7 @@ test("the intro goes after the persona and before the live facts, under a line s
 });
 
 test("the line saying when to use the intro keeps him to its facts, never recites it unasked, lets the rest of his instructions win, and has no double quotes", () => {
-  for (const part of ["who or what you are", "introduce yourself", "in your own words", "never add abilities", "Don't recite it unasked", "the rest of these instructions win"]) assert.ok(introFraming.includes(part), part);
+  for (const part of ["who or what you are", "introduce yourself", "in your own words", "never claim something they don't give you", "never undersell them", "Don't recite it unasked", "the rest of these instructions win"]) assert.ok(introFraming.includes(part), part);
   assert.ok(!introFraming.includes('"'));
 });
 

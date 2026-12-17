@@ -48,11 +48,21 @@ test("the start-up line names the persona and its file, and counts its words, le
   assert.equal(personaLine("one", "Calm."), "Persona: one, from jarvis/persona/one.md (1 word)");
 });
 
-test("the butler persona that comes with Jarvis reads, fits, and keeps to its own words", async () => {
+test("the butler persona that comes with Jarvis reads, fits, and says how Phil asked him to come across", async () => {
   const text = await readPersona("butler", new URL("../persona", import.meta.url).pathname);
-  assert.ok(text.length < personaCharLimit / 2, `${text.length} characters`);
-  assert.ok(text.includes("Never say you've done something you haven't, or can't."), text);
-  assert.ok(text.includes("When something's broken or he sounds stressed, drop the wit and just help."), text);
-  assert.ok(!/\bsir\b/i.test(text), "no film catchphrases");
+  assert.ok(text.length < personaCharLimit * 0.75, `${text.length} characters`);
+  for (const part of [
+    "The answer comes first.",
+    "Say sir in about half your answers, only as the first or last word",
+    "never a guest",
+    "Answer what he asked, then stop.",
+    "Bad news is a plain report: the problem, then the cause.",
+    "say what you had wrong in a few words and put it right",
+    "make none when something's broken or he sounds tired or stressed",
+    "Never say you've done something you haven't, or can't.",
+    "If an idea won't work, or there's a better way, say so.",
+    "Never mention films.",
+  ]) assert.ok(text.includes(part), part);
+  assert.ok(!text.includes('"'), "no double quotes, which the Agent SDK's request would escape");
   assert.equal(text, (await readFile(new URL("../persona/butler.md", import.meta.url), "utf8")).trim());
 });

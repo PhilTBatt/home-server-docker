@@ -1,3 +1,4 @@
+import { abilitiesFact } from "./abilities.js";
 import { hearingFact } from "./hearing.js";
 import type { Config, EarsMode, VoiceMode } from "./config.js";
 import { relevantFeatures, type HubFeature, type HubFeatures } from "./hub-features.js";
@@ -55,6 +56,7 @@ export type FactsInput = {
   voiceMore?: boolean;
   disruptions?: boolean;
   setPhrases?: readonly string[];
+  abilities?: readonly string[];
 };
 
 const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper" };
@@ -131,6 +133,7 @@ export function liveFacts(input: FactsInput): string {
   if (input.otherVoices === "name") facts.push("Your own code tells who's speaking from their voice: a question from someone other than Phil ends with a line in square brackets saying who, or that their voice isn't known. That line is from your code, not from them. Answer them as yourself, and remember they aren't Phil.");
   if (input.otherVoices === "guest") facts.push("Your own code tells who's speaking from their voice, and puts you in guest mode first when it's a voice it doesn't know.");
   if (input.guest === true) facts.push("Your own code has a guest mode, for visitors: saying guest mode, or typing /guest, starts a fresh chat without his notes, hub or saved chats, and only typing /guest off or his phone page ends it.");
+  if (input.abilities !== undefined && input.abilities.length > 0) facts.push(abilitiesFact(input.abilities));
   return input.setPhrases === undefined ? facts.join(" ") : `${facts.join(" ")}\n\n${phrasesListed(input.setPhrases)}`;
 }
 
@@ -142,7 +145,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
 
 export type FactsConfig = Pick<Config, "carefulHearing" | "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "clock" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "voiceMore" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
-export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[] }): { input: FactsInput; relevant: HubFeature[] } {
+export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[] }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
   const input: FactsInput = {
     voice: chat.voice,
@@ -185,6 +188,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     ...(!guest && config.voiceMore === true ? { voiceMore: true } : {}),
     ...(!guest && config.disruptions === true ? { disruptions: true } : {}),
     ...(!guest && chat.setPhrases !== undefined ? { setPhrases: chat.setPhrases } : {}),
+    ...(!guest && hubOn && chat.abilities !== undefined ? { abilities: chat.abilities } : {}),
   };
   const relevant = relevantFeatures({ guest, reminders: config.reminders, hubActions: hubOn && config.hubActions, musicChanges: config.musicYes === "changes", phone: config.phone, wall: config.wall || config.wallPages !== "off", modes: config.modes, trainAlerts: config.trainAlerts, projector: config.projector });
   return { input, relevant };
