@@ -83,3 +83,36 @@ Diodes are SPICE `D` with IS, N, RS only; the transistor is SPICE NPN with IS, B
 Worst passing DC case: 0.92 of the tolerance (seed 3516, -9.97050 mV against -9.97233 mV); worst passing transient: 0.70 (seed 200059, 1.49744 V against 1.49639 V). `api/src/modules/circuits/solver-fixture.json` keeps 160 DC and 35 transient cases with ngspice's answers, so the tests don't need ngspice.
 
 **Rerunning it.** The scripts are outside the repo, in the workspace's `solver-lab/` (generator `gen.mjs`, deck writer `deck.mjs`, comparer `compare.mjs`, Kirchhoff check `residual.mjs`, `README.md`), because `host/lab-ai.sh kits` treats every folder in `lab/kits/` as a skill kit and refuses one without a `kit.conf`. With ngspice 42 on the path: `cd api && npx tsc`, then in `solver-lab/`: `./all.sh` (all of the above, two ngspice at a time, about 50 minutes on 2 cores), `node recheck.mjs dc- board-`, `node sum.mjs dc-` (and `board-`, `tran-`, `boardtran-`), and `node fixture.mjs <repo>/api/src/modules/circuits/solver-fixture.json` to rebuild the fixture.
+
+## Saved circuits and the API
+
+`api/src/modules/circuits/`: `store.ts` (the file), `live.ts` (the running frame), `routes.ts` (mounted at `/circuits`), `explain.ts` (the open circuit and its numbers), `photo.ts` and `photo-routes.ts` (the photo check, below), `privacy.ts`. No switch.
+
+- **The file** is `api/data/circuits.json` (`/data/circuits.json` in the container, mode 600, git-ignored): `{ circuits, open, lessons }`. Each circuit is `{ id (8 hex), name, rev, changed, by: "phone" | "jarvis" | "claude", circuit }`. It is written whole and atomically (`saveAtomically`), one change at a time.
+- **Limits:** 30 circuits, names 1 to 40 plain characters starting with a letter or digit (the parts drawer's rule), each circuit as `model.ts` allows, the file 2 MB, 40 lesson ids of 1 to 32 `a-z 0-9 -`.
+- **If the file can't be read** or isn't exactly the right shape (an unknown key, a circuit the model refuses, a repeated id, `open` naming nothing, over a limit), the studio shows no saved circuits and every change is refused with a 409 that says so, rather than writing over it, until the file is fixed or removed. One warning is logged.
+- **If the disk is full** (the save throws), the change is not kept: memory stays as the last saved state, the route answers 500 "The saved circuits couldn't be saved", and a warning is logged with the step's name only. The phone keeps its own copy and saves again.
+- **Saving is optimistic:** `PUT /circuits/:id` sends the `rev` it read. If the stored rev differs (Jarvis changed it meanwhile) it gets a 409 with `current: { rev, name, circuit, by }` and nothing changes. Every successful save or change adds 1 to `rev`.
+- **Memory only:** the phone's running frame (`PUT /circuits/live`) is never written to disk. It is forgotten after 10 seconds or a restart, and shown only while its circuit is the open one. A frame is numbers, ids and fixed states only (no free text), at most 24 KB.
+- **Logs** hold the step, id, rev, counts and the code's length: never a name or code. The polled routes (`/live`, `/open`) log only warnings.
+- Saved circuits are on "What the hub knows about me" (`circuits`, `privacy.ts`); Forget empties `circuits.json`. Every reply is `cache-control: no-store`.
+
+"Login" below is a session from `POST /auth/login` (or, with `LOGIN_SESSIONS` off, the `hub_token` cookie). "Hub token" is `API_TOKEN` sent as a Bearer token; "Jarvis" is his own `JARVIS_API_TOKEN`.
+
+| Route | Who | Body limit | What |
+|---|---|---|---|
+| `GET /circuits` | login, hub token | | summaries (`id, name, rev, changed, by, parts, wires`), `open`, `lessons`, `most` |
+| `GET /circuits/:id` | login, hub token | | one saved circuit, whole |
+| `POST /circuits` `{ name, circuit }` | login only | 80 KB | 201 `{ circuit: summary, rev }` |
+| `PUT /circuits/:id` `{ rev, name?, circuit? }` | login only | 80 KB | `{ circuit: summary, rev }`, or 409 with `current` when stale |
+| `POST /circuits/:id/copy` | login only | 1 KB | 201, named "Copy of ..." (then " 2", " 3") |
+| `DELETE /circuits/:id` | login only | 1 KB | the list again; `open` is cleared if it was that one |
+| `PUT /circuits/open` `{ id \| null }` | login only | 1 KB | which circuit is open on the phone |
+| `GET /circuits/open` | login, hub token, Jarvis | | `{ open, numbers, problem? }`: the open circuit for a model to read and its numbers (below); what `get_circuit` gives |
+| `PUT /circuits/lessons` `{ done }` | login only | 4 KB | the lessons finished |
+| `PUT /circuits/live` (a frame) | login only | 32 KB | `{ rev }`: that circuit's stored rev, or null if it's gone |
+| `GET /circuits/live` | login, hub token, Jarvis | | `{ open: { id, name, rev, circuit } \| null, frame \| null }`. Not the wall's token: the wall reads `GET /wall/pages/circuit`, which gives nothing in guest mode |
+| `POST /circuits/:id/ops` `{ ops }` (1 to 20) | login, hub token, Jarvis | 16 KB | `{ circuit: summary, rev, made, changed }`; a refused change is a 400 with the model's sentence and nothing changes |
+| `/circuits/photo-check...` | see "Is my wiring right?" | | |
+
+**Who writes what.** `by` can't be chosen by the caller: the editor's routes write `phone`; `/ops` writes `jarvis` for Jarvis's token, `claude` for the hub token and `phone` for a login. `changed` is a list of fixed phrases the API builds from the checked result ("added a 330 ohm resistor (r2) from c1 to c4", "set r1 to 4.7 kilohms", "replaced the code (214 characters)"), never the caller's text. A `code` op is refused whole with a 403 for every caller but a login, and saving, copying, removing and opening are for a login alone (403 for the hub token), so a circuit's name and code are written only through a login. A login is not only the phone: `POST /auth/login` with `API_TOKEN` makes one, so anything holding the hub's master token can log in and do all of this as Phil. Jarvis's token, the wall's and the hub token can't write a name or code; Claude Code and its MCP server don't log in. On that footing Jarvis reading a name or code back with `get_circuit` doesn't count as outside text. The single master token is the hub's, not something these routes can fix.
