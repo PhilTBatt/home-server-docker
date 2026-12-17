@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { confirmNotes, runChat, type ChatDeps, type NewChat } from "./chat.js";
+import { confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat } from "./chat.js";
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
@@ -108,7 +108,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; short?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy } = {}) {
+function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -138,7 +138,6 @@ function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: st
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
     ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
-    ...(options.short === true ? { shortSpoken: true as const } : {}),
     ...(options.journal === true ? { journal: true as const } : {}),
     ...(options.stop === true ? { stopWords: true as const } : {}),
     ...(options.pins === undefined ? {} : { pins: { wordIn: (said: string) => pinWordIn(said, examplePages, false), act: async (word: PinWord) => (options.pins?.push(word.kind), { say: "Keeping it up." }) } }),
@@ -699,12 +698,21 @@ test("a code word that can't run from here after the yes says so on the phone, a
   await chat.end();
 });
 
-test("with JARVIS_SHORT_SPOKEN on, a phone answer's voice is only the headline, and its text is all of it", { timeout: 5_000 }, async () => {
-  const chat = phoneChat({ short: true, answering: async () => "Your 08:33 is late.\n\nEvery train: 08:33 platform 2." });
+test("a phone answer's voice is all of it, until he says he can see the screen: then only the headline, with all of it as text", { timeout: 5_000 }, async () => {
+  const answer = "Your 08:33 is late.\n\nEvery train: 08:33 platform 2.";
+  const options: Parameters<typeof phoneChat>[0] = { words: true, heard: "Is the usual one late?", answers: ["yes"], answering: async () => answer };
+  const chat = phoneChat(options);
   await chat.record();
-  assert.ok(chat.asked[0].includes("a screen shows this answer in full"), chat.asked[0]);
-  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "Your 08:33 is late.\n\nEvery train: 08:33 platform 2.", true]);
-  assert.deepEqual(chat.voiced, ["Your 08:33 is late."]);
+  assert.ok(!chat.asked[0].includes(shortSpokenLine), chat.asked[0]);
+  assert.deepEqual(chat.voiced, [answer]);
+  options.heard = "I can see the screen";
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask").map((call) => call[2]), ['Heard "I can see the screen": keep my spoken answers short, with the rest on the screen?']);
+  options.heard = "Is the usual one late?";
+  await chat.record();
+  assert.ok(chat.asked[1].includes(shortSpokenLine), chat.asked[1]);
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "reply").at(-1), ["reply", recording.id, answer, true]);
+  assert.equal(chat.voiced.at(-1), "Your 08:33 is late.");
   await chat.end();
 });
 

@@ -78,7 +78,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "thinking",
     name: "How he thinks",
     says: "The Agent SDK or the plain API, how hard he works, thinking or not, the cache, a persona, and answers for the ear",
-    switches: ["JARVIS_ENGINE", "JARVIS_EFFORT", "JARVIS_SKIP_THINKING", "JARVIS_CACHE", "JARVIS_FRESH_CHAT", "JARVIS_PERSONA", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN"],
+    switches: ["JARVIS_ENGINE", "JARVIS_EFFORT", "JARVIS_SKIP_THINKING", "JARVIS_CACHE", "JARVIS_FRESH_CHAT", "JARVIS_PERSONA", "JARVIS_SPOKEN_STYLE"],
     tools: [],
   },
   {

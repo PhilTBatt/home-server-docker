@@ -80,7 +80,6 @@ export function switchesOf(config: Config): Switches {
     JARVIS_WHY: onOff(config.why === true),
     JARVIS_JOURNAL: onOff(config.journal === true),
     JARVIS_SAY_AGAIN: onOff(config.sayAgain === true),
-    JARVIS_SHORT_SPOKEN: onOff(config.shortSpoken === true),
     JARVIS_CANT_DO: onOff(config.cantDo === true),
     JARVIS_WHATS_NEW: onOff(config.whatsNew === true),
     JARVIS_PHRASES: onOff(config.phrases === true),

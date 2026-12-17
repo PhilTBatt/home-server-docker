@@ -23,14 +23,15 @@ export type VoiceMoreActions = { page(id: string, seconds: number, signal: Abort
 
 export const chainableKinds: readonly CodeWord["kind"][] = ["page", "back", "projector", "trains", "server", "time", "date", "phone", "dogs"];
 
-const counts: Readonly<Record<string, number>> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, "forty five": 45, fifty: 50, sixty: 60, ninety: 90, "a couple of": 2, "a few": 3 };
+const counts: Readonly<Record<string, number>> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, "forty five": 45, fifty: 50, sixty: 60, ninety: 90, "a couple of": 2, "couple of": 2, "a few": 3, few: 3 };
 const unitSeconds: Readonly<Record<string, number>> = { second: 1, sec: 1, minute: 60, min: 60, hour: 3600 };
-const amount = `(\\d{1,5}|half an?|${Object.keys(counts)
+const amount = `(\\d{1,5}|half(?: an?)?|${Object.keys(counts)
   .sort((one, other) => other.length - one.length)
   .join("|")})`;
 const units = "(second|sec|minute|min|hour)s?";
 const half = "( and a half)?";
-const spanPattern = new RegExp(`^(.+?) for(?: the next)? ${amount}${half} ${units}${half}$`);
+const spanPattern = new RegExp(`^(.+?) for (?:the next |another |about |around )?${amount}${half} ${units}${half}(?: or so)?$`);
+const oneSpanPattern = new RegExp(`^(.+?) for (?:the next|another) ${units}${half}(?: or so)?$`);
 const decimalPattern = /\b(\d{1,4})\.(\d{1,3}) ?(hours?|hrs?|minutes?|mins?)\b/gi;
 const everyPattern = new RegExp(`^(.+?) every ${amount} (second|sec|minute|min)s?$`);
 const thenBackPattern = /^(.+?)(?: and)? then (?:go |come )?back(?: to the main page)?$/;
@@ -52,7 +53,9 @@ export function wholeNumbersIn(said: string): string {
 
 export function spanIn(request: string): { rest: string; seconds: number } | null {
   const found = spanPattern.exec(request);
-  return found === null ? null : { rest: found[1], seconds: secondsOf(found[2], found[4], found[3] !== undefined || found[5] !== undefined) };
+  if (found !== null) return { rest: found[1], seconds: secondsOf(found[2], found[4], found[3] !== undefined || found[5] !== undefined) };
+  const one = oneSpanPattern.exec(request);
+  return one === null ? null : { rest: one[1], seconds: secondsOf("a", one[2], one[3] !== undefined) };
 }
 
 export function everyIn(request: string): { rest: string; seconds: number } | null {

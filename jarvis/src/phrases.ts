@@ -3,6 +3,7 @@ import { notMeWords, wakeHeardWords, wakeWhatWords, wakeWordIn, type WakeWord } 
 import { backWords, upLevelWords, codeWordIn, dateWords, explainWords, foundWords, keepWords, neverMindWords, phoneFoundIn, phoneWords, pointedWords, projectorOffWords, projectorOnWords, questionWords, serverWords, timeWords, trainWords, type CodeWord, type WallPageList } from "./code-words.js";
 import { goOnWords, nextWords, pauseWords, previousWords, stayWords, stopWords as showStopWords, type ShowControl } from "./show-words.js";
 import { fasterWords, letGoWords, loopWords, pinWordIn, slowerWords, type PinWord } from "./pin-words.js";
+import { canSeeWords, cantSeeWords, screenWordIn, type ScreenWord } from "./screen.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
 import { findingsWords, researchWordIn, type ResearchWord } from "./research-words.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
@@ -72,7 +73,7 @@ const modesTried: readonly Mode[] = ["normal", "bedtime"];
 
 function chainable(part: string): boolean {
   const mode = modeWordIn(part, "normal", true);
-  if (mode !== null) return mode.kind === "set mode" || mode.kind === "bedtime at" || mode.kind === "mode for";
+  if (mode !== null) return mode.kind === "set mode" || mode.kind === "bedtime at" || mode.kind === "mode for" || mode.kind === "mode until";
   const word = codeWordOf(part);
   if (word !== null) return chainableKinds.includes(word.kind);
   return moreWordIn(part, { pages: examplePages, music: true }) !== null;
@@ -86,10 +87,11 @@ export const matchers = {
   answerToReminder: { run: (said) => reminderAnswerIn(said), kinds: { snooze: true, done: true, cancel: true } satisfies Record<ReminderAnswer["kind"], boolean> },
   phoneFoundIn: { run: (said) => yes("found", phoneFoundIn(said)), kinds: { found: true } },
   ringStopIn: { run: (said) => yes("stop ring", ringStopIn(said)), kinds: { "stop ring": true } },
-  spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true } satisfies Record<ModeWord["kind"], boolean> },
+  spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true, "mode until": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
+  screenWordIn: { run: (said) => screenWordIn(said), kinds: { see: true, not: true } satisfies Record<ScreenWord["kind"], boolean> },
   whatsNewIn: { run: (said) => yes("yes", whatsNewIn(said)), kinds: { yes: true } },
   phrasesIn: { run: (said) => yes("yes", phrasesIn(said)), kinds: { yes: true } },
   sayAgainIn: { run: (said) => yes("yes", sayAgainIn(said)), kinds: { yes: true } },
@@ -100,7 +102,7 @@ export const matchers = {
   cantDoWordIn: { run: (said) => named(cantDoWordIn(said)), kinds: { list: true, clear: true, improve: false } satisfies Record<CantDoWord, boolean> },
   tvWordIn: { run: (said) => tvWordIn(said), kinds: { power: true, open: true } satisfies Record<TvWord["kind"], boolean> },
   "research.wordIn": { run: (said) => researchWordIn(said), kinds: { findings: true } satisfies Record<ResearchWord["kind"], boolean> },
-  "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
+  "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, until: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
   snoozeWordOf: { run: (said) => { const word = snoozeWordIn(said); return word === null ? null : { kind: word.minutes === null ? "not now" : "again in" }; }, kinds: { "not now": true, "again in": true } },
   "that.wordIn": { run: (said) => named(thatWordIn(said)), kinds: { wall: true, phone: true, brain: true } satisfies Record<ThatWord, boolean> },
   "lists.wordIn": { run: (said) => listWordIn(said), kinds: { add: true, remove: true, read: true, clear: true } satisfies Record<ListWord["kind"], boolean> },
@@ -154,11 +156,14 @@ export const phrases: readonly Phrase[] = [
   { id: "away", matcher: "spokenModeWord", kind: "away", is: { until: null }, does: "switch to away mode and ask when you'll be back", says: away, phone: "says why", typed: "to Claude", switches: ["JARVIS_MODES"], hub: ["MODES"] },
   { id: "away-until", matcher: "spokenModeWord", kind: "away", does: "switch to away mode until a time", says: ["i'm away until sunday evening", "i'm going out till 6"], parts: "I'm away until [a time]", phone: "says why", typed: "to Claude", switches: ["JARVIS_MODES"], hub: ["MODES"] },
   { id: "bedtime-at", matcher: "spokenModeWord", kind: "bedtime at", does: "switch to bedtime later, once", says: ["bedtime at half twelve", "set bedtime for 1 am"], parts: "bedtime at [a time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_MODES"], hub: ["MODES", "REMINDERS"] },
-  { id: "mode-for", matcher: "spokenModeWord", kind: "mode for", does: "switch mode for a while, then back", says: ["gaming mode for an hour", "coding mode for 2 hours"], parts: "[gaming, coding or bedtime] mode for [any time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_MODES", "JARVIS_VOICE_MORE"], hub: ["MODES", "REMINDERS"] },
+  { id: "mode-for", matcher: "spokenModeWord", kind: "mode for", does: "switch mode for a while, then back", says: ["gaming mode for an hour", "coding mode for 2 hours", "gaming mode for the next hour"], parts: "[gaming, coding or bedtime] mode for [any time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_MODES", "JARVIS_VOICE_MORE"], hub: ["MODES", "REMINDERS"] },
+  { id: "mode-until", matcher: "spokenModeWord", kind: "mode until", does: "switch mode until a time, then back", says: ["gaming mode until 9", "coding mode until half past ten"], parts: "[gaming, coding or bedtime] mode until [a time of day]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_MODES", "JARVIS_VOICE_MORE"], hub: ["MODES", "REMINDERS"] },
   { id: "office-in", matcher: "officeWordIn", kind: "office", does: "make today or tomorrow an office day", says: goingIn.map((words) => `${words} tomorrow`), parts: "I'm going in [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_OFFICE_DAYS"], hub: ["OFFICE_DAYS"] },
   { id: "office-home", matcher: "officeWordIn", kind: "home", does: "make today or tomorrow a home day", says: stayingHome.map((words) => `${words} today`), parts: "I'm working from home [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_OFFICE_DAYS"], hub: ["OFFICE_DAYS"] },
   { id: "day-off", matcher: "dayOffWordIn", kind: "off", does: "make today or tomorrow a day off: no morning alarm, train alerts or office nudges", says: dayOffWords.map((words) => `${words} tomorrow`), parts: "I'm off [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DAY_OFF"], hub: ["MORNING", "OFFICE_DAYS"] },
   { id: "day-off-undo", matcher: "dayOffWordIn", kind: "back", does: "call off a day off", says: [...dayOffUndoWords, "cancel my day off tomorrow"], parts: "cancel my day off [today or tomorrow, or the next one]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DAY_OFF"], hub: ["MORNING", "OFFICE_DAYS"] },
+  { id: "see-screen", matcher: "screenWordIn", kind: "see", does: "keep his spoken answers short, with the rest on the screen, until the time you give, you say otherwise, or 4 in the morning", says: ["i can see the screen for the next hour", "i can see the screen until 9", ...canSeeWords], parts: "I can see the screen [for any time, or until a time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOICE"] },
+  { id: "cant-see-screen", matcher: "screenWordIn", kind: "not", does: "say his whole answers out loud again", says: cantSeeWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOICE"] },
   { id: "quieter", matcher: "volumeWordIn", kind: "step", is: { by: -10 }, does: "turn his voice down a step", says: quieterWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "louder", matcher: "volumeWordIn", kind: "step", is: { by: 10 }, does: "turn his voice up a step", says: louderWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
   { id: "quiet-mode-on", matcher: "volumeWordIn", kind: "quiet", is: { on: true }, does: "turn everything he says down", says: quietOnWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOLUMES"] },
@@ -183,6 +188,7 @@ export const phrases: readonly Phrase[] = [
   { id: "research-findings", matcher: "research.wordIn", kind: "findings", does: "tell you what the research he's doing found, or that it's still going", says: findingsWords.slice(0, 3), phone: "asks first", typed: "to Claude", switches: ["JARVIS_RESEARCH"] },
   { id: "keep-up", matcher: "pins.wordIn", kind: "keep", does: "keep the page up instead of going back after two minutes", says: ["keep this up", "pin it", "don't go back", "keep the weather up"], parts: "keep [this, or a page's name] up", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
   { id: "keep-up-for", matcher: "pins.wordIn", kind: "for", does: "keep a page up for a while", says: ["keep this up for an hour", "keep the weather up for 20 minutes"], parts: "keep [this, or a page's name] up for [a minute to 12 hours]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
+  { id: "keep-up-until", matcher: "pins.wordIn", kind: "until", does: "keep a page up until a time", says: ["keep this up until 9", "keep the weather up until half past ten"], parts: "keep [this, or a page's name] up until [a time of day]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
   { id: "keep-trains-up", matcher: "pins.wordIn", kind: "leave", does: "keep the trains up until it's time to leave", says: ["keep the trains up until i leave", "show me the trains till i have to go"], parts: "keep the trains up until I leave", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
   { id: "let-go", matcher: "pins.wordIn", kind: "let go", does: "stop keeping a page up", says: letGoWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
   { id: "loop", matcher: "pins.wordIn", kind: "loop", does: "loop the slideshow", says: loopWords, parts: "loop it, or loop [some pages]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS", "JARVIS_PAGE_SETS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },

@@ -1,13 +1,16 @@
 import { errorOf, hubAsk, lastSentenceOf, pagePrivateSay, reasonOf, requestIn, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { gapSaid, slideshowIn, stayWords } from "./show-words.js";
+import { untilIn, type ClockTime } from "./time-words.js";
+import { londonClock, nextAt } from "./modes.js";
 import { everyBoundsSay, everyLongestSeconds, everyShortestSeconds, pageAsked, spanIn, wholeNumbersIn } from "./voice-more.js";
 
 export const pinLongestMinutes = 720;
 
 export type PinWord =
   | { kind: "keep"; page: string | null }
-  | { kind: "for"; page: string | null; minutes: number }
+  | { kind: "for"; page: string | null; minutes: number; until?: string }
+  | { kind: "until"; page: string | null; at: ClockTime }
   | { kind: "leave" }
   | { kind: "let go" }
   | { kind: "loop"; sets: string[] | null; gapSeconds: number | null; shuffled: boolean }
@@ -43,9 +46,11 @@ function wordAlone(said: string, pages: readonly WallPageWords[] | null, sets: b
   if (leaveTrains.test(request)) return { kind: "leave" };
   if (letGoWords.includes(request)) return { kind: "let go" };
   const span = spanIn(request);
-  const rest = span?.rest ?? request;
+  const until = span === null ? untilIn(request) : null;
+  const rest = span?.rest ?? until?.rest ?? request;
   const minutes = span === null ? null : Math.round(span.seconds / 60);
   const page = keepThis.test(rest) ? null : namedPage(rest, pages);
+  if (page !== undefined && until !== null) return { kind: "until", page, at: until.at };
   if (page !== undefined) return minutes === null ? { kind: "keep", page } : { kind: "for", page, minutes };
   if (!sets) return null;
   if (loopWords.includes(request)) return { kind: "loop", sets: null, gapSeconds: null, shuffled: false };
@@ -107,7 +112,7 @@ async function pin(token: string, word: Extract<PinWord, { kind: "keep" | "for" 
   if (status === 200) {
     const kept = typeof fields.pin === "object" && fields.pin !== null ? (fields.pin as Record<string, unknown>) : {};
     if (word.kind === "leave") return { say: kept.leave === "nudge" ? "I'll keep the trains up till you leave." : "There's no leave nudge to follow today, so I'll keep the trains up for half an hour." };
-    if (word.kind === "for") return { say: `Keeping it up for ${minutesSaid(word.minutes)}.` };
+    if (word.kind === "for") return { say: word.until === undefined ? `Keeping it up for ${minutesSaid(word.minutes)}.` : `Keeping it up until ${word.until}.` };
     return { say: "Keeping it up till you say back." };
   }
   if (status === 409) return { say: nothingOpenSay };
@@ -162,8 +167,12 @@ async function loop(token: string, word: Extract<PinWord, { kind: "loop" }>, sig
   return { say: word.sets === null || name === null ? `Looping it${gap}.` : `Looping the ${name} set${gap}.` };
 }
 
-export async function pinAction(token: string | null, word: PinWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
+export async function pinAction(token: string | null, word: PinWord, signal: AbortSignal, url = hubApiUrl, now = new Date()): Promise<CodeWordReply> {
   if (token === null) return { say: pinFailed, note: "keeping pages up goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (word.kind === "until") {
+    const at = nextAt(word.at, now);
+    return pinAction(token, { kind: "for", page: word.page, minutes: Math.ceil((at.getTime() - now.getTime()) / 60_000), until: londonClock(at).time }, signal, url, now);
+  }
   if (word.kind === "for" && (word.minutes < 1 || word.minutes > pinLongestMinutes)) return { say: pinBoundsSay };
   try {
     if (word.kind === "let go") return await letGo(token, signal, url);

@@ -59,7 +59,7 @@ const gathered: DayPart[] = [
   { part: "countdowns", state: "off" },
 ];
 
-function dayChat(options: { day?: DayGather | "off"; shortSpoken?: boolean; missed?: boolean; modes?: boolean; looking?: LookingView | null; pageWords?: readonly WallPageWords[]; aloud?: boolean; due?: DueReminder[]; web?: ChatDeps["web"]; outside?: ChatDeps["outside"]; confirm?: ChatDeps["confirm"]; newChat?: () => Pick<ChatDeps, "web" | "outside">; during?: (question: string) => Promise<void> } = {}) {
+function dayChat(options: { day?: DayGather | "off"; missed?: boolean; modes?: boolean; looking?: LookingView | null; pageWords?: readonly WallPageWords[]; aloud?: boolean; due?: DueReminder[]; web?: ChatDeps["web"]; outside?: ChatDeps["outside"]; confirm?: ChatDeps["confirm"]; newChat?: () => Pick<ChatDeps, "web" | "outside">; during?: (question: string) => Promise<void> } = {}) {
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -111,7 +111,6 @@ function dayChat(options: { day?: DayGather | "off"; shortSpoken?: boolean; miss
     ...(options.looking === undefined ? {} : { looking: { gather: async () => options.looking ?? null } }),
     ...(options.pageWords === undefined ? {} : { pageWords: () => options.pageWords ?? null }),
     guest: { open: async () => ({ session, record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] }) },
-    ...(options.shortSpoken === true ? { shortSpoken: true as const } : {}),
     ...(options.missed === true ? { missed: { hubTools: true } } : {}),
     ...(options.modes === true ? { modes: { hub, events: modeEvents.items } } : {}),
     ...(options.aloud === true ? { aloud: true as const } : {}),
@@ -209,8 +208,9 @@ test("with JARVIS_DAY_SUMMARY off, how's my day still gets an answer, from Claud
   await chat.end();
 });
 
-test("from the phone it's a question like any other, with the day gathered, and with say short, show long the detail goes to the screen", { timeout: 5_000 }, async () => {
-  const chat = dayChat({ shortSpoken: true });
+test("from the phone it's a question like any other, with the day gathered, and once he can see the screen the detail goes there", { timeout: 5_000 }, async () => {
+  const chat = dayChat();
+  await chat.say("I can see the screen");
   await chat.phone("how's my day looking");
   const question = chat.asked[0];
   assert.ok(question.startsWith(`Phil asks: "how's my day looking".`), question);

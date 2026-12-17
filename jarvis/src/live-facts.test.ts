@@ -21,7 +21,7 @@ test("with everything off, they say he's text only, typed to, without the hub, a
 });
 
 test("they name the voice that's actually running, which may not be the one asked for", () => {
-  assert.ok(liveFacts({ ...typed, voice: "kokoro" }).includes("Your voice is on: Phil hears your answers read aloud by Kokoro, as well as seeing them on screen."));
+  assert.ok(liveFacts({ ...typed, voice: "kokoro" }).includes("Your voice is on: Phil hears your answers read aloud by Kokoro. He often can't see a screen, so say everything he needs out loud; while he can, a line at the end of his message says so."));
   assert.ok(liveFacts({ ...typed, voice: "piper" }).includes("read aloud by Piper"));
   assert.ok(!liveFacts({ ...typed, voice: "piper" }).includes("Your voice is off"));
 });
@@ -179,7 +179,7 @@ test("with the phone on, the facts say how a phone question is marked, that it's
 
 test("with the wall on, the facts say a screen in the room shows his answers to what's said aloud, to anyone there, and not typed or phone ones; with it off nothing is said", () => {
   const wallOn = liveFacts({ ...all, wall: true });
-  assert.ok(wallOn.includes("A screen in the room shows what you're doing, what he says out loud and your answers to it as words, for anyone in the room to read, guests included. Answers to what he types or asks from his phone aren't shown."), wallOn);
+  assert.ok(wallOn.includes("A screen in the room shows what you're doing, what he says out loud and your answers to it as words, for anyone in the room to read, guests included. Phil often can't see it, so never send him to it instead of saying something. Answers to what he types or asks from his phone aren't shown."), wallOn);
   for (const input of [all, { ...all, wall: false }]) assert.ok(!liveFacts(input).includes("A screen in the room"));
 });
 

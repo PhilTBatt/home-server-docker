@@ -6,7 +6,7 @@ import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothin
 import { pageModeEndIn, pageModeStartIn, type PageMode } from "./page-mode.js";
 import { routineNote, type Routine } from "./routines.js";
 import { test } from "node:test";
-import { pinWordIn, type PinWord } from "./pin-words.js";
+import { noShowSay, pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
 import { reviewWordIn, type ReviewWord } from "./page-review.js";
@@ -1527,6 +1527,14 @@ test("with page sets on, a set by name starts a slideshow, the controls steer it
   await chat.say("Pause.");
   assert.deepEqual(chat.phone.slice(-1), ["control pause"]);
   assert.ok(String(chat.asked.at(-1)).endsWith("Pause."), "with no show running, pause is Claude's");
+  const before = chat.asked.length;
+  const spoken = chat.spoken.length;
+  for (const said of ["Stop.", "That's enough.", "Okay, stop it."]) await chat.say(said);
+  assert.equal(chat.asked.length, before, "with no show running, stop only stops him talking");
+  assert.equal(chat.spoken.length, spoken, "and he says nothing back");
+  assert.equal(chat.output().split(`(${stoppedNote})`).length - 1, 3, chat.output());
+  await chat.say("Stop the slideshow.");
+  assert.equal(chat.spoken.at(-1), noShowSay);
   await chat.type("show me network stuff");
   assert.equal(chat.phone.filter((one) => one === "show network usual").length, 1, "typed words are never code words");
   await chat.type("/guest");
@@ -1606,6 +1614,20 @@ test("with it on, a mode for a while is set with its end, a minute to 12 hours, 
   await chat.say("Gaming mode for 2 hours.");
   assert.equal(chat.spoken.at(-1), guestModeRefusedSay);
   assert.equal(chat.hub.sets.filter((one) => one.mode === "gaming").length, 1);
+  await chat.end();
+});
+
+test("a mode until a time is set with that time as its end, and one too far off is refused", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, more: {} });
+  await chat.say("Gaming mode until 9.");
+  assert.deepEqual(chat.hub.sets, [{ mode: "gaming", until: "2026-11-27T21:00:00.000Z", by: "voice" }]);
+  assert.match(chat.spoken.at(-1) ?? "", /^Gaming mode\..* Back to normal today at 21:00\.$/);
+  await chat.say("Coding mode for the next hour.");
+  assert.equal(chat.hub.sets.at(-1)?.until, "2026-11-27T11:00:00.000Z");
+  await chat.say("Coding mode until 9 in the morning.");
+  assert.equal(chat.spoken.at(-1), modeForBoundsSay);
+  assert.equal(chat.hub.sets.length, 2);
+  assert.deepEqual(chat.asked, []);
   await chat.end();
 });
 

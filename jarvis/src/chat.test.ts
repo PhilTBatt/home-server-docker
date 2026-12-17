@@ -1509,16 +1509,19 @@ test("with the spoken style on, his instructions gain a paragraph on writing for
   assert.ok(!spokenStyle.includes('"'), "no double quotes, which the Agent SDK's request would escape");
   assert.ok(!spokenStyle.includes("`"), "no backticks of its own, so nothing in it looks like code");
   for (const part of [
-    "Phil hears your answers read aloud, a sentence at a time, as well as seeing them on screen, so write for the ear.",
+    "Phil hears your answers read aloud, a sentence at a time, and often can't see a screen, so write for the ear and say everything he needs.",
     "Lead with the answer once you have it.",
     "make the first one the shortest, because he hears nothing until it's ready.",
     "Write numbers, times and units the way you'd say them",
     "Don't use headings, tables or bold.",
     "Use a list only when the order matters, with each item a short, whole sentence.",
     "Put file paths, commands, settings, web addresses and code in inline code, between backticks, or in a code block if they're longer.",
-    "They're shown on screen but not read aloud, so never build a sentence that only makes sense if they're heard",
+    "When he asks for detail, a description or the long version, give all of it: every word is said out loud, however long it is.",
+    "When the answer is a long list, say the few that matter most and how many are left, and offer the rest.",
+    "They're written down but never read aloud, so never build a sentence that only makes sense if they're heard",
     "When you say what you're about to check, or suggest he types new, use plain words without backticks.",
   ]) assert.ok(spokenStyle.includes(part), part);
+  assert.ok(!/on (?:the |a )?screen/.test(spokenStyle), "never sends him to a screen he may not see");
 });
 
 test("a look-up is allowed for each question he asks and blocked again once it's answered or has failed", async () => {

@@ -330,7 +330,6 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_SAY_AGAIN: "say that again",
   JARVIS_SESSIONS: "says when Claude Code is waiting",
   JARVIS_SESSION_NOTES: "your Claude Code notes",
-  JARVIS_SHORT_SPOKEN: "say short, show long",
   JARVIS_SKIP_THINKING: "answer without thinking first",
   JARVIS_SNOOZE: "snooze what he just said",
   JARVIS_SPEAKS_ON: "where his voice comes out",

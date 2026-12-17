@@ -15,7 +15,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-03 JARVIS_CLOSE_LOOP: When I change something, I say what changed and how to undo it.
 - 2026-12-03 JARVIS_WHATS_NEW: You can ask me what's new, and I'll tell you after each update.
 - 2026-12-03 JARVIS_CANT_DO: I keep a list of what I couldn't do. Ask me what I couldn't do, or how I could improve.
-- 2026-12-03 JARVIS_SHORT_SPOKEN: When a screen shows my answer, I say the short version and put the detail on the screen.
 - 2026-12-03 JARVIS_SAY_AGAIN: If you miss what I said, say "say that again".
 - 2026-12-03 JARVIS_JOURNAL: Ask me what I just did, and say undo that to put it back.
 - 2026-12-03 JARVIS_JOURNAL: If I get it wrong, say "no, I meant" and I'll put back what I changed first.
@@ -94,3 +93,4 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-16: Ask Claude Code to research something, or look into it properly, and it digs through makers' pages and measured reviews, argues against its own answer and writes up how sure it is, what it assumed and the pages it opened.
 - 2026-12-16: With CANVAS_PAGES on in api/.env, a research write-up goes to your phone as a report under Pages from Claude, and when pages are off it comes back in the terminal.
 - 2026-12-16 JARVIS_RESEARCH: Ask me to research something, like the best TV for your room, and I look into it properly in the background. Your phone pings when the report is ready, and you can ask me what did you find.
+- 2026-12-15: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.

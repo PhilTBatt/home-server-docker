@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { EarsAnswer } from "./ears-client.js";
-import { runChat, type ChatDeps } from "./chat.js";
+import { runChat, shortSpokenLine, shortSpokenNote, type ChatDeps } from "./chat.js";
+import { alreadyFullSay, cantSeeSay } from "./screen.js";
 import type { PhoneDesk, PhoneEvent, PhoneRequest } from "./phone.js";
 import type { Heard, Talk } from "./talk.js";
 import type { WakeEvent } from "./wake.js";
@@ -335,35 +336,81 @@ const longAnswer = async (_question: string, listener: AnswerListener) => {
   return "";
 };
 
-test("with JARVIS_SHORT_SPOKEN on and the wall showing his answers, a spoken question gets the headline said and the detail shown", async () => {
-  const said: string[] = [];
-  const { run, log, asked, output } = chat(["/talk", ""], { talk: talkWith(), speak: sayingSpeech(said), shortSpoken: true }, longAnswer);
-  await run();
-  assert.equal(said.join(""), "Your 08:33 is 4 minutes late; you'll still make the change.");
-  assert.ok(log.join("|").includes("Every train: 08:33 platform 2"), "the wall gets it all");
-  assert.ok(asked[0].includes("[From your own code: a screen shows this answer in full."), asked[0]);
-  assert.ok(output().includes("(only the headline was said; the rest is on the screen)"), output());
-});
+function talkSaying(texts: string[]): Talk {
+  const waiting = [...texts];
+  return { ...talkWith(), send: async () => ({ ok: true, heard: { ...heard, text: waiting.shift() ?? "" } }) };
+}
 
-test("without it, or for a typed question the room's wall shows quietly, everything is said as before", async () => {
-  for (const [lines, overrides] of [[["/talk", ""], { talk: talkWith() }], [["When are the bins?"], { shortSpoken: true as const }]] as const) {
-    const said: string[] = [];
-    const { run, asked } = chat([...lines], { ...overrides, speak: sayingSpeech(said) }, longAnswer);
+function spokenTo(texts: string[], answering: Answering = longAnswer, overrides: Partial<ChatDeps> = {}) {
+  const said: string[] = [];
+  return { said, ...chat(texts.flatMap(() => ["/talk", ""]), { talk: talkSaying(texts), speak: sayingSpeech(said), ...overrides }, answering) };
+}
+
+const detail = "Every train: 08:33 platform 2, 08:45 platform 16.";
+
+test("a spoken answer is said in full, detail and all, with the wall on or off", async () => {
+  for (const overrides of [{}, { wall: undefined }]) {
+    const { run, said, asked, output } = spokenTo(["is the usual one late?"], longAnswer, overrides);
     await run();
-    assert.ok(said.join("").includes("Every train"), JSON.stringify(lines));
-    assert.ok(!asked[0].includes("a screen shows this answer"), JSON.stringify(lines));
+    assert.equal(said.join(""), `Your 08:33 is 4 minutes late; you'll still make the change.\n\n${detail}`);
+    assert.ok(!asked[0].includes(shortSpokenLine), asked[0]);
+    assert.ok(!output().includes(shortSpokenNote), output());
   }
 });
 
-test("a blank line before a tool call doesn't cut the real answer short: the cut looks only after the last tool", async () => {
+test("once he says he can see the screen, the headline is said and the detail shown, and saying he can't puts the whole answer back", async () => {
+  const { run, said, log, asked, output } = spokenTo(["I can see the screen.", "is the usual one late?", "I can't see the screen", "is the usual one late?"]);
+  await run();
+  const all = said.join("|");
+  assert.equal(asked.length, 2, "neither wording reaches Claude");
+  assert.ok(asked[0].includes(shortSpokenLine) && !asked[1].includes(shortSpokenLine), asked.join("\n"));
+  assert.equal(all.split(detail).length - 1, 1, all);
+  assert.ok(all.indexOf(detail) > all.indexOf(cantSeeSay), all);
+  assert.ok(all.startsWith("I'll keep it short and put the rest on the screen until you say otherwise."), all);
+  assert.equal(log.join("|").split(detail).length - 1, 2, "the wall gets it all both times");
+  assert.equal(output().split(`(${shortSpokenNote})`).length - 1, 1, output());
+});
+
+test("what he typed is short too while he can see the screen", async () => {
   const said: string[] = [];
+  const { run, asked } = chat(["/talk", "", "is the usual one late?"], { talk: talkSaying(["I can see the screen"]), speak: sayingSpeech(said) }, longAnswer);
+  await run();
+  assert.ok(asked[0].includes(shortSpokenLine), asked[0]);
+  assert.ok(!said.join("|").includes(detail), said.join("|"));
+});
+
+test("with a time it goes back to whole answers by itself, and 4 in the morning ends it whatever he said", async () => {
+  for (const [words, start, before, after] of [
+    ["I can see the screen for the next hour", "2026-12-15T20:00:00Z", "2026-12-15T20:59:59Z", "2026-12-15T21:00:00Z"],
+    ["I can see the screen until 9", "2026-12-15T20:00:00Z", "2026-12-15T20:59:59Z", "2026-12-15T21:00:00Z"],
+    ["I can see the screen", "2026-12-15T20:00:00Z", "2026-12-16T03:59:59Z", "2026-12-16T04:00:00Z"],
+  ]) {
+    let now = new Date(start);
+    const times = [before, after];
+    const { run, asked } = spokenTo([words, "first question", "second question"], async (question, listener) => {
+      now = new Date(times[1]);
+      return longAnswer(question, listener);
+    }, { clock: () => now, said: () => void (now = new Date(times[0])) });
+    await run();
+    assert.deepEqual(asked.map((question) => question.includes(shortSpokenLine)), [true, false], words);
+  }
+});
+
+test("saying he can't see it when he never said he could just says so", async () => {
+  const { run, said, asked } = spokenTo(["I can't see the screen"]);
+  await run();
+  assert.deepEqual(asked, []);
+  assert.equal(said.join(""), alreadyFullSay);
+});
+
+test("a blank line before a tool call doesn't cut the real answer short: the cut looks only after the last tool", async () => {
   const answering = async (_question: string, listener: AnswerListener) => {
     listener.text?.("Let me check.\n\nOne moment.");
     listener.tool?.("mcp__hub__get_status", {});
     for (const piece of [" The server's fine.", "\n\nAll eleven containers are up."]) listener.text?.(piece);
     return "";
   };
-  const { run } = chat(["/talk", ""], { talk: talkWith(), speak: sayingSpeech(said), shortSpoken: true }, answering);
+  const { run, said } = spokenTo(["I can see the screen", "how's everything?"], answering);
   await run();
-  assert.equal(said.join(""), "Let me check. The server's fine.");
+  assert.ok(said.join("").endsWith("Let me check. The server's fine."), said.join(""));
 });

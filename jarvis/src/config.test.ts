@@ -880,10 +880,9 @@ test("JARVIS_CANT_DO is off unless set to on, and anything else stops Jarvis", (
   assert.throws(() => readConfig({ ...base, JARVIS_CANT_DO: "yes" }), /JARVIS_CANT_DO must be on or off, not "yes"/);
 });
 
-test("JARVIS_SHORT_SPOKEN is off unless set to on, and anything else stops Jarvis", () => {
-  assert.equal(readConfig(base).shortSpoken, undefined);
-  assert.equal(readConfig({ ...base, JARVIS_SHORT_SPOKEN: "on" }).shortSpoken, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_SHORT_SPOKEN: "short" }), /JARVIS_SHORT_SPOKEN must be on or off, not "short"/);
+test("JARVIS_SHORT_SPOKEN is gone, and a line for it left in .env changes nothing", () => {
+  assert.deepEqual(readConfig({ ...base, JARVIS_SHORT_SPOKEN: "on" }), readConfig(base));
+  assert.deepEqual(readConfig({ ...base, JARVIS_SHORT_SPOKEN: "short" }), readConfig(base));
 });
 
 test("JARVIS_SAY_AGAIN is off unless set to on, and anything else stops Jarvis", () => {

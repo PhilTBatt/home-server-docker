@@ -454,7 +454,6 @@ try {
     ...(config.missed === true ? { missed: { hubTools: config.hubToken !== null } } : {}),
     ...(config.daySummary === true && config.hubToken !== null ? { day: { gather: dayGatherer(config.hubToken) } } : {}),
     ...(config.cantDo === true ? { cantDo: cantDoStore() } : {}),
-    ...(config.shortSpoken === true ? { shortSpoken: true as const } : {}),
     ...(config.sayAgain === true ? { sayAgain: true as const } : {}),
     ...(config.journal === true ? { journal: true as const } : {}),
     ...(config.why === true ? { why: true as const } : {}),

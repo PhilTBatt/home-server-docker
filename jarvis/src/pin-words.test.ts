@@ -110,6 +110,21 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
   }
 });
 
+test("until a time is worked out when it's said, sent to the hub as minutes, and said back as the time", async () => {
+  assert.deepEqual(pinWordIn("Keep this up until 9.", pages, true), { kind: "until", page: null, at: { hour: 9, minute: 0, half: null } });
+  assert.deepEqual(pinWordIn("Keep this up for the next hour.", pages, true), { kind: "for", page: null, minutes: 60 });
+  const hub = await standIn(() => ({ status: 200, body: { pin: { id: "sky", how: "for" } } }));
+  const now = new Date("2026-12-15T18:10:20Z");
+  try {
+    assert.deepEqual(await pinAction("t", { kind: "until", page: "sky", at: { hour: 9, minute: 0, half: null } }, signal, hub.url, now), { say: "Keeping it up until 21:00." });
+    assert.deepEqual(hub.seen, ['POST /wall/pin {"how":"for","page":"sky","minutes":170,"by":"words"}']);
+    assert.deepEqual(await pinAction("t", { kind: "until", page: "sky", at: { hour: 18, minute: 0, half: null } }, signal, hub.url, now), { say: pinBoundsSay }, "nearly a day away is too long");
+    assert.equal(hub.seen.length, 1);
+  } finally {
+    await hub.close();
+  }
+});
+
 test("faster halves the show's gap and slower doubles it within 5 seconds to 10 minutes, a loop of a set starts the show then loops it, and no show says so", async () => {
   let gap = 20;
   const hub = await standIn((request, body) => {

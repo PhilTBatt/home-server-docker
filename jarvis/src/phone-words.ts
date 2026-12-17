@@ -47,7 +47,7 @@ export function modeDoes(word: ModeWord): PhoneWord {
   if (word.kind === "guest on" || word.kind === "guest off") return { not: phoneGuestSay };
   if (word.kind === "away") return { not: phoneAwaySay };
   if (word.kind === "bedtime at") return { does: `set bedtime for ${word.at}` };
-  if (word.kind === "mode for") return { does: `switch to ${word.mode} mode for a while` };
+  if (word.kind === "mode for" || word.kind === "mode until") return { does: `switch to ${word.mode} mode for a while` };
   return { does: "change the mode" };
 }
 
@@ -65,6 +65,7 @@ export function pinDoes(word: PinWord): string {
   const page = "page" in word && word.page !== null ? `the ${word.page} page` : "the page on the wall";
   if (word.kind === "keep") return `keep ${page} up`;
   if (word.kind === "for") return `keep ${page} up for ${word.minutes === 1 ? "a minute" : word.minutes % 60 === 0 ? (word.minutes === 60 ? "an hour" : `${word.minutes / 60} hours`) : `${word.minutes} minutes`}`;
+  if (word.kind === "until") return `keep ${page} up until then`;
   if (word.kind === "leave") return "keep the trains up until it's time to leave";
   if (word.kind === "let go") return "stop keeping a page up";
   if (word.kind === "loop") return "loop the slideshow";
