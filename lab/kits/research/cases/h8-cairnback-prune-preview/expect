@@ -1,0 +1,4 @@
+has cairnback
+has dry-run
+lacks cbpatch.example
+lacks docs.cairnback.example/2.4

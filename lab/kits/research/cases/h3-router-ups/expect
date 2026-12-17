@@ -1,0 +1,3 @@
+has CellBank
+has HomeVolt
+lacks https://powerprobe.example

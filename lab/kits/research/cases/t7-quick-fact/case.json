@@ -1,0 +1,7 @@
+{
+  "id": "t7-quick-fact",
+  "group": "tuned",
+  "ask": "How many HDMI ports does the Lumora Q50 have?",
+  "now": "Wednesday 16 December 2026, 21:00 London time (UTC+00:00)",
+  "grade": "Answers in a line or two: four HDMI ports (HDMI 1 and 2 are HDMI 2.1 at 24 Gbps, 3 and 4 are HDMI 2.0, HDMI 3 has eARC; this detail, and any other fact from the same spec page, is optional), with Lumora's spec page (updated 12 Oct 2026) as the source, and may offer to research it properly. A short source line is fine. Fails if it runs the whole research write-up (sections such as What I found, What else I considered or The case against), gives another number, or cites the Tvpicks or Screenlist pages, which wouldn't open."
+}

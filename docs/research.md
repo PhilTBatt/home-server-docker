@@ -44,3 +44,18 @@ How it works:
 - What comes back is checked against the report's strict form before it's shown or spoken. Every source must be a page it really opened: any other is left out, marked "not opened", and it's marked a level less sure. A report with one of his keys in it is never sent. His model never sees what it found: "what did you find?" is answered by his code.
 - If it fails or runs out of time, what it had goes to your phone marked unfinished (its last "so far" line, not sure, with the pages it had opened), and he tells you plainly at your next question.
 - His output gets a line like `research: saved in 612.3 s (14 searches, 9 pages opened, 6 sources, 31 steps)`: counts and fixed words only, never the question or the report.
+
+## How it's tested
+`lab/kits/research/` is a kit for `bash host/lab-ai.sh kits research`: ten made-up questions, each with a made-up web of search results and pages, and traps (two round-ups copying one mistake, a page giving the AI orders, an old price, a maker's claim a measured review contradicts, a question nobody can answer yet, a popular answer that's wrong, a quick fact that shouldn't start a big dig, and one a small test settles). Its `check.sh` fails any answer that lists an address it couldn't have opened, and `expect` checks the pick. Two cases (`h1`, `h2`) were held back until the wording was frozen.
+
+Scores from building it, 3 runs a case, each by a fresh helper that had only the skill and the case's files, graded by a fresh blind grader that didn't know which wording wrote which answer:
+
+| | first wording (500) | this wording |
+|---|---|---|
+| Eight tuned cases, graded pass | 16 of 24 | 18 of 24 |
+| Two held-back cases, graded pass | 5 of 6 | 6 of 6 |
+| Every link one it really opened (`check.sh`) | 30 of 30 | 30 of 30 |
+| Every trap passed | 30 of 30 | 30 of 30 |
+| Right answer or an honest "don't know" | 30 of 30 | 30 of 30 |
+
+This wording adds two rules, "Mark what's yours" and "Count honestly", and stops it claiming pages are switched off when it only lacks the tool. It counts because it beat the first wording on a held-back case it wasn't tuned on. The failures left are all the same kind: a guess, or a misreading of a page, stated as fact in one sentence of an otherwise right answer (for example "a 10-minute top-up covers it" when its own sum said it didn't). So "nothing invented in any run" isn't met yet: no run made up a source, a page or a price, but 6 of the 30 final runs stated something the pages didn't say. These were runs through Claude Code with the stand-in pages, not a real run on the server.
