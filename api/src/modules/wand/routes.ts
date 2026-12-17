@@ -20,7 +20,7 @@ export const mostWaiting = 8;
 
 const quiet = { logLevel: "warn" as const };
 
-export type WandOptions = { on: boolean; touch?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number; binned?: (id: string) => boolean };
+export type WandOptions = { on: boolean; touch?: boolean; hands?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number; binned?: (id: string) => boolean };
 
 export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   const kept = options.wand ?? createWand();
@@ -77,7 +77,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   });
 
   app.post("/wand/gesture", { ...quiet, bodyLimit: gestureBodyLimit }, async (request, reply) => {
-    const gesture = readGesture(request.body, options.touch === true);
+    const gesture = readGesture(request.body, options.touch === true, options.hands === true);
     if ("refused" in gesture) return reply.code(400).send({ error: gesture.refused });
     const at = now();
     const swiped = gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;

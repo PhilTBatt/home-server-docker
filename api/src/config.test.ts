@@ -1798,6 +1798,17 @@ test("WALL_GAMES_R9 and GAMES_FRIENDS are left out unless set to on, and anythin
   }
 });
 
+test("HANDS is left out unless set to on, on needs WALL and WAND on, and anything else is refused", () => {
+  assert.equal("hands" in readConfig(complete).wall, false);
+  assert.equal("hands" in readConfig({ ...complete, HANDS: "off" }).wall, false);
+  assert.equal("hands" in readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "" }).wall, false, "an empty value is the same as unset");
+  assert.equal("hands" in readConfig({ ...complete, WALL: "on", WAND: "on" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "on" }).wall.hands, true);
+  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: value }), /HANDS \(off or on\)/, value);
+  assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "off", HANDS: "on" }), /HANDS \(on needs WALL=on and WAND=on too\)/);
+  assert.throws(() => readConfig({ ...complete, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(on needs WALL=on and WAND=on too\)/);
+});
+
 test("PROJECTS is empty by default, takes up to 12 repos as owner/repo, and reads with its own PROJECTS_GITHUB_TOKEN, not GITHUB's", () => {
   const projectsToken = "github_pat_test_projects_0123456789ab";
   const withToken = { PROJECTS_GITHUB_TOKEN: projectsToken };

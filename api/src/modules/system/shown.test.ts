@@ -104,6 +104,15 @@ test("with WAND on (it needs WALL) the features list says wand, so the phone ask
   assert.equal((await featuresOf({ features: { ...config.features, wall: true }, wall: { ...config.wall, wand: true } })).wand, true);
 });
 
+test("with HANDS on (it needs WALL and WAND) the features list says hands, so the camera page sends a grab, a throw and a stretch only then", async () => {
+  const wall = { features: { ...config.features, wall: true }, wall: { ...config.wall, wand: true } };
+  assert.equal("hands" in (await featuresOf({})), false);
+  assert.equal("hands" in (await featuresOf(wall)), false);
+  assert.equal("hands" in featuresShown({ ...config, wall: { ...config.wall, wand: true, hands: true } }, false), false);
+  assert.equal("hands" in featuresShown({ ...config, features: { ...config.features, wall: true }, wall: { ...config.wall, hands: true } }, false), false);
+  assert.equal((await featuresOf({ ...wall, wall: { ...wall.wall, hands: true } })).hands, true);
+});
+
 test("with FOOTBALL on the features list says football, so the phone asks for GET /football only then", () => {
   assert.equal("football" in featuresShown(config, false), false);
   assert.equal(featuresShown({ ...config, football: { on: true, key: "0123456789abcdef0123456789abcdef", team: 1001, competition: "PL", motd: [{ day: "sat", minutes: 1350 }], unlockMinutes: 90 } }, false).football, true);

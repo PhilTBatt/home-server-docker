@@ -193,7 +193,7 @@ if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null
   rm -rf "$try"
 fi
 hands_policy="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
-hands_services=1
+hands_services=2
 check "HANDS=off, the default, imports a snippet with nothing in it, so every page keeps the policy it has" "1|" "$(grep -cx '(hands_off) {' "$caddyfile")|$(snippet hands_off)"
 check "HANDS=on imports one that lets WebAssembly be compiled on the hand page and in its tracker's worker, those two addresses and no others, by rewriting the script rule of the policy the site already sent" "	@hands path /hands.html /dist/hands-worker.js
 $hands_line" "$(snippet hands_on)"

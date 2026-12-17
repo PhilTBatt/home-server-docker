@@ -324,6 +324,15 @@ test("with WALL_SURFACES the picture says so with surfaces true, and without it 
   for (const timer of on.timers) assert.deepEqual(Object.keys(timer), ["text", "due", "from"], "and these from each timer");
 });
 
+test("with HANDS the picture says so with hands true, and without it the key isn't there, so the picture is as before", async () => {
+  const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
+  assert.equal("hands" in off, false);
+  assert.equal("hands" in (await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, hands: false }, morning)), false);
+  const on = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, hands: true }, morning);
+  assert.equal(on.hands, true);
+  assert.deepEqual({ ...on, hands: undefined, at: undefined }, { ...off, hands: undefined, at: undefined });
+});
+
 test("in guest mode the picture carries no reminder text: the orbit's reminder note is empty and only timers marked timer keep their label", async () => {
   const list = [
     reminder({ text: "Pasta", at: "2026-11-30T07:10:00Z", createdAt: "2026-11-30T07:00:00Z", timer: true }),

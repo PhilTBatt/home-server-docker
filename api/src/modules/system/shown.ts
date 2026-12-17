@@ -44,6 +44,7 @@ const shownSources = {
   pageReview: (config: Config) => config.pageReview?.on === true,
   circuitsPhotoCheck: (config: Config) => config.circuitsPhotoCheck?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,
+  hands: (config: Config) => config.features.wall && config.wall.wand && config.wall.hands === true,
   pairWindow: (config: Config) => config.features.wall && config.wall.pairWindow === true,
   settings: (config: Config) => config.settings?.on === true,
   settingsGeneral: (config: Config) => config.settingsGeneral?.on === true,

@@ -7,7 +7,7 @@ import { cameraFrame } from "./hands-follow.js";
 import { glyphFrame } from "./hands-glyph.js";
 import { brightnessEveryMs, brightnessOf, cameraChoices, cameraLostWords, cameraStore, cameraWanted, cameraWords, cantStartWords, createRate, darkBelow, eased, featureGate, hiddenWords, isPhone, pickedCamera, pictureStore, problemFor, readyWords, sampleHigh, sampleWide, stateWords, statsWords, statusOff, statusOn, statusStarting, trackerStoppedWords, trackerWords, whyOf } from "./hands-page.js";
 import { createPractice, mergeTuned, readStored, storeText, tunedKeys, tunedLines, tuningStore } from "./hands-practice.js";
-import { createSender, createSignals, noteWords } from "./hands-send.js";
+import { createSender, createSignals, gesturePath, noteWords } from "./hands-send.js";
 
 /**
  * @typedef {import("./hands-follow.js").Seen} Seen
@@ -110,12 +110,15 @@ function store(key, value) {
 /**
  * @param {string} path
  * @param {Record<string, unknown>} body
- * @returns {Promise<number>}
+ * @returns {Promise<number | { status: number, kept: boolean }>}
  */
 async function postJson(path, body) {
   try {
     const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
-    return response.status;
+    if (path !== gesturePath || !response.ok) return response.status;
+    /** @type {unknown} */
+    const answer = await response.json().catch(() => null);
+    return { status: response.status, kept: !(typeof answer === "object" && answer !== null && "kept" in answer && answer.kept === false) };
   } catch {
     return 0;
   }
@@ -209,8 +212,9 @@ function stop(words) {
   video.pause();
   video.srcObject = null;
   video.hidden = true;
+  const awake = engine.state().awake;
   engine.reset();
-  sender?.rest();
+  sender?.rest(awake);
   practice.stop();
   rate.clear();
   status.textContent = statusOff;
