@@ -38,11 +38,11 @@ test("MCP_PAGES is off unless on, needs MCP_CANVAS=on, is never Jarvis's, and an
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_CANVAS: "on", MCP_PAGES: value }), { message: "MCP_PAGES must be on or off" }, value);
 });
 
-test("with pages on the tool list gains only show_page_on_wall, and of the others only the two card tools' words change, to say pages go through it, which asks Phil first", async () => {
+test("with pages on the tool list gains only show_page_on_wall and save_research_report, and of the others only the two card tools' words change, to say pages go through it, which asks Phil first", async () => {
   const off = await tools("on", false);
   const on = await tools("on", true);
-  assert.deepEqual(on.list.map((tool) => tool.name).filter((name) => name !== "show_page_on_wall"), off.list.map((tool) => tool.name));
-  for (const tool of on.list) if (tool.name !== "show_on_wall" && tool.name !== "show_page_on_wall" && tool.name !== "get_wall_answers") assert.equal(tool.description, off.list.find((one) => one.name === tool.name)?.description, tool.name);
+  assert.deepEqual(on.list.map((tool) => tool.name).filter((name) => name !== "show_page_on_wall" && name !== "save_research_report"), off.list.map((tool) => tool.name));
+  for (const tool of on.list) if (tool.name !== "show_on_wall" && tool.name !== "show_page_on_wall" && tool.name !== "save_research_report" && tool.name !== "get_wall_answers") assert.equal(tool.description, off.list.find((one) => one.name === tool.name)?.description, tool.name);
   assert.equal(off.list.find((tool) => tool.name === "show_on_wall")?.description, canvasTools.show.description, "off, exactly as before");
   const words = on.list.find((tool) => tool.name === "show_on_wall")?.description ?? "";
   assert.equal(words, showDescription(false, true));

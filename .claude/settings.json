@@ -162,6 +162,7 @@
       "mcp__hub__get_connections",
       "mcp__hub__get_diagnostics",
       "mcp__hub__show_on_wall",
+      "mcp__hub__save_research_report",
       "mcp__hub__get_wall_answers",
       "WebSearch",
       "WebFetch(domain:www.dell.com)",

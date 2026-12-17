@@ -1,10 +1,11 @@
 // @ts-check
 import { answerFor, createPageFrame, frameScale, framesHere, isShownPage, kindName, notHereWords, senderName, sourceLinks } from "./claude-page.js";
+import { drawReport, readReport } from "./research-report.js";
 
 /**
  * @typedef {import("./claude-page.js").ShownPage} ShownPage
  * @typedef {import("./claude-page.js").SourceLink} SourceLink
- * @typedef {ShownPage & { made: string, keptAt: string | null, goesAt: string | null, showOn: string[], folder?: string, guess?: string }} ListedPage
+ * @typedef {ShownPage & { made: string, keptAt: string | null, goesAt: string | null, showOn: string[], folder?: string, guess?: string, report?: import("./research-report.js").Report }} ListedPage
  * @typedef {{ id: string, title: string }} Folder
  * @typedef {{ drafts: ListedPage[], kept: ListedPage[], dropped: number, folders?: Folder[] | null }} PageList
  * @typedef {Folder & { pages: ListedPage[] }} FolderGroup
@@ -14,7 +15,7 @@ import { answerFor, createPageFrame, frameScale, framesHere, isShownPage, kindNa
 
 export const dayMs = 86_400_000;
 
-const listedOnly = ["made", "keptAt", "goesAt", "showOn", "folder", "guess"];
+const listedOnly = ["made", "keptAt", "goesAt", "showOn", "folder", "guess", "report"];
 const folderIdShape = /^[a-z]{1,20}$/;
 export const mostFolders = 8;
 const timeShape = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -41,7 +42,10 @@ export function readListedPage(value, state) {
   if (!Array.isArray(one.showOn) || !one.showOn.every((screen) => screen === "wall" || screen === "phone")) return null;
   if (one.folder !== undefined && (state !== "kept" || typeof one.folder !== "string" || !folderIdShape.test(one.folder))) return null;
   if (one.guess !== undefined && (state !== "draft" || typeof one.guess !== "string" || !folderIdShape.test(one.guess))) return null;
-  return { ...shown, made: one.made, keptAt: /** @type {string | null} */ (one.keptAt), goesAt: /** @type {string | null} */ (one.goesAt), showOn: /** @type {string[]} */ (one.showOn), ...(typeof one.folder === "string" ? { folder: one.folder } : {}), ...(typeof one.guess === "string" ? { guess: one.guess } : {}) };
+  const report = shown.type === "report" ? readReport(one.report) : null;
+  if ((shown.type === "report") !== (report !== null) || (report === null && one.report !== undefined)) return null;
+  if (report !== null && (one.showOn.length !== 1 || one.showOn[0] !== "phone")) return null;
+  return { ...shown, made: one.made, keptAt: /** @type {string | null} */ (one.keptAt), goesAt: /** @type {string | null} */ (one.goesAt), showOn: /** @type {string[]} */ (one.showOn), ...(typeof one.folder === "string" ? { folder: one.folder } : {}), ...(typeof one.guess === "string" ? { guess: one.guess } : {}), ...(report === null ? {} : { report }) };
 }
 
 /**
@@ -146,6 +150,17 @@ export function actionNote(what, status) {
   return `The API replied ${status}.`;
 }
 
+export const keepClashWords = "A kept page of the other kind has that id: a research report and a page never replace each other, so forget the kept one first.";
+
+/**
+ * @param {PageList | null} list
+ * @param {ListedPage} page
+ * @returns {boolean}
+ */
+export function keepClash(list, page) {
+  return (list?.kept ?? []).some((one) => one.from === page.from && one.id === page.id && (one.type === "report") !== (page.type === "report"));
+}
+
 /**
  * @param {Document} doc
  * @param {SourceLink} link
@@ -195,7 +210,7 @@ function frameHere() {
     focusBack: false,
     send: (page, message) => void fetch("/api/canvas/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answerFor(page, message)), cache: "no-store" }).catch(() => undefined),
     closed: () => {
-      part("cpg-open").hidden = true;
+      if (part("cpg-report").hidden) part("cpg-open").hidden = true;
     },
     now: () => Date.now(),
     later: (work, ms) => setTimeout(work, ms),
@@ -208,6 +223,19 @@ function frameHere() {
  * @param {ListedPage} page
  */
 function openOnPhone(page) {
+  if (page.report !== undefined) {
+    phoneFrame?.close();
+    part("cpg-open-title").textContent = page.title;
+    part("cpg-frame").hidden = true;
+    const holder = part("cpg-report");
+    drawReport(document, holder, page.report);
+    holder.hidden = false;
+    part("cpg-open").hidden = false;
+    return;
+  }
+  part("cpg-report").hidden = true;
+  part("cpg-report").replaceChildren();
+  part("cpg-frame").hidden = false;
   if (!framesHere(location.origin)) {
     gallery.note = notHereWords;
     draw();
@@ -232,6 +260,11 @@ function openOnPhone(page) {
 async function act(what, page, folder) {
   if (gallery.busy) return;
   gallery.choosing = null;
+  if (what === "keep" && keepClash(gallery.list, page)) {
+    gallery.note = keepClashWords;
+    draw();
+    return;
+  }
   if (what === "forget" && !confirm(`Forget "${page.title}"? It goes from your ${page.state === "kept" ? "kept pages" : "drafts"} for good.`)) return;
   gallery.busy = true;
   let status = 0;
@@ -247,6 +280,11 @@ async function act(what, page, folder) {
   gallery.note = actionNote(what, status);
   if (what === "forget" && status === 200 && phoneFrame?.page()?.src === page.src) {
     phoneFrame.close();
+    part("cpg-open").hidden = true;
+  }
+  if (what === "forget" && status === 200 && page.report !== undefined && !part("cpg-report").hidden && part("cpg-open-title").textContent === page.title) {
+    part("cpg-report").replaceChildren();
+    part("cpg-report").hidden = true;
     part("cpg-open").hidden = true;
   }
   await loadClaudePages();
@@ -364,11 +402,15 @@ export function showClaudePages(on) {
     wired = true;
     part("cpg-close").addEventListener("click", () => {
       phoneFrame?.close();
+      part("cpg-report").replaceChildren();
+      part("cpg-report").hidden = true;
       part("cpg-open").hidden = true;
     });
   }
   if (!on) {
     phoneFrame?.close();
+    part("cpg-report").replaceChildren();
+    part("cpg-report").hidden = true;
     part("cpg-open").hidden = true;
   }
 }

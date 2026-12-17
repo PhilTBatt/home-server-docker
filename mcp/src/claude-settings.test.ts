@@ -8,7 +8,7 @@ import { buildServer, pageTool, type ServerOptions } from "./tools.js";
 type Reply = { id: number; result?: { tools?: Array<{ name: string }>; content?: Array<{ type: string; text: string }>; isError?: boolean }; error?: { message: string } };
 
 const everySwitch: ServerOptions = { places: true, canvas: "on", pictureFolder: "/wall-images", pages: true, hearingFolder: "/hearing" };
-const allowedActions = ["show_on_wall"];
+const allowedActions = ["show_on_wall", "save_research_report"];
 const askedReads = ["search_youtube"];
 const promptingReads = ["get_mail", "get_deliveries", "get_places", "get_day_map", "get_recap", "get_wrapped", "get_forecast_here", "get_house_sounds", "get_screens", "get_house_map", "get_room_twin", "get_friends_online", "get_city_growth", "get_tram_radar", "get_lists", "get_circuit"];
 

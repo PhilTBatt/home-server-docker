@@ -18,6 +18,7 @@ import { registerLeavePlanActions, registerLeavePlanReads } from "./leave-plan-t
 import { registerListActions, registerListReads } from "./list-tools.js";
 import { registerCircuitActions, registerCircuitReads } from "./circuit-tools.js";
 import { registerTrainLinesTools } from "./train-lines-tools.js";
+import { registerReportTool } from "./report-tool.js";
 
 type ReadTool = {
   name: string;
@@ -1008,6 +1009,7 @@ function registerCanvas(server: McpServer, get: ApiGet, post: ApiPost, who: Excl
   });
   if (shows && pages && !jarvis) server.registerTool(pageTool.name, { description: pageTool.description, inputSchema: pageInput }, async (input) => ((input as Record<string, unknown>).kind === "page" ? sendToWall(post, input as Record<string, unknown>) : { content: [{ type: "text" as const, text: cardToolWords }], isError: true }));
   server.registerTool(canvasTools.answers.name, { description: jarvis ? jarvisCanvasTools.answers : pages ? `${canvasTools.answers.description} ${pageAnswerWords}` : canvasTools.answers.description, inputSchema: answersInput }, async ({ after }) => asText(await get(answersPath(who, after))));
+  if (shows && pages && !jarvis) registerReportTool(server, post);
 }
 
 function onlyTools(server: McpServer, only: ReadonlySet<string>): void {

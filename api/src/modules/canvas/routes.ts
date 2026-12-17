@@ -9,6 +9,7 @@ import { cleanPictures, pictureNumbers, versionPattern, type Cleaned } from "./p
 import { answerProblem, mostPerMinute, type Answer, type Canvas, type Card } from "./store.js";
 import { errorLines, type FormatError } from "./words.js";
 import { answerPage, pageBodyBytes, takePage, type PagesWiring } from "./page-routes.js";
+import { reportBodyBytes, reportPostSchema, reportsFromSenders, reportsOff, takeReport } from "./report.js";
 
 export const canvasOff = { error: "Cards on the wall are switched off: set CANVAS to on in api/.env" };
 export const sendersOnly = { error: "Cards come from Claude Code with the hub's token, or from Jarvis with his own; a login or the wall can't send one" };
@@ -133,6 +134,16 @@ export const canvasRoutes: FastifyPluginAsync<CanvasOptions> = async (app, optio
     const sender = senderOf(request.caller);
     if (sender === null) return reply.code(403).send(sendersOnly);
     return takePage({ request, reply, sender, log: app.log, canvas, pages, desk: options.desk, guest: options.guest, takenOver: options.takenOver, now, replacing: true });
+  });
+
+  const pinged = new Map<string, number>();
+  app.post("/report", { bodyLimit: reportBodyBytes, attachValidation: true, schema: { body: reportPostSchema } }, async (request, reply) => {
+    const canvas = options.canvas;
+    if (canvas === undefined) return reply.code(404).send(canvasOff);
+    if (pages === undefined) return reply.code(404).send(reportsOff);
+    const sender = senderOf(request.caller);
+    if (sender === null) return reply.code(403).send(reportsFromSenders);
+    return takeReport({ request, reply, sender, log: app.log, canvas, wiring: { store: pages.store, pinged, ...(pages.reportsLocked === undefined ? {} : { locked: pages.reportsLocked }), ...(pages.reportPing === undefined ? {} : { ping: pages.reportPing }) }, guest: options.guest, now });
   });
 
   app.get("/", quiet, async (request, reply) => {

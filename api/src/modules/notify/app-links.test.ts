@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { reportReadyPing } from "../canvas/report.js";
 import { capNotification, digestNotification, watchingNotification } from "../deals/alert.js";
 import { floodAlert, newDeviceAlert } from "../devices/devices.js";
 import { warningFor } from "../expiry/checker.js";
@@ -24,6 +25,7 @@ import { notificationFor, safeLink, viewAction, type Notification } from "./noti
 const source = join(import.meta.dirname, "..", "..", "..", "src");
 
 const opens: Record<string, string> = {
+  "canvas/report.ts": "Pages from Claude, on Jarvis's page",
   "chores/nightly.ts": "nothing: last night's tests are only on Home's Good morning card, while the morning runs",
   "deals/alert.ts": "the listing, or Deals",
   "devices/devices.ts": "Every device",
@@ -85,6 +87,7 @@ test("each notification opens its page", () => {
   assert.deepEqual(clicks([notificationFor([], [{ code: "disk-low", message: "Disk is low." }]), notificationFor(["disk-low"], [])]), Array(2).fill(appLinks.health));
   assert.deepEqual(clicks([batchNotification([{ at: day.toISOString(), title: "Two things" }], 1), heldNotification([], 0, 2)]), Array(2).fill(appLinks.home));
   assert.deepEqual(clicks([inboxBuzz]), [appLinks.inbox]);
+  assert.deepEqual(clicks([reportReadyPing]), [appLinks.claudePages]);
   assert.deepEqual(clicks([digestNotification([], false), capNotification(20), watchingNotification([], false)]), [appLinks.deals, appLinks.deals, appLinks.dealSearches]);
   assert.deepEqual(clicks([firedNotification({ kind: "download-finished", name: "alpha" }, {}), firedNotification({ kind: "disk-free-below", percent: 15 }, readings), expiredNotification({ kind: "disk-free-below", percent: 15 }, 24, false)]), [appLinks.downloads, appLinks.health, appLinks.watching]);
   const train = { kind: "train-due", at: "08:31", booked: "08:31", side: "leave", minutes: 10 } as unknown as Parameters<typeof trainNotification>[0];

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiGet, ApiPost } from "./api.js";
+import { reportTool } from "./report-tool.js";
 import { buildServer, cardToolWords, hubAnswer, lockedToolWhy, pageTool, pageToolWords, pageWords, sendToWall, type CanvasTools, type LockdownCheck } from "./tools.js";
 
 type Listed = { name: string; description?: string; inputSchema?: { properties?: Record<string, { description?: string }>; additionalProperties?: unknown } };
@@ -43,7 +44,7 @@ test("show_page_on_wall is offered only with pages on, MCP_CANVAS=on and the act
     const off = (await (await connect(fakeApi(), { actions, pages: false })).list()).map((tool) => tool.name);
     const on = (await (await connect(fakeApi(), { actions })).list()).map((tool) => tool.name);
     assert.ok(!off.includes(pageTool.name), `off, with actions ${actions}`);
-    assert.deepEqual(on.filter((name) => name !== pageTool.name), off, "nothing else changes");
+    assert.deepEqual(on.filter((name) => name !== pageTool.name && name !== reportTool.name), off, "nothing else changes but the research report's tool");
     if (actions) assert.deepEqual(on.slice(on.indexOf("show_on_wall"), on.indexOf("show_on_wall") + 3), ["show_on_wall", pageTool.name, "get_wall_answers"]);
     else assert.deepEqual([on.includes(pageTool.name), on.includes("show_on_wall"), on.includes("get_wall_answers")], [false, false, true], "read-only sends nothing to the wall, and still reads what was tapped");
     for (const pages of [false, true]) assert.ok(!(await (await connect(fakeApi(), { actions, pages, canvas: "jarvis" })).list()).some((tool) => tool.name === pageTool.name), `Jarvis's copy, pages ${pages}`);

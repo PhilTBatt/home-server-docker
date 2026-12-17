@@ -71,7 +71,7 @@ test("the gallery is in the From Claude card, shown only while the features list
   assert.match(phone, /fetch\("\/api\/canvas\/pages", \{ cache: "no-store" \}\)/);
   assert.match(phone, /fetch\(`\/api\/canvas\/pages\/\$\{what\}`/);
   assert.match(phone, /createPageFrame\(\{/, "the phone's frame is the wall's, rules and all");
-  assert.match(phone, /function openOnPhone\(page\) \{\n {2}if \(!framesHere\(location\.origin\)\) \{\n {4}gallery\.note = notHereWords;\n {4}draw\(\);\n {4}return;\n {2}\}\n {2}const frame = frameHere\(\);/, "a phone that reaches the hub by the server's own name says why instead of opening a frame");
+  assert.match(phone, /function openOnPhone\(page\) \{\n {2}if \(page\.report !== undefined\) \{[\s\S]{0,400}?\n {4}return;\n {2}\}\n {2}part\("cpg-report"\)\.hidden = true;\n {2}part\("cpg-report"\)\.replaceChildren\(\);\n {2}part\("cpg-frame"\)\.hidden = false;\n {2}if \(!framesHere\(location\.origin\)\) \{\n {4}gallery\.note = notHereWords;\n {4}draw\(\);\n {4}return;\n {2}\}\n {2}const frame = frameHere\(\);/, "a phone that reaches the hub by the server's own name says why instead of opening a frame");
   assert.match(phone, /\n {4}focusBack: false,\n/, "but it leaves the keyboard to the page: a phone has no remote whose Back it could take");
   assert.match(phone, /\.\.\.\(row\.show \? \[button\("Show on the wall", \(\) => void act\("show", page\)\)\] : \[\]\)/);
   assert.match(phone, /if \(what === "forget" && status === 200 && phoneFrame\?\.page\(\)\?\.src === page\.src\) \{\n {4}phoneFrame\.close\(\);\n {4}part\("cpg-open"\)\.hidden = true;\n {2}\}/, "forgetting the open page closes its box too, not just the frame");

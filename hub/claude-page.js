@@ -17,7 +17,7 @@ export const mostSourcesShown = 4;
 
 const srcShape = /^https:\/\/sandbox\.home\/p\/[0-9a-f]{24}$/;
 const idShape = /^[a-z0-9-]{1,40}$/;
-const types = ["explainer", "lesson", "toy"];
+const types = ["explainer", "lesson", "toy", "report"];
 const messages = ["answered", "done", "next"];
 
 /** @typedef {{ title: string, url: string }} Source */
@@ -153,7 +153,7 @@ export function senderName(from) {
  * @returns {string}
  */
 export function kindName(type) {
-  return type === "lesson" ? "A lesson" : type === "toy" ? "A toy" : "An explainer";
+  return type === "lesson" ? "A lesson" : type === "toy" ? "A toy" : type === "report" ? "A research report" : "An explainer";
 }
 
 /**

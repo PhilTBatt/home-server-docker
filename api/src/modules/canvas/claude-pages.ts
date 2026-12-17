@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { refusals } from "./box.js";
 import type { Envelope, PageBody } from "./checks.js";
 import { isFolderId } from "../wall/folders.js";
 import { idPattern, limits, linePattern, pageMessages, pageTypes, screens, senders, sourceUrlPattern, type Sender } from "./format.js";
+import { reportPage, reportShapeProblem, type Report } from "./report.js";
 
 export const pagesFolder = "/data/canvas/pages";
 export const mostDrafts = 30;
@@ -21,9 +22,9 @@ export type PageState = (typeof pageStates)[number];
 export type Page = Envelope & { kind: "page"; body: PageBody };
 export type Stored = { state: PageState; from: Sender; id: string; made: number; keptAt: number | null; key: string; page: Page; folder?: string };
 export type Showing = { state: PageState; from: Sender; id: string; key: string; at: number; ms: number };
-export type Listed = { state: PageState; from: Sender; id: string; title: string; type: string; summary: string; sources: { title: string; url: string }[]; steps: number | null; messages: string[]; showOn: string[]; seconds: number; private: boolean; made: string; keptAt: string | null; goesAt: string | null; key: string };
-export type PutResult = { key: string; replaced: boolean; dropped: number } | { refused: "not saved" | "unreadable" | "nothing" };
-export type KeepResult = { kept: Stored; count: number; replaced: boolean; already: boolean } | { refused: "nothing" | "full" | "not saved" | "unreadable" };
+export type Listed = { state: PageState; from: Sender; id: string; title: string; type: string; summary: string; sources: { title: string; url: string }[]; steps: number | null; messages: string[]; showOn: string[]; seconds: number; private: boolean; made: string; keptAt: string | null; goesAt: string | null; key: string; report?: Report };
+export type PutResult = { key: string; replaced: boolean; dropped: number } | { refused: "not saved" | "unreadable" | "nothing" | "other kind" };
+export type KeepResult = { kept: Stored; count: number; replaced: boolean; already: boolean } | { refused: "nothing" | "full" | "not saved" | "unreadable" | "other kind" };
 export type ForgetResult = { forgot: Stored; count: number } | { refused: "unknown" | "not saved" | "unreadable" };
 export type RefileResult = { refiled: Stored } | { refused: "unknown" | "not saved" | "unreadable" };
 export type PagesLog = (facts: Record<string, number | string>, line: string) => void;
@@ -39,6 +40,7 @@ export type ClaudePages = {
   refile(from: Sender, id: string, folder: string): Promise<RefileResult>;
   forget(state: PageState, from: Sender, id: string): Promise<ForgetResult>;
   tidy(now: number): Promise<number>;
+  forgetLeft(): Promise<boolean>;
   show(state: PageState, from: Sender, id: string, now: number): Stored | null;
   hide(): void;
   showing(now: number): (Stored & { shownAt: number; ms: number }) | null;
@@ -82,8 +84,10 @@ export function pageShapeProblem(value: unknown): string | null {
   if (!wholeIn(value.seconds, limits.leastSeconds, limits.mostSeconds)) return "seconds";
   if (typeof value.private !== "boolean") return "private";
   const body = value.body;
-  if (!isObject(body) || !onlyKeys(body, ["type", "summary", "messages", "html"], ["steps", "sources"])) return "body";
-  if (typeof body.type !== "string" || !(pageTypes as readonly string[]).includes(body.type)) return "type";
+  if (!isObject(body) || !onlyKeys(body, ["type", "summary", "messages", "html"], body.type === "report" ? ["sources", "report"] : ["steps", "sources"])) return "body";
+  if (typeof body.type !== "string" || !(body.type === "report" || (pageTypes as readonly string[]).includes(body.type))) return "type";
+  if (body.type === "report" && ((value.showOn as string[]).length !== 1 || (value.showOn as string[])[0] !== "phone" || value.private !== true)) return "report screens";
+  if (body.type === "report") return reportShapeProblem(body.report) === null ? null : "report";
   if (!plainLine(body.summary, 140)) return "summary";
   if (!oneOfEach(body.messages, pageMessages, 0, 3)) return "messages";
   if (body.steps !== undefined && !wholeIn(body.steps, 1, 20)) return "steps";
@@ -113,7 +117,9 @@ export function readStored(text: string, name: string): Stored | null {
   if (pageShapeProblem(page) !== null) return null;
   const shaped = page as Page;
   if (shaped.from !== from || shaped.id !== id) return null;
-  return { state: state as PageState, from: from as Sender, id: id as string, made: Date.parse(made), keptAt: typeof keptAt === "string" ? Date.parse(keptAt) : null, key, page: shaped, ...(typeof folder === "string" ? { folder } : {}) };
+  const whole = shaped.body.type === "report" ? reportPage(id, shaped.body.report as Report, shaped.from) : shaped;
+  if (whole !== shaped && refusals(whole.body.html).length > 0) return null;
+  return { state: state as PageState, from: from as Sender, id: id as string, made: Date.parse(made), keptAt: typeof keptAt === "string" ? Date.parse(keptAt) : null, key, page: whole, ...(typeof folder === "string" ? { folder } : {}) };
 }
 
 export function fileOf(state: PageState, from: Sender, id: string): string {
@@ -130,7 +136,7 @@ export function newKey(): string {
 
 export function listedOf(one: Stored): Listed {
   const body = one.page.body;
-  return { state: one.state, from: one.from, id: one.id, title: one.page.title, type: body.type, summary: body.summary, sources: (body.sources ?? []).map((source) => ({ ...source })), steps: body.steps ?? null, messages: [...body.messages], showOn: [...one.page.showOn], seconds: one.page.seconds, private: one.page.private, made: new Date(one.made).toISOString(), keptAt: one.keptAt === null ? null : new Date(one.keptAt).toISOString(), goesAt: one.state === "draft" ? new Date(one.made + draftKeptMs).toISOString() : null, key: one.key };
+  return { state: one.state, from: one.from, id: one.id, title: one.page.title, type: body.type, summary: body.summary, sources: (body.sources ?? []).map((source) => ({ ...source })), steps: body.steps ?? null, messages: [...body.messages], showOn: [...one.page.showOn], seconds: one.page.seconds, private: one.page.private, made: new Date(one.made).toISOString(), keptAt: one.keptAt === null ? null : new Date(one.keptAt).toISOString(), goesAt: one.state === "draft" ? new Date(one.made + draftKeptMs).toISOString() : null, key: one.key, ...(body.type === "report" ? { report: body.report as Report } : {}) };
 }
 
 export function createClaudePages(options: { folder?: string; log?: PagesLog; save?: (file: string, text: string) => Promise<void>; remove?: (file: string) => Promise<void>; makeKey?: () => string } = {}): ClaudePages {
@@ -144,6 +150,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
   const remove = options.remove ?? ((path: string) => rm(path, { force: true }));
   const makeKey = options.makeKey ?? newKey;
   let stored: Stored[] | null = null;
+  let left: string[] = [];
   let showingNow: Showing | null = null;
   let toldBad = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -155,6 +162,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
   const all = (): Stored[] => stored ?? [];
   const same = (one: Stored, state: PageState, from: Sender, id: string) => one.state === state && one.from === from && one.id === id;
   const live = (one: Stored, now: number) => one.state === "kept" || now - one.made < draftKeptMs;
+  const isReport = (one: { body: PageBody }) => one.body.type === "report";
   const loaded = async (): Promise<Stored[] | null> => {
     if (stored !== null) return stored;
     let names: string[] = [];
@@ -169,6 +177,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
     }
     toldBad = false;
     const found: Stored[] = [];
+    const unread: string[] = [];
     let bad = 0;
     for (const name of names.sort()) {
       let text: string | null = null;
@@ -178,15 +187,32 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         text = null;
       }
       const one = text === null ? null : readStored(text, name);
-      if (one === null || found.some((other) => other.key === one.key)) bad++;
-      else found.push(one);
+      if (one === null || found.some((other) => other.key === one.key)) {
+        bad++;
+        if (fileRule.test(name)) unread.push(name);
+      } else found.push(one);
     }
     const drafts = found.filter((one) => one.state === "draft").sort((one, other) => other.made - one.made);
     const kept = found.filter((one) => one.state === "kept").sort((one, other) => (other.keptAt ?? 0) - (one.keptAt ?? 0));
     const extra = Math.max(0, drafts.length - mostDrafts) + Math.max(0, kept.length - mostKept);
     if (bad + extra > 0) options.log?.({ event: "skipped", bad, extra }, "some files in the pages folder weren't pages the hub could read, or were over the limit, and were left out");
     stored = [...drafts.slice(0, mostDrafts), ...kept.slice(0, mostKept)];
+    left = [...unread, ...[...drafts.slice(mostDrafts), ...kept.slice(mostKept)].map((one) => fileOf(one.state, one.from, one.id))];
     return stored;
+  };
+  const unloaded = () => left.filter((name) => !all().some((one) => fileOf(one.state, one.from, one.id) === name));
+  const removeLeft = async (names: string[]): Promise<boolean> => {
+    let gone = true;
+    for (const name of names) {
+      try {
+        await remove(join(folder, name));
+        left = left.filter((other) => other !== name);
+      } catch {
+        options.log?.({ event: "not removed" }, "a file in the pages folder couldn't be removed");
+        gone = false;
+      }
+    }
+    return gone;
   };
   const write = async (one: Stored): Promise<boolean> => {
     try {
@@ -218,6 +244,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         const pages = await loaded();
         if (pages === null) return { refused: "unreadable" };
         const before = pages.find((one) => same(one, "draft", page.from, page.id));
+        if (pages.some((one) => one.from === page.from && one.id === page.id && live(one, now) && isReport(one.page) !== isReport(page))) return { refused: "other kind" };
         if (only === "replace" && (before === undefined || !live(before, now))) return { refused: "nothing" };
         const fresh: Stored = { state: "draft", from: page.from, id: page.id, made: now, keptAt: null, key: makeKey(), page };
         if (!(await write(fresh))) return { refused: "not saved" };
@@ -254,6 +281,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         const draft = pages.find((one) => same(one, "draft", from, id) && live(one, now));
         if (draft === undefined) return { refused: "nothing" };
         const before = pages.find((one) => same(one, "kept", from, id));
+        if (before !== undefined && isReport(before.page) !== isReport(draft.page)) return { refused: "other kind" };
         const keptCount = pages.filter((one) => one.state === "kept").length;
         if (before === undefined && keptCount >= mostKept) return { refused: "full" };
         const kept: Stored = { ...draft, state: "kept", keptAt: now, ...((home ?? before?.folder) === undefined ? {} : { folder: home ?? before?.folder }) };
@@ -302,8 +330,23 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         const old = pages.filter((one) => one.state === "draft" && now - one.made >= draftKeptMs);
         for (const one of old) await unlink(one);
         stored = pages.filter((one) => !old.includes(one));
-        if (old.length > 0) options.log?.({ event: "tidied", removed: old.length }, "drafts older than 7 days were removed");
-        return old.length;
+        const oldLeft: string[] = [];
+        for (const name of unloaded().filter((one) => one.startsWith("draft."))) {
+          const changed = await stat(join(folder, name)).then((info) => info.mtimeMs, () => null);
+          if (changed !== null && now - changed >= draftKeptMs) oldLeft.push(name);
+        }
+        await removeLeft(oldLeft);
+        const removed = old.length + oldLeft.filter((name) => !left.includes(name)).length;
+        if (removed > 0) options.log?.({ event: "tidied", removed }, "drafts older than 7 days were removed");
+        return removed;
+      }),
+    forgetLeft: () =>
+      inTurn(async () => {
+        if ((await loaded()) === null) return false;
+        const names = unloaded();
+        const gone = await removeLeft(names);
+        if (names.length > 0) options.log?.({ event: "forgot left", count: names.length }, "files in the pages folder that weren't loaded were removed");
+        return gone;
       }),
     show(state, from, id, now) {
       const one = all().find((other) => same(other, state, from, id));

@@ -4958,6 +4958,64 @@ dialog::backdrop {
   border-color: var(--accent);
 }
 
+.cpg-report {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.rr-answer {
+  font-size: 1.15rem;
+  margin: 6px 0;
+}
+
+.rr-assumed,
+.rr-unfinished {
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+
+.rr-unfinished {
+  font-weight: 600;
+}
+
+.rr-sure {
+  margin: 0 0 8px;
+}
+
+.rr-section {
+  border-top: 1px solid var(--line);
+  padding: 8px 0 2px;
+}
+
+.rr-section > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+
+.rr-section ul,
+.rr-section ol {
+  margin: 4px 0 8px;
+  padding-left: 1.3em;
+}
+
+.rr-section li {
+  margin: 6px 0;
+}
+
+.rr-sources a {
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+}
+
+.rr-when {
+  color: var(--muted);
+}
+
 .deliveries-list {
   list-style: none;
   margin: 10px 0 0;

@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
+import type { Notification } from "../notify/notifier.js";
 import { readPageDetails } from "../wall/routes.js";
 import { refusals, sandboxHeaders, wrapPage } from "./box.js";
 import { envelopeProblems, type Envelope } from "./checks.js";
@@ -40,6 +41,8 @@ export const tooManyPages = { error: `At most ${mostPerMinute} cards and pages a
 export const foldersOff = { error: "Folders are switched off: set WALL_FOLDERS=on, with WALL=on, in api/.env" };
 export const noSuchKeptPage = { error: "No kept page has that from and id" };
 export const onlyJarvisReplaces = { error: "Only Jarvis replaces a draft, with his own token, while CANVAS_JARVIS_PAGES is on: it's how page-making mode changes the page he's making" };
+export const pageIdIsAReport = { error: "That id is already a research report's from the same sender, and a page never replaces a report: send it with another id" };
+export const keptIsOtherKind = { error: "A kept page of the other kind has that id: a research report and a page never replace each other, so forget the kept one first" };
 export const noDraftToReplace = { error: "No draft from Jarvis has that id, so nothing was replaced: a change replaces a draft he made, never makes a new page or changes a kept one" };
 export const draftReadsJarvis = { error: "Only Jarvis reads a draft's page, with his own token, while CANVAS_JARVIS_PAGES is on" };
 export const notServed = "Not found";
@@ -55,7 +58,7 @@ const draftQuery = { type: "object", additionalProperties: false, required: ["id
 const likeSchema = { type: "object", additionalProperties: false, required: ["like"], properties: { like: { type: "string", minLength: 1, maxLength: limits.titleLength, pattern: linePattern } } };
 const folderSchema = { type: "object", additionalProperties: false, required: ["from", "id", "folder"], properties: { from: { enum: [...senders] }, id: { type: "string", pattern: idPattern }, folder: { enum: [...folderIds] } } };
 
-export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean; folders?: true };
+export type PagesWiring = { store: ClaudePages; hidden: () => boolean; fromJarvis?: true; locked?: () => boolean; folders?: true; reportsLocked?: () => boolean; reportPing?: (notification: Notification) => Promise<void> };
 
 export function guessOf(one: { page: Page }): string {
   return guessHome(one.page.title, one.page.body.summary).folder;
@@ -72,7 +75,7 @@ function likeWords(text: string): string {
 
 export function likedPage(pages: PagesWiring, desk: JarvisDesk, like: string, guest: boolean, at: number): Liked {
   const words = likeWords(like);
-  const listed = pages.store.list(guest, at);
+  const listed = pages.store.list(guest, at).filter((one) => one.type !== "report");
   if (words === "this") {
     const showing = pages.store.showing(at);
     const open = desk.view(at).page;
@@ -84,7 +87,7 @@ export function likedPage(pages: PagesWiring, desk: JarvisDesk, like: string, gu
   const slug = words.replace(/ /g, "-");
   const matches = (one: { id: string; title: string }) => one.id === slug || likeWords(one.title) === words;
   const found = [...listed.filter((one) => one.state === "kept"), ...listed.filter((one) => one.state === "draft")].find(matches);
-  if (found === undefined) return guest && pages.store.list(false, at).some(matches) ? { private: true } : null;
+  if (found === undefined) return guest && pages.store.list(false, at).some((one) => one.type !== "report" && matches(one)) ? { private: true } : null;
   const one = pages.store.find(found.state, found.from, found.id, at);
   return one === null ? null : { which: one.state, one };
 }
@@ -135,11 +138,11 @@ export async function takePage(context: Context) {
   if (page.private && context.guest()) return refuse(403, pagePrivateInGuest, "private in guest mode");
   const toWall = page.showOn.includes("wall");
   if (toWall && pages.hidden()) return refuse(403, claudePagePrivate, "page view private in guest mode");
-  if (context.replacing === true && (page.from !== "jarvis" || pages.store.find("draft", "jarvis", page.id, at) === null)) return refuse(404, noDraftToReplace, "no draft to replace");
+  if (context.replacing === true && (page.from !== "jarvis" || (pages.store.find("draft", "jarvis", page.id, at)?.page.body.type ?? "report") === "report")) return refuse(404, noDraftToReplace, "no draft to replace");
   if (!canvas.turn(sender, at)) return refuse(429, tooManyPages, "too many");
   const was = pages.store.showing(at);
   const put = await pages.store.put(page, at, context.replacing === true ? "replace" : undefined);
-  if ("refused" in put) return put.refused === "unreadable" ? refuse(503, pagesUnreadable, "unreadable") : put.refused === "nothing" ? refuse(404, noDraftToReplace, "no draft to replace") : refuse(500, pageNotSaved, "not saved");
+  if ("refused" in put) return put.refused === "unreadable" ? refuse(503, pagesUnreadable, "unreadable") : put.refused === "nothing" ? refuse(404, noDraftToReplace, "no draft to replace") : put.refused === "other kind" ? refuse(409, pageIdIsAReport, "id is a report") : refuse(500, pageNotSaved, "not saved");
   if (toWall) {
     pages.store.show("draft", page.from, page.id, at);
     context.takenOver?.(at);
@@ -217,7 +220,7 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
     if (request.validationError !== undefined) return reply.code(400).send({ error: "Draft takes the id of a draft Jarvis made", problems: errorLines(formatErrors(request)) });
     if (pages.locked?.() === true) return reply.code(423).send(jarvisPageLocked);
     const one = pages.store.find("draft", "jarvis", (request.query as { id: string }).id, now());
-    if (one === null) return reply.code(404).send(noSuchDraft);
+    if (one === null || one.page.body.type === "report") return reply.code(404).send(noSuchDraft);
     if (options.guest() && one.page.private) return reply.code(403).send(pagePrivateInGuest);
     return reply.header("cache-control", "no-store").send({ page: one.page });
   });
@@ -245,6 +248,7 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
     const kept = await pages.store.keep(target, at, body.folder);
     if ("refused" in kept) {
       if (kept.refused === "full") return reply.code(409).send(tooManyPagesKept);
+      if (kept.refused === "other kind") return reply.code(409).send(keptIsOtherKind);
       if (kept.refused === "not saved") return reply.code(500).send(pageNotSaved);
       if (kept.refused === "unreadable") return reply.code(503).send(pagesUnreadable);
       return reply.code(409).send(target === null ? noPageShowing : noSuchDraft);
@@ -275,7 +279,7 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
     if (options.guest() && one.page.private) return reply.code(403).send(pagePrivateInGuest);
     const moved = await pages.store.refile(body.from, body.id, body.folder);
     if ("refused" in moved) return moved.refused === "unknown" ? reply.code(404).send(noSuchKeptPage) : moved.refused === "unreadable" ? reply.code(503).send(pagesUnreadable) : reply.code(500).send(pageNotSaved);
-    app.log.info({ canvas: { refiled: body.folder, from: body.from, id: body.id } }, "a kept page was put in another folder");
+    app.log.info({ canvas: { refiled: body.folder, from: body.from, ...(one.page.body.type === "report" ? { report: true } : { id: body.id }) } }, "a kept page was put in another folder");
     return { kept: { from: body.from, id: body.id }, folder: folderNamed(body.folder) };
   });
 

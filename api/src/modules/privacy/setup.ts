@@ -369,7 +369,7 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
     stores.push({
       id: "claude-pages",
       title: "Pages from Claude",
-      holds: "Each page Claude Code made for the wall: its title, summary, sources and code, as drafts and the pages you kept, private ones included",
+      holds: "Each page Claude Code made for the wall (its title, summary, sources and code) and each research report from Claude Code or Jarvis (its title, the answer, its points and its sources), as drafts and the pages you kept, private ones included",
       kept: `Drafts ${draftDays} days, at most ${mostDrafts}; kept pages until you forget them, at most ${mostKept}`,
       place: "disk",
       async count(now) {
@@ -385,6 +385,7 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
           const gone = await pages.forget(one.state, one.from, one.id);
           if ("refused" in gone && gone.refused !== "unknown") throw new Error(gone.refused);
         }
+        if (!(await pages.forgetLeft())) throw new Error("not removed");
         offWall(at);
         return "forgot";
       },

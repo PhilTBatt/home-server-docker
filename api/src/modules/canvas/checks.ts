@@ -2,7 +2,7 @@ import { answeringParts, limits, type PartType } from "./format.js";
 
 export type Part = { type: PartType } & Record<string, unknown>;
 export type CardBody = { parts: Part[]; beside?: Part[] };
-export type PageBody = { type: string; summary: string; messages: string[]; steps?: number; sources?: { title: string; url: string }[]; html: string };
+export type PageBody = { type: string; summary: string; messages: string[]; steps?: number; sources?: { title: string; url: string }[]; html: string; report?: unknown };
 export type Envelope = { version: 1; kind: "card" | "page"; id: string; title: string; from: "jarvis" | "claude-code"; showOn: ("wall" | "phone")[]; seconds: number; private: boolean; body: CardBody | PageBody };
 
 const answering = new Set<string>(answeringParts);
