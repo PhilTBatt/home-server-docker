@@ -56,7 +56,7 @@ test("the panel is the map's frame, an empty box MapLibre draws into, the captio
 });
 
 test("only geo-map-gl.ts imports MapLibre and pmtiles, and only geo-map.ts loads it, and only when a map is made", () => {
-  const sources = readdirSync(new URL("./src/", import.meta.url));
+  const sources = readdirSync(new URL("./src/", import.meta.url), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
   for (const name of sources) {
     const text = readFileSync(new URL(`./src/${name}`, import.meta.url), "utf8");
     const mapLibre = /from "maplibre-gl"|from "pmtiles"/.test(text);

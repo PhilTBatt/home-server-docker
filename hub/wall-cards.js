@@ -1,6 +1,7 @@
 // @ts-check
 import { leavesText, trainState } from "./wall-logic.js";
 import { diagnosticsEveryMs, diagnosticsRunning } from "./wall-diagnostics.js";
+import { circuitEveryMs, circuitRunning } from "./wall-circuit.js";
 import { reachWorking } from "./wall-reach.js";
 
 /**
@@ -81,6 +82,18 @@ export function pageLeftMs(opened, now) {
  */
 export function pageLengthMs(opened) {
   return opened?.page.shownMs ?? pageShownMs;
+}
+
+/**
+ * @param {Opened | null} opened
+ * @param {number | null} untilAt
+ * @param {number} now
+ * @returns {Opened | null}
+ */
+export function heldOpen(opened, untilAt, now) {
+  if (opened === null || untilAt === null || pageLeftMs(opened, now) <= 0) return opened;
+  const shownMs = Math.min(pageLongestMs, Math.round(untilAt - opened.seenAt + opened.page.ageMs));
+  return shownMs > pageLengthMs(opened) ? { ...opened, page: { ...opened.page, shownMs } } : opened;
 }
 
 /**
@@ -262,7 +275,7 @@ export function framesASecond(frames, now) {
   return frames.filter((at) => now - at < 1000).length;
 }
 
-export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared"];
+export const detailPages = ["train", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit"];
 export const phoneEveryMs = 3_000;
 export const detailEveryMs = 30_000;
 export const trainRowsShown = 4;
@@ -276,6 +289,7 @@ export const detailKeptMs = 2 * detailEveryMs;
 export function detailEvery(id, details) {
   if (id === "diagnostics" && diagnosticsRunning(details)) return diagnosticsEveryMs;
   if (id === "reach" && reachWorking(details)) return phoneEveryMs;
+  if (id === "circuit") return circuitRunning(details) ? circuitEveryMs : phoneEveryMs;
   return id === "phone" || id === "built" || id === "map" || id === "trainrun" || id === "traindiagram" || id === "trainmap" ? phoneEveryMs : detailEveryMs;
 }
 

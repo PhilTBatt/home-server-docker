@@ -42,6 +42,7 @@ const shownSources = {
   shared: (config: Config) => config.shared?.on === true,
   lists: (config: Config) => config.lists?.on === true,
   pageReview: (config: Config) => config.pageReview?.on === true,
+  circuitsPhotoCheck: (config: Config) => config.circuitsPhotoCheck?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,
   pairWindow: (config: Config) => config.features.wall && config.wall.pairWindow === true,
   settings: (config: Config) => config.settings?.on === true,

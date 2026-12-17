@@ -401,3 +401,23 @@ Phil photographs the real breadboard and Claude, through Jarvis, says where it d
 - **Strips:** a strip longer than the board folds into even rows (at most 11 a row on the half board, 23 on the full; 30 pixels are two rows of 15), snaking back and forth with three short wires nested round each fold, an arrow printed by each pixel, and its first pixel beside the holes its leads go to.
 - The hub's own `three.d.ts` is untouched: `three-extra.d.ts` adds the extra declarations and the two merge.
 - Not there: real shadows.
+
+## Choices that are Phil's
+
+Each was built as the pick below; the others are what it would take instead.
+
+- **The breadboard is the main view, the diagram second.** The other way round suits reading textbook circuits; the board suits building the real thing, and the photo check compares against it.
+- **MicroPython, not C,** because it needs no compiler on the phone. C would mean a compiler in the hub (a new container) or on the laptop.
+- **The solver is our own,** checked against ngspice (above). `eecircuit-engine` would need the security policy loosened for WebAssembly and is 43 MB; `brownout` is young.
+- **The lesson order is the brief's,** with lessons 4 to 6 using a few lines of MicroPython before lesson 7 introduces the Pico.
+- **The Pico is the original one (RP2040).** `rp2040js` simulates nothing else, so the guides' parts lists ask for it and say a Pico 2 needs other firmware (`RPI_PICO2`) and isn't simulated. Building with a Pico 2 would mean code the studio can't run first; a Pico W would add the radio the glove could use, which the studio can't simulate either.
+- **The blink uses `Pin("LED")`,** which is the board's LED on a Pico and a Pico W alike (on a W it's the radio chip's pin). `Pin(25)` would match the chip's datasheet but light nothing on a Pico W.
+- **A slow phone runs the Pico slow rather than catching up.** The chip makes up at most 30 ms of lost time and drops the rest, so simulated time falls behind and "running at N%" says so. Owing all of it would keep time true but can spiral on a slow phone; a bigger catch-up is one number (`pace.maxDebtMs` in `pico-engine.ts`).
+- **The motion sensor is an MPU-6050 on a GY-521 board,** because it's cheap and the drift teaches something real. A BNO085 does the sensor fusion itself and costs several times more; the glove's code would get simpler.
+- **A real tactile button is modelled with its legs across the centre gap joined,** which is how the common 6 mm ones are made; the lessons say to check yours with a meter.
+- **The firmware and boot code are in the repo** (record 0270). The boot code's maths routines are licensed for use on an RP2040 only; moving them out of git, to a setup step, is the alternative.
+- **Only the phone puts code on the Pico.** `change_circuit` has no `code` op and the API refuses one from any token, so neither Jarvis nor Claude Code can make a program run. Letting Claude Code write code would save typing and open that door.
+- **Jarvis changes a circuit without asking, until outside text comes into the chat;** from then on he asks for the rest of that chat. Asking every time is one line (`change_circuit` into the action tools).
+- **Claude Code asks before reading the circuit** (`get_circuit` isn't pre-allowed in `.claude/settings.json`), because pre-allowing a tool is a permission you give, not one a build should. Adding it to the allow list stops the prompt.
+- **The photo check goes through Jarvis's API key** (record 0271), with Opus looking at the photo (`wiringModel` in `jarvis/src/wiring-check.ts`), about 2 cents a photo by estimate. Haiku would cost about a thirtieth as much and may misread holes more often; nobody has measured either yet.
+- **The wall page holds itself open while the phone is running the circuit,** and closes 2 minutes after the last frame (at most 12 hours), where every other wall page closes after its 2 minutes. A page asked for a set time keeps that time. Closing at 2 minutes like the rest means taking out `keepCircuitUp` in the API and `heldOpen` in `wall-cards.js`.

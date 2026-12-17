@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activities, createJarvisDesk, lookUpKeptMs, lookUpSteps, mostCards, mostHeardChars, mostSaidChars, mostSearches, mostSiteChars, readReport, runningMs, siteStates, wordsKeptMs, type JarvisReport, type LookUp } from "./jarvis.js";
-import { pageShownMs } from "./pages.js";
+import { pageHeldLongestMs, pageShownMs } from "./pages.js";
 
 const quiet: JarvisReport = { activity: "waiting", muted: false, heard: null, said: null, lookUp: null };
 
@@ -183,6 +183,26 @@ test("opening another page replaces the first and starts its two minutes again, 
   assert.deepEqual([desk.view(200_000).seq, desk.view(200_000).backs], [seq + 2, 2], "but still counts, so a screen with a card of its own open closes it too");
   desk.openPage("server", "words", 300_000);
   assert.equal(desk.closePage(300_000 + pageShownMs + 1), false, "a page whose time is up is already gone");
+});
+
+test("a page can be kept up past its time, from what it shows, without counting as a new opening; never shortened, never reopened and never past twelve hours", () => {
+  const desk = createJarvisDesk();
+  desk.openPage("circuit", "words", 1000);
+  const seq = desk.view(1000).seq;
+  assert.equal(desk.keepPage?.("circuit", 100_000, 100_000 + pageShownMs), true);
+  assert.deepEqual([desk.view(100_000).opens, desk.view(100_000).seq], [1, seq], "a hold wakes nobody and isn't a new opening");
+  assert.deepEqual(desk.view(1000 + pageShownMs).page, { id: "circuit", by: "words", ageMs: pageShownMs, shownMs: 99_000 + pageShownMs });
+  assert.equal(desk.keepPage?.("circuit", 150_000, 120_000), false, "a hold never shortens the page");
+  assert.equal(desk.keepPage?.("server", 150_000, 900_000), false, "only the page that's open can be held");
+  assert.equal(desk.view(100_000 + pageShownMs - 1).page?.id, "circuit");
+  assert.equal(desk.view(100_000 + pageShownMs).page, null, "it closes once the hold runs out");
+  assert.equal(desk.keepPage?.("circuit", 100_000 + pageShownMs, 900_000), false, "a page whose time is up isn't brought back");
+  desk.openPage("circuit", "words", 1_000_000);
+  desk.closePage(1_000_100);
+  assert.deepEqual([desk.keepPage?.("circuit", 1_000_200, 2_000_000), desk.view(1_000_200).page], [false, null], "back is never undone by a hold");
+  desk.openPage("circuit", "words", 0);
+  desk.keepPage?.("circuit", 60_000, pageHeldLongestMs * 2);
+  assert.equal(desk.view(0).page?.shownMs, pageHeldLongestMs);
 });
 
 test("a page opening wakes a screen waiting on the long poll", { timeout: 5_000 }, async () => {

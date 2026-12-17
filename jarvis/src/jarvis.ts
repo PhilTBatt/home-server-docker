@@ -36,6 +36,7 @@ import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
 import { checkHubServer, describeWithHub, hubServerFile, hubServerFor } from "./hub-tools.js";
+import { createCircuitGate } from "./circuit-tools.js";
 import { factsWiring, liveFacts } from "./live-facts.js";
 import { introLine, readIntro } from "./intro.js";
 import { hubModes as modeHub, watchModes, whenCheck } from "./modes.js";
@@ -99,6 +100,7 @@ import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
+import { watchWiring, wiringDesk, wiringLook, wiringModel } from "./wiring-check.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 import { askHubForPatterns, offerHubPattern, watchPatterns, withPatternLine, type PatternWatch } from "./patterns.js";
 
@@ -168,6 +170,7 @@ try {
   const spendBook = config.spend === null || config.hubToken === null ? undefined : createSpendBook();
   if (spendBook !== undefined) await rebuildFrom(answerLogFile, spendBook, new Date());
   spendWatch = spendBook === undefined || config.spend === null || config.hubToken === null ? undefined : watchSpend({ book: spendBook, limits: config.spend, send: spendToHub(config.hubToken), warned: warnedFile(), note: noteLine });
+  if (config.hubToken !== null) void watchWiring({ desk: wiringDesk(config.hubToken), look: wiringLook({ apiKey: config.apiKey, prices: pricesPerMTok[wiringModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal });
   const timingsBook = config.timings === true && config.hubToken !== null ? createTimingsBook() : undefined;
   if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
   timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
@@ -175,7 +178,8 @@ try {
   patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
-  const hubFirst = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.morning ? { morning: true } : {}), ...(config.later === true ? { later: true } : {}) };
+  const circuitGate = config.hubToken !== null && config.hubActions ? createCircuitGate() : undefined;
+  const hubFirst = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.morning ? { morning: true } : {}), ...(config.later === true ? { later: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }) };
   const hubBase = hubFirst === undefined || config.deckbuilder !== true ? hubFirst : { ...hubFirst, deckbuilder: true };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
@@ -219,6 +223,7 @@ try {
   const hubSwitches = config.hubToken === null || !config.liveFacts ? undefined : watchHubFeatures({ read: hubFeaturesReader(config.hubToken), signal: closing.signal });
   await hubSwitches?.first(starting.signal);
   const open = (setup: ChatSetup, guest = false) => {
+    circuitGate?.fresh(setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0));
     const spoken = voice !== "off" && config.spokenStyle;
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
@@ -375,6 +380,7 @@ try {
     lengthCap: config.lengthCap ?? undefined,
     confirm: (query, signal) => askOnce(lines, query, confirmMs, signal),
     describe: hub === undefined ? undefined : describeWithHub(hub.token),
+    circuits: circuitGate,
     speak:
       speaking === null
         ? undefined

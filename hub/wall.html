@@ -47,6 +47,7 @@
     <link rel="stylesheet" href="wall-trainwatch.css">
     <link rel="stylesheet" href="wall-retry.css">
     <link rel="stylesheet" href="wall-shared.css">
+    <link rel="stylesheet" href="wall-circuit.css">
     <script type="module" src="wall.js"></script>
   </head>
   <body class="phase-daytime">
@@ -644,6 +645,14 @@
         <div id="nbw-cards" class="nbw-cards"></div>
         <p id="nbw-note" class="nbw-note"></p>
         <span class="nbw-time" aria-hidden="true"><span id="nbw-left" class="nbw-left"></span></span>
+      </section>
+
+      <section id="circuit" class="ccw-page" aria-label="Your circuit" hidden>
+        <div class="ccw-head"><span id="ccw-by" class="ccw-by"></span><span id="ccw-title" class="ccw-title"></span></div>
+        <div id="ccw-body" class="ccw-body"></div>
+        <p id="ccw-line" class="ccw-line"></p>
+        <p id="ccw-note" class="ccw-note"></p>
+        <span class="ccw-time" aria-hidden="true"><span id="ccw-left" class="ccw-left"></span></span>
       </section>
 
       <section id="canvas" class="cv-page" aria-label="A card from Claude" hidden>

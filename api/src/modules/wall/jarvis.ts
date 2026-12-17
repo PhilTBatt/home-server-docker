@@ -1,5 +1,5 @@
 import { readAnswers, tidyText } from "../talk/desk.js";
-import { pageShownMs, type PageBy } from "./pages.js";
+import { pageHeldLongestMs, pageShownMs, type PageBy } from "./pages.js";
 
 export const activities = ["waiting", "heard", "listening", "thinking", "looking", "speaking", "done", "needs"] as const;
 export const voices = ["owner", "other", "unknown"] as const;
@@ -107,6 +107,7 @@ export type JarvisDesk = {
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   openPage(id: string, by: PageBy, at: number, forMs?: number): number;
   closePage(at: number): boolean;
+  keepPage?: (id: string, at: number, untilAt: number) => boolean;
   hides?: (id: string, at: number) => boolean;
 };
 
@@ -207,6 +208,14 @@ export function createJarvisDesk(): JarvisDesk {
       seq++;
       stir();
       return seq;
+    },
+    keepPage(id, at, untilAt) {
+      pageOver(at);
+      if (page === null || page.id !== id) return false;
+      const shownMs = Math.min(pageHeldLongestMs, Math.round(untilAt - page.at));
+      if (!(shownMs > page.shownMs)) return false;
+      page = { ...page, shownMs };
+      return true;
     },
     closePage(at) {
       pageOver(at);

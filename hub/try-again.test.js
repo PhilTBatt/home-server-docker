@@ -75,6 +75,7 @@ const without = {
   "jny-card": "it asks only what he types",
   "tsh-card": "it asks only when he taps",
   "room-twin-card": "it's a link",
+  "circuits-card": "it's a link",
   "wand-card": "it asks every second or two by itself",
   "health-card": "it's drawn from Health's cards",
   "switches-card": "the page asks for the switches again by itself",

@@ -1,7 +1,7 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
 import { leaveChip, morningPage, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
@@ -15,7 +15,7 @@ import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -80,6 +80,7 @@ import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBl
 import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage, projectsView } from "./wall-projects.js";
 import { isNotebookPage, notebookView } from "./wall-notebook.js";
+import { circuitHeldUntil, circuitView, heldAfterQuietMs, isCircuitPage } from "./wall-circuit.js";
 import { isPartyPage, partyView } from "./wall-party.js";
 import { applyTap, captionRoom, cardMostHeight, cardView as canvasView, fitClasses, fitFor, frameMostHeight, guestDrops, isShownCard, newCardState, sentNote, shrunkUnderCaption, tapTargets, valueSize, wallSizes } from "./canvas-card.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
@@ -130,6 +131,7 @@ export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-s
 fullPages.push("ns-shown");
 fullPages.push("rm-shown");
 fullPages.push("sh-shown");
+fullPages.push("ccw-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
@@ -264,6 +266,7 @@ async function readDetails(id, mode) {
     const body = response.ok ? await response.json() : null;
     const got = response.ok ? { details: body?.details ?? null, at: typeof body?.at === "string" ? body.at : "" } : response.status === 403 || response.status === 404 ? null : undefined;
     Object.assign(detail, nextDetails(detail, id, got, Date.now()), { fetchedAt: Date.now(), madeIn: got === undefined ? detail.madeIn : mode });
+    if (id === "circuit" && got !== undefined && got !== null && pages.opened?.page.id === "circuit") pages.opened = heldOpen(pages.opened, circuitHeldUntil(got.details, Date.now()), Date.now());
     if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, got === undefined ? "failed" : got === null ? "refused" : "ok", Date.now());
   } catch {
     Object.assign(detail, nextDetails(detail, id, undefined, Date.now()), { fetchedAt: Date.now() });
@@ -911,10 +914,11 @@ function showCard(now) {
   const diagnosticsShown = showDiagnostics(open, now);
   const missionShown = showMission(open, now);
   const notebookShown = showNotebook(open, now);
+  const circuitShown = showCircuit(open, now);
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -3862,6 +3866,49 @@ function showNotebook(open, now) {
     return true;
   }
   cards.replaceChildren(line("nbw-empty", "Loading the lab notebook's page. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showCircuit(open, now) {
+  const box = byId("circuit");
+  const got = open?.page.id === "circuit" ? detailsShown(detail, "circuit", Date.now()) : null;
+  const page = isCircuitPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("ccw-shown", shown);
+  box.hidden = !shown;
+  const body = byId("ccw-body");
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      const loaded = preactPages.loaded("wall-circuit-view");
+      if (isCircuitDrawer(loaded)) loaded.forgetCircuit(body);
+      body.replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("ccw-by"), byLine(open.page.by) || "On the wall");
+  byId("ccw-left").style.transform = `scaleX(${Math.min(1, pageLeftMs(open, now) / Math.min(pageLengthMs(open), heldAfterQuietMs))})`;
+  const views = preactPages.viewsFor(state.picture, "wall-circuit-view");
+  const drawer = isCircuitDrawer(views) ? views : null;
+  const still = stillNow(stillMotion.matches, state.picture);
+  const key = `${drawer === null ? "plain" : "preact"} ${still ? "still" : "moving"} ${detail.at}`;
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  const view = circuitView(page, { still });
+  box.classList.toggle("ccw-quiet", view.state !== "shown");
+  setText(byId("ccw-title"), view.title);
+  setText(byId("ccw-line"), view.state === "shown" ? view.line : "");
+  setText(byId("ccw-note"), drawer === null ? view.note : "");
+  if (drawer !== null) {
+    drawer.drawCircuit(body, view);
+    return true;
+  }
+  body.replaceChildren(line("ccw-empty", "Loading your circuit's page. It's drawn by the hub's build: run bash host/hub-build.sh if it never comes."));
   return true;
 }
 

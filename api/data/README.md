@@ -27,6 +27,7 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `image-updates.json`: the last check's digests and what the phone was told (`UPDATE_WATCH`, record 0126), mode 600.
 - `deck/presses.json`: press counts per button id (`DECK`), mode 600.
 - `app-opens.json`: how often each part of the phone app was opened (record 0253): a count per part, by the app's own short name for it, for each London day, kept for good. Never a time, what a part showed or anything typed. Mode 600. Readable only by the API. A file that isn't the right shape is moved to `app-opens.json.bad` and the counts start again.
+- `circuits.json`: the circuit studio's saved circuits: up to 30, each its name, parts, wires and the Pico's code, when it last changed and whether the phone, Jarvis or Claude changed it; also which one is open and the lessons done. Mode 600. Readable only by the API. A file that isn't the right shape is left as it is and nothing is saved until it's fixed, removed or forgotten on the privacy page.
 - `office-days.json`: one-off office or home days (`OFFICE_DAYS`): dates and yes or no only, mode 600.
 - `devices/devices.json` and `devices/names.json`: devices seen (MAC and IP addresses) and your names for them (`DEVICES`, record 0135), mode 600.
 - `house-map.json`: the house map's rooms (names you typed and their squares) and each placed device's id and square (`HOUSE_MAP`), mode 600. Never an address.

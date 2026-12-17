@@ -59,7 +59,8 @@
       "mcp__hub__clear_leave_plan",
       "mcp__hub__add_to_list",
       "mcp__hub__remove_from_list",
-      "mcp__hub__clear_list"
+      "mcp__hub__clear_list",
+      "mcp__hub__change_circuit"
     ],
     "allow": [
       "mcp__hub__get_status",

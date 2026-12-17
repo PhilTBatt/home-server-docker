@@ -3,6 +3,7 @@ export type WallPage = { id: string; title: string; say: readonly string[] };
 export const pageShownMs = 120_000;
 export const pageShortestSeconds = 10;
 export const pageLongestSeconds = 600;
+export const pageHeldLongestMs = 43_200_000;
 
 export function isPageSeconds(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= pageShortestSeconds && value <= pageLongestSeconds;
@@ -78,6 +79,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "traindiagram", title: "Train diagram", say: ["show me the train diagram", "show me the diagram", "put the train diagram up"] },
   { id: "trainmap", title: "Train on the map", say: ["show me the train on the map", "show me where the train is", "show me the train route"] },
   { id: "shared", title: "Shared things", say: ["show me what i shared", "show me the shared things", "show me the things to print", "show me my things to print"] },
+  { id: "circuit", title: "Your circuit", say: ["show me my circuit", "show me the circuit", "put my circuit on the wall"] },
 ];
 
 export type FolderSection = { name: string; say: readonly string[]; ids: readonly string[] };
@@ -93,7 +95,7 @@ export const wallFolders: readonly WallFolder[] = [
       { name: "Weather", say: ["show me the weather pages"], ids: ["weather", "sky"] },
       { name: "Plans", say: ["show me the plans pages"], ids: ["calendar", "reminder", "daymap", "goodnight"] },
       { name: "Mail", say: ["show me the mail pages"], ids: ["mail"] },
-      { name: "Me", say: [], ids: ["remember", "wrapped", "playtime", "projects", "notebook"] },
+      { name: "Me", say: [], ids: ["remember", "wrapped", "playtime", "projects", "notebook", "circuit"] },
       { name: "Fun", say: ["show me the fun pages"], ids: ["music", "party"] },
     ],
   },
@@ -139,7 +141,7 @@ export const wallFolders: readonly WallFolder[] = [
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared"];
+export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit"];
 export const outsideTextPages: readonly string[] = ["shared"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };

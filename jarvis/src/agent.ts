@@ -74,10 +74,15 @@ type Pending = {
 
 export const noYesNeeded = "Playback controls don't need Phil's yes";
 
-export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes">): HookCallback {
+export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate">): HookCallback {
   return async (input) => {
-    if (input.hook_event_name !== "PreToolUse" || !input.tool_name.startsWith(hubToolPrefix)) return {};
+    if (input.hook_event_name !== "PreToolUse") return {};
+    if (!input.tool_name.startsWith(hubToolPrefix)) {
+      hub?.circuitGate?.saw(input.tool_name);
+      return {};
+    }
     const tool = input.tool_name.slice(hubToolPrefix.length);
+    hub?.circuitGate?.saw(tool);
     if (!isHubAction(tool) && !needsHubYes(hub, tool, input.tool_input)) return {};
     if (!needsHubYes(hub, tool, input.tool_input)) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: noYesNeeded } };
     const desk = deskOnly(tool, input.tool_input);
