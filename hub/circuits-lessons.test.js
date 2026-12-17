@@ -1,0 +1,1030 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { build } from "esbuild";
+
+const here = new URL(".", import.meta.url).pathname;
+const folder = new URL("./circuits/pico/", import.meta.url);
+
+/**
+ * @param {string} entry
+ * @returns {Promise<any>}
+ */
+async function bundled(entry) {
+  const built = await build({ entryPoints: [new URL(entry, import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: here });
+  return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+}
+
+const engine = await bundled("./src/circuits/pico-engine.ts");
+const model = await bundled("./src/circuits/model.ts");
+const running = await bundled("./src/circuits/runner.ts");
+const course = await bundled("./src/circuits/lessons.ts");
+const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
+const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
+const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
+
+/** @param {any} circuit */
+function wiring(circuit) {
+  const parent = new Map();
+  /** @param {string} one */
+  const find = (one) => {
+    let at = one;
+    while (parent.has(at) && parent.get(at) !== at) at = parent.get(at);
+    return at;
+  };
+  for (const wire of circuit.wires) {
+    const from = find(model.stripOf(wire.from));
+    const to = find(model.stripOf(wire.to));
+    if (from !== to) parent.set(from, to);
+  }
+  /** @param {string} hole */
+  const net = (hole) => find(model.stripOf(hole));
+  const pico = circuit.parts.find((/** @type {any} */ part) => part.kind === "pico");
+  const gpioAt = new Map();
+  if (pico !== undefined) for (const pin of model.picoPins) if (pin.gpio !== null) gpioAt.set(net(pico.at[pin.pin - 1]), pin.gpio);
+  const strips = circuit.parts.filter((/** @type {any} */ part) => part.kind === "strip").map((/** @type {any} */ part) => ({ id: part.id, gpio: gpioAt.get(net(part.at[1])) ?? null }));
+  const sensor = circuit.parts.find((/** @type {any} */ part) => part.kind === "imu");
+  const imu = sensor === undefined ? null : { scl: gpioAt.get(net(sensor.at[2])) ?? null, sda: gpioAt.get(net(sensor.at[3])) ?? null };
+  return { strips, imu };
+}
+
+/**
+ * @param {any} lesson
+ * @param {{ drift?: boolean }} [extra]
+ */
+function bench(lesson, extra = {}) {
+  let circuit = lesson.start;
+  const runner = running.createRunner(circuit);
+  /** @type {any[]} */
+  const fromPico = [];
+  const hasPico = circuit.parts.some((/** @type {any} */ part) => part.kind === "pico");
+  const pico = hasPico ? engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => fromPico.push(event), reportEvery: 16 }) : null;
+  const pins = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "in", pull: "none", level: 0, duty: 0, edges: 0, use: "none" }));
+  /** @type {{ events: any[], text: string, part: string, wand: any[], strips: any[], error: any, picoRunning: boolean, frame: any, last: any, running: boolean, time: number, reached: number }} */
+  const state = { events: [], text: "", part: "", wand: [], strips: [], error: null, picoRunning: false, frame: null, last: null, running: false, time: 0, reached: 0 };
+  let taken = 0;
+  let wires = wiring(circuit);
+  if (pico !== null) {
+    pico.boot();
+    while (pico.state() !== "ready") pico.advance(0.005);
+    fromPico.length = 0;
+  }
+  function plug() {
+    wires = wiring(circuit);
+    if (pico === null) return;
+    pico.setStrips(wires.strips.filter((/** @type {any} */ strip) => strip.gpio !== null).map((/** @type {any} */ strip) => strip.gpio));
+    pico.setImu(wires.imu !== null && wires.imu.sda !== null && wires.imu.scl !== null ? { sda: wires.imu.sda, scl: wires.imu.scl, drift: extra.drift ?? false, seed: 7 } : null);
+  }
+  plug();
+  /**
+   * @param {string} kind
+   * @param {string} [part]
+   * @param {string} [detail]
+   */
+  function note(kind, part, detail) {
+    state.events.push({ kind, ...(part === undefined ? {} : { part }), ...(detail === undefined ? {} : { detail }), at: state.time });
+  }
+  function drain() {
+    for (; taken < fromPico.length; taken += 1) {
+      const event = fromPico[taken];
+      if (event.type === "frame") {
+        for (const pin of event.pins) pins[pin.gpio] = pin;
+        runner.setPins(pins);
+        state.text = (state.text + event.text).slice(-course.textKeep);
+        const lines = (state.part + event.text).split("\r\n");
+        state.part = lines.pop() ?? "";
+        for (const line of lines) {
+          const signal = course.parseWandLine(line);
+          if (signal !== null) state.wand.push(signal);
+        }
+        state.wand = state.wand.slice(-course.wandKeep);
+        for (const strip of event.strips) {
+          const index = state.strips.findIndex((one) => one.gpio === strip.gpio);
+          if (index >= 0) state.strips[index] = strip;
+          else state.strips.push(strip);
+          for (const wired of wires.strips) if (wired.gpio === strip.gpio) runner.setStrip(wired.id, strip.pixels);
+        }
+      } else if (event.type === "ended") {
+        state.picoRunning = false;
+        if (event.error !== null) {
+          state.error = { line: event.error.line, message: event.error.message };
+          note("error", undefined, event.error.message);
+        } else {
+          note("stopped");
+        }
+      } else if (event.type === "state" && event.state === "running") {
+        state.picoRunning = true;
+      }
+    }
+  }
+  function seen() {
+    return { circuit, frame: state.frame, running: state.running, events: state.events, pico: pico === null ? null : { running: state.picoRunning, pins, text: state.text, strips: state.strips, error: state.error, wand: state.wand } };
+  }
+  function look() {
+    const next = course.stepNow(lesson, seen(), state.reached);
+    if (next !== state.reached) {
+      state.reached = next;
+      state.events = [];
+    }
+  }
+  const api = {
+    state,
+    seen,
+    get circuit() {
+      return circuit;
+    },
+    play() {
+      if (pico !== null && state.picoRunning) {
+        pico.stop();
+        for (let turn = 0; turn < 200 && state.picoRunning; turn += 1) {
+          pico.advance(0.005);
+          drain();
+        }
+      }
+      runner.reset();
+      state.running = true;
+      state.time = 0;
+      state.last = null;
+      note("ran");
+      if (pico !== null && circuit.code.trim() !== "") {
+        state.text = "";
+        state.part = "";
+        state.wand = [];
+        state.error = null;
+        state.strips = [];
+        for (const wired of wires.strips) runner.setStrip(wired.id, null);
+        pico.run(circuit.code);
+      }
+      api.go(0.05);
+    },
+    /** @param {any[]} ops */
+    edit(ops) {
+      const made = model.applyOps(circuit, ops);
+      if ("problem" in made) throw new Error(made.problem);
+      circuit = made.circuit;
+      runner.setCircuit(circuit);
+      plug();
+    },
+    /** @param {string} code */
+    code(code) {
+      api.edit([{ op: "code", code }]);
+      api.play();
+    },
+    /**
+     * @param {string} id
+     * @param {boolean} down
+     */
+    press(id, down) {
+      runner.press(id, down);
+      note(down ? "pressed" : "released", id);
+    },
+    /**
+     * @param {string} id
+     * @param {number} [held]
+     * @param {number} [after]
+     */
+    tap(id, held = 0.3, after = 0.3) {
+      api.press(id, true);
+      api.go(held);
+      api.press(id, false);
+      api.go(after);
+    },
+    /** @param {string} id */
+    mend(id) {
+      runner.mend(id);
+    },
+    /** @param {string} name */
+    mode(name) {
+      api.line(course.modeLine(name));
+      note("wall", undefined, `mode ${name}`);
+    },
+    /** @param {string} text */
+    line(text) {
+      assert.equal(pico.send(text), true);
+    },
+    /** @param {Record<string, number>} motion */
+    motion(motion) {
+      pico.setMotion({ ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0, ...motion });
+    },
+    /** @param {number} seconds */
+    go(seconds) {
+      const step = 1 / 60;
+      for (let gone = 0; gone < seconds - 1e-9; gone += step) {
+        if (pico !== null) {
+          pico.advance(step);
+          drain();
+        }
+        const frame = runner.tick(step);
+        state.time = frame.time;
+        for (const event of course.eventsBetween(state.last, frame)) state.events.push(event);
+        state.last = frame;
+        state.frame = frame;
+        if (pico !== null) {
+          for (const pin of frame.pins) {
+            if (wires.imu !== null && (pin.gpio === wires.imu.sda || pin.gpio === wires.imu.scl)) continue;
+            pico.setInput(pin.gpio, pin.mode === "in" ? (pin.level >= 0.5 ? 1 : 0) : null);
+            if (pin.gpio >= 26 && pin.gpio <= 28) pico.setAdc(pin.gpio - 26, Math.max(0, pin.volts));
+          }
+        }
+        look();
+      }
+    },
+  };
+  return api;
+}
+
+const sin = (/** @type {number} */ angle) => Math.sin((angle * Math.PI) / 180);
+const cos = (/** @type {number} */ angle) => Math.cos((angle * Math.PI) / 180);
+
+const pullUp = (/** @type {string} */ pin) => `from machine import Pin
+import time
+
+key = Pin(15, ${pin})
+
+while True:
+    print("key", key.value())
+    time.sleep_ms(100)
+`;
+
+const counted = `from machine import Pin
+import time
+
+key = Pin(15, Pin.IN, Pin.PULL_UP)
+presses = 0
+last = 1
+changed = time.ticks_ms()
+
+while True:
+    now = key.value()
+    if now != last and time.ticks_diff(time.ticks_ms(), changed) > 20:
+        last = now
+        changed = time.ticks_ms()
+        if now == 0:
+            presses += 1
+            print("presses", presses)
+    time.sleep_ms(2)
+`;
+
+const held = `from machine import Pin
+import time
+
+key = Pin(16, Pin.IN, Pin.PULL_UP)
+red = Pin(15, Pin.OUT)
+
+while True:
+    red.value(not key.value())
+    time.sleep_ms(10)
+`;
+
+const dimmed = (/** @type {number} */ duty) => `from machine import Pin, PWM
+import time
+
+red = PWM(Pin(15), freq=1000, duty_u16=${duty})
+
+while True:
+    time.sleep_ms(100)
+`;
+
+const both = `from machine import Pin
+import time
+
+key = Pin(16, Pin.IN, Pin.PULL_UP)
+red = Pin(15, Pin.OUT)
+yellow = Pin(14, Pin.OUT)
+last = time.ticks_ms()
+
+while True:
+    now = time.ticks_ms()
+    if time.ticks_diff(now, last) >= 500:
+        last = now
+        red.toggle()
+    yellow.value(not key.value())
+    time.sleep_ms(10)
+`;
+
+const awake = (/** @type {boolean} */ withHold) => `from machine import Pin
+import time
+
+a = Pin(16, Pin.IN, Pin.PULL_UP)
+b = Pin(17, Pin.IN, Pin.PULL_UP)
+red = Pin(15, Pin.OUT)
+yellow = Pin(14, Pin.OUT)
+was = 1
+down_at = None
+lit_at = None
+
+while True:
+    now = time.ticks_ms()
+    level = a.value()
+    if level != was:
+        was = level
+        if level == 0:
+            red.toggle()
+            down_at = now
+        else:
+            down_at = None
+    if ${withHold ? "True" : "False"} and down_at is not None and time.ticks_diff(now, down_at) >= 1000:
+        red.off()
+        yellow.off()
+        lit_at = None
+        down_at = None
+    if b.value() == 0 and lit_at is None:
+        yellow.on()
+        lit_at = now
+    if lit_at is not None and time.ticks_diff(now, lit_at) >= 2000:
+        yellow.off()
+        lit_at = None
+    time.sleep_ms(10)
+`;
+
+const threeColours = `from machine import Pin
+import neopixel, time
+
+np = neopixel.NeoPixel(Pin(0), 8)
+np[0] = (40, 0, 0)
+np[1] = (0, 40, 0)
+np[2] = (0, 0, 40)
+np.write()
+
+while True:
+    time.sleep_ms(100)
+`;
+
+const chase = `from machine import Pin
+import neopixel, time
+
+np = neopixel.NeoPixel(Pin(0), 8)
+i = 0
+
+while True:
+    np[i] = (0, 0, 0)
+    i = (i + 1) % 8
+    np[i] = (0, 30, 40)
+    np.write()
+    time.sleep_ms(100)
+`;
+
+const heardLine = `def heard(line):
+    words = line.split()
+    if len(words) == 2 and words[0] == "mode" and words[1] in LOOKS:
+        return words[1]
+    return None
+`;
+
+const lightsWith = (/** @type {{ bedtime?: string, away?: string, chase?: boolean }} */ change) => {
+  const start = course.lessonById("lights").start.code;
+  let code = start.replace("def heard(line):\n    return None\n", heardLine);
+  if (change.bedtime !== undefined) code = code.replace('"bedtime": (255, 180, 100)', `"bedtime": ${change.bedtime}`);
+  if (change.away !== undefined) code = code.replace('"away": (255, 180, 100)', `"away": ${change.away}`);
+  if (change.chase === true) {
+    code = code.replace('mode = "normal"\n', 'mode = "normal"\nhead = 0\ndrawn = time.ticks_ms()\n');
+    code = code.replace("    time.sleep_ms(5)\n", `    if mode == "gaming" and time.ticks_diff(time.ticks_ms(), drawn) >= 50:
+        drawn = time.ticks_ms()
+        for i in range(COUNT):
+            np[i] = (60, 15, 0) if (i - head) % COUNT < 6 else (0, 0, 0)
+        np.write()
+        head = (head + 1) % COUNT
+    time.sleep_ms(5)
+`);
+  }
+  assert.notEqual(code, start);
+  return code;
+};
+
+const gloveHead = `from machine import Pin, I2C
+import struct, time, math
+
+bus = I2C(0, sda=Pin(4), scl=Pin(5), freq=400000)
+ADDR = 0x68
+print("found", bus.scan())
+bus.writeto_mem(ADDR, 0x6B, b"\\x00")
+
+def read():
+    raw = struct.unpack(">7h", bus.readfrom_mem(ADDR, 0x3B, 14))
+    return raw[0] / 16384, raw[1] / 16384, raw[2] / 16384, raw[4] / 131, raw[5] / 131, raw[6] / 131
+
+`;
+
+const gloveTilt = `${gloveHead}while True:
+    ax, ay, az, gx, gy, gz = read()
+    print("acc", ax, ay, az)
+    print("tilt", math.degrees(math.atan2(ay, az)), math.degrees(math.atan2(ax, az)))
+    time.sleep_ms(100)
+`;
+
+const gloveSmooth = `${gloveHead}pitch = 0.0
+roll = 0.0
+last = time.ticks_ms()
+while True:
+    now = time.ticks_ms()
+    dt = time.ticks_diff(now, last) / 1000
+    last = now
+    ax, ay, az, gx, gy, gz = read()
+    tp = math.degrees(math.atan2(ay, az))
+    tr = math.degrees(math.atan2(ax, az))
+    pitch = 0.98 * (pitch + gx * dt) + 0.02 * tp
+    roll = 0.98 * (roll - gy * dt) + 0.02 * tr
+    print("tilt", tp, tr)
+    print("aim", pitch, roll)
+    time.sleep_ms(20)
+`;
+
+/** @type {Record<string, { extra?: { drift?: boolean }, steps: ((r: ReturnType<typeof bench>) => void)[] }>} */
+const solutions = {
+  loop: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.3);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "connect", from: "a12", to: "tn12" }]);
+        r.go(0.3);
+      },
+      (r) => {
+        r.mend("led1");
+        r.go(0.1);
+        assert.equal(r.state.reached, 1);
+        r.edit([{ op: "disconnect", id: "w1" }, { op: "add", kind: "resistor", at: ["tp8", "a8"], value: 470 }]);
+        r.mend("led1");
+        r.go(0.3);
+      },
+      (r) => {
+        r.edit([{ op: "set", id: "r1", value: 100 }]);
+        r.go(4);
+      },
+      (r) => {
+        r.mend("led1");
+        r.go(0.2);
+        r.edit([{ op: "set", id: "r1", value: 10000 }]);
+        r.mend();
+        r.go(0.3);
+        assert.equal(r.state.reached, 3);
+        r.edit([{ op: "set", id: "r1", value: 3300 }]);
+        r.go(0.3);
+      },
+    ],
+  },
+  ohm: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.3);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "set", id: "r1", value: 1500 }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "set", id: "bat1", value: 3 }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "set", id: "r1", value: 110 }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "set", id: "led1", colour: "blue" }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "set", id: "bat1", value: 9 }, { op: "set", id: "r1", value: 390 }]);
+        r.go(0.3);
+      },
+    ],
+  },
+  breadboard: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.3);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "move", id: "led1", at: ["b10", "b14"] }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.go(0.2);
+        assert.equal(r.state.reached, 1);
+        r.edit([{ op: "move", id: "led2", at: ["g20", "g24"] }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "connect", from: "tp28", to: "bp28" }]);
+        r.go(0.2);
+        assert.equal(r.state.reached, 2);
+        r.edit([{ op: "connect", from: "tn29", to: "bn29" }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "connect", from: "tp25", to: "tn25" }]);
+        r.go(0.2);
+      },
+      (r) => {
+        r.edit([{ op: "disconnect", id: r.circuit.wires[r.circuit.wires.length - 1].id }]);
+        r.go(0.3);
+      },
+    ],
+  },
+  "pull-up": {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.5);
+        assert.equal(r.state.reached, 0);
+        r.tap("btn1");
+        r.go(0.3);
+      },
+      (r) => {
+        r.code(pullUp("Pin.IN, Pin.PULL_UP"));
+        r.go(0.4);
+        r.tap("btn1");
+      },
+      (r) => {
+        r.code(pullUp("Pin.IN"));
+        r.go(0.3);
+        r.tap("btn1");
+        assert.equal(r.state.reached, 2);
+        r.edit([{ op: "add", kind: "resistor", at: ["b20", "b26"], value: 10000 }, { op: "connect", from: "a26", to: "j5" }]);
+        r.play();
+        r.go(0.4);
+        r.tap("btn1");
+      },
+    ],
+  },
+  capacitor: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(1.3);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "set", id: "r1", value: 10000 }]);
+        r.play();
+        r.go(1.2);
+      },
+      (r) => {
+        for (let turn = 0; turn < 3; turn += 1) r.tap("btn1", 0.2, 0.2);
+        assert.equal(r.state.reached, 1);
+        r.code(counted);
+        for (let turn = 0; turn < 3; turn += 1) r.tap("btn1", 0.2, 0.2);
+      },
+      (r) => {
+        r.tap("btn1", 0.2, 0.3);
+        assert.equal(r.state.reached, 2);
+        r.edit([{ op: "add", kind: "capacitor", at: ["b20", "b18"], value: 1e-7 }]);
+        r.tap("btn1", 0.2, 0.3);
+      },
+    ],
+  },
+  transistor: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.5);
+      },
+      (r) => {
+        r.edit([{ op: "move", id: "bz1", at: ["d30", "d28"] }]);
+        r.go(2.2);
+        assert.equal(r.state.reached, 1);
+        r.edit([{ op: "add", kind: "resistor", at: ["b20", "c27"], value: 1000 }]);
+        r.go(2.2);
+      },
+      (r) => {
+        r.edit([{ op: "remove", id: "bz1" }, { op: "add", kind: "motor", at: ["e30", "e28"] }]);
+        r.go(2.2);
+        assert.equal(r.state.reached, 2);
+        r.edit([{ op: "add", kind: "diode", at: ["c28", "c30"] }]);
+        r.go(2.2);
+      },
+    ],
+  },
+  pico: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(2.2);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "move", id: "led1", at: ["c24", "c28"] }]);
+        r.go(2.2);
+      },
+      (r) => {
+        r.go(0.5);
+        assert.equal(r.state.reached, 1);
+        r.code(dimmed(65535));
+        r.go(0.5);
+        assert.equal(r.state.reached, 1);
+        r.code(dimmed(32768));
+        r.go(0.5);
+      },
+      (r) => {
+        r.tap("btn1");
+        r.tap("btn1");
+        assert.equal(r.state.reached, 2);
+        r.code(held);
+        r.go(0.3);
+        r.tap("btn1");
+        r.tap("btn1");
+      },
+      (r) => {
+        r.go(1);
+        assert.equal(r.state.reached, 3);
+        r.code(both);
+        r.go(0.3);
+        r.tap("btn1", 0.4, 0.4);
+        r.tap("btn1", 0.4, 0.6);
+      },
+    ],
+  },
+  "no-blocking": {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.3);
+        r.tap("btn2", 0.2, 0.3);
+        r.tap("btn1", 0.2, 0.4);
+      },
+      (r) => {
+        r.go(2);
+        assert.equal(r.state.reached, 1);
+        r.code(awake(false));
+        r.go(0.2);
+        r.tap("btn2", 0.2, 0.3);
+        r.tap("btn1", 0.2, 2);
+      },
+      (r) => {
+        r.press("btn1", true);
+        r.go(1.6);
+        r.press("btn1", false);
+        r.go(0.2);
+        assert.equal(r.state.reached, 2);
+        r.code(awake(true));
+        r.go(0.2);
+        if (r.seen().frame.parts.find((/** @type {any} */ part) => part.id === "led1").state === "lit") r.tap("btn1", 0.2, 0.2);
+        r.press("btn1", true);
+        r.go(1.4);
+        r.press("btn1", false);
+        r.go(0.2);
+      },
+    ],
+  },
+  strip: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.4);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "move", id: "px1", at: ["j1", "a1", "a3"] }]);
+        r.play();
+        r.go(0.4);
+      },
+      (r) => {
+        r.code(threeColours);
+        r.go(0.4);
+      },
+      (r) => {
+        r.code(chase);
+        r.go(1.6);
+      },
+    ],
+  },
+  power: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.5);
+      },
+      (r) => {
+        r.code(r.circuit.code.replace("LEVEL = 255", "LEVEL = 60"));
+        r.go(0.5);
+        assert.equal(r.state.reached, 1);
+        r.code(r.circuit.code.replace("LEVEL = 60", "LEVEL = 50"));
+        r.go(0.5);
+      },
+      (r) => {
+        r.edit([{ op: "move", id: "px1", at: ["tp29", "a1", "a3"] }]);
+        r.code(r.circuit.code.replace("LEVEL = 50", "LEVEL = 255"));
+        r.go(0.5);
+        assert.equal(r.state.reached, 2);
+        r.edit([{ op: "set", id: "usb1", value: 2 }]);
+        r.go(0.5);
+      },
+      (r) => {
+        r.edit([{ op: "set", id: "px1", count: 60 }, { op: "set", id: "usb1", value: 3 }]);
+        r.code(r.circuit.code.replace("COUNT = 30", "COUNT = 60"));
+        r.go(0.5);
+        assert.equal(r.state.reached, 3);
+        r.code(r.circuit.code.replace("LEVEL = 255", "LEVEL = 200"));
+        r.go(0.5);
+        assert.equal(r.state.reached, 3);
+        r.code(r.circuit.code.replace("LEVEL = 200", "LEVEL = 165"));
+        r.go(0.5);
+      },
+    ],
+  },
+  pad: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.2);
+        for (const key of [1, 2, 3, 4]) r.tap(`btn${key}`, 0.15, 0.15);
+        assert.equal(r.state.reached, 0);
+        assert.deepEqual(r.state.text.split("\r\n").filter((line) => line.endsWith("down")), ["key 1 down", "key 2 down", "key 3 down"]);
+        r.edit([{ op: "connect", from: "a37", to: "tn37" }]);
+        r.tap("btn4", 0.15, 0.15);
+      },
+      (r) => {
+        r.press("btn1", true);
+        r.go(0.15);
+        r.tap("btn2", 0.15, 0.15);
+        r.press("btn1", false);
+        r.go(0.15);
+      },
+      (r) => {
+        r.tap("btn1", 0.2, 0.2);
+        r.tap("btn2", 0.2, 0.2);
+        assert.equal(r.state.reached, 2);
+        r.code(course.lessonById("pad").guide.code.replace("    if key == MUTE:\n        muted = not muted\n        print(\"mute\", \"on\" if muted else \"off\")\n        show(key, RED if muted else DIM)\n    else:\n        show(key, DIM)", "    show(key, DIM)").replace("    if key == MUTE and muted:\n        return\n", ""));
+        r.go(0.2);
+        r.tap("btn1", 0.2, 0.2);
+        r.tap("btn3", 0.2, 0.2);
+      },
+      (r) => {
+        r.tap("btn4", 0.2, 0.3);
+        r.tap("btn4", 0.2, 0.3);
+        assert.equal(r.state.reached, 3);
+        r.code(course.lessonById("pad").guide.code);
+        r.go(0.2);
+        r.tap("btn4", 0.2, 0.4);
+        assert.deepEqual(r.seen().frame.parts.find((/** @type {any} */ part) => part.id === "px1").rgb.slice(9), [30, 0, 0]);
+        r.tap("btn4", 0.2, 0.4);
+      },
+    ],
+  },
+  lights: {
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.3);
+        r.mode("gaming");
+        r.go(0.3);
+        r.mode("coding");
+        r.go(0.3);
+        assert.equal(r.state.reached, 0);
+        r.code(lightsWith({}));
+        r.go(0.3);
+        for (const mode of ["bedtime", "guest", "gaming", "away", "normal", "coding"]) {
+          r.mode(mode);
+          r.go(0.3);
+          assert.equal(r.state.text.trim().split("\r\n").pop(), `mode ${mode}`);
+        }
+      },
+      (r) => {
+        r.mode("normal");
+        r.go(0.4);
+        assert.equal(r.state.reached, 1);
+        r.edit([{ op: "set", id: "usb1", value: 2 }]);
+        r.go(0.4);
+      },
+      (r) => {
+        r.mode("bedtime");
+        r.go(0.4);
+        assert.equal(r.state.reached, 2);
+        r.code(lightsWith({ bedtime: "(40, 12, 0)" }));
+        r.go(0.4);
+        assert.equal(r.state.reached, 2);
+        r.mode("bedtime");
+        r.go(0.4);
+      },
+      (r) => {
+        r.mode("away");
+        r.go(0.4);
+        assert.equal(r.state.reached, 3);
+        r.code(lightsWith({ bedtime: "(40, 12, 0)", away: "(0, 0, 0)" }));
+        r.go(0.4);
+        r.mode("away");
+        r.go(0.4);
+      },
+      (r) => {
+        r.mode("gaming");
+        r.go(1.5);
+        r.mode("away");
+        r.go(0.8);
+        assert.equal(r.state.reached, 4);
+        r.code(lightsWith({ bedtime: "(40, 12, 0)", away: "(0, 0, 0)", chase: true }));
+        r.go(0.3);
+        r.mode("gaming");
+        r.go(1.5);
+        r.mode("away");
+        r.go(0.8);
+      },
+    ],
+  },
+  glove: {
+    extra: { drift: true },
+    steps: [
+      (r) => {
+        r.play();
+        r.go(0.5);
+        assert.equal(r.state.reached, 0);
+        assert.doesNotMatch(r.state.text, /found \[104\]/);
+        r.edit([{ op: "connect", from: "a25", to: "a6" }]);
+        r.play();
+        r.go(0.5);
+        assert.match(r.state.text, /found \[104\]\r\nacc 0\.0 0\.0 0\.0/);
+        assert.equal(r.state.reached, 0);
+        r.code(r.circuit.code.replace('print("found", bus.scan())', 'print("found", bus.scan())\nbus.writeto_mem(ADDR, 0x6B, b"\\x00")'));
+        r.go(0.5);
+      },
+      (r) => {
+        r.motion({ ay: sin(25), az: cos(25) });
+        r.go(0.8);
+        assert.equal(r.state.reached, 1);
+        r.code(gloveTilt);
+        r.go(1);
+      },
+      (r) => {
+        r.go(0.5);
+        assert.equal(r.state.reached, 2);
+        r.code(gloveSmooth);
+        r.go(0.4);
+        for (let angle = 4; angle <= 20; angle += 4) {
+          r.motion({ gx: 40, ay: sin(angle), az: cos(angle) });
+          r.go(0.1);
+        }
+        r.motion({ ay: sin(20), az: cos(20) });
+        r.go(0.4);
+      },
+      (r) => {
+        r.motion({});
+        r.code(course.lessonById("glove").guide.code);
+        r.go(1.2);
+        assert.equal(r.state.reached, 3);
+        r.motion({ gz: -30 });
+        r.go(0.5);
+        r.motion({ gz: 30 });
+        r.go(0.5);
+        r.motion({ gx: -24, ay: sin(-6), az: cos(-6) });
+        r.go(0.5);
+        r.motion({ ay: sin(-12), az: cos(-12) });
+        r.go(0.5);
+        r.motion({});
+        r.go(1.5);
+      },
+      (r) => {
+        r.tap("btn1", 0.15, 0.3);
+        assert.equal(r.state.reached, 4);
+        r.tap("btn1", 0.6, 0.3);
+      },
+      (r) => {
+        r.motion({ gx: 400 });
+        r.go(0.1);
+        r.motion({});
+        r.go(1.2);
+        r.motion({ gx: -400 });
+        r.go(0.1);
+        r.motion({});
+        r.go(1.2);
+        assert.equal(r.state.reached, 5);
+        r.motion({ ax: sin(50), az: cos(50) });
+        r.go(3);
+        r.motion({});
+        r.go(3);
+      },
+      (r) => {
+        r.motion({ gz: -30 });
+        r.go(0.5);
+        r.motion({});
+        r.go(0.2);
+        assert.equal(r.state.reached, 6);
+        r.motion({ az: -1 });
+        r.go(0.3);
+        r.motion({});
+        r.go(0.4);
+      },
+    ],
+  },
+};
+
+test("there are thirteen lessons, in order, each with a circuit that passes the model's own check", () => {
+  assert.equal(course.lessons.length, 13);
+  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 13 }, (_, index) => index + 1));
+  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 13);
+  for (const lesson of course.lessons) {
+    const read = model.readCircuit(JSON.parse(JSON.stringify(lesson.start)));
+    assert.deepEqual(read, { circuit: lesson.start }, lesson.id);
+    assert.equal(lesson.start.board, lesson.board);
+    assert.ok(lesson.steps.length >= 3 && lesson.steps.length <= 7, lesson.id);
+    assert.equal(new Set(lesson.steps.map((/** @type {any} */ step) => step.id)).size, lesson.steps.length);
+    assert.equal(course.lessonById(lesson.id), lesson);
+    assert.ok(solutions[lesson.id] !== undefined && solutions[lesson.id].steps.length === lesson.steps.length, lesson.id);
+  }
+  assert.equal(course.lessonById("nope"), null);
+  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13]);
+});
+
+for (const lesson of course.lessons) {
+  test(`lesson ${lesson.number} (${lesson.id}) is finished by doing it, a step at a time`, () => {
+    const idle = bench(lesson, solutions[lesson.id].extra);
+    assert.equal(course.stepNow(lesson, idle.seen(), 0), 0);
+    idle.play();
+    idle.go(1.5);
+    assert.ok(idle.state.reached <= 1, `the untouched start reached step ${idle.state.reached}`);
+    const r = bench(lesson, solutions[lesson.id].extra);
+    solutions[lesson.id].steps.forEach((act, index) => {
+      assert.equal(r.state.reached, index, `before step ${lesson.steps[index].id}`);
+      act(r);
+      assert.equal(r.state.reached, index + 1, `after step ${lesson.steps[index].id}: ${JSON.stringify(r.state.error)} ${JSON.stringify(r.state.text.slice(-300))}`);
+    });
+    assert.equal(course.stepNow(lesson, r.seen(), lesson.steps.length), lesson.steps.length);
+  });
+}
+
+test("the guides' code runs on the simulated Pico without an error", () => {
+  for (const id of ["pad", "lights", "glove"]) {
+    const lesson = course.lessonById(id);
+    const r = bench(lesson);
+    if (id === "glove") r.edit([{ op: "connect", from: "a25", to: "a6" }]);
+    r.code(lesson.guide.code);
+    r.go(2);
+    assert.equal(r.state.error, null, id);
+    assert.equal(r.state.picoRunning, true, id);
+    if (id === "lights") {
+      r.mode("gaming");
+      r.go(0.5);
+      r.line("mode party\n");
+      r.go(0.1);
+      r.mode("bedtime");
+      r.go(0.3);
+      assert.deepEqual(r.state.text.trim().split("\r\n"), ["mode normal", "mode gaming", "mode bedtime"]);
+      assert.deepEqual([...r.state.strips[0].pixels.slice(0, 6)], [40, 12, 0, 40, 12, 0]);
+    }
+    assert.ok(lesson.guide.code.length <= model.limits.codeChars);
+    for (const list of [lesson.guide.parts, lesson.guide.wiring, lesson.guide.meter, lesson.guide.checks, lesson.guide.setup, lesson.guide.trouble, lesson.guide.notCovered, lesson.guide.safety, lesson.guide.unconfirmed]) assert.ok(list.length >= 3, id);
+    assert.ok(lesson.guide.setup.some((/** @type {string} */ line) => line.includes("v1.29.0") && line.includes("RPI_PICO")), id);
+    assert.ok(lesson.guide.setup.some((/** @type {string} */ line) => line.includes("BOOTSEL")), id);
+  }
+  const lights = course.lessonById("lights");
+  const reader = (/** @type {string} */ code) => code.slice(code.indexOf("listen = select.poll()"), code.indexOf("def ", code.indexOf("def read_mode")  + 1));
+  assert.ok(reader(lightsWith({})).includes("sys.stdin.read(1)"));
+  assert.equal(reader(lights.guide.code), reader(lightsWith({})));
+  assert.equal(lights.start.parts.some((/** @type {any} */ part) => part.kind === "pot"), false);
+});
+
+test("wand, pad and mode lines are read strictly", () => {
+  assert.deepEqual(course.parseWandLine("move 0.12 -0.40"), { kind: "move", x: 0.12, y: -0.4 });
+  assert.deepEqual(course.parseWandLine("move -0.00 1\r"), { kind: "move", x: 0, y: 1 });
+  assert.deepEqual(course.parseWandLine("gesture tap"), { kind: "gesture", name: "tap" });
+  for (const name of course.gestureNames) assert.deepEqual(course.parseWandLine(`gesture ${name}`), { kind: "gesture", name });
+  for (const bad of ["", "move 1.2 0", "move 0.5", "move a b", "move 0.5 0.5 0.5", "gesture swipe", "gesture", "centre", "moves 0 0", "move 1e0 0", "move 0.1234 0"]) assert.equal(course.parseWandLine(bad), null, bad);
+  assert.deepEqual(course.parsePadLine("key 3 down"), { kind: "key", key: 3, down: true });
+  assert.deepEqual(course.parsePadLine("key 1 up"), { kind: "key", key: 1, down: false });
+  assert.deepEqual(course.parsePadLine("mute on"), { kind: "mute", on: true });
+  assert.deepEqual(course.parsePadLine("mute off"), { kind: "mute", on: false });
+  for (const bad of ["key 0 down", "key 3", "mute", "key 12 down", "muted on"]) assert.equal(course.parsePadLine(bad), null, bad);
+  assert.equal(course.parseModeLine("mode gaming"), "gaming");
+  assert.equal(course.parseModeLine("mode party"), null);
+  assert.equal(course.modeLine("normal"), "mode normal\n");
+  assert.equal(course.modeLine("guest"), "mode guest\n");
+  assert.equal(course.modeLine("party"), null);
+  for (const mode of course.hubModes) assert.equal(course.parseModeLine(String(course.modeLine(mode))), mode);
+});
+
+test("events come from what changed between two frames", () => {
+  const frame = (/** @type {number} */ time, /** @type {any[]} */ parts, /** @type {any[]} */ faults = []) => ({ time, solved: true, words: null, parts, wires: [], legs: [], strips: {}, faults, pins: [] });
+  const lit = { id: "led1", volts: 2, amps: 0.01, watts: 0.02, state: "lit" };
+  assert.deepEqual(course.eventsBetween(null, frame(1, [lit])), [{ kind: "lit", part: "led1", at: 1 }]);
+  assert.deepEqual(course.eventsBetween(frame(1, [lit]), frame(2, [lit])), []);
+  assert.deepEqual(course.eventsBetween(frame(1, [lit]), frame(2, [{ ...lit, state: "burnt" }], [{ part: "led1", kind: "led-burnt" }])), [{ kind: "burnt", part: "led1", at: 2 }, { kind: "dark", part: "led1", at: 2 }, { kind: "fault", part: "led1", detail: "led-burnt", at: 2 }]);
+  const strip = (/** @type {number[]} */ rgb) => ({ id: "px1", volts: 5, amps: 0.01, watts: 0.05, state: "lit", rgb });
+  assert.deepEqual(course.eventsBetween(frame(1, [strip([9, 0, 0, 0, 0, 0])]), frame(2, [strip([0, 0, 0, 0, 0, 1])])), [{ kind: "dark", part: "px1", detail: "0", at: 2 }, { kind: "lit", part: "px1", detail: "1", at: 2 }]);
+  assert.deepEqual(course.eventsBetween(frame(1, [{ ...lit, id: "r1", state: "ok" }]), frame(2, [{ ...lit, id: "r1", state: "smoking" }])), [{ kind: "smoking", part: "r1", at: 2 }]);
+});
+
+test("a step moves on one at a time and never throws", () => {
+  const lesson = course.lessons[0];
+  const empty = { circuit: lesson.start, frame: null, running: false, events: [], pico: null };
+  assert.equal(course.stepNow(lesson, empty, 0), 0);
+  assert.equal(course.stepNow(lesson, empty, 99), lesson.steps.length);
+  assert.equal(course.stepNow(lesson, empty, -3), 0);
+  assert.equal(course.stepNow({ ...lesson, steps: [{ id: "x", say: "x", done: () => { throw new Error("no"); } }] }, empty, 0), 0);
+  assert.equal(course.stepNow({ ...lesson, steps: [{ id: "x", say: "x", done: () => true }, { id: "y", say: "y", done: () => true }] }, empty, 0), 1);
+});
+
+test("the words are Jarvis's: short, no school, and every source is linked in the notes", () => {
+  const banned = /!|streak|badge|points|quiz|well done|great job/i;
+  for (const lesson of course.lessons) {
+    const words = [lesson.title, lesson.about, lesson.after, ...lesson.steps.flatMap((/** @type {any} */ step) => [step.say, step.hint ?? ""])];
+    if (lesson.guide !== undefined) {
+      const guide = lesson.guide;
+      words.push(guide.title, guide.intro, ...guide.wiring, ...guide.meter, ...guide.checks, ...guide.setup, ...guide.trouble, ...guide.notCovered, ...guide.safety, ...guide.unconfirmed, ...guide.parts.flatMap((/** @type {any} */ part) => [part.what, part.note ?? ""]));
+    }
+    for (const text of words) assert.equal(banned.test(text), false, `${lesson.id}: ${text}`);
+    for (const step of lesson.steps) assert.ok(step.say.length <= 280, `${lesson.id} ${step.id} is ${step.say.length} characters`);
+    assert.ok(lesson.sources.length >= 1);
+    for (const source of lesson.sources) {
+      assert.ok(source.url.startsWith("https://"), source.url);
+      assert.ok(source.title.length > 0);
+      assert.ok(notes.includes(source.url), `${source.url} is not in docs/circuits.md`);
+    }
+  }
+  for (const text of Object.values(course.pretend)) assert.equal(banned.test(text), false);
+  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove"]);
+});
