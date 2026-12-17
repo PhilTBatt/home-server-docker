@@ -1,0 +1,121 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+
+const html = readFileSync(new URL("./circuits.html", import.meta.url), "utf8");
+const css = readFileSync(new URL("./circuits.css", import.meta.url), "utf8");
+const sheetNames = ["circuits.css", "circuits-run.css", "circuits-code.css", "circuits-sheets.css", "circuits-photo.css"];
+const sheets = new Map(sheetNames.map((name) => [name, readFileSync(new URL(`./${name}`, import.meta.url), "utf8")]));
+const hubCss = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+const entry = readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8");
+const own = ["api.ts", "geometry.ts", "owned.ts", "starters.ts", "store.ts", "words.ts", "ui/board-view.tsx", "ui/circuits-sheet.tsx", "ui/icons.tsx", "ui/inspector.tsx", "ui/needs-sheet.tsx", "ui/part-shapes.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx", "ui/tray.tsx", "run-loop.ts", "scope.ts", "code-edit.ts", "tilt.ts", "ui/beep.ts", "ui/board3d-lazy.tsx", "ui/code-panel.tsx", "ui/run-bar.tsx", "ui/run-cards.tsx", "ui/run-controller.ts", "ui/run-layer.tsx", "ui/scope-panel.tsx", "ui/tilt-box.tsx", "lesson-run.ts", "ui/lesson-strip.tsx", "ui/pretend.tsx"];
+/** @type {Map<string, string>} */
+const sources = new Map([["src/circuits.tsx", entry]]);
+for (const folder of ["./src/circuits/", "./src/circuits/ui/"]) {
+  for (const name of readdirSync(new URL(folder, import.meta.url))) {
+    if (/\.tsx?$/.test(name)) sources.set(`${folder.slice(2)}${name}`, readFileSync(new URL(`${folder}${name}`, import.meta.url), "utf8"));
+  }
+}
+/** @param {string} text */
+const rulesOf = (text) => [...text.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "").matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({ selectors: selectors.split(",").map((one) => one.trim()), body }));
+const allRules = [...sheets.values()].flatMap(rulesOf);
+const rules = [...css.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "").matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({ selectors: selectors.split(",").map((one) => one.trim()), body }));
+
+test("the page has no inline script or style, loads only the hub's own files, and has what the script looks up", () => {
+  assert.doesNotMatch(html, /<style|\sstyle=|\son[a-z]+=|javascript:/i);
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+  assert.deepEqual(scripts.map(([, attributes, body]) => [attributes.trim(), body.trim()]), [['type="module" src="dist/circuits.js"', ""]]);
+  for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) assert.doesNotMatch(url, /^(?:[a-z]+:)?\/\//i, url);
+  assert.match(html, /<link rel="stylesheet" href="style\.css">\s*<link rel="stylesheet" href="circuits\.css">/);
+  assert.match(html, /<link rel="stylesheet" href="circuits-diagram\.css">\s*<link rel="stylesheet" href="circuits-3d\.css">/);
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
+  assert.match(html, /<meta name="referrer" content="no-referrer">/);
+  assert.match(html, /<p id="cs-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh<\/p>/);
+  const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
+  assert.deepEqual(ids.sort(), ["cs-app", "cs-waiting"]);
+  for (const id of ids) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(entry, /waiting\.hidden = true/);
+});
+
+test("every class in the studio's stylesheets starts cs-, and one that sets display has a [hidden] rule", () => {
+  for (const name of sheetNames) assert.ok(html.includes(`<link rel="stylesheet" href="${name}">`), `${name} is linked`);
+  const selectors = new Set(allRules.flatMap((rule) => rule.selectors));
+  for (const selector of selectors) for (const [, name] of selector.matchAll(/\.([a-zA-Z][\w-]*)/g)) assert.match(name, /^cs-/, selector);
+  const hiddenRule = rules.find((rule) => rule.selectors.includes(".cs-waiting[hidden]"));
+  assert.match(hiddenRule?.body ?? "", /^\s*display:\s*none;\s*$/);
+  const hidden = new Set(allRules.filter((rule) => /^\s*display:\s*none(?:\s*!important)?;\s*$/.test(rule.body)).flatMap((rule) => rule.selectors));
+  let checked = 0;
+  for (const rule of allRules) {
+    if (!/(?:^|;|\s)display:\s*(?!none)[a-z-]+/.test(rule.body)) continue;
+    for (const selector of rule.selectors) {
+      const simple = /^\.(cs-[a-z0-9-]+)$/.exec(selector);
+      if (simple === null) continue;
+      checked += 1;
+      assert.ok(hidden.has(`.${simple[1]}[hidden]`), `.${simple[1]} sets display, so it needs ".${simple[1]}[hidden]" in a hidden rule`);
+    }
+  }
+  assert.ok(checked > 20);
+  for (const [name, text] of sheets) {
+    for (const [, variable] of text.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`), `${name}: ${variable} is one of the hub's variables`);
+    assert.doesNotMatch(text, /url\(|@import|expression\(/, name);
+  }
+});
+
+test("the board takes touches itself, controls can't be selected, and the page fills the screen with safe-area insets", () => {
+  /** @param {string} selector */
+  const body = (selector) => rules.find((rule) => rule.selectors.includes(selector))?.body ?? "";
+  assert.match(body(".cs-board"), /touch-action: none;/);
+  assert.match(body(".cs-board"), /user-select: none;/);
+  assert.match(body(".cs-studio"), /height: 100dvh;/);
+  assert.match(body(".cs-studio"), /env\(safe-area-inset-top, 0px\)/);
+  for (const selector of [".cs-round", ".cs-chip", ".cs-pill", ".cs-unit", ".cs-action", ".cs-swatch"]) {
+    assert.match(body(selector), /user-select: none;/, selector);
+    const least = /min-height: (\d+)px;/.exec(body(selector));
+    assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is at least 44 px tall`);
+  }
+  assert.match(css, /@media \(orientation: landscape\) and \(max-height: 540px\)/);
+});
+
+test("the studio's own code never writes HTML, makes no style elements, uses no eval, has no comments and only fetches the hub", () => {
+  for (const name of own) assert.ok(sources.has(`src/circuits/${name}`), `src/circuits/${name} is there`);
+  for (const [name, text] of sources) {
+    assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|dangerouslySetInnerHTML/, name);
+  }
+  for (const name of ["src/circuits.tsx", ...own.map((one) => `src/circuits/${one}`)]) {
+    const text = sources.get(name) ?? "";
+    assert.doesNotMatch(text, /\beval\(|new Function|createElement\("style"\)|<style|\sstyle=\{?"|WebAssembly|confirm\(|alert\(/, name);
+    assert.doesNotMatch(text, /(^|[^:"'`\\])\/\/(?!\/)|\/\*/m, `${name} has a comment`);
+    for (const [, url] of text.matchAll(/["'`](https?:\/\/[^"'`]+)/g)) assert.fail(`${name} names an outside address: ${url}`);
+  }
+  const api = sources.get("src/circuits/api.ts") ?? "";
+  assert.match(api, /credentials: "same-origin"/);
+  assert.match(api, /cache: "no-store"/);
+  for (const [, path] of api.matchAll(/["`](\/[a-z][^"`$]*)/g)) assert.match(path, /^\/api\/(circuits|parts)/, path);
+});
+
+test("every button in the studio's components is a real button with a type, and icon-only ones are named", () => {
+  for (const name of own.filter((one) => one.startsWith("ui/"))) {
+    const text = sources.get(`src/circuits/${name}`) ?? "";
+    for (const [tag] of text.matchAll(/<button\b[^>]*>/g)) assert.match(tag, /type="(button|submit)"/, `${name}: ${tag}`);
+    for (const [, attributes, inner] of text.matchAll(/<button\b([^>]*)>\s*<([A-Z][A-Za-z]*Icon)\b[^>]*\/>\s*<\/button>/g)) assert.match(attributes, /aria-label=/, `${name}: an icon-only button (${inner}) needs an aria-label`);
+  }
+  const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
+  for (const name of ["views", "bottomBar", "overlay", "decorate", "readOnly"]) assert.match(studio, new RegExp(`\\b${name}\\b`), `the ${name} extension point`);
+  for (const selector of [".cs-tab", ".cs-run-main", ".cs-key", ".cs-probe"]) {
+    const least = /min-height: (\d+)px;/.exec(rules.find((rule) => rule.selectors.includes(selector))?.body ?? "");
+    assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is at least 44 px tall`);
+  }
+  const cards = sources.get("src/circuits/ui/run-cards.tsx") ?? "";
+  assert.match(cards, /target="_blank" rel="noopener noreferrer"/);
+  const code = sources.get("src/circuits/ui/code-panel.tsx") ?? "";
+  assert.match(code, /autocapitalize="off"/);
+  assert.match(code, /autocorrect="off"/);
+  assert.match(code, /spellcheck=\{false\}/);
+  assert.match(studio, /import\("\.\/board3d-panel\.js"\)|Board3dLazy/);
+  assert.doesNotMatch(studio, /from "\.\/board3d-panel\.js"|from "\.\.\/board3d/);
+  const board = sources.get("src/circuits/ui/board-view.tsx") ?? "";
+  assert.match(board, /readOnly\?: boolean;/);
+  assert.match(board, /overlay\?: \(context: OverlayContext\) => ComponentChildren;/);
+  assert.match(board, /decorate\?: \(part: Part\) => Decoration \| null \| undefined;/);
+});
