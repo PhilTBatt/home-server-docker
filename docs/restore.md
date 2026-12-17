@@ -46,7 +46,7 @@ A monthly drill does a one-file version of this by itself and checks it the same
 1. Install Ubuntu Server, Docker and restic, with the same user name, so the paths match.
 2. Make `/etc/home-hub/` again: the folder, the password from the copy kept off the server, and `backup.env`.
 3. Restore everything to its original place, with nothing running yet: the same restore command with `--target /` and no `--include`.
-4. Reinstall the files that live outside Docker from `host/` (the Wi-Fi watchdog and the backup script and units), as CLAUDE.md describes.
+4. Reinstall the files that live outside Docker from `host/` (the Wi-Fi watchdog and the backup script and units), as `.claude/rules/server.md` describes.
 5. `docker compose up -d`, run as yourself from `~/docker` (never with `sudo`), then sign Claude Code in again. It reads the media folders from `HUB_HOME` in `~/docker/.env`, which step 3 brought back: if compose says `set HUB_HOME in .env`, add it with `echo "HUB_HOME=$HOME" >> .env`.
 
 ## The first real backup (15 Nov 2026)
