@@ -1,0 +1,180 @@
+.hn-page button[hidden] {
+  display: none;
+}
+
+.hn-status {
+  margin: 0.75rem 0 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.hn-status.is-on {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+
+.hn-message {
+  min-height: 1.5em;
+  margin: 0.6rem 0;
+  color: var(--yellow);
+}
+
+.hn-message:empty {
+  display: none;
+}
+
+.hn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 0.75rem 0;
+}
+
+.hn-pick {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 12rem;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.hn-pick select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 0.6rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.hn-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.hn-tick input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+.hn-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: #000;
+}
+
+.hn-video,
+.hn-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hn-video {
+  object-fit: fill;
+  transform: scaleX(-1);
+}
+
+.hn-video[hidden] {
+  display: none;
+}
+
+.hn-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 1.6em;
+  margin: 0.5rem 0 0;
+}
+
+.hn-state,
+.hn-stats {
+  margin: 0;
+}
+
+.hn-state {
+  font-weight: 600;
+}
+
+.hn-stats {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.hn-practice h2 {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.15rem;
+}
+
+.hn-lesson {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.hn-lesson[hidden] {
+  display: none;
+}
+
+.hn-glyph {
+  flex: 0 0 auto;
+  width: 140px;
+  height: 140px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #000;
+}
+
+.hn-lesson-words {
+  flex: 1 1 14rem;
+}
+
+.hn-lesson-words p {
+  margin: 0 0 4px;
+}
+
+.hn-step {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.hn-hint {
+  color: var(--yellow);
+}
+
+.hn-hint:empty {
+  display: none;
+}
+
+.hn-tuned {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--muted);
+}
+
+.hn-tuned:empty {
+  display: none;
+}
+
+.hn-tuned li {
+  margin: 2px 0;
+}

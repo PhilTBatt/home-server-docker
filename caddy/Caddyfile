@@ -24,6 +24,14 @@
 	header @hub_fresh Cache-Control no-cache
 }
 
+(hands_off) {
+}
+
+(hands_on) {
+	@hands path /hands.html /dist/hands-worker.js
+	header @hands Content-Security-Policy "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'"
+}
+
 http://home.home {
 	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy homepage:3000
@@ -122,6 +130,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 	handle {
 		import hub_compress_{$HUB_COMPRESS:off}
 		import hub_fresh_{$HUB_FRESH:off}
+		import hands_{$HANDS:off}
 		root * /srv/hub
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json

@@ -47,6 +47,7 @@ services:
       ADMIN_REACH: ${ADMIN_REACH:-lan}
       HUB_COMPRESS: ${HUB_COMPRESS:-off}
       HUB_FRESH: ${HUB_FRESH:-off}
+      HANDS: ${HANDS:-off}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/data:/data

@@ -39,7 +39,7 @@ check "no other site names http://hub.home" "1" "$(sites_naming 'http://hub.home
 check "no other site names https://hub.home" "1" "$(sites_naming 'https://hub.home')"
 check "no site names hub.home without a scheme" "0" "$(sites_naming 'hub.home')"
 
-check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, HUB_COMPRESS's, HUB_FRESH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HUB_COMPRESS:off}|{\$HUB_FRESH:off}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
+check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, HANDS's, HUB_COMPRESS's, HUB_FRESH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HANDS:off}|{\$HUB_COMPRESS:off}|{\$HUB_FRESH:off}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
 check "and it's named in three places only: its plain http site, that site's redirect and the hub's https site" "3" "$(grep -cF "$named" "$caddyfile")"
 check "the server's name has a plain http site of its own" "1" "$(grep -cxF "http://$named {" "$caddyfile")"
 check "no other site names it over http" "1" "$(sites_naming "http://$named")"
@@ -84,7 +84,8 @@ check "and nosniff" "1" "$(grep -cx '		X-Content-Type-Options "nosniff"' <<< "$s
 check "and refuses being shown in a frame" "1" "$(grep -cx '		X-Frame-Options "DENY"' <<< "$secure")"
 check "and sends no referrer" "1" "$(grep -cx '		Referrer-Policy "no-referrer"' <<< "$secure")"
 check "the headers are in one header block, applying to the whole site" "1" "$(grep -cx '	header {' <<< "$secure")"
-check "no policy allows inline code or eval" "0" "$(grep -cE "unsafe-inline|unsafe-eval|unsafe-hashes|'strict-dynamic'" "$caddyfile")"
+hands_line="	header @hands Content-Security-Policy \"script-src 'self'\" \"script-src 'self' 'wasm-unsafe-eval'\""
+check "no policy allows inline code or eval, apart from the one line that lets the hand page's tracker compile WebAssembly, which is still not eval" "0|1" "$(grep -E "unsafe-inline|unsafe-eval|unsafe-hashes|'strict-dynamic'" "$caddyfile" | grep -cvxF "$hands_line")|$(grep -c 'unsafe' "$caddyfile")"
 check "no policy lets the page load from anywhere but itself, apart from framing the sandbox's pages" "0" "$(grep -E '^		Content-Security-Policy' "$caddyfile" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE 'https?:|\*|data:|blob:')"
 check "the only frame the hub may hold is the sandbox's, named once" "1" "$(grep -oE 'frame-src [^;"]*' "$caddyfile" | grep -cx 'frame-src https://sandbox.home')"
 check "and no other site's policy names a frame source" "1" "$(grep -c 'frame-src' "$caddyfile")"
@@ -189,6 +190,36 @@ if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null
   check "compose, with HUB_FRESH not in the top-level .env: Caddy gets off" "off" "$(fresh '')"
   check "with it empty, the same" "off" "$(fresh $'HUB_FRESH=\n')"
   check "with it set to on, Caddy gets on" "on" "$(fresh $'HUB_FRESH=on\n')"
+  rm -rf "$try"
+fi
+hands_policy="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
+hands_services=1
+check "HANDS=off, the default, imports a snippet with nothing in it, so every page keeps the policy it has" "1|" "$(grep -cx '(hands_off) {' "$caddyfile")|$(snippet hands_off)"
+check "HANDS=on imports one that lets WebAssembly be compiled on the hand page and in its tracker's worker, those two addresses and no others, by rewriting the script rule of the policy the site already sent" "	@hands path /hands.html /dist/hands-worker.js
+$hands_line" "$(snippet hands_on)"
+check "the rule it rewrites is in the site's policy exactly once, so the rewrite gives the hub's own policy with that one word added and nothing else changed" "1|$hands_policy" "$(grep -o "script-src 'self'" <<< "$policy" | grep -c .)|$(sed "s/script-src 'self'/script-src 'self' 'wasm-unsafe-eval'/g" <<< "$policy")"
+check "that word is written once in the whole file, in that snippet, never in the site's own header" "1|0" "$(grep -c "'wasm-unsafe-eval'" "$caddyfile")|$(grep -c 'wasm' <<< "$secure")"
+check "both addresses are files the hub has: the page, and the worker the build makes from hub/src" "2" "$(ls "$hub/hands.html" "$hub/src/hands-worker.tsx" 2> /dev/null | grep -c .)"
+check "the snippet is the only place a policy is touched outside the site's header block" "2" "$(grep -c 'Content-Security-Policy' "$caddyfile")"
+check "the hub's https site imports it once, off unless HANDS is set, straight after the freshness one in the handle that serves the hub's files" "		import hands_{\$HANDS:off}|1" "$(grep -A3 -x '	handle {' <<< "$secure" | sed -n 4p)|$(grep -cF 'hands_' <<< "$secure")"
+check "and nothing else in the file imports it, so /api's replies, the API's sites, the sandbox and the admin pages keep their own headers" "1|0" "$(grep -cE '^[[:space:]]*import hands_' "$caddyfile")|$(grep -A2 -x '	handle_path /api/\* {' <<< "$secure" | grep -c 'hands_')"
+check "no handle names the hand page, which the lab's rehearsal would read as a hidden file" "0" "$(grep -cE '^[[:space:]]*handle(_path)? /(hands|dist)' "$caddyfile")"
+for value in off on; do
+  check "with HANDS=$value, the import names a snippet the file has" "1" "$(grep -cx "($(sed -n 's/^[[:space:]]*import hands_{\$HANDS:off}$/hands_/p' "$caddyfile")$value) {" "$caddyfile")"
+done
+check "Caddy gets HANDS from the top-level .env, off unless it's set" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } $0 == "      HANDS: ${HANDS:-off}" { print name }' "$repo/docker-compose.yaml" | grep -x 'caddy')"
+check "and no other service is given it" "$hands_services|$hands_services" "$(grep -cxF '      HANDS: ${HANDS:-off}' "$repo/docker-compose.yaml")|$(grep -c 'HANDS' "$repo/docker-compose.yaml")"
+if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
+  try=$(mktemp -d)
+  cp -r "$repo/docker-compose.yaml" "$repo/compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  hands() {
+    printf 'HUB_HOME=/srv/someone\n%s' "$1" > "$try/.env"
+    (cd "$try" && env -u HUB_HOME -u HANDS docker compose config --format json 2> /dev/null) | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["environment"].get("HANDS"))'
+  }
+  check "compose, with HANDS not in the top-level .env: Caddy gets off" "off" "$(hands '')"
+  check "with it empty, the same" "off" "$(hands $'HANDS=\n')"
+  check "with it set to on, Caddy gets on" "on" "$(hands $'HANDS=on\n')"
   rm -rf "$try"
 fi
 check "and the map's own folder isn't hidden, so the file and its fonts are served" "0" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cE ' map( |$)| tiles( |$)| fonts( |$)')"

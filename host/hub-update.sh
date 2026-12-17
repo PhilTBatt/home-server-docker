@@ -56,7 +56,7 @@ if grep -q '^api/' <<< "$changed"; then steps+=("docker compose up --build --wai
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
-if grep -qx -e 'WALL_PREACT=on' -e 'ROOM_TWIN=on' api/.env 2> /dev/null && git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ ! -d hub/dist ]; }; then steps+=("bash host/hub-build.sh"); fi
+if { grep -qx -e 'WALL_PREACT=on' -e 'ROOM_TWIN=on' api/.env 2> /dev/null || grep -qx 'HANDS=on' .env 2> /dev/null; } && git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ ! -d hub/dist ]; }; then steps+=("bash host/hub-build.sh"); fi
 installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-' | grep -v '\.test\.')
 added=$(git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A "$before" "$after") || unlisted "the added files"
 ignored=()

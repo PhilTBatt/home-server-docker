@@ -101,6 +101,6 @@ test("the build puts MapLibre in a chunk of its own that no page imports up fron
   const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
   const copy = `cp node_modules/maplibre-gl/dist/${mapWorkerFile} node_modules/maplibre-gl/dist/${mapCssFile} dist/`;
   assert.ok(pkg.scripts.build.endsWith(` && ${copy}`));
-  assert.ok(pkg.scripts.watch.startsWith(`${copy} && esbuild `));
+  assert.ok(pkg.scripts.watch.startsWith(`${copy} && `));
   for (const file of [mapWorkerFile, mapCssFile]) assert.ok(statSync(new URL(`./node_modules/maplibre-gl/dist/${file}`, import.meta.url)).size > 10_000, file);
 });

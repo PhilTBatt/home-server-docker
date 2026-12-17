@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#080C13">
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <title>Home Hub hand control</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="hands.css">
+    <script type="module" src="hands.js"></script>
+  </head>
+  <body class="switches-page hn-page">
+    <p><a href="/">Back to the hub</a></p>
+    <h1>Hand control</h1>
+    <p class="small">Point, pinch and grab in front of a camera to move things on the wall. The camera's pictures are worked out on this device and never leave it.</p>
+    <p id="hn-status" class="hn-status" role="status">The camera is off.</p>
+    <p id="hn-message" class="hn-message" aria-live="polite">Loading...</p>
+
+    <div id="hn-all" hidden>
+      <div class="hn-row">
+        <button id="hn-start" class="primary" type="button">Start</button>
+        <button id="hn-stop" type="button" hidden>Stop</button>
+        <label class="hn-pick" for="hn-camera">Camera
+          <select id="hn-camera" disabled>
+            <option value="">This device's usual camera</option>
+          </select>
+        </label>
+        <label class="hn-tick" for="hn-picture"><input id="hn-picture" type="checkbox"> Show the picture</label>
+      </div>
+
+      <div id="hn-stage" class="hn-stage">
+        <video id="hn-video" class="hn-video" muted playsinline hidden></video>
+        <canvas id="hn-canvas" class="hn-canvas" width="1280" height="720"></canvas>
+      </div>
+      <div class="hn-readout">
+        <p id="hn-state" class="hn-state" aria-live="polite"></p>
+        <p id="hn-stats" class="hn-stats"></p>
+      </div>
+      <p id="hn-wand" class="small" aria-live="polite"></p>
+
+      <section class="card hn-practice">
+        <h2>Practice</h2>
+        <p id="hn-practice-about" class="small">About a minute. It teaches each move by having you do it, and tunes itself to your hand and how far away you are.</p>
+        <div id="hn-lesson" class="hn-lesson" hidden>
+          <canvas id="hn-glyph" class="hn-glyph" width="280" height="280"></canvas>
+          <div class="hn-lesson-words">
+            <p id="hn-step-count" class="small"></p>
+            <p id="hn-step" class="hn-step" aria-live="polite"></p>
+            <p id="hn-hint" class="hn-hint" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="hn-row">
+          <button id="hn-practise" type="button" disabled>Start practice</button>
+          <button id="hn-skip" type="button" hidden>Skip this one</button>
+          <button id="hn-end" type="button" hidden>Stop practice</button>
+        </div>
+        <ul id="hn-tuned" class="hn-tuned"></ul>
+        <button id="hn-reset" type="button" hidden>Reset the tuning</button>
+      </section>
+    </div>
+  </body>
+</html>

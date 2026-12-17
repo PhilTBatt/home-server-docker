@@ -423,6 +423,24 @@ check "but only when it says exactly ROOM_TWIN=on" "" "$(docker_log)"
 
 fresh_repos
 with_hub off
+echo "HANDS=on" > "$work/server/.env"
+output=$(update)
+check "with HANDS on in the top-level .env and WALL_PREACT off, the hub's pages are built too, since the hand page's tracker is built" "$built_hub" "$(docker_log)"
+for setting in "HANDS=on # no" "HANDS=off" "HANDS=ON"; do
+  fresh_repos
+  with_hub off
+  printf '%s\n' "$setting" > "$work/server/.env"
+  update > /dev/null
+  check "but only when it says exactly HANDS=on, not $setting" "" "$(docker_log)"
+done
+fresh_repos
+with_hub off
+echo "HANDS=on" > "$work/server/api/.env"
+update > /dev/null
+check "and only in the top-level .env, not the API's" "" "$(docker_log)"
+
+fresh_repos
+with_hub off
 update > /dev/null
 echo "WALL_PREACT=on" > "$work/server/api/.env"
 change api/src/server.ts
