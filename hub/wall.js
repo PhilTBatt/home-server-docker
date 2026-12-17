@@ -96,6 +96,8 @@ import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voi
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
+import { server3dOn } from "./wall-server3d.js";
+import { isServer3dDrawer } from "./wall-preact.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
@@ -6209,6 +6211,16 @@ const handsControl = touching
         showZoom();
       },
     });
+if (server3dOn) {
+  handsControl?.divert((signal, now) => {
+    const map = pages.opened?.page.id === "server" ? detailsShown(detail, "server", now) : null;
+    const views = isServerMap(map) ? preactPages.viewsFor(state.picture, "wall-server3d-view") : null;
+    if (isServer3dDrawer(views) && isServerMap(map)) return views.drawServer3d(byId("s3-box"), map, signal, { now, still: () => stillNow(stillMotion.matches, state.picture), open: () => pages.opened?.page.id === "server" });
+    const loaded = preactPages.loaded("wall-server3d-view");
+    if (isServer3dDrawer(loaded)) loaded.forgetServer3d(byId("s3-box"));
+    return false;
+  });
+}
 buildRays();
 fitStage();
 carriedOn(render);

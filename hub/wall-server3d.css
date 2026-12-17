@@ -1,0 +1,142 @@
+.s3-box {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.s3-box.s3-on {
+  opacity: 1;
+}
+
+.stage.s3-shown #map-zoom {
+  transition: transform 0.12s linear, opacity 0.35s ease;
+}
+
+.stage.s3-apart #map-zoom {
+  opacity: 0;
+}
+
+.s3-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+}
+
+.s3-none {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.s3-box.s3-failed {
+  opacity: 1;
+}
+
+.s3-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 16px 13px;
+  border-left: 2px solid var(--s3-tone, var(--accent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--s3-tone, var(--accent)) 14%, #000), transparent);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  animation: s3-label-in 0.25s ease-out;
+}
+
+.s3-label.s3-left {
+  transform: translate(-100%, -50%);
+  border-left: 0;
+  border-right: 2px solid var(--s3-tone, var(--accent));
+  background: linear-gradient(270deg, color-mix(in srgb, var(--s3-tone, var(--accent)) 14%, #000), transparent);
+  align-items: flex-end;
+  text-align: right;
+}
+
+.s3-names {
+  position: absolute;
+  inset: 0;
+}
+
+.s3-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--soft);
+  white-space: nowrap;
+  text-shadow: 0 0 4px #000, 0 0 10px #000;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.s3-tag.s3-near {
+  color: #fff;
+  font-weight: 600;
+}
+
+.s3-name {
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.s3-line {
+  font-size: 16px;
+  color: var(--soft);
+}
+
+.s3-line:first-of-type {
+  color: var(--s3-tone, var(--accent));
+}
+
+.s3-tone-ok {
+  --s3-tone: #5ee3b0;
+}
+
+.s3-tone-warn {
+  --s3-tone: #f5d547;
+}
+
+.s3-tone-problem {
+  --s3-tone: #ff7a5a;
+}
+
+.s3-tone-off,
+.s3-tone-unchecked {
+  --s3-tone: #7f8da3;
+}
+
+@keyframes s3-label-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s3-box,
+  .stage.s3-shown #map-zoom {
+    transition: none;
+  }
+
+  .s3-label {
+    animation: none;
+  }
+
+  .s3-tag {
+    transition: none;
+  }
+}

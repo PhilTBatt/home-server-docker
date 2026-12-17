@@ -64,7 +64,7 @@ export function isPreactWall(picture) {
  * @returns {boolean}
  */
 export function isViewsName(name) {
-  return /^wall-[a-z]+(-[a-z]+)*-view$/.test(name);
+  return /^wall-[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*-view$/.test(name);
 }
 
 /**
@@ -478,4 +478,17 @@ export function isTrainLinesDrawer(views) {
  */
 export function isHandsDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawHands?: unknown }} */ (views).drawHands) === "function" && typeof (/** @type {{ forgetHands?: unknown }} */ (views).forgetHands) === "function";
+}
+
+/**
+ * @typedef {{ now: number, still: () => boolean, open: () => boolean }} Server3dHow
+ * @typedef {{ drawServer3d: (box: HTMLElement, map: import("./wall-map.js").ServerMap, signal: import("./wall-hands-show.js").Signal, how: Server3dHow) => boolean, forgetServer3d: (box: HTMLElement) => void }} Server3dDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is Server3dDrawer}
+ */
+export function isServer3dDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawServer3d?: unknown }} */ (views).drawServer3d) === "function" && typeof (/** @type {{ forgetServer3d?: unknown }} */ (views).forgetServer3d) === "function";
 }

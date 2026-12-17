@@ -36,6 +36,7 @@ declare module "three" {
   export class Object3D {
     position: Vector3;
     rotation: Euler;
+    scale: Vector3;
     parent: Object3D | null;
     children: Object3D[];
     userData: Record<string, unknown>;
@@ -67,6 +68,8 @@ declare module "three" {
 
   export class BufferAttribute {
     count: number;
+    needsUpdate: boolean;
+    setXYZ(index: number, x: number, y: number, z: number): this;
     getX(index: number): number;
     getY(index: number): number;
     getZ(index: number): number;
@@ -93,7 +96,7 @@ declare module "three" {
     constructor(geometry: BufferGeometry);
   }
 
-  export type MaterialOptions = { color?: ColorLike; transparent?: boolean; opacity?: number; side?: Side; depthWrite?: boolean };
+  export type MaterialOptions = { color?: ColorLike; transparent?: boolean; opacity?: number; side?: Side; depthWrite?: boolean; blending?: number };
   export class Material {
     transparent: boolean;
     opacity: number;
