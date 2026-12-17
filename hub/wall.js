@@ -95,6 +95,7 @@ import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLi
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { startTouch } from "./wall-touch-show.js";
+import { startHands } from "./wall-hands-show.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
@@ -102,6 +103,7 @@ import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, c
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
+import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
@@ -4436,6 +4438,7 @@ async function followWand(signal) {
         wand.seen = gestures.seen;
         wand.first = false;
         for (const gesture of gestures.fresh) actOn(gesture, now);
+        handsControl?.take(answer, now);
         gap = nextPollMs(before, read.view);
       }
     } catch {
@@ -6165,6 +6168,47 @@ if (touching) {
   document.body.classList.add("tw-touch");
   touchControl = startTouch({ room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor(state.picture, "wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
 }
+watchZoom(stage);
+const handsControl = touching
+  ? null
+  : startHands({
+      layer: byId("hd-layer"),
+      stage,
+      items,
+      card,
+      picture: () => state.picture,
+      views: () => preactPages.viewsFor(state.picture, "wall-hands-view"),
+      loaded: () => preactPages.loaded("wall-hands-view"),
+      still: () => stillNow(stillMotion.matches, state.picture),
+      shown: () => !pointer.hidden,
+      reached: () => pages.reached,
+      boxes: () => targets(),
+      opened: () => pages.opened?.page.id ?? null,
+      room: touchRoom,
+      privateNow: () => pages.privateNow,
+      spin: () => ({ spin: wand.spin, busy: wand.spinning !== null }),
+      zoom: () => zoomFor(zoomed, pages.opened?.page.id ?? null),
+      openItem: (key) => {
+        const item = state.picture?.items.find((one) => one.key === key);
+        const next = item === undefined ? null : openHere(item, pages.privateNow, Date.now());
+        if (next !== null) pages.opened = next;
+        render();
+      },
+      closePage: () => {
+        pages.opened = null;
+        render();
+      },
+      setSpin: (spin) => {
+        wand.spin = spin;
+        if (state.picture !== null) showOrbit(wand.orbitRing ?? state.picture, wand.orbitAway, wand.orbitAccent);
+        drawPointer(Date.now());
+      },
+      setZoom: (zoom) => {
+        const open = pages.opened?.page.id ?? null;
+        zoomed = zoom === null || open === null ? null : { page: open, zoom: zoom.zoom, x: zoom.x, y: zoom.y };
+        showZoom();
+      },
+    });
 buildRays();
 fitStage();
 carriedOn(render);

@@ -467,3 +467,15 @@ export function isTrainLinesDrawer(views) {
   const one = /** @type {{ drawTrainDiagram?: unknown, drawTrainMap?: unknown, forgetTrainLines?: unknown }} */ (views);
   return typeof views === "object" && views !== null && typeof one.drawTrainDiagram === "function" && typeof one.drawTrainMap === "function" && typeof one.forgetTrainLines === "function";
 }
+
+/**
+ * @typedef {{ drawHands: (box: HTMLElement, view: import("./wall-hands.js").HandsView) => void, forgetHands: (box: HTMLElement) => void }} HandsDrawer
+ */
+
+/**
+ * @param {unknown} views
+ * @returns {views is HandsDrawer}
+ */
+export function isHandsDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawHands?: unknown }} */ (views).drawHands) === "function" && typeof (/** @type {{ forgetHands?: unknown }} */ (views).forgetHands) === "function";
+}

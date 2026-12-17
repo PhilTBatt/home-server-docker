@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isTrainRunDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isHandsDrawer, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isTrainRunDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isPreactWall, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -323,4 +323,14 @@ test("the train explorer's page is drawn only by a file with both of its drawing
 test("the circuit's views file is used only with both of its drawing functions", () => {
   assert.equal(isCircuitDrawer({ drawCircuit: () => {}, forgetCircuit: () => {} }), true);
   for (const views of [null, {}, { drawCircuit: () => {} }, { forgetCircuit: () => {} }, { drawCircuit: "x", forgetCircuit: () => {} }, { drawNotebook: () => {}, forgetNotebook: () => {} }]) assert.equal(isCircuitDrawer(views), false);
+});
+
+test("the hands layer is drawn by Preact only from a file with both of its drawing functions, and plainly otherwise", () => {
+  assert.equal(isHandsDrawer({ drawHands: () => {}, forgetHands: () => {} }), true);
+  for (const views of [null, {}, { drawTouch: () => {}, forgetTouch: () => {} }, { drawHands: () => {} }, { forgetHands: () => {} }, { drawHands: "x", forgetHands: () => {} }]) assert.equal(isHandsDrawer(views), false);
+  assert.equal(isViewsName("wall-hands-view"), true);
+  const show = readFileSync(new URL("./wall-hands-show.js", import.meta.url), "utf8");
+  assert.match(show, /if \(isHandsDrawer\(views\)\) views\.drawHands\(options\.layer, view\);\n      else \{\n        const loaded = options\.loaded\(\);\n        if \(isHandsDrawer\(loaded\)\) loaded\.forgetHands\(options\.layer\);\n        options\.layer\.replaceChildren\(/);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /views: \(\) => preactPages\.viewsFor\(state\.picture, "wall-hands-view"\),\n      loaded: \(\) => preactPages\.loaded\("wall-hands-view"\),/);
 });

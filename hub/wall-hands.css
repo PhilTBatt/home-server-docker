@@ -1,0 +1,535 @@
+.hd-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --hd-tone: var(--accent);
+  --hd-warm: #ff9f5a;
+}
+
+body.hd-on .pointer,
+body.hd-on .trail,
+body.hd-busy .bubble {
+  opacity: 0;
+}
+
+.hd-light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --hd-spread: 1;
+  will-change: transform;
+  transition: opacity 0.2s ease;
+}
+
+body.hd-asleep .hd-light {
+  opacity: 0;
+  transition-duration: 0.4s;
+}
+
+.hd-layer.hd-paused .hd-light {
+  opacity: 0.55;
+  transition-duration: 0.3s;
+}
+
+.hd-layer.hd-lost .hd-light {
+  opacity: 0.35;
+  transition-duration: 0.35s;
+}
+
+body.hd-asleep .bubble {
+  opacity: 0;
+}
+
+.hd-light::before {
+  content: "";
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 26px 4px var(--hd-tone), inset 0 0 16px 0 var(--hd-tone);
+  opacity: 0;
+}
+
+.hd-layer.hd-waking .hd-light::before {
+  animation: hd-bloom 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) 1;
+}
+
+.hd-light::after {
+  content: "";
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px solid rgba(214, 222, 234, 0.7);
+  opacity: 0;
+}
+
+.hd-layer.hd-missing .hd-light::after {
+  animation: hd-miss 0.6s ease-out 1;
+}
+
+.hd-layer.hd-missing .hd-ring,
+.hd-layer.hd-missing .hd-core {
+  animation: hd-shake 0.42s ease-in-out 1;
+}
+
+.hd-light span {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.hd-halo {
+  left: -120px;
+  top: -120px;
+  width: 240px;
+  height: 240px;
+  opacity: 0.72;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s ease;
+}
+
+.hd-halo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hd-tone) 62%, transparent) 0%, color-mix(in srgb, var(--hd-tone) 30%, transparent) 22%, color-mix(in srgb, var(--hd-tone) 11%, transparent) 50%, color-mix(in srgb, var(--hd-tone) 3%, transparent) 78%, transparent 100%);
+  animation: hd-breathe 3.4s ease-in-out infinite;
+}
+
+.hd-ring {
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border: 2.5px solid color-mix(in srgb, var(--hd-tone) 45%, #fff);
+  opacity: 0.85;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 18px -2px var(--hd-tone);
+  transform: scale(var(--hd-spread));
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+}
+
+.hd-core {
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6), 0 0 14px 4px var(--hd-tone);
+  opacity: 1;
+  transition: transform 0.18s ease;
+}
+
+.hd-pinch .hd-halo {
+  transform: scale(0.5);
+  opacity: 0.85;
+}
+
+.hd-pinch .hd-ring {
+  transform: scale(0.4);
+  opacity: 1;
+  border-width: 4px;
+  box-shadow: 0 0 16px 1px var(--hd-tone), inset 0 0 8px var(--hd-tone);
+}
+
+.hd-pinch .hd-core {
+  transform: scale(0.7);
+}
+
+.hd-fist .hd-halo {
+  transform: scale(0.62);
+  opacity: 0.32;
+}
+
+.hd-fist .hd-ring {
+  transform: scale(0.8);
+  opacity: 0.4;
+  border-width: 2px;
+}
+
+.hd-fist .hd-core {
+  transform: scale(1.7);
+}
+
+.hd-layer.hd-paused .hd-core {
+  left: -8px;
+  top: -10px;
+  width: 16px;
+  height: 20px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff 0 6px, transparent 6px 10px, #fff 10px 16px);
+  box-shadow: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8));
+}
+
+.hd-layer.hd-paused .hd-halo::before {
+  animation-play-state: paused;
+}
+
+.hd-hold {
+  --hd-tone: var(--hd-warm);
+}
+
+.hd-hold .hd-halo {
+  transform: scale(1.3);
+  opacity: 0.6;
+}
+
+.hd-hold .hd-ring {
+  transform: scale(0.6);
+  opacity: 0.95;
+  border-width: 3px;
+  box-shadow: 0 0 18px 0 var(--hd-tone);
+}
+
+.hd-stretch .hd-halo {
+  transform: scale(calc(0.9 * var(--hd-spread)));
+  opacity: 0.45;
+}
+
+.hd-stretch .hd-ring {
+  transform: scale(calc(1.5 * var(--hd-spread)));
+  opacity: 0.85;
+  border-width: 2px;
+  border-style: dashed;
+  transition: opacity 0.18s ease;
+}
+
+.hd-held {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform, opacity;
+}
+
+.hd-dot {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--hd-warm);
+  box-shadow: 0 0 18px 2px var(--hd-warm);
+}
+
+.hd-words {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 260px;
+  white-space: nowrap;
+}
+
+.hd-words::before {
+  content: "";
+  position: absolute;
+  inset: -12px -18px;
+  border: 1.5px solid var(--hd-warm);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--hd-warm) 9%, #000);
+  box-shadow: 0 0 34px -6px var(--hd-warm), 0 18px 40px -18px #000;
+  z-index: -1;
+}
+
+.hd-side-right .hd-words {
+  left: 42px;
+  top: -24px;
+}
+
+.hd-side-left .hd-words {
+  right: 42px;
+  top: -24px;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.hd-side-top .hd-words {
+  left: 0;
+  bottom: 36px;
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+}
+
+.hd-side-bottom .hd-words {
+  left: 0;
+  top: 34px;
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+}
+
+.hd-label {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.hd-value {
+  font-family: var(--mono);
+  font-size: 28px;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.hd-note {
+  font-size: 14px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.hd-note:empty {
+  display: none;
+}
+
+.hd-note.hd-good {
+  color: #8ef0c9;
+}
+
+.hd-note.hd-bad {
+  color: var(--warm);
+}
+
+.hd-wrap {
+  position: absolute;
+  border: 2px solid var(--hd-warm);
+  border-radius: 26px;
+  box-shadow: 0 0 44px -8px var(--hd-warm), inset 0 0 36px -16px var(--hd-warm);
+  will-change: transform, opacity;
+  animation: hd-wrap-in 0.22s ease-out;
+}
+
+.hd-held-page {
+  transition: none;
+  will-change: transform, opacity;
+}
+
+.hd-held-page,
+.hd-wrap {
+  transition: scale 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.item.hd-lifted {
+  opacity: 0.2;
+}
+
+.item.hd-lifted .words {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.item.hd-near .dot {
+  transform: scale(calc(1 + var(--hd-near, 0) * 0.7));
+  transition: transform 0.2s ease-out, background 1s ease, box-shadow 0.2s ease-out;
+}
+
+body.hd-on .item .dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 26px 2px var(--dot);
+  opacity: 0;
+  transition: opacity 1s ease;
+  pointer-events: none;
+}
+
+body.hd-on .item.hd-near .dot::after {
+  opacity: var(--hd-near, 0);
+  transition: opacity 0.2s ease-out;
+}
+
+.item.hd-near .words {
+  transform: scale(calc(1 + var(--hd-near, 0) * 0.05));
+  filter: brightness(calc(1 + var(--hd-near, 0) * 0.3));
+  transition: transform 0.2s ease-out, opacity 1s ease;
+}
+
+.item.hd-near.right .words {
+  transform-origin: 0 50%;
+}
+
+.item.hd-near.left .words {
+  transform-origin: 100% 50%;
+}
+
+.item.hd-pick .dot {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 5px #000, 0 0 0 7.5px var(--accent), 0 0 22px 7px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: transform 0.2s ease-out, background 1s ease, box-shadow 0.2s ease-out;
+}
+
+.item.hd-pick .words {
+  transform: translateY(-4px) scale(1.06);
+  filter: brightness(1.45);
+  transition: transform 0.22s ease-out, filter 0.22s ease-out, opacity 1s ease;
+}
+
+body.hd-on .item.hd-pick .dot::after {
+  opacity: 0;
+}
+
+.item.hd-pick .words > :first-child {
+  color: #fff;
+}
+
+.item.hd-pick.right .words {
+  transform-origin: 0 50%;
+}
+
+.item.hd-pick.left .words {
+  transform-origin: 100% 50%;
+}
+
+.items.hd-turning .item {
+  transition: opacity 0.8s ease;
+}
+
+#map.hd-zoomed::after,
+#network.hd-zoomed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, #000 0, #000 66px, transparent 112px, transparent 612px, #000 660px, #000 100%);
+}
+
+#map.hd-zoomed > :not(#map-zoom),
+#network.hd-zoomed > :not(#nw-zoom) {
+  z-index: 2;
+}
+
+@keyframes hd-breathe {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes hd-bloom {
+  0% {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes hd-miss {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
+@keyframes hd-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20%,
+  60% {
+    translate: -7px 0;
+  }
+  40%,
+  80% {
+    translate: 7px 0;
+  }
+}
+
+@keyframes hd-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes hd-wrap-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-halo::before,
+  .hd-wrap {
+    animation: none;
+  }
+
+  .hd-halo,
+  .hd-ring,
+  .hd-core,
+  .item.hd-near .dot,
+  .item.hd-near .words,
+  body.hd-on .item .dot::after,
+  body.hd-on .item.hd-near .dot::after {
+    transition: none;
+  }
+
+  .hd-layer.hd-waking .hd-light::before,
+  .hd-layer.hd-missing .hd-light::after {
+    animation-name: hd-flash;
+  }
+
+  .hd-layer.hd-missing .hd-ring,
+  .hd-layer.hd-missing .hd-core {
+    animation: none;
+  }
+
+  .item.hd-pick .dot,
+  .item.hd-pick .words,
+  .hd-held-page,
+  .hd-wrap {
+    transition: none;
+  }
+}
+
+body.low-power .hd-halo::before {
+  background: color-mix(in srgb, var(--hd-tone) 16%, transparent);
+}
+
+body.low-power .hd-ring,
+body.low-power .hd-core,
+body.low-power .hd-dot,
+body.low-power .hd-wrap,
+body.low-power .hd-words::before {
+  box-shadow: none;
+}
+
+body.low-power .item.hd-near .words,
+body.low-power .item.hd-pick .words {
+  filter: none;
+}
