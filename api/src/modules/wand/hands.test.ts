@@ -166,9 +166,9 @@ test("HANDS is left out unless on, and on needs WALL and WAND on", () => {
   assert.equal("hands" in readConfig({ ...env, WAND: "on", HANDS: "off" }).wall, false);
   assert.equal(readConfig({ ...env, WAND: "on", HANDS: "on" }).wall.hands, true);
   assert.equal("touch" in readConfig({ ...env, WAND: "on", HANDS: "on" }).wall, false, "it doesn't switch touch on with it");
-  for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...env, WAND: "on", HANDS: value }), /HANDS \(off or on\)/, value);
-  assert.throws(() => readConfig({ ...env, HANDS: "on" }), /HANDS \(on needs WALL=on and WAND=on too\)/);
-  assert.throws(() => readConfig({ ...env, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(on needs WALL=on and WAND=on too\)/);
+  for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...env, WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
+  assert.throws(() => readConfig({ ...env, HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
+  assert.throws(() => readConfig({ ...env, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
 });
 
 test("GET /wall and the phone's features carry hands: true only with HANDS on", async () => {

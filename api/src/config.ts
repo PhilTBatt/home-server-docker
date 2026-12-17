@@ -595,8 +595,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wall.games === true && !features.wall) notAllowed.push("WALL_GAMES (on needs WALL=on too)");
   if (readChoice("WALL_TOUCH", ["off", "on"] as const, false) === "on") wall.touch = true;
   if (wall.touch === true && !(features.wall && wall.wand)) notAllowed.push("WALL_TOUCH (on needs WALL=on and WAND=on too)");
-  if (readChoice("HANDS", ["off", "on"] as const, false) === "on") wall.hands = true;
-  if (wall.hands === true && !(features.wall && wall.wand)) notAllowed.push("HANDS (on needs WALL=on and WAND=on too)");
+  const handsText = read("HANDS", false);
+  picked.HANDS = handsText === "on" ? "on" : "off";
+  if (handsText !== "" && handsText !== "off" && handsText !== "on") notAllowed.push("HANDS (in the top-level .env: off or on)");
+  if (handsText === "on") wall.hands = true;
+  if (wall.hands === true && !(features.wall && wall.wand)) notAllowed.push("HANDS (in the top-level .env: on needs WALL=on and WAND=on in api/.env too)");
   if (readChoice("MUSIC_BARS", ["off", "on"] as const, false) === "on") wall.musicBars = true;
   if (wall.musicBars === true && !(features.wall && wall.music)) notAllowed.push("MUSIC_BARS (on needs WALL=on and WALL_MUSIC=on too)");
   if (readChoice("WALL_SURFACES", ["off", "on"] as const, false) === "on") wall.surfaces = true;

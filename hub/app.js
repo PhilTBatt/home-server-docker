@@ -209,6 +209,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [labNotebook]
  * @property {boolean} [wand]
  * @property {boolean} [touch]
+ * @property {boolean} [hands]
  * @property {boolean} [cast]
  * @property {boolean} [pairWindow]
  * @property {boolean} [stationBoards]
@@ -2732,6 +2733,7 @@ function showHome(features) {
   talkButton.hidden = features.talk !== true;
   wandAsk.hidden = features.talk !== true;
   byId("touch-wall").hidden = features.touch !== true;
+  byId("hands-link").hidden = features.hands !== true;
   if (features.spotify !== true) nowPlaying.hidden = true;
   const moved = levels.refresh();
   if (!counting) countShown(levels.now(), "tab");

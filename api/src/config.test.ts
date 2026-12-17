@@ -1804,9 +1804,15 @@ test("HANDS is left out unless set to on, on needs WALL and WAND on, and anythin
   assert.equal("hands" in readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "" }).wall, false, "an empty value is the same as unset");
   assert.equal("hands" in readConfig({ ...complete, WALL: "on", WAND: "on" }).wall, false);
   assert.equal(readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "on" }).wall.hands, true);
-  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: value }), /HANDS \(off or on\)/, value);
-  assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "off", HANDS: "on" }), /HANDS \(on needs WALL=on and WAND=on too\)/);
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(on needs WALL=on and WAND=on too\)/);
+  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
+  assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "off", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
+  assert.throws(() => readConfig({ ...complete, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
+});
+
+test("a bad HANDS value, or HANDS on without the wall and the wand, says the line is in the top-level .env, where it lives", () => {
+  assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: off or on)" });
+  assert.throws(() => readConfig({ ...complete, HANDS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: on needs WALL=on and WAND=on in api/.env too)" });
+  assert.doesNotThrow(() => readConfig({ ...complete, HANDS: "off" }));
 });
 
 test("PROJECTS is empty by default, takes up to 12 repos as owner/repo, and reads with its own PROJECTS_GITHUB_TOKEN, not GITHUB's", () => {
