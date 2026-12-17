@@ -1,0 +1,81 @@
+.cs-dg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground, #080c13);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.cs-dg[hidden] {
+  display: none;
+}
+
+.cs-dg-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cs-dg-svg[hidden] {
+  display: none;
+}
+
+.cs-dg-words {
+  font-family: var(--body, system-ui, sans-serif);
+  pointer-events: none;
+}
+
+.cs-dg-part {
+  transition: opacity 0.2s;
+}
+
+.cs-dg-burnt {
+  stroke: #6f7887;
+  opacity: 0.7;
+}
+
+.cs-dg-burnt .cs-dg-words {
+  fill: #6f7887;
+}
+
+.cs-dg-empty {
+  position: absolute;
+  inset: 40% 24px auto;
+  margin: 0;
+  color: var(--muted, #a9b8ca);
+  text-align: center;
+}
+
+.cs-dg-empty[hidden] {
+  display: none;
+}
+
+.cs-dg-fit {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line, #22314a);
+  border-radius: 12px;
+  background: var(--raised, #111a28);
+  color: var(--text, #e4ecf5);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cs-dg-fit[hidden] {
+  display: none;
+}
+
+.cs-dg-fit:focus-visible {
+  outline: 2px solid var(--accent, #5fd4f4);
+  outline-offset: 2px;
+}

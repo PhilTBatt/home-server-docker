@@ -1,0 +1,274 @@
+.cs-sheets-first {
+  margin-top: 6px;
+}
+
+.cs-new-row .cs-tall {
+  min-height: 52px;
+}
+
+.cs-starters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-starters li {
+  display: flex;
+  min-width: 0;
+}
+
+.cs-starter {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 11px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.cs-starter strong {
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.cs-starter-about {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.cs-starter-go {
+  margin-top: auto;
+  padding-top: 4px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cs-starter:active,
+.cs-saved-card-open:active::after {
+  background: rgba(95, 212, 244, 0.08);
+}
+
+.cs-lessons-slim {
+  min-height: 52px;
+  margin-top: 10px;
+  padding: 8px 12px;
+}
+
+.cs-saved-card {
+  position: relative;
+}
+
+.cs-saved-card-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.cs-saved-card-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+
+.cs-saved-card-open:disabled {
+  opacity: 1;
+}
+
+.cs-saved-card-open:focus-visible {
+  outline: none;
+}
+
+.cs-saved-card-open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cs-saved-card-editing .cs-saved-card-open::after {
+  content: none;
+}
+
+.cs-saved-card-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cs-saved-card-words span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.cs-saved-card-go {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--muted);
+  transform: rotate(-90deg);
+}
+
+.cs-saved-open .cs-saved-card-go {
+  color: var(--accent);
+}
+
+.cs-saved-card-acts,
+.cs-saved-card .cs-rename,
+.cs-bin-ask {
+  position: relative;
+  z-index: 1;
+}
+
+.cs-saved-card-acts .cs-pill {
+  min-width: 72px;
+}
+
+.cs-rename-field {
+  margin: 0;
+}
+
+.cs-rename-field[aria-invalid="true"] {
+  border-color: var(--warm);
+}
+
+.cs-rename-problem {
+  margin: -2px 0 0;
+  color: var(--warm);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.cs-rename .cs-rename-save:disabled {
+  border-color: var(--line);
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.cs-bin-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.cs-bin-ask p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.cs-bin-ask .cs-bin-yes {
+  color: var(--warm);
+}
+
+.cs-binned {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cs-needs-sum {
+  margin: 2px 0 4px;
+  color: var(--text);
+  font-family: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cs-needs-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.cs-needs-copy-go {
+  border-color: var(--chosen-line);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.cs-needs-copied {
+  margin: 0;
+  color: var(--mint);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.cs-needs-hand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cs-needs-hand .cs-needs-copied {
+  color: var(--muted);
+}
+
+.cs-needs-text {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.cs-need-count {
+  flex-basis: 2.8rem;
+  white-space: nowrap;
+}
+
+.cs-need-row-sure {
+  border-color: rgba(94, 227, 176, 0.35);
+}
+
+.cs-rename,
+.cs-bin-ask {
+  scroll-margin: 16px 0 28px;
+}
