@@ -39,9 +39,14 @@ test("the worker is the hub's own built file, a module, never a blob, and everyt
   const core = read("src/hands-core.ts");
   assert.match(core, /const fileset = \{ wasmLoaderPath: "", wasmBinaryPath: `\$\{options\.wasmFolder\}\/\$\{wasmBinaryName\}` \};/, "the library is handed its loader already loaded, so it never adds a script tag or calls importScripts");
   assert.match(core, /const loaded = \(await import\(loader\)\) as \{ default: unknown \};\n    scope\.ModuleFactory = loaded\.default;/);
-  assert.match(core, /baseOptions: \{ modelAssetPath: options\.modelFile, delegate \}, runningMode: "IMAGE", numHands: 2 \}/);
+  assert.match(core, /const make = async \(delegate: "GPU" \| "CPU", runningMode: "IMAGE" \| "VIDEO" = "IMAGE", numHands = 2\): Promise<HandLandmarker> => \{/);
+  assert.match(core, /baseOptions: \{ modelAssetPath: options\.modelFile, delegate \}, runningMode, numHands \}/);
+  assert.match(core, /for \(let count = 0; count < followSlots; count \+= 1\) \{\n    const one = await make\(delegate, "VIDEO", 1\)/, "a followed hand gets its own tracker that only looks again for the hand when it loses it, all made before the first frame");
+  assert.equal(core.split("await make(").length, 4, "and no tracker is made later, while hands are being followed");
+  assert.match(core, /const slot = job\.track !== null && job\.alone && job\.steady \? slotFor\(job\.track\) : null;/, "a follow tracker is used only for a hand on its own that was seen last frame; anything else goes to the finder");
   for (const name of ["src/hands-tracker.tsx", "src/hands-worker.tsx", "src/hands-core.ts"]) assert.doesNotMatch(read(name), /blob:|Blob\(|createObjectURL|data:\w|cdn|googleapis|jsdelivr|unpkg|storage\.google/i, name);
-  assert.match(core, /if \(!softwareDrawn\(rendererName\(\)\)\) \{\n    try \{\n      const quick = await make\("GPU"\);/, "the graphics chip is tried first, unless it's only pretend");
+  assert.match(core, /if \(!softwareDrawn\(rendererName\(\)\)\) \{\n    let quick: HandLandmarker \| null = null;\n    try \{\n      quick = await make\("GPU"\);/, "the graphics chip is tried first, unless it's only pretend");
+  assert.match(core, /    \} catch \{\n      hands = null;\n    \}\n    if \(hands === null\) quick\?\.close\(\);\n  \}/, "any trouble with the graphics chip falls back to the processor, and a half-made chip tracker is closed");
   assert.match(core, /const made = hands \?\? \(await make\("CPU"\)\);/, "and the processor is the fallback");
   const page = read("hands.js");
   assert.match(page, /const trackerFile = "\.\/dist\/hands-tracker\.js";/);

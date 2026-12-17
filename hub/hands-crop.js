@@ -15,14 +15,17 @@ export const tileOverlap = 1 / 3;
 export const tileShares = [1 / 2, 1 / 4];
 export const tileHands = 8;
 export const palmToHand = 2.1;
+export const knucklesToHand = 2.9;
 export const sameWithin = 0.6;
 export const heatWide = 64;
 export const heatHigh = 36;
 export const heatStep = 14;
 export const heatLeast = 2;
 export const wrist = 0;
+export const indexKnuckle = 5;
 export const middleKnuckle = 9;
 export const middleTip = 12;
+export const littleKnuckle = 17;
 
 /**
  * @param {number} value
@@ -103,7 +106,8 @@ export function spanPixels(points, picture) {
  */
 export function handPixels(points, picture) {
   const palm = Math.hypot((points[middleKnuckle][0] - points[wrist][0]) * picture.width, (points[middleKnuckle][1] - points[wrist][1]) * picture.height);
-  return Math.max(spanPixels(points, picture), palm * palmToHand);
+  const knuckles = Math.hypot((points[littleKnuckle][0] - points[indexKnuckle][0]) * picture.width, (points[littleKnuckle][1] - points[indexKnuckle][1]) * picture.height);
+  return Math.max(spanPixels(points, picture), palm * palmToHand, knuckles * knucklesToHand);
 }
 
 /**

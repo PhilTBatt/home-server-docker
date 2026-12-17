@@ -85,8 +85,11 @@ check "and refuses being shown in a frame" "1" "$(grep -cx '		X-Frame-Options "D
 check "and sends no referrer" "1" "$(grep -cx '		Referrer-Policy "no-referrer"' <<< "$secure")"
 check "the headers are in one header block, applying to the whole site" "1" "$(grep -cx '	header {' <<< "$secure")"
 hands_line="	header @hands Content-Security-Policy \"script-src 'self'\" \"script-src 'self' 'wasm-unsafe-eval'\""
+door_address="ws://127.0.0.1:8787"
+door_line="	header @hands_page Content-Security-Policy \"connect-src 'self'\" \"connect-src 'self' $door_address\""
 check "no policy allows inline code or eval, apart from the one line that lets the hand page's tracker compile WebAssembly, which is still not eval" "0|1" "$(grep -E "unsafe-inline|unsafe-eval|unsafe-hashes|'strict-dynamic'" "$caddyfile" | grep -cvxF "$hands_line")|$(grep -c 'unsafe' "$caddyfile")"
-check "no policy lets the page load from anywhere but itself, apart from framing the sandbox's pages" "0" "$(grep -E '^		Content-Security-Policy' "$caddyfile" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE 'https?:|\*|data:|blob:')"
+check "no policy lets the page load from anywhere but itself, apart from framing the sandbox's pages" "0" "$(grep -E '^		Content-Security-Policy' "$caddyfile" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE 'https?:|wss?:|\*|data:|blob:')"
+check "and no line that touches a policy anywhere in the file names another place, apart from the one that lets the hand page reach a sensor program on the same computer" "0" "$(grep 'Content-Security-Policy' "$caddyfile" | grep -vxF "$door_line" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE '[a-z]+://|wss?:|\*|data:|blob:')"
 check "the only frame the hub may hold is the sandbox's, named once" "1" "$(grep -oE 'frame-src [^;"]*' "$caddyfile" | grep -cx 'frame-src https://sandbox.home')"
 check "and no other site's policy names a frame source" "1" "$(grep -c 'frame-src' "$caddyfile")"
 
@@ -195,12 +198,19 @@ fi
 hands_policy="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
 hands_services=2
 check "HANDS=off, the default, imports a snippet with nothing in it, so every page keeps the policy it has" "1|" "$(grep -cx '(hands_off) {' "$caddyfile")|$(snippet hands_off)"
-check "HANDS=on imports one that lets WebAssembly be compiled on the hand page and in its tracker's worker, those two addresses and no others, by rewriting the script rule of the policy the site already sent" "	@hands path /hands.html /dist/hands-worker.js
-$hands_line" "$(snippet hands_on)"
+check "HANDS=on imports one that lets WebAssembly be compiled on the hand page and in its tracker's worker, those two addresses and no others, by rewriting the script rule of the policy the site already sent, and lets the hand page alone reach a sensor program on the same computer" "	@hands path /hands.html /dist/hands-worker.js
+$hands_line
+	@hands_page path /hands.html
+$door_line" "$(snippet hands_on)"
+door_policy="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self' $door_address; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
+check "the connect rule it rewrites is in the site's policy exactly once too, so the hand page gets the hub's own policy with the WebAssembly word and the sensor's address added and nothing else changed" "1|$door_policy" "$(grep -o "connect-src 'self'" <<< "$policy" | grep -c .)|$(sed -e "s/script-src 'self'/script-src 'self' 'wasm-unsafe-eval'/g" -e "s|connect-src 'self'|connect-src 'self' $door_address|g" <<< "$policy")"
+check "the sensor's address is this computer's own loopback address and one port, written once in the whole file, in that snippet, never in the site's own header" "1|1|0" "$(grep -c '127\.0\.0\.1:8787' "$caddyfile")|$(grep -c 'ws:' "$caddyfile")|$(grep -cE 'ws:|8787' <<< "$secure")"
+check "only the page is given it, never the worker or anything else: its matcher names /hands.html alone" "1|1" "$(grep -c '@hands_page' <<< "$(snippet hands_on | grep 'path')")|$(grep -cx '	@hands_page path /hands.html' "$caddyfile")"
+check "and the page's script is told the same address" "1" "$(grep -cxF "export const doorAddress = \"$door_address\";" "$hub/hands-door.js")"
 check "the rule it rewrites is in the site's policy exactly once, so the rewrite gives the hub's own policy with that one word added and nothing else changed" "1|$hands_policy" "$(grep -o "script-src 'self'" <<< "$policy" | grep -c .)|$(sed "s/script-src 'self'/script-src 'self' 'wasm-unsafe-eval'/g" <<< "$policy")"
 check "that word is written once in the whole file, in that snippet, never in the site's own header" "1|0" "$(grep -c "'wasm-unsafe-eval'" "$caddyfile")|$(grep -c 'wasm' <<< "$secure")"
 check "both addresses are files the hub has: the page, and the worker the build makes from hub/src" "2" "$(ls "$hub/hands.html" "$hub/src/hands-worker.tsx" 2> /dev/null | grep -c .)"
-check "the snippet is the only place a policy is touched outside the site's header block" "2" "$(grep -c 'Content-Security-Policy' "$caddyfile")"
+check "the snippet's two lines are the only place a policy is touched outside the site's header block" "3|2" "$(grep -c 'Content-Security-Policy' "$caddyfile")|$(snippet hands_on | grep -c 'Content-Security-Policy')"
 check "the hub's https site imports it once, off unless HANDS is set, straight after the freshness one in the handle that serves the hub's files" "		import hands_{\$HANDS:off}|1" "$(grep -A3 -x '	handle {' <<< "$secure" | sed -n 4p)|$(grep -cF 'hands_' <<< "$secure")"
 check "and nothing else in the file imports it, so /api's replies, the API's sites, the sandbox and the admin pages keep their own headers" "1|0" "$(grep -cE '^[[:space:]]*import hands_' "$caddyfile")|$(grep -A2 -x '	handle_path /api/\* {' <<< "$secure" | grep -c 'hands_')"
 check "no handle names the hand page, which the lab's rehearsal would read as a hidden file" "0" "$(grep -cE '^[[:space:]]*handle(_path)? /(hands|dist)' "$caddyfile")"

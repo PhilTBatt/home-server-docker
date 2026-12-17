@@ -3,9 +3,11 @@
 /**
  * @typedef {{ hands: number, span: number, cut: boolean }} SeenHands
  * @typedef {{ mode: string, awake: boolean, waking: number, x: number, y: number, side: "left" | "right" | null, seen: SeenHands }} EngineState
- * @typedef {{ dark: boolean, seen: SeenHands, pixels: number, sinceHandMs: number }} Looking
+ * @typedef {{ light?: number, grey?: boolean, seen: SeenHands, pixels: number, sinceHandMs: number, by?: Watcher }} Looking
+ * @typedef {"" | "tick" | "untick"} GreyAdvice
  * @typedef {{ id: string, label: string }} CameraChoice
  * @typedef {"blocked" | "missing" | "failed"} FailWhy
+ * @typedef {"camera" | "sensor" | "recording"} Watcher
  * @typedef {{ open: true, wand: boolean } | { open: false, words: string }} Opening
  */
 
@@ -23,7 +25,11 @@ export const cameraLostWords = "The camera stopped: it was unplugged, or another
 export const cameraStore = "hands-camera";
 export const pictureStore = "hands-picture";
 export const darkBelow = 40;
-export const farBelowPixels = 36;
+export const greyDarkBelow = 6;
+export const greyBelow = 2;
+export const colourAbove = 10;
+export const greyAfterMs = 3_000;
+export const farBelowPixels = 56;
 export const noHandAfterMs = 4_000;
 export const brightnessEveryMs = 1_000;
 export const sampleWide = 16;
@@ -32,6 +38,8 @@ export const wantWide = 1280;
 export const wantHigh = 720;
 export const wantRate = 30;
 export const rateWindowMs = 1_000;
+/** @type {EngineState} */
+export const restingState = Object.freeze({ mode: "asleep", awake: false, waking: 0, x: 0, y: 0, side: null, seen: Object.freeze({ hands: 0, span: 0, cut: false }) });
 
 /**
  * @param {ArrayLike<number>} pixels
@@ -48,14 +56,37 @@ export function brightnessOf(pixels) {
 }
 
 /**
+ * @param {ArrayLike<number>} pixels
+ * @returns {number}
+ */
+export function spreadOf(pixels) {
+  let sum = 0;
+  let count = 0;
+  for (let index = 0; index + 2 < pixels.length; index += 4) {
+    sum += Math.max(pixels[index], pixels[index + 1], pixels[index + 2]) - Math.min(pixels[index], pixels[index + 1], pixels[index + 2]);
+    count += 1;
+  }
+  return count === 0 ? 0 : sum / count;
+}
+
+/**
+ * @param {number} light
+ * @param {boolean} grey
+ * @returns {boolean}
+ */
+export function isDark(light, grey) {
+  return light < (grey ? greyDarkBelow : darkBelow);
+}
+
+/**
  * @param {Looking} looking
  * @returns {string}
  */
 export function problemFor(looking) {
-  if (looking.dark && looking.seen.hands === 0) return "Too dark to see your hand. Turn a light on, or face the light.";
+  if (looking.light !== undefined && isDark(looking.light, looking.grey === true) && looking.seen.hands === 0) return looking.grey === true ? "Too dark to see your hand, even for a black-and-white camera. Turn a light on." : "Too dark to see your hand. Turn a light on, or face the light.";
   if (looking.seen.hands > 0 && looking.seen.cut) return "Your hand is half out of view. Bring it back towards the middle.";
-  if (looking.seen.hands > 0 && looking.pixels > 0 && looking.pixels < farBelowPixels) return "You're too far away to see your fingers clearly. Come closer.";
-  if (looking.seen.hands === 0 && looking.sinceHandMs >= noHandAfterMs) return "No hand in view. Hold your hand up where the camera can see it.";
+  if (looking.seen.hands > 0 && looking.pixels > 0 && looking.pixels < farBelowPixels) return "You're a bit far: come closer or use a camera with a narrower view.";
+  if (looking.seen.hands === 0 && looking.sinceHandMs >= noHandAfterMs) return looking.by === "recording" ? "No hand in view: the recording has none just now." : `No hand in view. Hold your hand up where the ${looking.by ?? "camera"} can see it.`;
   return "";
 }
 
@@ -170,12 +201,12 @@ export function pickedCamera(choices, using, stored) {
  * @returns {string}
  */
 export function stateWords(state) {
-  if (state.mode === "waking") return "Waking: keep your palm up...";
-  if (state.mode === "pinch") return "Awake: pinching.";
-  if (state.mode === "grab") return "Awake: holding.";
-  if (state.mode === "stretch") return "Awake: stretching with both hands.";
-  if (state.awake) return "Awake: pointing.";
-  return "Asleep. Hold up an open palm to wake it.";
+  if (state.mode === "waking") return "Waking...";
+  if (state.mode === "pinch") return "Awake: pinching";
+  if (state.mode === "grab") return "Awake: holding";
+  if (state.mode === "stretch") return "Awake: stretching with both hands";
+  if (state.awake) return "Awake: pointing";
+  return "Asleep";
 }
 
 /**
@@ -187,6 +218,31 @@ export function statsWords(numbers) {
   const chip = numbers.delegate === "GPU" ? "graphics chip" : "processor";
   const rate = Math.round(numbers.rate);
   return `${rate} ${rate === 1 ? "frame" : "frames"} a second · ${Math.round(numbers.ms)} ms a frame · ${hand} · ${chip}${numbers.where === "page" ? ", on the page" : ""}`;
+}
+
+/**
+ * @param {number} [afterMs]
+ * @returns {{ see: (light: number, spread: number, now: number) => void, advice: (ticked: boolean, now: number) => GreyAdvice, reset: () => void }}
+ */
+export function createGreyWatch(afterMs = greyAfterMs) {
+  let greySince = Number.NaN;
+  let colourSince = Number.NaN;
+  return {
+    see(light, spread, now) {
+      const grey = spread < greyBelow && light >= greyDarkBelow;
+      greySince = grey ? (Number.isNaN(greySince) ? now : greySince) : Number.NaN;
+      colourSince = spread > colourAbove ? (Number.isNaN(colourSince) ? now : colourSince) : Number.NaN;
+    },
+    advice(ticked, now) {
+      if (!ticked && now - greySince >= afterMs) return "tick";
+      if (ticked && now - colourSince >= afterMs) return "untick";
+      return "";
+    },
+    reset() {
+      greySince = Number.NaN;
+      colourSince = Number.NaN;
+    },
+  };
 }
 
 /**
@@ -219,4 +275,151 @@ export function createRate(windowMs = rateWindowMs) {
  */
 export function eased(before, next, share = 0.2) {
   return before === 0 ? next : before + (next - before) * share;
+}
+
+/**
+ * @typedef {"problem" | "nudge" | "tip"} Tone
+ * @typedef {{ id: string, words: string, tone: Tone }} CoachLine
+ * @typedef {{ id: string, words: string, tone: Tone, rank: number, settleMs: number, capMs: number, restMs: number, graceMs?: number, restFromShown?: boolean }} CoachWant
+ * @typedef {{ ms: number, move: "grab" | "pinch", why: "unsettled" | "not-facing" }} RefusedLately
+ * @typedef {{ running: boolean, practising: boolean, problem: string, edge: boolean, slow: boolean, picture: boolean, mode: string, awake: boolean, busy: boolean, awakeMs: number, paused?: boolean, refused?: RefusedLately | null, greyAdvice?: GreyAdvice }} CoachInput
+ */
+
+export const coachWords = {
+  wake: "Hold an open palm up to wake it.",
+  waking: "Keep it still while the ring fills.",
+  idle: "Point to move the light. Pinch to open, fist to grab.",
+  holding: "Move it, then open your hand to let go.",
+  rest: "Drop your hand when you've finished: it goes back to sleep.",
+  edge: "Move a little towards the middle.",
+  slow: "This device is struggling: close other tabs and apps.",
+  slowPicture: "This device is struggling: close other tabs, or untick Show the picture.",
+  paused: "Paused: hold your palm up still to carry on.",
+  unsettledGrab: "Hold still a moment before you grab.",
+  unsettledPinch: "Hold still a moment before you pinch.",
+  facingGrab: "Turn your palm to the wall before you grab.",
+  facingPinch: "Turn your palm to the wall before you pinch.",
+  greyTick: "This camera looks black and white: tick Help with a grey camera in More options.",
+  greyUntick: "This picture has colour: untick Help with a grey camera in More options.",
+};
+export const coachGraceMs = 400;
+export const coachHoldMs = 2_000;
+export const problemSettleMs = 700;
+export const nudgeSettleMs = 800;
+export const slowSettleMs = 3_000;
+export const slowGraceMs = 1_500;
+export const tipSettleMs = 600;
+export const tipCapMs = 8_000;
+export const tipRestMs = 45_000;
+export const restAfterMs = 25_000;
+export const pausedSettleMs = 600;
+export const refusedSettleMs = 250;
+export const refusedShowMs = 2_500;
+export const refusedRestMs = 20_000;
+export const slowBelow = 7;
+export const edgeShare = 0.04;
+
+/**
+ * @param {CoachInput} input
+ * @returns {CoachWant[]}
+ */
+export function coachWants(input) {
+  /** @type {CoachWant[]} */
+  const wants = [];
+  if (!input.running) return wants;
+  if (input.greyAdvice === "tick" || input.greyAdvice === "untick") wants.push({ id: `grey:${input.greyAdvice}`, words: input.greyAdvice === "tick" ? coachWords.greyTick : coachWords.greyUntick, tone: "nudge", rank: -1, settleMs: tipSettleMs, capMs: tipCapMs, restMs: tipRestMs });
+  if (input.problem !== "") wants.push({ id: `problem:${input.problem}`, words: input.problem, tone: "problem", rank: 0, settleMs: problemSettleMs, capMs: Infinity, restMs: 0 });
+  if (input.edge) wants.push({ id: "edge", words: coachWords.edge, tone: "nudge", rank: 1, settleMs: nudgeSettleMs, capMs: Infinity, restMs: 0 });
+  if (input.paused === true) wants.push({ id: "paused", words: coachWords.paused, tone: "nudge", rank: 2, settleMs: pausedSettleMs, capMs: Infinity, restMs: 0 });
+  else if (input.refused != null && input.refused.ms < refusedShowMs) wants.push({ id: "refused", words: refusedWords(input.refused), tone: "tip", rank: 2, settleMs: refusedSettleMs, capMs: refusedShowMs, restMs: refusedRestMs, restFromShown: true });
+  if (input.slow) wants.push({ id: "slow", words: input.picture ? coachWords.slowPicture : coachWords.slow, tone: "nudge", rank: 2, settleMs: slowSettleMs, capMs: tipCapMs, restMs: tipRestMs, graceMs: slowGraceMs });
+  if (input.practising) return wants;
+  /** @type {(id: keyof typeof coachWords, capMs?: number) => void} */
+  const tip = (id, capMs = tipCapMs) => wants.push({ id, words: coachWords[id], tone: "tip", rank: 3, settleMs: tipSettleMs, capMs, restMs: tipRestMs });
+  if (input.mode === "waking") tip("waking", Infinity);
+  else if (!input.awake) tip("wake");
+  else if (input.mode === "grab") tip("holding");
+  else if (input.mode === "aim" && !input.busy) tip("idle");
+  else if (input.mode === "aim" && input.awakeMs >= restAfterMs) tip("rest");
+  return wants;
+}
+
+/**
+ * @param {RefusedLately} refused
+ * @returns {string}
+ */
+export function refusedWords(refused) {
+  if (refused.why === "not-facing") return refused.move === "pinch" ? coachWords.facingPinch : coachWords.facingGrab;
+  return refused.move === "pinch" ? coachWords.unsettledPinch : coachWords.unsettledGrab;
+}
+
+/**
+ * @returns {{ next: (input: CoachInput, now: number) => CoachLine | null, reset: () => void }}
+ */
+export function createCoach() {
+  /** @type {Map<string, { since: number, last: number }>} */
+  let seen = new Map();
+  /** @type {Map<string, number>} */
+  let resting = new Map();
+  /** @type {(CoachWant & { at: number }) | null} */
+  let shown = null;
+
+  return {
+    next(input, now) {
+      const wants = coachWants(input);
+      for (const want of wants) {
+        const before = seen.get(want.id);
+        if (before === undefined || now - before.last > (want.graceMs ?? coachGraceMs)) seen.set(want.id, { since: now, last: now });
+        else before.last = now;
+      }
+      let wanted = false;
+      if (shown !== null) {
+        const mine = seen.get(shown.id);
+        const current = shown.id;
+        wanted = shown.tone === "tip" ? wants.some((want) => want.id === current) : mine !== undefined && now - mine.last <= coachGraceMs;
+        const capped = now - shown.at >= shown.capMs;
+        if (capped && shown.restFromShown !== true) resting.set(shown.id, now + shown.restMs);
+        if (capped || (!wanted && (shown.tone !== "problem" || now - (mine?.last ?? 0) >= coachHoldMs))) shown = null;
+      }
+      const ready = wants.find((want) => now - (seen.get(want.id)?.since ?? now) >= want.settleMs && (resting.get(want.id) ?? -Infinity) <= now);
+      if (ready !== undefined && (shown === null || (ready.id !== shown.id && (ready.rank < shown.rank || (!wanted && now - shown.at >= coachHoldMs))))) {
+        shown = { ...ready, at: now };
+        if (ready.restFromShown === true) resting.set(ready.id, now + ready.restMs);
+      }
+      return shown === null ? null : { id: shown.id, words: shown.words, tone: shown.tone };
+    },
+    reset() {
+      seen = new Map();
+      resting = new Map();
+      shown = null;
+    },
+  };
+}
+
+/**
+ * @param {[number, number, number][]} points
+ * @param {number} [margin]
+ * @returns {boolean}
+ */
+export function nearEdge(points, margin = edgeShare) {
+  return points.some(([x, y]) => x < margin || x > 1 - margin || y < margin || y > 1 - margin);
+}
+
+/**
+ * @param {{ points: [number, number, number][] }[]} hands
+ * @returns {"top" | "bottom"}
+ */
+export function coachPlace(hands) {
+  if (hands.length === 0) return "bottom";
+  let low = 1;
+  let high = 0;
+  for (const hand of hands) {
+    for (const [, y] of hand.points) {
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+  }
+  if (1 - high >= 0.2) return "bottom";
+  if (low >= 0.2) return "top";
+  return low > 1 - high ? "top" : "bottom";
 }

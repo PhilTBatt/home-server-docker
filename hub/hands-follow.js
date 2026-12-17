@@ -239,6 +239,18 @@ export function createFollower(options = {}) {
 }
 
 /**
+ * @param {Point[]} points
+ * @returns {boolean}
+ */
+export function palmRight(points) {
+  const wrist = points[0];
+  const index = points[5];
+  const little = points[17];
+  if (wrist === undefined || index === undefined || little === undefined) return true;
+  return (index[0] - wrist[0]) * (little[1] - wrist[1]) - (index[1] - wrist[1]) * (little[0] - wrist[0]) < 0;
+}
+
+/**
  * @param {{ right: boolean, sure: number, points: Point[] }[]} seen
  * @param {number} t
  * @param {Picture} picture

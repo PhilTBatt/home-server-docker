@@ -1,8 +1,9 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cropFor, cropHands, cropLeast, cutOff, greyOf, handPixels, heatHigh, heatOf, heatWide, hottest, levelFor, measureHand, outSides, outSize, sameHand, spanPixels, squareAround, tileLevels, tileStarts, tilesOf, toPicture, wholeBox, wholeMost } from "./hands-crop.js";
-import { applyLevels, levelTable, needsPixels, prepareOff, prepareRecipe } from "./hands-prepare.js";
+import { cropFor, cropHands, cropLeast, cutOff, greyOf, handPixels, knucklesToHand, heatHigh, heatOf, heatWide, hottest, levelFor, measureHand, outSides, outSize, sameHand, spanPixels, squareAround, tileLevels, tileStarts, tilesOf, toPicture, wholeBox, wholeMost } from "./hands-crop.js";
+import { applyLevels, applyTint, greyLabel, greyStore, levelTable, needsPixels, prepareGrey, prepareOff, prepareRecipe, recipeFor, tintTable } from "./hands-prepare.js";
+import { readFileSync } from "node:fs";
 import { openPose } from "./hands-glyph.js";
 
 const hd = { width: 1280, height: 720 };
@@ -39,8 +40,15 @@ test("a hand's centre and size come from its points, and a fist still measures a
   const fist = handAt(400, 300, 100, hd).map((point, at) => (at === 0 || at === 9 ? point : /** @type {import("./hands-crop.js").Point} */ ([(400 + (at % 5)) / hd.width, (300 + (at % 3)) / hd.height, 0])));
   assert.ok(measureHand(fist, hd).size > 80, "the palm's length stands in when the fingers are tucked away");
   assert.ok(Math.abs(spanPixels(handAt(400, 300, 100, hd), hd) - 84) < 1, "wrist to middle fingertip, in pixels");
-  assert.ok(Math.abs(handPixels(handAt(400, 300, 100, hd), hd) - 90.3) < 1, "an open hand's size is about its span");
+  const open1 = handAt(400, 300, 100, hd);
+  const across = Math.hypot((open1[17][0] - open1[5][0]) * hd.width, (open1[17][1] - open1[5][1]) * hd.height);
+  assert.ok(Math.abs(handPixels(open1, hd) - Math.max(84, 90.3, across * knucklesToHand)) < 0.01, "an open hand's size is the most of its span, its palm's length and its knuckles' width");
+  assert.ok(handPixels(open1, hd) < 84 * 1.2, "which is about its span");
   assert.ok(handPixels(fist, hd) > 80 && spanPixels(fist, hd) < 50, "and a fist keeps its size though its span collapses");
+  const tipped = fist.map((point, at) => (at === 9 ? /** @type {import("./hands-crop.js").Point} */ ([fist[0][0], fist[0][1] - 20 / hd.height, 0]) : point));
+  const knuckles = open1.map((point, at) => (at === 5 || at === 17 ? point : tipped[at]));
+  assert.ok(handPixels(knuckles, hd) > 80, "even when the closed hand tips and its palm looks short: the knuckles keep their width");
+  assert.ok(handPixels(tipped, hd) < 50);
 });
 
 test("points found in a crop are mapped back to shares of the whole picture, depth included", () => {
@@ -137,4 +145,48 @@ test("the step that can clean up a picture before the tracker is switched off un
   const pixels = new Uint8ClampedArray([50, 100, 150, 77, 0, 255, 100, 200]);
   applyLevels(pixels, stretched);
   assert.deepEqual([...pixels], [0, 128, 255, 77, 0, 255, 128, 200], "colours change, the see-through channel doesn't");
+});
+
+test("the help for a grey camera is off unless ticked, and off leaves a colour picture exactly as it was", () => {
+  assert.equal(recipeFor(false), prepareOff);
+  assert.equal(needsPixels(recipeFor(false)), false, "off never reads the picture back at all");
+  assert.equal(recipeFor(true), prepareGrey);
+  assert.deepEqual(prepareGrey, { ...prepareOff, tint: true });
+  assert.equal(needsPixels(prepareGrey), true);
+  assert.equal(greyStore, "hands-grey");
+  const page = readFileSync(new URL("./hands.html", import.meta.url), "utf8");
+  assert.ok(page.includes(`<label id="hn-grey-row" class="hn-tick" for="hn-grey"><input id="hn-grey" type="checkbox"> ${greyLabel}</label>`), "the tick-box is on the page, unticked");
+  assert.equal(greyLabel, "Help with a grey (night-vision) camera");
+  const script = readFileSync(new URL("./hands.js", import.meta.url), "utf8");
+  assert.match(script, /greyTick\.checked = stored\(greyStore\) === "yes";/);
+  assert.match(script, /startTracker\(\{ grey: greyTick\.checked \}\)/);
+  const core = readFileSync(new URL("./src/hands-core.ts", import.meta.url), "utf8");
+  assert.match(core, /if \(needsPixels\(recipe\)\) \{/, "the picture is only read back when a recipe asks");
+  assert.match(core, /right: recipe\.tint === true \? palmRight\(points\) : hand\?\.categoryName === "Right"/, "the tracker's own left and right is kept unless the grey help is on");
+});
+
+test("the skin tint is the lab's table: 256 shades of grey, each to a warm colour by its formula", () => {
+  const table = tintTable();
+  assert.equal(table.length, 768);
+  for (let value = 0; value < 256; value += 1) {
+    const share = value / 255;
+    assert.deepEqual([table[value * 3], table[value * 3 + 1], table[value * 3 + 2]], [Math.round(255 * share ** 0.75), Math.round(255 * 0.8 * share), Math.round(255 * 0.66 * share ** 1.25)], String(value));
+  }
+  assert.deepEqual([...table.slice(0, 3)], [0, 0, 0]);
+  assert.deepEqual([...table.slice(3, 6)], [4, 1, 0]);
+  assert.deepEqual([...table.slice(64 * 3, 64 * 3 + 3)], [90, 51, 30]);
+  assert.deepEqual([...table.slice(128 * 3, 128 * 3 + 3)], [152, 102, 71]);
+  assert.deepEqual([...table.slice(255 * 3)], [255, 204, 168]);
+  for (let value = 1; value < 256; value += 1) assert.ok(table[value * 3] >= table[value * 3 - 3] && table[value * 3 + 1] >= table[value * 3 - 2] && table[value * 3 + 2] >= table[value * 3 - 1], "brighter grey never comes out darker");
+});
+
+test("the tint goes by each dot's brightness and leaves the see-through channel alone", () => {
+  const table = tintTable();
+  const pixels = new Uint8ClampedArray([128, 128, 128, 77, 0, 0, 0, 255, 255, 255, 255, 9, 255, 0, 0, 255, 0, 255, 0, 255]);
+  applyTint(pixels, table);
+  assert.deepEqual([...pixels.slice(0, 4)], [152, 102, 71, 77]);
+  assert.deepEqual([...pixels.slice(4, 8)], [0, 0, 0, 255]);
+  assert.deepEqual([...pixels.slice(8, 12)], [255, 204, 168, 9]);
+  assert.deepEqual([...pixels.slice(12, 16)], [...table.slice(76 * 3, 76 * 3 + 3), 255], "pure red is as bright as grey 76");
+  assert.deepEqual([...pixels.slice(16, 20)], [...table.slice(150 * 3, 150 * 3 + 3), 255], "pure green is as bright as grey 150");
 });

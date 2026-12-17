@@ -5,7 +5,10 @@
  * @typedef {{ side: "left" | "right", sure: number, points: Point[] }} Hand
  * @typedef {import("./hands-page.js").EngineState} EngineState
  * @typedef {{ line: string, glow: string, point: string }} Ink
- * @typedef {{ hands: Hand[], state: EngineState, picture: boolean }} Scene
+ * @typedef {{ hands: Hand[], state: EngineState, picture: boolean, spot?: boolean }} Scene
+ * @typedef {import("./hands-glyph.js").Cue} Cue
+ * @typedef {{ x: number, y: number }} Spot
+ * @typedef {{ state: EngineState, trail: Spot[], flash: number }} WallView
  * @typedef {{ fillStyle: string | CanvasGradient | CanvasPattern, strokeStyle: string | CanvasGradient | CanvasPattern, lineWidth: number, lineCap: string, shadowBlur: number, shadowColor: string, globalAlpha: number, clearRect: (x: number, y: number, w: number, h: number) => void, fillRect: (x: number, y: number, w: number, h: number) => void, beginPath: () => void, moveTo: (x: number, y: number) => void, lineTo: (x: number, y: number) => void, arc: (x: number, y: number, r: number, from: number, to: number) => void, stroke: () => void, fill: () => void }} Pen
  */
 
@@ -36,6 +39,18 @@ export const lineShare = 0.006;
 export const glowShare = 0.03;
 export const spotShare = 0.03;
 export const ringHands = 1.1;
+export const wallRing = 0.045;
+export const wallInset = 0.07;
+export const trailMost = 14;
+export const flashMs = 600;
+export const wallGround = "#05080d";
+export const wallGrid = "rgba(95, 212, 244, 0.08)";
+/** @type {Record<string, string>} */
+export const wallWordsFor = { asleep: "asleep, nothing moves", waking: "waking up", aim: "pointing", pinch: "pinching", grab: "holding", stretch: "stretching with both hands" };
+export const pausedWallWords = "paused, the light still follows";
+export const pausedDim = 0.6;
+export const pauseBar = 0.22;
+export const pauseHigh = 0.9;
 
 /**
  * @param {Point} point
@@ -164,7 +179,7 @@ export function drawScene(pen, width, height, scene) {
     pen.stroke();
     pen.shadowBlur = 0;
   }
-  if (scene.state.awake) {
+  if (scene.state.awake && scene.spot !== false) {
     const ink = inks[scene.state.mode] ?? inks.aim;
     const spot = spotOnCanvas(scene.state.x, scene.state.y, width, height);
     const held = scene.state.mode === "pinch" || scene.state.mode === "grab";
@@ -181,4 +196,187 @@ export function drawScene(pen, width, height, scene) {
     pen.fill();
     pen.shadowBlur = 0;
   }
+}
+
+/**
+ * @param {Pen} pen
+ * @param {number} width
+ * @param {number} height
+ * @param {Cue[]} cues
+ * @param {Ink} ink
+ */
+export function drawCues(pen, width, height, cues, ink) {
+  const unit = Math.min(width, height);
+  for (const cue of cues) {
+    if (cue.kind === "arrow") {
+      const a = { x: cue.from[0] * width, y: cue.from[1] * height };
+      const b = { x: cue.to[0] * width, y: cue.to[1] * height };
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const head = unit * 0.06;
+      pen.strokeStyle = ink.glow;
+      pen.lineWidth = Math.max(2, unit * 0.014);
+      pen.lineCap = "round";
+      pen.globalAlpha = 0.85;
+      pen.beginPath();
+      pen.moveTo(a.x, a.y);
+      pen.lineTo(b.x, b.y);
+      pen.moveTo(b.x, b.y);
+      pen.lineTo(b.x - head * Math.cos(angle - 0.5), b.y - head * Math.sin(angle - 0.5));
+      pen.moveTo(b.x, b.y);
+      pen.lineTo(b.x - head * Math.cos(angle + 0.5), b.y - head * Math.sin(angle + 0.5));
+      pen.stroke();
+      pen.globalAlpha = 1;
+    } else if (cue.kind === "dots") {
+      cue.at.forEach(([x, y], at) => {
+        pen.fillStyle = at < cue.lit ? ink.glow : "rgba(169, 184, 202, 0.35)";
+        pen.beginPath();
+        pen.arc(x * width, y * height, unit * 0.035, 0, Math.PI * 2);
+        pen.fill();
+      });
+    } else {
+      const x = cue.at[0] * width;
+      const y = cue.at[1] * height;
+      pen.strokeStyle = ink.glow;
+      pen.lineWidth = Math.max(2, unit * 0.012);
+      pen.beginPath();
+      pen.arc(x, y, unit * 0.09, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, Math.max(0, cue.share)));
+      pen.stroke();
+    }
+  }
+}
+
+/**
+ * @param {EngineState} state
+ * @param {boolean} tapped
+ * @param {boolean} [paused]
+ * @returns {string}
+ */
+export function wallWords(state, tapped, paused = false) {
+  if (tapped && state.awake) return "tapped";
+  if (paused && state.awake && state.mode === "aim") return pausedWallWords;
+  return wallWordsFor[state.mode] ?? (state.awake ? wallWordsFor.aim : wallWordsFor.asleep);
+}
+
+/**
+ * @param {Spot[]} trail
+ * @param {Spot} spot
+ * @param {number} [most]
+ * @returns {Spot[]}
+ */
+export function addTrail(trail, spot, most = trailMost) {
+  const last = trail[trail.length - 1];
+  if (last !== undefined && last.x === spot.x && last.y === spot.y) return trail;
+  return [...trail, spot].slice(-most);
+}
+
+/**
+ * @param {number} x
+ * @param {number} y
+ * @param {number} width
+ * @param {number} height
+ * @returns {Spot}
+ */
+export function wallSpot(x, y, width, height) {
+  const inset = width * wallInset;
+  const spot = spotOnCanvas(x, y, width - 2 * inset, height - 2 * inset);
+  return { x: spot.x + inset, y: spot.y + inset };
+}
+
+/**
+ * @param {Pen} pen
+ * @param {number} width
+ * @param {number} height
+ * @param {WallView} view
+ */
+export function drawWall(pen, width, height, view) {
+  pen.globalAlpha = 1;
+  pen.shadowBlur = 0;
+  pen.clearRect(0, 0, width, height);
+  pen.fillStyle = wallGround;
+  pen.fillRect(0, 0, width, height);
+  pen.strokeStyle = wallGrid;
+  pen.lineWidth = 1;
+  pen.beginPath();
+  for (const share of [1 / 3, 2 / 3]) {
+    pen.moveTo(width * share, 0);
+    pen.lineTo(width * share, height);
+    pen.moveTo(0, height * share);
+    pen.lineTo(width, height * share);
+  }
+  pen.stroke();
+  const state = view.state;
+  const radius = width * wallRing;
+  if (state.mode === "asleep") return;
+  if (state.mode === "waking") {
+    const middle = wallSpot(0, 0, width, height);
+    pen.strokeStyle = inks.waking.glow;
+    pen.lineWidth = Math.max(2, width * 0.008);
+    pen.beginPath();
+    pen.arc(middle.x, middle.y, radius * 1.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, Math.max(0, state.waking)));
+    pen.stroke();
+    return;
+  }
+  const ink = inks[state.mode] ?? inks.aim;
+  view.trail.forEach((one, at) => {
+    const spot = wallSpot(one.x, one.y, width, height);
+    pen.globalAlpha = ((at + 1) / view.trail.length) * 0.35;
+    pen.fillStyle = ink.glow;
+    pen.beginPath();
+    pen.arc(spot.x, spot.y, radius * 0.25, 0, Math.PI * 2);
+    pen.fill();
+  });
+  pen.globalAlpha = 1;
+  const spot = wallSpot(state.x, state.y, width, height);
+  const tight = state.mode === "pinch" ? 0.6 : 1;
+  pen.shadowColor = ink.glow;
+  pen.shadowBlur = radius;
+  if (state.mode === "grab" || state.mode === "stretch") {
+    pen.globalAlpha = 0.3;
+    pen.fillStyle = ink.glow;
+    pen.beginPath();
+    pen.arc(spot.x, spot.y, radius * 1.5, 0, Math.PI * 2);
+    pen.fill();
+    pen.globalAlpha = 1;
+  }
+  pen.strokeStyle = ink.glow;
+  pen.lineWidth = Math.max(2, width * 0.008);
+  pen.beginPath();
+  pen.arc(spot.x, spot.y, radius * tight, 0, Math.PI * 2);
+  pen.stroke();
+  pen.fillStyle = ink.point;
+  pen.beginPath();
+  pen.arc(spot.x, spot.y, radius * (state.mode === "aim" ? 0.3 : 0.45), 0, Math.PI * 2);
+  pen.fill();
+  if (view.flash > 0 && view.flash < 1) {
+    pen.globalAlpha = 1 - view.flash;
+    pen.beginPath();
+    pen.arc(spot.x, spot.y, radius * (1 + 2.5 * view.flash), 0, Math.PI * 2);
+    pen.stroke();
+    pen.globalAlpha = 1;
+  }
+  pen.shadowBlur = 0;
+}
+
+/**
+ * @param {Pen} pen
+ * @param {number} width
+ * @param {number} height
+ * @param {EngineState} state
+ */
+export function drawPaused(pen, width, height, state) {
+  if (!state.awake || state.mode !== "aim") return;
+  const spot = wallSpot(state.x, state.y, width, height);
+  const radius = width * wallRing;
+  pen.shadowBlur = 0;
+  pen.globalAlpha = pausedDim;
+  pen.fillStyle = wallGround;
+  pen.beginPath();
+  pen.arc(spot.x, spot.y, radius * 1.8, 0, Math.PI * 2);
+  pen.fill();
+  pen.globalAlpha = 1;
+  pen.fillStyle = inks.aim.point;
+  const wide = radius * pauseBar;
+  const high = radius * pauseHigh;
+  pen.fillRect(spot.x - wide * 1.5, spot.y - high / 2, wide, high);
+  pen.fillRect(spot.x + wide * 0.5, spot.y - high / 2, wide, high);
 }

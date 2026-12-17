@@ -2,20 +2,20 @@ import type { Seen } from "../hands-follow.js";
 import type { Core, FailWhy, Tracked } from "./hands-core.js";
 
 export type ToWorker =
-  | { kind: "start"; wasmFolder: string; modelFile: string; expectHand: number }
+  | { kind: "start"; wasmFolder: string; modelFile: string; expectHand: number; grey: boolean }
   | { kind: "frame"; picture: ImageBitmap; width: number; height: number; now: number }
   | { kind: "expect"; hand: number }
+  | { kind: "grey"; on: boolean }
   | { kind: "stop" };
-export type ToPage = { kind: "ready"; delegate: "GPU" | "CPU" } | { kind: "failed"; why: FailWhy } | { kind: "hands"; now: number; hands: Seen[]; ms: number; jobs: number; following: number };
-export type Tracker = { where: "worker" | "page"; delegate: "GPU" | "CPU"; track: (video: HTMLVideoElement, now: number) => Promise<Tracked | null>; expect: (hand: number) => void; stop: () => void };
-export type TrackerOptions = { expectHand?: number };
+export type ToPage = { kind: "ready"; delegate: "GPU" | "CPU" } | { kind: "failed"; why: FailWhy } | { kind: "hands"; now: number; hands: Seen[]; ms: number; jobs: number; following: number; fresh: boolean };
+export type Tracker = { where: "worker" | "page"; delegate: "GPU" | "CPU"; paced: boolean; track: (video: HTMLVideoElement, now: number) => Promise<Tracked | null>; expect: (hand: number) => void; grey: (on: boolean) => void; stop: () => void };
+export type TrackerOptions = { expectHand?: number; grey?: boolean };
 
 export const workerFile = "hands-worker.js";
 export const wasmFolderName = "hands-wasm";
 export const modelPath = "../hands-model/hand_landmarker.task";
 export const startMostMs = 60_000;
 export const frameMostMs = 15_000;
-
 export class TrackerFailed extends Error {
   why: FailWhy;
   constructor(why: FailWhy) {
@@ -67,6 +67,7 @@ function inWorker(options: TrackerOptions): Promise<Tracker> {
         resolve({
           where: "worker",
           delegate: message.delegate,
+          paced: true,
           async track(video, now) {
             if (failed !== null) throw new TrackerFailed(failed);
             if (waiting !== null || video.videoWidth === 0) return null;
@@ -86,6 +87,10 @@ function inWorker(options: TrackerOptions): Promise<Tracker> {
             const message: ToWorker = { kind: "expect", hand };
             worker.postMessage(message);
           },
+          grey(on) {
+            const message: ToWorker = { kind: "grey", on };
+            worker.postMessage(message);
+          },
           stop() {
             const message: ToWorker = { kind: "stop" };
             worker.postMessage(message);
@@ -100,9 +105,9 @@ function inWorker(options: TrackerOptions): Promise<Tracker> {
       clearTimeout(overdue);
       const done = waiting;
       waiting = null;
-      if (done !== null) done({ hands: message.hands, ms: message.ms, jobs: message.jobs, following: message.following });
+      if (done !== null) done(message.fresh ? { hands: message.hands, ms: message.ms, jobs: message.jobs, following: message.following, fresh: true } : null);
     });
-    const start: ToWorker = { kind: "start", wasmFolder, modelFile, expectHand: options.expectHand ?? 0 };
+    const start: ToWorker = { kind: "start", wasmFolder, modelFile, expectHand: options.expectHand ?? 0, grey: options.grey === true };
     worker.postMessage(start);
   });
 }
@@ -114,19 +119,24 @@ async function onPage(options: TrackerOptions): Promise<Tracker> {
   const refused = watchPolicy(document);
   let core: Core;
   try {
-    core = await createCore({ wasmFolder, modelFile, expectHand: options.expectHand ?? 0 });
+    core = await createCore({ wasmFolder, modelFile, expectHand: options.expectHand ?? 0, grey: options.grey === true });
   } catch (error) {
     throw new TrackerFailed(whyFailed(error, await refused()));
   }
   return {
     where: "page",
     delegate: core.delegate,
+    paced: false,
     async track(video, now) {
       if (video.videoWidth === 0) return null;
-      return core.track(video, video.videoWidth, video.videoHeight, now);
+      const tracked = core.track(video, video.videoWidth, video.videoHeight, now);
+      return tracked.fresh ? tracked : null;
     },
     expect(hand) {
       core.expect(hand);
+    },
+    grey(on) {
+      core.grey(on);
     },
     stop() {
       core.close();

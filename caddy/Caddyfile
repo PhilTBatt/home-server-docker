@@ -30,6 +30,8 @@
 (hands_on) {
 	@hands path /hands.html /dist/hands-worker.js
 	header @hands Content-Security-Policy "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'"
+	@hands_page path /hands.html
+	header @hands_page Content-Security-Policy "connect-src 'self'" "connect-src 'self' ws://127.0.0.1:8787"
 }
 
 http://home.home {

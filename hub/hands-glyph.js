@@ -3,8 +3,10 @@
 /**
  * @typedef {[number, number, number]} Point
  * @typedef {[number, number][]} Pose
- * @typedef {{ pose: Pose, x: number, y: number, at: number }} Key
- * @typedef {{ hands: Point[][], mode: "asleep" | "waking" | "aim" | "pinch" | "grab" | "stretch", waking: number }} GlyphFrame
+ * @typedef {"asleep" | "waking" | "aim" | "pinch" | "grab" | "stretch"} GlyphMode
+ * @typedef {{ pose: Pose, x: number, y: number, at: number, mode?: GlyphMode }} Key
+ * @typedef {{ kind: "arrow", from: [number, number], to: [number, number] } | { kind: "dots", at: [number, number][], lit: number } | { kind: "spark", at: [number, number], share: number }} Cue
+ * @typedef {{ hands: Point[][], mode: GlyphMode, waking: number, cues: Cue[] }} GlyphFrame
  * @typedef {import("./hands-practice.js").StepId} StepId
  */
 
@@ -38,8 +40,21 @@ export const fistPose = [
 export const glyphScale = 0.6;
 export const pairScale = 0.4;
 export const glyphLoopMs = 2_400;
+export const cornerDots = /** @type {[number, number][]} */ ([[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]);
+/** @type {Record<StepId, { kind: "arrow", from: [number, number], to: [number, number], since: number, until: number }[]>} */
+export const glyphArrows = {
+  wake: [],
+  corners: [],
+  tap: [],
+  hold: [],
+  grab: [{ kind: "arrow", from: [0.3, 0.9], to: [0.72, 0.9], since: 0.2, until: 0.85 }],
+  throw: [{ kind: "arrow", from: [0.28, 0.9], to: [0.85, 0.9], since: 0.3, until: 0.8 }],
+  flick: [{ kind: "arrow", from: [0.25, 0.9], to: [0.78, 0.9], since: 0.4, until: 0.75 }],
+  stretch: [{ kind: "arrow", from: [0.42, 0.88], to: [0.08, 0.88], since: 0.2, until: 0.85 }, { kind: "arrow", from: [0.58, 0.88], to: [0.92, 0.88], since: 0.2, until: 0.85 }],
+  sleep: [{ kind: "arrow", from: [0.88, 0.2], to: [0.88, 0.75], since: 0.25, until: 0.75 }],
+};
 
-/** @type {Record<StepId, { mode: GlyphFrame["mode"], keys: Key[], mirror: boolean }>} */
+/** @type {Record<StepId, { mode: GlyphMode, keys: Key[], mirror: boolean }>} */
 export const glyphs = {
   wake: { mode: "waking", mirror: false, keys: [{ pose: openPose, x: 0.5, y: 0.5, at: 0 }, { pose: openPose, x: 0.5, y: 0.5, at: 1 }] },
   corners: {
@@ -49,12 +64,12 @@ export const glyphs = {
       { pose: openPose, x: 0.3, y: 0.32, at: 0 }, { pose: openPose, x: 0.7, y: 0.32, at: 0.25 }, { pose: openPose, x: 0.7, y: 0.68, at: 0.5 }, { pose: openPose, x: 0.3, y: 0.68, at: 0.75 }, { pose: openPose, x: 0.3, y: 0.32, at: 1 },
     ],
   },
-  tap: { mode: "pinch", mirror: false, keys: [{ pose: openPose, x: 0.5, y: 0.5, at: 0 }, { pose: openPose, x: 0.5, y: 0.5, at: 0.3 }, { pose: pinchPose, x: 0.5, y: 0.5, at: 0.45 }, { pose: openPose, x: 0.5, y: 0.5, at: 0.6 }, { pose: openPose, x: 0.5, y: 0.5, at: 1 }] },
-  hold: { mode: "pinch", mirror: false, keys: [{ pose: openPose, x: 0.5, y: 0.5, at: 0 }, { pose: pinchPose, x: 0.5, y: 0.5, at: 0.15 }, { pose: pinchPose, x: 0.5, y: 0.5, at: 0.8 }, { pose: openPose, x: 0.5, y: 0.5, at: 0.95 }, { pose: openPose, x: 0.5, y: 0.5, at: 1 }] },
-  grab: { mode: "grab", mirror: false, keys: [{ pose: openPose, x: 0.3, y: 0.5, at: 0 }, { pose: fistPose, x: 0.3, y: 0.5, at: 0.2 }, { pose: fistPose, x: 0.7, y: 0.5, at: 0.7 }, { pose: openPose, x: 0.7, y: 0.5, at: 0.85 }, { pose: openPose, x: 0.7, y: 0.5, at: 1 }] },
-  throw: { mode: "grab", mirror: false, keys: [{ pose: fistPose, x: 0.28, y: 0.5, at: 0 }, { pose: fistPose, x: 0.28, y: 0.5, at: 0.3 }, { pose: fistPose, x: 0.55, y: 0.5, at: 0.5 }, { pose: openPose, x: 0.74, y: 0.5, at: 0.62 }, { pose: openPose, x: 0.76, y: 0.5, at: 1 }] },
+  tap: { mode: "pinch", mirror: false, keys: [{ pose: openPose, x: 0.5, y: 0.5, at: 0, mode: "aim" }, { pose: openPose, x: 0.5, y: 0.5, at: 0.3, mode: "aim" }, { pose: pinchPose, x: 0.5, y: 0.5, at: 0.45 }, { pose: openPose, x: 0.5, y: 0.5, at: 0.6, mode: "aim" }, { pose: openPose, x: 0.5, y: 0.5, at: 1, mode: "aim" }] },
+  hold: { mode: "pinch", mirror: false, keys: [{ pose: openPose, x: 0.5, y: 0.5, at: 0, mode: "aim" }, { pose: pinchPose, x: 0.5, y: 0.5, at: 0.15 }, { pose: pinchPose, x: 0.5, y: 0.5, at: 0.8 }, { pose: openPose, x: 0.5, y: 0.5, at: 0.95, mode: "aim" }, { pose: openPose, x: 0.5, y: 0.5, at: 1, mode: "aim" }] },
+  grab: { mode: "grab", mirror: false, keys: [{ pose: openPose, x: 0.3, y: 0.5, at: 0, mode: "aim" }, { pose: fistPose, x: 0.3, y: 0.5, at: 0.2 }, { pose: fistPose, x: 0.7, y: 0.5, at: 0.7 }, { pose: openPose, x: 0.7, y: 0.5, at: 0.85, mode: "aim" }, { pose: openPose, x: 0.7, y: 0.5, at: 1, mode: "aim" }] },
+  throw: { mode: "grab", mirror: false, keys: [{ pose: fistPose, x: 0.28, y: 0.5, at: 0 }, { pose: fistPose, x: 0.28, y: 0.5, at: 0.3 }, { pose: fistPose, x: 0.55, y: 0.5, at: 0.5 }, { pose: openPose, x: 0.74, y: 0.5, at: 0.62, mode: "aim" }, { pose: openPose, x: 0.76, y: 0.5, at: 1, mode: "aim" }] },
   flick: { mode: "aim", mirror: false, keys: [{ pose: openPose, x: 0.3, y: 0.5, at: 0 }, { pose: openPose, x: 0.3, y: 0.5, at: 0.4 }, { pose: openPose, x: 0.72, y: 0.5, at: 0.55 }, { pose: openPose, x: 0.72, y: 0.5, at: 1 }] },
-  stretch: { mode: "stretch", mirror: true, keys: [{ pose: openPose, x: 0.36, y: 0.5, at: 0 }, { pose: pinchPose, x: 0.36, y: 0.5, at: 0.2 }, { pose: pinchPose, x: 0.2, y: 0.5, at: 0.75 }, { pose: openPose, x: 0.2, y: 0.5, at: 0.9 }, { pose: openPose, x: 0.2, y: 0.5, at: 1 }] },
+  stretch: { mode: "stretch", mirror: true, keys: [{ pose: openPose, x: 0.36, y: 0.5, at: 0, mode: "aim" }, { pose: pinchPose, x: 0.36, y: 0.5, at: 0.2 }, { pose: pinchPose, x: 0.2, y: 0.5, at: 0.75 }, { pose: openPose, x: 0.2, y: 0.5, at: 0.9, mode: "aim" }, { pose: openPose, x: 0.2, y: 0.5, at: 1, mode: "aim" }] },
   sleep: { mode: "asleep", mirror: false, keys: [{ pose: openPose, x: 0.5, y: 0.45, at: 0 }, { pose: openPose, x: 0.5, y: 0.45, at: 0.25 }, { pose: openPose, x: 0.5, y: 1.3, at: 0.7 }, { pose: openPose, x: 0.5, y: 1.3, at: 1 }] },
 };
 
@@ -106,5 +121,15 @@ export function glyphFrame(id, ms) {
   const scale = glyph.mirror ? pairScale : glyphScale;
   const hands = [placed(pose, x, y, false, scale)];
   if (glyph.mirror) hands.push(placed(pose, 1 - x, y, true, scale));
-  return { hands, mode: glyph.mode, waking: id === "wake" ? at : 0 };
+  const mode = (share < 0.5 ? before.mode : after.mode) ?? glyph.mode;
+  /** @type {Cue[]} */
+  const cues = [];
+  for (const arrow of glyphArrows[id]) if (at >= arrow.since && at <= arrow.until) cues.push({ kind: "arrow", from: arrow.from, to: arrow.to });
+  if (id === "corners") cues.push({ kind: "dots", at: cornerDots, lit: Math.min(4, Math.floor(at * 4) + 1) });
+  if ((id === "tap" || id === "hold") && mode === "pinch") {
+    const hand = hands[0];
+    const lit = id === "tap" ? 1 : Math.min(1, Math.max(0, (at - 0.15) / 0.65));
+    cues.push({ kind: "spark", at: [(hand[4][0] + hand[8][0]) / 2, (hand[4][1] + hand[8][1]) / 2], share: lit });
+  }
+  return { hands, mode, waking: id === "wake" ? at : 0, cues };
 }

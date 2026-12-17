@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-/** @type {{ guardFetch: (scope: { fetch: Function, location: { origin: string } }) => void, whyFailed: (error: unknown, refused?: boolean) => string, policyRefusal: (event: { effectiveDirective?: string, violatedDirective?: string }) => boolean, watchPolicy: (scope: { addEventListener: (type: string, listener: (event: object) => void) => void }) => () => Promise<boolean>, softwareDrawn: (renderer: string) => boolean, gpuSlowMs: number, policyWaitMs: number }} */
+/** @type {{ guardFetch: (scope: { fetch: Function, location: { origin: string } }) => void, whyFailed: (error: unknown, refused?: boolean) => string, policyRefusal: (event: { effectiveDirective?: string, violatedDirective?: string }) => boolean, watchPolicy: (scope: { addEventListener: (type: string, listener: (event: object) => void) => void }) => () => Promise<boolean>, softwareDrawn: (renderer: string) => boolean, gpuSlowMs: number, policyWaitMs: number, sameThumb: (before: Uint8Array | null, next: Uint8Array) => boolean, sameFrameMs: number, followSlots: number }} */
 const core = await import(new URL("./src/hands-core.ts", import.meta.url).href);
 
 test("the tracking library can fetch from the hub's own address and nowhere else, so its usage reports to its maker never leave", async () => {
@@ -63,4 +63,19 @@ test("a refusal is told apart by the policy's own report, which can come a momen
   heard[0]({ effectiveDirective: "script-src" });
   assert.equal(await asking, true, "a report that lands while it waits still counts");
   assert.ok(core.policyWaitMs >= 10 && core.policyWaitMs <= 200);
+});
+
+test("the same camera picture handed over twice is looked at once, so a quick machine never feeds the moves a frame that didn't change", () => {
+  const thumb = Uint8Array.from({ length: 64 * 36 }, (_, index) => index % 251);
+  assert.equal(core.sameThumb(thumb, Uint8Array.from(thumb)), true);
+  const moved = Uint8Array.from(thumb);
+  moved[1000] += 1;
+  assert.equal(core.sameThumb(thumb, moved), false, "one grey level anywhere is a new picture");
+  assert.equal(core.sameThumb(null, thumb), false, "the first picture is always new");
+  assert.equal(core.sameThumb(thumb, thumb.subarray(0, 100)), false);
+  assert.ok(core.sameFrameMs > 1000 / 60 && core.sameFrameMs < 1000 / 15, "and only within about one camera frame, so a perfectly still picture still flows");
+});
+
+test("each of the two hands it can follow has its own tracker, made at the start so nothing is built while a hand is being followed", () => {
+  assert.equal(core.followSlots, 2);
 });

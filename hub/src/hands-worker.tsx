@@ -19,7 +19,7 @@ let starting: Promise<void> | null = null;
 scope.addEventListener("message", (event) => {
   const message = event.data;
   if (message.kind === "start") {
-    starting = createCore({ wasmFolder: message.wasmFolder, modelFile: message.modelFile, expectHand: message.expectHand })
+    starting = createCore({ wasmFolder: message.wasmFolder, modelFile: message.modelFile, expectHand: message.expectHand, grey: message.grey })
       .then((made) => {
         core = made;
         scope.postMessage({ kind: "ready", delegate: made.delegate });
@@ -33,6 +33,10 @@ scope.addEventListener("message", (event) => {
     core?.expect(message.hand);
     return;
   }
+  if (message.kind === "grey") {
+    core?.grey(message.on);
+    return;
+  }
   if (message.kind === "stop") {
     core?.close();
     core = null;
@@ -41,7 +45,7 @@ scope.addEventListener("message", (event) => {
   const picture = message.picture;
   if (core === null || starting === null) {
     picture.close();
-    scope.postMessage({ kind: "hands", now: message.now, hands: [], ms: 0, jobs: 0, following: 0 });
+    scope.postMessage({ kind: "hands", now: message.now, hands: [], ms: 0, jobs: 0, following: 0, fresh: true });
     return;
   }
   try {

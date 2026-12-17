@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cropFor, tileLevels, wholeBox } from "./hands-crop.js";
-import { cameraFrame, cameraSource, createFollower, followSettings, predict, searchCount, searchCycle } from "./hands-follow.js";
+import { cameraFrame, cameraSource, createFollower, followSettings, palmRight, predict, searchCount, searchCycle } from "./hands-follow.js";
 import { openPose } from "./hands-glyph.js";
 
 const hd = { width: 1280, height: 720 };
@@ -295,4 +295,18 @@ test("a camera facing him sends his own left and right: x is flipped, the hand k
   assert.deepEqual(wild.hands[0].points[0], [-0.5, -0.5, 0], "points are kept within what the format allows");
   assert.deepEqual([wild.hands[0].sure, wild.hands[1].sure, wild.aspect], [1, 0, 0.2]);
   assert.deepEqual(cameraFrame([], 5, hd).hands, []);
+});
+
+test("with the grey help on, the side comes from the hand's shape, taking it that the palm faces the camera", () => {
+  /** @type {import("./hands-crop.js").Point[]} */
+  const right = Array.from({ length: 21 }, () => [0.5, 0.5, 0]);
+  right[0] = [0.5, 0.8, 0];
+  right[5] = [0.56, 0.6, 0];
+  right[17] = [0.44, 0.62, 0];
+  assert.equal(palmRight(right), true, "in the camera's own picture his right palm has its forefinger on the right");
+  const left = right.map(([x, y, z]) => /** @type {import("./hands-crop.js").Point} */ ([1 - x, y, z]));
+  assert.equal(palmRight(left), false);
+  const tipped = right.map(([x, y, z]) => /** @type {import("./hands-crop.js").Point} */ ([0.5 + (y - 0.5), 0.5 - (x - 0.5), z]));
+  assert.equal(palmRight(tipped), true, "turning the hand in the picture doesn't change which hand it is");
+  assert.equal(palmRight([]), true, "no points is no reason to change sides");
 });
