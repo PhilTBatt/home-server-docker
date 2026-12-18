@@ -162,3 +162,9 @@ test("tomorrow is the next London day when the clocks change", () => {
   assert.equal(whenSaid(new Date("2027-03-29T08:00:00Z"), new Date("2027-03-27T23:30:00Z")), "Monday 29 March at 09:00");
   assert.equal(whenSaid(new Date("2027-03-28T08:00:00Z"), new Date("2027-03-27T23:30:00Z")), "tomorrow at 09:00");
 });
+
+test("a switch the hub couldn't save is read as unsaved, and any other answer isn't", () => {
+  const state = { mode: "bedtime", until: null, by: "voice" };
+  assert.deepEqual(readModeState({ ...state, saved: false }), { ...state, unsaved: true });
+  assert.deepEqual(readModeState({ ...state, saved: true }), state);
+});

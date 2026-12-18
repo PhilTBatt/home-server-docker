@@ -3,7 +3,7 @@ import { after, test } from "node:test";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGuideBook, guideStepsKept, londonDayOf, noteGuides, readGuides, writeGuides } from "./guides.js";
+import { createGuideBook, guideStepsKept, londonDayOf, noteGuides, readGuides, writeGuides, guideSearchesKept } from "./guides.js";
 import { readSearches, type Search } from "./searches.js";
 
 const made: string[] = [];
@@ -91,4 +91,14 @@ test("with no file the book lives in memory only", async () => {
   const book = createGuideBook(null);
   await book.note([search("ram", 40)], day1);
   assert.deepEqual(await book.read(), { ram: [{ pence: 4000, from: "2026-11-20" }] });
+});
+
+test("a full guide book, every search with the most steps at the highest price, is read back after a restart", async () => {
+  const file = join(await folder(), "guides.json");
+  const book = createGuideBook(file);
+  const list = (pence: number) => readSearches(JSON.stringify({ searches: Array.from({ length: guideSearchesKept }, (_, i) => ({ id: `${"a".repeat(36)}-${String(i).padStart(3, "0")}`, name: `s${i}`, switch: "on", query: "example words", guidePrice: pence / 100 })) }), ["ebay"]).searches;
+  for (let day = 0; day < guideStepsKept + 2; day++) await book.note(list(9_999_999 - day), new Date(Date.UTC(2026, 10, 1 + day, 12)));
+  const kept = await book.read();
+  assert.deepEqual([Object.keys(kept).length, new Set(Object.values(kept).map((steps) => steps.length))], [guideSearchesKept, new Set([guideStepsKept])]);
+  assert.deepEqual(await createGuideBook(file).read(), kept);
 });

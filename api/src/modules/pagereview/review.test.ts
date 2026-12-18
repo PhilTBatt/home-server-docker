@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -357,4 +357,23 @@ test("the shapes the routes take are exact", () => {
   assert.deepEqual(readPileAsk({ pile: "needs work", note: "x", page: "train" }), { pile: "needs work", note: "x", page: "train" });
   assert.deepEqual(readPileAsk({ pile: "finished" }), { pile: "finished", note: undefined, page: undefined });
   for (const bad of [null, [], {}, { pile: 1 }, { pile: "finished", note: "x" }, { pile: "finished", page: "canvas" }, { pile: "finished", extra: 1 }]) assert.equal(readPileAsk(bad), null);
+});
+
+test("a damaged page review file is moved aside before the next sort, so typed notes can be got back, and one that can't be moved changes nothing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "page-review-aside-"));
+  const file = join(dir, "page-review.json");
+  const page = reviewablePages[0];
+  await writeFile(file, '{"pages":{"half');
+  const review = createPageReview({ file });
+  await review.sort(page, "needs work", "bigger text", new Date(at));
+  assert.equal(await readFile(`${file}.bad`, "utf8"), '{"pages":{"half');
+  assert.equal(readReviewFile(await readFile(file, "utf8"))?.pages[page]?.note, "bigger text");
+  await review.clear();
+  await assert.rejects(stat(`${file}.bad`), { code: "ENOENT" });
+  const stuck = join(dir, "stuck.json");
+  await writeFile(stuck, "{half");
+  await mkdir(`${stuck}.bad`);
+  await writeFile(join(`${stuck}.bad`, "in the way"), "");
+  await assert.rejects(createPageReview({ file: stuck }).sort(page, "finished", undefined, new Date(at)), { message: reviewCouldNotRead });
+  assert.equal(await readFile(stuck, "utf8"), "{half", "left as it is");
 });

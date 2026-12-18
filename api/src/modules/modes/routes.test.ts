@@ -95,3 +95,15 @@ test("a body over 1 KB is refused", async () => {
   const reply = await app.inject({ method: "POST", url: "/mode", headers: { "content-type": "application/json" }, payload: JSON.stringify({ mode: "away", by: "voice", pad: "x".repeat(1100) }) });
   assert.equal(reply.statusCode, 413);
 });
+
+test("POST /mode says saved: false when the switch couldn't be saved, and nothing extra when it was", async () => {
+  const disk = { full: true };
+  const kept = createModes({ store: { load: async () => "missing", save: async () => (disk.full ? Promise.reject(new Error("disk full")) : undefined) }, settings: { bedtimeFrom: null, bedtimeUntil: null }, topic: "t", send: async () => {} });
+  await kept.load(new Date());
+  const app = Fastify();
+  app.register(modes, { prefix: "/mode", features: allOn, modes: kept });
+  const reply = await app.inject({ method: "POST", url: "/mode", payload: { mode: "coding", by: "voice" } });
+  assert.deepEqual([reply.statusCode, reply.json().mode, reply.json().saved], [200, "coding", false]);
+  disk.full = false;
+  assert.equal("saved" in (await app.inject({ method: "POST", url: "/mode", payload: { mode: "normal", by: "voice" } })).json(), false);
+});

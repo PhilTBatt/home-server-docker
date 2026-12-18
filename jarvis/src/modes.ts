@@ -7,7 +7,7 @@ import { spanIn, wholeNumbersIn } from "./voice-more.js";
 
 export const modes = ["normal", "guest", "bedtime", "gaming", "coding", "away"] as const;
 export type Mode = (typeof modes)[number];
-export type ModeState = { mode: Mode; until: string | null; by: string };
+export type ModeState = { mode: Mode; until: string | null; by: string; unsaved?: true };
 export type Notice = "trains" | "reminder" | "session" | "achievement" | "recap" | "sound" | "bins" | "disruption";
 
 export const modePollMs = 5_000;
@@ -83,7 +83,7 @@ export function readModeState(fields: Record<string, unknown>): ModeState | null
   const until = fields.until === null || fields.until === undefined ? null : typeof fields.until === "string" && !Number.isNaN(Date.parse(fields.until)) ? fields.until : undefined;
   if (until === undefined) return null;
   const by = typeof fields.by === "string" && /^[a-z]{1,20}$/.test(fields.by) ? fields.by : "unknown";
-  return { mode, until, by };
+  return { mode, until, by, ...(fields.saved === false ? { unsaved: true as const } : {}) };
 }
 
 export type ModeHub = {
@@ -94,6 +94,8 @@ export type ModeHub = {
 
 export class ModesOff extends Error {}
 
+export const modeUnsavedNote = "the hub couldn't save the mode, so a restart of the API would forget it";
+export const modeUnsavedSay = "The hub couldn't save that, so a restart would forget it.";
 export const modesOffNote = "modes are off in the hub, so set MODES=on in api/.env and restart the hub";
 export const remindersOffForModesNote = "a timed mode switch needs the hub's reminders, so set REMINDERS=on in api/.env and restart the hub";
 

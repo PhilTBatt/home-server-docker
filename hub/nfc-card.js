@@ -53,7 +53,7 @@ export function flowHub(helpers) {
         const { status, reply } = await post("/api/mode", { mode, by: "phone" });
         if (status !== 200) return { why: whyOf(reply, status) };
         helpers.modeChanged();
-        return { ok: true };
+        return typeof reply === "object" && reply !== null && "saved" in reply && reply.saved === false ? { ok: true, unsaved: true } : { ok: true };
       } catch {
         return { why: "couldn't reach the API" };
       }

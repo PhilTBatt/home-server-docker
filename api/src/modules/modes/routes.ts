@@ -41,6 +41,6 @@ export const modes: FastifyPluginAsync<{ features: Features; modes?: Modes; now?
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
     const result = await options.modes.set(asked, at);
     if ("refused" in result) return reply.code(409).send({ error: result.refused });
-    return result.view;
+    return result.saved ? result.view : { ...result.view, saved: false };
   });
 };

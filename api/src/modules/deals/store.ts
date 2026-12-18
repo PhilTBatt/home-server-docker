@@ -162,7 +162,12 @@ export function createStore(path: string, keepSeen: boolean): Store {
         text = await readFile(path, "utf8");
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return { memory: emptyMemory(), note: null };
-        return { memory: emptyMemory(), note: "The deal watcher's state file couldn't be read, so every search started fresh." };
+        if (!keepSeen) {
+          await rm(path, { force: true }).catch(() => undefined);
+          return { memory: emptyMemory(), note: "The deal watcher's state file couldn't be read, so every search started fresh." };
+        }
+        await rename(path, `${path}.bad`).catch(() => undefined);
+        return { memory: emptyMemory(), note: "The deal watcher's state file couldn't be read, so every search started fresh. The old file was kept as state.json.bad." };
       }
       const memory = readMemory(text, keepSeen);
       if (memory !== null) return { memory, note: null };

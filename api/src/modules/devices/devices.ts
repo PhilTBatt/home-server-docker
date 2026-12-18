@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import type { NetworkPage } from "../network/network.js";
@@ -144,6 +144,8 @@ export function devicesPage(state: TrackState, names: Names, read: ScoutRead | n
   };
 }
 
+const setAside = (file: string) => rename(file, `${file}.bad`).catch(() => undefined);
+
 async function readText(file: string): Promise<string | null> {
   try {
     return await readFile(file, "utf8");
@@ -181,18 +183,25 @@ export function createDevices(options: DevicesOptions = {}): Devices {
 
   const loaded = async (): Promise<{ state: TrackState; names: Names }> => {
     if (state === null) {
-      const text = await readText(file).catch(() => {
-        log({ event: "unreadable" }, "the devices file couldn't be read, so the hub starts again");
+      const text = await readText(file).catch(async () => {
+        log({ event: "unreadable" }, "the devices file couldn't be read, so it's kept as .bad and the hub starts again");
+        await setAside(file);
         return null;
       });
       const read = text === null ? null : readState(text);
-      if (text !== null && read === null) log({ event: "bad file" }, "the devices file wasn't the right shape, so the hub starts again");
+      if (text !== null && read === null) {
+        log({ event: "bad file" }, "the devices file wasn't the right shape, so it's kept as .bad and the hub starts again");
+        await setAside(file);
+      }
       state = read ?? emptyState;
     }
     if (names === null) {
-      const text = await readText(namesFile).catch(() => null);
+      const text = await readText(namesFile).catch(() => "");
       const read = text === null ? null : readNames(text);
-      if (text !== null && read === null) log({ event: "bad names" }, "the device names file wasn't the right shape, so no names are shown");
+      if (text !== null && read === null) {
+        log({ event: "bad names" }, "the device names file couldn't be read, so it's kept as .bad and no names are shown");
+        await setAside(namesFile);
+      }
       names = read ?? {};
     }
     return { state, names };
@@ -276,6 +285,7 @@ export function createDevices(options: DevicesOptions = {}): Devices {
         const next: TrackState = { ...held, devices: held.devices.map((device) => ({ ...device, days: {} })) };
         await save(file, `${JSON.stringify(next)}\n`);
         state = next;
+        await rm(`${file}.bad`, { force: true }).catch(() => undefined);
         log({ event: "forgot history", known: next.devices.length }, "the devices' hours online were forgotten");
       });
     },

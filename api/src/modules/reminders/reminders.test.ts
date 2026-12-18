@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import type { EventSink } from "../events/feed.js";
-import { access, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, stat, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, mock, test } from "node:test";
 import { clearOnNtfy, holdWith, sendToNtfy, sequencePattern, type Notification } from "../notify/notifier.js";
 import { createModes, type Mode, type Modes } from "../modes/modes.js";
 import { remindersFor } from "./setup.js";
-import { createReminders, createReminderStore, keptDue, mostReminders, nextOccurrence, readKept, reminderNotification, reminderSequence, snoozedNotification, type Asked, type Kept, type Reminder, type ReminderStore } from "./reminders.js";
+import { createReminders, createReminderStore, keptDue, mostReminders, nextOccurrence, readKept, reminderNotification, reminderSequence, snoozedNotification, RemindersNotSaved, type Asked, type Kept, type Reminder, type ReminderStore } from "./reminders.js";
 
 afterEach(() => {
   mock.restoreAll();
@@ -792,4 +792,54 @@ test("the feed says when a reminder repeats, so Jarvis can cancel one time witho
   assert.deepEqual(due.map((one) => [one.text, one.repeats]), [["Take the bins out", true], ["Post the letter", undefined]]);
   const done = await reminders.done(due[0].id, at("2026-11-27T19:01:00.000Z"));
   assert.equal(done?.done?.at, "2026-12-04T19:00:00.000Z", "done on one that repeats keeps its next time");
+});
+
+test("when the save fails nothing is changed, and it says so: not set, not cancelled, not snoozed, not done", async () => {
+  const disk = { full: false };
+  const sent: Notification[] = [];
+  const cleared: string[] = [];
+  const ids = ["0000000a", "0000000b", "0000000c"];
+  const reminders = createReminders({
+    store: { load: async () => "missing", save: async () => (disk.full ? Promise.reject(new Error("disk full")) : undefined) },
+    send: async (one) => void sent.push(one),
+    clear: async (one) => void cleared.push(one),
+    makeId: () => ids.shift() ?? "ffffffff",
+  });
+  const now = at("2026-11-27T12:00:00.000Z");
+  await reminders.load(now);
+  await reminders.add(ask(), now);
+  await reminders.add(ask({ text: "Stretch", repeat: "daily" }), now);
+  await reminders.tick(at("2026-11-27T19:00:00.000Z"));
+  await reminders.snooze("0000000b", 30, at("2026-11-27T19:01:00.000Z"));
+  const before = reminders.list();
+  sent.length = 0;
+  disk.full = true;
+  const later = at("2026-11-27T19:02:00.000Z");
+  await assert.rejects(reminders.add(ask({ at: at("2026-11-28T09:00:00.000Z") }), later), RemindersNotSaved);
+  await assert.rejects(reminders.cancel("0000000a", later), RemindersNotSaved);
+  await assert.rejects(reminders.snooze("0000000a", 10, later), RemindersNotSaved);
+  await assert.rejects(reminders.done("0000000a", later), RemindersNotSaved);
+  await assert.rejects(reminders.done("0000000b", later), RemindersNotSaved);
+  const byId = (list: Reminder[]) => [...list].sort((a, b) => a.id.localeCompare(b.id));
+  assert.deepEqual(byId(reminders.list()), byId(before), "every one is as it was");
+  assert.deepEqual([sent, cleared], [[], []], "and the phone was told nothing");
+  disk.full = false;
+  assert.equal(await reminders.cancel("0000000a", later), true);
+  assert.deepEqual(cleared, ["reminder-0000000a"]);
+});
+
+test("a reminders file that can't be read at all is moved aside like a damaged one, and the next one set is saved beside it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "reminders-aside-"));
+  try {
+    const path = join(dir, "reminders.json");
+    await mkdir(path);
+    await writeFile(join(path, "inside"), "kept");
+    const store = createReminderStore(path);
+    assert.equal(await store.load(), null);
+    assert.equal(await readFile(join(`${path}.bad`, "inside"), "utf8"), "kept");
+    await store.save({ seq: 0, reminders: [], due: [] });
+    assert.deepEqual(await store.load(), { seq: 0, reminders: [], due: [] });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

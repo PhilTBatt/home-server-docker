@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -450,6 +450,20 @@ test("a devices file whose unsent count isn't one is read without it", () => {
   assert.deepEqual(readState(JSON.stringify({ ...good, unsent: { added: 2, flood: false } })), { ...good, unsent: { added: 2, flood: false } });
 });
 
+test("forgetting the hours online takes a set-aside devices file with it, and leaves the names", async () => {
+  const dir = await folder();
+  const file = join(dir, "devices.json");
+  const namesFile = join(dir, "names.json");
+  await writeFile(file, "{half");
+  await writeFile(namesFile, "{half");
+  const tracker = createDevices({ scoutPath: join(dir, "scout.json"), file, namesFile });
+  await tracker.check();
+  assert.ok((await stat(`${file}.bad`)).isFile());
+  await tracker.forgetHistory?.();
+  await assert.rejects(stat(`${file}.bad`), { code: "ENOENT" });
+  assert.ok((await stat(`${namesFile}.bad`)).isFile());
+});
+
 test("a device joining is said once, when it joins, not each time its alert is tried again", async () => {
   const dir = await folder();
   let minute = 0;
@@ -468,4 +482,20 @@ test("a device joining is said once, when it joins, not each time its alert is t
   await look([phone, box]);
   await look([phone, box]);
   assert.equal(joined, 1);
+});
+
+test("a devices or names file that's damaged or can't be read is kept as .bad, never written over", async () => {
+  const dir = await folder();
+  const file = join(dir, "devices.json");
+  const namesFile = join(dir, "names.json");
+  await writeFile(file, "{half");
+  await writeFile(namesFile, '{"typed":');
+  await createDevices({ scoutPath: join(dir, "scout.json"), file, namesFile }).check();
+  assert.deepEqual([await readFile(`${file}.bad`, "utf8"), await readFile(`${namesFile}.bad`, "utf8")], ["{half", '{"typed":']);
+  const other = await folder();
+  await mkdir(join(other, "devices.json"));
+  await mkdir(join(other, "names.json"));
+  await createDevices({ scoutPath: join(other, "scout.json"), file: join(other, "devices.json"), namesFile: join(other, "names.json") }).check();
+  assert.ok((await stat(join(other, "devices.json.bad"))).isDirectory());
+  assert.ok((await stat(join(other, "names.json.bad"))).isDirectory());
 });

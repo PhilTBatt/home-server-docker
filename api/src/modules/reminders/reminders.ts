@@ -177,7 +177,9 @@ export function createReminderStore(path: string): ReminderStore {
       try {
         text = await readFile(path, "utf8");
       } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : null;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+        await rename(path, `${path}.bad`).catch(() => {});
+        return null;
       }
       const kept = readKept(text);
       if (kept === null) await rename(path, `${path}.bad`).catch(() => {});
@@ -193,6 +195,12 @@ export function createReminderStore(path: string): ReminderStore {
       }
     },
   };
+}
+
+export class RemindersNotSaved extends Error {
+  constructor() {
+    super("the reminders couldn't be saved");
+  }
 }
 
 export function reminderSequence(id: string): string {
@@ -229,19 +237,30 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
   let retrying: Unsent[] = [];
   const flying = new Set<Flight>();
   const shows = new Map<string, Notification>();
-  let saving: Promise<void> = Promise.resolve();
+  let saving: Promise<unknown> = Promise.resolve();
   let running = false;
   let hooks: ReminderWatch = {};
   const marks = new Map<string, number>();
 
-  function save(): Promise<void> {
+  function save(): Promise<boolean> {
     const snapshot: Kept = { seq, reminders: reminders.map((one) => ({ ...one })), due: feed.map((one) => ({ ...one })) };
-    saving = saving
+    const saved = saving
       .then(() => options.store.save(snapshot))
-      .catch(() => {
-        log?.warn?.({ reminders: snapshot.reminders.length }, "the reminders couldn't be saved, so a restart may forget a change");
-      });
-    return saving;
+      .then(
+        () => true,
+        () => {
+          log?.warn?.({ reminders: snapshot.reminders.length }, "the reminders couldn't be saved, so a restart may forget a change");
+          return false;
+        },
+      );
+    saving = saved;
+    return saved;
+  }
+
+  async function savedOr(undo: () => void): Promise<void> {
+    if (await save()) return;
+    undo();
+    throw new RemindersNotSaved();
   }
 
   async function send(notification: Notification, id: string, now: Date, again?: Unsent): Promise<boolean> {
@@ -457,7 +476,10 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       reminders.push(reminder);
       if ((asked.kind === "home" || reminder.home === true) && hooks.arrivals !== undefined) marks.set(id, hooks.arrivals());
       log?.info?.({ id, kind: reminder.kind, mode: reminder.mode, repeat: reminder.repeat, urgent: reminder.urgent, timer: reminder.timer === true, ...(reminder.kind === "ask" ? { home: reminder.home === true } : {}), at, inMinutes: at === null ? null : Math.round((first.getTime() - now.getTime()) / 60_000), reminders: reminders.length }, "reminder set");
-      await save();
+      await savedOr(() => {
+        reminders = reminders.filter((one) => one !== reminder);
+        marks.delete(id);
+      });
       return { added: { ...reminder } };
     },
     list() {
@@ -467,12 +489,12 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       const reminder = find(id);
       if (reminder === undefined) return false;
       reminders = reminders.filter((one) => one.id !== id);
+      await savedOr(() => void reminders.push(reminder));
       shows.delete(id);
       marks.delete(id);
       const unsentDropped = dropUnsent(id);
       const cleared = await clearPhone(reminder);
       log?.info?.({ id, reminders: reminders.length, cleared, unsentDropped }, "reminder cancelled");
-      await save();
       return true;
     },
     async snooze(id, minutes, now) {
@@ -482,32 +504,32 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       if (reminder.kind === "ask") return { refused: "Something to do later can't be snoozed: cancel it and set a new one" };
       if (waits(reminder.kind) && reminder.firedAt === null) return { refused: reminder.kind === "office" ? "It hasn't gone off yet: it waits for your next office day" : "It hasn't gone off yet: it waits for you to get home" };
       const until = new Date(now.getTime() + minutes * 60_000);
+      const before = reminder.snoozedTo;
       reminder.snoozedTo = until.toISOString();
+      await savedOr(() => void (reminder.snoozedTo = before));
       const unsentDropped = dropUnsent(id);
       const message = reminder.firedAt === null ? null : snoozedNotification(reminder, until);
       if (message !== null) shows.set(id, message);
       const replaced = message === null ? false : await send(message, id, now);
       log?.info?.({ id, minutes, repeat: reminder.repeat, replaced, unsentDropped }, "reminder snoozed");
       if (options.snoozeEvents === true) options.events?.post("reminder.snoozed", { id }, now);
-      await save();
       return { snoozed: { ...reminder } };
     },
     async done(id) {
       const reminder = find(id);
       if (reminder === undefined) return null;
+      const before = reminder.snoozedTo;
+      if (reminder.repeat === null) reminders = reminders.filter((one) => one.id !== id);
+      else reminder.snoozedTo = null;
+      await savedOr(() => {
+        if (reminder.repeat === null) reminders.push(reminder);
+        else reminder.snoozedTo = before;
+      });
       shows.delete(id);
       const unsentDropped = dropUnsent(id);
       const cleared = await clearPhone(reminder);
-      if (reminder.repeat === null) {
-        reminders = reminders.filter((one) => one.id !== id);
-        log?.info?.({ id, repeat: null, cleared, unsentDropped }, "reminder done");
-        await save();
-        return { done: null };
-      }
-      reminder.snoozedTo = null;
-      log?.info?.({ id, repeat: reminder.repeat, cleared, unsentDropped }, "reminder done, and its next time kept");
-      await save();
-      return { done: { ...reminder } };
+      log?.info?.({ id, repeat: reminder.repeat, cleared, unsentDropped }, reminder.repeat === null ? "reminder done" : "reminder done, and its next time kept");
+      return { done: reminder.repeat === null ? null : { ...reminder } };
     },
     due(after) {
       return { seq, due: feed.filter((one) => one.seq > after).map(({ seq: _seq, addedAt: _added, ...rest }) => rest) };

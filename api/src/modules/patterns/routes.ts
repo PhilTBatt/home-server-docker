@@ -1,5 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Patterns } from "./service.js";
+import { RemindersNotSaved } from "../reminders/reminders.js";
+import { reminderNotSaved } from "../reminders/routes.js";
 
 export const patternsOff = { error: "Patterns are switched off: set PATTERNS to on in api/.env" };
 export const keyShape = "Send a JSON object with key, a pattern's key from GET /patterns";
@@ -39,7 +41,10 @@ export const patternRoutes: FastifyPluginAsync<{ patterns?: Patterns; now?: () =
     if (key === null) return reply.code(400).send({ error: keyShape });
     const at = now();
     await options.patterns.sync(at);
-    const result = await options.patterns.accept(key, at);
+    const result = await options.patterns.accept(key, at).catch((error: unknown) => {
+      if (error instanceof RemindersNotSaved) return { refused: reminderNotSaved.error, status: 500 as const };
+      throw error;
+    });
     if ("refused" in result) return reply.code(result.status).send({ error: result.refused });
     return result;
   });

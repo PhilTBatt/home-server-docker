@@ -15,7 +15,7 @@ export type ModeState = { mode: Mode; since: string; until: string | null; by: M
 export type ModeView = ModeState & { held: number };
 export type Saved = ModeState & { held: number; bedtimeDay: string | null };
 export type Asked = { mode: Mode; until: Date | null; by: AskedBy };
-export type SetResult = { view: ModeView } | { refused: string };
+export type SetResult = { view: ModeView; saved: boolean } | { refused: string };
 export type Scheduled = "switched" | "already" | "skipped while away" | "skipped while guest";
 
 export type ModeStore = {
@@ -100,9 +100,13 @@ export function createModeStore(path: string): ModeStore {
       try {
         text = await readFile(path, "utf8");
       } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : null;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+        await rename(path, `${path}.bad`).catch(() => {});
+        return null;
       }
-      return readSaved(text);
+      const saved = readSaved(text);
+      if (saved === null) await rename(path, `${path}.bad`).catch(() => {});
+      return saved;
     },
     async save(saved) {
       const temporary = `${path}.tmp`;
@@ -145,6 +149,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
   let more = 0;
   let lost = 0;
   let saving: Promise<void> = Promise.resolve();
+  let unsaved = false;
   let flushing = false;
 
   const heldCount = () => held.length + more;
@@ -153,7 +158,11 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
     const snapshot: Saved = { ...state, held: heldCount() + lost, bedtimeDay };
     saving = saving
       .then(() => options.store.save(snapshot))
+      .then(() => {
+        unsaved = false;
+      })
       .catch(() => {
+        unsaved = true;
         log?.warn?.({ mode: snapshot.mode, held: snapshot.held }, "the mode couldn't be saved, so a restart may forget it");
       });
     return saving;
@@ -207,7 +216,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
   return {
     async load(now) {
       const saved = await options.store.load();
-      if (saved === null) log?.warn?.({}, "the saved mode couldn't be read, so it starts as normal");
+      if (saved === null) log?.warn?.({}, "the saved mode couldn't be read, so it was moved to mode.json.bad and it starts as normal");
       if (saved === null || saved === "missing") {
         state = { mode: "normal", since: now.toISOString(), until: null, by: "start" };
         log?.info?.({ mode: state.mode, saved: saved === "missing" ? "none" : "unreadable" }, "mode at start");
@@ -232,7 +241,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
       }
       const since = state.mode === asked.mode ? state.since : now.toISOString();
       await change({ mode: asked.mode, since, until: untilFor(asked.mode, asked.until, now), by: asked.by }, now);
-      return { view: this.view() };
+      return { view: this.view(), saved: !unsaved };
     },
     async scheduled(mode, now) {
       if (state.mode === "away" || state.mode === "guest") {

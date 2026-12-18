@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { EventKind, Facts } from "../events/feed.js";
-import { createMorning, createMorningStore, notSpeakingTime, notWakingTime, readMorningAt, type MorningDay, type MorningStore } from "./morning.js";
+import { createMorning, createMorningStore, notSpeakingTime, notWakingTime, readMorningAt, MorningNotSaved, type MorningDay, type MorningStore } from "./morning.js";
 
 const weekdays = ["mon", "tue", "wed", "thu", "fri"];
 const monday = (time: string) => new Date(`2026-11-30T${time}:00.000Z`);
@@ -160,7 +160,7 @@ test("after a restart, today's saved morning carries on, and another day's is ig
 test("a saved morning that can't be read is warned about and today starts fresh; a missing one is just fresh", async () => {
   const unreadable = morningWith({ saved: null });
   await unreadable.morning.load(monday("06:00"));
-  assert.deepEqual(unreadable.lines.map(([level, message]) => [level, message]), [["warn", "the saved morning couldn't be read, so today starts fresh"], ["info", "the morning at start"]]);
+  assert.deepEqual(unreadable.lines.map(([level, message]) => [level, message]), [["warn", "the saved morning couldn't be read, so it was moved to morning.json.bad and today starts fresh"], ["info", "the morning at start"]]);
   const missing = morningWith();
   await missing.morning.load(monday("06:00"));
   assert.deepEqual(missing.lines.map(([level, message]) => [level, message]), [["info", "the morning at start"]]);
@@ -221,4 +221,32 @@ test("days off are read back after a restart, only today's and later, and a save
   await writeFile(path, JSON.stringify({ day: "2026-11-30", upAt: null, by: null, snoozedUntil: null }));
   assert.deepEqual(await store.load(), { day: "2026-11-30", upAt: null, by: null, snoozedUntil: null }, "an older file without days off still reads");
   await rm(dir, { recursive: true, force: true });
+});
+
+test("a day off that couldn't be saved isn't set, and calling one off that couldn't be saved leaves it set", async () => {
+  const { morning, fail } = morningWith();
+  await morning.load(monday("05:00"));
+  await morning.setOff("tomorrow", true, monday("05:00"));
+  fail();
+  await assert.rejects(morning.setOff("today", true, monday("05:00")), MorningNotSaved);
+  await assert.rejects(morning.setOff("tomorrow", false, monday("05:00")), MorningNotSaved);
+  assert.deepEqual([morning.view(monday("05:00")).dayOff, morning.view(monday("05:00")).offTomorrow], [undefined, true]);
+  assert.equal((await morning.setOff("today", false, monday("05:00"))).changed, false, "nothing to save, so nothing failed");
+});
+
+test("a morning file that's damaged or can't be read is moved aside, never written over", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morning-aside-"));
+  try {
+    const path = join(dir, "morning.json");
+    const store = createMorningStore(path);
+    await writeFile(path, "{half");
+    assert.equal(await store.load(), null);
+    assert.equal(await readFile(`${path}.bad`, "utf8"), "{half");
+    await rm(`${path}.bad`);
+    await mkdir(path);
+    assert.equal(await store.load(), null);
+    assert.ok((await stat(`${path}.bad`)).isDirectory());
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

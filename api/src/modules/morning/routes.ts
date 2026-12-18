@@ -1,11 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
-import { isMorningBy, isOffWhen, type Morning, type MorningBy, type OffWhen } from "./morning.js";
+import { isMorningBy, isOffWhen, MorningNotSaved, type Morning, type MorningBy, type OffWhen } from "./morning.js";
 import type { NightlyView } from "../chores/nightly.js";
 
 export const bodyLimit = 1024;
 export const morningOff = { error: "The morning is switched off" };
 export const morningByWrong = { error: "Send a JSON object with by, phone or voice" };
+export const dayOffNotSaved = { error: "The day off couldn't be saved, so nothing was changed" };
 export const morningOffWrong = { error: "Send a JSON object with when, today or tomorrow, and off, true or false" };
 
 function offOf(body: unknown): { when: OffWhen; off: boolean } | null {
@@ -35,8 +36,13 @@ export const morning: FastifyPluginAsync<{ features: Features; morning?: Morning
     if (!options.features.morning || options.morning === undefined) return reply.code(404).send(morningOff);
     const asked = offOf(request.body);
     if (asked === null) return reply.code(400).send(morningOffWrong);
-    const answer = await options.morning.setOff(asked.when, asked.off, now());
-    return { changed: answer.changed, day: answer.day, view: answer.view };
+    try {
+      const answer = await options.morning.setOff(asked.when, asked.off, now());
+      return { changed: answer.changed, day: answer.day, view: answer.view };
+    } catch (error) {
+      if (error instanceof MorningNotSaved) return reply.code(500).send(dayOffNotSaved);
+      throw error;
+    }
   });
 
   for (const action of ["up", "snooze"] as const) {

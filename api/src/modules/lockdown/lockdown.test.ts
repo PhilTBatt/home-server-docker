@@ -283,3 +283,18 @@ test("setting or changing the undo PIN always sends an urgent alert, so a PIN se
   assert.equal(pinSetNote.unbatched, true);
   assert.doesNotMatch(JSON.stringify(sent), /246810|135790/, "never the PIN itself");
 });
+
+test("locking again after a save that failed tries the save again and says what happened, with no second alert", async () => {
+  const disk = { full: true, saves: 0 };
+  const { lockdown, sent, file } = await made({ save: async (path, text) => (disk.full ? Promise.reject(new Error("disk full")) : (disk.saves++, writeFile(path, text))) });
+  await lockdown.load();
+  assert.equal((await lockdown.lock("voice", at)).saved, false);
+  const again = await lockdown.lock("phone", at);
+  assert.deepEqual([again.changed, again.saved, again.view.by], [false, false, "voice"], "still not saved, and it says so");
+  disk.full = false;
+  assert.deepEqual([(await lockdown.lock("phone", at)).saved, disk.saves], [true, 1]);
+  assert.equal((JSON.parse(await readFile(file, "utf8")) as { locked: boolean }).locked, true);
+  assert.deepEqual([(await lockdown.lock("phone", at)).saved, disk.saves], [true, 1], "saved once is enough");
+  await settle();
+  assert.equal(sent.length, 1);
+});

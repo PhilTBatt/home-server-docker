@@ -67,6 +67,9 @@ test("a mode is set by the phone, like the mode buttons, and the API's refusal i
   assert.deepEqual(await flowHub(all).setMode("away"), { ok: true });
   assert.deepEqual(asked, [{ method: "POST", path: "/api/mode", body: { mode: "away", by: "phone" } }]);
   assert.deepEqual(seen, ["mode changed"]);
+  fakeFetch({ "POST /api/mode": { status: 200, body: { mode: "away", saved: false } } });
+  assert.deepEqual(await flowHub(all).setMode("away"), { ok: true, unsaved: true });
+  assert.deepEqual(seen.splice(1), ["mode changed"]);
   fakeFetch({ "POST /api/mode": { status: 409, body: { error: "Not now" } } });
   assert.deepEqual(await flowHub(all).setMode("bedtime"), { why: "Not now" });
   fakeFetch({ "POST /api/mode": { status: 500 } });

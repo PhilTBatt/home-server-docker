@@ -1,7 +1,7 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
 import { modeNames } from "../modes/modes.js";
-import { aheadMostMs, askedText, idPattern, kinds, mostReminders, repeats, type Asked, type Reminders } from "./reminders.js";
+import { aheadMostMs, askedText, idPattern, kinds, mostReminders, RemindersNotSaved, repeats, type Asked, type Reminders } from "./reminders.js";
 
 export const bodyLimit = 1024;
 
@@ -58,6 +58,17 @@ function readWaiting(fields: Record<string, unknown>, kind: "office" | "home", t
   return { text, at: null, repeat: null, urgent: fields.urgent === true, kind, mode: null };
 }
 
+export const reminderNotSaved = { error: "The reminder couldn't be saved, so nothing was changed" };
+
+async function savedOr(reply: FastifyReply, change: () => Promise<unknown>): Promise<unknown> {
+  try {
+    return await change();
+  } catch (error) {
+    if (error instanceof RemindersNotSaved) return reply.code(500).send(reminderNotSaved);
+    throw error;
+  }
+}
+
 export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Reminders; now?: () => Date }> = async (app, options) => {
   const switchedOff = { error: "Reminders are switched off" };
   const now = options.now ?? (() => new Date());
@@ -74,9 +85,12 @@ export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Rem
     const at = now();
     const asked = readAsked(request.body, at);
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
-    const added = await options.reminders.add(asked, at);
-    if ("refused" in added) return reply.code(409).send({ error: added.refused });
-    return added.added;
+    const { reminders } = options;
+    return savedOr(reply, async () => {
+      const added = await reminders.add(asked, at);
+      if ("refused" in added) return reply.code(409).send({ error: added.refused });
+      return added.added;
+    });
   });
 
   app.get<{ Querystring: { after?: string } }>("/due", { logLevel: "warn" }, async (request, reply) => {
@@ -89,8 +103,11 @@ export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Rem
   app.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (!options.features.reminders || options.reminders === undefined) return reply.code(404).send(switchedOff);
     if (!idPattern.test(request.params.id)) return reply.code(400).send(badId);
-    if (!(await options.reminders.cancel(request.params.id, now()))) return reply.code(404).send(missing);
-    return { cancelled: request.params.id };
+    const { reminders } = options;
+    return savedOr(reply, async () => {
+      if (!(await reminders.cancel(request.params.id, now()))) return reply.code(404).send(missing);
+      return { cancelled: request.params.id };
+    });
   });
 
   app.post<{ Params: { id: string } }>("/:id/snooze", { bodyLimit }, async (request, reply) => {
@@ -99,17 +116,23 @@ export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Rem
     const body = request.body;
     const minutes = typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 ? (body as Record<string, unknown>).minutes : undefined;
     if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > 240) return reply.code(400).send({ error: "Send only minutes, a whole number from 1 to 240" });
-    const snoozed = await options.reminders.snooze(request.params.id, minutes, now());
-    if (snoozed === null) return reply.code(404).send(missing);
-    if ("refused" in snoozed) return reply.code(409).send({ error: snoozed.refused });
-    return snoozed.snoozed;
+    const { reminders } = options;
+    return savedOr(reply, async () => {
+      const snoozed = await reminders.snooze(request.params.id, minutes, now());
+      if (snoozed === null) return reply.code(404).send(missing);
+      if ("refused" in snoozed) return reply.code(409).send({ error: snoozed.refused });
+      return snoozed.snoozed;
+    });
   });
 
   app.post<{ Params: { id: string } }>("/:id/done", async (request, reply) => {
     if (!options.features.reminders || options.reminders === undefined) return reply.code(404).send(switchedOff);
     if (!idPattern.test(request.params.id)) return reply.code(400).send(badId);
-    const done = await options.reminders.done(request.params.id, now());
-    if (done === null) return reply.code(404).send(missing);
-    return done.done === null ? { done: request.params.id, removed: true } : { done: request.params.id, removed: false, next: done.done.at };
+    const { reminders } = options;
+    return savedOr(reply, async () => {
+      const done = await reminders.done(request.params.id, now());
+      if (done === null) return reply.code(404).send(missing);
+      return done.done === null ? { done: request.params.id, removed: true } : { done: request.params.id, removed: false, next: done.done.at };
+    });
   });
 };

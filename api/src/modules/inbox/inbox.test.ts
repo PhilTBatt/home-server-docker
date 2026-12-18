@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApp } from "../../app.js";
@@ -182,4 +182,20 @@ test("words full of spaces are tidied in a moment: 32 KB of them, the most a req
   const took = Number(process.hrtime.bigint() - started) / 1e6;
   assert.ok(took < 100, `${Math.round(took)} ms`);
   assert.equal(inboxText("one  \ntwo \t \n\n\n\nthree   four  \n"), "one\ntwo\n\nthree   four", "and they read as before: spaces before a line break go, spaces inside a line stay");
+});
+
+test("an inbox file that's damaged or can't be read is kept as .bad, and clearing the inbox takes that away too", async () => {
+  const dir = await folder();
+  const file = join(dir, "phone-inbox.json");
+  await writeFile(file, "{half");
+  const inbox = createInbox({ file });
+  assert.deepEqual((await inbox.view(new Date())).items, []);
+  await inbox.add({ title: null, text: "a new one" }, "jarvis", new Date());
+  assert.equal(await readFile(`${file}.bad`, "utf8"), "{half", "the old file is still there");
+  await inbox.clear();
+  await assert.rejects(stat(`${file}.bad`), { code: "ENOENT" });
+  const other = join(dir, "other.json");
+  await mkdir(other);
+  assert.deepEqual((await createInbox({ file: other }).view(new Date())).items, []);
+  assert.ok((await stat(`${other}.bad`)).isDirectory());
 });

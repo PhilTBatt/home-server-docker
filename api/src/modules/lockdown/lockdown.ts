@@ -126,6 +126,7 @@ export function createLockdown(options: LockdownOptions): Lockdown {
   const log = options.log ?? (() => undefined);
   let state: Saved = { locked: false, since: null, by: null, suggested: null, pin: null };
   let unreadable = false;
+  let unsaved = false;
   let asked: { who: string; hash: Buffer; until: number; wrong: number } | null = null;
   let wrongPins = 0;
   let pinsShutUntil = 0;
@@ -144,8 +145,10 @@ export function createLockdown(options: LockdownOptions): Lockdown {
   const write = async (next: Saved): Promise<boolean> => {
     try {
       await save(options.file, `${JSON.stringify(next)}\n`);
+      unsaved = false;
       return true;
     } catch {
+      unsaved = true;
       log({ event: "not saved" }, "the lockdown couldn't be saved");
       return false;
     }
@@ -197,7 +200,7 @@ export function createLockdown(options: LockdownOptions): Lockdown {
     locked: () => state.locked,
     view,
     async lock(by, now) {
-      if (state.locked) return { changed: false, saved: true, view: view() };
+      if (state.locked) return { changed: false, saved: await serial(async () => !unsaved || !state.locked || (await write(state))), view: view() };
       state = { ...state, locked: true, since: now.toISOString(), by };
       asked = null;
       const saved = await serial(() => write(state));

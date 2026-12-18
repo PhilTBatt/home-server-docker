@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 
@@ -126,10 +126,16 @@ export function createInbox(options: { file?: string; note?: InboxNote; save?: (
       try {
         text = await readFile(file, "utf8");
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") options.note?.({ event: "unreadable" }, "the phone inbox couldn't be read, so it starts empty");
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          options.note?.({ event: "unreadable" }, "the phone inbox couldn't be read, so its file is kept as .bad and it starts empty");
+          await rename(file, `${file}.bad`).catch(() => undefined);
+        }
       }
       const read = text === null ? [] : readInboxFile(text);
-      if (read === null) options.note?.({ event: "bad file" }, "the phone inbox's file wasn't the right shape, so it starts empty");
+      if (read === null) {
+        options.note?.({ event: "bad file" }, "the phone inbox's file wasn't the right shape, so it's kept as .bad and the inbox starts empty");
+        await rename(file, `${file}.bad`).catch(() => undefined);
+      }
       list = read ?? [];
       options.note?.({ event: "loaded", items: list.length }, "the phone inbox was read");
     }
@@ -173,6 +179,7 @@ export function createInbox(options: { file?: string; note?: InboxNote; save?: (
       return inTurn(async () => {
         const before = list?.length ?? (await loaded(new Date())).length;
         await write([]);
+        await rm(`${file}.bad`, { force: true }).catch(() => undefined);
         list = [];
         options.note?.({ event: "cleared", gone: before }, "the phone inbox was cleared");
         return before;

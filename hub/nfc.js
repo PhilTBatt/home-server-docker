@@ -8,7 +8,7 @@
  * @property {Record<NfcFlow, string>} tags
  */
 
-/** @typedef {{ ok: true } | { why: string }} SetResult */
+/** @typedef {{ ok: true, unsaved?: true } | { why: string }} SetResult */
 
 /**
  * @typedef {object} FlowHub
@@ -34,6 +34,7 @@
 
 export const nfcFlows = /** @type {const} */ (["up", "leave", "bedtime"]);
 export const flowLabels = { up: "I'm up", leave: "Leaving now", bedtime: "Bedtime" };
+export const unsavedLine = "The hub couldn't save that, so a restart would forget it.";
 export const tagTextMost = 64;
 export const repeatMs = 5_000;
 export const writeMs = 30_000;
@@ -124,7 +125,8 @@ export function repeatGuard(gapMs = repeatMs) {
  * @returns {string}
  */
 function said(result, done, failing) {
-  return "ok" in result ? done : `${failing}: ${result.why}.`;
+  if (!("ok" in result)) return `${failing}: ${result.why}.`;
+  return result.unsaved === true ? `${done} ${unsavedLine}` : done;
 }
 
 /**

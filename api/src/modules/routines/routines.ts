@@ -19,7 +19,7 @@ export const nameLeast = 2;
 export const nameMost = 40;
 export const stepLeast = 2;
 export const stepMost = 100;
-export const routineFileMostBytes = 32 * 1024;
+export const routineFileMostBytes = 64 * 1024;
 export const idPattern = /^[0-9a-f]{8}$/;
 
 export const routinesOff = { error: "Routines are switched off: set ROUTINES to on in api/.env" };

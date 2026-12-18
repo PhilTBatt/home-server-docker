@@ -3,7 +3,7 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { createMorning, notSpeakingTime, notWakingTime, type Morning } from "./morning.js";
-import { bodyLimit, morning, morningByWrong, morningOff, morningOffWrong } from "./routes.js";
+import { bodyLimit, dayOffNotSaved, morning, morningByWrong, morningOff, morningOffWrong } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 
@@ -123,4 +123,14 @@ test("a day off needs when, today or tomorrow, and off, true or false, and nothi
     assert.deepEqual([response.statusCode, response.json()], [400, morningOffWrong], JSON.stringify(payload));
   }
   assert.deepEqual(saves, []);
+});
+
+test("a day off that couldn't be saved is a 500 that says so", async () => {
+  const kept = createMorning({ settings: { at: 405, days: ["mon"] }, store: { load: async () => "missing", save: async () => Promise.reject(new Error("disk full")) } });
+  await kept.load(new Date("2026-11-30T05:00:00.000Z"));
+  const app = Fastify();
+  app.register(morning, { prefix: "/morning", features: allOn, morning: kept, now: () => new Date("2026-11-30T05:00:00.000Z") });
+  const reply = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "today", off: true } });
+  assert.deepEqual([reply.statusCode, reply.json()], [500, dayOffNotSaved]);
+  assert.equal((await app.inject({ method: "GET", url: "/morning" })).json().dayOff, undefined);
 });

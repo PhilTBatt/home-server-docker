@@ -102,3 +102,17 @@ test("the phone page's features say routines only with ROUTINES on, whether or n
   assert.deepEqual(await features({ PHRASES: "on" }), { routines: undefined, phrases: true, has: false });
   assert.deepEqual(await features({}), { routines: undefined, phrases: undefined, has: false });
 });
+
+test("a full list of the longest routines is read back after a restart, in the widest letters too", async () => {
+  for (const letter of ["x", "\u00e9", "\u20ac", "\u{1F600}", '"']) {
+    const file = join(await mkdtemp(join(tmpdir(), "routines-full-")), "routines.json");
+    const routines = createRoutines({ file });
+    for (let i = 0; i < mostRoutines; i++) {
+      const asked = readRoutineAsk({ name: `${String(i).padStart(2, "0")}${letter.repeat(38)}`, steps: Array(5).fill(letter.repeat(100)) });
+      assert.ok(asked !== null);
+      assert.ok("saved" in (await routines.save(asked, at)));
+    }
+    assert.deepEqual((await createRoutines({ file }).view()).routines, (await routines.view()).routines, letter);
+    assert.equal((await createRoutines({ file }).view()).routines.length, mostRoutines);
+  }
+});

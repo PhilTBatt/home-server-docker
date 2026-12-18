@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -102,4 +102,18 @@ test("the file holds only days and yes or no, is written mode 600, and anything 
   await writeFile(path, "not json");
   assert.equal(await store.load(), null);
   for (const text of ['{"oneOffs":[{"day":"2026-02-30","office":true}]}', '{"oneOffs":[{"day":"2026-12-02","office":"yes"}]}', '{"oneOffs":[{"day":"2026-12-02","office":true,"note":"x"}]}', '{"oneOffs":[{"day":"2026-12-02","office":true},{"day":"2026-12-02","office":false}]}', '{"oneOffs":{}}', "[]"]) assert.equal(readOneOffs(text), null, text);
+});
+
+test("a one-off days file that's damaged or can't be read is moved aside, never written over", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "office-aside-"));
+  const path = join(folder, "office-days.json");
+  const store = createOfficeStore(path);
+  await writeFile(path, "{half");
+  assert.equal(await store.load(), null);
+  assert.equal(await readFile(`${path}.bad`, "utf8"), "{half");
+  await rm(`${path}.bad`);
+  await mkdir(path);
+  assert.equal(await store.load(), null);
+  assert.ok((await stat(`${path}.bad`)).isDirectory());
+  await rm(folder, { recursive: true, force: true });
 });

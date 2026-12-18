@@ -14,9 +14,9 @@ import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTy
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { BuildWord } from "./build-list.js";
-import { guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
+import { guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
-import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNote, modesOffNote, ModesOff, whenBackAsk, whenNotCaught, type Mode, type ModeEvent, type ModeHub, type ModeState } from "./modes.js";
+import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNote, modesOffNote, ModesOff, whenBackAsk, whenNotCaught, modeUnsavedNote, modeUnsavedSay, type Mode, type ModeEvent, type ModeHub, type ModeState } from "./modes.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { TrainEvent } from "./train-news.js";
@@ -113,7 +113,7 @@ function earsDone(text: string, voice?: EarsVoice): EarsAnswer {
   return { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3.4, reason: "it went quiet for 1.5 seconds after you spoke", text, textProblem: null, ...(voice === undefined ? {} : { voice }) } };
 }
 
-function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) {
+function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }, unsaved = false) {
   const sets: Array<{ mode: Mode; until: string | null; by: string }> = [];
   const schedules: Array<{ mode: Mode; at: string }> = [];
   let at: Mode = "normal";
@@ -125,7 +125,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
       if (by === "voice" && at === "guest" && mode !== "guest") throw new Error("a voice can't end guest mode");
       at = mode;
       sets.push({ mode, until: until?.toISOString() ?? null, by });
-      return { mode, until: until?.toISOString() ?? null, by };
+      return { mode, until: until?.toISOString() ?? null, by, ...(unsaved ? { unsaved } : {}) };
     },
     async schedule(mode, at) {
       schedules.push({ mode, at: at.toISOString() });
@@ -136,7 +136,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { buildList?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
+function modeChat(options: { unsaved?: boolean; buildList?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -156,7 +156,7 @@ function modeChat(options: { buildList?: boolean; thisName?: boolean; cantDo?: C
   const whens: string[] = [];
   const sessions: Array<AgentSession & { closed: () => boolean }> = [];
   let output = "";
-  const hub = fakeHub(options.fail ?? {}, { on: options.off === true });
+  const hub = fakeHub(options.fail ?? {}, { on: options.off === true }, options.unsaved);
   let kept: string | null = null;
   const chatFor = (label: string): NewChat => {
     const session = fakeSession(label, asked);
@@ -2624,4 +2624,30 @@ test("a recording that ran its full length, or a voice that wasn't taken for his
   assert.ok(said.startsWith("This week, 2 things I couldn't do: \"Open the pod bay doors.\", twice."), said);
   assert.ok(said.endsWith(" I left out 2 more that I doubted were you: a recording that ran its full length, or a voice I didn't take for yours."), said);
   await chat.end();
+});
+
+test("a mode the hub switched but couldn't save is said out loud after his usual line, whichever way it was switched, and once", { timeout: 5_000 }, async () => {
+  for (const unsaved of [true, false]) {
+    const chat = modeChat({ modes: true, more: {}, extra: { journal: true }, ...(unsaved ? { unsaved } : {}) });
+    const also = unsaved ? ` ${modeUnsavedSay}` : "";
+    await chat.say("Coding mode.");
+    assert.equal(chat.spoken.at(-1), `${modeSays.coding}${also}`);
+    assert.equal(chat.output().includes(modeUnsavedNote), unsaved);
+    await chat.say("Undo that.");
+    assert.equal(chat.spoken.at(-1), `Back to normal mode.${also}`);
+    await chat.say("Coding mode for an hour.");
+    assert.equal(chat.spoken.at(-1), `Coding mode. Back to normal today at 11:00.${also}`);
+    await chat.say("I'm not here.");
+    assert.equal(chat.spoken.at(-1), `${also} ${whenBackAsk}`.trim());
+    await chat.say("Sunday evening.");
+    assert.equal(chat.spoken.at(-1), `${awaySay(new Date("2026-11-29T18:00:00Z"), now)}${also}`);
+    await chat.say("I'm not here until Sunday evening.");
+    assert.equal(chat.spoken.at(-1), `${awaySay(new Date("2026-11-29T18:00:00Z"), now)}${also}`);
+    await chat.say("Guest mode.");
+    assert.equal(chat.spoken.at(-1), `${modeSays.guest}${also}`);
+    await chat.type("/guest off");
+    assert.equal(chat.spoken.at(-1), `${guestOffSay}${also}`);
+    assert.equal(chat.spoken.filter((line) => line.includes(modeUnsavedSay)).length, unsaved ? 8 : 0);
+    await chat.end();
+  }
 });

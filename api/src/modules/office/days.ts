@@ -60,9 +60,13 @@ export function createOfficeStore(path: string): OfficeStore {
       try {
         text = await readFile(path, "utf8");
       } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : null;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+        await rename(path, `${path}.bad`).catch(() => {});
+        return null;
       }
-      return readOneOffs(text);
+      const oneOffs = readOneOffs(text);
+      if (oneOffs === null) await rename(path, `${path}.bad`).catch(() => {});
+      return oneOffs;
     },
     async save(oneOffs) {
       const temporary = `${path}.tmp`;
@@ -94,7 +98,7 @@ export function createOfficeDays(options: { settings: OfficeSettings; store: Off
   return {
     async load(now) {
       const saved = await store.load().catch(() => null);
-      if (saved === null) log?.warn?.({}, "the saved one-off days couldn't be read, so none are kept");
+      if (saved === null) log?.warn?.({}, "the saved one-off days couldn't be read, so they were moved to office-days.json.bad and none are kept");
       const today = londonNow(now).day;
       oneOffs = saved === null || saved === "missing" ? [] : saved.filter((one) => one.day >= today);
       log?.info?.({ office: { days: settings.days.length, oneOffs: oneOffs.length } }, "office days at start");

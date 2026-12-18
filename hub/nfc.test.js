@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flowOfRecords, flowOfText, hasWebNfc, isNfcView, listenForTags, nfcFlows, repeatGuard, runFlow, scanTrouble, textsOf, writeTag } from "./nfc.js";
+import { flowOfRecords, flowOfText, hasWebNfc, isNfcView, listenForTags, nfcFlows, repeatGuard, runFlow, scanTrouble, textsOf, unsavedLine, writeTag } from "./nfc.js";
 
 const fixture = JSON.parse('{"flows":["up","leave","bedtime"],"tags":{"up":"homehub:up","leave":"homehub:leave","bedtime":"homehub:bedtime"}}');
 
@@ -94,6 +94,14 @@ test("leaving now turns away mode on and gives the next train", async () => {
   assert.deepEqual(gone.calls, ["mode", "train"]);
   assert.equal(await runFlow("leave", fakeHub({ mode: "off", train: "Next train 08:12: Cancelled." }).hub), "Modes are switched off, so away mode can't go on. Next train 08:12: Cancelled.");
   assert.equal(await runFlow("leave", fakeHub({ set: { why: "Something went wrong" } }).hub), "Couldn't start away mode: Something went wrong.");
+});
+
+test("a mode the hub switched but couldn't save is said beside what each tag did", async () => {
+  /** @type {import("./nfc.js").SetResult} */
+  const set = { ok: true, unsaved: true };
+  assert.equal(await runFlow("up", fakeHub({ mode: "bedtime", set }).hub), `Good morning. Bedtime's over. ${unsavedLine}`);
+  assert.equal(await runFlow("leave", fakeHub({ set, train: "Next train 08:12: On time." }).hub), `Away mode's on. ${unsavedLine} Next train 08:12: On time.`);
+  assert.equal(await runFlow("bedtime", fakeHub({ set }).hub), `Bedtime. Night. ${unsavedLine}`);
 });
 
 test("bedtime starts bedtime once", async () => {

@@ -323,3 +323,11 @@ test("a features list that fails as the page opens is asked for again, and the c
   }
   assert.deepEqual([0, 1, 2, 3, 50].map(featuresRetry), [3_000, 10_000, 30_000, 30_000, 30_000]);
 });
+
+test("a mode that switched but couldn't be saved keeps the sheet open and says so", async () => {
+  const page = await openPage({ features: { modes: true }, replies: { "GET /api/mode": pageReplies()["/api/mode"], "POST /api/mode": { ...pageReplies()["/api/mode"], mode: "gaming", saved: false } } });
+  await page.click("mode-pill");
+  await page.click(page.byId("mode-buttons").children.find((/** @type {any} */ one) => one.textContent === "Gaming"));
+  assert.deepEqual([page.byId("mode-sheet").open, page.shown("mode-refused"), page.text("mode-pill")], [true, true, "Gaming"]);
+  assert.equal(page.text("mode-refused"), "It's switched, but the hub couldn't save it, so a restart would forget it.");
+});

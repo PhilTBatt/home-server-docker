@@ -67,9 +67,13 @@ export function createMorningStore(path: string): MorningStore {
       try {
         text = await readFile(path, "utf8");
       } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : null;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+        await rename(path, `${path}.bad`).catch(() => {});
+        return null;
       }
-      return readDay(text);
+      const day = readDay(text);
+      if (day === null) await rename(path, `${path}.bad`).catch(() => {});
+      return day;
     },
     async save(day) {
       const temporary = `${path}.tmp`;
@@ -81,6 +85,12 @@ export function createMorningStore(path: string): MorningStore {
       }
     },
   };
+}
+
+export class MorningNotSaved extends Error {
+  constructor() {
+    super("the day off couldn't be saved");
+  }
 }
 
 export function createMorning(options: { settings: MorningSettings; store: MorningStore; mode?: () => string | null; log?: MorningLog; events?: EventSink }): Morning {
@@ -112,21 +122,23 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
     return { ...base, phase: "speaking", speakSlot: Math.floor((m - settings.at) / speakEveryMinutes) };
   };
 
-  const keep = async (day: MorningDay) => {
+  const keep = async (day: MorningDay): Promise<boolean> => {
     const { off: _off, ...plain } = day;
     today = plain;
     const off = offFrom(day.day);
     try {
       await store.save(off.length === 0 ? plain : { ...plain, off });
+      return true;
     } catch {
       log?.warn?.({ morning: { day: day.day } }, "the morning couldn't be saved, so a restart today would start it again");
+      return false;
     }
   };
 
   return {
     async load(now) {
       const saved = await store.load().catch(() => null);
-      if (saved === null) log?.warn?.({}, "the saved morning couldn't be read, so today starts fresh");
+      if (saved === null) log?.warn?.({}, "the saved morning couldn't be read, so it was moved to morning.json.bad and today starts fresh");
       today = saved === null || saved === "missing" ? null : saved;
       offDays = today?.off ?? [];
       if (today !== null) {
@@ -151,8 +163,12 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
       const target = when === "today" ? day : nextDay(day);
       const was = offFrom(day).includes(target);
       if (was !== off) {
+        const before = offDays;
         offDays = off ? [...offFrom(day), target].sort() : offFrom(day).filter((one) => one !== target);
-        await keep(kept(day));
+        if (!(await keep(kept(day)))) {
+          offDays = before;
+          throw new MorningNotSaved();
+        }
         log?.info?.({ morning: { dayOff: when, off } }, off ? "a day off: no morning that day" : "a day off was called off");
       }
       return { changed: was !== off, day: target, view: view(now) };

@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { unseenCharacters } from "../../unseen.js";
@@ -166,7 +166,12 @@ export function createPageReview(options: { file?: string; note?: ReviewNote; sa
     }
     toldUnreadable = false;
     const kept = text === null ? { pages: {}, dropped: 0 } : readReviewFile(text);
-    if (kept === null) options.note?.({ event: "bad file" }, "the page review's file wasn't the right shape, so every page starts as not reviewed");
+    if (kept === null) {
+      options.note?.({ event: "bad file" }, "the page review's file wasn't the right shape, so it's kept as .bad and every page starts as not reviewed");
+      await rename(file, `${file}.bad`).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(reviewCouldNotRead);
+      });
+    }
     piles = kept?.pages ?? {};
     options.note?.({ event: "loaded", pages: Object.keys(piles).length, dropped: kept?.dropped ?? 0 }, "the page review was read");
     return piles;
@@ -210,6 +215,7 @@ export function createPageReview(options: { file?: string; note?: ReviewNote; sa
           () => null,
         );
         await write({});
+        await rm(`${file}.bad`, { force: true }).catch(() => undefined);
         piles = {};
         toldUnreadable = false;
         options.note?.({ event: "cleared", gone: before ?? "unknown" }, "the page review was cleared");

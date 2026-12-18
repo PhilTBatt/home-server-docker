@@ -1964,7 +1964,10 @@ async function setMode(mode) {
     const reply = await response.json().catch(() => null);
     if (response.ok && isModeNow(reply)) {
       showModeNow(reply);
-      modeSheet.close();
+      if (/** @type {Record<string, unknown>} */ (reply).saved === false) {
+        modeRefused.textContent = "It's switched, but the hub couldn't save it, so a restart would forget it.";
+        modeRefused.hidden = false;
+      } else modeSheet.close();
       return;
     }
     const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;

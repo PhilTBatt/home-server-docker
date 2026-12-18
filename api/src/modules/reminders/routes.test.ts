@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import { createReminders } from "./reminders.js";
-import { readAsked, reminders } from "./routes.js";
+import { readAsked, reminders, reminderNotSaved } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const clock = { now: new Date("2026-11-27T12:00:00.000Z") };
@@ -136,4 +136,20 @@ test("timer: true is kept and listed, and timer: false or leaving it out sets a 
   assert.equal("timer" in plain.json(), false);
   const list = (await app.inject({ method: "GET", url: "/reminders" })).json().reminders as Record<string, unknown>[];
   assert.deepEqual(list.map((one) => [one.id, one.timer]), [["0000000a", true], ["0000000b", undefined]]);
+});
+
+test("a change that couldn't be saved is a 500 that says nothing was changed, never an answer that it was done", async () => {
+  const disk = { full: false };
+  const ids = ["0000000a"];
+  const kept = createReminders({ store: { load: async () => "missing", save: async () => (disk.full ? Promise.reject(new Error("disk full")) : undefined) }, send: async () => {}, makeId: () => ids.shift() ?? "ffffffff" });
+  await kept.load(clock.now);
+  const app = Fastify();
+  app.register(reminders, { prefix: "/reminders", features: allOn, reminders: kept, now: () => clock.now });
+  assert.equal((await app.inject({ method: "POST", url: "/reminders", payload: body })).statusCode, 200);
+  disk.full = true;
+  for (const asked of [{ method: "POST", url: "/reminders", payload: body }, { method: "DELETE", url: "/reminders/0000000a" }, { method: "POST", url: "/reminders/0000000a/snooze", payload: { minutes: 5 } }, { method: "POST", url: "/reminders/0000000a/done" }] as const) {
+    const reply = await app.inject(asked);
+    assert.deepEqual([reply.statusCode, reply.json()], [500, reminderNotSaved], asked.url);
+  }
+  assert.deepEqual(kept.list().map((one) => [one.id, one.snoozedTo]), [["0000000a", null]]);
 });

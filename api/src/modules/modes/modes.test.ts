@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, mock, test } from "node:test";
@@ -80,7 +80,7 @@ test("switching mode records when, how and until when, and saves it", async () =
   const { modes, saves, logs } = setUp();
   await modes.load(at("2026-11-27T12:00:00.000Z"));
   const result = await modes.set({ mode: "away", until: at("2026-11-29T18:00:00.000Z"), by: "voice" }, at("2026-11-27T13:00:00.000Z"));
-  assert.deepEqual(result, { view: { mode: "away", since: "2026-11-27T13:00:00.000Z", until: "2026-11-29T18:00:00.000Z", by: "voice", held: 0 } });
+  assert.deepEqual(result, { view: { mode: "away", since: "2026-11-27T13:00:00.000Z", until: "2026-11-29T18:00:00.000Z", by: "voice", held: 0 }, saved: true });
   assert.deepEqual(saves.at(-1), { mode: "away", since: "2026-11-27T13:00:00.000Z", until: "2026-11-29T18:00:00.000Z", by: "voice", held: 0, bedtimeDay: null });
   assert.ok(logs.some((line) => line.message === "mode switched" && line.fields.from === "normal" && line.fields.to === "away" && line.fields.by === "voice"));
 });
@@ -104,7 +104,7 @@ test("asking for the mode it's already in keeps its start and changes only its e
   await modes.load(at("2026-11-27T12:00:00.000Z"));
   await modes.set({ mode: "away", until: null, by: "voice" }, at("2026-11-27T13:00:00.000Z"));
   const again = await modes.set({ mode: "away", until: at("2026-11-28T09:00:00.000Z"), by: "typed" }, at("2026-11-27T14:00:00.000Z"));
-  assert.deepEqual(again, { view: { mode: "away", since: "2026-11-27T13:00:00.000Z", until: "2026-11-28T09:00:00.000Z", by: "typed", held: 0 } });
+  assert.deepEqual(again, { view: { mode: "away", since: "2026-11-27T13:00:00.000Z", until: "2026-11-28T09:00:00.000Z", by: "typed", held: 0 }, saved: true });
 });
 
 test("guest mode is switched on by voice, but off only by typing or from the phone page", async () => {
@@ -475,4 +475,36 @@ test("alerts lost in one restart are still counted after a second one", async ()
   const second = setUp({ start: { ...start, held: saved?.held ?? 0 } });
   await second.modes.load(at("2026-11-28T08:00:00.000Z"));
   assert.match(second.sent[0].notification.message, /^3 more were held before the API restarted/);
+});
+
+test("a mode that couldn't be saved is still switched, and says it wasn't saved until one is", async () => {
+  const disk = { full: true };
+  const modes = createModes({ store: { load: async () => "missing", save: async () => (disk.full ? Promise.reject(new Error("disk full")) : undefined) }, settings: { bedtimeFrom: null, bedtimeUntil: null }, topic: "t", send: async () => {} });
+  const now = at("2026-11-27T12:00:00.000Z");
+  await modes.load(now);
+  const guest = await modes.set({ mode: "guest", until: null, by: "phone" }, now);
+  assert.ok("view" in guest);
+  assert.deepEqual([guest.view.mode, guest.saved, modes.view().mode], ["guest", false, "guest"]);
+  disk.full = false;
+  const normal = await modes.set({ mode: "normal", until: null, by: "phone" }, now);
+  assert.ok("view" in normal);
+  assert.equal(normal.saved, true);
+});
+
+test("a mode file that's damaged or can't be read is moved aside, never written over", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mode-aside-"));
+  try {
+    const path = join(dir, "mode.json");
+    const store = createModeStore(path);
+    assert.equal(await store.load(), "missing");
+    await writeFile(path, "{half");
+    assert.equal(await store.load(), null);
+    assert.equal(await readFile(`${path}.bad`, "utf8"), "{half");
+    await rm(`${path}.bad`);
+    await mkdir(path);
+    assert.equal(await store.load(), null);
+    assert.ok((await stat(`${path}.bad`)).isDirectory());
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

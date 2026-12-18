@@ -144,7 +144,8 @@ test("a state file that can't be read at all starts fresh and says so, without t
   await mkdir(path);
   const { memory, note } = await createStore(path, true).load();
   assert.deepEqual(memory, emptyMemory());
-  assert.equal(note, "The deal watcher's state file couldn't be read, so every search started fresh.");
+  assert.equal(note, "The deal watcher's state file couldn't be read, so every search started fresh. The old file was kept as state.json.bad.");
+  assert.ok((await stat(`${path}.bad`)).isDirectory());
 });
 
 test("an enormous state file is treated as damaged, not read into memory", () => {

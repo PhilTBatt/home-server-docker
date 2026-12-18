@@ -3,6 +3,8 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import { keyShape, patternRoutes, patternsOff } from "./routes.js";
 import type { Patterns } from "./service.js";
+import { RemindersNotSaved } from "../reminders/reminders.js";
+import { reminderNotSaved } from "../reminders/routes.js";
 
 function fake(): { patterns: Patterns; calls: string[] } {
   const calls: string[] = [];
@@ -54,4 +56,12 @@ test("switched off, every route is a 404 in the same words", async () => {
     const reply = await app.inject({ method, url, payload: method === "POST" ? { key: "bedtime" } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, patternsOff]);
   }
+});
+
+test("a suggestion whose reminder couldn't be saved is a 500 in the reminders' own words", async () => {
+  const { patterns } = fake();
+  const app = Fastify();
+  await app.register(patternRoutes, { prefix: "/patterns", patterns: { ...patterns, accept: async () => Promise.reject(new RemindersNotSaved()) } });
+  const reply = await app.inject({ method: "POST", url: "/patterns/accept", payload: { key: "bedtime" } });
+  assert.deepEqual([reply.statusCode, reply.json()], [500, reminderNotSaved]);
 });
