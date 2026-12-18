@@ -781,3 +781,15 @@ test("a reminder cancelled while an earlier one in the same tick is still being 
   assert.deepEqual(sent.map((one) => one.message), sent.filter((one) => !JSON.stringify(one).includes("Second")).map((one) => one.message));
   assert.equal(sent.length, 1);
 });
+
+test("the feed says when a reminder repeats, so Jarvis can cancel one time without ending it, and marks nothing on one that doesn't", { timeout: 5_000 }, async () => {
+  const { reminders } = setUp();
+  await reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ repeat: "weekly" }), at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ text: "Post the letter" }), at("2026-11-27T12:00:00.000Z"));
+  await reminders.tick(at("2026-11-27T19:00:03.000Z"));
+  const due = reminders.due(0).due;
+  assert.deepEqual(due.map((one) => [one.text, one.repeats]), [["Take the bins out", true], ["Post the letter", undefined]]);
+  const done = await reminders.done(due[0].id, at("2026-11-27T19:01:00.000Z"));
+  assert.equal(done?.done?.at, "2026-12-04T19:00:00.000Z", "done on one that repeats keeps its next time");
+});

@@ -32,7 +32,7 @@ export type Reminder = {
   because?: string;
 };
 
-export type Due = { seq: number; id: string; text: string; at: string; late: boolean; urgent: boolean; addedAt: string; ask?: true; askedAt?: string; home?: true; because?: string };
+export type Due = { seq: number; id: string; text: string; at: string; late: boolean; urgent: boolean; repeats?: true; addedAt: string; ask?: true; askedAt?: string; home?: true; because?: string };
 export const becauseMost = 200;
 
 function readBecause(value: unknown): string | null {
@@ -288,7 +288,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
     marks.delete(reminder.id);
     if (reminder.kind !== "home") {
       seq++;
-      feed.push({ seq, id: reminder.id, text: reminder.text, at: new Date(dueAt).toISOString(), late, urgent: reminder.urgent, addedAt: now.toISOString() });
+      feed.push({ seq, id: reminder.id, text: reminder.text, at: new Date(dueAt).toISOString(), late, urgent: reminder.urgent, ...(reminder.repeat !== null ? { repeats: true as const } : {}), addedAt: now.toISOString() });
       if (feed.length > keptDue) feed = feed.slice(-keptDue);
     }
     dropUnsent(reminder.id);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answeredSay, dueOf, hubReminders, reminderAnswerIn, reminderSay, remindersBackNote, remindersOffNote, remindersOldHubNote, watchReminders, type DueReply } from "./reminders.js";
+import { answeredSay, bareReminderWords, dueOf, hubReminders, reminderAnswerIn, reminderSkippedSay, reminderStoppedSay, sentAnswer, reminderSay, remindersBackNote, remindersOffNote, remindersOldHubNote, watchReminders, type DueReply } from "./reminders.js";
 
 const due = (id: string, text: string, extra: Record<string, unknown> = {}) => ({ id, text, at: "2026-11-27T10:00:00.000Z", late: false, urgent: false, ...extra });
 
@@ -83,7 +83,11 @@ test("snooze, done and cancel are read from what he says straight after, with th
     ["Thanks, done.", { kind: "done" }],
     ["I've done it", { kind: "done" }],
     ["Cancel that reminder.", { kind: "cancel" }],
-    ["Stop reminding me", { kind: "cancel" }],
+    ["Stop reminding me", { kind: "stop" }],
+    ["Stop reminding me about that.", { kind: "stop" }],
+    ["Cancel it for good", { kind: "stop" }],
+    ["Cancel it.", { kind: "cancel" }],
+    ["Forget it", { kind: "cancel" }],
   ];
   for (const [said, expected] of cases) assert.deepEqual(reminderAnswerIn(said), expected, said);
   for (const said of ["Snooze for 5 hours", "snooze 0 minutes", "What's the weather?", "done with the dishes, what next?", "cancel my subscription"]) assert.equal(reminderAnswerIn(said), null, said);
@@ -113,4 +117,22 @@ test("the answer goes to the hub as snooze, done or a delete for that reminder, 
   assert.equal(answeredSay({ kind: "snooze", minutes: 60 }), "Snoozed for an hour.");
   assert.equal(answeredSay({ kind: "snooze", minutes: 120 }), "Snoozed for 2 hours.");
   assert.equal(answeredSay({ kind: "done" }), "Marked as done.");
+});
+
+test("the bare words are the ones that stop counting once he's said something else, and the rest keep their five minutes", () => {
+  for (const said of ["Cancel.", "cancel it", "Cancel that.", "Forget it.", "Got it", "Okay, cancel that"]) assert.equal(bareReminderWords(said), true, said);
+  for (const said of ["Done.", "Snooze", "Cancel that reminder.", "Cancel the reminder", "Stop reminding me", "I've done it", "cancel my subscription"]) assert.equal(bareReminderWords(said), false, said);
+});
+
+test("cancel on one that repeats is sent as done, so the hub keeps its next time, and only stop reminding me deletes it", async () => {
+  assert.deepEqual(sentAnswer({ kind: "cancel" }, true), { kind: "done" });
+  assert.deepEqual(sentAnswer({ kind: "cancel" }, false), { kind: "cancel" });
+  assert.deepEqual(sentAnswer({ kind: "stop" }, true), { kind: "stop" });
+  assert.deepEqual(sentAnswer({ kind: "snooze", minutes: 5 }, true), { kind: "snooze", minutes: 5 });
+  assert.equal(answeredSay({ kind: "cancel" }, true), reminderSkippedSay);
+  assert.equal(answeredSay({ kind: "stop" }, true), reminderStoppedSay);
+  assert.equal(answeredSay({ kind: "cancel" }), "Cancelled.");
+  assert.equal(answeredSay({ kind: "stop" }), "Cancelled.");
+  assert.equal(answeredSay({ kind: "done" }, true), "Marked as done.");
+  assert.deepEqual(dueOf({ seq: 1, due: [{ id: "a", text: "Bins", at: "2026-12-18T08:00:00.000Z", late: false, urgent: false, repeats: true }, { id: "b", text: "Post", at: "2026-12-18T08:00:00.000Z", late: false, urgent: false, repeats: "yes" }] })?.due.map((one) => one.repeats), [true, undefined]);
 });

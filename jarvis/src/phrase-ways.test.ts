@@ -22,7 +22,7 @@ test("the ones only Phil can say, and the ones that need his yes, are the ones h
 });
 
 test("what has a tool of his own that asks first is in a group of its own, off the list, and every phrase that's free after someone else's words is a real one Claude can use", () => {
-  assert.deepEqual([...phraseWays.tools].sort(), ["list-remove", "reminder-cancel", "that-phone"]);
+  assert.deepEqual([...phraseWays.tools].sort(), ["list-remove", "reminder-cancel", "reminder-stop", "that-phone"]);
   for (const id of phraseWays.tools) assert.ok(!phraseList(everything).some((line) => line.endsWith(`: ${phrases.find((one) => one.id === id)?.does}`)), id);
   for (const id of freeAfterOutside) assert.ok(([...phraseWays.does, "research-findings"] as string[]).includes(id), id);
   for (const [said, changes] of [["gaming mode", true], ["set the alarm volume to 10", true], ["undo that", true], ["note this buy milk", true], ["what's your volume", false], ["train times", false], ["what did you find", false], ["faster", false], ["stop ringing my phone", false], ["go on", false], ["stop", false], ["keep the calendar up for 12 hours", true], ["words that fit nothing", true]] as const) assert.equal(changesThings(said), changes, said);

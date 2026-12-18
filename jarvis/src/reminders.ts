@@ -2,7 +2,7 @@ import { errorOf, hubAsk, reasonOf, requestIn } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { pause } from "./wake.js";
 
-export type DueReminder = { id: string; text: string; at: string; late: boolean; urgent: boolean; later?: { askedAt: string; home: boolean; because?: string } };
+export type DueReminder = { id: string; text: string; at: string; late: boolean; urgent: boolean; repeats?: true; later?: { askedAt: string; home: boolean; because?: string } };
 export type ReminderEvent = { kind: "reminders" } | { kind: "reminders note"; line: string };
 export type ReminderNews = { events: AsyncIterable<ReminderEvent>; take(): DueReminder[] };
 export type DueReply = { status: number; fields: Record<string, unknown> };
@@ -35,12 +35,12 @@ export function dueOf(fields: Record<string, unknown>): { seq: number; due: DueR
   const read: DueReminder[] = [];
   for (const one of due) {
     if (typeof one !== "object" || one === null) return null;
-    const { id, text, at, late, urgent, ask, askedAt, home, because } = one as Record<string, unknown>;
+    const { id, text, at, late, urgent, repeats, ask, askedAt, home, because } = one as Record<string, unknown>;
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof text !== "string" || typeof at !== "string" || Number.isNaN(Date.parse(at))) return null;
     if (ask !== undefined && (ask !== true || typeof askedAt !== "string" || Number.isNaN(Date.parse(askedAt)))) return null;
     const kept = tidy(text);
     if (kept === "") continue;
-    read.push({ id, text: kept, at, late: late === true, urgent: urgent === true, ...(ask === true ? { later: { askedAt: askedAt as string, home: home === true, ...(typeof because === "string" && tidy(because) !== "" ? { because: tidy(because) } : {}) } } : {}) });
+    read.push({ id, text: kept, at, late: late === true, urgent: urgent === true, ...(repeats === true ? { repeats: true as const } : {}), ...(ask === true ? { later: { askedAt: askedAt as string, home: home === true, ...(typeof because === "string" && tidy(because) !== "" ? { because: tidy(because) } : {}) } } : {}) });
   }
   return { seq, due: read };
 }
@@ -109,7 +109,7 @@ export function reminderSay(due: DueReminder[]): string {
   return due.length === 1 ? `Reminder: ${ended(due[0].text)}${late}` : `Reminders: ${due.map((one) => ended(one.text)).join(" ")}${late}`;
 }
 
-export type ReminderAnswer = { kind: "snooze"; minutes: number } | { kind: "done" } | { kind: "cancel" };
+export type ReminderAnswer = { kind: "snooze"; minutes: number } | { kind: "done" } | { kind: "cancel" } | { kind: "stop" };
 
 const numberWords: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, forty: 40, "forty five": 45, fifty: 50, sixty: 60, ninety: 90 };
 
@@ -133,8 +133,17 @@ export function reminderAnswerIn(said: string): ReminderAnswer | null {
     return minutes === null ? null : { kind: "snooze", minutes };
   }
   if (/^(?:done|i've done it|i have done it|it's done|that's done|got it|did it)$/.test(words)) return { kind: "done" };
-  if (/^(?:cancel(?: it| that| the reminder| that reminder)?|stop reminding me|forget it)$/.test(words)) return { kind: "cancel" };
+  if (/^(?:cancel(?: it| that| the reminder| that reminder)?|forget it)$/.test(words)) return { kind: "cancel" };
+  if (/^(?:stop reminding me(?: about (?:it|that|this))?|cancel (?:it|that|the reminder|that reminder) for good)$/.test(words)) return { kind: "stop" };
   return null;
+}
+
+export function bareReminderWords(said: string): boolean {
+  return /^(?:cancel(?: it| that)?|forget it|got it)$/.test(requestIn(said).replace(/^(?:ok|okay|thanks|thank you|cheers) /, ""));
+}
+
+export function sentAnswer(answer: ReminderAnswer, repeats: boolean): ReminderAnswer {
+  return answer.kind === "cancel" && repeats ? { kind: "done" } : answer;
 }
 
 export type ReminderHub = { answer(id: string, answer: ReminderAnswer, signal: AbortSignal): Promise<void> };
@@ -142,8 +151,9 @@ export type ReminderHub = { answer(id: string, answer: ReminderAnswer, signal: A
 export function hubReminders(token: string, url = hubApiUrl): ReminderHub {
   return {
     async answer(id, answer, signal) {
-      const path = answer.kind === "cancel" ? `/reminders/${encodeURIComponent(id)}` : `/reminders/${encodeURIComponent(id)}/${answer.kind}`;
-      const init: RequestInit = answer.kind === "cancel" ? { method: "DELETE", headers: { Authorization: `Bearer ${token}` } } : { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(answer.kind === "snooze" ? { minutes: answer.minutes } : {}) };
+      const gone = answer.kind === "cancel" || answer.kind === "stop";
+      const path = gone ? `/reminders/${encodeURIComponent(id)}` : `/reminders/${encodeURIComponent(id)}/${answer.kind}`;
+      const init: RequestInit = gone ? { method: "DELETE", headers: { Authorization: `Bearer ${token}` } } : { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(answer.kind === "snooze" ? { minutes: answer.minutes } : {}) };
       const { status, fields } = await hubAsk(path, init, signal, url);
       if (status < 200 || status > 299) throw new Error(`the hub said: ${errorOf(fields, status)}`);
     },
@@ -152,8 +162,12 @@ export function hubReminders(token: string, url = hubApiUrl): ReminderHub {
 
 export const reminderDoneSay = "Marked as done.";
 export const reminderCancelledSay = "Cancelled.";
+export const reminderSkippedSay = "Cancelled for this time. It'll come round again; say stop reminding me to end it for good.";
+export const reminderStoppedSay = "Cancelled for good.";
 
-export function answeredSay(answer: ReminderAnswer): string {
+export function answeredSay(answer: ReminderAnswer, repeats = false): string {
+  if (repeats && answer.kind === "cancel") return reminderSkippedSay;
+  if (repeats && answer.kind === "stop") return reminderStoppedSay;
   return answer.kind === "snooze" ? `Snoozed for ${answer.minutes === 60 ? "an hour" : answer.minutes % 60 === 0 ? `${answer.minutes / 60} hours` : `${answer.minutes} minute${answer.minutes === 1 ? "" : "s"}`}.` : answer.kind === "done" ? reminderDoneSay : reminderCancelledSay;
 }
 export const reminderAnswerFailedSay = "I couldn't reach the hub about that reminder.";

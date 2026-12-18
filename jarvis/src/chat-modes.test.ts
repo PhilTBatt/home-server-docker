@@ -19,7 +19,7 @@ import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNo
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { TrainEvent } from "./train-news.js";
-import { guestRemindersNote, reminderSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
+import { guestRemindersNote, reminderSay, reminderSkippedSay, reminderStoppedSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
 import { trainSay } from "./train-news.js";
 import type { WakeEvent } from "./wake.js";
 import type { OtherVoices } from "./config.js";
@@ -519,6 +519,61 @@ test("train changes are said in normal and coding mode, shown but not said in be
 });
 
 const bins: DueReminder = { id: "r1", text: "Take the bins out", at: "2026-11-27T10:00:00.000Z", late: false, urgent: false };
+
+async function remindWhenQuiet(chat: ReturnType<typeof modeChat>, one: DueReminder): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await settled();
+  const before = chat.spoken.length;
+  await chat.remind(one);
+  for (let tries = 0; tries < 50 && chat.spoken.length === before; tries++) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(chat.spoken.at(-1), reminderSay([one]));
+}
+
+test("once he's asked for something else, cancel that, cancel it, forget it and got it are no longer about the reminder, but its own words still are", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true });
+  for (const [index, bare] of ["Cancel that.", "Cancel it.", "Forget it.", "Got it.", "Cancel."].entries()) {
+    await remindWhenQuiet(chat, { ...bins, id: `s${index}` });
+    await chat.type("What's the weather like?");
+    const before = chat.answers.length;
+    await chat.type(bare);
+    assert.equal(chat.answers.length, before, `${bare} reaches the hub`);
+    assert.equal(chat.asked.at(-1), `normal: ${bare}`, bare);
+  }
+
+  await remindWhenQuiet(chat, { ...bins, id: "k1" });
+  await chat.type("What's the weather like?");
+  await chat.type("Cancel that reminder.");
+  assert.deepEqual(chat.answers.at(-1), ["k1", { kind: "cancel" }]);
+  await remindWhenQuiet(chat, { ...bins, id: "k2" });
+  await chat.type("What's the weather like?");
+  await chat.type("Snooze for five minutes.");
+  assert.deepEqual(chat.answers.at(-1), ["k2", { kind: "snooze", minutes: 5 }]);
+  await remindWhenQuiet(chat, { ...bins, id: "k3" });
+  await chat.type("What's the weather like?");
+  await chat.type("Done.");
+  assert.deepEqual(chat.answers.at(-1), ["k3", { kind: "done" }]);
+  await remindWhenQuiet(chat, { ...bins, id: "k4" });
+  await chat.type("Cancel that.");
+  assert.deepEqual(chat.answers.at(-1), ["k4", { kind: "cancel" }], "straight after, the bare words still count");
+  await chat.end();
+});
+
+test("cancel it on a reminder that repeats skips just this one, and stop reminding me ends it for good", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true });
+  await remindWhenQuiet(chat, { ...bins, id: "w1", repeats: true });
+  await chat.type("Cancel it.");
+  assert.deepEqual(chat.answers.at(-1), ["w1", { kind: "done" }]);
+  assert.equal(chat.spoken.at(-1), reminderSkippedSay);
+  await remindWhenQuiet(chat, { ...bins, id: "w2", repeats: true });
+  await chat.type("Stop reminding me.");
+  assert.deepEqual(chat.answers.at(-1), ["w2", { kind: "stop" }]);
+  assert.equal(chat.spoken.at(-1), reminderStoppedSay);
+  await remindWhenQuiet(chat, { ...bins, id: "w3" });
+  await chat.type("Stop reminding me.");
+  assert.deepEqual(chat.answers.at(-1), ["w3", { kind: "stop" }]);
+  assert.equal(chat.spoken.at(-1), "Cancelled.");
+  await chat.end();
+});
 
 test("a due reminder is said aloud with a follow-up window, and snooze, done or cancel straight after go to the hub, not to Claude", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true });

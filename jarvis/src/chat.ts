@@ -39,7 +39,7 @@ import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNe
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
 import { againSay, notSaidAgainNote, snoozedSay, snoozeFullSay, snoozeMinutes, snoozeWordIn, whySnoozed, type SnoozeEvent, type SnoozeWord, type Snoozes } from "./snooze.js";
 import { isLater, laterDroppedNote, laterNote, laterQuestion, laterVerdict, type LaterDue } from "./later.js";
-import { answeredSay, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
+import { answeredSay, bareReminderWords, guestRemindersNote, reminderAnswerFailedSay, reminderAnswerIn, reminderAnswerMs, reminderSay, sentAnswer, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
 import { aloudBlock, aloudDroppedNote, aloudNote, aloudOutside, emptyAloud, mergeAloud, noteAloud, withAloud, type Aloud, type AloudKind, type AloudLog } from "./said-aloud.js";
 import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneAwaySay, phoneLockdownSay, phoneTeachSay, phoneWordChangedSay, phoneWordNotDoneSay, phoneWordDoneSay, phoneWordNoNote, phoneWordNoSay, phoneWordNote, phoneWordQuestion, phoneWordUnansweredSay, reminderDoes, pinDoes, thatDoes, tvDoes, type PhoneWord } from "./phone-words.js";
 import { keepSaid, missedIn, missedQuestion, outsideSince, saidSince } from "./missed.js";
@@ -419,7 +419,7 @@ export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
 }
 
-type ChatState = { lastRequestTokens: number | null; othersWords: boolean; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; lastSaidOutside: boolean; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[]; screenUntil: number | null; nextPhrase: string | null; nextSaid: string | null; newsOffered: number | null };
+type ChatState = { lastRequestTokens: number | null; othersWords: boolean; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number; repeats: boolean; since: boolean } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; lastSaidOutside: boolean; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[]; screenUntil: number | null; nextPhrase: string | null; nextSaid: string | null; newsOffered: number | null };
 
 function sounds(state: ChatState, speech: AnswerSpeech | null): void {
   if (speech === null || state.sounding.has(speech)) return;
@@ -2679,14 +2679,17 @@ async function onBackTime(deps: ChatDeps, state: ChatState, said: string, how: "
   if (await setMode(deps, state, "away", at, how === "spoken" ? "voice" : "typed")) await sayLine(deps, state, { say: awaySay(at, now) });
 }
 
-function answerToReminder(deps: ChatDeps, state: ChatState, said: string): ReminderAnswer | null {
+function answerToReminder(deps: ChatDeps, state: ChatState, said: string, mark = true): ReminderAnswer | null {
   const last = state.lastReminder;
   if (deps.reminders === undefined || last === null || state.guest) return null;
   if ((deps.clock?.() ?? new Date()).getTime() - last.at > reminderAnswerMs) {
-    state.lastReminder = null;
+    if (mark) state.lastReminder = null;
     return null;
   }
-  return reminderAnswerIn(said);
+  const answer = reminderAnswerIn(said);
+  if (answer !== null && last.since && bareReminderWords(said)) return null;
+  if (answer === null && mark && /[\p{L}\p{N}]/u.test(said)) last.since = true;
+  return answer;
 }
 
 async function onReminderAnswer(deps: ChatDeps, state: ChatState, answer: ReminderAnswer): Promise<void> {
@@ -2696,10 +2699,10 @@ async function onReminderAnswer(deps: ChatDeps, state: ChatState, answer: Remind
   state.lastReminder = null;
   if (deps.reminders === undefined || last === null) return;
   try {
-    await deps.reminders.hub.answer(last.id, answer, deps.closing ?? new AbortController().signal);
-    noteDone(deps, state, "code", `answered the reminder ("${answeredSay(answer)}")`, { kind: "none", why: "the hub doesn't keep how the reminder was before" });
+    await deps.reminders.hub.answer(last.id, sentAnswer(answer, last.repeats), deps.closing ?? new AbortController().signal);
+    noteDone(deps, state, "code", `answered the reminder ("${answeredSay(answer, last.repeats)}")`, { kind: "none", why: "the hub doesn't keep how the reminder was before" });
     cue(deps, state, true);
-    await sayLine(deps, state, { say: answeredSay(answer) });
+    await sayLine(deps, state, { say: answeredSay(answer, last.repeats) });
   } catch (error) {
     deps.write(`  (${printable(`reminder: ${error instanceof Error ? error.message : String(error)}`)})\n`);
     cue(deps, state, false);
@@ -2798,7 +2801,7 @@ async function onReminders(deps: ChatDeps, state: ChatState, event: ReminderEven
   await settle(deps, state);
   state.turn++;
   await sayAlert(deps, state, reminderSay(due), "outside", whyReminder);
-  state.lastReminder = { id: due[due.length - 1].id, at: (deps.clock?.() ?? new Date()).getTime() };
+  state.lastReminder = { id: due[due.length - 1].id, at: (deps.clock?.() ?? new Date()).getTime(), repeats: due[due.length - 1].repeats === true, since: false };
   deps.tapAnswers?.offer(reminderAnswers, "code");
   openFollow(deps, state);
   deps.prompt();
@@ -2980,7 +2983,7 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (routineOf(deps, state, text) !== null) return { not: phoneRoutineSay };
   const morning = answerToMorning(deps, state, text);
   if (morning !== null) return { does: morningDoes(morning) };
-  const reminder = answerToReminder(deps, state, text);
+  const reminder = answerToReminder(deps, state, text, false);
   if (reminder !== null) return { does: reminderDoes(reminder) };
   if (snoozeWordOf(deps, state, text) !== null) return { does: "say what I last said by myself again later" };
   if (foundWindow(deps, state) && phoneFoundIn(text)) return { does: "stop ringing your phone" };

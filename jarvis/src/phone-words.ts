@@ -38,7 +38,8 @@ export function morningDoes(word: MorningWord): string {
 
 export function reminderDoes(answer: ReminderAnswer): string {
   if (answer.kind === "done") return "mark the last reminder done";
-  if (answer.kind === "cancel") return "cancel the last reminder";
+  if (answer.kind === "cancel") return "cancel the last reminder, just this time if it repeats";
+  if (answer.kind === "stop") return "cancel the last reminder for good";
   return `snooze the last reminder for ${answer.minutes} minutes`;
 }
 
