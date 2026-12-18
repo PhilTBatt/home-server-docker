@@ -100,7 +100,8 @@ export async function loadRoutines() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       sayLoad(status, `Couldn't load the routines: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
-      return false;
+      if (response.status === 403) part("routines-list").replaceChildren();
+      return response.status === 403;
     }
     if (!isRoutinesView(reply)) {
       sayLoad(status, "Couldn't read the API's reply.");

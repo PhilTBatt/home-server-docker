@@ -30,6 +30,13 @@ export function tileFailed(card) {
 
 /**
  * @param {string} card
+ */
+export function forgetTile(card) {
+  if (seen.delete(card)) heard();
+}
+
+/**
+ * @param {string} card
  * @returns {{ read: unknown } | null | undefined}
  */
 export function tileSeen(card) {

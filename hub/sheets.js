@@ -64,6 +64,9 @@ export function createSheets(levels, opened = () => {}) {
       for (const [id, text] of Object.entries({ "read-title": what.title, "read-note": what.note, "read-words": what.words })) /** @type {HTMLElement} */ (document.getElementById(id)).textContent = text;
       open(/** @type {HTMLDialogElement} */ (document.getElementById("read-sheet")), button);
     },
+    closeRead() {
+      /** @type {HTMLDialogElement} */ (document.getElementById("read-sheet")).close();
+    },
     closeAll() {
       for (const sheet of sheets) sheet.close();
     },

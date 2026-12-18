@@ -128,5 +128,5 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18: If the server's disk is full, I don't tell you a reminder or a day off is set when it couldn't be saved. A damaged file is put to one side now, never written over.
 - 2026-12-18: The server starts quicker when the internet's down, and the weather is back sooner after a restart. A new achievement is still news straight after one, the light strip can't be left blinking, and a reminder you've snoozed shows its new time when you search.
 - 2026-12-18: The Circuit studio tile on your phone opens the studio straight away now, and its arrow takes you back to where you were.
-- 2026-12-18 MODES: When guest mode goes on, the private tiles on your phone hide straight away, and within 10 seconds on any other phone with the app open. They come back just as quickly.
+- 2026-12-18 MODES: When guest mode goes on, the tiles it covers on your phone hide straight away, and within 10 seconds on any other phone with the app open. They come back just as quickly. Calendar, Email, Reminders and Countdowns still stay up.
 - 2026-12-18 JARVIS_PHONE: You can think out loud at me for up to ten minutes on the phone. I sort it into ideas, decisions and to-dos, ask about one bit you skipped, and send it to the brain when you say so.

@@ -155,7 +155,10 @@ export function createNotebookTab(sheets) {
       const response = words === "" ? await fetch(state.kind === null ? "/api/notebook" : `/api/notebook?kind=${state.kind}`) : await fetch("/api/notebook/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.kind === null ? { query: words } : { query: words, kind: state.kind }) });
       if (asked !== state.asked) return;
       if (!response.ok) {
-        status.textContent = `Couldn't read the lab notebook: ${await reasonOf(response)}.`;
+        const reason = await reasonOf(response);
+        if (asked !== state.asked) return;
+        status.textContent = `Couldn't read the lab notebook: ${reason}.`;
+        if (response.status === 403) list.replaceChildren();
         return response.status === 403;
       }
       /** @type {unknown} */

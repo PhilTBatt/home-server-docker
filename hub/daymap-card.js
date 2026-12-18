@@ -243,6 +243,9 @@ export function createDayMapCard(sheets) {
 
   return {
     load,
+    again() {
+      state.at = 0;
+    },
     hide() {
       stop();
     },

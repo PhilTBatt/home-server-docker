@@ -66,8 +66,8 @@ import { letSheetsMove, rollTo } from "./motion.js";
 import { createSeeAll } from "./see-all.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
-import { cardOn, cardRules, pageOf, tiles } from "./sections.js";
-import { onTileRead, tileFailed, tileRead } from "./tile-reads.js";
+import { cardOn, cardRules, guestCards, pageOf, tiles } from "./sections.js";
+import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
@@ -709,7 +709,12 @@ const leastEveryMs = 5_000;
 const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
 const slowEveryMs = 300_000;
+const modeEveryMs = 10_000;
 /** @type {string | null} */ let modeSeen = null;
+/** @type {string | null} */ let modeDrawn = null;
+let modeMissed = false;
+let guestTurns = 0;
+/** @type {number | undefined} */ let modeTimer;
 let counting = false;
 const opens = createOpens({
   guest: () => (knownFeatures === null ? null : knownFeatures.modes !== true ? false : modeSeen === null ? null : modeSeen === "guest"),
@@ -742,6 +747,7 @@ function showView(loggedIn) {
   clearInterval(refreshTimer);
   clearInterval(homeTimer);
   clearInterval(opensTimer);
+  clearInterval(modeTimer);
   logoutStatus.textContent = "";
   clearTimeout(readingFeatures.timer);
   readingFeatures.run += 1;
@@ -758,6 +764,7 @@ function showView(loggedIn) {
     refreshTimer = setInterval(refreshDownloads, 10_000);
     homeTimer = setInterval(refreshHome, 30_000);
     opensTimer = setInterval(sendWaiting, sendEveryMs);
+    modeTimer = setInterval(watchMode, modeEveryMs);
     levels.start();
     if (leaveAsked.onMyWay) {
       leaveAsked.onMyWay = false;
@@ -1917,13 +1924,47 @@ function modeButton(mode, label, current) {
  * @param {ModeNow} now
  */
 function showModeNow(now) {
-  canvasMode(now.mode);
-  claudePagesMode(now.mode);
+  const guests = (modeSeen ?? (modeMissed ? null : now.mode)) === "guest";
   modeSeen = now.mode;
   modeNow.textContent = modeText(now);
   modePill.textContent = modeChoices.find(([mode]) => mode === now.mode)?.[1] ?? now.mode;
   modePill.classList.toggle("look", now.mode === "guest");
-  modeButtons.replaceChildren(...modeChoices.map(([mode, label]) => modeButton(mode, label, now.mode === mode)));
+  if (modeDrawn !== now.mode) modeButtons.replaceChildren(...modeChoices.map(([mode, label]) => modeButton(mode, label, now.mode === mode)));
+  modeDrawn = now.mode;
+  if (guests !== (now.mode === "guest")) guestsChanged();
+}
+
+function hushClaude() {
+  canvasMode(modeSeen ?? "");
+  claudePagesMode(modeSeen ?? "");
+}
+
+/**
+ * @param {string} card
+ */
+function hush(card) {
+  if (card === "canvas-card") return hushClaude();
+  byId(card).classList.add("hushed");
+  forgetTile(card);
+}
+
+function guestsChanged() {
+  guestTurns += 1;
+  if (modeSeen === "guest") {
+    sheets.closeRead();
+    projectsTab.close();
+    for (const card of guestCards) if (cardLoads[card].busy?.() !== true) hush(card);
+  }
+  for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
+  dayMapCard.again();
+  findBox.again();
+  refreshHome();
+}
+
+function watchMode() {
+  if (document.hidden) return;
+  loadedAt.delete("mode");
+  void loadCard("mode");
 }
 
 /**
@@ -1933,6 +1974,7 @@ function noMode(text) {
   modeNow.textContent = text;
   modePill.textContent = "Mode";
   modePill.classList.remove("look");
+  modeMissed = true;
 }
 
 async function loadMode() {
@@ -1942,6 +1984,7 @@ async function loadMode() {
   if ("text" in got) {
     noMode(got.text);
     modeButtons.replaceChildren();
+    modeDrawn = null;
     return false;
   }
   if (!isModeNow(got.reply)) {
@@ -1956,6 +1999,7 @@ async function loadMode() {
  */
 async function setMode(mode) {
   modeRun += 1;
+  modeDrawn = null;
   modeRefused.hidden = true;
   for (const button of modeButtons.querySelectorAll("button")) button.disabled = true;
   try {
@@ -1963,6 +2007,7 @@ async function setMode(mode) {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.ok && isModeNow(reply)) {
+      modeRun += 1;
       showModeNow(reply);
       if (/** @type {Record<string, unknown>} */ (reply).saved === false) {
         modeRefused.textContent = "It's switched, but the hub couldn't save it, so a restart would forget it.";
@@ -2887,6 +2932,8 @@ function cardRead(id, read) {
 
 /** @type {Map<string, Promise<unknown>>} */
 const loading = new Map();
+/** @type {Map<string, number>} */
+const reads = new Map();
 
 /**
  * @param {string} id
@@ -2919,10 +2966,18 @@ async function readCard(id, one, tapped) {
   if (!cardsRead.has(id)) waiting(card, true);
   const host = byId(one.host ?? id);
   askingAgain(host, true);
+  const turn = guestTurns;
+  const mine = (reads.get(id) ?? 0) + 1;
+  reads.set(id, mine);
   const read = await one.load(tapped);
   askingAgain(host, false);
   cardsRead.add(id);
   waiting(card, false);
+  if (turn !== guestTurns && guestCards.includes(id)) {
+    if (modeSeen === "guest") hush(id);
+    loadedAt.delete(id);
+    return loadCard(id, tapped);
+  }
   if (read === null) {
     loadedAt.delete(id);
     return;
@@ -2933,6 +2988,7 @@ async function readCard(id, one, tapped) {
     tileFailed(id);
     return false;
   }
+  if (reads.get(id) === mine) card.classList.remove("hushed");
   levels.gone(id, card.hidden === true);
 }
 
@@ -2949,7 +3005,7 @@ function refreshHome() {
   if (knownFeatures.talk === true) loadTalkStatus();
   const { page, view } = levels.now();
   homeTiles.draw();
-  void loadCards([...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
+  void loadCards(["mode", ...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 
 /**

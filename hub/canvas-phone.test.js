@@ -119,7 +119,10 @@ test("a private card leaves the phone the moment the app hears guest mode has st
   assert.deepEqual(guestKept([mine, open], "guest").map((one) => one.card.id), ["shopping-list"]);
   assert.deepEqual(guestKept([mine, open], "normal").map((one) => one.card.id), ["mine", "shopping-list"]);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /function showModeNow\(now\) \{\n {2}canvasMode\(now\.mode\);/);
+  assert.match(app, /if \(guests !== \(now\.mode === "guest"\)\) guestsChanged\(\);/);
+  assert.match(app, /for \(const card of guestCards\) if \(cardLoads\[card\]\.busy\?\.\(\) !== true\) hush\(card\);/);
+  assert.match(app, /if \(card === "canvas-card"\) return hushClaude\(\);/);
+  assert.match(app, /function hushClaude\(\) \{\n {2}canvasMode\(modeSeen \?\? ""\);/);
   const source = readFileSync(new URL("./canvas-phone.js", import.meta.url), "utf8");
   assert.match(source, /phone\.cards = guestKept\(phone\.cards, mode\);\n {2}draw\(\);\n {2}void loadCanvasCards\(\);/);
 });

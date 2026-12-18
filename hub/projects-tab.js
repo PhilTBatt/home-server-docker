@@ -377,6 +377,9 @@ export function createProjectsTab(options) {
       }
     },
     busy: () => state.open !== null,
+    close() {
+      if (state.open !== null) back.click();
+    },
     shown() {
       if (state.open === null) closeProject();
       return loadList();

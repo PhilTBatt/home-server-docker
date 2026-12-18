@@ -83,6 +83,10 @@ export const cardRules = {
   "notebook-card": (on) => on.labNotebook === true,
 };
 
+export const guestCards = [
+  "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card",
+];
+
 /** @type {Page[]} */
 export const pages = [
   { id: "home", tab: "home", place: "tab", name: "Home", about: "", icon: "", tone: "", views: [{ id: "all", name: "Home", cards: ["ring", "morning-card", "mode"] }] },
