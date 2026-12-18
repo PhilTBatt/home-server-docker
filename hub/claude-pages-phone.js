@@ -198,6 +198,58 @@ function part(id) {
 /** @type {import("./claude-page.js").PageFrame | null} */
 let phoneFrame = null;
 
+/** @type {(close: () => void) => () => void} */
+let over = () => () => {};
+
+/** @type {{ page: ListedPage, from: number, left: () => void } | null} */
+let opened = null;
+
+/** @param {ListedPage} page */
+const isOpen = (page) => opened !== null && opened.page.from === page.from && opened.page.id === page.id;
+
+function shut() {
+  opened = null;
+  phoneFrame?.close();
+  part("cpg-report").replaceChildren();
+  part("cpg-report").hidden = true;
+  part("cpg-open").hidden = true;
+}
+
+/**
+ * @param {boolean} goBack
+ */
+function closeOpened(goBack) {
+  const was = opened;
+  if (was === null) return;
+  shut();
+  was.left();
+  if (goBack) window.scrollTo(0, was.from);
+}
+
+/**
+ * @param {ListedPage} page
+ */
+function showOpened(page) {
+  const was = opened;
+  const from = window.scrollY - (was === null ? 0 : part("cpg-open").getBoundingClientRect().height);
+  opened = null;
+  phoneFrame?.close();
+  opened = {
+    page,
+    from: Math.max(0, from),
+    left: was?.left ?? over(() => {
+      const back = opened?.from ?? 0;
+      shut();
+      window.scrollTo(0, back);
+    }),
+  };
+  part("cpg-open-title").textContent = page.title;
+  part("cpg-report").replaceChildren();
+  part("cpg-report").hidden = page.report === undefined;
+  part("cpg-frame").hidden = page.report !== undefined;
+  part("cpg-open").hidden = false;
+}
+
 /**
  * @returns {import("./claude-page.js").PageFrame}
  */
@@ -209,9 +261,7 @@ function frameHere() {
     win: window,
     focusBack: false,
     send: (page, message) => void fetch("/api/canvas/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answerFor(page, message)), cache: "no-store" }).catch(() => undefined),
-    closed: () => {
-      if (part("cpg-report").hidden) part("cpg-open").hidden = true;
-    },
+    closed: () => closeOpened(false),
     now: () => Date.now(),
     later: (work, ms) => setTimeout(work, ms),
     cancel: (timer) => clearTimeout(/** @type {number} */ (timer)),
@@ -224,32 +274,26 @@ function frameHere() {
  */
 function openOnPhone(page) {
   if (page.report !== undefined) {
-    phoneFrame?.close();
-    part("cpg-open-title").textContent = page.title;
-    part("cpg-frame").hidden = true;
-    const holder = part("cpg-report");
-    drawReport(document, holder, page.report);
-    holder.hidden = false;
-    part("cpg-open").hidden = false;
+    showOpened(page);
+    drawReport(document, part("cpg-report"), page.report);
+    part("cpg-open").scrollIntoView({ block: "start" });
     return;
   }
-  part("cpg-report").hidden = true;
-  part("cpg-report").replaceChildren();
-  part("cpg-frame").hidden = false;
   if (!framesHere(location.origin)) {
+    closeOpened(false);
     gallery.note = notHereWords;
     draw();
+    part("cpg-summary").scrollIntoView({ block: "start" });
     return;
   }
   const frame = frameHere();
-  frame.close();
+  showOpened(page);
   const holder = part("cpg-frame");
-  part("cpg-open-title").textContent = page.title;
-  part("cpg-open").hidden = false;
   const scale = frameScale(holder.clientWidth, Number.POSITIVE_INFINITY);
   holder.style.setProperty("--cpg-scale", String(scale));
   holder.style.height = `${Math.round(540 * scale)}px`;
   frame.open({ ...page, ageMs: 0 }, Date.now());
+  part("cpg-open").scrollIntoView({ block: "start" });
 }
 
 /**
@@ -278,14 +322,9 @@ async function act(what, page, folder) {
     gallery.busy = false;
   }
   gallery.note = actionNote(what, status);
-  if (what === "forget" && status === 200 && phoneFrame?.page()?.src === page.src) {
-    phoneFrame.close();
-    part("cpg-open").hidden = true;
-  }
-  if (what === "forget" && status === 200 && page.report !== undefined && !part("cpg-report").hidden && part("cpg-open-title").textContent === page.title) {
-    part("cpg-report").replaceChildren();
-    part("cpg-report").hidden = true;
-    part("cpg-open").hidden = true;
+  if (status === 200 && opened !== null && isOpen(page) && opened.page.state === page.state) {
+    if (what === "forget") closeOpened(false);
+    if (what === "keep") opened.page = { ...opened.page, state: "kept" };
   }
   await loadClaudePages();
 }
@@ -383,6 +422,7 @@ export async function loadClaudePages() {
       return false;
     }
     gallery.list = list;
+    if (![...list.drafts, ...list.kept].some(isOpen)) closeOpened(false);
     draw();
     return true;
   } catch {
@@ -395,22 +435,26 @@ let wired = false;
 
 /**
  * @param {boolean} on
+ * @param {(close: () => void) => () => void} overThe
  */
-export function showClaudePages(on) {
+export function showClaudePages(on, overThe) {
+  over = overThe;
   part("cpg").hidden = !on;
   if (on && !wired) {
     wired = true;
-    part("cpg-close").addEventListener("click", () => {
-      phoneFrame?.close();
-      part("cpg-report").replaceChildren();
-      part("cpg-report").hidden = true;
-      part("cpg-open").hidden = true;
-    });
+    part("cpg-close").addEventListener("click", () => closeOpened(true));
   }
-  if (!on) {
-    phoneFrame?.close();
-    part("cpg-report").replaceChildren();
-    part("cpg-report").hidden = true;
-    part("cpg-open").hidden = true;
-  }
+}
+
+/**
+ * @param {string} mode
+ */
+export function claudePagesMode(mode) {
+  const list = gallery.list;
+  if (mode !== "guest" || list === null || ![...list.drafts, ...list.kept].some((page) => page.private)) return;
+  const shared = (/** @type {ListedPage[]} */ pages) => pages.filter((page) => !page.private);
+  gallery.list = { ...list, drafts: shared(list.drafts), kept: shared(list.kept) };
+  if (opened?.page.private === true) closeOpened(false);
+  draw();
+  void loadClaudePages();
 }

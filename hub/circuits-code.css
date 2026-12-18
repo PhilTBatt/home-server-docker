@@ -169,7 +169,7 @@
   background: var(--raised);
   color: var(--text);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -200,7 +200,7 @@
   margin: 4px 0;
   color: #8394aa;
   font-family: var(--body);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -279,7 +279,7 @@
 
 .cs-run-size-word {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }

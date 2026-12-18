@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { useBack } from "./back.js";
 import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, RedoIcon, UndoIcon } from "./icons.js";
 
 export type SaveStatus = { kind: "saved" | "saving" | "waiting" | "new" | "failing" | "login"; words: string };
@@ -37,6 +38,7 @@ export function TopBar(props: TopBarProps) {
   const more = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
+  useBack(props.menuOpen, () => props.onMenu(false));
   useEffect(() => {
     if (props.menuOpen) menu.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
     else if (wasOpen.current && (document.activeElement === null || document.activeElement === document.body)) more.current?.focus();
@@ -63,7 +65,7 @@ export function TopBar(props: TopBarProps) {
   const short = props.status.kind === "failing" ? "Not saved" : props.status.kind === "login" ? "Not logged in" : props.status.words;
   return (
     <header class="cs-top">
-      <a class="cs-round cs-back" href="/" aria-label="Back to the hub">
+      <a class="cs-round cs-back" href="/#circuits" aria-label="Back to the hub">
         <BackIcon />
       </a>
       <button type="button" class="cs-name" aria-label={`${props.name}: ${short}. Saved circuits`} onClick={props.onName}>

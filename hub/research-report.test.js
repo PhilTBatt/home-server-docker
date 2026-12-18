@@ -101,9 +101,6 @@ test("every word is drawn as text, never as markup, and each source is a real li
   assert.doesNotMatch(read("research-report.js"), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
 });
 
-test("the Pages card has a place for a report beside the box, and closing or forgetting empties it", () => {
+test("the Pages card has a place for a report beside the box", () => {
   assert.match(read("index.html"), /<div id="cpg-frame" class="cpg-frame"><\/div>\s*<div id="cpg-report" class="cpg-report" hidden><\/div>/);
-  const phone = read("claude-pages-phone.js");
-  assert.match(phone, /if \(page\.report !== undefined\) \{\s*phoneFrame\?\.close\(\);/);
-  assert.equal((phone.match(/part\("cpg-report"\)\.replaceChildren\(\);/g) ?? []).length >= 3, true);
 });

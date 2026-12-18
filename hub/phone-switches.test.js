@@ -29,7 +29,7 @@ test("the mode pill, its six choices and Home's tiles are at least 44px tall", (
 
 test("the Spotify page's Back to the hub link is a 44px target on a padded page", () => {
   assert.match(spotifyHtml, /<body class="spotify-page">/);
-  assert.match(spotifyHtml, /<a href="\/">Back to the hub<\/a>/);
+  assert.match(spotifyHtml, /<a href="\/#media\/listen">Back to the hub<\/a>/);
   assert.match(style, /\n\.spotify-page \{[^}]*padding: /);
   assert.match(style, /\n\.spotify-page a \{[^}]*display: inline-flex;[^}]*min-height: 44px;/);
 });

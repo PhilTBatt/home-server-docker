@@ -9,12 +9,13 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-16: Once hand control is switched on, you can move the wall with your bare hands in front of a camera. On your phone, open Wall, then Wand, then Use your hands. The pictures never leave the device that's watching.
 - 2026-12-16: With your hands on the wall, open the server page and pull two hands apart. The server comes apart into its containers, and drifts back together when you let go.
 - 2026-12-16: Ask Claude Code to research something and it reads makers' pages and measured reviews, argues against its own answer, and writes up how sure it is and which pages it opened.
-- 2026-12-16: A research write-up can go to your phone as a report, under Pages from Claude, once those pages are switched on. When they're off, it comes back in the terminal.
+- 2026-12-16: A research write-up can go to your phone as a report, once pages from Claude are switched on. Open Jarvis on your phone, then Claude, and it's there. When they're off, it comes back in the terminal.
 - 2026-12-16 JARVIS_RESEARCH: Ask me to research something, like the best TV for your room, and I look into it in the background. Your phone pings when the report's ready, and you can ask me, what did you find.
 - 2026-12-17: I say whole answers out loud now. Tell me you can see the screen, for an hour or until 9, and I'll keep it short and put the rest up there. Tell me you can't and I'll go back to saying everything.
 - 2026-12-17 JARVIS_HUB_ACTIONS: You don't need my exact words any more. Ask for a mode, your phone, the TV or the trains however you like and I'll work out which one you mean.
 - 2026-12-17: I only tell you what's new when you ask, three things at a time.
 - 2026-12-17: Ask me what I can do and I'll answer from what's switched on, not from an old list.
+- 2026-12-18 JARVIS_PHONE: When I'm talking on your phone, tap Stop to hush me. My words stay up for you to read, and Play again says it all from the start.
 
 ## Already told
 

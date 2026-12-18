@@ -44,7 +44,7 @@ test("finding a phrase looks at every way to say it and what it does, ignores ca
 
 test("the note says how many, that the rest goes to Claude, when it's stale, and when Jarvis hasn't told the hub yet", () => {
   if (!isPhrasesView(fixture)) throw new Error("fixture");
-  assert.equal(phrasesNote(fixture), "2 things his own code handles, from his switches that are on. Anything else goes to Claude.");
+  assert.equal(phrasesNote(fixture), "2 things his own code handles, from his switches that are on. Say one your own way and it goes to Claude, who works out which you mean while JARVIS_HUB_ACTIONS is on. A few, like lockdown, need the words here.");
   assert.match(phrasesNote({ ...fixture, stale: true }), /over 15 minutes ago/);
   assert.match(phrasesNote({ phrases: [], toldAt: null, stale: false }), /JARVIS_HUB_TOOLS/);
 });

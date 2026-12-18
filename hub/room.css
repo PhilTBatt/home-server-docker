@@ -12,6 +12,10 @@
   margin-bottom: 8px;
 }
 
+.rp-back {
+  padding: 12px 0;
+}
+
 .rp-app {
   display: flex;
   flex-direction: column;

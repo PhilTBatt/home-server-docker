@@ -131,7 +131,7 @@ export function phraseSheet(phrase) {
  */
 export function phrasesNote(view) {
   if (view.toldAt === null) return "Jarvis hasn't told the hub his list yet: it comes when he starts with JARVIS_HUB_TOOLS on.";
-  return `${view.phrases.length} things his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Anything else goes to Claude.`;
+  return `${view.phrases.length} things his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Say one your own way and it goes to Claude, who works out which you mean while JARVIS_HUB_ACTIONS is on. A few, like lockdown, need the words here.`;
 }
 
 /**

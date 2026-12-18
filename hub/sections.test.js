@@ -70,3 +70,18 @@ test("a route settles on a view that's on: its own, else its page's first, else 
   }
   assert.equal(hashOf({ page: "home", view: null }, all), "");
 });
+
+test("a page that opens on its own goes back to the page of the app its door is on", () => {
+  const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
+  const doors = new Map(page.querySelectorAll("a").map((one) => [(one.getAttribute("href") ?? "").replace(/^\//, ""), one]));
+  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "hands.html": "./hands.html", "wall.html?touch=1": "./wall.html", "page-review.html": "./page-review.html", "room.html": "./room.html", "switches.html": "./switches.html", "settings.html": "./settings.html", "google.html": "./google.html", "spotify.html": "./spotify.html" };
+  assert.deepEqual([...doors.keys()].filter((href) => /^[a-z-]+\.html/.test(href)).sort(), Object.keys(backs).sort(), "a new one goes in this list, with the file that holds its link back");
+  for (const [name, file] of Object.entries(backs)) {
+    const links = [...read(file).matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1] ?? "");
+    assert.equal(links.length, 1, name);
+    const route = routeFrom(links[0]);
+    assert.notEqual(route.page, "home", name);
+    assert.ok(doors.get(name)?.closest(route.view === null ? `#page-${route.page}` : `#view-${route.page}-${route.view}`) != null, `${name} goes back to ${links[0]}`);
+  }
+  assert.deepEqual([...read("./src/circuits/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#circuits"], "the studio's Log in link comes back to its door too");
+});

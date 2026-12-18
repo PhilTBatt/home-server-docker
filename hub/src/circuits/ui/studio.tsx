@@ -1081,7 +1081,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
             <p class="cs-line cs-line-bad" role="alert">
               <span>{line}</span>
               {loggedOut ? (
-                <a class="cs-pill" href="/">
+                <a class="cs-pill" href="/#circuits">
                   Log in
                 </a>
               ) : null}

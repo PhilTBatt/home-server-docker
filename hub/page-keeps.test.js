@@ -615,3 +615,165 @@ test("a card that failed and then read again looks just as it would if it never 
     for (const [where, said] of Object.entries(never)) assert.deepEqual(once[where].filter((text) => /couldn't|didn't answer|no answer/i.test(text)), said.filter((text) => /couldn't|didn't answer|no answer/i.test(text)), where);
   }
 });
+
+/**
+ * @param {string} id
+ * @param {object} [more]
+ */
+function claudePage(id, more = {}) {
+  return { state: "draft", from: "jarvis", id, title: `The page ${id}`, type: "explainer", summary: "A line about it.", sources: [], steps: null, messages: [], showOn: ["phone"], seconds: 600, private: true, made: "2026-12-14T07:00:00.000Z", keptAt: null, goesAt: "2026-12-21T07:00:00.000Z", src: `https://sandbox.home/p/${id.charCodeAt(0).toString(16).padStart(24, "0")}`, ...more };
+}
+
+const research = (/** @type {string} */ id) => claudePage(id, { type: "report", title: "Best lamp for the desk", report: { version: 1, title: "Best lamp for the desk", answer: `The answer in ${id}.`, sure: "medium", why: "Two pages agree.", assumed: [], points: [{ kind: "found", text: "It's bright." }], sources: [], finished: true } });
+
+/**
+ * @param {Page} page
+ * @param {string} id
+ */
+async function openClaudePage(page, id) {
+  const row = page.page.querySelector(`[data-page="draft.jarvis.${id}"]`) ?? page.page.querySelector(`[data-page="kept.jarvis.${id}"]`);
+  await page.click(row.querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === "Open"));
+}
+
+const claudePages = () => ({ ...pageReplies(), "/api/canvas/pages": { drafts: [claudePage("a"), claudePage("b"), research("c"), research("d")], kept: [] } });
+
+test("opening a page or a research report brings it into view, and Back or Close shuts it where you were in the list", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: claudePages() });
+  await page.open("jarvis/claude");
+  const box = page.byId("cpg-open");
+  for (const [id, frame, report] of /** @type {const} */ ([["a", true, false], ["c", false, true]])) {
+    for (const shut of ["back", "close"]) {
+      page.view.scrollTo(0, 1500);
+      page.page.scrolledInto = null;
+      await openClaudePage(page, id);
+      assert.equal(page.page.scrolledInto, box);
+      assert.deepEqual([box.hidden, page.byId("cpg-frame").hidden, page.byId("cpg-report").hidden], [false, !frame, !report]);
+      assert.equal(page.byId("cpg-frame").querySelectorAll("iframe").length, frame ? 1 : 0);
+      page.view.scrollTo(0, 400);
+      if (shut === "back") await page.back();
+      else await page.click("cpg-close");
+      await page.pass(50);
+      assert.deepEqual([box.hidden, page.view.scrollY, page.shown("page-jarvis"), page.byId("cpg-report").children.length, page.byId("cpg-frame").querySelectorAll("iframe").length], [true, 1500, true, 0, 0], `${id} ${shut}`);
+    }
+  }
+  await page.back();
+  assert.equal(page.shown("page-home"), true, "no steps of Back are left over");
+});
+
+test("opening one page after another is one step of Back, and the last one's the one that shows", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: claudePages() });
+  await page.open("jarvis/claude");
+  page.view.scrollTo(0, 900);
+  for (const id of ["a", "b", "c", "d", "a", "d"]) await openClaudePage(page, id);
+  assert.match(page.text("cpg-report"), /The answer in d\./);
+  assert.equal(page.byId("cpg-frame").querySelectorAll("iframe").length, 0);
+  await page.back();
+  assert.deepEqual([page.byId("cpg-open").hidden, page.shown("page-jarvis"), page.view.scrollY], [true, true, 900]);
+  await openClaudePage(page, "c");
+  const box = page.byId("cpg-open");
+  box.box = { ...box.box, height: 600 };
+  page.view.scrollTo(0, 1800);
+  await openClaudePage(page, "d");
+  await page.click("cpg-close");
+  assert.equal(page.view.scrollY, 1200, "back to the row it was opened from, with the box above it gone");
+  await page.back();
+  assert.equal(page.shown("page-home"), true);
+});
+
+test("a page that closes by itself, at its own time, doesn't move you or leave a step of Back behind", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: { ...claudePages(), "/api/canvas/pages": { drafts: [claudePage("a", { seconds: 60 })], kept: [] } } });
+  await page.open("jarvis/claude");
+  await openClaudePage(page, "a");
+  page.view.scrollTo(0, 700);
+  await page.pass(62_000, 1_000);
+  assert.deepEqual([page.byId("cpg-open").hidden, page.view.scrollY], [true, 700]);
+  await page.back();
+  assert.equal(page.shown("page-home"), true);
+});
+
+test("an open page goes when it's forgotten or no longer in the list, as with guests here, and stays through a refresh or being kept", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: { ...claudePages(), "/api/canvas/pages/forget": { done: true }, "/api/canvas/pages/keep": { done: true } } });
+  await page.open("jarvis/claude");
+  await openClaudePage(page, "c");
+  const fold = page.byId("cpg-report").querySelector("details");
+  await page.pass(65_000, 10_000);
+  assert.equal(page.byId("cpg-report").querySelector("details"), fold, "a refresh leaves what you're reading alone");
+  const button = (/** @type {string} */ id, /** @type {string} */ what) => page.page.querySelector(`[data-page="draft.jarvis.${id}"]`).querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === what);
+  const { drafts } = /** @type {{ drafts: object[] }} */ (claudePages()["/api/canvas/pages"]);
+  page.replies["/api/canvas/pages"] = { drafts: drafts.filter((_, at) => at !== 3), kept: [] };
+  await page.click(button("d", "Forget"));
+  assert.equal(page.byId("cpg-open").hidden, false, "the other report, with the same title, was the one forgotten");
+  page.replies["/api/canvas/pages"] = { drafts: drafts.slice(0, 2), kept: [{ ...research("c"), state: "kept", keptAt: "2026-12-14T08:06:00.000Z", goesAt: null }] };
+  await page.click(button("c", "Keep"));
+  assert.equal(page.byId("cpg-open").hidden, false, "kept, it's the same page");
+  page.replies["/api/canvas/pages"] = { drafts: [], kept: [] };
+  await page.pass(31_000, 10_000);
+  assert.deepEqual([page.byId("cpg-open").hidden, page.byId("cpg-report").children.length], [true, 0], "guests don't get to read it");
+  await page.back();
+  assert.equal(page.shown("page-home"), true);
+});
+
+test("an open page is told apart from one with the same name by who sent it, and from its own kept copy when one's forgotten", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: { ...claudePages(), "/api/canvas/pages/forget": { done: true } } });
+  const kept = { ...research("c"), title: "Last week's", state: "kept", keptAt: "2026-12-14T08:00:00.000Z", goesAt: null };
+  page.replies["/api/canvas/pages"] = { drafts: [research("c")], kept: [kept] };
+  await page.open("jarvis/claude");
+  await openClaudePage(page, "c");
+  const forget = (/** @type {string} */ state) => page.page.querySelector(`[data-page="${state}.jarvis.c"]`).querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === "Forget");
+  page.replies["/api/canvas/pages"] = { drafts: [research("c")], kept: [] };
+  await page.click(forget("kept"));
+  assert.equal(page.byId("cpg-open").hidden, false, "the kept one was forgotten, not the draft you're reading");
+  page.replies["/api/canvas/pages"] = offline;
+  await page.click(forget("draft"));
+  assert.equal(page.byId("cpg-open").hidden, true, "forgotten, even when the list can't be read again");
+  page.replies["/api/canvas/pages"] = { drafts: [research("c")], kept: [] };
+  await page.pass(31_000, 10_000);
+  await openClaudePage(page, "c");
+  page.replies["/api/canvas/pages"] = { drafts: [{ ...research("c"), from: "claude-code" }], kept: [] };
+  await page.pass(31_000, 10_000);
+  assert.equal(page.byId("cpg-open").hidden, true, "the same name from someone else is another page");
+});
+
+test("a page kept while it's open and then forgotten closes", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: { ...claudePages(), "/api/canvas/pages/forget": { done: true }, "/api/canvas/pages/keep": { done: true } } });
+  await page.open("jarvis/claude");
+  await openClaudePage(page, "c");
+  const button = (/** @type {string} */ state, /** @type {string} */ what) => page.page.querySelector(`[data-page="${state}.jarvis.c"]`).querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === what);
+  page.replies["/api/canvas/pages"] = { drafts: [], kept: [{ ...research("c"), state: "kept", keptAt: "2026-12-14T08:06:00.000Z", goesAt: null }] };
+  await page.click(button("draft", "Keep"));
+  assert.equal(page.byId("cpg-open").hidden, false);
+  page.replies["/api/canvas/pages"] = offline;
+  await page.click(button("kept", "Forget"));
+  assert.equal(page.byId("cpg-open").hidden, true);
+});
+
+test("turning guest mode on takes the private pages off the list at once, and shuts one that's open", async () => {
+  const replies = { ...claudePages(), "/api/canvas/pages": { drafts: [claudePage("a", { private: false }), research("c")], kept: [{ ...research("d"), state: "kept", keptAt: "2026-12-14T08:00:00.000Z", goesAt: null }] } };
+  const page = await openPage({ features: featuresOf("all"), replies });
+  await page.open("jarvis/claude");
+  const listed = () => page.page.querySelectorAll("#cpg-list [data-page]").map((/** @type {any} */ one) => one.dataset.page);
+  assert.equal(listed().length, 3);
+  await openClaudePage(page, "c");
+  page.replies["/api/canvas/pages"] = offline;
+  const switchTo = async (/** @type {string} */ mode, /** @type {RegExp} */ words) => {
+    page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode };
+    await page.click(page.byId("mode-buttons").querySelectorAll("button").find((/** @type {any} */ one) => words.test(one.textContent)));
+  };
+  await switchTo("coding", /Coding/);
+  assert.deepEqual([listed().length, page.byId("cpg-open").hidden], [3, false], "only guests lose them");
+  await switchTo("guest", /Guest/);
+  await page.pass(50);
+  assert.deepEqual([listed(), page.byId("cpg-open").hidden, page.byId("cpg-report").children.length], [["draft.jarvis.a"], true, 0]);
+});
+
+test("leaving for another view or tab shuts an open page", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: claudePages() });
+  await page.open("jarvis/claude");
+  await openClaudePage(page, "c");
+  await page.click(page.byId("segments-jarvis").querySelector('[data-view="say"]'));
+  assert.equal(page.byId("cpg-open").hidden, true);
+  await page.click(page.byId("segments-jarvis").querySelector('[data-view="claude"]'));
+  await openClaudePage(page, "a");
+  await page.click("tab-button-more");
+  assert.deepEqual([page.byId("cpg-open").hidden, page.byId("cpg-frame").querySelectorAll("iframe").length], [true, 0]);
+});

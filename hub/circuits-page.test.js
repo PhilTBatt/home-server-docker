@@ -119,3 +119,15 @@ test("every button in the studio's components is a real button with a type, and 
   assert.match(board, /overlay\?: \(context: OverlayContext\) => ComponentChildren;/);
   assert.match(board, /decorate\?: \(part: Part\) => Decoration \| null \| undefined;/);
 });
+
+test("no words on the studio's page are under 12px, drawings aside, and its menu opens over everything on the board", () => {
+  const drawn = /^\.cs-(?:dg|sch|d3|board)/;
+  const small = allRules.flatMap(({ selectors, body }) => {
+    const [, size, unit] = /font-size: ([\d.]+)(rem|px)/.exec(body) ?? [];
+    return size !== undefined && Number(size) * (unit === "rem" ? 16 : 1) < 12 && !selectors.every((one) => drawn.test(one)) ? [`${selectors.join(", ")}: ${size}${unit}`] : [];
+  });
+  assert.deepEqual(small, []);
+  const of = (/** @type {string} */ name) => rules.find(({ selectors }) => selectors.includes(name))?.body ?? "";
+  assert.match(of(".cs-stage"), /isolation: isolate;/);
+  assert.match(of(".cs-top"), /z-index: 3;/);
+});

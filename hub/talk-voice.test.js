@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
+import { onArrival, playWords, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 
 test("an answer's voice is as many pieces as the hub says, or one whole voice from an older hub, or none", () => {
   assert.equal(voicePieces({ voices: 3, voice: true }), 3);
@@ -20,6 +20,13 @@ test("a piece plays straight away when nothing is playing, and straight after th
   assert.deepEqual(slotFor(10, 0, 2), { at: 10, next: 12 });
   assert.deepEqual(slotFor(10, 12, 3), { at: 12, next: 15 });
   assert.deepEqual(slotFor(16, 15, 1), { at: 16, next: 17 }, "a piece that came after the last one ended starts now, not in the past");
+});
+
+test("the button says Stop while he's speaking or has more to come, and Play again once he's done or been stopped", () => {
+  assert.deepEqual(
+    [[true, 1, false], [true, 0, true], [true, 0, false], [false, 0, true], [false, 1, false]].map(([live, playing, coming]) => playWords({ live: Boolean(live), playing: Number(playing), coming: Boolean(coming) })),
+    ["Stop", "Stop", "Play again", "Play again", "Play again"],
+  );
 });
 
 test("playing it all again from now, as Play again does, starts each piece after the one before, with no gaps and no overlaps", () => {

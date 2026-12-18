@@ -1784,6 +1784,14 @@ dialog::backdrop {
   gap: 8px;
 }
 
+.talk-buttons {
+  position: sticky;
+  bottom: -14px;
+  margin: 0 -14px -14px;
+  padding: 8px 14px 14px;
+  background: var(--panel);
+}
+
 #talk-question {
   overflow-wrap: anywhere;
 }
@@ -4838,6 +4846,7 @@ dialog::backdrop {
 
 .cpg-open {
   margin: 8px 0 12px;
+  scroll-margin-top: 12px;
 }
 
 .cpg-open-head {

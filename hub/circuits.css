@@ -143,7 +143,7 @@
 .cs-status {
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -238,6 +238,7 @@
 .cs-stage {
   grid-area: stage;
   position: relative;
+  isolation: isolate;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -666,7 +667,7 @@
   margin: 0;
   padding: 0 4px;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   line-height: 1.1;
 }
 
@@ -709,7 +710,7 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--text);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   line-height: 1.15;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -725,7 +726,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -909,7 +910,7 @@
   border: 1px solid var(--line);
   border-radius: 13px;
   background: var(--raised);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -2250,7 +2251,7 @@
   flex: 0 0 auto;
   color: var(--yellow);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   line-height: 1.2;
   text-transform: uppercase;
@@ -2555,7 +2556,7 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0 10px;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
   }
 
   .cs-run {
@@ -2633,7 +2634,7 @@
     display: block;
     max-width: 58px;
     font-family: var(--body);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
 
   .cs-name-text .cs-icon {
@@ -2641,8 +2642,14 @@
   }
 
   .cs-status {
+    display: -webkit-box;
     max-width: 58px;
-    font-size: 0.6rem;
+    height: 2.3em;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
 
@@ -2796,6 +2803,7 @@
 .cs-name[hidden],
 .cs-name-words[hidden],
 .cs-name-text[hidden],
+.cs-status[hidden],
 .cs-menu[hidden],
 .cs-menu-item[hidden],
 .cs-svg[hidden],

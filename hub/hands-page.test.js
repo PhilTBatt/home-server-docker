@@ -217,7 +217,7 @@ test("the page has Start and Stop, a camera picker, a tick for the picture and a
   assert.match(html, /<p id="hn-status" class="hn-status" role="status">The camera is off\.<\/p>/, "the status line is outside the part hidden until the hub answers");
   assert.ok(html.indexOf('id="hn-status"') < html.indexOf('id="hn-all" hidden'));
   assert.match(html, /<video id="hn-video" class="hn-video" muted playsinline hidden><\/video>/, "the picture is hidden until he asks for it");
-  assert.match(html, /<a href="\/">Back to the hub<\/a>/);
+  assert.match(html, /<a href="\/#wall\/wand">Back to the hub<\/a>/);
   assert.match(html, /<link rel="stylesheet" href="style\.css">\n\s*<link rel="stylesheet" href="hands\.css">\n\s*<script type="module" src="hands\.js"><\/script>/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<button id="hn-stop" type="button" hidden>Stop<\/button>/);

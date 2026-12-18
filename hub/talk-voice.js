@@ -39,6 +39,14 @@ export function onArrival(played, live) {
 }
 
 /**
+ * @param {{ live: boolean, playing: number, coming: boolean }} voice
+ * @returns {"Stop" | "Play again"}
+ */
+export function playWords({ live, playing, coming }) {
+  return live && (playing > 0 || coming) ? "Stop" : "Play again";
+}
+
+/**
  * @param {Float32Array[]} chunks
  * @param {number} fromRate
  * @param {number} toRate

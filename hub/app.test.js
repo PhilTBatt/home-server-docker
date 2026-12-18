@@ -6,6 +6,7 @@ import { clearLoad, sayLoad } from "./load-line.js";
 import { featuresRetry, featuresRetryMs } from "./open-retry.js";
 import { isDealPageReply } from "./deals-worth.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
 const talkId = "00000000000000a1";
@@ -118,6 +119,64 @@ test("when the hub comes back, no card on any tab still says it couldn't be reac
   Object.assign(page.replies, good);
   await round();
   assert.deepEqual(said(), []);
+});
+
+test("a whole answer out loud can be stopped and the words stay up, with the rest kept for Play again", async () => {
+  /** @type {{ stopped: boolean, end: () => void }[]} */
+  const sounds = [];
+  class Sound {
+    constructor() {
+      this.state = "running";
+      this.currentTime = 0;
+      this.destination = {};
+    }
+
+    resume() {
+      return Promise.resolve();
+    }
+
+    decodeAudioData() {
+      return Promise.resolve({ duration: 20 });
+    }
+
+    createBufferSource() {
+      /** @type {(() => void)[]} */
+      const ended = [];
+      const sound = { stopped: false, end: () => ended.forEach((work) => work()) };
+      sounds.push(sound);
+      return { connect: () => {}, start: () => {}, stop: () => ((sound.stopped = true), sound.end()), addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ work) => ended.push(work) };
+    }
+  }
+  const held = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
+  Object.defineProperty(globalThis, "AudioContext", { value: Sound, configurable: true, writable: true });
+  try {
+    const words = "One. Two. Three.";
+    const answer = (/** @type {number} */ voices, /** @type {boolean} */ voiceComing) => talkView({ state: "answered", text: words, voice: voices > 0, voices, voiceComing });
+    const page = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: false }, "/api/talk/answers": { taps: true, key: "ab".repeat(8), answers: ["Yes", "No"] }, "/api/talk/tap": () => replied(202, { id: talkId }), [talkPath]: answer(1, true), [`${talkPath}/voice?part=0`]: {}, [`${talkPath}/voice?part=1`]: {}, [`${talkPath}/voice?part=2`]: {} } });
+    await page.pass(3_000);
+    page.page.dispatchEvent(pageEvent("pointerup"));
+    await page.click(page.byId("talk-taps").querySelector("button"));
+    page.replies["/api/talk/answers"] = { taps: true, key: null, answers: [] };
+    await page.pass(1_500);
+    assert.deepEqual([sounds.length, page.text("talk-play"), page.text("talk-answer")], [1, "Stop", words]);
+    sounds[0].end();
+    assert.equal(page.text("talk-play"), "Stop", "there's more on its way");
+    page.replies[talkPath] = answer(2, true);
+    await page.pass(1_000);
+    assert.equal(sounds.length, 2);
+    await page.click("talk-play");
+    assert.deepEqual([sounds[1].stopped, page.text("talk-play"), page.text("talk-answer"), page.shown("talk-sheet")], [true, "Play again", words, true]);
+    page.replies[talkPath] = answer(3, false);
+    await page.pass(1_000);
+    assert.equal(sounds.length, 2, "the rest is kept, not played");
+    await page.click("talk-play");
+    assert.deepEqual([sounds.length, page.text("talk-play")], [5, "Stop"]);
+    for (const sound of sounds.slice(2)) sound.end();
+    assert.equal(page.text("talk-play"), "Play again");
+  } finally {
+    if (held === undefined) Reflect.deleteProperty(globalThis, "AudioContext");
+    else Object.defineProperty(globalThis, "AudioContext", held);
+  }
 });
 
 test("Jarvis is asking: the sheet he opened closes once he's been answered aloud, but not while an answer tapped on it is on its way, nor if he's said something since", async () => {

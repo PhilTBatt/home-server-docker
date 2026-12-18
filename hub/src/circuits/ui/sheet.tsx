@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { useBack } from "./back.js";
 import { CloseIcon } from "./icons.js";
 
 const focusable = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -45,6 +46,7 @@ export function Sheet({ title, onClose, children, full = false }: { title: strin
   const close = useRef(onClose);
   close.current = onClose;
   useFocusReturn();
+  useBack(true, onClose);
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
     const key = (event: KeyboardEvent) => {

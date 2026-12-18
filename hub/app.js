@@ -1,5 +1,5 @@
 // @ts-check
-import { lookAgainMs, onArrival, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
+import { lookAgainMs, onArrival, playWords, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
@@ -30,7 +30,7 @@ import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { loadParts, showParts, stopScan } from "./parts-card.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
-import { loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
+import { claudePagesMode, loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
 import { loadBoardNames, showBoardCard } from "./board-card.js";
 import { deliveriesEveryMs, loadDeliveries, showDeliveries } from "./deliveries-card.js";
 import { showTrainExplorer } from "./train-explorer-card.js";
@@ -678,8 +678,8 @@ const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
 const askingWords = "Jarvis is asking:";
 const gaveUpWords = "Stopped waiting: Jarvis took longer than 7 minutes.";
-/** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
-const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
+/** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
+const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -1915,6 +1915,7 @@ function modeButton(mode, label, current) {
  */
 function showModeNow(now) {
   canvasMode(now.mode);
+  claudePagesMode(now.mode);
   modeSeen = now.mode;
   modeNow.textContent = modeText(now);
   modePill.textContent = modeChoices.find(([mode]) => mode === now.mode)?.[1] ?? now.mode;
@@ -2717,7 +2718,7 @@ function showHome(features) {
   notebookTab.show(features.labNotebook === true);
   showParts(features.parts === true, sheets);
   showCanvasCard(features.canvas === true);
-  showClaudePages(features.canvasPages === true);
+  showClaudePages(features.canvasPages === true, levels.over);
   showBoardCard(features.stationBoards === true, sheets, (read) => cardRead("board-card", read));
   showDeliveries(features.deliveries === true);
   showTrainExplorer(features.trainExplorer === true);
@@ -3974,6 +3975,8 @@ function stopTalkPolling() {
   clearTimeout(talking.pollTimer);
   talking.pollTimer = undefined;
   talking.id = null;
+  talking.coming = false;
+  if (talking.live) showPlay();
   talkAsking.hidden = true;
 }
 
@@ -4013,6 +4016,7 @@ function clearTalk() {
   stopVoice();
   talking.voices = [];
   talking.wanted = 0;
+  talking.coming = false;
   talking.fetching = null;
   talking.played = false;
   talking.asks = 0;
@@ -4195,6 +4199,8 @@ async function pollTalk() {
   talking.misses = 0;
   const view = got.reply;
   showTalkView(view);
+  talking.coming = view.voiceComing;
+  if (talking.live) showPlay();
   if (voicePieces(view) > talking.voices.length) fetchVoices(id, voicePieces(view));
   const over = view.state === "failed" || (view.state === "answered" && !view.voiceComing);
   if (over) {
@@ -4209,6 +4215,10 @@ async function pollTalk() {
   talking.pollTimer = setTimeout(pollTalk, talkPollMs);
 }
 
+function showPlay() {
+  talkPlay.textContent = playWords({ live: talking.live, playing: talking.playing.length, coming: talking.coming || talking.voices.length < talking.wanted });
+}
+
 /**
  * @param {AudioBuffer} buffer
  */
@@ -4221,6 +4231,7 @@ function playPiece(buffer) {
   const { at, next } = slotFor(context.currentTime, talking.playAt, buffer.duration);
   source.addEventListener("ended", () => {
     talking.playing = talking.playing.filter((one) => one !== source);
+    if (talking.live) showPlay();
   });
   source.start(at);
   talking.playAt = next;
@@ -4234,6 +4245,7 @@ function playAll() {
   talking.live = true;
   talking.playAt = context.currentTime;
   for (const buffer of talking.voices) playPiece(buffer);
+  showPlay();
 }
 
 /**
@@ -4247,7 +4259,6 @@ async function startVoice(context) {
     talkPlay.textContent = "Play";
     return;
   }
-  talkPlay.textContent = "Play again";
   playAll();
 }
 
@@ -4258,6 +4269,7 @@ async function startVoice(context) {
 async function fetchVoices(id, pieces) {
   const context = talking.context;
   if (context === null) return;
+  if (pieces > talking.wanted) talking.since = Date.now();
   talking.wanted = Math.max(talking.wanted, pieces);
   if (talking.fetching === id) return;
   talking.fetching = id;
@@ -4274,7 +4286,11 @@ async function fetchVoices(id, pieces) {
       else if (next === "play") playPiece(buffer);
     }
   } catch (error) {
-    if (talking.id === id) talkStatus.textContent = `Couldn't play his voice: ${error instanceof Error ? error.message : String(error)}.`;
+    if (talking.id === id) {
+      talkStatus.textContent = `Couldn't play his voice: ${error instanceof Error ? error.message : String(error)}.`;
+      talking.wanted = talking.voices.length;
+      if (talking.live) showPlay();
+    }
   } finally {
     if (talking.fetching === id) talking.fetching = null;
   }
@@ -4395,8 +4411,12 @@ projectorForget.addEventListener("click", async () => {
 talkYes.addEventListener("click", () => answerTalk(true));
 talkNo.addEventListener("click", () => answerTalk(false));
 talkPlay.addEventListener("click", async () => {
+  if (talking.live && talkPlay.textContent === "Stop") {
+    stopVoice();
+    showPlay();
+    return;
+  }
   await talking.context?.resume();
-  talkPlay.textContent = "Play again";
   playAll();
 });
 talkNotMe.addEventListener("click", sendNotMe);
