@@ -4,6 +4,7 @@ import { closedMessage, type AgentSession, type AnswerListener } from "./agent.j
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { ToolOutcome } from "./brain-tools.js";
 import { modesOffSay } from "./modes.js";
+import { alarmAskSay, type MorningAnswer, type MorningEvent } from "./morning.js";
 import { notInGuestSay, runChat, type ChatDeps } from "./chat.js";
 import type { EarsVoice } from "./ears-client.js";
 import { listWordIn } from "./lists.js";
@@ -60,7 +61,7 @@ const noPatchSay = "There's no patch to teach yet.";
 const phil: EarsVoice = { owner: true, who: null, score: 0.8 };
 const stranger: EarsVoice = { owner: false, who: "sam", score: 0.2 };
 
-type Options = { phrases: string[]; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
+type Options = { phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
 
 function phraseChat(options: Options) {
   const did: string[] = [];
@@ -78,6 +79,7 @@ function phraseChat(options: Options) {
   const wake = channel<WakeEvent>();
   const phoneEvents = channel<PhoneEvent>();
   const reminderEvents = channel<ReminderEvent>();
+  const morningEvents = channel<MorningEvent>();
   const calls: unknown[][] = [];
   let waiting: PhoneRequest | null = null;
   const tool: PhraseTool = createPhraseTool("", wayOf, changesThings);
@@ -145,6 +147,7 @@ function phraseChat(options: Options) {
     ...(options.due === undefined ? {} : { aloud: true as const, reminders: { news: { events: reminderEvents.items, take: () => options.due?.splice(0) ?? [] }, hub: { answer: async () => {} } } }),
     ...(options.research === undefined ? {} : { research: { wordIn: researchWordIn, act: async () => (did.push("findings"), { say: options.research ?? "" }) } }),
     pageMode,
+    ...(options.waking === undefined ? {} : { morning: { news: { events: morningEvents.items }, hub: { answer: async (kind: MorningAnswer) => (did.push(`morning ${kind}`), { phase: kind === "up" ? ("up" as const) : ("snoozed" as const), day: "2026-12-16", at: "06:45", speakSlot: null }) }, loud: async () => {}, sound: async () => {}, train: async () => null, volume: 80 } }),
     teach: { latest: async () => (did.push("latest patch"), { say: noPatchSay }), file: async () => ({ ok: true }) } as unknown as ChatDeps["teach"],
     ...(options.voices === true ? { voices: { other: "name" as const } } : {}),
     ...(options.tool === false ? {} : { phraseTool: tool }),
@@ -162,6 +165,10 @@ function phraseChat(options: Options) {
       wake.push({ kind: "wake", id });
       await settled();
       wake.push({ kind: "done", id, answer: { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3, reason: "quiet", text, textProblem: null, ...(voice === undefined ? {} : { voice }) } }, textMs: 1 });
+      await settled();
+    },
+    async wakeUp() {
+      morningEvents.push({ kind: "morning", view: { phase: "speaking", day: "2026-12-16", at: "06:45", speakSlot: 0 } });
       await settled();
     },
     async remind() {
@@ -260,6 +267,21 @@ test("a day off and away ask first, out loud or typed, and a no does nothing", l
       await no.end();
     }
   }
+});
+
+test("the alarm turned off in any other words quietens it for five minutes while it's going, never ends the morning, and any other time asks whether he means tomorrow's, whose yes his own code takes", limit, async () => {
+  const going = phraseChat({ phrases: ["turn off the morning alarm"], waking: true });
+  await going.wakeUp();
+  await going.say("Shut that alarm up, would you.");
+  assert.deepEqual(going.did, ["morning snooze"]);
+  await going.end();
+  const quiet = phraseChat({ phrases: [], perAnswer: [["turn off the morning alarm"]] });
+  await quiet.say("Kill tomorrow's wake up alarm.");
+  assert.equal(quiet.outcomes[0].content, phraseDone([alarmAskSay]));
+  assert.deepEqual(quiet.did, []);
+  await quiet.say("Yes.");
+  assert.deepEqual([quiet.did, quiet.asked.length], [["day off true tomorrow"], 1]);
+  await quiet.end();
 });
 
 test("a note with words he didn't say is shown to him first, so text from outside can't write itself into the brain", limit, async () => {
