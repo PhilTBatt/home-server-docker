@@ -16,6 +16,7 @@ echo "docker $*" >> "$DOCKER_LOG"
 if [ "$*" = "compose images -q api" ]; then echo sha256:0123abcd; exit 0; fi
 if [ -n "${FAKE_WRITE:-}" ] && [[ "$*" == *" npm test"* ]]; then echo planted > "$FAKE_WRITE"; fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
+if [[ "$*" == *" npm run build" ]]; then echo built > "$(sed -n 's/.* -v \([^ ]*\):\/hub\/dist .*/\1/p' <<< "$*")/wall-pages-view.js"; fi
 exit 0
 FAKE
 chmod +x "$work/bin/docker"
@@ -110,6 +111,48 @@ change jarvis/src/chat.ts
 output=$(update)
 check "a change to Jarvis's code alone runs nothing, since he builds himself when he starts" "" "$(docker_log)"
 check_has "and says so" "Nothing needs rebuilding." "$output"
+
+with_ears() {
+  mkdir -p "$work/laptop/ears/src" "$work/laptop/whisper" "$work/laptop/openwakeword"
+  for file in ears/src/listener.ts ears/src/listener.test.ts ears/Dockerfile whisper/sitecustomize.py openwakeword/health.py compose/docker-compose.mic.yaml compose/docker-compose.voice.yaml; do echo one > "$work/laptop/$file"; done
+  printf 'services:\n  api:\n    build: ./api\n\n  ears:\n    build: ./ears\n\n  whisper:\n    image: one\n\n  openwakeword:\n    image: one\n\n  kuma:\n    image: one\n' > "$work/laptop/docker-compose.yaml"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m ears
+  git -C "$work/laptop" push -q 2>/dev/null
+  git -C "$work/server" pull -q 2>/dev/null
+}
+start_ears="Ears changed, and nothing here restarts it, since it starts muted. To use this: bash host/ears.sh start, then bash host/ears.sh unmute"
+fresh_repos
+with_ears
+change ears/src/listener.ts
+output=$(update --dry-run)
+check "an update to ears alone, tried dry, says what will be yours to run" "Nothing else needs rebuilding.
+$start_ears" "$(grep -e 'needs rebuilding' -e '^Ears changed' <<< "$output")"
+output=$(update)
+check "and when it goes in it says so once, last, and starts nothing itself" "Nothing else needs rebuilding.
+$start_ears||$start_ears" "$(grep -e 'needs rebuilding' -e '^Ears changed' <<< "$output")|$(docker_log)|$(tail -n 1 <<< "$output")"
+for file in whisper/sitecustomize.py openwakeword/health.py ears/Dockerfile compose/docker-compose.mic.yaml compose/docker-compose.voice.yaml; do
+  change "$file"
+  check "so does a change to $file" "1" "$(ANSWERS='y\n' update | grep -cxF "$start_ears")"
+done
+for name in ears whisper openwakeword; do
+  sed -i "/^  $name:/a\\    restart: unless-stopped" "$work/laptop/docker-compose.yaml"
+  git -C "$work/laptop" commit -q -am "$name"
+  git -C "$work/laptop" push -q 2>/dev/null
+  check "so does a change to $name in the compose file, which docker compose up -d leaves alone" "1" "$(ANSWERS='y\n' update | grep -cxF "$start_ears")"
+done
+for name in api kuma; do
+  sed -i "/^  $name:/a\\    restart: unless-stopped" "$work/laptop/docker-compose.yaml"
+  git -C "$work/laptop" commit -q -am "$name"
+  git -C "$work/laptop" push -q 2>/dev/null
+  check "but a change to $name there doesn't" "0" "$(ANSWERS='y\n' update | grep -c '^Ears changed')"
+done
+change ears/src/listener.test.ts
+output=$(update)
+check "nor does one to ears's tests alone, which needs nothing" "Nothing needs rebuilding." "$(grep -e 'needs rebuilding' -e '^Ears changed' <<< "$output")"
+change ears/src/listener.ts api/src/server.ts
+output=$(DOCKER_FAIL="compose build api" update)
+check "an update that stops part way still says it, since the new files are in" "1|1" "$?|$(grep -cxF "$start_ears" <<< "$output")"
 
 fresh_repos
 change jarvis/package.json
@@ -397,59 +440,42 @@ check_has "but lists the build" "  bash host/hub-build.sh" "$output"
 
 fresh_repos
 with_hub
-output=$(DOCKER_FAIL="npm run build" update)
-check "a failed build stops the update" "1" "$?"
-check_has "and says to run it once it's fixed" "Once it's fixed, run these yourself:
-  bash host/hub-build.sh" "$output"
-
-for setting in off "" "WALL_PREACT=on # no"; do
-  fresh_repos
-  with_hub
-  if [ -z "$setting" ]; then rm "$work/server/api/.env"; else printf '%s\n' "$setting" > "$work/server/api/.env"; fi
-  [ "$setting" = off ] && echo "WALL_PREACT=off" > "$work/server/api/.env"
-  output=$(update)
-  check "with WALL_PREACT not exactly on (${setting:-no api/.env}), the hub's pages arriving builds nothing and runs no npm ci" "" "$(docker_log)"
-  check "and nothing about it is printed" "0" "$(grep -c 'hub-build\|WALL_PREACT' <<< "$output")"
-done
-
-fresh_repos
-with_hub off
-printf 'WALL_PREACT=off\nROOM_TWIN=on\n' > "$work/server/api/.env"
-output=$(update)
-check "with ROOM_TWIN on and WALL_PREACT off, the hub's pages are built too, since the Room in 3D page is built" "$built_hub" "$(docker_log)"
-fresh_repos
-with_hub
-printf 'WALL_PREACT=off\nROOM_TWIN=on # no\n' > "$work/server/api/.env"
-update > /dev/null
-check "but only when it says exactly ROOM_TWIN=on" "" "$(docker_log)"
-
-fresh_repos
-with_hub off
-echo "HANDS=on" > "$work/server/.env"
-output=$(update)
-check "with HANDS on in the top-level .env and WALL_PREACT off, the hub's pages are built too, since the hand page's tracker is built" "$built_hub" "$(docker_log)"
-for setting in "HANDS=on # no" "HANDS=off" "HANDS=ON"; do
-  fresh_repos
-  with_hub off
-  printf '%s\n' "$setting" > "$work/server/.env"
-  update > /dev/null
-  check "but only when it says exactly HANDS=on, not $setting" "" "$(docker_log)"
-done
-fresh_repos
-with_hub off
-echo "HANDS=on" > "$work/server/api/.env"
-update > /dev/null
-check "and only in the top-level .env, not the API's" "" "$(docker_log)"
-
-fresh_repos
-with_hub off
-update > /dev/null
-echo "WALL_PREACT=on" > "$work/server/api/.env"
+output=$(DOCKER_FAIL="npm run build" ANSWERS='y\n' update)
+check "a page build that fails doesn't fail the update" "0" "$?"
+check "which goes in" "$(git -C "$work/laptop" rev-parse HEAD)" "$(git -C "$work/server" rev-parse HEAD)"
+check_has "and the last thing it says is what didn't work and how to put it right" "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be built, so they won't open yet. Everything else is in.
+What went wrong is above. Once it's fixed: bash host/hub-build.sh" "$(tail -n 2 <<< "$output")"
+check "nor does it say a step failed, which is for the ones that stop it" "0" "$(grep -c 'That step failed' <<< "$output")"
+: > "$work/docker.log"
 change api/src/server.ts
 update > /dev/null
-check "once it's switched on, the next update builds the missing dist" "docker compose build api
+check "and with nothing built yet, the next update tries again, whatever it changes" "docker compose build api
 docker compose up --wait api
 $built_hub" "$(docker_log)"
+rm -rf "$work/server/hub/dist"
+mkdir -p "$work/server/hub/dist"
+: > "$work/docker.log"
+change api/src/server.ts
+update > /dev/null
+check "an empty hub/dist, as an older build that failed left behind, counts as nothing built" "1" "$(grep -c 'npm run build' "$work/docker.log")"
+check "and then they're there" "built" "$(cat "$work/server/hub/dist/wall-pages-view.js")"
+change hub/wall.js
+output=$(DOCKER_FAIL="npm ci" update)
+check_has "once there are pages, a build that fails leaves them up, and says so" "couldn't be rebuilt, so the ones from before are still up. Everything else is in." "$output"
+check "whole" "built" "$(cat "$work/server/hub/dist/wall-pages-view.js")"
+change hub/wall.js api/src/server.ts
+output=$(DOCKER_FAIL="compose up --wait api" update)
+check "a step before it that fails still stops the update there, pages and all" "1|docker compose up --wait api" "$?|$(tail -n 1 "$work/docker.log")"
+check_has "listing them with the rest to run" "  docker compose up --wait api
+  bash host/hub-build.sh" "$output"
+
+for setting in "WALL_PREACT=off" "" "WALL_PREACT=off\nROOM_TWIN=off"; do
+  fresh_repos
+  with_hub
+  if [ -z "$setting" ]; then rm "$work/server/api/.env"; else printf "$setting\n" > "$work/server/api/.env"; fi
+  update > /dev/null
+  check "the pages are built whatever the switches say, since the circuit studio always needs them: ${setting:-no api/.env}" "$built_hub" "$(docker_log)"
+done
 
 for one in docker-compose.yaml compose/docker-compose.sound.yaml jarvis/Dockerfile api/Dockerfile host/hub-session.sh host/hub-build.sh .claude/settings.json .mcp.json caddy/Caddyfile host/jarvis.sh host/ears.sh host/daemon.json host/overnight.sh host/lab-try.sh CLAUDE.md .claude/skills/demo/SKILL.md .gitignore .gitattributes api/.gitattributes; do
   fresh_repos

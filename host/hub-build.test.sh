@@ -17,6 +17,7 @@ fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
 if [[ "$*" == *" npm run build"* ]]; then
   out=$(sed -n 's/.* -v \([^ ]*\):\/hub\/dist .*/\1/p' <<< "$*")
+  [ -n "${FAKE_EMPTY:-}" ] && exit 0
   mkdir -p "$out/assets" && echo built > "$out/wall-room.js" && echo css > "$out/assets/a.css"
   [ -n "${FAKE_LINK:-}" ] && ln -s /data/caddy/pki/authorities/local/root.key "$out/assets/k.txt"
   [ -n "${FAKE_FIFO:-}" ] && mkfifo "$out/p"
@@ -149,6 +150,56 @@ mkdir -p "$work/docker/hub/dist"
 ln -s /data/caddy/pki/authorities/local/root.key "$work/docker/hub/dist/old-link.txt"
 build > /dev/null
 check "a good build replaces hub/dist, so nothing left in it from before, a link included, is still served" "0|0|built" "$?|$(find "$work/docker/hub/dist" -type l | wc -l)|$(cat "$work/docker/hub/dist/wall-room.js")"
+
+old_pages() {
+  fresh
+  mkdir -p "$work/docker/hub/dist" && echo old > "$work/docker/hub/dist/wall-room.js"
+}
+now_served() {
+  echo "$(cat "$work/docker/hub/dist/wall-room.js" 2> /dev/null)|$(ls "$work/docker/hub" | paste -sd ' ')"
+}
+
+old_pages
+output=$(DOCKER_FAIL="npm run build" build)
+check "a build that fails leaves the old pages up" "old|dist node_modules package.json" "$(now_served)"
+old_pages
+output=$(FAKE_EMPTY=yes build)
+check "so does one that makes nothing" "1|The build made no files, so hub/dist wasn't changed.|old|dist node_modules package.json" "$?|$(tail -n 1 <<< "$output")|$(now_served)"
+cat > "$work/bin/cp" <<'FAKE'
+#!/bin/bash
+[ -n "${CP_FAIL:-}" ] || exec /bin/cp "$@"
+echo half > "${@: -1}/wall-room.js"
+exit 1
+FAKE
+cat > "$work/bin/mv" <<'FAKE'
+#!/bin/bash
+if [ -n "${MV_LOG:-}" ]; then echo "$* with $(ls hub | paste -sd ' ')" >> "$MV_LOG"; fi
+if [ -n "${MV_FAIL:-}" ] && [ "$1" = "$MV_FAIL" ]; then exit 1; fi
+exec /bin/mv "$@"
+FAKE
+chmod +x "$work/bin/cp" "$work/bin/mv"
+old_pages
+output=$(CP_FAIL=yes build)
+check "a disk that fills part way through the copy leaves the old pages up, and nothing half-copied behind" "1|The new pages couldn't be copied in (is the disk full?), so hub/dist wasn't changed.|old|dist node_modules package.json" "$?|$(tail -n 1 <<< "$output")|$(now_served)"
+for step in hub/dist hub/dist.next; do
+  old_pages
+  output=$(MV_FAIL="$step" build)
+  check "and so does a swap that fails ($step)" "1|The new pages couldn't be put in place of the old ones, so hub/dist wasn't changed.|old|dist node_modules package.json" "$?|$(tail -n 1 <<< "$output")|$(now_served)"
+done
+old_pages
+mkdir -p "$work/docker/hub/dist.next" "$work/docker/hub/dist.old"
+echo stale > "$work/docker/hub/dist.next/stale.js"
+MV_LOG="$work/mv.log" build > /dev/null
+check "a good build is whole beside the old pages before it takes their place, which is two renames" "built|dist node_modules package.json|hub/dist hub/dist.old with dist dist.next node_modules package.json;hub/dist.next hub/dist with dist.next dist.old node_modules package.json;" "$(now_served)|$(tr '\n' ';' < "$work/mv.log")"
+check "with nothing in it from a build that was cut short before" "assets wall-room.js" "$(ls "$work/docker/hub/dist" | paste -sd ' ')"
+fresh
+mkdir -p "$work/docker/hub/dist.old" && echo old > "$work/docker/hub/dist.old/wall-room.js"
+output=$(DOCKER_FAIL="npm ci" build)
+check "if the server went off between the two renames, the next build puts the old pages back first" "old|dist node_modules package.json" "$(now_served)"
+fresh
+output=$(DOCKER_FAIL="npm ci" build)
+check "with nothing built before, a build that fails leaves no empty hub/dist, so the next update tries again" "|node_modules package.json" "$(now_served)"
+check "git leaves both folders alone if one is ever left behind" "2" "$(git -C "$(dirname "$script")" check-ignore ../hub/dist.next/x ../hub/dist.old/x | wc -l)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

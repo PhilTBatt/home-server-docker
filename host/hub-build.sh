@@ -23,13 +23,15 @@ if [ -z "$image" ]; then
   exit 1
 fi
 
-mkdir -p hub/node_modules hub/dist || exit 1
+if [ ! -e hub/dist ] && [ -d hub/dist.old ]; then mv hub/dist.old hub/dist; fi
+mkdir -p hub/node_modules || exit 1
 base=(docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u node -v "$PWD/hub:/hub:ro" -w /hub)
 install=("${base[@]}" -v "$PWD/hub/node_modules:/hub/node_modules")
 build=("${base[@]}" --network none -v "$PWD/hub/node_modules:/hub/node_modules:ro")
 
 "${install[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund || exit 1
 if [ "$watch" = yes ]; then
+  mkdir -p hub/dist || exit 1
   echo "Watching hub/src: every save rebuilds hub/dist. Stop it with Ctrl+C."
   exec "${build[@]}" -v "$PWD/hub/dist:/hub/dist" -it "$image" npm run watch
 fi
@@ -40,5 +42,21 @@ if [ -n "$(find "$out" ! -type f ! -type d -print -quit)" ]; then
   echo "The build made something that isn't a plain file or folder (a link, say), which Caddy would follow, so hub/dist wasn't changed." >&2
   exit 1
 fi
-rm -rf hub/dist && mkdir hub/dist && cp -R "$out/." hub/dist/ || exit 1
+if [ -z "$(find "$out" -type f -print -quit)" ]; then
+  echo "The build made no files, so hub/dist wasn't changed." >&2
+  exit 1
+fi
+if ! { rm -rf hub/dist.next hub/dist.old && mkdir hub/dist.next && cp -R "$out/." hub/dist.next/; }; then
+  rm -rf hub/dist.next
+  echo "The new pages couldn't be copied in (is the disk full?), so hub/dist wasn't changed." >&2
+  exit 1
+fi
+if { [ ! -e hub/dist ] || mv hub/dist hub/dist.old; } && mv hub/dist.next hub/dist; then
+  rm -rf hub/dist.old
+else
+  if [ ! -e hub/dist ] && [ -e hub/dist.old ]; then mv hub/dist.old hub/dist; fi
+  rm -rf hub/dist.next
+  echo "The new pages couldn't be put in place of the old ones, so hub/dist wasn't changed." >&2
+  exit 1
+fi
 echo "Built the wall's Preact pages into hub/dist."

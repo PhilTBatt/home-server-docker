@@ -190,6 +190,7 @@ services:
     build: ./api
     container_name: api
     restart: unless-stopped
+    init: true
     env_file:
       - ./api/.env
     environment:

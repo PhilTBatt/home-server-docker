@@ -72,6 +72,14 @@ mcp_test() {
   echo "docker run --rm -u node -v $PWD/mcp:/repo/mcp -v $PWD/.claude/settings.json:/repo/.claude/settings.json:ro -v $PWD/.claude/skills/wall:/repo/.claude/skills/wall:ro -v $PWD/api/src/config.ts:/repo/api/src/config.ts:ro -v $PWD/api/src/modules/system/shown.ts:/repo/api/src/modules/system/shown.ts:ro -v $PWD/api/src/app.ts:/repo/api/src/app.ts:ro -v $PWD/api/src/unseen.ts:/repo/api/src/unseen.ts:ro -w /repo/mcp node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 npm test"
 }
 
+ears_services() {
+  git show "$1:docker-compose.yaml" 2> /dev/null | awk '/^[^ ]/ { on = 0 } /^  [^ ]/ { on = /^  (ears|whisper|openwakeword):/ } on'
+}
+
+to_start_ears() {
+  echo "Ears changed, and nothing here restarts it, since it starts muted. To use this: bash host/ears.sh start, then bash host/ears.sh unmute"
+}
+
 steps=()
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose build api"); fi
 if grep -q -e '^api/' -e '^docker-compose\.yaml$' <<< "$changed" && git cat-file -e "$after:host/settings-check.sh" 2> /dev/null && git cat-file -e "$after:api/src/check-settings.ts" 2> /dev/null; then steps+=("bash host/settings-check.sh hub"); fi
@@ -80,7 +88,9 @@ if grep -q '^api/' <<< "$changed"; then steps+=("docker compose up --wait api");
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
-if { grep -qx -e 'WALL_PREACT=on' -e 'ROOM_TWIN=on' api/.env 2> /dev/null || grep -qx 'HANDS=on' .env 2> /dev/null; } && git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ ! -d hub/dist ]; }; then steps+=("bash host/hub-build.sh"); fi
+if git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ -z "$(ls -A hub/dist 2> /dev/null)" ]; }; then steps+=("bash host/hub-build.sh"); fi
+ears_changed=no
+if grep -vE '\.test\.ts$' <<< "$changed" | grep -qE '^(ears|whisper|openwakeword)/|^compose/docker-compose\.(mic|voice)\.yaml$' || { grep -qx 'docker-compose\.yaml' <<< "$changed" && [ "$(ears_services "$before")" != "$(ears_services "$after")" ]; }; then ears_changed=yes; fi
 installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-' | grep -v '\.test\.')
 added=$(git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A "$before" "$after") || unlisted "the added files"
 ignored=()
@@ -244,11 +254,12 @@ if [ -n "$since" ]; then echo "Already here, since ${before:0:7}:"; else echo "N
 git --no-pager log --oneline "$before..$after" | cat -v
 echo
 if [ ${#steps[@]} -eq 0 ]; then
-  echo "Nothing needs rebuilding."
+  if [ "$ears_changed" = yes ]; then echo "Nothing else needs rebuilding."; else echo "Nothing needs rebuilding."; fi
 else
   echo "Steps:"
   printf '  %s\n' "${steps[@]}"
 fi
+[ "$ears_changed" = yes ] && [ "$dry_run" = yes ] && to_start_ears
 if [ -n "$installs" ]; then
   echo "Files outside Docker that changed (it asks before installing the ones it knows):"
   printf '  %s\n' $installs
@@ -313,14 +324,20 @@ fi
 
 [ -n "$since" ] || git merge --ff-only --no-overwrite-ignore --quiet "$after" || exit 1
 trap warn_strays EXIT
+pages=built
 for i in "${!steps[@]}"; do
   echo
   echo "Running: ${steps[$i]}"
   if ! ${steps[$i]}; then
+    if [ "${steps[$i]}" = "bash host/hub-build.sh" ]; then
+      pages=failed
+      continue
+    fi
     echo
     echo "That step failed. Your files are already up to date, so running this script again won't redo it."
     echo "Once it's fixed, run these yourself:"
     printf '  %s\n' "${steps[@]:$i}"
+    [ "$ears_changed" = yes ] && to_start_ears
     print_installs
     exit 1
   fi
@@ -331,4 +348,14 @@ echo "Up to date at $(git rev-parse --short HEAD)."
 if [ "$always_on" = yes ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose|compose/)' <<< "$changed"; then
   echo "Jarvis is running always on, with what he had when he started. To use these changes, restart him: home-hub-jarvis restart"
 fi
+[ "$ears_changed" = yes ] && to_start_ears
 offer_installs
+if [ "$pages" = failed ]; then
+  echo
+  if [ -n "$(ls -A hub/dist 2> /dev/null)" ]; then
+    echo "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be rebuilt, so the ones from before are still up. Everything else is in."
+  else
+    echo "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be built, so they won't open yet. Everything else is in."
+  fi
+  echo "What went wrong is above. Once it's fixed: bash host/hub-build.sh"
+fi

@@ -24,6 +24,7 @@ api=$(awk '$0 == "  api:" { on = 1; print; next } on && /^  [a-z][a-z0-9-]*:$/ {
 check "the API's memory limit comes from API_MEM_LIMIT in the top-level .env, 0 when it's unset or empty, which compose reads as no limit" "1" "$(grep -cxF '    mem_limit: ${API_MEM_LIMIT:-0}' <<< "$api")"
 check "the API has that one memory limit and no other" "1" "$(grep -c 'mem_limit' <<< "$api")"
 check "and no swap limit, so Docker keeps its own default" "0" "$(grep -c 'memswap_limit' <<< "$api")"
+check "the API runs under Docker's init, so a stop reaches it at once, where Node as the first process would ignore it and be killed 10 seconds later" "    init: true" "$(grep '^    init:' <<< "$api")"
 check "no other service reads API_MEM_LIMIT" "api" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /API_MEM_LIMIT/ { print name }' "$compose")"
 
 if [ -z "${API_MEMORY_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
