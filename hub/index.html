@@ -36,6 +36,7 @@
             <button id="open-note" class="round" type="button" aria-label="Note to brain" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
           </div>
         </header>
+        <button id="open-find" class="find-bar" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span>Find anything</span></button>
         <p id="home-status" class="status-line" aria-live="polite"></p>
         <p id="on-my-way-late" class="status-line" aria-live="polite"></p>
 
@@ -1242,6 +1243,18 @@
           <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
         </div>
         <div id="pick-options" class="options"></div>
+      </dialog>
+
+      <dialog id="find-sheet" class="sheet" aria-labelledby="find-title">
+        <div class="sheet-top">
+          <h2 id="find-title">Find anything</h2>
+          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <form id="find-form" role="search">
+          <input id="find-words" class="bare" type="search" maxlength="100" placeholder="trains, bins, volume, a reminder" aria-label="Find a page, a reminder, a setting or something to say" autocomplete="off" autocapitalize="none" enterkeyhint="go">
+        </form>
+        <ul id="find-list" class="rows find-list"></ul>
+        <p id="find-status" class="small" aria-live="polite"></p>
       </dialog>
 
       <dialog id="read-sheet" class="sheet" aria-labelledby="read-title">

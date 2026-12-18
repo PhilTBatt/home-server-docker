@@ -76,6 +76,21 @@ function plain(text) {
 }
 
 /**
+ * @param {string} hash
+ * @returns {string}
+ */
+export function findIn(hash) {
+  const asked = /^#find=([A-Za-z0-9_%-]{1,80})$/.exec(hash)?.[1];
+  if (asked === undefined) return "";
+  try {
+    const id = decodeURIComponent(asked);
+    return /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * @param {string} typed
  * @returns {string}
  */

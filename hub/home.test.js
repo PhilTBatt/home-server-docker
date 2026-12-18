@@ -428,5 +428,5 @@ test("the Good morning banner is on Home only while the morning's running", asyn
   await page.pass(31_000);
   assert.equal(page.shown("morning-card"), true);
   const order = page.byId("page-home").children.map((/** @type {any} */ one) => one.id).filter((/** @type {string} */ id) => id !== "");
-  assert.deepEqual(order, ["home-status", "on-my-way-late", "ring", "morning-card", "home-tiles"]);
+  assert.deepEqual(order, ["open-find", "home-status", "on-my-way-late", "ring", "morning-card", "home-tiles"]);
 });

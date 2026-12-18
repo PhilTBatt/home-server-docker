@@ -416,6 +416,25 @@ details details {
   display: none;
 }
 
+.find-bar {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  text-align: left;
+}
+
+.find-list {
+  margin-top: 10px;
+}
+
+.find-list:empty {
+  display: none;
+}
+
 .fold {
   margin: 0;
   border-radius: 16px;

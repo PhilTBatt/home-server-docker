@@ -1,5 +1,5 @@
 // @ts-check
-import { foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
+import { findIn, foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
 
 /** @typedef {import("./settings-view.js").GeneralPage} GeneralPage */
 
@@ -85,6 +85,7 @@ async function load() {
       return;
     }
     page = reply;
+    query.value = reply.groups.flatMap((group) => group.rows).find((row) => row.id === findIn(location.hash))?.name ?? query.value;
     message.textContent = "";
     all.hidden = false;
     render();

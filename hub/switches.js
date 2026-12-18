@@ -1,5 +1,5 @@
 // @ts-check
-import { loadWords } from "./settings-view.js";
+import { findIn, loadWords } from "./settings-view.js";
 import { applyAsk, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords, whyWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
@@ -306,6 +306,7 @@ async function load() {
       return;
     }
     page = reply;
+    if ([reply.hub, ...(reply.jarvis === null ? [] : [reply.jarvis])].some((side) => side.groups.some((group) => group.rows.some((row) => row.key === findIn(location.hash))))) query.value = findIn(location.hash).replaceAll("_", " ").toLowerCase();
     message.textContent = "";
     all.hidden = false;
     render();

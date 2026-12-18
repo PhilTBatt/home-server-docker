@@ -99,7 +99,7 @@ import { projector, type TvRemote } from "./modules/projector/routes.js";
 import type { Projector } from "./modules/projector/projector.js";
 import { morning } from "./modules/morning/routes.js";
 import { looking } from "./modules/wall/looking.js";
-import { search, type SearchReaders } from "./modules/search/search.js";
+import { search, settingItems, type SearchReaders } from "./modules/search/search.js";
 import { createRoutines, mostRoutines, routineRoutes, type Routines } from "./modules/routines/routines.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
@@ -233,7 +233,7 @@ import { sharedStore } from "./modules/shared/privacy.js";
 import { sharedRoutes } from "./modules/shared/routes.js";
 import { startCheck } from "./modules/settings/check.js";
 import { ownOrigins } from "./modules/settings/flip.js";
-import { hiddenPagesOf, laterWaiting, trainChangeOf, tramChangeOf, walkOf } from "./modules/settings/general.js";
+import { generalNames, hiddenPagesOf, laterWaiting, trainChangeOf, tramChangeOf, walkOf } from "./modules/settings/general.js";
 import { settingsPage } from "./modules/settings/page.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
 import { createShared, type Shared } from "./modules/shared/shared.js";
@@ -934,13 +934,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   if (trainLines.map !== undefined) pageDetails.trainmap = async () => (trainLines.map as NonNullable<typeof trainLines.map>).page(guestNow());
   const routinesStore = options.config.routines?.on === true ? (options.routines ?? createRoutines({ file: options.routinesFile, note: (facts, line) => app.log.info({ routines: facts }, line) })) : undefined;
   app.register(routineRoutes, { prefix: "/routines", routines: routinesStore, guest: () => guestNow() });
-  const searchReaders: SearchReaders = {
-    ...(features.reminders && options.reminders !== undefined ? { reminders: async () => (options.reminders as Reminders).list().map((one) => ({ id: one.id, title: one.text, when: one.at, words: "" })) } : {}),
-    ...(deliveriesReader === undefined ? {} : { deliveries: async () => (await deliveriesReader.view(false)).deliveries.map((one) => ({ id: one.id, title: one.said, when: one.day ?? one.at, words: [one.shop, one.item, one.ref].filter((part) => part !== null).join(" ") })) }),
-    ...(countdownStore === undefined ? {} : { countdowns: async (at: Date) => (await countdownStore.view(at)).countdowns.map((one) => ({ id: one.id, title: one.name, when: one.date, words: "" })) }),
-    ...(phrasesStore === undefined ? {} : { phrases: async (at: Date) => phrasesStore.view(at).phrases.map((one) => ({ id: one.id, title: one.does, when: null, words: one.says.join(" ") })) }),
-  };
-  app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   if (options.config.wall.looking === true) app.register(looking, { prefix: "/wall", features: options.config.features, desk, guest: () => guestNow(), privatePages: options.config.wall.privatePages });
   const generalKeys = options.config.settingsGeneral?.keys;
   const generalLines = options.config.settingsGeneral?.lines ?? { tramChange: false, walk: false };
@@ -958,6 +951,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
           privacy: options.config.privacy?.on === true,
           keys: generalKeys,
         });
+  const searchReaders: SearchReaders = {
+    ...(features.reminders && options.reminders !== undefined ? { reminders: async () => (options.reminders as Reminders).list().map((one) => ({ id: one.id, title: one.text, when: one.at, words: "" })) } : {}),
+    ...(deliveriesReader === undefined ? {} : { deliveries: async () => (await deliveriesReader.view(false)).deliveries.map((one) => ({ id: one.id, title: one.said, when: one.day ?? one.at, words: [one.shop, one.item, one.ref].filter((part) => part !== null).join(" ") })) }),
+    ...(countdownStore === undefined ? {} : { countdowns: async (at: Date) => (await countdownStore.view(at)).countdowns.map((one) => ({ id: one.id, title: one.name, when: one.date, words: "" })) }),
+    ...(phrasesStore === undefined ? {} : { phrases: async (at: Date) => phrasesStore.view(at).phrases.map((one) => ({ id: one.id, title: one.does, when: null, words: one.says.join(" ") })) }),
+    ...(options.config.settings?.seen === undefined ? {} : { settings: async () => settingItems(generalFacts === undefined ? [] : generalNames(await generalFacts())) }),
+  };
+  app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   const startEnv = options.config.settings?.startEnv;
   app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow(), startedAt: Date.now() });
   app.register(wall, { prefix: "/wall", features: options.config.features, settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });

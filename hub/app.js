@@ -24,7 +24,8 @@ import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
 import { loadChanges, showChanges } from "./changes-card.js";
-import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
+import { createFindBox } from "./find-box.js";
+import { loadInbox as loadPhoneInbox, showInbox, whenWords } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
 import { showTrackpad } from "./trackpad.js";
 import { loadBins, showBins } from "./bins-card.js";
@@ -2583,6 +2584,20 @@ explainForm.addEventListener("submit", async (event) => {
   const got = await fetchReply(`/api/deals/explain?item=${encodeURIComponent(explainInput.value)}`, "Couldn't explain it");
   explainResult.replaceChildren(...("text" in got ? [listItem(got.text)] : isDealExplained(got.reply) ? explainedItems(got.reply) : [listItem("Couldn't read the API's reply.")]));
   explainButton.disabled = false;
+});
+
+const findBox = createFindBox({
+  flags: () => knownFeatures,
+  gone: () => levels.allGone(),
+  searching: () => knownFeatures?.search === true,
+  sheets,
+  go: (route) => {
+    levels.down(route);
+    if (route.view !== null) levels.view(route.view);
+  },
+  leave: (link) => location.assign(link),
+  clock: whenWords,
+  fetchReply,
 });
 
 /**

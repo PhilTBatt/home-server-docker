@@ -209,3 +209,9 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
   ];
   return { groups };
 }
+
+export function generalNames(facts: Omit<GeneralFacts, "switches" | "jarvis" | "his" | "volumes" | "soon">): { id: string; name: string; about: string }[] {
+  return generalPage({ ...facts, switches: null, jarvis: null, his: null, volumes: null })
+    .groups.filter((group) => group.id !== "switches")
+    .flatMap((group) => group.rows.map((row) => ({ id: row.id, name: row.name, about: group.name })));
+}

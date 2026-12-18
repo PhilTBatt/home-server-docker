@@ -373,6 +373,8 @@ export function createLevels(deps) {
     },
     /** @param {string} card */
     isGone: (card) => gone.has(card),
+    /** @returns {ReadonlySet<string>} */
+    allGone: () => gone,
     now: () => now,
   };
 }
