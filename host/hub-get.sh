@@ -10,7 +10,11 @@ case "$path" in
     ;;
 esac
 
-token=$(grep '^API_TOKEN=' api/.env | tail -n 1 | cut -d= -f2-)
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
+token=$(setting API_TOKEN api/.env)
 if [ -z "$token" ]; then
   echo "No API_TOKEN found in api/.env. Run this from ~/docker." >&2
   exit 1

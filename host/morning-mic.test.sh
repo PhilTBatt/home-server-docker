@@ -120,6 +120,14 @@ check_lacks "the token is never on curl's command line" "test-token-123" "$(cat 
 check "it goes in on curl's input, as a header" "Authorization: Bearer test-token-123" "$(cat "$work/curl-stdin")"
 check_lacks "and is never printed" "test-token-123" "$out"
 
+for line in 'API_TOKEN="test-token-123"' "API_TOKEN='test-token-123'" 'API_TOKEN=test-token-123\r'; do
+  printf "$line\n" > "$repo/api/.env"
+  : > "$work/curl-stdin"
+  run speaking
+  check "a token in quotes, or in a file saved on Windows, goes in whole and alone: $(printf '%q' "$line")" "Authorization: Bearer test-token-123" "$(cat "$work/curl-stdin")"
+done
+printf 'QBIT_API_KEY=x\nAPI_TOKEN=test-token-123\n' > "$repo/api/.env"
+
 : > "$work/log"
 run speaking
 run snoozed

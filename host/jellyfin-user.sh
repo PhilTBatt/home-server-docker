@@ -13,6 +13,8 @@ fi
 work=$(mktemp -d) || exit 1
 trap '[ -n "$work" ] && rm -rf "$work"' EXIT
 
+nl=$'\n'
+
 quoted() {
   local value=${1//\\/\\\\}
   printf '%s' "${value//\"/\\\"}"
@@ -76,15 +78,18 @@ if [ "$admin" != no ]; then
   exit 1
 fi
 
-grep -v -e '^LIBRARY_JELLYFIN_TOKEN=' -e '^LIBRARY_JELLYFIN_USER=' "$env_file" > "$work/env"
-printf 'LIBRARY_JELLYFIN_USER=%s\nLIBRARY_JELLYFIN_TOKEN=%s\n' "$user" "$token" >> "$work/env"
-token=""
+kept=$(grep -v -e '^LIBRARY_JELLYFIN_TOKEN=' -e '^LIBRARY_JELLYFIN_USER=' "$env_file")
+if [ $? -gt 1 ]; then
+  echo "Couldn't read api/.env, so nothing was saved." >&2
+  exit 1
+fi
 next="$env_file.jellyfin-new"
-(umask 077 && cat "$work/env" > "$next") && chmod --reference="$env_file" "$next" && mv "$next" "$env_file" || {
+(umask 077 && printf '%s%sLIBRARY_JELLYFIN_USER=%s\nLIBRARY_JELLYFIN_TOKEN=%s\n' "$kept" "${kept:+$nl}" "$user" "$token" > "$next") && chmod --reference="$env_file" "$next" && mv "$next" "$env_file" || {
   rm -f "$next"
   echo "Couldn't write api/.env, so nothing was saved." >&2
   exit 1
 }
+token=""
 
 echo "Saved LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN in api/.env (the token isn't shown)."
 echo "Administrator: no"

@@ -250,6 +250,13 @@ printf 'API_TOKEN=an-old-one\nAPI_TOKEN=abc=def+/0123==\n' > "$work/repo/api/.en
 run > /dev/null
 check "a token with equals signs in it reaches Jarvis whole, and the last API_TOKEN line wins" \
   "docker compose run --rm -e API_TOKEN jarvis | card= group= token=abc=def+/0123==" "$(cat "$work/docker.log")"
+for line in 'API_TOKEN="abc=def+/0123=="' "API_TOKEN='abc=def+/0123=='" 'API_TOKEN=abc=def+/0123==\r' "export API_TOKEN=abc=def+/0123== # the hub's"; do
+  fresh
+  printf "$line\n" > "$work/repo/api/.env"
+  run > /dev/null
+  check "and it's read as Compose reads it: $(printf '%q' "$line")" \
+    "docker compose run --rm -e API_TOKEN jarvis | card= group= token=abc=def+/0123==" "$(cat "$work/docker.log")"
+done
 
 fresh
 output=$(run)

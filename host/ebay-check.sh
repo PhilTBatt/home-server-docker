@@ -9,8 +9,12 @@ case "$1" in
     ;;
 esac
 
-id=$(grep '^EBAY_CLIENT_ID=' api/.env | tail -n 1 | cut -d= -f2-)
-secret=$(grep '^EBAY_CLIENT_SECRET=' api/.env | tail -n 1 | cut -d= -f2-)
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
+id=$(setting EBAY_CLIENT_ID api/.env)
+secret=$(setting EBAY_CLIENT_SECRET api/.env)
 if [ -z "$id" ] || [ -z "$secret" ]; then
   echo "No EBAY_CLIENT_ID and EBAY_CLIENT_SECRET found in api/.env. Run this from ~/docker." >&2
   exit 1

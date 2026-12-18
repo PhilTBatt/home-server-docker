@@ -26,6 +26,7 @@ chmod +x "$work/bin/curl"
 cat > "$work/bin/chmod" <<'FAKE'
 #!/bin/bash
 for last in "$@"; do :; done
+[ "$(readlink -f "$last")" = /dev/full ] && exit 0
 stat -c %a "$last" >> "$CHMOD_LOG"
 exec /bin/chmod "$@"
 FAKE
@@ -52,6 +53,7 @@ admin='{"User":{"Name":"root","Id":"'"$user_id"'","Policy":{"IsAdministrator":tr
 
 run() {
   local status="$1" body="$2"
+  rm -f "$work/.env"
   printf 'API_TOKEN=keep-me\nLIBRARY_JELLYFIN_TOKEN=old\nLIBRARY=on\n' > "$work/.env"
   chmod 600 "$work/.env"
   : > "$work/curl.log"
@@ -72,6 +74,23 @@ check "it asks Jellyfin on the server's own port, as the Home Hub device" "1" "$
 check "no leftover file is beside api/.env" "0" "$(find "$work" -maxdepth 1 -name '.env.jellyfin-new' | wc -l)"
 check "the new file, which holds every secret in api/.env, is readable by its owner only from the moment it's made, whatever the shell's umask" "600" "$(cat "$work/chmod.log")"
 check "and a copy or half-written .env beside the real one (.env.something) is git-ignored wherever it is, so it can never be committed" "1|0" "$(grep -cx '\.env\.\*' "$here/../.gitignore")|$(git -C "$here/.." ls-files | grep -cE '(^|/)\.env(\.|$)')"
+
+cat > "$work/bin/mktemp" <<'FAKE'
+#!/bin/bash
+made=$(/usr/bin/mktemp "$@") && ln -s /dev/full "$made/env" && echo "$made"
+FAKE
+/bin/chmod +x "$work/bin/mktemp"
+out=$(run 200 "$plain")
+check "with no room left in the temporary folder, nothing in api/.env is lost" "API_TOKEN=keep-me|LIBRARY=on|LIBRARY_JELLYFIN_USER=$user_id|LIBRARY_JELLYFIN_TOKEN=$token" "$(paste -sd'|' "$work/.env")"
+rm "$work/bin/mktemp"
+ln -s /dev/full "$work/.env.jellyfin-new"
+out=$(run 200 "$plain")
+check "with no room beside api/.env, it stops, says so, and leaves api/.env as it was with nothing beside it" "API_TOKEN=keep-me|LIBRARY_JELLYFIN_TOKEN=old|LIBRARY=on|Couldn't write api/.env, so nothing was saved.|gone" "$(head -c 2000 "$work/.env" | tr '\0' 0 | paste -sd'|')|$(tail -n 1 <<< "$out")|$([ -L "$work/.env.jellyfin-new" ] && echo there || echo gone)"
+printf '#!/bin/bash\nexit 2\n' > "$work/bin/grep"
+/bin/chmod +x "$work/bin/grep"
+out=$(run 200 "$plain")
+check "if api/.env can't be read, nothing is saved, rather than a file with only Jellyfin's two lines" "API_TOKEN=keep-me|LIBRARY_JELLYFIN_TOKEN=old|LIBRARY=on|Couldn't read api/.env, so nothing was saved." "$(paste -sd'|' "$work/.env")|$(tail -n 1 <<< "$out")"
+rm "$work/bin/grep"
 
 out=$(run 200 "$admin")
 check "an administrator is refused and nothing is saved" "LIBRARY_JELLYFIN_TOKEN=old" "$(grep '^LIBRARY_JELLYFIN' "$work/.env")"

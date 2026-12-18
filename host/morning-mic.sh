@@ -14,19 +14,19 @@ fi
 phase=""
 day=""
 
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
 ask_hub() {
   local key reply
-  key=$(grep '^API_TOKEN=' api/.env 2> /dev/null | tail -n 1 | cut -d= -f2-)
+  key=$(setting API_TOKEN api/.env)
   [ -n "$key" ] || return 1
   reply=$(printf 'Authorization: Bearer %s\n' "$key" | curl -sS --max-time 5 -H @- -H "Host: api.home" "http://localhost/morning" 2> /dev/null) || return 1
   [[ "$reply" =~ \"phase\":\"([a-z]+)\" ]] || return 1
   phase=${BASH_REMATCH[1]}
   [[ "$reply" =~ \"day\":\"([0-9]{4}-[0-9]{2}-[0-9]{2})\" ]] || return 1
   day=${BASH_REMATCH[1]}
-}
-
-setting() {
-  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
 
 locked_down() {

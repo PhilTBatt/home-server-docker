@@ -193,6 +193,9 @@
     ],
     "deny": [
       "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(./jarvis-logs/**)",
+      "Read(./jarvis/data/**)",
       "Read(./adguard/**)",
       "Read(./beszel/**)",
       "Read(./caddy/config/**)",
@@ -219,7 +222,8 @@
       "Read(./projector/**)",
       "Read(./spotify/**)",
       "Read(./google/**)",
-      "Read(./api/data/location/**)"
+      "Read(./api/data/location/**)",
+      "Read(./api/data/**)"
     ]
   },
   "hooks": {

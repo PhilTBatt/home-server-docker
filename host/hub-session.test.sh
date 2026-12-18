@@ -89,6 +89,17 @@ printf 'SESSIONS=on\n' > "$work/hub/api/.env"
 hook docker waiting > /dev/null
 check "with no token it calls nothing" "" "$(cat "$work/curl.log")"
 
+for way in "API_TOKEN=\"$token\"\nSESSIONS='on'" "API_TOKEN='$token'\r\nSESSIONS=on\r" "API_TOKEN=old\nSESSIONS=off\nAPI_TOKEN=$token\nexport SESSIONS=on # now"; do
+  fresh on
+  printf "$way\n" > "$work/hub/api/.env"
+  hook docker waiting > /dev/null
+  check "its settings are read as the hub reads them: $(printf '%q' "$way")" "stdin: Authorization: Bearer $token" "$(grep '^stdin:' "$work/curl.log")"
+done
+fresh on
+printf 'API_TOKEN=%s\nSESSIONS=on\nSESSIONS=off\n' "$token" > "$work/hub/api/.env"
+hook docker waiting > /dev/null
+check "and an off under an on is off, as it is for the hub" "" "$(cat "$work/curl.log")"
+
 fresh on
 for args in "Docker waiting" "docker asleep" "../x waiting" "docker" "" "a_b working"; do
   check "an odd name or state is ignored quietly: $args" "exit 0" "$(hook $args)"

@@ -183,7 +183,12 @@ output=$(kit "$work/sys" "$work/timings-off.json" 30)
 has "timings switched off says so, in its own words" "== Jarvis's stage timings: not read (TIMINGS is off in api/.env)" "$output"
 check "and never repeats the hub's text" "0" "$(grep -c 'switched off: set' <<< "$output")"
 
+echo "export API_TOKEN='fake-token-for-tests'" > "$repo/api/.env"
+output=$(kit "$work/sys" "$work/timings.json" 30)
+check "a token written any way the hub reads it still counts as one" "0" "$(grep -c 'no api/.env with API_TOKEN' <<< "$output")"
+
 rm "$repo/api/.env"
+: > "$FAKE_CALLS"
 output=$(kit "$work/sys" "$work/timings.json" 30)
 has "away from the server it skips the timings" "not read (no api/.env with API_TOKEN beside the kit" "$output"
 check "and never runs hub-get" "0" "$(grep -c '^hub-get' "$FAKE_CALLS")"

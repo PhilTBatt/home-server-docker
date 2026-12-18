@@ -134,10 +134,10 @@ check "with MISSION off it ends 0 at once" "0" "$?"
 check "says nothing" "" "$said"
 check "and writes nothing" "" "$(ls -A "$out")"
 check "nor asks the lab" "no" "$([ -e "$work/ssh-args" ] && echo yes || echo no)"
-printf 'API_TOKEN=x\nMISSION=on\n' > "$server/docker/api/.env"
+printf "API_TOKEN=x\nexport MISSION='on'\r\n" > "$server/docker/api/.env"
 
 said=$(MODE=lab pull)
-check "with MISSION on it copies the lab's reports" "0" "$?"
+check "with MISSION on, quotes and a Windows line ending and all, it copies the lab's reports" "0" "$?"
 check_has "and says how many" "20 lab tries and 14 nights copied" "$said"
 check "each lab try is a file named by its time" "20" "$(ls "$out/lab-try" | grep -cxE '[0-9]{8}T[0-9]{6}Z\.json')"
 check "each night is a file named by its date" "14" "$(ls "$out/overnight" | grep -cxE '[0-9]{4}-[0-9]{2}-[0-9]{2}\.json')"

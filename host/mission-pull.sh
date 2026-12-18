@@ -15,7 +15,11 @@ wait_seconds=${HOME_HUB_MISSION_WAIT:-60}
 
 export LC_ALL=C
 
-grep -qx 'MISSION=on' "$repo/api/.env" 2> /dev/null || exit 0
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
+[ "$(setting MISSION "$repo/api/.env")" = on ] || exit 0
 
 if [ ! -d "$out" ] || [ -L "$out" ]; then
   echo "home-hub-mission-pull: $out isn't a folder. Make it with: sudo install -d -o \"\$USER\" -g \"\$USER\" -m 700 $out" >&2

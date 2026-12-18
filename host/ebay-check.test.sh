@@ -186,6 +186,13 @@ check_lacks "and the earlier one is never sent" "old-id-left-behind" "$(cat "$wo
 check_lacks "or shown" "old-id-left-behind" "$output"
 check "in two requests, as usual" "2" "$(grep -c '^curl ' "$work/curl.log")"
 
+for way in 'EBAY_CLIENT_ID="%s"\nEBAY_CLIENT_SECRET='"'%s'"'\n' 'EBAY_CLIENT_ID=%s\r\nEBAY_CLIENT_SECRET=%s\r\n'; do
+  fresh
+  printf "$way" "$client_id" "$client_secret" > "$work/repo/api/.env"
+  run > /dev/null
+  check_has "keys in quotes, or in a file saved on Windows, are read as Docker reads them: $(printf '%q' "$way")" "user = \"$client_id:$client_secret\"" "$(cat "$work/curl.stdin")"
+done
+
 fresh
 output=$(TOKEN_STATUS=000 run)
 check "an eBay that can't be reached fails" "1" "$?"

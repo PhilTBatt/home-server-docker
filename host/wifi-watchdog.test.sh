@@ -55,6 +55,15 @@ check "and the log says which address didn't answer" "2026-11-29T10:00:00+00:00 
 check "no default route: no ping, and the Wi-Fi goes down and up" "ip link set wlp2s0 down ip link set wlp2s0 up" "$(run "" 0 > /dev/null; paste -sd ' ' "$work/calls")"
 check "and the log says there was no route" "2026-11-29T10:00:00+00:00 Hub (no default route) not answering, reconnecting wlp2s0" "$(cat "$work/reconnects.log")"
 check "a default route with no address isn't pinged" "ip link set wlp2s0 down ip link set wlp2s0 up" "$(run $'default dev wlp2s0 scope link\n' 0 > /dev/null; paste -sd ' ' "$work/calls")"
+for step in tail mv; do
+  printf '#!/bin/bash\n[ "$(basename "$0")" = tail ] && printf cut\nexit 1\n' > "$work/bin/$step"
+  chmod +x "$work/bin/$step"
+  run "$route" 1 > /dev/null
+  printf 'an old line\n' > "$work/reconnects.log"
+  FAKE_ROUTE="$route" FAKE_PING=1 FAKE_CALLS="$work/calls" PATH="$work/bin:$PATH" bash "$work/watchdog.sh" > /dev/null
+  check "with no room to shorten the log ($step fails), the log is left whole, and the Wi-Fi is still put back" "an old line|2|ip link set wlp2s0 up" "$(head -n 1 "$work/reconnects.log")|$(wc -l < "$work/reconnects.log")|$(tail -n 1 "$work/calls")"
+  rm -f "$work/bin/$step"
+done
 check "the script holds no fixed address" "0" "$(grep -cE '(^|[^0-9])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9]|$)' "$here/wifi-watchdog.sh")"
 
 echo

@@ -136,10 +136,14 @@ measure() {
   done
 }
 
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
 read_timings() {
   local file=$1 reply
   : > "$file"
-  if [ ! -f "$repo/api/.env" ] || ! grep -q '^API_TOKEN=.' "$repo/api/.env" 2> /dev/null; then
+  if [ -z "$(setting API_TOKEN "$repo/api/.env")" ]; then
     echo "no-hub"
     return
   fi

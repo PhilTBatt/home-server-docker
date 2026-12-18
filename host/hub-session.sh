@@ -10,8 +10,12 @@ case "$state" in
 esac
 
 env_file="$(cd "$(dirname "$0")/.." && pwd)/api/.env"
-grep -qx 'SESSIONS=on' "$env_file" 2>/dev/null || exit 0
-token=$(grep '^API_TOKEN=' "$env_file" | head -n 1 | cut -d= -f2-)
+setting() {
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
+[ "$(setting SESSIONS "$env_file")" = on ] || exit 0
+token=$(setting API_TOKEN "$env_file")
 [ -n "$token" ] || exit 0
 
 cache="${HOME}/.cache/home-hub"

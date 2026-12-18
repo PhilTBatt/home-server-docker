@@ -73,6 +73,14 @@ check "hub-get.sh sends a token whole when it has equals signs in it (base64 end
 run hub-post.sh /phone/find > /dev/null
 check "hub-post.sh does the same" "Authorization: Bearer abc=def+/0123==" "$(cat "$CURL_INPUT")"
 
+for way in 'API_TOKEN="abc=def+/0123=="' "API_TOKEN='abc=def+/0123=='" 'API_TOKEN=abc=def+/0123==\r' 'API_TOKEN="abc=def+/0123=="\r' 'export API_TOKEN = abc=def+/0123== # mine'; do
+  printf "ALERTS=on\n$way\n" > "$work/repo/api/.env"
+  run hub-get.sh /health > /dev/null
+  check "hub-get.sh sends only the token itself, as the hub reads it: $way" "Authorization: Bearer abc=def+/0123==" "$(cat "$CURL_INPUT")"
+  run hub-post.sh /phone/find > /dev/null
+  check "and so does hub-post.sh: $way" "Authorization: Bearer abc=def+/0123==" "$(cat "$CURL_INPUT")"
+done
+
 printf 'ALERTS=on\n' > "$work/repo/api/.env"
 output=$(run hub-get.sh /health)
 check "hub-get.sh with no token says so" "No API_TOKEN found in api/.env. Run this from ~/docker." "$output"

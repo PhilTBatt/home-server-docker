@@ -11,8 +11,7 @@ hub="${hub:-(no default route)}"
 
 echo "Hub $hub not answering, reconnecting $wifi"
 echo "$(date -Iseconds) Hub $hub not answering, reconnecting $wifi" >> "$log"
-tail -n 500 "$log" > "$log.tmp"
-mv "$log.tmp" "$log"
+tail -n 500 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
 ip link set "$wifi" down
 sleep 2
 ip link set "$wifi" up

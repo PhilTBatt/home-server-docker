@@ -43,6 +43,12 @@ check "Claude Code is still told not to read the Google tokens" "1" "$(count '"R
 
 check "get_places isn't allowed ahead, so Claude Code asks before reading where Phil has been" "0" "$(count '"mcp__hub__get_places"')"
 check "Claude Code is told not to read the location trail or the places file" "1" "$(count '"Read(./api/data/location/**)"')"
+denied() {
+  sed -n '/"deny": \[/,/\]/p' <<< "$settings" | grep -c -F "\"Read($1)\""
+}
+check "nor any settings file, nor a copy of one kept beside it, as a chore or a half-finished save leaves" "1|1" "$(denied '**/.env')|$(denied '**/.env.*')"
+check "nor what Jarvis heard and said, in his logs, his chats or his own data" "1|1" "$(denied './jarvis-logs/**')|$(denied './jarvis/data/**')"
+check "nor the hub's saved data: lists, reminders, the inbox and the rest, which its tools read with their own rules" "1" "$(denied './api/data/**')"
 check "get_forecast_here isn't allowed ahead, so Claude Code asks before reading whether Phil is at home" "0" "$(count '"mcp__hub__get_forecast_here"')"
 check "get_day_map isn't allowed ahead either, so Claude Code asks before reading his day" "0" "$(count '"mcp__hub__get_day_map"')"
 check "get_recap isn't allowed ahead, so Claude Code asks before reading a recap that can name his places" "0" "$(count '"mcp__hub__get_recap"')"

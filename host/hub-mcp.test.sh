@@ -12,6 +12,7 @@ cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$@" > "$DOCKER_ARGS"
 printf 'MCP_ACTIONS=%s\nMCP_PLACES=%s\nMCP_HIDE_OFF=%s\nMCP_CANVAS=%s\nMCP_PICTURES=%s\nMCP_PAGES=%s\n' "$MCP_ACTIONS" "${MCP_PLACES-unset}" "${MCP_HIDE_OFF-unset}" "${MCP_CANVAS-unset}" "${MCP_PICTURES-unset}" "${MCP_PAGES-unset}" > "$DOCKER_ENV"
+printf 'MCP_LOCKDOWN=%s\n' "${MCP_LOCKDOWN-unset}" >> "$DOCKER_ENV"
 printf 'API_TOKEN=%s\n' "$API_TOKEN" >> "$DOCKER_ENV"
 printf 'MCP_HEARING=%s\n' "${MCP_HEARING-unset}" >> "$DOCKER_ENV"
 FAKE
@@ -47,9 +48,9 @@ run read-only > /dev/null
 check "with MCP_PLACES=on, it's on" "MCP_PLACES=on" "$(grep MCP_PLACES "$DOCKER_ENV")"
 check "and read-only still means no actions" "MCP_ACTIONS=off" "$(grep MCP_ACTIONS "$DOCKER_ENV")"
 
-printf 'API_TOKEN=test-token\nMCP_PLACES=on # not quite\nXMCP_PLACES=on\n' > "$work/repo/api/.env"
+printf 'API_TOKEN=test-token\nMCP_PLACES=on\nXMCP_PLACES=on\nMCP_PLACES=off\n' > "$work/repo/api/.env"
 run > /dev/null
-check "only the exact line MCP_PLACES=on counts" "MCP_PLACES=off" "$(grep MCP_PLACES "$DOCKER_ENV")"
+check "the lowest MCP_PLACES line counts, as it does for the hub, so an off under an on is off" "MCP_PLACES=off" "$(grep MCP_PLACES "$DOCKER_ENV")"
 
 printf 'API_TOKEN=test-token\n' > "$work/repo/api/.env"
 run > /dev/null
@@ -60,9 +61,9 @@ printf 'API_TOKEN=test-token\nMCP_HIDE_OFF=on\n' > "$work/repo/api/.env"
 run read-only > /dev/null
 check "with MCP_HIDE_OFF=on, it's on, read-only too" "MCP_HIDE_OFF=on|MCP_ACTIONS=off" "$(grep MCP_HIDE_OFF "$DOCKER_ENV")|$(grep MCP_ACTIONS "$DOCKER_ENV")"
 
-printf 'API_TOKEN=test-token\nMCP_HIDE_OFF=on # not quite\nXMCP_HIDE_OFF=on\n' > "$work/repo/api/.env"
+printf 'API_TOKEN=test-token\nMCP_HIDE_OFF=only\nXMCP_HIDE_OFF=on\n' > "$work/repo/api/.env"
 run > /dev/null
-check "only the exact line MCP_HIDE_OFF=on counts" "MCP_HIDE_OFF=off" "$(grep MCP_HIDE_OFF "$DOCKER_ENV")"
+check "only MCP_HIDE_OFF set to on counts" "MCP_HIDE_OFF=off" "$(grep MCP_HIDE_OFF "$DOCKER_ENV")"
 
 printf 'API_TOKEN=test-token\nCANVAS=on\n' > "$work/repo/api/.env"
 run > /dev/null
@@ -73,9 +74,9 @@ printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\n' > "$work/repo/api/.env
 run read-only > /dev/null
 check "with MCP_CANVAS=on, it's on, even read-only, where the MCP server gives only get_wall_answers, which reads" "MCP_CANVAS=on" "$(grep MCP_CANVAS "$DOCKER_ENV")"
 
-printf 'API_TOKEN=test-token\nMCP_CANVAS=jarvis\nMCP_CANVAS=on # not quite\n' > "$work/repo/api/.env"
+printf 'API_TOKEN=test-token\nMCP_CANVAS=on\nMCP_CANVAS=jarvis\n' > "$work/repo/api/.env"
 run > /dev/null
-check "only the exact line MCP_CANVAS=on counts, so Jarvis's own value can't be asked for here" "MCP_CANVAS=off" "$(grep MCP_CANVAS "$DOCKER_ENV")"
+check "only MCP_CANVAS set to on counts, so Jarvis's own value can't be asked for here" "MCP_CANVAS=off" "$(grep MCP_CANVAS "$DOCKER_ENV")"
 
 printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\n' > "$work/repo/api/.env"
 mkdir -p "$work/repo/wall-images"
@@ -95,9 +96,9 @@ printf 'API_TOKEN=test-token\nCANVAS=on\nCANVAS_PICTURES=on\n' > "$work/repo/api
 run > /dev/null
 check "CANVAS_PICTURES=on without MCP_CANVAS=on reads nothing" "MCP_PICTURES=off|0" "$(grep MCP_PICTURES "$DOCKER_ENV")|$(grep -c 'wall-images' "$DOCKER_ARGS")"
 
-printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=on # not quite\nXCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=yes\nXCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
 run > /dev/null
-check "only the exact line CANVAS_PICTURES=on counts" "MCP_PICTURES=off" "$(grep MCP_PICTURES "$DOCKER_ENV")"
+check "only CANVAS_PICTURES set to on counts" "MCP_PICTURES=off" "$(grep MCP_PICTURES "$DOCKER_ENV")"
 
 printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PICTURES=on\n' > "$work/repo/api/.env"
 rmdir "$work/repo/wall-images"
@@ -122,9 +123,9 @@ printf 'API_TOKEN=test-token\nCANVAS=on\nCANVAS_PAGES=on\n' > "$work/repo/api/.e
 run > /dev/null
 check "CANVAS_PAGES=on without MCP_CANVAS=on leaves the MCP server's pages off" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
 
-printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PAGES=on # not quite\nXCANVAS_PAGES=on\n' > "$work/repo/api/.env"
+printf 'API_TOKEN=test-token\nCANVAS=on\nMCP_CANVAS=on\nCANVAS_PAGES=#on\nXCANVAS_PAGES=on\n' > "$work/repo/api/.env"
 run > /dev/null
-check "only the exact line CANVAS_PAGES=on counts" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
+check "only CANVAS_PAGES set to on counts" "MCP_PAGES=off" "$(grep MCP_PAGES "$DOCKER_ENV")"
 
 printf 'API_TOKEN=an-old-one\nAPI_TOKEN=abc=def+/0123==\n' > "$work/repo/api/.env"
 run > /dev/null
@@ -145,9 +146,9 @@ check "with -v, before the service, which is still last" "-v|mcp" "$(grep -B1 'j
 ln -s "$work/repo" "$work/linked-repo"
 (PATH="$work/bin:$PATH" bash "$work/linked-repo/host/hub-mcp.sh" < /dev/null > /dev/null 2>&1)
 check "the folder is looked up once and mounted by the path it really has, so the mount is the folder that was checked even when the repo was reached through a link" "$work/repo/jarvis-logs/hearing:/hearing:ro" "$(grep 'jarvis' "$DOCKER_ARGS")"
-printf 'API_TOKEN=test-token\nMCP_HEARING=on # soon\nXMCP_HEARING=on\nMCP_HEARING=yes\n' > "$work/repo/api/.env"
+printf 'API_TOKEN=test-token\nMCP_HEARING=on\nXMCP_HEARING=on\nMCP_HEARING=yes\n' > "$work/repo/api/.env"
 run > /dev/null
-check "only the exact line MCP_HEARING=on counts" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'jarvis' "$DOCKER_ARGS")"
+check "only MCP_HEARING set to on counts, and the lowest line at that" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'jarvis' "$DOCKER_ARGS")"
 printf 'API_TOKEN=test-token\nMCP_HEARING=on\n' > "$work/repo/api/.env"
 rmdir "$work/repo/jarvis-logs/hearing"
 run > /dev/null
@@ -162,6 +163,22 @@ ln -s "$work/elsewhere" "$work/repo/jarvis-logs"
 run > /dev/null
 check "nor one reached through a jarvis-logs folder that's a link" "MCP_HEARING=unset|0" "$(grep MCP_HEARING "$DOCKER_ENV")|$(grep -c 'hearing' "$DOCKER_ARGS")"
 rm "$work/repo/jarvis-logs"
+
+for way in "LOCKDOWN=on" "LOCKDOWN='on'" 'LOCKDOWN="on"' "LOCKDOWN=on\r" "LOCKDOWN='on'\r" "LOCKDOWN = on # locked" "export LOCKDOWN=on" "LOCKDOWN=off\nLOCKDOWN=on"; do
+  printf "API_TOKEN=test-token\n$way\n" > "$work/repo/api/.env"
+  run > /dev/null
+  check "lockdown is on however the hub would read it as on: $way" "MCP_LOCKDOWN=on" "$(grep MCP_LOCKDOWN "$DOCKER_ENV")"
+done
+for way in "LOCKDOWN=off" "#LOCKDOWN=on" "LOCKDOWN=on\nLOCKDOWN=off" "XLOCKDOWN=on"; do
+  printf "API_TOKEN=test-token\n$way\n" > "$work/repo/api/.env"
+  run > /dev/null
+  check "and off otherwise: $way" "MCP_LOCKDOWN=off" "$(grep MCP_LOCKDOWN "$DOCKER_ENV")"
+done
+printf 'API_TOKEN="test-token"\r\nCANVAS=on\r\nMCP_PLACES=on # yes\r\nMCP_HIDE_OFF="on"\r\nMCP_CANVAS=on\r\nCANVAS_PICTURES='"'on'"'\r\nexport CANVAS_PAGES=on\r\nMCP_HEARING=on\r\n' > "$work/repo/api/.env"
+rm -rf "$work/repo/jarvis-logs"
+mkdir -p "$work/repo/jarvis-logs/hearing"
+run > /dev/null
+check "a file with quotes, Windows line endings and a note after a value is read as the hub reads it, token and every switch" "API_TOKEN=test-token|MCP_PLACES=on|MCP_HIDE_OFF=on|MCP_CANVAS=on|MCP_PICTURES=on|MCP_PAGES=on|MCP_HEARING=on" "$(grep '^API_TOKEN=' "$DOCKER_ENV")|$(grep -E '^MCP_(PLACES|HIDE_OFF|CANVAS|PICTURES|PAGES|HEARING)=' "$DOCKER_ENV" | paste -sd '|')"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
