@@ -88,6 +88,13 @@ case "${1:-}" in
   run) run ;;
   stop) stop ;;
   restart)
+    if running && [ -f "$dir/host/settings-check.sh" ]; then
+      echo "Checking his settings before stopping him..."
+      if ! bash "$dir/host/settings-check.sh" jarvis; then
+        echo "Jarvis is still running, as he was. Once the settings are fixed: home-hub-jarvis restart" >&2
+        exit 1
+      fi
+    fi
     stop
     start
     ;;

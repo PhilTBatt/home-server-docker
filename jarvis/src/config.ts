@@ -225,6 +225,13 @@ function isSpeechStop(value: string): value is SpeechStop {
   return (speechStops as readonly string[]).includes(value);
 }
 
+export function withoutValue(message: string): string {
+  const at = message.search(/,? not "/);
+  const end = message.lastIndexOf('"');
+  if (at < 0 || end <= at) return message;
+  return `${message.slice(0, at)}${message.slice(end + 1)}`.replace(/\.$/, "");
+}
+
 export function readConfig(env: Record<string, string | undefined>): Config {
   const apiKey = env.ANTHROPIC_API_KEY ?? "";
   if (apiKey === "") throw new Error("Missing setting: ANTHROPIC_API_KEY");

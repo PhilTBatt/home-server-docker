@@ -189,6 +189,28 @@ check "restart stops him, then starts him again" "0 Jarvis has stopped.|Jarvis i
 check "and the new loop isn't told to stop" "no" "$([ -e "$stop_file" ] && echo yes || echo no)"
 
 fresh
+touch "$work/running"
+printf 'echo "settings-check.sh $*" >> "$LOG"\nexit "${SETTINGS_EXIT:-0}"\n' > "$repo/host/settings-check.sh"
+output=$(always bash "$script" restart 2>&1)
+check "with the settings check in the repo, restart checks his settings first, then stops and starts him" "0 Checking his settings before stopping him...|Jarvis has stopped.|Jarvis is starting in tmux. See him with: home-hub-jarvis attach" "$? $(paste -sd'|' <<< "$output")"
+check "the check ran before anything was sent to his window" "settings-check.sh jarvis" "$(grep -n -m1 -e 'settings-check.sh' -e 'send-keys' "$work/log" | head -n 1 | cut -d: -f2-)"
+
+fresh
+touch "$work/running"
+printf 'echo "settings-check.sh $*" >> "$LOG"\nexit "${SETTINGS_EXIT:-0}"\n' > "$repo/host/settings-check.sh"
+output=$(always env SETTINGS_EXIT=1 bash "$script" restart 2>&1)
+check "if his settings wouldn't start him, restart stops there" "1" "$?"
+check_has "and says he's still running" "Jarvis is still running, as he was. Once the settings are fixed: home-hub-jarvis restart" "$output"
+check "he's still running" "yes" "$([ -e "$work/running" ] && echo yes || echo no)"
+check_lacks "nothing was sent to his window" "send-keys" "$(cat "$work/log")"
+check "and he isn't told to stay stopped" "no" "$([ -e "$stop_file" ] && echo yes || echo no)"
+
+fresh
+printf 'echo "settings-check.sh $*" >> "$LOG"\nexit 1\n' > "$repo/host/settings-check.sh"
+output=$(always bash "$script" restart 2>&1)
+check_lacks "when he isn't running there's nothing to protect, so restart just starts him and his own start says what's wrong" "settings-check.sh" "$(cat "$work/log")"
+
+fresh
 output=$(always bash "$script" attach 2>&1)
 check "attach with nothing running says how to start him" "1 Jarvis isn't running. Start him with: home-hub-jarvis start" "$? $output"
 touch "$work/running"

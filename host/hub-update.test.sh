@@ -138,8 +138,9 @@ fresh_repos
 change mcp/src/server.ts jarvis/package-lock.json api/src/server.ts docker-compose.yaml caddy/Caddyfile
 ANSWERS='y\n' update > /dev/null
 check "with everything changed, each step runs once, the quick ones first" \
-  "docker compose up -d
-docker compose up --build --wait api
+  "docker compose build api
+docker compose up -d
+docker compose up --wait api
 docker compose restart caddy
 $(in_node mcp ci)
 $(mcp_tests)
@@ -373,7 +374,8 @@ rm -rf "$work/server/hub/dist"
 : > "$work/docker.log"
 change api/src/server.ts
 update > /dev/null
-check "with the build never run, the next update builds it, after the API is rebuilt" "docker compose up --build --wait api
+check "with the build never run, the next update builds it, after the API is rebuilt" "docker compose build api
+docker compose up --wait api
 $built_hub" "$(docker_log)"
 
 fresh_repos
@@ -445,7 +447,8 @@ update > /dev/null
 echo "WALL_PREACT=on" > "$work/server/api/.env"
 change api/src/server.ts
 update > /dev/null
-check "once it's switched on, the next update builds the missing dist" "docker compose up --build --wait api
+check "once it's switched on, the next update builds the missing dist" "docker compose build api
+docker compose up --wait api
 $built_hub" "$(docker_log)"
 
 for one in docker-compose.yaml compose/docker-compose.sound.yaml jarvis/Dockerfile api/Dockerfile host/hub-session.sh host/hub-build.sh .claude/settings.json .mcp.json caddy/Caddyfile host/jarvis.sh host/ears.sh host/daemon.json host/overnight.sh host/lab-try.sh CLAUDE.md .claude/skills/demo/SKILL.md .gitignore .gitattributes api/.gitattributes; do
@@ -475,8 +478,9 @@ if [[ "$output" == *"+++ b/api/src/server.ts"* ]]; then failed=$((failed + 1)); 
 output=$(ANSWERS='n\n' update)
 check "n stops it too" "1|" "$?|$(cat "$work/docker.log")"
 output=$(ANSWERS='y\n' update)
-check "y updates and runs the steps" "0|docker compose up -d
-docker compose up --build --wait api" "$?|$(cat "$work/docker.log")"
+check "y updates and runs the steps" "0|docker compose build api
+docker compose up -d
+docker compose up --wait api" "$?|$(cat "$work/docker.log")"
 check "and the server is at GitHub's commit" "$(git -C "$work/laptop" rev-parse HEAD)" "$(git -C "$work/server" rev-parse HEAD)"
 
 fresh_repos
@@ -624,6 +628,50 @@ warned=$(sed -n "/^Warning: these look like git repos/,/^[^ ]/p" <<< "$output" |
 check "a .git folder or file at any depth, a bare repo (HEAD beside objects) and one in the brain's inbox are named, in a package's folder too; the repo's own .git, Claude Code's worktrees and a lone HEAD aren't" "  ../hub-memory/inbox/sub/.git|  ./api/data/notes/.git|  ./google/x/.git|  ./jarvis/data/deep/er/bare|  ./mcp/node_modules/pkg/.git|" "$warned"
 check "before the update and again after it" "2" "$(grep -c '^Warning: these look like git repos' <<< "$output")"
 check_has "and it says not to go into them" "Don't cd into them: look from here with ls -la, and delete any you didn't make:" "$output"
+
+settings_repos() {
+  fresh_repos
+  cp "$(dirname "$script")/settings-check.sh" "$work/laptop/host/settings-check.sh"
+  echo one > "$work/laptop/api/src/check-settings.ts"
+  mkdir -p "$work/laptop/api/src/modules/settings"
+  echo 'export const names = ["MCP_HEARING", "CANVAS", "MORNING"];' > "$work/laptop/api/src/modules/settings/check.ts"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "the settings check"
+  git -C "$work/laptop" push -q 2> /dev/null
+  git -C "$work/server" pull -q 2> /dev/null
+}
+
+settings_repos
+printf 'API_TOKEN=not-a-real-token\nMORNING=on\n' > "$work/server/api/.env"
+change api/src/server.ts
+output=$(update)
+check "a change to the API builds the new image, checks the settings with it, and only then swaps the running one" "0|docker compose build api
+docker compose run --rm --no-deps -T api node dist/check-settings.js
+docker compose up --wait api" "$?|$(docker_log)"
+
+settings_repos
+printf 'API_TOKEN=not-a-real-token\nMCP_HEARING=onCANVAS=on\n' > "$work/server/api/.env"
+change api/src/server.ts
+output=$(update)
+check "two settings stuck on one line stop it after the build and before anything running is touched" "1|docker compose build api" "$?|$(docker_log)"
+check_has "naming both, and the line" "api/.env, line 2: MCP_HEARING and CANVAS are stuck together on one line. Put CANVAS on a line of its own." "$output"
+check_has "and saying what's running was left" "Nothing was restarted: what's running was left as it is." "$output"
+check "what the line holds is never printed" "no" "$([[ "$output" == *onCANVAS* || "$output" == *not-a-real-token* ]] && echo yes || echo no)"
+check_has "the steps left to run are listed" "  docker compose up --wait api" "$output"
+
+settings_repos
+printf 'API_TOKEN=not-a-real-token\n' > "$work/server/api/.env"
+change api/src/server.ts
+output=$(DOCKER_FAIL="check-settings.js" update)
+check "settings the hub's own reading refuses stop it the same way" "1|docker compose build api
+docker compose run --rm --no-deps -T api node dist/check-settings.js" "$?|$(docker_log)"
+check_has "with the same words" "Nothing was restarted: what's running was left as it is." "$output"
+
+settings_repos
+change docker-compose.yaml
+output=$(ANSWERS='y\n' update)
+check "a change to the compose file checks the settings before it recreates anything" "0|docker compose run --rm --no-deps -T api node dist/check-settings.js
+docker compose up -d" "$?|$(docker_log)"
 
 fresh_repos
 rm -rf "$work/hub-memory"

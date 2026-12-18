@@ -19,6 +19,7 @@ mcp/node_modules/
 mcp/dist/
 jarvis/node_modules/
 jarvis/dist/
+jarvis/dist-check/
 jarvis/data/
 jarvis-logs/
 piper/voices/

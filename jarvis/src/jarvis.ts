@@ -31,7 +31,7 @@ import { builtListed, projectorCodeWords, findPhone, keepPageWords, movePage, op
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch } from "./chat.js";
-import { brainDir, builtInLine, readConfig, type VoiceMode } from "./config.js";
+import { brainDir, builtInLine, readConfig, withoutValue, type VoiceMode } from "./config.js";
 import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
@@ -506,7 +506,7 @@ try {
     },
   });
 } catch (error) {
-  console.error(`Jarvis couldn't start: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Jarvis couldn't start: ${withoutValue(error instanceof Error ? error.message : String(error))}`);
   process.exitCode = 1;
 } finally {
   watching.abort();

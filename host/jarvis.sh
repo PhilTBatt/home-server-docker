@@ -58,8 +58,8 @@ piper_rate() {
   esac
 }
 
-if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != sound-test ] && [ "$1" != piper-voice ]; }; then
-  echo "Usage: bash host/jarvis.sh [sound-test | piper-voice]" >&2
+if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != sound-test ] && [ "$1" != piper-voice ] && [ "$1" != check ]; }; then
+  echo "Usage: bash host/jarvis.sh [sound-test | piper-voice | check]" >&2
   exit 1
 fi
 
@@ -147,6 +147,13 @@ fi
 if [ -z "$token" ]; then
   echo "No API_TOKEN found in api/.env." >&2
   exit 1
+fi
+
+if [ "${1:-}" = check ]; then
+  if [ "$ears" != off ]; then
+    API_TOKEN="$token" EARS_TOKEN="$ears_token" exec docker compose run --rm -T -e API_TOKEN -e EARS_TOKEN jarvis npm run --silent check-settings
+  fi
+  API_TOKEN="$token" exec docker compose run --rm -T -e API_TOKEN jarvis npm run --silent check-settings
 fi
 
 projects="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"

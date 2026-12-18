@@ -242,7 +242,7 @@ for args in "sound" "chat" "sound-test extra" "--help" "piper" "piper-voice extr
   output=$(run "${words[@]}")
   check "an unknown argument is refused: $args" "1" "$?"
   check "and runs nothing: $args" "" "$(cat "$work/docker.log")$(cat "$work/curl.log")"
-  check_has "with the usage: $args" "Usage: bash host/jarvis.sh [sound-test | piper-voice]" "$output"
+  check_has "with the usage: $args" "Usage: bash host/jarvis.sh [sound-test | piper-voice | check]" "$output"
 done
 
 fresh
@@ -1066,6 +1066,22 @@ ln -s "$work/elsewhere" "$work/repo/.claude/skills/wall"
 printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_PAGES=on\n' > "$work/repo/jarvis/.env"
 run > /dev/null
 check "a skill folder that's a link to somewhere else isn't lent" "$pages_line" "$(cat "$work/docker.log")"
+
+fresh
+output=$(run check)
+check "check asks his container to read the settings with his own code, with the hub's token as a real start has, and no terminal" "docker compose run --rm -T -e API_TOKEN jarvis npm run --silent check-settings | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
+check "and passes when he'd start" "0" "$?"
+
+fresh
+output=$(DOCKER_RUN_EXIT=1 run check)
+check "and fails when he wouldn't" "1" "$?"
+
+fresh
+printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_EARS=wake\n' > "$work/repo/jarvis/.env"
+mkdir -p "$work/repo/ears"
+echo "EARS_TOKEN=ears-test-token" > "$work/repo/ears/.env"
+run check > /dev/null
+check "with ears on, the check has ears's token too, as a real start has" "docker compose run --rm -T -e API_TOKEN -e EARS_TOKEN jarvis npm run --silent check-settings | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
 
 for linked in jarvis/.env api/.env ears/.env; do
   fresh
