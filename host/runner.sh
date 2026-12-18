@@ -103,7 +103,7 @@ session_job() {
       return 0
     fi
     claude=$(PATH="$HOME/.local/bin:$PATH" command -v claude) || { echo "claude isn't installed for this user"; return 66; }
-    timeout --kill-after=5 30 tmux -L home-hub new-session -d -s "$tmux" -c "$folder" "$claude" && echo "started the tmux session for $name"
+    timeout --kill-after=5 30 tmux -L home-hub new-session -d -s "$tmux" -c "$folder" "$claude" 9>&- && echo "started the tmux session for $name"
     return
   fi
   if ! tmux -L home-hub has-session -t "=$tmux" 2> /dev/null; then

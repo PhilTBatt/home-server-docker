@@ -26,6 +26,7 @@ cat > "$work/bin/tmux" <<'FAKE'
 #!/bin/bash
 echo "$PWD :: tmux $*" >> "$TMUX_LOG"
 [ "$1" = -L ] && shift 2
+if [ "$1" = new-session ] && [ -e "/proc/$$/fd/9" ]; then echo "the runner's lock is open in tmux" >> "$TMUX_LOG.lock"; fi
 if [ "$1" = has-session ]; then [ -n "${TMUX_HAS:-}" ]; exit $?; fi
 exit 0
 FAKE
@@ -71,7 +72,7 @@ check_lacks() {
 }
 
 fresh() {
-  rm -rf "$work/hub" "$work/docker.log" "$work/tmux.log" "$work"/stdin.*
+  rm -rf "$work/hub" "$work/docker.log" "$work/tmux.log" "$work/tmux.log.lock" "$work"/stdin.*
   mkdir -p "$work/hub/chores/requests" "$work/hub/chores/results" "$work/hub/host" "$work/hub/api"
   printf 'CHORES=on\nSESSIONS=on\n' > "$work/hub/api/.env"
   touch "$work/docker.log" "$work/tmux.log"
@@ -434,6 +435,7 @@ output=$(run)
 check "starting a session starts Claude Code in a detached tmux session named and placed as the settings say, on its own tmux server, so the runner's limits never reach my own tmux windows" "$work/hub :: tmux -L home-hub has-session -t =hub-docker
 $work/hub :: tmux -L home-hub new-session -d -s hub-docker -c $work/home/docker-copy $work/home/.local/bin/claude" "$(cat "$work/tmux.log")"
 check_has "and says so" "started the tmux session for docker" "$(cat "$work/hub/chores/results/$id1.out")"
+check "the tmux server it starts isn't handed the runner's lock, so a session that stays up for days doesn't block every later chore" "no" "$([ -e "$work/tmux.log.lock" ] && echo yes || echo no)"
 check_has "with its own short limit" '"job":"session-start-docker","state":"done","exit":0,"timedOut":false' "$(result "$id1")"
 check_has "of 30 seconds" '"limitSeconds":30}' "$(result "$id1")"
 check "and Docker isn't touched" "" "$(cat "$work/docker.log")"
